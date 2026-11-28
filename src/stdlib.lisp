@@ -3281,9 +3281,10 @@
    under the root's target/, running profile first; a prefix whose file does not
    exist falls through to the search. A ./ or ../ SPEC is looked for in DIR,
    then in the working directory. An absolute SPEC is looked for from the
-   filesystem root alone. Any other SPEC is looked for in the working
-   directory, then in each --path entry, then in home. Raises :io-error when
-   SPEC names no file. docs/modules/resolution.md holds the rules."
+   filesystem root alone. Any other SPEC is looked for in DIR, or in the
+   working directory without DIR, then in each --path entry, then in home.
+   Raises :io-error when SPEC names no file. docs/modules/resolution.md holds
+   the rules."
   (let* [suffix (vm/config :plugin-suffix)
          lib-name (string "libelle_" (path/filename spec) "." suffix)
          spec-dir (or (path/parent spec) "")
@@ -3317,7 +3318,7 @@
                 (path/absolute? spec) ["/"]
                 (filter path/dir?
                         (map path/absolute
-                             (concat [cwd] (vm/config :path)
+                             (concat [(or dir cwd)] (vm/config :path)
                                      (filter identity [(or home exe-dir)])))))
          found (or (when std-name
                      (file-in [(path/join root "lib" (string std-name ".lisp"))]))
