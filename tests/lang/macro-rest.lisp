@@ -31,7 +31,7 @@
 (assert (= (opt-rest 1) [1 nil nil ()])
         "a call may leave out every &opt before the rest")
 (assert (= (opt-rest 1 2) [1 2 nil ()]) "a call may leave out one &opt")
-(assert (= (opt-rest 1 2 3 4 5) [1 2 3 (4 5)])
+(assert (= (opt-rest 1 2 3 4 5) [1 2 3 '(4 5)])
         "the rest collects the arguments past the &opt ones")
 
 (let [[ok? _] (protect ((fn ()
