@@ -1,5 +1,5 @@
-(elle/epoch 18)
-## audited: 2026-11-22
+(elle/epoch 19)
+## audited: 2026-11-28
 ## Where import/resolve looks for a spec: the working directory, the path, home, and the writer's directory.
 ## tests/cli/overview.md
 ## docs/modules/resolution.md
@@ -24,9 +24,10 @@
       (file/mkdir-all root)
       root))
 
-  # The counter-factual searched the path and home alone, and failed with an
-  # `:io-error`.
-  (eprintln "scenario: a bare spec searches the working directory")
+  # A program on stdin has no file, so the working directory stands in for
+  # the writer's. The counter-factual searched the path and home alone, and
+  # failed with an `:io-error`.
+  (eprintln "scenario: a bare spec with no file searches the working directory")
   (let [root (case-dir "bare")]
     (write-module root "m.lisp" "42")
     (prints root ["-"] "(print (import \"m\"))" "42" "m.lisp in the cwd loads"))
@@ -64,6 +65,47 @@
             "(print (import \"m\"))" "42" "an absolute --path entry finds m")
     (prints elsewhere ["--path=../lib" "-"] "(print (import \"m\"))" "42"
             "a relative --path entry finds m"))
+
+  # The counter-factual searched the working directory in place of the
+  # writer's, and printed 2.
+  (eprintln "scenario: a bare spec in a file searches the writer's directory")
+  (let [root (case-dir "bare-writer")]
+    (write-module root "m.lisp" "2")
+    (write-module root "prog/m.lisp" "1")
+    (write-module root "prog/main.lisp" "(print (import \"m\"))")
+    (prints root ["prog/main.lisp"] "" "1" "the writer's m wins"))
+
+  # The counter-factual searched the working directory, and printed 42.
+  (eprintln "scenario: a bare spec in a file does not search the working directory")
+  (let [root (case-dir "bare-no-cwd")]
+    (write-module root "m.lisp" "42")
+    (write-module root "prog/main.lisp" "(print (import \"m\"))")
+    (let [r (run-in root ["prog/main.lisp"] "")]
+      (assert (not (= r:exit 0)) (string "the import fails; printed " r:out))
+      (assert (string/contains? r:err "module 'm' not found")
+              (string "the error names the spec; stderr: " r:err))))
+
+  # The program lives in prog/ and runs from elsewhere/. The counter-factual
+  # searched the working directory, found no m, and printed the path's 2.
+  (eprintln "scenario: the writer's directory comes before the path")
+  (let [root (case-dir "writer-order")
+        elsewhere (case-dir "writer-order/elsewhere")]
+    (write-module root "prog/m.lisp" "1")
+    (write-module root "lib/m.lisp" "2")
+    (write-module root "prog/main.lisp" "(print (import \"m\"))")
+    (prints elsewhere ["--path=../lib" "../prog/main.lisp"] "" "1"
+            "the writer's m wins over the path's"))
+
+  # A library on the path imports another library on the path by a bare spec,
+  # and the working directory holds a file of the same name. The
+  # counter-factual loaded the working directory's b, and printed 1.
+  (eprintln "scenario: the working directory does not shadow a library's import")
+  (let [root (case-dir "library")]
+    (write-module root "b.lisp" "1")
+    (write-module root "vendor/a/a.lisp" "(fn [] (import \"b\"))")
+    (write-module root "vendor/b.lisp" "2")
+    (prints root ["--path=vendor/a:vendor" "-"] "(print ((import \"a\")))" "2"
+            "a's import of b names the path's b"))
 
   # A program with no file has no directory of its own. The counter-factual
   # named nothing.
