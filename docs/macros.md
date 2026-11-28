@@ -23,7 +23,7 @@ closures, recursion. The body usually builds its result with quasiquote.
 (assert (= (expand-macro '(my-when ok (f))) '(if ok (begin (f)) nil)))
 
 (defmacro args [a &opt b & more] (list 'quote [a b more]))
-(assert (= [(args 1) (args 1 2 3)] [[1 nil ()] [1 2 (3)]]))
+(assert (= [(args 1) (args 1 2 3)] [[1 nil ()] [1 2 '(3)]]))
 ```
 
 - **`define-macro`** is an alias for `defmacro`.
