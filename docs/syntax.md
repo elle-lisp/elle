@@ -1,6 +1,6 @@
 # Syntax
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-28 -->
 
 The literals and reader-level constructs of Elle source, from numbers and
 string escapes to quoting and collections.
@@ -138,6 +138,21 @@ symbols. [macros.md](macros.md) states what a template builds in a macro body.
 
 (assert (= `(a b) '(a b)))
 (assert (= (type-of (first `(a))) :symbol))
+```
+
+A struct, set or bytes template is the template of its call, as a quoted one is
+under source as data below. An `@array` template builds an `@array`. A hole
+inside any of them evaluates.
+
+```lisp
+(let [x 10]
+  (assert (= `{:a ,x} '(struct :a 10)) "a struct template is its call")
+  (assert (= (eval `{:a ,x}) {:a 10}))
+  (assert (= `@{:a ,x} '(@struct :a 10)))
+  (assert (= `|,x| '(set 10)))
+  (assert (= `b[1 ,x] '(bytes 1 10)))
+  (assert (= (type-of `@[1 ,x]) :@array))
+  (assert (= (freeze `@[1 ,x]) [1 10])))
 ```
 
 A template nests. Each quasiquote raises the level by one and each unquote
