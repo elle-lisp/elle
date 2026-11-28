@@ -1,6 +1,6 @@
 # CI and Triage
 
-<!-- audited: 2026-11-26 -->
+<!-- audited: 2026-11-28 -->
 
 CI structure and failure diagnosis.
 
@@ -44,7 +44,8 @@ The merge queue runs QA, the ledgers and both suites on the merged result,
 on the default build alone ([the merge queue](queue.md)). The weekly schedule
 ([weekly.yml](../../.github/workflows/weekly.yml)) runs the whole workspace
 suite on beta and nightly at 128 cases. Every push to main and the weekly
-schedule run the dependency audit ([advisories](advisories.md)).
+schedule run the dependency audit ([advisories](advisories.md)), and every
+push to main publishes the documentation site ([pages](pages.md)).
 
 ### QA runs first, and every other job waits for it
 

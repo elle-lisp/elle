@@ -13,6 +13,7 @@ Up: [..](../AGENTS.md)
 - [ci.md](ci.md) — **CI and Triage** CI structure and failure diagnosis.
 - [debugging.md](debugging.md) — **Debugging and introspection** How to print a program's values, inspect a closure, time work, read what the process cost, and trace a subsystem.
 - [index.md](index.md) — **Analysis** Meta-analysis tools: testing, CI, debugging, semantic portraits, and the reports behind the source cap and the signal solver's engines.
+- [pages.md](pages.md) — **The site publish in CI** How a push to main builds the documentation site and publishes it to GitHub Pages.
 - [plugins.md](plugins.md) — **The plugins submodule in CI** How CI compiles the `plugins/` submodule, asserts what it built, and builds the plugins the language suite loads.
 - [portrait.md](portrait.md) — **Portrait** A portrait reports what the compiler knows about code without running it: signals, captures, calls and lint advisories.
 - [queue.md](queue.md) — **The merge queue in CI** The merge queue checks that a branch still passes once it merges with the main it lands on.

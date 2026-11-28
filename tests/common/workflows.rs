@@ -1,10 +1,11 @@
-// audited: 2026-11-25
+// audited: 2026-11-28
 //! The CI workflow files, the jobs in them, and the steps in a job.
 //!
 //! docs/analysis/ci.md
 //!
 //! `workflows.rs` asks what the pull-request gate waits for, `merge_queue.rs`
-//! what the queue runs and waits for, `qa_gate.rs` what waits for QA,
+//! what the queue runs and waits for, `pages.rs` which job uploads the site,
+//! `qa_gate.rs` what waits for QA,
 //! `ci_steps.rs` what each step runs, `smoke_jobs.rs` which job runs each
 //! pass, `run_artifacts.rs` what each suite job leaves behind,
 //! `toolchains.rs` what each job's toolchain carries, and `suite_plugins.rs`

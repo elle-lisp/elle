@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-28
 // Registers every integration test file, which is what makes one run.
 //
 // tests/AGENTS.md
@@ -137,6 +137,9 @@ mod workflows {
 }
 mod merge_queue {
     include!("merge_queue.rs");
+}
+mod pages {
+    include!("pages.rs");
 }
 mod ci_profile {
     include!("ci_profile.rs");
