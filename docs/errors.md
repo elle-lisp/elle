@@ -1,6 +1,6 @@
 # Error Handling
 
-<!-- audited: 2026-09-30 -->
+<!-- audited: 2026-11-28 -->
 
 Errors in Elle are values signaled via fibers. By convention, error values
 are structs `{:error :keyword :message "string"}`, but `(error val)` accepts
@@ -112,6 +112,19 @@ When no error occurs, `try` returns the body's value:
 (assert (= (try (+ 10 20) (catch e :nope)) 30))
 ```
 
+The last form is the catch clause, `(catch binding body…)`. A `try` whose last
+form is anything else does not compile, and the error points at that form:
+
+```lisp
+(defn compile-error [src]
+  (let [[ok? err] (protect (compile/whole-module src "<doc>"))]
+    (if ok? nil (get err :message))))
+
+(assert (string/contains? (compile-error "(try (/ 1 0)\n  (rescue e :caught))")
+                          "<doc>:2:3: macro 'try'"))
+(assert (compile-error "(try 42)") "a body with no catch clause")
+```
+
 ## protect — errors as data
 
 `protect` captures errors without propagating. Returns `[ok? value]`.
@@ -139,8 +152,8 @@ A common pattern — try something, fall back on failure:
 
 ## when-ok
 
-Bind + branch in one step: runs body only if expr succeeds, returns `nil`
-if it errors.
+`when-ok` binds and branches in one step. It runs the body only when the
+expression succeeds, and returns `nil` when the expression errors.
 
 ```lisp
 (assert (= (when-ok [x (+ 1 2)]
@@ -149,6 +162,12 @@ if it errors.
 
 (assert (nil? (when-ok [x (error "oops")]
                 (* x 10))))
+```
+
+The binding is one `[name expr]` pair. Any other shape does not compile:
+
+```lisp
+(assert (string/contains? (compile-error "(when-ok [x] x)") "macro 'when-ok'"))
 ```
 
 ## defer — guaranteed cleanup
