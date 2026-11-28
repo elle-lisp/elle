@@ -1,5 +1,5 @@
-(elle/epoch 14)
-# audited: 2026-09-30
+(elle/epoch 19)
+# audited: 2026-11-28
 # -> threads a value in as each step's first argument, and ->> as its last.
 # docs/functions.md
 #
@@ -24,6 +24,16 @@
 
 (assert (= (-> -5
                abs) 5) "-> calls a bare symbol step with the value")
+
+# A step that is no call is called with the value, as a bare symbol is. The
+# counter-factual: a quote reads as the list (quote f), so a test of the
+# step's shape alone threads the value into the quote.
+(assert (= (expand-macro '(-> 1
+                              'f)) '('f 1)) "-> calls a quoted step")
+(assert (= (expand-macro '(->> 1
+                               'f)) '('f 1)) "->> calls a quoted step")
+(assert (= (expand-macro '(-> 1
+                              ())) '(() 1)) "-> calls an empty list step")
 
 (defn distance-to-ten [x]
   (->> x

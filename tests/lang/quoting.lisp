@@ -116,14 +116,11 @@
 
 # The counter-factual: the expander quoted such a template whole, so an
 # unquote stayed in the value as a form and no hole evaluated.
-#
-# The trap: assert reads its predicate as a datum, which refuses a struct
-# literal of three forms, so the spliced template is bound outside it.
 (let [x 10
-      kvs [:k 1]
-      spliced `{,;kvs :b ,x}]
+      kvs [:k 1]]
   (assert (= `{:a ,x} '(struct :a 10)) "a hole in a struct template")
-  (assert (= spliced '(struct :k 1 :b 10)) "a splice into a struct template")
+  (assert (= `{,;kvs :b ,x} '(struct :k 1 :b 10))
+          "a splice into a struct template")
   (assert (= `@{:a ,x} '(@struct :a 10)) "a hole in an @struct template")
   (assert (= `|,x| '(set 10)) "a hole in a set template")
   (assert (= `@|,x| '(@set 10)) "a hole in an @set template")
