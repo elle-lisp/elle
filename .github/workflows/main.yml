@@ -73,10 +73,11 @@ jobs:
           mkdir -p site/dev/bench
           git show origin/gh-pages:dev/bench/data.js > site/dev/bench/data.js 2>/dev/null || echo '{}' > site/dev/bench/data.js
           git show origin/gh-pages:dev/bench/index.html > site/dev/bench/index.html 2>/dev/null || true
-      - name: Upload documentation artifact
-        uses: actions/upload-artifact@v4
+      # The deploy job uploads nothing: the run's artifact list lags an upload
+      # (docs/analysis/pages.md).
+      - name: Upload pages artifact
+        uses: actions/upload-pages-artifact@v3
         with:
-          name: documentation
           path: site/
           retention-days: 30
 
@@ -95,17 +96,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Download documentation
-        uses: actions/download-artifact@v4
-        with:
-          name: documentation
-          path: ./doc-build
-      - name: Setup Pages
-        uses: actions/configure-pages@v4
-      - name: Upload pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: ./doc-build
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
