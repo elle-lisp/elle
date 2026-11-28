@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-28
 //! elle's subcommands — `fmt`, `lint`, `lsp`, `rewrite`, `image`, `semver`, `test` — dispatched for `elle` and the rig alike.
 //!
 //! rig/overview.md
@@ -24,6 +24,7 @@ const TEST_RUNNER_FRAGMENTS: &[&str] = &[
     include_str!("../test/tiers.lisp"),
     include_str!("../test/child.lisp"),
     include_str!("../test/agree.lisp"),
+    include_str!("../test/forms.lisp"),
     include_str!("../test/record.lisp"),
     include_str!("../test/view.lisp"),
     include_str!("../test/promote.lisp"),

@@ -1,28 +1,10 @@
 (elle/epoch 18)
-# audited: 2026-11-24
+# audited: 2026-11-28
 ## elle test — an outcome as rows: a form's label and profile, the status its
 ## payload classifies to, and one row per (form × tier).
 ## docs/test-store.md
 ##
 ## A fragment of one module (see store.lisp).
-
-# ── label: scavenge the first assert message from a form's syntax ────
-# `scan-msg` reads one form, and `scan-children` the first message among a
-# list of forms. Each calls the other.
-(def [scan-msg scan-children]
-  (letrec [scan-msg (fn [x]
-                      (if (list? x)
-                        (if (and (>= (length x) 3) (= (first x) (quote assert))
-                                 (string? (get x 2)))
-                          (get x 2)
-                          (scan-children x))
-                        nil))
-           scan-children (fn [xs]
-                           (if (empty? xs)
-                             nil
-                             (let [m (scan-msg (first xs))]
-                               (if m m (scan-children (rest xs))))))]
-    [scan-msg scan-children]))
 
 # A payload's error keyword, rendered with its leading colon.
 (defn sig-of [payload]
@@ -314,13 +296,6 @@
     (insert-assets conn (last-rowid conn) dumps)
     [:skip]))
 
-# The (elle/epoch N) declaration is file metadata, not a test — drop it.
-(defn epoch-form? [f]
-  (and (list? f) (> (length f) 0) (= (first f) (quote elle/epoch))))
-
-(defn test-forms [src]
-  (filter (fn [f] (not (epoch-form? f))) (read-all src)))
-
 # Interpret a compile/{barrier,whole}-module result: ENTRIES (the [idx thunk]
 # accumulator) on success → RUN-FN; a `:gated` shared-setup → one file-level
 # SKIP; any other setup/compile fault → one file-level FAIL.
@@ -355,7 +330,7 @@
 # legacy MULTI-form file is wrapped as one whole-file thunk (process-whole). A
 # read, compile or setup error becomes one file-level failure.
 (defn process-source [conn run-id origin file name src]
-  (let [[read-ok? forms] (protect (test-forms src))]
+  (let [[read-ok? forms] (protect (test-forms src name))]
     (if (not read-ok?)
       (record-file-error conn run-id origin file forms [] no-profile)
       (let [dumps (capture-dumps src name)
@@ -393,7 +368,7 @@
   (let [[read-ok? src] (protect (slurp file))]
     (if (not read-ok?)
       (record-file-error conn run-id file file src [] no-profile)
-      (let [[parse-ok? forms] (protect (test-forms src))
+      (let [[parse-ok? forms] (protect (test-forms src file))
             msg (if parse-ok? (scan-children forms) nil)
             row (form-row-of file file 0 (if msg msg "") src
                              (timed-compile conn run-id file "profile"
