@@ -1,6 +1,6 @@
 # Where an import finds its file
 
-<!-- audited: 2026-11-20 -->
+<!-- audited: 2026-11-28 -->
 
 How `import/resolve` turns a spec into a path, and how `meta/location` gives each import the directory of its writer.
 
@@ -29,17 +29,19 @@ A prefix whose file does not exist falls through to the search below.
 A spec that starts with `./` or `../` names a file relative to `dir`, then
 relative to the working directory. Without `dir`, it names a file relative to
 the working directory alone. An absolute spec is looked for from the
-filesystem root alone. Any other spec is looked for in these directories, in
-order:
+filesystem root alone. Any other spec is a bare spec, and is looked for in
+these directories, in order:
 
-1. The working directory
+1. `dir`, or the working directory without `dir`
 2. Each `--path` / `ELLE_PATH` entry (colon-separated)
 3. `--home` / `ELLE_HOME`, or the directory of the elle binary
 
-A relative `--path` entry resolves against the working directory. A bare spec
-never searches the writer's directory. A file in the working directory
-shadows a file of the same name on the path or in home, but never a `std/` or
-`plugin/` spec whose file exists.
+A relative `--path` entry resolves against the working directory. With `dir`,
+a bare spec never searches the working directory, so a file there cannot
+shadow the imports of a library on the path. A file in `dir` shadows a file of
+the same name on the path or in home, but never a `std/` or `plugin/` spec
+whose file exists. `import` passes the writer's directory as `dir`, and code
+with no file passes none.
 
 In each directory, `import/resolve` tries:
 - `<dir>/<spec>.lisp`
@@ -55,6 +57,7 @@ it and the two settings from `vm/config` ([config.md](../config.md)).
 (def me (path/join here "resolution.md"))
 (assert (= "base64.lisp" (path/filename (import/resolve "std/base64"))))
 (assert (= me (import/resolve "./resolution.md" here)))
+(assert (= me (import/resolve "resolution.md" here)) "a bare spec searches dir")
 (def from-cwd (string "./" (path/relative me (path/cwd))))
 (assert (= me (import/resolve from-cwd))
         "without a directory, a ./ spec names a file in the working directory")
@@ -76,8 +79,8 @@ calls the code.
 
 A form that a macro builds carries the location of the macro call. So the
 `meta/location` inside the expansion of `import` names the file that called
-`import`, and a relative spec follows the file that wrote it, whatever file
-calls the function that holds the import:
+`import`. A relative or bare spec follows the file that wrote it, whatever
+file calls the function that holds the import:
 
 ```lisp
 (def loc (meta/location))

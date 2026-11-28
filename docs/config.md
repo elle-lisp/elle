@@ -1,6 +1,6 @@
 # Runtime Configuration (`vm/config`)
 
-<!-- audited: 2026-11-27 -->
+<!-- audited: 2026-11-28 -->
 
 What a build decides, what the `elle` command line sets, and what a running
 program reads and changes through `vm/config`.
@@ -157,7 +157,7 @@ elle --home=/opt/elle script.lisp              # the project root
 ```
 
 `--path` (or `ELLE_PATH`) lists the directories `import/resolve` searches,
-after the working directory, for a spec that has no prefix and does not start
+after the writer's directory, for a spec that has no prefix and does not start
 with `./`. `--home` (or `ELLE_HOME`) names the root that `std/` and `plugin/`
 resolve under. [resolution.md](modules/resolution.md) owns the rules.
 
