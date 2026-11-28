@@ -1,5 +1,5 @@
 (elle/epoch 19)
-# audited: 2026-11-24
+# audited: 2026-11-28
 # if-let tests its bindings in order, and both of its forms see every name it binds.
 # docs/control.md
 
@@ -25,6 +25,17 @@
              :then
              :else) :else)
         "if-let: the expressions after the first falsy value do not run")
+# The formatter rewrites a list of bindings written in a file to an array, so
+# the list case is source text.
+(assert (= (eval (read "(if-let (x 1) x :else)")) 1)
+        "if-let takes a list of bindings")
+
+## The counter-factual: the last name of an odd count was bound to nil.
+(assert (not (first (protect (compile/whole-module "(if-let [x 1 y] x :else)"
+                               "<test>"))))
+        "if-let: an odd count of bindings does not compile")
+(assert (not (first (protect (compile/whole-module "(when-let [x] x)" "<test>"))))
+        "when-let: a name with no expression does not compile")
 
 ## ── The else form sees every name ───────────────────────────────────
 
