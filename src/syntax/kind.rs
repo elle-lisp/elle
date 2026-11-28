@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-28
 //! The kind of a syntax node: its variants, their shapes, and the bytes a short variant leaves unwritten.
 //!
 //! docs/impl/syntax.md

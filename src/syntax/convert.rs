@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-28
 //! Conversion between Syntax and Value: source as data, a quote's constant, and macro results read back as syntax.
 //!
 //! docs/syntax.md
@@ -44,6 +44,21 @@ pub(crate) fn learn_keywords(syntax: &Syntax, symbols: &mut SymbolTable) {
                 learn_keywords(item, symbols);
             }
         }
+    }
+}
+
+/// The head of the call a quote writes for `kind`, or `None` for a kind a
+/// quote keeps: a quoted struct, set or bytes literal is the list
+/// `(head child…)` (docs/syntax.md). A quasiquote template takes the same call.
+pub(crate) fn call_head(kind: &SyntaxKind) -> Option<&'static str> {
+    match kind {
+        SyntaxKind::Struct(_) => Some("struct"),
+        SyntaxKind::StructMut(_) => Some("@struct"),
+        SyntaxKind::Set(_) => Some("set"),
+        SyntaxKind::SetMut(_) => Some("@set"),
+        SyntaxKind::Bytes(_) => Some("bytes"),
+        SyntaxKind::BytesMut(_) => Some("@bytes"),
+        _ => None,
     }
 }
 
@@ -262,13 +277,12 @@ impl Syntax {
                 T::Pair(Box::new(item), Box::new(acc))
             })
         }
-        // A desugared `(head e1 e2 …)` list template, head being a leading
-        // constructor symbol (`struct`/`set`/`bytes`/`@…`).
-        let tagged_list = |head: &str, items: &[Syntax]| -> T {
+        // A struct, set or bytes literal: the list template of its call.
+        if let Some(head) = call_head(&self.kind) {
             let mut vals = vec![T::Symbol(head.to_string())];
-            vals.extend(items.iter().map(|item| item.to_const_template()));
-            list_template(vals)
-        };
+            vals.extend(self.kind.children().iter().map(|c| c.to_const_template()));
+            return list_template(vals);
+        }
         match &self.kind {
             SyntaxKind::Nil => T::Nil,
             SyntaxKind::Bool(b) => T::Bool(*b),
@@ -287,12 +301,12 @@ impl Syntax {
             SyntaxKind::ArrayMut(items) => {
                 T::ArrayMut(items.iter().map(|i| i.to_const_template()).collect())
             }
-            SyntaxKind::Bytes(items) => tagged_list("bytes", items),
-            SyntaxKind::BytesMut(items) => tagged_list("@bytes", items),
-            SyntaxKind::Struct(items) => tagged_list("struct", items),
-            SyntaxKind::StructMut(items) => tagged_list("@struct", items),
-            SyntaxKind::Set(items) => tagged_list("set", items),
-            SyntaxKind::SetMut(items) => tagged_list("@set", items),
+            SyntaxKind::Bytes(_)
+            | SyntaxKind::BytesMut(_)
+            | SyntaxKind::Struct(_)
+            | SyntaxKind::StructMut(_)
+            | SyntaxKind::Set(_)
+            | SyntaxKind::SetMut(_) => unreachable!("a kind with a call head returned above"),
             SyntaxKind::Quote(inner) => list_template(vec![
                 T::Symbol("quote".to_string()),
                 inner.to_const_template(),

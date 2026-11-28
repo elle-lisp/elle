@@ -1,5 +1,5 @@
 (elle/epoch 19)
-## audited: 2026-11-25
+## audited: 2026-11-28
 ## Elle standard prelude: the macros every program is expanded against.
 ## docs/stdlib.md
 ##
@@ -140,7 +140,6 @@
 ## comparison (= a b) (or < > <= >= not=) it also records :actual (the LHS value)
 ## and :expected (the RHS value). Returns PRED's value when truthy. The error
 ## keyword stays :failed-assertion. See docs/test-runner.md and docs/compile-time.md.
-## (Map literals don't splice under quasiquote, so the payload is built with struct.)
 (defmacro assert (pred &opt msg)
   (let [m (if msg msg "assertion failed")
         cmp (if (and (pair? pred) (= (length pred) 3))
@@ -158,14 +157,20 @@
                ,rhs ,b]
            (if (,op ,lhs ,rhs)
              true
-             (error (struct :error :failed-assertion :message ,m :value false
-                            :syntax (quote ,pred) :actual ,lhs :expected ,rhs)))))
+             (error {:error :failed-assertion
+                     :message ,m
+                     :value false
+                     :syntax (quote ,pred)
+                     :actual ,lhs
+                     :expected ,rhs}))))
       (let [v (gensym)]
         `(let [,v ,pred]
            (if ,v
              ,v
-             (error (struct :error :failed-assertion :message ,m :value ,v
-                            :syntax (quote ,pred)))))))))
+             (error {:error :failed-assertion
+                     :message ,m
+                     :value ,v
+                     :syntax (quote ,pred)})))))))
 
 ## gate! - loud conditional compilation (the test runner's skip mechanism).
 ## (gate! COND "reason" body...) runs BODY when COND is truthy. When COND is
@@ -176,13 +181,12 @@
 ## COND is evaluated at RUNTIME: the canonical predicate is (backend? :tier),
 ## and the same test closure is compiled once then dispatched to every tier by
 ## compile/run-on, so which tier is active — and thus whether the gate is open —
-## is only known while running. (Map literals don't splice under quasiquote, so
-## the :gated payload is built with struct, like assert's.)
+## is only known while running.
 (defmacro gate! (test reason & body)
   `(if ,test
      (begin
        ,;body)
-     (error (struct :error :gated :reason ,reason))))
+     (error {:error :gated :reason ,reason})))
 
 ## try/catch - error handling via fibers
 ## Usage: (try body... (catch e handler...))
@@ -517,16 +521,15 @@
 ## (repeat 3 (println "hi")) prints "hi" three times.
 ## The count guard both reports a non-integer loudly and proves the loop
 ## counter comparison for the silent %lt (the count is a user expression the
-## expansion site cannot otherwise type). (Map literals don't splice under
-## quasiquote, so the error payload is built with struct, like assert's.)
+## expansion site cannot otherwise type).
 (defmacro repeat (n & body)
   (let* [g-n (gensym)
          g-i (gensym)]
     `(let [,g-n ,n]
        (when (%not (integer? ,g-n))
-         (error (struct :error :type-error
-                        :message (string "repeat: expected integer count, got "
-                                   (type ,g-n)))))
+         (error {:error :type-error
+                 :message (string "repeat: expected integer count, got "
+                                  (type ,g-n))}))
        (var ,g-i 0)
        (while (%lt ,g-i ,g-n)
          ,;body
