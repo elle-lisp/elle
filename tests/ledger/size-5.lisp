@@ -1,5 +1,5 @@
-(elle/epoch 18)
-# audited: 2026-11-25
+(elle/epoch 19)
+# audited: 2026-11-29
 # The size ledger of tests/ratchet/size.lisp, part 5: each source over the cap at its 500-token bucket.
 (producer "tests/ratchet/size.lisp")
 ["src/value/template.rs" :tokens 4000]
@@ -80,7 +80,7 @@
 ["tests/impl/region-io-park-uaf.lisp" :tokens 3500]
 ["tests/impl/region-io-relay-uaf.lisp" :tokens 4000]
 ["tests/impl/region-letrec-return-cycle-uaf.lisp" :tokens 3500]
-["tests/impl/region-rest-pattern-slice.lisp" :tokens 4500]
+["tests/impl/region-rest-pattern-slice.lisp" :tokens 4000]
 ["tests/impl/region-rest-pattern-slice-uaf.lisp" :tokens 4000]
 ["tests/impl/region-tail-frame-exit-capture.lisp" :tokens 4500]
 ["tests/impl/region-tail-frame-exit-letrec.lisp" :tokens 5500]
