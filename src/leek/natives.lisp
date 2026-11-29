@@ -4,13 +4,9 @@
 # src/leek/overview.md
 
 (fn []
-  (def {:pointer? pointer?
-        :immediate? immediate?
-        :host-of host-of
-        :shape-of shape-of
-        :items-of items-of
-        :alloc alloc
-        :store store} ((import "./heap")))
+  (def {:pointer? pointer? :immediate? immediate? :alloc alloc :store store}
+    ((import "./heap")))
+  (def {:hosting hosting} ((import "./copy")))
 
   (def natives (compile/primitives))
 
@@ -43,34 +39,7 @@
     (when (nil? spec) (stop :no-spec))
     (unless (fiberless? spec) (stop :no-rule))
     (def copies @{})
-    (defn keep [n c]
-      "Record C as the copy of the region N, and answer C."
-      (put copies n c)
-      c)
-    (defn host [v]
-      "The host value that stands for V in this call: V itself where it is an
-       immediate, or the one copy of the region it points to. The copy of a
-       mutable array is recorded before its items are copied, so a cycle ends.
-       A closure and a cell have no copy."
-      (def n (when (pointer? v) (get v 1)))
-      (cond
-        (closure? v) (stop :no-rule)
-        (nil? n) v
-        (has? copies n) (get copies n)
-        true
-          (let [items (items-of heap v)]
-            (match (shape-of heap v)
-              :leaf (keep n (host-of heap v))
-              :array
-                (keep n (apply array (->array (map host items))))
-              :pair
-                (keep n (pair (host (get items 0)) (host (get items 1))))
-              :array-mut
-                (let [c (keep n @[])]
-                  (each x in items
-                    (push c (host x)))
-                  c)
-              _ (stop :no-rule)))))
+    (def host (hosting heap copies stop))
     (def args (->array (map host vals)))
     (def [ok? r] (protect (apply f args)))
     (unless ok? (stop :bad-operand))

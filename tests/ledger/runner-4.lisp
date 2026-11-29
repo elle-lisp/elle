@@ -168,3 +168,4 @@
 ["tests/lang/leek-ascall.lisp" :objects 23]
 ["tests/lang/leek-outside.lisp" :objects 23]
 ["tests/lang/leek-deep.lisp" :objects 23]
+["tests/lang/leek-operands.lisp" :objects 23]

@@ -8,6 +8,7 @@
         :shape-of shape-of
         :items-of items-of
         :host-of host-of} ((import "./heap")))
+  (def {:hosting hosting} ((import "./copy")))
 
   (defn count-items [s]
     "Write the number of elements of the array the step S's :src points to."
@@ -30,18 +31,23 @@
      :convert {:int-to-float %float :float-to-int %int}
      :compare {:eq %eq :ne %ne :lt %lt :le %le :gt %gt :ge %ge}})
 
+  (defn ask [s f fields]
+    "Write what the host function F gives for the registers FIELDS name at
+     the step S. F reads a pointer as the copy of its region, which leek makes
+     before the guard, so a stop at an operand is no error of F."
+    (def host (hosting s:heap @{} s:stop))
+    (def operands (->array (map host (->array (map s:use fields)))))
+    (def [ok? r] (protect (apply f operands)))
+    (unless ok? (s:stop :bad-operand))
+    (s:write r))
+
   (defn operate [fields]
     "A rule that writes what the host's intrinsic for the step's :op gives for
-     the registers FIELDS name. A pointer is no host value, so the rule stops
-     at one."
+     the registers FIELDS name."
     (fn [s]
       (def f (get (get operations s:kind) (get s:node :op)))
       (when (nil? f) (s:stop :bad-operand))
-      (def operands (->array (map s:use fields)))
-      (when (any? pointer? operands) (s:stop :no-rule))
-      (def [ok? r] (protect (apply f operands)))
-      (unless ok? (s:stop :bad-operand))
-      (s:write r)))
+      (ask s f fields)))
 
   (defn identical [s]
     "Write whether the step S's :lhs and :rhs hold one immediate, or point to
@@ -100,19 +106,6 @@
   # Applied as a value, the intrinsic checks its operands as it runs.
   (def host-has %has?)
 
-  (defn has [s]
-    "Write what the host's %has? answers for the leaf the step S's :obj points
-     to and its :key: an immediate, or the host value of a leaf."
-    (def obj (s:shaped :obj |:leaf|))
-    (def key (s:use :key))
-    (when (and (pointer? key) (not (= :leaf (shape-of s:heap key))))
-      (s:stop :no-rule))
-    (def [ok? r]
-      (protect (host-has (host-of s:heap obj)
-                         (if (pointer? key) (host-of s:heap key) key))))
-    (unless ok? (s:stop :bad-operand))
-    (s:write r))
-
   (defn count-array [s]
     "Write the number of elements of the array the step S's :src points to, or
      0 for a value that is no array."
@@ -128,7 +121,7 @@
           :convert (operate [:src])
           :identical identical
           :type-of (of-type %type-of)
-          :has has
+          :has (fn [s] (ask s host-has [:obj :key]))
           :check-signal-bound (fn [s]
                                 (s:use :src)
                                 nil)}

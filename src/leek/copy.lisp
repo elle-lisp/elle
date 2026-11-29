@@ -1,0 +1,45 @@
+(elle/epoch 19)
+# audited: 2026-11-29
+# The copy of a value in leek: the host value that a native or an operation reads in its place, one for each region the value reaches.
+# src/leek/overview.md
+
+(fn []
+  (def {:pointer? pointer?
+        :host-of host-of
+        :shape-of shape-of
+        :items-of items-of} ((import "./heap")))
+
+  (defn hosting [heap copies stop]
+    "A function from a value to the host value that stands for it: the value
+     itself where it is an immediate, or the one copy of the region it points
+     to. COPIES holds each copy by the number of its region. STOP stops leek
+     with a reason, at a closure or a cell, which have no copy."
+    (defn keep [n c]
+      "Record C as the copy of the region N, and answer C."
+      (put copies n c)
+      c)
+    (defn host [v]
+      "The host value that stands for V. The copy of a mutable array is
+       recorded before its items are copied, so a cycle ends."
+      (def n (when (pointer? v) (get v 1)))
+      (cond
+        (closure? v) (stop :no-rule)
+        (nil? n) v
+        (has? copies n) (get copies n)
+        true
+          (let [items (items-of heap v)]
+            (match (shape-of heap v)
+              :leaf (keep n (host-of heap v))
+              :array
+                (keep n (apply array (->array (map host items))))
+              :pair
+                (keep n (pair (host (get items 0)) (host (get items 1))))
+              :array-mut
+                (let [c (keep n @[])]
+                  (each x in items
+                    (push c (host x)))
+                  c)
+              _ (stop :no-rule)))))
+    host)
+
+  {:hosting hosting})
