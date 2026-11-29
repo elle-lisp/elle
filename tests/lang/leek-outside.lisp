@@ -10,10 +10,14 @@
 # `identical?` would answer true for `text` and `twin`, and make one region.
 # A leek whose Release freed any region would run past the Release of a
 # constant. A leek that read every constant as a template would stop at the
-# closure of the host with :no-rule. A leek that refused a native the
-# pointers to a closure and to a cell alone would hand `@array` the closure
-# of the host, and one that read no items would hand `%freeze` the array that
-# holds it.
+# closure of the host with :no-rule. A leek that handed a native the closure
+# of the host would stop at `%first` with :bad-operand, the reason of a native
+# that raises. One that read no items would answer 7, the head of the pair
+# that holds the closure.
+#
+# The trap: a native that keeps its argument tells nothing here. `@array` and
+# `%freeze` each answer a value that holds the closure, and leek stops with
+# :no-rule at a heap value a native made, whatever it refused before the call.
 
 (include-file "leek/helpers.lisp")
 
@@ -70,14 +74,15 @@
 
 (expect-stop (stop-of [(value-of 0 host) (call-of 1 0 [])] 1) :no-rule
              :call [nil 1] nil "a Call of a closure of the host")
-(expect-stop (stop-of [(value-of 0 host) (native-of 1 "@array")
-                       (call-of 2 1 [0])] 2) :no-rule :call [nil 2] "@array"
+(expect-stop (stop-of [(value-of 0 host) (native-of 1 "%first")
+                       (call-of 2 1 [0])] 2) :no-rule :call [nil 2] "%first"
              "a native handed a closure of the host")
 (expect-stop (stop-of [(value-of 0 host)  # 0
-                       (array-of 1 [0])  # 1  m, region 0, holds the closure
-                       (native-of 2 "%freeze")  # 2
-                       (call-of 3 2 [1])] 3)  # 3
-             :no-rule :call [nil 3] "%freeze"
-             "a native handed an array that holds a closure of the host")
+                       (const-of 1 7)  # 1
+                       (pair-of 2 1 0)  # 2  p, region 0, holds the closure
+                       (native-of 3 "%first")  # 3
+                       (call-of 4 3 [2])] 4)  # 4
+             :no-rule :call [nil 4] "%first"
+             "a native handed a pair that holds a closure of the host")
 
 (println "leek-outside: ok")
