@@ -21,17 +21,8 @@
             [{:verdict :unreached :at [nil 2] :region 0 :made [nil 0]}]
             "a region left unfreed at the exit")
 
-(def dropped-twin
-  (function [(make-block 0 [(array-of 0 []) (length-of 1 0) (release 0)] (ret 1))]))
 (expect-run (leek [dropped-twin]) 0 [] "a region freed after its last read")
 
-# The result reaches m, and m owns x.
-(def returned
-  (function [(make-block 0
-                         [(array-of 0 [])  # 0  x, region 0
-                          (array-of 1 [0])  # 1  m, region 1
-                          (move-of 0 :into 1)]  # 2  m owns x
-                         (ret 1))]))  # 3
 (expect-run (leek [returned]) [:heap 1] [] "the result and what it owns")
 
 # Each pass makes y into register 2. The second pass writes over the first
@@ -56,15 +47,6 @@
              {:verdict :unreached :at [nil 6] :region 1 :made [nil 2]}]
             "a region a loop writes over, and the last pass's at the exit")
 
-(def again-twin
-  (function [(make-block 0 [(const-of 0 true)] {:kind :jump :target 1 :args [0]})
-             (make-block 1 [(array-of 2 []) (release 2) (const-of 3 false)]
-                         {:kind :branch
-                          :cond 1
-                          :then-label 1
-                          :then-args [3]
-                          :else-label 2} :params [1])
-             (make-block 2 [(const-of 4 nil)] (ret 4))]))
 (expect-run (leek [again-twin]) nil [] "a loop that frees what each pass makes")
 
 (println "leek-unreached: ok")

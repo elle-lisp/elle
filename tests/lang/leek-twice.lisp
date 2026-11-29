@@ -34,10 +34,6 @@
             [{:verdict :twice :at [nil 4] :region 0 :freed [nil 3]}]
             "a container's free reaching an element freed before")
 
-(def owner-twin
-  (function [(make-block 0
-                         [(array-of 0 []) (array-of 1 [0]) (move-of 0 :into 1)
-                          (release 1) (const-of 2 nil)] (ret 2))]))
 (expect-run (leek [owner-twin]) nil [] "a container's free alone")
 
 (println "leek-twice: ok")

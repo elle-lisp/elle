@@ -1,6 +1,6 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# What leek's test files share: leek itself, the builders of a hand-built unit, and the check of an answer.
+# What leek's test files share: leek itself, the builders of a hand-built unit, the check of an answer, and the clean units.
 # src/leek/overview.md
 # tests/lang/overview.md
 
@@ -82,3 +82,5 @@
   "Assert that the error E is leek's, with REASON, KIND, AT and NATIVE."
   (assert (= [:leek reason kind at native]
              [e:error e:reason e:kind e:at e:native]) what))
+
+(include-file "clean.lisp")

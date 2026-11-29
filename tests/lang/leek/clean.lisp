@@ -1,0 +1,30 @@
+(elle/epoch 19)
+# audited: 2026-11-29
+# Each clean unit of leek's tests by name, with its arguments: the units the law of planting reads.
+# src/leek/plant.md
+# tests/lang/overview.md
+#
+# A test that adds a clean unit defines it in one of the two files below, and
+# names it here. A unit that draws a verdict stays in its own test file.
+
+(include-file "units.lisp")
+(include-file "calls.lisp")
+
+(def clean-units
+  [["pair-reader :first" [(pair-reader :first)] []]
+   ["pair-reader :rest" [(pair-reader :rest)] []] ["chooses 7" [chooses] [7]]
+   ["chooses false" [chooses] [false]] ["frees-nothing" [frees-nothing] []]
+   ["owner-twin" [owner-twin] []] ["popped" [popped] []]
+   ["immediates" [immediates] []] ["stored-twin" [stored-twin] []]
+   ["frozen-twin" [frozen-twin] []] ["itself" [itself] []]
+   ["inserted" [inserted] []] ["grown" [grown] []] ["self" [self] []]
+   ["owned-twin" [owned-twin] []] ["through-twin" [through-twin] []]
+   ["dropped-twin" [dropped-twin] []] ["returned" [returned] []]
+   ["again-twin" [again-twin] []] ["picks" [picks] [7 8]]
+   ["three-steps" [three-steps] []]
+   ["caller :first" [(caller :first) pairs-up] []]
+   ["caller :rest" [(caller :rest) pairs-up] []]
+   ["borrows" [borrows measures] []] ["moved-in" [moved-in measures] []]
+   ["frees-self-twin" [runs-k frees-self-twin] []]
+   ["drops-twin" [holds drops-twin] []] ["tails" [tails ends] []]
+   ["native-tail" [native-tail] []] ["walks" [walks heads] []]])

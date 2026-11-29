@@ -12,21 +12,6 @@
 
 (include-file "leek/helpers.lisp")
 
-# x moves into m, then out of m by a Pop and a Move to the fiber, so the
-# release of m leaves y alive.
-(def popped
-  (function [(make-block 0
-                         [(array-of 0 [])  # 0  m, region 0
-                          (array-of 1 [])  # 1  x, region 1
-                          (native-of 9 "%push-array-mut")  # 2
-                          (call-of 3 9 [0 1])  # 3  m holds x
-                          (move-of 1 :into 0)  # 4  m owns x
-                          (pop-of 4 0)  # 5  y is x
-                          (move-of 4)  # 6  the fiber owns y
-                          (release 0)  # 7
-                          (length-of 5 4)  # 8  reads y
-                          (release 4)]  # 9
-                         (ret 5))]))  # 10
 (expect-run (leek [popped]) 0 [] "a popped value moved to the fiber")
 
 (def popped-kept
@@ -61,15 +46,6 @@
              {:verdict :unreached :at [nil 5] :region 1 :made [nil 1]}]
             "a Move uses its value and its container")
 
-(def immediates
-  (function [(make-block 0
-                         [(const-of 0 1)  # 0
-                          (array-of 1 [0])  # 1  m, region 0
-                          (move-of 0 :into 1)  # 2  moves nothing
-                          (move-of 1)  # 3  changes nothing
-                          (length-of 2 1)  # 4
-                          (release 1)]  # 5
-                         (ret 2))]))  # 6
 (expect-run (leek [immediates]) 1 []
             "a Move of an immediate, and to the fiber of what it owns")
 

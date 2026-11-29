@@ -25,10 +25,6 @@
             [{:verdict :stale :at [nil 4] :reg 0 :region 0 :freed [nil 3]}]
             "an element read after its container's release")
 
-(def owned-twin
-  (function [(make-block 0
-                         [(array-of 0 []) (array-of 1 [0]) (move-of 0 :into 1)
-                          (length-of 2 0) (release 1)] (ret 2))]))
 (expect-run (leek [owned-twin]) 0 []
             "an element read before its container's release")
 
@@ -48,11 +44,6 @@
             [{:verdict :stale :at [nil 5] :reg 2 :region 0 :freed [nil 4]}]
             "a live container that points into a freed region")
 
-(def through-twin
-  (function [(make-block 0
-                         [(array-of 0 []) (array-of 1 [0]) (move-of 0 :into 1)
-                          (array-of 2 [0]) (length-of 3 2) (release 1)
-                          (release 2)] (ret 3))]))
 (expect-run (leek [through-twin]) 1 []
             "a container read before the region it points into is freed")
 
