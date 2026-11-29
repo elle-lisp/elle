@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! Where the lowerer puts each region's release, one submodule per question.
 //!
 //! docs/impl/region/rules.md
@@ -17,6 +17,7 @@ fn named<'m>(module: &'m FrozenModule, name: &str) -> &'m LirOwned {
 mod armexit;
 mod armpoint;
 mod arms;
+mod bound;
 mod breakexit;
 mod breaktail;
 mod cellexit;
