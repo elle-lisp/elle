@@ -10,8 +10,8 @@
 # an integer instead of stopping, and a leek that skipped a kind it does not
 # know would run past the Get. A leek with one table for both places would
 # return 1 from `early`, and would run `unended` forever. A join that kept the
-# later of two rules would answer a table for `twice`, and one that refused
-# every table would refuse `apart`.
+# later of two rules would answer a table for `twice`, and one that kept the
+# first module alone would answer one kind for `apart`.
 
 (include-file "leek/helpers.lisp")
 
