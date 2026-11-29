@@ -1,5 +1,5 @@
-(elle/epoch 17)
-# audited: 2026-11-17
+(elle/epoch 19)
+# audited: 2026-11-29
 ## SDL3 textures, surfaces, triangle geometry, image files (SDL3_image) and text (SDL3_ttf).
 ## docs/stdlib/overview.md
 
@@ -54,7 +54,7 @@
   (ffi/defbind img-load-texture libimg "IMG_LoadTexture" :ptr [:ptr :string])
   (ffi/defbind img-save-png libimg "IMG_SavePNG" :bool [:ptr :string])
 
-  # TTF (SDL3_ttf)
+  # TTF (SDL3_ttf). A text call's :size is the length in bytes, string/size-of.
   (ffi/defbind ttf-init libttf "TTF_Init" :bool [])
   (ffi/defbind ttf-quit libttf "TTF_Quit" :void [])
   (ffi/defbind ttf-open-font libttf "TTF_OpenFont" :ptr [:string :float])
@@ -246,7 +246,7 @@
   (defn sdl/text-size [font text]
     "Measure text dimensions. Returns {:width w :height h}."
     (ffi/with-stack [[wp :int 0] [hp :int 0]]
-      (check-bool (ttf-get-string-size font text (length text) wp hp)
+      (check-bool (ttf-get-string-size font text (string/size-of text) wp hp)
                   "sdl/text-size")
       {:width (ffi/read wp :int) :height (ffi/read hp :int)}))
 
@@ -254,7 +254,7 @@
     "Render text to a new ARGB surface with alpha blending.
    color is {:r :g :b :a} (0-255). Returns an SDL_Surface pointer.
    Caller must destroy with sdl/destroy-surface."
-    (check-ptr (ttf-render-blended font text (length text)
+    (check-ptr (ttf-render-blended font text (string/size-of text)
                                    @[(color :r) (color :g) (color :b) (color :a)])
                "sdl/render-text-blended"))
 
