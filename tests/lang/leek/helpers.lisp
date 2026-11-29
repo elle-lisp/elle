@@ -24,6 +24,17 @@
   "A Length of the register SRC into the register DST."
   {:kind :length :dst dst :src src})
 
+(defn native-of [dst name]
+  "A ValueConst of the native NAME into the register DST."
+  {:kind :value-const
+   :dst dst
+   :value (get (first (filter (fn [p] (= (get p :name) name))
+                              (compile/primitives))) :fn)})
+
+(defn call-of [dst func args]
+  "A Call of the register FUNC on the registers ARGS, into the register DST."
+  {:kind :call :dst dst :func func :args args})
+
 (defn ret [v]
   "A Return of the register V."
   {:kind :return :value v})
