@@ -1,6 +1,6 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# Leek's rule of each terminator: a Jump and a Branch hand their arguments to a block, and a Return answers an effect.
+# Leek's rule of each terminator: a Jump and a Branch hand arguments to a block, a Return answers an effect, and an Unreachable stops.
 # src/leek/rules.md
 
 (fn []
@@ -18,4 +18,5 @@
 
   {:jump jump
    :branch branch
-   :return (fn [s] {:effect :return :value (s:use :value)})})
+   :return (fn [s] {:effect :return :value (s:use :value)})
+   :unreachable (fn [s] (s:stop :bad-operand))})

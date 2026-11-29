@@ -1,10 +1,11 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# Leek's rule of each kind that makes a region: a mutable array, a pair, a closure, a cell and the value of a constant.
+# Leek's rule of each kind that makes a region: a mutable array, a pair, a closure, a cell, a constant's value and a slice.
 # src/leek/rules.md
 
 (fn []
   (def {:immediate? immediate?
+        :items-of items-of
         :alloc alloc
         :alloc-closure alloc-closure
         :alloc-leaf alloc-leaf} ((import "./heap")))
@@ -48,8 +49,17 @@
                  (alloc s:heap :pair [(first t) (rest t)] s:at)
                true (s:stop :no-rule))))
 
+  (defn slice-from [s]
+    "Make an array of the elements from the step S's :index on of the array
+     its :src points to, each pointer kept. An index past the end reads none."
+    (def items (items-of s:heap (s:shaped :src |:array|)))
+    (def n (length items))
+    (def from (if (< (get s:node :index) n) (get s:node :index) n))
+    (s:write (alloc s:heap :array (slice items from n) s:at)))
+
   {:make-array-mut make-array-mut
    :materialize-const materialize
+   :array-slice-from slice-from
    :list make-pair
    :make-closure make-closure
    :make-capture-cell make-cell})

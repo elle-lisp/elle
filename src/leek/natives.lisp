@@ -37,8 +37,13 @@
       :pair (pair (get items 0) (get items 1))
       :leaf (host-of heap v)))
 
-  (defn call [s f]
-    "Run the call of the step S, whose callee is the native F, and answer the value it writes."
+  (defn native-named [name]
+    "The native that compile/primitives lists under NAME."
+    (get (first (filter (fn [e] (= name (get e :name))) natives)) :fn))
+
+  (defn call [s f vals]
+    "Run the call of the step S, whose callee is the native F, on the values
+     VALS of its arguments, and answer the value it writes."
     (def heap s:heap)
     (def at s:at)
     (def entry (first (filter (fn [e] (%identical? (get e :fn) f)) natives)))
@@ -47,7 +52,6 @@
     (def spec (get entry :spec))
     (when (nil? spec) (stop :no-spec))
     (unless (fiberless? spec) (stop :no-rule))
-    (def vals (s:uses :args))
     (when (any? (fn [v] (has? |:closure :cell| (shape-of heap v))) vals)
       (stop :no-rule))
     (def copies @{})
@@ -87,4 +91,4 @@
       [:itself i] (get vals i)
       _ (back r)))
 
-  {:call call})
+  {:call call :native-named native-named})

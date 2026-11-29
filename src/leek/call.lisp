@@ -1,11 +1,11 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# Leek's rule of a Call and of a TailCall: the effect that enters a closure, or the run of a native.
+# Leek's rule of a Call, of a TailCall, and of each kind that runs as one: the effect that enters a closure, or the run of a native.
 # src/leek/rules.md
 
 (fn []
   (def {:shape-of shape-of :function-of function-of} ((import "./heap")))
-  (def {:call call} ((import "./natives")))
+  (def {:call call :native-named native-named} ((import "./natives")))
 
   (defn enter-or-call [s]
     "Run the call of the step S: the effect that enters the closure its callee
@@ -21,7 +21,18 @@
            :args args
            :closure f
            :tail (= s:kind :tail-call)})
-      (native-fn? f) (s:write (call s f))
+      (native-fn? f)
+        (s:write (call s f (s:uses :args)))
       true (s:stop :no-rule)))
 
-  {:call enter-or-call :tail-call enter-or-call})
+  (defn as-call [name fields]
+    "A rule that runs the native NAME on the registers the step's FIELDS name,
+     as a Call of that native does."
+    (def f (native-named name))
+    (fn [s] (s:write (call s f (->array (map s:use fields))))))
+
+  {:call enter-or-call
+   :tail-call enter-or-call
+   :suspending-call enter-or-call
+   :freeze (as-call "%freeze" [:src])
+   :array-mut-push (as-call "%push-array-mut" [:array :value])})
