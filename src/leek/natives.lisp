@@ -37,6 +37,12 @@
       :pair (pair (get items 0) (get items 1))
       :leaf (host-of heap v)))
 
+  (defn refused? [heap v]
+    "Whether no native takes V: a pointer to a closure or to a cell, a closure
+     of the host, or a pointer to a region whose value holds one."
+    (or (closure? v) (has? |:closure :cell| (shape-of heap v))
+        (and (pointer? v) (any? closure? (items-of heap v)))))
+
   (defn native-named [name]
     "The native that compile/primitives lists under NAME."
     (get (first (filter (fn [e] (= name (get e :name))) natives)) :fn))
@@ -52,8 +58,7 @@
     (def spec (get entry :spec))
     (when (nil? spec) (stop :no-spec))
     (unless (fiberless? spec) (stop :no-rule))
-    (when (any? (fn [v] (has? |:closure :cell| (shape-of heap v))) vals)
-      (stop :no-rule))
+    (when (any? (fn [v] (refused? heap v)) vals) (stop :no-rule))
     (def copies @{})
     (defn host [v]
       "The copy V's region shares, or V itself where V is an immediate."

@@ -4,7 +4,9 @@
 # src/leek/rules.md
 
 (fn []
-  (def {:items-of items-of
+  (def {:pointer? pointer?
+        :items-of items-of
+        :outside? outside?
         :store store
         :move-into move-into
         :move-out move-out
@@ -20,8 +22,10 @@
 
   (defn release [s]
     "Free what the step S's :value points to. A Release gives no use, so the
-     read checks nothing."
-    (free s:heap ((get s:frame :peek) (get s:node :value)) s:at)
+     read checks nothing. No step frees a region the outside owns."
+    (def v ((get s:frame :peek) (get s:node :value)))
+    (when (and (pointer? v) (outside? s:heap (get v 1))) (s:stop :bad-operand))
+    (free s:heap v s:at)
     nil)
 
   (defn pop-last [s]

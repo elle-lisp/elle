@@ -4,7 +4,8 @@
 # src/leek/overview.md
 
 (fn []
-  (def {:pointer? pointer? :region-at region-at :note note} ((import "./heap")))
+  (def {:pointer? pointer? :region-at region-at :note note :outside? outside?}
+    ((import "./heap")))
 
   (defn reach [heap roots]
     "The regions ROOTS reach, in the order a walk meets them. A freed region
@@ -50,14 +51,16 @@
 
   (defn sweep [heap roots at]
     "Give :unreached at AT, once, for each region neither freed nor reached
-     from ROOTS. The sweep answers for each pointer a step let go of before it."
+     from ROOTS, but for a region the outside owns. The sweep answers for each
+     pointer a step let go of before it."
     (put heap :let-go false)
     (def reached @{})
     (each n in (reach heap roots)
       (put reached n true))
     (each n in (range (length (get heap :regions)))
       (let [region (region-at heap n)]
-        (unless (or (get region :freed) (get region :reported) (has? reached n))
+        (unless (or (get region :freed) (get region :reported) (has? reached n)
+                    (outside? heap n))
           (put region :reported true)
           (note heap
                 {:verdict :unreached :at at :region n :made (get region :made)})))))

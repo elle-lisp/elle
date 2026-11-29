@@ -1,6 +1,6 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# Leek's rule of each kind that makes a region: a mutable array, a pair, a closure, a cell, a constant's value and a slice.
+# Leek's rule of each kind that makes a region: a mutable array, a pair, a closure, a cell, a slice, and the value of a template or a constant.
 # src/leek/rules.md
 
 (fn []
@@ -8,7 +8,9 @@
         :items-of items-of
         :alloc alloc
         :alloc-closure alloc-closure
-        :alloc-leaf alloc-leaf} ((import "./heap")))
+        :alloc-leaf alloc-leaf
+        :constant-of constant-of
+        :give-outside give-outside} ((import "./heap")))
 
   (defn make-array-mut [s]
     "Make a mutable array of the step S's :elements."
@@ -34,20 +36,29 @@
     "Make a cell that holds the step S's :value, which it borrows."
     (s:write (alloc s:heap :cell [(s:use :value)] s:at)))
 
-  (defn materialize [s]
-    "Make a region that holds a copy of the step S's :template: a leaf, an
-     array of immediates, or one pair of two. Each leaf is a copy of its own,
-     so no two regions hold one host value."
-    (def t (get s:node :template))
-    (s:write (cond
-               (immediate? t) (s:stop :bad-operand)
-               (mutable? t) (s:stop :no-rule)
-               (or (string? t) (bytes? t))
-                 (alloc-leaf s:heap (freeze (thaw t)) s:at)
-               (and (array? t) (all? immediate? t)) (alloc s:heap :array t s:at)
-               (and (pair? t) (immediate? (first t)) (immediate? (rest t)))
-                 (alloc s:heap :pair [(first t) (rest t)] s:at)
-               true (s:stop :no-rule))))
+  (defn from-template [s t]
+    "A pointer to a new region, made at the step S, that holds a copy of the
+     template T: a leaf, an array of immediates, or one pair of two. Each leaf
+     is a copy of its own, so no two regions hold one host value."
+    (cond
+      (immediate? t) (s:stop :bad-operand)
+      (mutable? t) (s:stop :no-rule)
+      (or (string? t) (bytes? t))
+        (alloc-leaf s:heap (freeze (thaw t)) s:at)
+      (and (array? t) (all? immediate? t)) (alloc s:heap :array t s:at)
+      (and (pair? t) (immediate? (first t)) (immediate? (rest t)))
+        (alloc s:heap :pair [(first t) (rest t)] s:at)
+      true (s:stop :no-rule)))
+
+  (defn value-const [s]
+    "Write the step S's :value: an immediate or a closure of the host as it
+     is, and any other heap value as the pointer to its constant's region.
+     The first load of a constant makes that region, for the outside."
+    (def v (get s:node :value))
+    (s:write (if (or (immediate? v) (closure? v))
+               v
+               (or (constant-of s:heap v)
+                   (give-outside s:heap v (from-template s v))))))
 
   (defn slice-from [s]
     "Make an array of the elements from the step S's :index on of the array
@@ -58,7 +69,8 @@
     (s:write (alloc s:heap :array (slice items from n) s:at)))
 
   {:make-array-mut make-array-mut
-   :materialize-const materialize
+   :materialize-const (fn [s] (s:write (from-template s (get s:node :template))))
+   :value-const value-const
    :array-slice-from slice-from
    :list make-pair
    :make-closure make-closure

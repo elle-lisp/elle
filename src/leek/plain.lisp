@@ -5,15 +5,9 @@
 
 (fn []
   (def {:pointer? pointer?
-        :immediate? immediate?
         :shape-of shape-of
         :items-of items-of
         :host-of host-of} ((import "./heap")))
-
-  (defn value-const [s]
-    "Write the step S's :value, which has to be an immediate."
-    (unless (immediate? (get s:node :value)) (s:stop :bad-operand))
-    (s:write (get s:node :value)))
 
   (defn count-items [s]
     "Write the number of elements of the array the step S's :src points to."
@@ -126,7 +120,6 @@
     (s:write (if (array? (witness s v)) (length (items-of s:heap v)) 0)))
 
   (merge {:const (fn [s] (s:write (get s:node :value)))
-          :value-const value-const
           :length count-items
           :array-mut-len count-array
           :bin-op (operate [:lhs :rhs])

@@ -1,6 +1,6 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# Leek's regions: making one per allocation, the Move that changes its owner, and freeing it with what it owns.
+# Leek's regions: making one per allocation or constant, the Move that changes its owner, and freeing it with what it owns.
 # src/leek/overview.md
 
 (fn []
@@ -37,13 +37,35 @@
     "Add VERDICT to the verdicts HEAP holds, in the order the run meets them."
     (push (get heap :verdicts) verdict))
 
+  (defn outside? [heap n]
+    "Whether the outside owns the region N."
+    (= :outside (get (region-at heap n) :owner)))
+
   (defn owned-by? [heap r n]
-    "Whether the chain of owners of the region R reaches the region N."
+    "Whether the chain of owners of the region R reaches the region N. The
+     chain ends at the fiber or at the outside."
     (cond
       (= r n) true
       (nil? (get (region-at heap r) :owner)) false
+      (outside? heap r) false
       true
         (owned-by? heap (get (region-at heap r) :owner) n)))
+
+  (defn constant-of [heap host]
+    "The pointer to the region of the constant HOST, or nil before its first
+     load. Two constants may hold equal values, so identity names one."
+    (def n
+      (find (fn [n] (%identical? host (get (region-at heap n) :constant)))
+            (range (length (get heap :regions)))))
+    (unless (nil? n) [:heap n]))
+
+  (defn give-outside [heap host v]
+    "Give the region V points to to the outside, as the region of the
+     constant HOST, and answer V."
+    (def region (region-at heap (get v 1)))
+    (put region :owner :outside)
+    (put region :constant host)
+    v)
 
   (defn alloc [heap shape items at]
     "A pointer to a new region made at AT, holding the value of SHAPE over
@@ -117,13 +139,14 @@
           true)))
 
   (defn move-out [heap v]
-    "Run a Move of V to the fiber, and answer whether the moves document
-     accepts it. A Move of an immediate, or of a value the fiber owns, changes
-     nothing."
+    "Run a Move of V to the fiber, and answer whether leek accepts it. A Move
+     of an immediate, or of a value the fiber owns, changes nothing. The fiber
+     takes no value from the outside."
     (def r (when (pointer? v) (region-at heap (get v 1))))
     (def o (when r (get r :owner)))
     (cond
       (nil? o) true
+      (= :outside o) false
       (holds? heap o v) false
       true
         (begin
@@ -162,6 +185,9 @@
    :alloc-leaf alloc-leaf
    :host-of host-of
    :store store
+   :outside? outside?
+   :constant-of constant-of
+   :give-outside give-outside
    :move-into move-into
    :move-out move-out
    :free free})
