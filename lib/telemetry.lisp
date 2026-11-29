@@ -1,5 +1,5 @@
-(elle/epoch 16)
-# audited: 2026-11-09
+(elle/epoch 19)
+# audited: 2026-11-29
 ## OpenTelemetry metrics: counters, gauges and histograms, exported as OTLP/HTTP JSON.
 ## docs/libraries.md
 ##
@@ -101,7 +101,7 @@
   (defn make-histogram [meter name unit description boundaries]
     @{:type "histogram"
       :name name
-      :unit (or unit "ms")
+      :unit (or unit "s")
       :description (or description "")
       :meter meter
       :boundaries (or boundaries
@@ -245,7 +245,7 @@
           "histogram"
             (put base "histogram"
                  {"dataPoints" (encode-histogram-datapoints snapshot
-                  metric:boundaries start-nanos)
+                                 metric:boundaries start-nanos)
                   "aggregationTemporality" (temporality-code meter)})
           base))))
 
@@ -258,10 +258,11 @@
           (unless (nil? enc) (push encoded enc))))
       (if (empty? encoded)
         nil
-        {"resourceMetrics" [{"resource" {"attributes" (encode-attributes meter:resource)}
+        {"resourceMetrics" [{"resource" {"attributes" (encode-attributes
+                                                        meter:resource)}
                              "scopeMetrics" [{"scope" {"name" "elle-telemetry"
-                             "version" *telemetry-version*}
-                             "metrics" (freeze encoded)}]}]})))
+                                                       "version" *telemetry-version*}
+                                              "metrics" (freeze encoded)}]}]})))
 
   (defn build-payload-peek [meter]
     "Build payload from current live aggregates without clearing.
@@ -317,8 +318,11 @@
             (def @attempts 0)
             (def @success false)
             (while (and (< attempts 3) (not success))
-              (let [[ok? result] (protect (http:post endpoint body
-                    :headers (merge {:content-type "application/json"} headers)))]
+              (let [[ok? result] (protect
+                                   (http:post endpoint body
+                                     :headers (merge
+                                                {:content-type "application/json"}
+                                                headers)))]
                 (if (and ok? (>= result:status 200) (< result:status 300))
                   (assign success true)
                   (begin
@@ -394,7 +398,7 @@
 
   (defn telemetry-histogram [meter name &named unit description boundaries]
     "Create a histogram with explicit bucket boundaries.
-   Default boundaries are HTTP latency buckets (seconds)."
+   Default boundaries are HTTP latency buckets, and the unit defaults to \"s\"."
     (let [h (make-histogram meter name unit description boundaries)]
       (push meter:metrics h)
       h))
@@ -448,7 +452,8 @@
 
   # Exports
 
-  {# Meter lifecycle
+  {
+   # Meter lifecycle
    :meter telemetry-meter
    :flush telemetry-flush
    :shutdown telemetry-shutdown
