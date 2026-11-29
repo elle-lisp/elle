@@ -32,12 +32,19 @@
   "A Length of the register SRC into the register DST."
   {:kind :length :dst dst :src src})
 
+(defn value-of [dst value]
+  "A ValueConst of VALUE into the register DST."
+  {:kind :value-const :dst dst :value value})
+
 (defn native-of [dst name]
   "A ValueConst of the native NAME into the register DST."
-  {:kind :value-const
-   :dst dst
-   :value (get (first (filter (fn [p] (= (get p :name) name))
-                              (compile/primitives))) :fn)})
+  (value-of dst
+            (get (first (filter (fn [p] (= (get p :name) name))
+                                (compile/primitives))) :fn)))
+
+(defn template-of [dst template]
+  "A MaterializeConst of TEMPLATE into the register DST."
+  {:kind :materialize-const :dst dst :template template})
 
 (defn call-of [dst func args]
   "A Call of the register FUNC on the registers ARGS, into the register DST."

@@ -11,6 +11,7 @@
 (include-file "calls.lisp")
 (include-file "cells.lisp")
 (include-file "plain.lisp")
+(include-file "consts.lisp")
 
 (def clean-units
   [["pair-reader :first" [(pair-reader :first)] []]
@@ -36,4 +37,8 @@
    ["src-reader :array-mut-len" [(src-reader :array-mut-len)] []]
    ["src-reader :type-of" [(src-reader :type-of)] []]
    ["src-reader :is-array-mut" [(src-reader :is-array-mut)] []]
-   ["same" [same] []] ["twins" [twins] []] ["bounded" [bounded] []]])
+   ["same" [same] []] ["twins" [twins] []] ["bounded" [bounded] []]
+   ["template-reader string" [(template-reader "abc" (kind-of :type-of 1 0))] []]
+   ["template-reader pair" [(template-reader (quote (1)) (part-of :first 1 0))]
+    []] ["template-reader array" [(template-reader [1 2] (length-of 1 0))] []]
+   ["leaf-equals" [leaf-equals] []] ["leaf-paired" [leaf-paired] []]])
