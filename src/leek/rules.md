@@ -50,7 +50,7 @@ for a Release's value and a jump's arguments.
 |------|----------------|
 | Param | writes argument `:index` of its frame into `:dst` |
 | Const | writes `:value` into `:dst` |
-| ValueConst | writes `:value`, an immediate or a native, into `:dst`; a heap value stops leek with `:bad-operand` |
+| ValueConst | writes `:value` into `:dst` where it is an immediate, a native or a closure of the host; for any other heap value, writes the pointer to the constant's region, which the outside owns |
 | MaterializeConst | makes a region that holds a fresh copy of `:template`, and writes its pointer into `:dst` |
 | MakeArrayMut | makes a region whose value is a mutable array of `:elements`, and writes its pointer into `:dst` |
 | List | makes a region whose value is a pair of `:head` and `:tail`, and writes its pointer into `:dst` |
@@ -100,6 +100,10 @@ region holds:
 | any other heap value | none: leek stops with `:no-rule`, because the template holds a second heap value, or a value leek has no shape for |
 | an immediate | none: leek stops with `:bad-operand` |
 
+The first ValueConst of a heap constant reads the constant as a template, by
+the rows above. So the region of a constant holds a copy of it, and a constant
+that the table gives no value stops leek with `:no-rule`.
+
 ## The operations
 
 | Kind | Each `:op` it takes |
@@ -122,8 +126,9 @@ Leek runs the host's intrinsic of the same name on the operands, as `%add` for
 
 ## The types
 
-A TypeOf, a type check and an ArrayMutLen read an immediate as the host value
-it is, so a native has the type `:native-fn` and is no closure. They read a
+A TypeOf, a type check and an ArrayMutLen read an immediate or a closure of
+the host as the host value it is. So a native has the type `:native-fn` and is
+no closure, and a closure of the host has the type `:closure`. They read a
 pointer by the shape of its region:
 
 | Shape | Its type | The type check that is true for it |

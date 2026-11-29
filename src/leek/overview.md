@@ -76,13 +76,21 @@ leaf. A leaf is one host value that holds no heap value: a string or bytes. A
 pointer is `[:heap n]`, where `n` numbers the regions in the order the run
 makes them. No immediate is an array, so no pointer reads as an immediate.
 
-Each region has an owner: the fiber, or the region of a container
+Each region has an owner: the fiber, the region of a container, or the outside
 ([the memory model](../../docs/spec/memory.md)). A step that makes a value
 gives its region to the fiber. Only a Move changes an owner
 ([moves](../../docs/spec/moves.md)). A step that makes a container, or stores
 into one, writes a pointer to each value it puts there and moves nothing. A
 Move of a form that the moves document refuses stops leek with `:bad-operand`,
 so no chain of owners is a cycle.
+
+A heap constant belongs to no fiber of the run, so the outside owns its
+region. The first ValueConst that loads a constant makes that region, and each
+later load of the constant writes the same pointer. Leek knows a constant by
+`%identical?`, so two constants that hold equal values have two regions. A
+Move or a Release of a value whose region the outside owns stops leek with
+`:bad-operand`, because the running fiber does not own that region. No step
+frees such a region, and the sweep gives no `:unreached` for one.
 
 A free frees the region it names, and every region whose chain of owners
 reaches that region. A Release frees the region its value's pointer names, and
@@ -128,6 +136,10 @@ of arguments other than that function's `:params` stops leek with
 `:bad-operand`. A callee that is no closure and no native stops leek with
 `:no-rule`.
 
+A constant that is a closure of the host has no region: its ValueConst writes
+the closure itself. A Call of one stops leek with `:no-rule`, as any callee
+that points to no closure does, because the unit holds no function for it.
+
 A LoadCaptureRaw reads its closure. Where the closure's region is freed, it
 draws `:stale`, with no register. A LoadCaptureRaw at an index past the
 capture count reads a local slot ([refused](../../docs/spec/refused.md)), and
@@ -148,8 +160,10 @@ Leek reads the native's `:spec` from `compile/primitives`
 stops leek with `:no-spec`. A `:spec` with a crossing or a resumed parameter,
 or a payload result, stops leek with `:no-rule`, because leek holds no fiber.
 An argument that points to a closure stops leek with `:no-rule`, because the
-native would run the closure outside leek. An argument that points to a cell
-stops leek with `:no-rule` too, because no host value stands for a cell.
+native would run the closure outside leek. So does an argument that is a
+closure of the host, or that points to a region whose value holds one. An
+argument that points to a cell stops leek with `:no-rule` too, because no host
+value stands for a cell.
 
 Leek calls the native itself, on a copy of each argument that points to a
 region. A copy holds the items of the region's value, and each pointer among

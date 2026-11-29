@@ -2,7 +2,7 @@
 
 <!-- audited: 2026-11-29 -->
 
-A design, not yet built: the shapes and the owner that new rules need, each kind leek has no rule for, and the kind test.
+A design, not yet built: the shapes that new rules need, each kind leek has no rule for, and the kind test.
 
 [The rules](rules.md) lists the kinds leek runs today, and says what a rule
 and its table are. [The facts](../../docs/spec/facts.md) gives a rule to each kind
@@ -30,31 +30,13 @@ with a second heap value inside it still stops leek with `:no-rule`, as the
 overview says of a native. A TypeOf and a type check read a struct by its
 shape, as [the rules](rules.md) say of each shape leek holds today.
 
-## The outside
-
-A heap constant belongs to no fiber of the run. Its region has the owner
-`:outside`: one region for each constant, made the first time a ValueConst
-loads it. Leek compares two constants with `%identical?`, because `identical?`
-compares contents.
-
-| Step | On a region the outside owns |
-|------|------------------------------|
-| a Move | refused, because the running fiber does not own it |
-| a free that reaches it | stops leek with `:bad-operand` |
-| the sweep | gives no `:unreached` |
-
-A constant that is a closure of the host is no region. A call to one stops
-leek with `:no-rule`, until a unit can name the functions of another unit.
-
 ## The kinds
 
 Each rule joins the module that the last column names
-([the overview](overview.md)). The rule of ValueConst is in
-[plain](plain.lisp) today, and it moves to [make](make.lisp).
+([the overview](overview.md)).
 
 | Kind | What leek does | Module |
 |------|----------------|--------|
-| ValueConst of a heap value | writes the pointer to the constant's region | [make](make.lisp) |
 | StructRest | makes a region that holds a struct of the keys of `:src` that `:exclude-keys` does not name, each pointer kept | [make](make.lisp) |
 | StructGetOrNil | writes the value of `:key`, or nil where its struct has none | [read](read.lisp) |
 | StructGetDestructure | writes the value of `:key`, and raises where its struct has none | [read](read.lisp) |
