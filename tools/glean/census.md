@@ -1,6 +1,6 @@
 # The census
 
-<!-- audited: 2026-11-23 -->
+<!-- audited: 2026-11-28 -->
 
 The census compares each spec fence's hand facts with glean's facts of its program, and counts each mismatch by its cause.
 
@@ -47,7 +47,7 @@ explains it:
 | `:unruled` | A kind with no rule, or a call of a native with no `:spec`, gives no `store`, `read` or `remove` fact. `get`, `first`, `rest` and `length` declare nothing |
 | `:error-path` | `push`, `put` and a compare inline into a type dispatch, whose error emit makes values the hand facts lack |
 | `:grafted` | A function defined in the same source is inlined, so its call disappears, and the values its body makes are glean's alone |
-| `:unnamed` | The hand facts name a value by a letter, and glean names it by its register or slot, so it counts in each answer alone |
+| `:unnamed` | The hand facts name a value by a letter, and glean names it by its register, its slot, or a binding a grafted callee brings, so it counts in each answer alone |
 | `:captures` | The judge runs no captures, as a fence's check does |
 | `:returning` | The judge runs no `returning`, so it releases a returned value before the exit, and the other side releases that value under another name or not at all |
 | `:closure-result` | The hand facts write the result of a closure call that makes it as an `alloc`, and glean gives the call alone |
@@ -88,7 +88,7 @@ itself:
 | Cause | The census claims |
 |-------|-------------------|
 | `:grafted` | the result and each argument of a hand `call` whose callee no glean `call` names. A glean callee `[:fn k]` names the closure's name. Also each value glean makes at a point whose `:at` line is a line of that callee's own function in the unit, and each value it passes into |
-| `:unnamed` | a hand name no glean fact holds and no `:slots` or `:captures` entry of the unit binds. Also a glean `[:slot s]`, `[:reg r]` or `[:const p]` in a judgment where a hand name is unnamed |
+| `:unnamed` | a hand name no glean fact holds and no `:slots` or `:captures` entry of the unit binds. Also a glean `[:slot s]`, `[:reg r]` or `[:const p]`, or a name an entry binds that the fence's source never writes, in a judgment where a hand name is unnamed |
 | `:captures` | a name in one answer alone under the raw judge, and in neither alone under `judged` over `with-captures`, as [capture](../../docs/spec/capture.md) defines them |
 | `:returning` | a name in one answer alone under the raw judge, and in neither alone once `returning` adds each returned value's use at its exit to both fact sets, as [return](../../docs/spec/return.md) defines it |
 | `:closure-result` | a hand `alloc(v, p)` whose `v` is the result of a glean `call` to a callee that is no native |
