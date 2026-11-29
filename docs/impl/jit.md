@@ -1,6 +1,6 @@
 # JIT
 
-<!-- audited: 2026-11-27 -->
+<!-- audited: 2026-11-29 -->
 
 The JIT compiles hot functions from LIR to native code using Cranelift.
 
@@ -21,9 +21,9 @@ Cranelift keeps the flag data in a table on the function
 (`func.dfg.mem_flags`) and puts a `MemFlags` handle — an index into that table
 — on the instruction. `InstBuilder::load` interns for its caller, so the
 translator passes `MemFlagsData` by value and holds no handle of its own. That
-is worth keeping: a handle means "trusted" only inside the function whose
-table minted it, so a handle cached across functions would index a table where
-the same slot holds different flags, or nothing at all.
+is worth keeping. A handle means "trusted" only inside the function whose
+table minted it. Cached across functions, it would index a table where the
+same slot holds different flags, or nothing at all.
 
 `load_value_slot` ([translate.rs](../../src/jit/translate.rs)) is where the JIT
 names those flags for a `Value`.
@@ -36,9 +36,10 @@ kill word ([jit-fuel.md](jit-fuel.md)).
 ## Stores into stack slots
 
 The JIT hands the runtime a pointer to consecutive `Value`s in a stack slot in
-several places: the arguments of a call and of a tail call, the elements of an
-array, the captures of a closure, the members of a region group, the pairs of a
-parameter frame, and the locals and operands a suspend saves. Each writes a
+several places. The slot holds the arguments of a call or a tail call, the
+elements of an array, or the captures of a closure. It also holds the members
+of a region group, the pairs of a parameter frame, or the locals and operands a
+suspend saves. Each writes a
 `Value` as two words into a slot it sized itself.
 
 `store_value_slot` ([translate.rs](../../src/jit/translate.rs)) is the one site
@@ -70,9 +71,10 @@ last, because every self tail call jumps to it.
 ## Arithmetic: the tag-check diamond, and skipping it
 
 A binary operation, a comparison and a negation each compile to a diamond
-([fastpath.rs](../../src/jit/fastpath.rs)): test both tags for `TAG_INT`, then either the native
-integer instruction or a call to the runtime helper, merging on a two-parameter
-block. Division and remainder add a second test for a zero divisor.
+([fastpath.rs](../../src/jit/fastpath.rs)). It tests both tags for `TAG_INT`,
+runs the native integer instruction or a call to the runtime helper, and merges
+on a two-parameter block. Division and remainder add a second test for a zero
+divisor.
 
 An instruction carrying `OperandProof::Int` skips the tag test and the helper
 call, leaving the integer instruction inline with no branch and no merge
@@ -82,6 +84,13 @@ about the operands' type.
 
 Nothing else changes. The elided path is the one the tag test would have chosen,
 because the operands are integers.
+
+An Eq or Ne whose operand is a keyword constant compares tag and payload inline.
+The lowerer marks such a comparison `OperandProof::Keyword` ([lir.md](lir.md)).
+A keyword equals only a value with its own tag and payload
+([eq.rs](../../src/value/repr/eq.rs)), so the two words decide `=` and
+`elle_jit_eq` never runs. A `match` on `type-of` tests each keyword arm this
+way.
 
 ## Function selection
 
@@ -235,7 +244,7 @@ background poll, the diagnostic drain, and the synchronous compile that
 
 `jit_cache`, `jit_pending`, and `jit_rejections` key entries by the raw
 address of a code object's bytecode (`bytecode().as_ptr()`). A raw address
-identifies a function only while that allocation is alive: bytecode lives in a
+identifies a function only while that allocation is alive. Bytecode lives in a
 code object's payload, in its compile unit's code region, which frees when the
 unit and the last header built from it are gone
 ([region/template.md](region/template.md)). So a dropped compile unit frees its
@@ -287,9 +296,10 @@ Pinning tests: [jit_entry/tests.rs](../../src/vm/jit_entry/tests.rs).
 ## How a signal leaves compiled code
 
 Compiled code has no resume point of its own. An `Emit` spills the frame's
-live locals and its operands and calls `elle_jit_yield`, which installs the signal in
-`fiber.signal` and parks the frame as a bytecode frame at the emit's resume
-ip, so the interpreter runs the continuation when the fiber resumes. An error
+live locals and its operands and calls `elle_jit_yield`. That helper installs
+the signal in `fiber.signal` and parks the frame as a bytecode frame at the
+emit's resume ip, where the interpreter runs the continuation when the fiber
+resumes. An error
 emit parks the same way, because an error unwinds nothing
 ([unwind.md](region/unwind.md)).
 
@@ -304,14 +314,14 @@ instruction that raised. The check after it finds the signal and calls
 behind whatever frames the callee parked. A tail call parks the same way at the
 ip past the tail call, where the interpreter's fall-through block starts, so
 the resume runs the releases the frame still owed ([park.md](region/park.md)).
-In every function that may signal, the emitter records the resume ip of each
-emit, each call, each tail call and each instruction that may raise, with the
-operand stack at that point, during LIR emission. These two helpers read them.
+In every function that may signal, LIR emission records a resume ip and the
+operand stack there for each emit, each call, each tail call and each
+instruction that may raise. These two helpers read them.
 
-The frame that raised parks first, and it records its raise site in the
-delivery ledger as the interpreter's parker does: `Emit` for an emit,
-`NoResult` for an instruction that produces no value, and `Call` for the rest
-([vm.md](vm.md)).
+The frame that raised parks first, and records its raise site in the delivery
+ledger as the interpreter's parker does ([vm.md](vm.md)). The site is `Emit`
+for an emit, `NoResult` for an instruction that produces no value, and `Call`
+for the rest.
 
 ## Configuration
 

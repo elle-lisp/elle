@@ -1,6 +1,6 @@
 # LIR — Low-level IR
 
-<!-- audited: 2026-11-26 -->
+<!-- audited: 2026-11-29 -->
 
 LIR is an SSA-form intermediate representation with virtual registers,
 basic blocks, and explicit control flow.
@@ -40,10 +40,8 @@ succeeded or failed. Nothing the lowerer returns points into it.
   working region.
 - **The function under construction** — a `RegionVec` of nodes per block,
   and the function's pool, constants, template bytes, values and file table,
-  each a `RegionVec` too. Its header is **`LirHead`**: the name, arity,
-  signal, slot and capture counts, the binding each slot holds, capture
-  masks, vararg kind, rest-list layout, region table, merge set and release
-  tables, as plain fields the lowerer writes.
+  each a `RegionVec` too. Its header is **`LirHead`**, plain fields the
+  lowerer writes, which [the LIR module](../../src/lir/overview.md) lists.
 - **`begin_function`** stacks a function. A lambda's body is lowered while
   its parent's open block is half built, so the parent's state waits on the
   stack, untouched, and resumes when the lambda finishes. The head also
@@ -72,9 +70,6 @@ succeeded or failed. Nothing the lowerer returns points into it.
 
 `Lowerer::lower` answers a **`FrozenModule`**: the entry function and every
 closure its `MakeClosure` instructions name by `ClosureId`, each a `LirOwned`.
-
-`PushParamFrame` carries its (parameter, value) pairs as one flat register
-list, parameter first.
 
 ### Instructions and constants
 
@@ -234,10 +229,16 @@ against — and marks the instruction `Int` when every one of them is exactly
 `int`. Nothing downstream may set the proof: a backend that guessed would be
 asserting what only the front end can know.
 
-Build an instruction with `InstrRef::binop`, `compare` or `unary` to claim
-nothing, and with `int_binop`, `int_compare` or `int_unary` to carry the proof.
+`OperandProof::Keyword` marks an `Eq` or `Ne` whose operand is a keyword
+constant: a `match` pattern's keyword literal, or a `%eq` or `%ne` argument the
+lowerer knows to be a keyword. Only the JIT spends it ([jit.md](jit.md)).
 
-What each backend spends it on:
+Build an instruction with `InstrRef::binop`, `compare` or `unary` to claim
+nothing, and with `int_binop`, `int_compare` or `int_unary` to carry `Int`.
+`keyword_compare` carries `Keyword`, and refuses any comparison but `Eq` and
+`Ne`.
+
+What each backend spends `Int` on:
 
 | Backend | Unproven | Int |
 |---------|----------|-----|
@@ -321,4 +322,3 @@ arguments.
 
 - [impl/hir.md](hir.md) — HIR analysis before lowering
 - [impl/bytecode.md](bytecode.md) — bytecode emitted from LIR
-- [impl/jit.md](jit.md) — JIT translates LIR directly

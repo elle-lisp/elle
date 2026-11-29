@@ -1,6 +1,6 @@
 # LIR
 
-<!-- audited: 2026-11-27 -->
+<!-- audited: 2026-11-29 -->
 
 The LIR module's types, how a reader walks a frozen function, and the rules every block and register keeps.
 
@@ -31,7 +31,7 @@ An instruction, in both forms:
 | `TemplateBytes`, `Slots`, `ConstList`, `Offers` | The borrowed operands an `InstrRef` carries: a `MaterializeConst`'s encoded template, a tail call's stash slots, a `StructRest`'s keys, a call's moves or late mints |
 | `Offer` | One entry of `Offers`: an argument position below `Offer::LIMIT`, and the slot the frame's release loads ([handoff.md](../../docs/impl/region/handoff.md)) |
 | `OfferBuf` | The offers the lowerer gathers for one call, lent to its instruction as `Offers` |
-| `OperandProof` | What the front end proved about an operation's operands: nothing, or that every one is an integer |
+| `OperandProof` | What the front end proved about an operation's operands: nothing, that every one is an integer, or that one operand of an `Eq` or `Ne` is a keyword constant |
 | `Terminator` | How a block exits: `Return`, `Jump`, `Branch`, `Emit`, `Unreachable` |
 | `Reg` | Virtual register, `repr(transparent)` over its `u32` |
 | `Label` | Basic block identifier |
