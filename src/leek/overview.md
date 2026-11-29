@@ -13,7 +13,8 @@ shares no code with the compiler. `elle leek` waits for a lowering that emits
 
 | File | What it holds |
 |------|---------------|
-| [leek.lisp](leek.lisp) | `leek`: the frame, the run from block to block, and the answer |
+| [leek.lisp](leek.lisp) | `leek`: the stack of frames, the run from block to block, and the answer |
+| [frames.lisp](frames.lisp) | A frame: its function's blocks, its registers and its closure, and the roots of a stack |
 | [heap.lisp](heap.lisp) | The regions: making, owning, freeing, and what a value reaches |
 | [kinds.lisp](kinds.lisp) | The rule of each kind leek runs |
 | [natives.lisp](natives.lisp) | The rule of a Call: a native run on copies of its arguments, read by its `:spec` |
@@ -34,7 +35,7 @@ and `p` the step's point in view order.
 
 | `:verdict` | Where leek gives it | Its other keys |
 |------------|---------------------|----------------|
-| `:stale` | a step reads a register whose value reaches a freed region | `:reg`, the register; `:freed`, the point of the free |
+| `:stale` | a step reads a register whose value reaches a freed region, or a capture out of a freed closure | `:reg`, the register, or nil for a capture; `:freed`, the point of the free |
 | `:twice` | a free reaches a region that is already freed | `:freed`, the point of the first free |
 | `:unreached` | a region that nothing reaches is not freed | `:made`, the point of the step that made the region |
 
@@ -44,23 +45,24 @@ error of a Call also names its native as `:native`.
 
 | `:reason` | Where leek stops |
 |-----------|------------------|
-| `:no-rule` | a kind with no rule below, or a Call that leek cannot run, as the natives below say |
+| `:no-rule` | a kind with no rule below, or a Call that leek cannot run, as the natives and the closures below say |
 | `:bad-operand` | a step that applies its kind to a value the kind does not take, or a native that raises an error |
 | `:no-spec` | a Call to a native that declares no `:spec` |
 
 ## The model
 
 Each step that allocates makes one region, and that region holds the one value
-the step makes: an array, a mutable array or a pair. A pointer is `[:heap n]`,
-where `n` numbers the regions in the order the run makes them. No immediate is
-an array, so no pointer reads as an immediate.
+the step makes: an array, a mutable array, a pair or a closure. A pointer is
+`[:heap n]`, where `n` numbers the regions in the order the run makes them. No
+immediate is an array, so no pointer reads as an immediate.
 
 Each region has an owner: the fiber, or the region of a container
 ([the memory model](../../docs/spec/memory.md)). A step that makes a container,
 or stores into one, makes the container's region the owner of each region the
 container holds that the fiber owns. That is the Store rule for a mutable
 container, and the Allocation operand rule for an immutable one
-([the ownership rules](../../docs/spec/ownership.md)). Any other region the
+([the ownership rules](../../docs/spec/ownership.md)). A closure is the one
+exception: it owns only the captures its MakeClosure takes. Any other region a
 container holds keeps its owner, and the container holds a pointer to it. A
 container stored into itself, or into a region it owns, also keeps a pointer,
 so no chain of owners is a cycle.
@@ -70,8 +72,8 @@ reaches that region. A Release frees the region its value's pointer names, and
 a Release of an immediate frees nothing.
 
 A value reaches the region its pointer names. A region that is not freed
-reaches each region its value holds a pointer to. A freed region reaches no
-further.
+reaches each region its value holds a pointer to, and a closure reaches each of
+its captures. A freed region reaches no further.
 
 ## The invariants
 
@@ -80,41 +82,77 @@ a register whose value reaches a freed region draws `:stale`, at that step. A
 Release and a jump's arguments give no use ([the points](../../docs/spec/points.md)),
 so neither draws one.
 
-For the second invariant, the roots are the registers of the frame. A region
-is reached when a root's value reaches it. Leek checks after each step that
-writes over a register that held a pointer, and when the entry function
-returns, with the result as the only root. Each region that is neither freed
-nor reached draws `:unreached` once.
+For the second invariant, the roots are the registers of each frame on the
+stack, and the closure each frame runs. A region is reached when a root's value
+reaches it. Leek checks after each step that writes over a register that held
+a pointer, and when a function returns. A callee's return has the result and
+the frames below it as the roots, and the entry function's return has the
+result alone. Each region that is neither freed nor reached draws `:unreached`
+once.
 
 ## The kinds
 
-Leek runs one function, so a Call runs a native and no closure. Each register
-the kinds below read is a read under the first invariant, but for a Release's
-value and a jump's arguments.
+Each register the kinds below read is a read under the first invariant, but
+for a Release's value and a jump's arguments.
 
 | Kind | What leek does |
 |------|----------------|
-| Param | writes argument `:index` into `:dst` |
+| Param | writes argument `:index` of its frame into `:dst` |
 | Const | writes `:value` into `:dst` |
 | ValueConst | writes `:value`, a native, into `:dst`; any other value stops leek with `:bad-operand` |
 | MakeArrayMut | makes a region whose value is a mutable array of `:elements`, and writes its pointer into `:dst` |
 | List | makes a region whose value is a pair of `:head` and `:tail`, and writes its pointer into `:dst` |
+| MakeClosure | makes a region whose value is a closure over `:captures`, as the closures below say, and writes its pointer into `:dst` |
+| LoadCaptureRaw | writes capture `:index` of the frame's closure into `:dst` |
+| LoadSelf | writes the pointer to the frame's closure into `:dst` |
 | First, Rest | writes the head or the tail of the pair `:pair` points to into `:dst` |
 | Length | writes the number of elements of the array or mutable array `:src` points to into `:dst` |
-| Call | runs the native in `:func` on `:args`, as the natives below say, and writes its result into `:dst` |
+| Call | runs the native in `:func` on `:args`, as the natives below say, or the closure, as the closures below say, and writes its result into `:dst` |
+| TailCall | runs as a Call, but its frame ends where it enters a closure |
 | Release | frees, as the model says |
 | Jump | writes each of `:args` into the target block's parameter at its position, then runs that block |
 | Branch | runs `:then-label` with `:then-args` where `:cond` is neither nil nor false, and `:else-label` with `:else-args` otherwise, as a Jump does |
-| Return | ends the run with `:value` |
+| Return | ends the frame with `:value` |
+
+## The closures
+
+A frame holds the registers of one run of a function, and the closure that
+run belongs to. The entry function runs in the first frame, which holds no
+closure.
+
+A MakeClosure's `:closure-id` names the function of the unit whose `:id` it is.
+A MakeClosure that names no function, or that has a number of captures other
+than the length of that function's `:captures`, stops leek with
+`:bad-operand`. The closure's region owns the region of each capture at a
+position of `:takes` that the fiber owns, and borrows every other capture.
+
+A Call reads its callee, then each argument. A callee that points to a closure
+runs the closure's function in a new frame, on the values of `:args`. A number
+of arguments other than that function's `:params` stops leek with
+`:bad-operand`. A callee that is no closure and no native stops leek with
+`:no-rule`.
+
+A LoadCaptureRaw reads its closure. Where the closure's region is freed, it
+draws `:stale`, with no register. A LoadCaptureRaw at an index past the
+capture count reads a local slot ([refused](../../docs/spec/refused.md)), and
+stops leek with `:no-rule`. A LoadCaptureRaw or a LoadSelf in a frame that
+holds no closure stops leek with `:no-rule`.
+
+A Return ends its frame. A callee's Return writes its value into the `:dst`
+of the Call that made the frame, and the frame below runs on from the step
+after that Call. The entry function's Return ends the run. A TailCall that
+enters a closure ends its own frame first, so the callee's Return writes where
+a Return of the TailCall's frame would have written. A TailCall to a native
+runs as a Call to it, and its frame runs on.
 
 ## The natives
 
-A Call reads its callee, then each argument. A callee that is not a native
-stops leek with `:no-rule`. Leek reads the native's `:spec` from
-`compile/primitives` ([the data form](../../docs/spec/form.md)), and a native
-that declares none stops leek with `:no-spec`. A `:spec` with a crossing or a
-resumed parameter, or a payload result, stops leek with `:no-rule`, because
-leek holds no fiber.
+Leek reads the native's `:spec` from `compile/primitives`
+([the data form](../../docs/spec/form.md)), and a native that declares none
+stops leek with `:no-spec`. A `:spec` with a crossing or a resumed parameter,
+or a payload result, stops leek with `:no-rule`, because leek holds no fiber.
+An argument that points to a closure stops leek with `:no-rule`, because the
+native would run the closure outside leek.
 
 Leek calls the native itself, on a copy of each argument that points to a
 region. A copy holds the items of the region's value, and each pointer among

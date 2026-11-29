@@ -5,8 +5,8 @@
 How the language decides that a program is accepted: Datalog rules over the core forms, a verifier for the IR, and leek as the exact judge.
 
 The verifier and leek's generator are a design, and neither is built.
-[Leek](../../src/leek/overview.md) runs one function, over the kinds its
-document names. [The memory model](memory.md) is what the judgment enforces, and
+[Leek](../../src/leek/overview.md) runs a unit's functions and closures, over
+the kinds its document names. [The memory model](memory.md) is what the judgment enforces, and
 [the ownership rules](ownership.md) and [signatures](signature.md) are its
 rules in words.
 
