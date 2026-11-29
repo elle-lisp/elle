@@ -43,11 +43,17 @@
   "A Param of the parameter INDEX into the register DST."
   {:kind :param :dst dst :index index})
 
-(defn closure-of [dst id captures &named takes]
-  "A MakeClosure of the function ID over the registers CAPTURES into the
-   register DST, taking the captures at the positions TAKES; no :takes without it."
-  (def node {:kind :make-closure :dst dst :closure-id id :captures captures})
-  (if (nil? takes) node (put node :takes takes)))
+(defn closure-of [dst id captures]
+  "A MakeClosure of the function ID over the registers CAPTURES into the register DST."
+  {:kind :make-closure :dst dst :closure-id id :captures captures})
+
+(defn move-of [v &named into]
+  "A Move of the register V into the register INTO, or to the fiber without INTO."
+  (if (nil? into) {:kind :move :value v} {:kind :move :value v :into into}))
+
+(defn pop-of [dst src]
+  "A Pop of the last element of the register SRC into the register DST."
+  {:kind :pop :dst dst :src src})
 
 (defn capture-of [dst index]
   "A LoadCaptureRaw of the capture INDEX into the register DST."

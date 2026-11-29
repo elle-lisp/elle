@@ -29,8 +29,9 @@
 (def returned
   (function [(make-block 0
                          [(array-of 0 [])  # 0  x, region 0
-                          (array-of 1 [0])]  # 1  m, region 1, owns x
-                         (ret 1))]))  # 2
+                          (array-of 1 [0])  # 1  m, region 1
+                          (move-of 0 :into 1)]  # 2  m owns x
+                         (ret 1))]))  # 3
 (expect-run (leek [returned]) [:heap 1] [] "the result and what it owns")
 
 # Each pass makes y into register 2. The second pass writes over the first

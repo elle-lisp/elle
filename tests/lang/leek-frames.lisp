@@ -103,13 +103,15 @@
                           {:kind :list :dst 2 :head 0 :tail 1}  # 2  (3), region 0
                           (const-of 3 2)  # 3
                           {:kind :list :dst 4 :head 3 :tail 2}  # 4  (2 3), region 1
-                          (const-of 5 1)  # 5
-                          {:kind :list :dst 6 :head 5 :tail 4}  # 6  (1 2 3), region 2
-                          (closure-of 7 0 [])  # 7  k, region 3
-                          (call-of 8 7 [6])  # 8
-                          (release 7)  # 9
-                          (release 6)]  # 10
-                         (ret 8))]))  # 11
+                          (move-of 2 :into 4)  # 5
+                          (const-of 5 1)  # 6
+                          {:kind :list :dst 6 :head 5 :tail 4}  # 7  (1 2 3), region 2
+                          (move-of 4 :into 6)  # 8
+                          (closure-of 7 0 [])  # 9  k, region 3
+                          (call-of 8 7 [6])  # 10
+                          (release 7)  # 11
+                          (release 6)]  # 12
+                         (ret 8))]))  # 13
 (expect-run (leek [walks heads]) 1 []
             "a closure that calls itself, three frames deep")
 

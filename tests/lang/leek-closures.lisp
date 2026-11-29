@@ -1,14 +1,14 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# Leek makes a closure that owns the captures it takes and borrows the rest, and reads each capture out of it.
+# Leek makes a closure that borrows its captures until a Move moves one into it, and reads each capture out of it.
 # src/leek/overview.md
 #
 # The counter-factuals: a leek whose LoadCaptureRaw read the frame's arguments
 # would answer 1 from `(caller :first)`, and one whose Param read the entry's
 # arguments would answer nil from `(caller :rest)`. A leek that made a closure
 # own each capture the fiber owns would draw :stale at the read of a in
-# `borrows`. One that ignored :takes would report a unreached at the exit of
-# `takes`, and see no stale read in `takes-read`. A leek that numbered a
+# `borrows`. One that ignored the Move would report a unreached at the exit of
+# `moved-in`, and see no stale read in `moved-read`. A leek that numbered a
 # callee's points as its caller's would give [nil 1] in `freed-first`. One that
 # read a capture without its closure would see nothing in `frees-self`. A leek
 # that ran a MakeClosure it cannot match to a function would stop later, at a
@@ -62,28 +62,31 @@
 (expect-run (leek [borrows measures]) 0 []
             "a borrowed capture outlives its closure")
 
-# k takes a, so the release of k frees a.
-(def takes
+# a moves into k at its last direct read, so the release of k frees a.
+(def moved-in
   (function [(make-block 0
                          [(array-of 0 [])  # 0  a, region 0
-                          (closure-of 1 0 [0] :takes [0])  # 1  k, region 1
+                          (closure-of 1 0 [0])  # 1  k, region 1
                           (length-of 2 0)  # 2
-                          (call-of 3 1 [])  # 3
-                          (release 1)]  # 4
-                         (ret 3))]))  # 5
-(expect-run (leek [takes measures]) 0 [] "a taken capture dies with its closure")
+                          (move-of 0 :into 1)  # 3  k owns a
+                          (call-of 3 1 [])  # 4
+                          (release 1)]  # 5
+                         (ret 3))]))  # 6
+(expect-run (leek [moved-in measures]) 0 []
+            "a capture moved into its closure dies with it")
 
-(def takes-read
+(def moved-read
   (function [(make-block 0
                          [(array-of 0 [])  # 0  a, region 0
-                          (closure-of 1 0 [0] :takes [0])  # 1  k, region 1
-                          (call-of 2 1 [])  # 2
-                          (release 1)  # 3
-                          (length-of 3 0)]  # 4  reads a
-                         (ret 3))]))  # 5
-(expect-run (leek [takes-read measures]) 0
-            [{:verdict :stale :at [nil 4] :reg 0 :region 0 :freed [nil 3]}]
-            "a taken capture read after its closure's release")
+                          (closure-of 1 0 [0])  # 1  k, region 1
+                          (move-of 0 :into 1)  # 2  k owns a
+                          (call-of 2 1 [])  # 3
+                          (release 1)  # 4
+                          (length-of 3 0)]  # 5  reads a
+                         (ret 3))]))  # 6
+(expect-run (leek [moved-read measures]) 0
+            [{:verdict :stale :at [nil 5] :reg 0 :region 0 :freed [nil 4]}]
+            "a moved capture read after its closure's release")
 
 # k reaches a, which is freed before the call, and the callee reads a.
 (def freed-first
