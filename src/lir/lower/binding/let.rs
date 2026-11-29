@@ -18,11 +18,7 @@ impl<'a> Lowerer<'a> {
         body: &Hir,
         hir_id: HirId,
     ) -> Result<Reg, String> {
-        let region_id = if self.region_scope_check(hir_id) {
-            self.scope_region_id(hir_id)
-        } else {
-            None
-        };
+        let region_id = self.tail_scope_region_id(hir_id, body);
         // Allocate slots and lower initializers
         for (binding, init) in bindings {
             self.try_seed_immutable(*binding, init);
@@ -132,21 +128,38 @@ impl<'a> Lowerer<'a> {
             self.deferred_decref_points.remove(&init.id);
             self.emit_decrefs_for(init.id, None);
         }
-        // For a tail call in a scoped let, emit the scope's `DecrefRegion`
-        // before the tail call through the pending mechanism.
-        let tail_scoped = region_id.is_some() && Self::body_is_tail_call(body);
+        self.lower_scope_body(region_id, body)
+    }
+
+    /// The slot of a binder's scope region, claimed only where the body is a
+    /// tail call, the one path that releases the region by its slot. Claiming
+    /// it anywhere else mints a region-table entry no instruction names.
+    ///
+    /// Asked before the bindings lower, so the slot takes the place in the
+    /// table it always took.
+    fn tail_scope_region_id(&mut self, hir_id: HirId, body: &Hir) -> Option<StaticRegion> {
+        if self.region_scope_check(hir_id) && Self::body_is_tail_call(body) {
+            self.scope_region_id(hir_id)
+        } else {
+            None
+        }
+    }
+
+    /// Lower a binder's body. A tail call in it frees the scope's region
+    /// through the pending mechanism, ahead of the call. Every other release
+    /// lands at its region's `decref_point`, emitted by `lower_expr`.
+    fn lower_scope_body(
+        &mut self,
+        region_id: Option<StaticRegion>,
+        body: &Hir,
+    ) -> Result<Reg, String> {
         if let Some(rid) = region_id {
-            if tail_scoped {
-                self.pending_free_regions.push(rid);
-            }
+            self.pending_free_regions.push(rid);
         }
         let result = self.lower_expr(body)?;
-        if tail_scoped {
+        if region_id.is_some() {
             self.pending_free_regions.pop();
         }
-        // Region-demise `DecrefRegion` is emitted by `lower_expr`'s
-        // `emit_decrefs_for` at each region's `decref_point` HirId.
-        let _ = region_id;
         Ok(result)
     }
 
@@ -156,11 +169,7 @@ impl<'a> Lowerer<'a> {
         body: &Hir,
         hir_id: HirId,
     ) -> Result<Reg, String> {
-        let region_id = if self.region_scope_check(hir_id) {
-            self.scope_region_id(hir_id)
-        } else {
-            None
-        };
+        let region_id = self.tail_scope_region_id(hir_id, body);
 
         // First allocate all slots with nil (or cells containing nil)
         for (binding, init) in bindings.iter() {
@@ -276,20 +285,8 @@ impl<'a> Lowerer<'a> {
             self.deferred_decref_points.remove(&init.id);
             self.emit_decrefs_for(init.id, None);
         }
-        let tail_scoped = region_id.is_some() && Self::body_is_tail_call(body);
-        if let Some(rid) = region_id {
-            if tail_scoped {
-                self.pending_free_regions.push(rid);
-            }
-        }
         self.mark_body_tail_strands(hir_id, body);
-        let result = self.lower_expr(body)?;
-        if tail_scoped {
-            self.pending_free_regions.pop();
-        }
-        // Region-demise DecrefRegion emission is in `lower_expr`.
-        let _ = region_id;
-        Ok(result)
+        self.lower_scope_body(region_id, body)
     }
 
     /// Mark what a binding scope's BODY strands when it leaves by a tail call.

@@ -74,6 +74,27 @@ fn functions(module: &FrozenModule) -> impl Iterator<Item = &LirOwned> {
     std::iter::once(&module.entry).chain(&module.closures)
 }
 
+/// The static region slots the instructions and terminators of every function
+/// in `module` name, read off their debug form, which prints every slot as
+/// `StaticRegion(N)`.
+fn named_slots(module: &FrozenModule) -> Vec<u32> {
+    let mut text = String::new();
+    for func in functions(module) {
+        for block in func.view().blocks() {
+            for instr in block.instrs() {
+                text.push_str(&format!("{instr:?}\n"));
+            }
+            text.push_str(&format!("{:?}\n", block.terminator()));
+        }
+    }
+    let mut slots = Vec::new();
+    for piece in text.split("StaticRegion(").skip(1) {
+        let digits: String = piece.chars().take_while(char::is_ascii_digit).collect();
+        slots.push(digits.parse().expect("a StaticRegion prints its slot"));
+    }
+    slots
+}
+
 /// How many instructions of every function in `module` satisfy `pred`.
 fn count_in_module(module: &FrozenModule, pred: impl Fn(&InstrRef<'_>) -> bool) -> usize {
     functions(module).map(|f| func_count(f, &pred)).sum()
@@ -228,6 +249,7 @@ mod coalesce;
 mod cycletail;
 mod heap;
 mod keyword;
+mod lets;
 mod loops;
 mod merge;
 mod regs;
