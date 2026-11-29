@@ -1,5 +1,5 @@
-(elle/epoch 17)
-# audited: 2026-11-17
+(elle/epoch 19)
+# audited: 2026-11-29
 # Fetches the AWS Smithy models a run names, and generates the Elle API module of each.
 # docs/stdlib/aws/README.md
 #
@@ -11,43 +11,8 @@
 # older than the model.
 # To force regeneration, delete the generated file first.
 
-(def tls-p (import "plugin/tls"))
-(def tls ((import "std/tls") tls-p))
-
-(defn https-get [host path]
-  (def conn (tls:connect host 443))
-  (defer
-    (tls:close conn)
-    (tls:write conn
-               (concat "GET " path " HTTP/1.1\r\n" "Host: " host "\r\n"
-                       "Connection: close\r\n\r\n"))
-    (def line (tls:read-line conn))
-    (def status (parse-int (get (string/split (string/trim line) " ") 1)))
-    (def headers @{})
-    (forever
-      (let [hline (tls:read-line conn)]
-        (when (or (nil? hline) (= (string/trim hline) "")) (break nil))
-        (def colon (string/find hline ":"))
-        (when (not (nil? colon))
-          (put headers (keyword (string/lowercase (slice hline 0 colon)))
-               (string/trim (slice hline (+ colon 1)))))))
-    (def te (get headers :transfer-encoding))
-    (def cl (get headers :content-length))
-    (def body
-      (cond
-        (and te (string-contains? (string/lowercase te) "chunked"))
-          (let [chunks @[]]
-            (forever
-              (let [sz (parse-int (string/trim (tls:read-line conn)) 16)]
-                (when (= sz 0)
-                  (tls:read-line conn)
-                  (break (if (empty? chunks) (bytes) (apply concat chunks))))
-                (def chunk (tls:read conn sz))
-                (push chunks chunk)
-                (tls:read-line conn))))
-        (not (nil? cl)) (tls:read conn (parse-int cl))
-        true (tls:read-all conn)))
-    {:status status :body body}))
+(def tls ((import "std/tls") (import "plugin/tls")))
+(def http ((import "std/http") :tls tls))
 
 (def services (drop 1 (sys/args)))
 (when (empty? services)
@@ -66,15 +31,16 @@
   (def @model-stat (file/stat model-path))
   (when (nil? model-stat)
     (eprintln service ": fetching model...")
-    (let [path (concat "/awslabs/aws-sdk-rust/main/aws-models/" service ".json")
-          result (https-get "raw.githubusercontent.com" path)]
+    (let [url (concat "https://raw.githubusercontent.com/awslabs/aws-sdk-rust/main/aws-models/"
+                      service ".json")
+          result (http:get url)]
       (when (not (= result:status 200))
         (eprintln service ": fetch failed (HTTP " result:status ")")
         (break nil))
       (def p (port/open model-path :write))
       (port/write p result:body)
       (port/close p)
-      (eprintln "  → " model-path " (" (length result:body) " bytes)")
+      (eprintln "  → " model-path " (" (length (bytes result:body)) " bytes)")
       (assign model-stat (file/stat model-path))))
 
   # ── Generate if needed ────────────────────────────────────────────
