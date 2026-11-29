@@ -26,9 +26,9 @@ the elle binary that holds a `Cargo.toml`. A plugin is looked for under the
 profile of the running binary (release or debug) first, then under the other.
 A prefix whose file does not exist falls through to the search below.
 
-A spec that starts with `./` or `../` names a file relative to `dir`, then
-relative to the working directory. Without `dir`, it names a file relative to
-the working directory alone. An absolute spec is looked for from the
+A spec that starts with `./` or `../` names a file relative to `dir`, or
+relative to the working directory without `dir`. With `dir`, it never names a
+file in the working directory. An absolute spec is looked for from the
 filesystem root alone. Any other spec is a bare spec, and is looked for in
 these directories, in order:
 
@@ -61,8 +61,8 @@ it and the two settings from `vm/config` ([config.md](../config.md)).
 (def from-cwd (string "./" (path/relative me (path/cwd))))
 (assert (= me (import/resolve from-cwd))
         "without a directory, a ./ spec names a file in the working directory")
-(assert (= me (import/resolve from-cwd "/nonexistent"))
-        "a ./ spec that names nothing in dir falls back to the working directory")
+(assert (not (first (protect (import/resolve from-cwd "/nonexistent"))))
+        "a ./ spec that names nothing in dir names nothing")
 (let [[ok? err] (protect (import/resolve "./no-such-module"))]
   (assert (and (not ok?) (= :io-error (get err :error)))
           "a spec that names no file raises :io-error"))

@@ -3280,8 +3280,8 @@
    std/X names lib/X.lisp under the project root, and plugin/X the plugin built
    under the root's target/, running profile first; a prefix whose file does not
    exist falls through to the search. A ./ or ../ SPEC is looked for in DIR,
-   then in the working directory. An absolute SPEC is looked for from the
-   filesystem root alone. Any other SPEC is looked for in DIR, or in the
+   or in the working directory without DIR. An absolute SPEC is looked for from
+   the filesystem root alone. Any other SPEC is looked for in DIR, or in the
    working directory without DIR, then in each --path entry, then in home.
    Raises :io-error when SPEC names no file. docs/modules/resolution.md holds
    the rules."

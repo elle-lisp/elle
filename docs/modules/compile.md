@@ -33,9 +33,7 @@ moves as one unit with its private modules. `include-file` already worked this
 way, and so do ES modules, Python's relative imports and Rust's `mod` paths. A
 path that names data, given to `file/read` or `port/open`, stays relative to
 the working directory. So there are two rules: code is relative to its file,
-and data to the process. A `./` spec that names no file beside its writer is
-looked for in the working directory next, so a program that names its modules
-from where it runs still finds them.
+and data to the process.
 
 Only the compiler knows which file wrote a form, so `(meta/location)` hands
 that fact to Elle code, and the `import` macro reads it. A form a macro builds
@@ -160,6 +158,10 @@ solved signals.
 rule for code and data, and every library pays for it: its imports break when
 a user runs from another directory. Passing the caller's directory at run time
 fails too, because a function that holds an import may run from any file.
+
+**A `./` spec that falls back to the working directory.** A program that
+names its modules from where it runs finds them, but a file where the user
+runs then loads in place of a library's missing private module.
 
 **A bare spec that searches the working directory first.** A program run from
 its own directory finds its modules, but a file where the user runs then
