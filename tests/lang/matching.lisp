@@ -1,5 +1,5 @@
 (elle/epoch 19)
-# audited: 2026-11-24
+# audited: 2026-11-28
 # match tries its arms in order and answers the body of the first whose pattern fits: literals, wildcards and bindings.
 # docs/match.md
 #
@@ -69,6 +69,31 @@
         "a second arm for the same quoted symbol is unreachable")
 (assert (compiles? "(defn f [s] (match s 'a 1 'b 2 _ 3))")
         "arms for two quoted symbols are both reachable")
+
+# ── A pattern is not a macro call ───────────────────────────────────
+
+# Counter-factual: the expander read (when a) as a call of the when macro, so
+# the arm's pattern became (if a (begin) nil), and no list of two matched it.
+(assert (= (match (list 1 2)
+             (when a) [when a]
+             _ :other) [1 2])
+        "a list pattern headed by a macro's name binds that name")
+(assert (= (match (list (list 1 2))
+             ((unless a)) [unless a]
+             _ :other) [1 2]) "a nested list pattern is not a call either")
+(assert (= (match {:k (list 1 2)}
+             {:k (when a)} a
+             _ :other) 2) "nor is a list pattern inside a struct pattern")
+(assert (= (match (list 1 2)
+             (or (when a) [when a]) a
+             _ :other) 2) "nor is an or-pattern's alternative")
+(assert (= (match (when true 5)
+             5 :five
+             _ :other) :five) "the value expands")
+(assert (= (match 3
+             x when
+             (when (> x 2) true) (unless false x)
+             _ 0) 3) "a guard and a body expand")
 
 # ── Arms are tried in order ─────────────────────────────────────────
 
