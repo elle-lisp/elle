@@ -217,7 +217,19 @@ facts it gives:
                                      {:kind :return :value 5})] :captures ['a])]
                   [free-facts [["first" 4] [:load-capture-raw 6]]])))
 
-  {:facts-of facts-of :fences [straight resume free]})
+  (def view-facts
+    {:param [[0 0]] :read [[1 0 1]] :immediate [2] :use [[0 1] [1 2] [1 3]] :return [[1 3]]
+     :next (exits 3)})
+  (def view (fence 'view
+    :doc "A SyntaxView reads its view out of its operand, and a StructHasKey answers an immediate."
+    :facts view-facts
+    :check (gives [(function [(make-block 0 [{:kind :param :dst 0 :index 0}
+                                        {:kind :syntax-view :dst 1 :src 0}
+                                        {:kind :struct-has-key :dst 2 :src 1 :key :a}]
+                                     {:kind :return :value 1})] :params 1)]
+                  [view-facts []])))
+
+  {:facts-of facts-of :fences [straight resume free view]})
 ```
 
 ## Not written yet
