@@ -1,0 +1,40 @@
+(elle/epoch 19)
+# audited: 2026-11-29
+# What leek's test files share: leek itself, the builders of a hand-built unit, and the check of an answer.
+# src/leek/overview.md
+# tests/lang/overview.md
+
+(def {:leek leek} ((import "../../../src/leek/leek")))
+(def {:function function :make-block make-block}
+  ((import "../../../docs/spec/points.md")))
+
+(defn array-of [dst elements]
+  "A MakeArrayMut of ELEMENTS into the register DST."
+  {:kind :make-array-mut :dst dst :elements elements})
+
+(defn const-of [dst value]
+  "A Const of VALUE into the register DST."
+  {:kind :const :dst dst :value value})
+
+(defn release [v]
+  "A Release of the register V."
+  {:kind :release :value v})
+
+(defn length-of [dst src]
+  "A Length of the register SRC into the register DST."
+  {:kind :length :dst dst :src src})
+
+(defn ret [v]
+  "A Return of the register V."
+  {:kind :return :value v})
+
+(defn expect-run [answer result verdicts what]
+  "Assert that leek's ANSWER returned RESULT and gave VERDICTS, in order."
+  (assert (= result (get answer :result)) (string what ": the result"))
+  (assert (= verdicts (get answer :verdicts)) (string what ": the verdicts")))
+
+(defn refusal-of [thunk]
+  "The error THUNK raises, which the assertion requires it to raise."
+  (def [ok? err] (protect (thunk)))
+  (assert (not ok?) "leek raises an error")
+  err)
