@@ -1,8 +1,8 @@
-(elle/epoch 18)
-## audited: 2026-11-22
+(elle/epoch 19)
+## audited: 2026-11-29
 ## `elle lsp` speaks JSON-RPC on its standard streams: the lifecycle, diagnostics, hover, completion, and its version.
 ## tests/cli/overview.md
-## src/lsp/AGENTS.md
+## src/lsp/overview.md
 ##
 ## Each message is a `Content-Length` header, a blank line, then that many
 ## bytes of JSON. The server's stderr is discarded, so a chatty server cannot

@@ -1,7 +1,7 @@
-// audited: 2026-11-09
+// audited: 2026-11-29
 //! How an `LError` renders: its description, its location in front, its source context, and its conversions.
 //!
-//! src/error/AGENTS.md
+//! src/error/overview.md
 
 use super::{ErrorKind, LError, TraceSource};
 use std::error::Error as StdError;

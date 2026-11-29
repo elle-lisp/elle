@@ -1,6 +1,6 @@
-// audited: 2026-09-28
+// audited: 2026-11-29
 //! Unit tests for the LSP compiler state (`super` is the parent impl module).
-//! src/lsp/AGENTS.md
+//! src/lsp/overview.md
 //! docs/impl/reader.md
 
 use super::*;

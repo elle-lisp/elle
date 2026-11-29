@@ -1,7 +1,7 @@
-// audited: 2026-11-26
+// audited: 2026-11-29
 //! The language server's resident state: the open documents, and the instance they compile against.
 //!
-//! src/lsp/README.md
+//! src/lsp/overview.md
 //! docs/impl/image/boot.md
 //!
 //! Each document keeps its source, its diagnostics and its symbol index. Every

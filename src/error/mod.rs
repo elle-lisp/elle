@@ -1,7 +1,7 @@
-// audited: 2026-10-21
+// audited: 2026-11-29
 //! The crate's one error type, the source locations it carries, and the map from bytecode offset to location.
 //!
-//! src/error/AGENTS.md
+//! src/error/overview.md
 
 pub mod formatting;
 mod types;
