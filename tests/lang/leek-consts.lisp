@@ -6,10 +6,11 @@
 # The counter-factuals: a leek whose ValueConst took a native alone would stop
 # at a symbol and at the empty list. A leek that made no region for a template
 # would see nothing in `unfreed`. A leek that made a leaf of any heap value
-# would run past the struct and the mutable array, and one that made a pair of
-# any list would run past `(1 2)`, whose tail is a second pair. A leek that
-# counted the host value of a leaf would answer 3 for the ArrayMutLen of
-# "abc". A leek that kept one template in two regions would read the two
+# would run past the struct and the mutable array. One that took a template's
+# items unread would run past `(1 2)`, whose tail is a second pair, and past
+# the array and the pair that hold a string. A leek that counted the host
+# value of a leaf would answer 3 for the ArrayMutLen of "abc". A leek that
+# kept one template in two regions would read the two
 # leaves of `leaf-equals` back as one, and report the other unreached. A leek
 # with no copy of a leaf would raise the host's error in `leaf-paired`, and
 # one that handed an operation a leaf's host value would answer true for the
