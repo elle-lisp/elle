@@ -235,3 +235,64 @@ fn every_struct_is_struct_accepts_reads_through_the_accessors() {
         );
     }
 }
+
+// The bytes a pointer-and-length accessor answers for `raw`, or `None` for a
+// null pointer.
+fn read_bytes(
+    accessor: extern "C" fn([u64; 2], *mut usize) -> *const u8,
+    raw: [u64; 2],
+) -> Option<Vec<u8>> {
+    let mut len = 0usize;
+    let ptr = accessor(raw, &mut len);
+    (!ptr.is_null()).then(|| unsafe { std::slice::from_raw_parts(ptr, len) }.to_vec())
+}
+
+// Spec: `is_string` accepts an `@string` and `is_bytes` accepts `@bytes`, so
+// `as_string` and `as_bytes` read one as they read its immutable twin. The
+// counter-factual is the array test's: a null pointer, which a plugin's
+// `get_string` turns into `None` for a value it was told is a string.
+#[test]
+fn every_string_and_bytes_the_predicates_accept_reads_through_the_accessors() {
+    let mut heap = FiberHeap::new();
+    let region = heap.new_runtime_region();
+    let text = "plugin-read";
+    let strings = [
+        (
+            "string",
+            crate::value::build::string(&mut heap, text, region),
+        ),
+        (
+            "@string",
+            crate::value::build::string_mut(&mut heap, text.as_bytes().to_vec(), region),
+        ),
+    ];
+    let bytes = [
+        (
+            "bytes",
+            crate::value::build::bytes(&mut heap, text.as_bytes().to_vec(), region),
+        ),
+        (
+            "@bytes",
+            crate::value::build::bytes_mut(&mut heap, text.as_bytes().to_vec(), region),
+        ),
+    ];
+
+    for (name, v) in strings {
+        let raw = from_value(v);
+        assert!(is_string(raw), "is_string accepts an {name}");
+        assert_eq!(
+            read_bytes(as_string, raw).as_deref(),
+            Some(text.as_bytes()),
+            "as_string reads an {name}"
+        );
+    }
+    for (name, v) in bytes {
+        let raw = from_value(v);
+        assert!(is_bytes(raw), "is_bytes accepts {name}");
+        assert_eq!(
+            read_bytes(as_bytes, raw).as_deref(),
+            Some(text.as_bytes()),
+            "as_bytes reads {name}"
+        );
+    }
+}

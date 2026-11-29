@@ -1,8 +1,23 @@
-//! Stable-ABI value accessors, type predicates, keyword access, and equality.
-//! These read from a `Value` (never allocate), so they take no `CallCtx`; the
-//! shared `to_value` transmute lives in the module root.
+// audited: 2026-11-29
+//! Stable-ABI value accessors, type predicates, keyword spelling and equality.
+//!
+//! docs/plugins.md
+//!
+//! None of them allocates. Only `as_keyword_name` takes a `CallCtx`, to spell
+//! a keyword through the calling instance's memo.
 
 use super::{intern_str, to_value};
+
+/// Answer `span`'s pointer and write its length to `out_len`, or answer null.
+fn hand_out(span: Option<(*const u8, usize)>, out_len: *mut usize) -> *const u8 {
+    match span {
+        Some((ptr, len)) => {
+            unsafe { *out_len = len };
+            ptr
+        }
+        None => std::ptr::null(),
+    }
+}
 
 // ── Accessors ─────────────────────────────────────────────────────────
 
@@ -47,25 +62,27 @@ pub(in crate::plugin_api) extern "C" fn is_truthy(val: [u64; 2]) -> bool {
     v.is_truthy()
 }
 
+/// The bytes of a string or an `@string`. An `@string`'s pointer outlives its
+/// read guard. It stays valid because a plugin call is synchronous and the
+/// ABI has no entry point that writes a store.
 pub(in crate::plugin_api) extern "C" fn as_string(val: [u64; 2], out_len: *mut usize) -> *const u8 {
     let v = unsafe { to_value(val) };
-    if let Some(ptr_and_len) = v.with_string(|s| (s.as_ptr(), s.len())) {
-        let (ptr, len) = ptr_and_len;
-        unsafe { *out_len = len };
-        ptr
-    } else {
-        std::ptr::null()
-    }
+    let span = match v.string_mut_read() {
+        Some(read) => Some((read.as_ptr(), read.len())),
+        None => v.with_string(|s| (s.as_ptr(), s.len())),
+    };
+    hand_out(span, out_len)
 }
 
+/// The bytes of a bytes or a `@bytes`, whose pointer outlives its read guard
+/// as an `@string`'s does in `as_string`.
 pub(in crate::plugin_api) extern "C" fn as_bytes(val: [u64; 2], out_len: *mut usize) -> *const u8 {
     let v = unsafe { to_value(val) };
-    if let Some(b) = v.as_bytes() {
-        unsafe { *out_len = b.len() };
-        b.as_ptr()
-    } else {
-        std::ptr::null()
-    }
+    let span = match v.bytes_mut_read() {
+        Some(read) => Some((read.as_ptr(), read.len())),
+        None => v.as_bytes().map(|b| (b.as_ptr(), b.len())),
+    };
+    hand_out(span, out_len)
 }
 
 pub(in crate::plugin_api) extern "C" fn type_name_of(
@@ -81,7 +98,8 @@ pub(in crate::plugin_api) extern "C" fn type_name_of(
 // ── Type predicates ───────────────────────────────────────────────────
 
 pub(in crate::plugin_api) extern "C" fn is_string(val: [u64; 2]) -> bool {
-    unsafe { to_value(val) }.is_string() || unsafe { to_value(val) }.is_string_mut()
+    let v = unsafe { to_value(val) };
+    v.is_string() || v.is_string_mut()
 }
 
 pub(in crate::plugin_api) extern "C" fn is_keyword(val: [u64; 2]) -> bool {
