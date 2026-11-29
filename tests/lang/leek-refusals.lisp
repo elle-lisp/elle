@@ -13,10 +13,6 @@
 
 (include-file "leek/helpers.lisp")
 
-(defn stop-of [instrs r]
-  "The error leek raises on a function of INSTRS that returns the register R."
-  (refusal-of (fn [] (leek [(function [(make-block 0 instrs (ret r))])]))))
-
 (expect-stop (stop-of [(native-of 0 "first") (call-of 1 0 [])] 1) :no-spec
              :call [nil 1] "first" "a native that declares no :spec")
 

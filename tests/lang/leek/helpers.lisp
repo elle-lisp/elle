@@ -63,6 +63,18 @@
   "A LoadSelf into the register DST."
   {:kind :load-self :dst dst})
 
+(defn cell-of [dst value]
+  "A MakeCaptureCell of the register VALUE into the register DST."
+  {:kind :make-capture-cell :dst dst :value value})
+
+(defn load-of [dst cell]
+  "A LoadCaptureCell of the register CELL into the register DST."
+  {:kind :load-capture-cell :dst dst :cell cell})
+
+(defn store-of [cell value]
+  "A StoreCaptureCell of the register VALUE into the register CELL."
+  {:kind :store-capture-cell :cell cell :value value})
+
 (defn ret [v]
   "A Return of the register V."
   {:kind :return :value v})
@@ -82,5 +94,9 @@
   "Assert that the error E is leek's, with REASON, KIND, AT and NATIVE."
   (assert (= [:leek reason kind at native]
              [e:error e:reason e:kind e:at e:native]) what))
+
+(defn stop-of [instrs r]
+  "The error leek raises on a function of INSTRS that returns the register R."
+  (refusal-of (fn [] (leek [(function [(make-block 0 instrs (ret r))])]))))
 
 (include-file "clean.lisp")

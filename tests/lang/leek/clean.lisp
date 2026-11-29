@@ -4,11 +4,12 @@
 # src/leek/plant.md
 # tests/lang/overview.md
 #
-# A test that adds a clean unit defines it in one of the two files below, and
+# A test that adds a clean unit defines it in one of the files below, and
 # names it here. A unit that draws a verdict stays in its own test file.
 
 (include-file "units.lisp")
 (include-file "calls.lisp")
+(include-file "cells.lisp")
 
 (def clean-units
   [["pair-reader :first" [(pair-reader :first)] []]
@@ -27,4 +28,7 @@
    ["borrows" [borrows measures] []] ["moved-in" [moved-in measures] []]
    ["frees-self-twin" [runs-k frees-self-twin] []]
    ["drops-twin" [holds drops-twin] []] ["tails" [tails ends] []]
-   ["native-tail" [native-tail] []] ["walks" [walks heads] []]])
+   ["native-tail" [native-tail] []] ["walks" [walks heads] []]
+   ["loads" [loads] []] ["stores" [stores] []]
+   ["cell-borrows" [cell-borrows] []] ["cell-owns-twin" [cell-owns-twin] []]
+   ["swapped" [swapped] []] ["shares" [shares sets] []]])
