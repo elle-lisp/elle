@@ -1,18 +1,20 @@
-// audited: 2026-10-21
-//! The dumper: a compacting copy of a sealed data graph into a scratch
-//! region, written out as an image file.
+// audited: 2026-11-29
+//! The dumper: a compacting copy of a value graph into a scratch region under
+//! a policy, written out as an image file.
 //!
 //! docs/impl/image/dumping.md
 //! docs/impl/image/format.md
+//! docs/impl/send/walk.md
 //!
-//! This file assembles the file: it copies the graph, asks emit.rs what the
-//! sections hold, and writes the result out under a temporary name. The file
-//! copy.rs owns the walk and the set of values it accepts, code.rs the half of
-//! it that copies a code object, and crossing.rs the two fields that may name a
-//! process-owned resource. The file emit.rs owns the page bytes and the streams
-//! that point into them, and payload.rs the part of that pass that walks a code
-//! payload and its LIR body. The file backing.rs owns the writers that put a
-//! slice's bytes into their place.
+//! This file holds `seal`, and assembles the file: it seals the graph, asks
+//! emit.rs what the sections hold, and writes the result out under a temporary
+//! name. The file policy.rs owns the column a seal runs under, and copy.rs the
+//! walk. code.rs owns the half of the walk that copies a code object, and
+//! crossing.rs the two fields that may name a process-owned resource. The file
+//! emit.rs owns the page bytes and the streams that point into them, and
+//! payload.rs the part of that pass that walks a code payload and its LIR body.
+//! The file backing.rs owns the writers that put a slice's bytes into their
+//! place.
 //!
 //! Determinism is engineered: the copy visits children in order, no map is
 //! ever iterated, and every table is sorted before it is written. Two dumps
@@ -24,6 +26,7 @@ mod copy;
 mod crossing;
 mod emit;
 mod payload;
+mod policy;
 
 #[cfg(test)]
 mod tests;
@@ -42,6 +45,8 @@ use self::copy::{copy_value, Walk};
 use self::emit::Placement;
 use super::format::{self, Header, PageEntry};
 use super::ImageError;
+
+pub use self::policy::Policy;
 
 /// Dump `root`'s value graph to `path`, atomically (temp file + rename).
 /// The graph must be sealed data; a refused value fails the dump before any
@@ -70,10 +75,45 @@ pub(crate) fn dump_marked(
     path: &Path,
     static_region_watermark: u32,
 ) -> Result<File, ImageError> {
-    let scratch = heap.new_runtime_region();
-    let result = dump_into(heap, scratch, symbols, root, path, static_region_watermark);
-    heap.decref_region_if_present(scratch);
+    let sealed = seal(heap, symbols, root, Policy::Boot)?;
+    let result = dump_into(heap, &sealed, path, static_region_watermark);
+    heap.decref_region_if_present(sealed.region);
     result
+}
+
+/// A sealed copy of a value graph: its root, the scratch region that holds
+/// it at one reference, the caller's, and what the copy recorded on the way.
+pub struct Sealed {
+    pub root: Value,
+    pub region: RuntimeRegion,
+    pub(crate) names: Vec<Box<str>>,
+    pub(crate) reconstructions: std::collections::HashMap<usize, super::format::Ctor>,
+}
+
+/// Copy `root`'s graph into a fresh scratch region under `policy`.
+pub fn seal(
+    heap: &mut FiberHeap,
+    symbols: &SymbolTable,
+    root: Value,
+    _policy: Policy,
+) -> Result<Sealed, ImageError> {
+    let region = heap.new_runtime_region();
+    let mut walk = Walk::new(symbols);
+    match copy_value(heap, region, root, &mut walk) {
+        Ok(root) => {
+            let (names, reconstructions) = walk.into_tables();
+            Ok(Sealed {
+                root,
+                region,
+                names,
+                reconstructions,
+            })
+        }
+        Err(e) => {
+            heap.decref_region_if_present(region);
+            Err(e)
+        }
+    }
 }
 
 /// The lowest bit a user declaration is handed. Below it are the built-ins and
@@ -130,22 +170,19 @@ pub(super) fn primitive_name(v: Value) -> Result<&'static str, ImageError> {
 
 fn dump_into(
     heap: &mut FiberHeap,
-    scratch: RuntimeRegion,
-    symbols: &SymbolTable,
-    root: Value,
+    sealed: &Sealed,
     path: &Path,
     static_region_watermark: u32,
 ) -> Result<File, ImageError> {
-    let mut walk = Walk::new(symbols);
-    let copied = copy_value(heap, scratch, root, &mut walk)?;
-    let (names, reconstructions) = walk.into_tables();
+    let (scratch, copied) = (sealed.region, sealed.root);
+    let (names, reconstructions) = (&sealed.names, &sealed.reconstructions);
 
     let mut layouts = heap
         .region_pool(scratch)
         .map(|p| p.page_layouts())
         .unwrap_or_default();
     let at = Placement::new(&mut layouts);
-    let emitted = emit::emit(heap.region_pool(scratch), &at, &reconstructions)?;
+    let emitted = emit::emit(heap.region_pool(scratch), &at, reconstructions)?;
 
     let entries: Vec<PageEntry> = layouts
         .iter()
@@ -211,7 +248,7 @@ fn dump_into(
         .collect();
     file_slots.sort_unstable();
 
-    let name_table = string_table(&names);
+    let name_table = string_table(names);
     let file_table = string_table(&files);
     let prim_table = string_table(&prims);
     let header = Header {

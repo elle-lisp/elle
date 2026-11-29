@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-11-29
 //! Image persistence: an image is the page bytes of one compacted region plus
 //! a relocation table, and hydration maps those pages privately.
 //!
@@ -26,7 +26,7 @@ mod verify;
 #[cfg(test)]
 mod tests;
 
-pub use dump::dump;
+pub use dump::{dump, seal, Policy, Sealed};
 pub use format::{fingerprint, sections, Sections};
 pub use hydrate::{hydrate, hydrate_path};
 pub use source::ImageSource;
