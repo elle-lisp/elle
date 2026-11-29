@@ -9,6 +9,7 @@
        plugins plugins-all \
        plugins-verify smoke-plugins mcp embedding semver-check \
        fmt fmt-check audit agents agents-check land prose budget checkbench page-claims perf hotspot census witness \
+       leek-cases \
        bytecode-golden bytecode-golden-check bytecode-parity
 
 .DEFAULT_GOAL := all
@@ -246,6 +247,13 @@ census: release  ## Glean each spec fence's program and count where its facts an
 
 witness: release  ## Run each fence the witness table names, to confirm its release diff readings at run time (tools/glean/witness.md)
 	@./target/release/elle tools/glean/witnesses.lisp
+
+# FILE is a leek test file, and LIMIT the seconds its run may take
+# (tools/cases/overview.md).
+LIMIT ?= 60
+leek-cases: release  ## Run a leek test file case by case: FILE=tests/lang/leek-NAME.lisp [LIMIT=60]
+	$(if $(FILE),,$(error make leek-cases: name the test file, FILE=tests/lang/leek-NAME.lisp))
+	@./target/release/elle tools/cases/main.lisp $(FILE) $(LIMIT)
 
 # ARGS is what the profiled elle runs; DEPTH and TOP shape the ranking
 # (tools/pageclaims/overview.md). Needs valgrind. The elle that runs the tool

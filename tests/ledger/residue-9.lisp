@@ -160,3 +160,4 @@
 ["tests/lang/leek-frames.lisp" :residue 338]
 ["tests/lang/leek-moves.lisp" :residue 324]
 ["tests/lang/leek-run.lisp" :residue 124]
+["tests/lang/cases.lisp" :residue 0]
