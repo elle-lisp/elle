@@ -6,7 +6,7 @@
 ["tests/lang/sorted-struct.lisp" :residue 0]
 ["tests/lang/spawn-eval.lisp" :residue 0]
 ["tests/lang/spawn-param.lisp" :residue 0]
-["tests/lang/spec.lisp" :residue 5070]
+["tests/lang/spec.lisp" :residue 5101]
 ["tests/lang/spirv.lisp" :residue 0]
 ["tests/lang/splice.lisp" :residue 2]
 ["tests/lang/splice-loop.lisp" :residue 0]
@@ -128,3 +128,4 @@
 ["tests/lang/loop-alias-reread.lisp" :residue 0]
 ["tests/runner/no-datum.lisp" :residue 0]
 ["tests/lang/prelude-shapes.lisp" :residue 0]
+["tests/impl/compile-kinds.lisp" :residue 21]

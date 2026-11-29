@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-28
 //! The data form of one instruction or terminator: its kind, and each field of its variant by its kebab-case name.
 //!
 //! docs/spec/form.md
@@ -12,7 +12,7 @@
 use super::instr::InstrRef;
 use super::op::Op;
 use super::operand::{ConstRef, TemplateBytes};
-use crate::lir::Terminator;
+use crate::lir::{Label, Reg, Terminator};
 use crate::value::fiber::SignalBits;
 use crate::value::{SymbolId, Value};
 use field::Operand;
@@ -59,6 +59,54 @@ pub fn kind_name(op: Op) -> String {
         kind.push(c.to_ascii_lowercase());
     }
     kind
+}
+
+/// One terminator of each kind, at the position [`sample_of`] gives its
+/// variant.
+const TERMINATORS: [Terminator; 5] = [
+    Terminator::Return(Reg(0)),
+    Terminator::Jump(Label(0)),
+    Terminator::Branch {
+        cond: Reg(0),
+        then_label: Label(0),
+        else_label: Label(0),
+    },
+    Terminator::Emit {
+        signal: SignalBits::EMPTY,
+        value: Reg(0),
+        resume_label: Label(0),
+    },
+    Terminator::Unreachable,
+];
+
+/// The position of `term`'s sample in [`TERMINATORS`]. The match has no
+/// wildcard, so a new variant does not compile until it has a sample.
+const fn sample_of(term: &Terminator) -> usize {
+    match term {
+        Terminator::Return(_) => 0,
+        Terminator::Jump(_) => 1,
+        Terminator::Branch { .. } => 2,
+        Terminator::Emit { .. } => 3,
+        Terminator::Unreachable => 4,
+    }
+}
+
+const _: () = {
+    let mut i = 0;
+    while i < TERMINATORS.len() {
+        assert!(sample_of(&TERMINATORS[i]) == i);
+        i += 1;
+    }
+};
+
+/// Every kind the data form names: each instruction kind in opcode order,
+/// then each terminator kind.
+pub fn kinds() -> Vec<String> {
+    Op::ALL
+        .iter()
+        .map(|&op| kind_name(op))
+        .chain(TERMINATORS.iter().map(|term| terminator(term).kind))
+        .collect()
 }
 
 /// From one arm's field list: the pattern for `$variant`, or the fields the

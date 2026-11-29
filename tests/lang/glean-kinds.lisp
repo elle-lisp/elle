@@ -1,12 +1,13 @@
-(elle/epoch 18)
-# audited: 2026-11-23
+(elle/epoch 19)
+# audited: 2026-11-28
 # Glean gives each ruled kind its facts: what it makes, from what, what it reads out of a container, and what it crosses.
 # tools/glean/overview.md
 #
 # The counter-factual: the empty list is an immediate, so its operand and
 # capture facts name [:imm 2], and immediate([:imm 2]) holds. A glean that named
 # it nothing would drop both facts, and one that gave no immediate fact would
-# leave the rules refusing a store of it for want of an owner.
+# leave the rules refusing a store of it for want of an owner. A glean that
+# knew no SyntaxView or no StructHasKey would stop at r or m with an error.
 
 (include-file "glean/helpers.lisp")
 (def glean (quiet (get ((import "../../tools/glean/glean")) :glean)))
@@ -82,21 +83,23 @@
                                     {:kind :struct-get-destructure
                                      :dst 10
                                      :src 0
-                                     :key :b}]  # 11
-                                   {:kind :return :value 1})]}))  # 12
+                                     :key :b}  # 11
+                                    {:kind :syntax-view :dst 11 :src 0}]  # 12
+                                   {:kind :return :value 1})]}))  # 13
 
-(def reads (->array (map (fn [i] [[:reg i] 'col (+ i 1)]) (range 1 11))))
+(def reads (->array (map (fn [i] [[:reg i] 'col (+ i 1)]) (range 1 12))))
 (expect-facts (glean [r]) 0
-              {:next [;(steps 12) (exit 12)]
+              {:next [;(steps 13) (exit 13)]
                :param [['col 0]]
                :read reads
-               :use [;(->array (map (fn [i] ['col (+ i 1)]) (range 1 11)))
-                     [[:reg 1] 12]]
-               :return [[[:reg 1] 12]]})
+               :use [;(->array (map (fn [i] ['col (+ i 1)]) (range 1 12)))
+                     [[:reg 1] 13]]
+               :return [[[:reg 1] 13]]})
 
 # An Eval with no environment makes its result: its environment register holds
 # the immediate nil. A failed match crosses its scrutinee and makes the resume
-# value. A bound check uses alone, and a length is a computed immediate.
+# value. A bound check uses alone, and a length and a key test are computed
+# immediates.
 (def m
   (function {:name 'm
              :arity [1 1]
@@ -111,17 +114,19 @@
                                      :src 2
                                      :allowed-bits |:error|}  # 4
                                     {:kind :length :dst 3 :src 0}  # 5
-                                    {:kind :match-fail :dst 4 :src 0}]  # 6
-                                   {:kind :return :value 3})]}))  # 7
+                                    {:kind :struct-has-key :dst 5 :src 0 :key :a}  # 6
+                                    {:kind :match-fail :dst 4 :src 0}]  # 7
+                                   {:kind :return :value 3})]}))  # 8
 
 (expect-facts (glean [m]) 0
-              {:next [;(steps 7) (exit 7)]
+              {:next [;(steps 8) (exit 8)]
                :param [['d 0]]
-               :alloc [[[:reg 2] 3] [[:reg 4] 6]]
-               :immediate [[:imm 2] [:imm 5]]
-               :cross [['d 6]]
-               :use [['d 3] [[:imm 2] 3] [[:reg 2] 4] ['d 5] ['d 6] [[:imm 5] 7]]
-               :return [[[:imm 5] 7]]})
+               :alloc [[[:reg 2] 3] [[:reg 4] 7]]
+               :immediate [[:imm 2] [:imm 5] [:imm 6]]
+               :cross [['d 7]]
+               :use [['d 3] [[:imm 2] 3] [[:reg 2] 4] ['d 5] ['d 6] ['d 7]
+                     [[:imm 5] 8]]
+               :return [[[:imm 5] 8]]})
 (assert (empty? (get (function-of (glean [m]) 0) :marks))
         "an Eval with no environment is ruled")
 

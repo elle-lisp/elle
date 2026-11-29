@@ -1,11 +1,12 @@
-// audited: 2026-11-21
-//! `compile/lir`: a unit's frozen LIR as Elle data, which the VM answers because it holds the compiler.
+// audited: 2026-11-28
+//! `compile/lir` and `compile/kinds`: a unit's frozen LIR as Elle data, and every kind that data names.
 //!
 //! docs/spec/form.md
 
+use crate::lir::code::form;
 use crate::primitives::def::RegionEffect;
 use crate::signals::Signal;
-use crate::value::fiber::SignalBits;
+use crate::value::fiber::{SignalBits, SIG_OK};
 use crate::value::types::Arity;
 use crate::value::Value;
 
@@ -23,6 +24,15 @@ primitive! {
         // `Opaque`, as `compile/dumps` is (docs/impl/region/effects.md).
         effect: RegionEffect::Opaque,
     }
+    "compile/kinds" => prim_compile_kinds {
+        signal: Signal::silent(),
+        arity: Arity::Exact(0),
+        doc: "Return every :kind compile/lir can give, as an array of keywords: each instruction kind of this implementation's LIR, then each terminator kind (docs/spec/form.md).",
+        params: &[],
+        category: "compile",
+        example: r#"(compile/kinds)"#,
+        effect: RegionEffect::Fresh,
+    }
 }
 
 /// `(compile/lir source name)` — returns `SIG_QUERY`, and the VM's
@@ -32,4 +42,14 @@ fn prim_compile_lir(
     args: &[Value],
 ) -> (SignalBits, Value) {
     super::transform::source_query(ctx, args, "compile/lir")
+}
+
+/// `(compile/kinds)` — each kind is a keyword, so the array holds no heap
+/// value but itself.
+fn prim_compile_kinds(
+    ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
+    _args: &[Value],
+) -> (SignalBits, Value) {
+    let kinds: Vec<Value> = form::kinds().iter().map(|k| Value::keyword(k)).collect();
+    (SIG_OK, ctx.array(kinds))
 }

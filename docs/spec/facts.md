@@ -1,6 +1,6 @@
 # The facts of the region IR
 
-<!-- audited: 2026-11-25 -->
+<!-- audited: 2026-11-28 -->
 
 The facts each instruction of the region IR gives, beside its point, its uses and its call.
 
@@ -41,9 +41,10 @@ scrutinee it reads, `c` a cell, and `i` an index.
 | LoadCaptureCell | `read(d, c, p)` |
 | StoreCaptureCell | `store(x, c, p)` and `remove([:out p], c, p)` |
 | First, Rest, FirstOrNil, RestOrNil, FirstDestructure, RestDestructure, ArrayMutRefDestructure, ArrayMutRefOrNil, StructGetOrNil, StructGetDestructure | `read(d, s, p)`, `s` the container |
+| SyntaxView | `read(d, s, p)`: the view of a syntax object lives in the object's region, and any other value is its own view |
 | Pop | `remove(d, s, p)` |
 | ArrayMutPush | the facts of a call to the native `%push-array-mut` with the array and the value |
-| BinOp, UnaryOp, Convert, Compare, Identical, Length, Has, TypeOf, ArrayMutLen, the type checks | `immediate(d)` |
+| BinOp, UnaryOp, Convert, Compare, Identical, Length, Has, StructHasKey, TypeOf, ArrayMutLen, the type checks | `immediate(d)` |
 | CheckSignalBound | `use` alone |
 | Call, SuspendingCall | the facts of [a call](callees.md) |
 | TailCall | the facts of a call, and `return(d, p)` |
@@ -123,13 +124,13 @@ facts it gives:
           (or :first :rest) (add :read [d (g :pair) p])
           (or :first-or-nil :rest-or-nil :first-destructure :rest-destructure
               :array-mut-ref-destructure :array-mut-ref-or-nil :struct-get-or-nil
-              :struct-get-destructure) (add :read [d s p])
+              :struct-get-destructure :syntax-view) (add :read [d s p])
           :pop (add :remove [d s p])
           :array-mut-push (call d "%push-array-mut" [(g :array) (g :value)] p)
           (or :bin-op :unary-op :convert :compare :identical :length :has :type-of :array-mut-len
               :is-nil :is-pair :is-array :is-array-mut :is-struct :is-struct-mut :is-set :is-set-mut
               :is-empty :is-bool :is-int :is-float :is-string :is-keyword :is-symbol-check :is-bytes
-              :is-box :is-closure :is-fiber) (add :immediate d)
+              :is-box :is-closure :is-fiber :struct-has-key) (add :immediate d)
           (or :call :suspending-call) (call d (callee-of fun writer constants (g :func)) (g :args) p)
           :tail-call (begin (call d (callee-of fun writer constants (g :func)) (g :args) p)
                             (add :return [d p]))
@@ -216,7 +217,19 @@ facts it gives:
                                      {:kind :return :value 5})] :captures ['a])]
                   [free-facts [["first" 4] [:load-capture-raw 6]]])))
 
-  {:facts-of facts-of :fences [straight resume free]})
+  (def view-facts
+    {:param [[0 0]] :read [[1 0 1]] :immediate [2] :use [[0 1] [1 2] [1 3]] :return [[1 3]]
+     :next (exits 3)})
+  (def view (fence 'view
+    :doc "A SyntaxView reads its view out of its operand, and a StructHasKey answers an immediate."
+    :facts view-facts
+    :check (gives [(function [(make-block 0 [{:kind :param :dst 0 :index 0}
+                                        {:kind :syntax-view :dst 1 :src 0}
+                                        {:kind :struct-has-key :dst 2 :src 1 :key :a}]
+                                     {:kind :return :value 1})] :params 1)]
+                  [view-facts []])))
+
+  {:facts-of facts-of :fences [straight resume free view]})
 ```
 
 ## Not written yet

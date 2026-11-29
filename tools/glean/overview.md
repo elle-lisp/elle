@@ -1,6 +1,6 @@
 # Glean
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-28 -->
 
 Glean reads a unit in the data form and writes the base facts the Datalog rules read.
 
@@ -142,12 +142,12 @@ on marks lists those kinds.
 | every kind | Every register an instruction or a terminator reads gives `use(v, p)` for the value it holds, a call's callee, a branch's condition and a marked instruction's operands included. A StoreLocal and the count instructions of the last row are the exceptions: they give no use |
 | Const | `immediate(d)` |
 | LoadLocal, StoreLocal, LoadCapture, LoadCaptureRaw | the names above, and no other fact |
-| BinOp, UnaryOp, Convert, Compare, the type checks, ArrayMutLen, Length, Has, Identical, TypeOf, CheckSignalBound | `use` and `immediate(d)` alone |
+| BinOp, UnaryOp, Convert, Compare, the type checks, ArrayMutLen, Length, Has, StructHasKey, Identical, TypeOf, CheckSignalBound | `use` and `immediate(d)` alone |
 | ValueConst | A ValueConst of a heap value other than a function names a free name `[:const p]`; a ValueConst of an immediate gives `immediate(d)`; a ValueConst of a function is the callee name only |
 | List, MakeArrayMut | `alloc(d, p)` and `operand(x, d, p)` for each heap operand `x`; List also gives `immutable(d)` |
 | MaterializeConst | `alloc(d, p)` and `immutable(d)` alone, because a template holds no operand of the function |
 | MakeClosure | `alloc(k, p)` and `capture(x, k, p)` for each heap capture `x` |
-| First, Rest, FirstOrNil, RestOrNil, FirstDestructure, RestDestructure, ArrayMutRefDestructure, ArrayMutRefOrNil, StructGetOrNil, StructGetDestructure | `read(d, c, p)` |
+| First, Rest, FirstOrNil, RestOrNil, FirstDestructure, RestDestructure, ArrayMutRefDestructure, ArrayMutRefOrNil, StructGetOrNil, StructGetDestructure, SyntaxView | `read(d, c, p)` |
 | Call, SuspendingCall, TailCall | `call(d, f, p)` and `arg(y, i, p)` for each heap argument `y` at position `i`; `f` is a native's name, a closure constant's `[:fn k]`, or the callee register's value. A native callee also gives the facts its `:spec` gives, under natives below |
 | TailCall | also `return(d, p)` and `next(p, [:exit p])`, beside its fall-through `next` |
 | Return | `return(v, p)` and `next(p, [:exit p])`, an exit of its own |
@@ -217,3 +217,7 @@ Glean's tests are language tests: files named `glean-*.lisp` at the top of
 reads no implementation artifact, so its claim holds on every build. Each
 compares the answer with facts derived by hand, as
 [the region IR](../../docs/spec/ir.md) says a verifier test is built.
+
+[compile-kinds](../../tests/impl/compile-kinds.lisp) is an implementation test.
+It holds glean to every kind `compile/kinds` names, so a kind the lowerer gains
+fails there before it stops a fence of [the census](census.md).

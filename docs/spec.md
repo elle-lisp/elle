@@ -1,6 +1,6 @@
 # The language specification
 
-<!-- audited: 2026-11-27 -->
+<!-- audited: 2026-11-28 -->
 
 What the specification of Elle holds, what it leaves to an implementation, and
 how a test says which of the two it checks.
@@ -165,7 +165,7 @@ and the module runs them on [proof](stdlib/proof.md). A fence is a struct:
 |---|---|
 | `:name` | the fence's name, a symbol |
 | `:doc` | the claim the fence checks, in one sentence |
-| `:source` | the program the facts describe, as a string; nil for a fence built from another fence |
+| `:source` | the program the facts describe, as a string, which defines a function that bears the fence's name; nil for a fence built from another fence |
 | `:facts` | the facts the fence judges, written by hand |
 | `:check` | a function of no arguments that asserts the fence's claims |
 

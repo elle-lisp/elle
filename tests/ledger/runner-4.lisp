@@ -136,3 +136,4 @@
 ["tests/lang/quoting.lisp" :objects 31]
 ["tests/lang/eachgrow.lisp" :objects 23]
 ["tests/lang/prelude-shapes.lisp" :objects 23]
+["tests/impl/compile-kinds.lisp" :objects 23]

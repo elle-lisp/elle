@@ -1,6 +1,6 @@
 # Free-name stores, in Datalog
 
-<!-- audited: 2026-11-23 -->
+<!-- audited: 2026-11-28 -->
 
 How a caller reads a callee's store into a free name: into a definition the caller names, or into the callee, as Datalog that runs on proof.
 
@@ -47,7 +47,7 @@ made and returns:
              (and (= [:journal] (m2c :free)) (= [[:m2 0 [:free :journal]]] (stored-of :m2 m2c))))))
 
   (def logger (fence 'logger :doc "The closure stores x into itself."
-    :source "(defn make-logger [] (def log @[]) (fn [x] (push log x) nil))
+    :source "(defn make-logger [] (def log @[]) (defn logger [x] (push log x) nil) logger)
 (def logger (make-logger))      # the closure: 0  x is stored into log   1  z is returned   2  the exit"
     :facts {:next [[0 1] [1 2]] :param [[:x 0]] :free [:log] :captured [:log]
             :store [[:x :log 0]] :use [[:x 0] [:log 0]] :return [[:z 1]]}
