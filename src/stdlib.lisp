@@ -858,7 +858,7 @@
         (if (empty? coll)
           true
           (if (pred (first coll)) (all? pred (rest coll)) false))
-      (or (array? coll) (array? coll))
+      (array? coll)
         (letrec [loop (fn (i)
                         (if (>= i (length coll))
                           true
@@ -881,7 +881,7 @@
         (if (empty? coll)
           false
           (if (pred (first coll)) true (any? pred (rest coll))))
-      (or (array? coll) (array? coll))
+      (array? coll)
         (letrec [loop (fn (i)
                         (if (>= i (length coll))
                           false
@@ -903,7 +903,7 @@
         (if (empty? coll)
           nil
           (if (pred (first coll)) (first coll) (find pred (rest coll))))
-      (or (array? coll) (array? coll))
+      (array? coll)
         (letrec [loop (fn (i)
                         (if (>= i (length coll))
                           nil
@@ -928,7 +928,7 @@
                         nil
                         (if (pred (first l)) i (go (+ i 1) (rest l)))))]
           (go 0 coll))
-      (or (array? coll) (array? coll))
+      (array? coll)
         (letrec [loop (fn (i)
                         (if (>= i (length coll))
                           nil
@@ -948,7 +948,7 @@
       (trait/iterable? coll) (count pred (trait/elements coll))
       (or (pair? coll) (empty? coll))
         (fold (fn (n x) (if (pred x) (+ n 1) n)) 0 coll)
-      (or (array? coll) (array? coll))
+      (array? coll)
         (letrec [loop (fn (i n)
                         (if (>= i (length coll))
                           n
