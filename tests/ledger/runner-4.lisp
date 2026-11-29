@@ -157,3 +157,4 @@
 ["tests/lang/leek-closures.lisp" :objects 23]
 ["tests/lang/leek-frames.lisp" :objects 23]
 ["tests/lang/leek-moves.lisp" :objects 23]
+["tests/lang/leek-run.lisp" :objects 23]

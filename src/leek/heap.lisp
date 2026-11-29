@@ -111,7 +111,14 @@
                   {:verdict :twice :at at :region r :freed (get region :freed)})
             (put region :freed at))))))
 
+  (defn regions-of [heap]
+    "One struct for each region HEAP holds, in the order the run made them:
+     the point that made it, and the point that first freed it, or nil."
+    (freeze (->array (map (fn [r] {:made (get r :made) :freed (get r :freed)})
+                          (get heap :regions)))))
+
   {:make-heap make-heap
+   :regions-of regions-of
    :pointer? pointer?
    :region-at region-at
    :note note

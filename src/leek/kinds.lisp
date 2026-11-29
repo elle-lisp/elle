@@ -65,13 +65,11 @@
                v)
      :stop stop})
 
-  (defn run [frame node at term?]
-    "Run NODE at the point AT on FRAME by the rule of its kind, a terminator's
-     where TERM? and an instruction's otherwise: nil, or the effect the rule
-     answers."
-    (def s (step frame node at))
-    (def rule (get (if term? ends rules) (get node :kind)))
+  (defn run [s term?]
+    "Run the step S by the rule of its kind, a terminator's where TERM? and an
+     instruction's otherwise: nil, or the effect the rule answers."
+    (def rule (get (if term? ends rules) (get s :kind)))
     (when (nil? rule) ((get s :stop) :no-rule))
     (rule s))
 
-  {:join join :run run})
+  {:join join :step step :run run})
