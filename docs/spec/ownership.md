@@ -1,6 +1,6 @@
 # The ownership rules
 
-<!-- audited: 2026-11-23 -->
+<!-- audited: 2026-11-29 -->
 
 The rules that say who owns each heap value at each point of a program, and which programs the language refuses.
 
@@ -72,11 +72,21 @@ resume moves its value.
 
 | Rule | Statement |
 |------|-----------|
+| Fiber value | The region of a fiber value owns each region its fiber owns, so a value the fiber still holds dies with the fiber value. |
+| Fiber body | `fiber/new` stores its closure into the fiber value it makes, under the Store rule. |
+| Fiber result | A fiber's body hands its result to the fiber value as an emit hands a payload, and the rule for a crossing governs it. |
+| Raise | A step that raises makes the error value and emits it as `:error`. Each value its fiber holds stays held, until a resume runs the fiber on or the fiber value dies. |
 | Payload | The fiber value holds the payload a resume leaves. A read of the payload takes it out where the fiber owns the fiber value and nothing reads the payload again before the next resume, and elsewhere borrows it. |
 | Resume replaces | A resume ends the fiber value's hold on each value it held, and the payload the resume leaves is none of those values. |
 
+Under the Fiber value rule an emit changes no owner, because the fiber value
+already owns the payload its fiber emits. A resume gives its value to the
+fiber value, and a read that takes the payload out gives the payload to the
+reader's fiber ([moves](moves.md)).
+
 [Payload](payload.md) writes the Payload rule as Datalog, and
-[replace](replace.md) the Resume replaces rule.
+[replace](replace.md) the Resume replaces rule. No document writes the Fiber
+value, Fiber body, Fiber result or Raise rule as Datalog yet.
 
 ## Not decided
 
@@ -84,6 +94,9 @@ resume moves its value.
   not own, beyond "stored".
 - Whether a borrow that an immutable value holds follows that value into a
   container or a closure.
+- Whether a fiber's body may return a value its fiber does not own, as a
+  borrow through its closure. The Fiber result rule refuses it.
+- What holds a payload that passes a fiber whose mask does not catch it.
 - What an eval that passes an environment does. Each entry binds the caller's
   own value, so the evaluated code can return it, store into it, or capture
   it.

@@ -49,7 +49,8 @@ So the lowering writes a Move for each store that the ownership rules derive:
   another, and into the result after each call that stores one into its fresh
   result ([calls](call.md));
 - a Move to the fiber of each value that a removal takes out, under the
-  Removal rule.
+  Removal rule;
+- the Moves of a crossing, as the section on a fiber below says.
 
 A callee writes no Move of its own parameter. A parameter's owner is outside
 the function, so its caller writes the Move that the callee's signature asks
@@ -67,6 +68,24 @@ the join, which the Join rule refuses.
 A Move uses its value and its container ([the points](points.md)). So the
 fiber keeps its hold on the value until the Move, and a release placed before
 the Move is a use after the free.
+
+## Across a fiber
+
+The fiber of a Move is the fiber that runs it. Under the Fiber value rule
+([the ownership rules](ownership.md)), a Move into a fiber value gives its
+value to that fiber, so no crossing needs an instruction of its own.
+
+| Step | The Move the lowering writes |
+|------|------------------------------|
+| A resume that passes `v` to the fiber value `f` | `move v into f`, before the call |
+| An emit, and the return of a fiber's body | none, because the fiber value owns what its fiber owns |
+| A read that takes the payload `r` out of `f` | `move r`, after the read |
+| A `fiber/new` of a closure `k` that the fiber owns | `move k into f`, after the call, as for any parameter stored into a fresh result |
+
+The Move of a resume stands before the call, because the child may release
+the value while the call runs. A `move r` of the payload that `f` holds takes
+the payload out of `f`, so the fourth refusal below does not reach it. A read
+that borrows the payload has no Move ([payload](payload.md)).
 
 ## What is refused
 
@@ -99,5 +118,6 @@ writes. Each gives a `hold`, a `read` or a `remove` fact, and none gives a
   the IR.
 - The Move rule in `facts-of` ([facts](facts.md)), and the new facts of each
   allocation, store and removal there.
-- A Move into a free name that a callee stores into ([free](free.md)), and a
-  move across a fiber ([crossing](crossing.md)).
+- A Move into a free name that a callee stores into ([free](free.md)).
+- The facts of a Move into a fiber value, beside the `cross` that its call
+  gives ([crossing](crossing.md)).
