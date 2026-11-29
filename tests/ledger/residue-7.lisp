@@ -1,5 +1,5 @@
 (elle/epoch 19)
-# audited: 2026-11-26
+# audited: 2026-11-28
 # The runner's residue ledger, part 7 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/lang/gun-mesh-reads.lisp" :residue 2336 :note
@@ -67,7 +67,7 @@
 ["tests/lang/import-loaders.lisp" :residue 1]
 ["tests/lang/import-old-module.lisp" :residue 4]
 ["tests/lang/import-request.lisp" :residue 19]
-["tests/lang/import-resolve.lisp" :residue 17]
+["tests/lang/import-resolve.lisp" :residue 18]
 ["tests/lang/inclib.lisp" :residue 0]
 ["tests/lang/include.lisp" :residue 0]
 ["tests/lang/include-splice.lisp" :residue 0]

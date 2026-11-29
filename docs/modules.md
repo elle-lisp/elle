@@ -1,6 +1,6 @@
 # Modules
 
-<!-- audited: 2026-11-21 -->
+<!-- audited: 2026-11-28 -->
 
 Elle's modules: one form per file, loaded by a request that the enclosing handler answers, with every loader written in Elle over `eval`.
 
@@ -192,9 +192,9 @@ check on any closure:
 ## Resolution
 
 [resolution.md](modules/resolution.md) states how `import/resolve` turns a
-spec into a path: the `std/` and `plugin/` prefixes, the search of the working
-directory, `--path` and home, and the writer's directory that `meta/location`
-hands a `./` spec.
+spec into a path: the `std/` and `plugin/` prefixes, the search of the
+writer's directory, `--path` and home, and how `meta/location` names the
+writer's directory.
 
 
 ## Parametric modules

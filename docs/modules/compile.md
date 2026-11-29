@@ -1,6 +1,6 @@
 # Modules: how a file compiles
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-11-28 -->
 
 How a module file compiles: sound and joint signals, raw loaders in Elle, and contained, deterministic expansion.
 
@@ -33,9 +33,7 @@ moves as one unit with its private modules. `include-file` already worked this
 way, and so do ES modules, Python's relative imports and Rust's `mod` paths. A
 path that names data, given to `file/read` or `port/open`, stays relative to
 the working directory. So there are two rules: code is relative to its file,
-and data to the process. A `./` spec that names no file beside its writer is
-looked for in the working directory next, so a program that names its modules
-from where it runs still finds them.
+and data to the process.
 
 Only the compiler knows which file wrote a form, so `(meta/location)` hands
 that fact to Elle code, and the `import` macro reads it. A form a macro builds
@@ -59,11 +57,14 @@ No include resolves a spec. `include-file` joins its path to the writer's
 directory, so a compile calls no Elle code to find a file
 ([include.md](../include.md)).
 
-**A bare spec searches the working directory, then `--path`, then home.** It
-never searches the writer's directory, so a library's bare spec means the same
-in every file of it. A file in the working directory can shadow a file of the
-same name on the path or in home. A `std/` or `plugin/` spec is never
-shadowed, because its prefix resolves before the search.
+**A bare spec searches the writer's directory, then `--path`, then home.**
+A bare spec follows its writer as a `./` spec does, so a library's imports mean
+the same wherever the process starts. A program run from its own directory
+finds its modules with no flag. A file beside the writer can shadow a file of
+the same name on the path or in home, and the writer's author owns both. Code
+with no file searches the working directory in place of the writer's. A
+`std/` or `plugin/` spec is never shadowed, because its prefix resolves before
+the search.
 
 ## Expansion is contained
 
@@ -158,9 +159,17 @@ rule for code and data, and every library pays for it: its imports break when
 a user runs from another directory. Passing the caller's directory at run time
 fails too, because a function that holds an import may run from any file.
 
-**A search that skips the working directory.** It keeps a file beside a
-program from shadowing a library, but a program run from its own directory
-then needs a flag to find its own modules.
+**A `./` spec that falls back to the working directory.** A program that
+names its modules from where it runs finds them, but a file where the user
+runs then loads in place of a library's missing private module.
+
+**A bare spec that searches the working directory first.** A program run from
+its own directory finds its modules, but a file where the user runs then
+shadows the bare imports of every library on the path.
+
+**A bare spec that searches the path and home alone.** A library's bare spec
+then means one file in every file of it, but a program run from its own
+directory needs a flag to find its own modules.
 
 **One loader that sorts its input.** A loader that picks source or library by
 extension, or by whether the file is UTF-8, must read its argument to know

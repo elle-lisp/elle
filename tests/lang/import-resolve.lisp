@@ -1,5 +1,5 @@
-(elle/epoch 18)
-# audited: 2026-11-20
+(elle/epoch 19)
+# audited: 2026-11-28
 # import/resolve finds the file a spec names, and the import macro resolves ./ specs against the file that writes them.
 # docs/modules/resolution.md
 
@@ -20,7 +20,7 @@
   (assert (= :io-error (get err :error))
           "a spec that names nothing raises :io-error"))
 
-# ── ./ and ../ name a file relative to dir, then the working directory ──
+# ── ./ and ../ name a file relative to dir, or the working directory ────
 
 (assert (= (path/join here "import-resolve.lisp")
            (import/resolve "./import-resolve" here))
@@ -38,13 +38,17 @@
   (string "./" (path/relative (path/join here "import-resolve.lisp") (path/cwd))))
 (assert (= (path/join here "import-resolve.lisp") (import/resolve from-cwd))
         "without dir, a ./ spec names a file in the working directory")
+# The counter-factual fell back to the working directory, so a file where the
+# user ran stood in for a library's missing module.
+(assert (not (resolves? from-cwd (path/join here "no-such-dir")))
+        "with dir, a ./ spec never names a file in the working directory")
 
-# ── A bare spec searches the working directory, --path and home, never dir ─
+# ── A bare spec searches dir, or the working directory, then --path and home
 
-# The counter-factual searches dir first, and a file beside the program then
-# shadows a library of the same name.
-(assert (not (resolves? "import-resolve" here))
-        "a bare spec does not search dir")
+# The counter-factual searched the working directory in place of dir, and a
+# file where the user ran then shadowed a library's bare imports.
+(assert (= (path/join here "import-resolve.lisp")
+           (import/resolve "import-resolve" here)) "a bare spec searches dir")
 
 # ── An absolute spec ────────────────────────────────────────────────────
 
