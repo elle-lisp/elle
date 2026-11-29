@@ -4,14 +4,14 @@
 # src/leek/overview.md
 #
 # The counter-factuals: a leek that left a stored value with the fiber would
-# see nothing in `stored` and `pushed`, and would report x unreached in
-# `grown` and `inserted`. A leek that made each fresh result own its items
-# would give :twice in `frozen-twin`. A leek that dropped the copy it wrote
-# back would answer 0 from `pushed` and 1 from `inserted`, and one that made a
-# fresh region for `[:itself i]` would answer [:heap 1] from `itself`. A leek
-# that read a fresh mutable result as an immutable array would stop `grown` at
-# the push. A leek that let a container own itself would loop forever in
-# `self`.
+# report x unreached at the exit in `stored`, `pushed`, `grown` and
+# `inserted`. A leek that made each fresh result own its items would see
+# nothing in `frozen`, where m no longer frees x. A leek that dropped the
+# copy it wrote back would answer 0 from `pushed` and 1 from `inserted`, and
+# one that made a fresh region for `[:itself i]` would answer [:heap 1] from
+# `itself`. A leek that read a fresh mutable result as an immutable array
+# would stop `grown` at the push. A leek that let a container own itself would
+# loop forever in `self`.
 
 (include-file "leek/helpers.lisp")
 
