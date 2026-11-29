@@ -1,6 +1,6 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# Leek's regions: making one per allocation, the Move that changes its owner, freeing it with what it owns, and what a value reaches.
+# Leek's regions: making one per allocation, the Move that changes its owner, and freeing it with what it owns.
 # src/leek/overview.md
 
 (fn []
@@ -63,17 +63,6 @@
     "The function :id of the closure V points to."
     (get (region-at heap (get v 1)) :function))
 
-  (defn check-held [heap v at]
-    "Give :stale at AT, with no register, where the region V points to is freed."
-    (def region (region-at heap (get v 1)))
-    (when (get region :freed)
-      (note heap
-            {:verdict :stale
-             :at at
-             :reg nil
-             :region (get v 1)
-             :freed (get region :freed)})))
-
   (defn store [heap v items]
     "Make ITEMS the items of the region V points to. No owner changes."
     (put (region-at heap (get v 1)) :items (freeze items)))
@@ -122,64 +111,16 @@
                   {:verdict :twice :at at :region r :freed (get region :freed)})
             (put region :freed at))))))
 
-  (defn reach [heap roots]
-    "The regions ROOTS reach, in the order a walk meets them. A freed region
-     reaches no further."
-    (def seen @{})
-    (def order @[])
-    (def todo @[])
-    (each v in roots
-      (push todo v))
-    (def @i 0)
-    (while (< i (length todo))
-      (let [v (get todo i)]
-        (assign i (+ i 1))
-        (when (and (pointer? v) (not (has? seen (get v 1))))
-          (let [n (get v 1)]
-            (put seen n true)
-            (push order n)
-            (unless (get (region-at heap n) :freed)
-              (each item in (get (region-at heap n) :items)
-                (push todo item)))))))
-    order)
-
-  (defn check-read [heap r v at]
-    "Give :stale at AT where V, the value of the register R, reaches a freed
-     region: the first such region a walk meets."
-    (def freed
-      (filter (fn [n] (get (region-at heap n) :freed)) (reach heap [v])))
-    (unless (empty? freed)
-      (let [n (first freed)]
-        (note heap
-              {:verdict :stale
-               :at at
-               :reg r
-               :region n
-               :freed (get (region-at heap n) :freed)}))))
-
-  (defn sweep [heap roots at]
-    "Give :unreached at AT, once, for each region neither freed nor reached from ROOTS."
-    (def reached @{})
-    (each n in (reach heap roots)
-      (put reached n true))
-    (each n in (range (length (get heap :regions)))
-      (let [region (region-at heap n)]
-        (unless (or (get region :freed) (get region :reported) (has? reached n))
-          (put region :reported true)
-          (note heap
-                {:verdict :unreached :at at :region n :made (get region :made)})))))
-
   {:make-heap make-heap
    :pointer? pointer?
+   :region-at region-at
+   :note note
    :shape-of shape-of
    :items-of items-of
    :alloc alloc
    :alloc-closure alloc-closure
    :function-of function-of
-   :check-held check-held
    :store store
    :move-into move-into
    :move-out move-out
-   :free free
-   :check-read check-read
-   :sweep sweep})
+   :free free})

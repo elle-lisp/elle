@@ -1,9 +1,9 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# The rule of a Call: run a native on copies of its arguments, and keep of the call what its :spec says.
+# A Call of a native in leek: run it on copies of its arguments, and keep of the call what its :spec says.
 # src/leek/overview.md
 
-(fn [refuse]
+(fn []
   (def {:pointer? pointer?
         :shape-of shape-of
         :items-of items-of
@@ -38,18 +38,17 @@
       :array-mut (apply @array items)
       :pair (pair (get items 0) (get items 1))))
 
-  (defn call [frame node f at]
-    "Run the call NODE at AT on FRAME, whose callee is the native F, and answer the value it writes."
-    (def heap (get frame :heap))
-    (defn use [r]
-      ((get frame :read) r at))
+  (defn call [s f]
+    "Run the call of the step S, whose callee is the native F, and answer the value it writes."
+    (def heap s:heap)
+    (def at s:at)
     (def entry (first (filter (fn [e] (identical? (get e :fn) f)) natives)))
     (defn stop [reason]
-      (refuse reason (get node :kind) at :native (get entry :name)))
+      (s:stop reason :native (get entry :name)))
     (def spec (get entry :spec))
     (when (nil? spec) (stop :no-spec))
     (unless (fiberless? spec) (stop :no-rule))
-    (def vals (->array (map use (get node :args))))
+    (def vals (s:uses :args))
     (when (any? (fn [v] (= :closure (shape-of heap v))) vals) (stop :no-rule))
     (def copies @{})
     (defn host [v]

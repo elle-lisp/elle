@@ -1,11 +1,11 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# Leek's frames: a run of one function, its registers and its closure, and the roots a stack of them holds.
+# Leek's frames: a run of one function, its registers and its closure, its jump to a block, and the roots a stack of them holds.
 # src/leek/overview.md
 
 (fn []
-  (def {:pointer? pointer? :check-read check-read :sweep sweep}
-    ((import "./heap")))
+  (def {:pointer? pointer?} ((import "./heap")))
+  (def {:check-read check-read :sweep sweep} ((import "./reach")))
 
   (defn layout [fun]
     "Each block of FUN by its label, and the point of its first instruction in view order."
@@ -58,6 +58,17 @@
                   nil))
     frame)
 
+  (defn hand [frame label args]
+    "Write the values of the registers ARGS into the parameters of the block
+     LABEL of FRAME, at once, and make that block's start the next step."
+    (def vs (->array (map (get frame :peek) args)))
+    (def params (get (get (get frame :blocks) label) :params []))
+    (each i in (range (length params))
+      ((get frame :write) (get params i) (get vs i)))
+    (put frame :label label)
+    (put frame :i 0)
+    nil)
+
   (defn roots [stack]
     "The values the frames of STACK hold: each register, and each frame's closure."
     (mapcat (fn [f] [(get f :closure) ;(values (get f :regs))]) stack))
@@ -69,4 +80,8 @@
       (put frame :dirty false)
       (sweep heap (roots stack) at)))
 
-  {:functions functions :make-frame make-frame :roots roots :settle settle})
+  {:functions functions
+   :make-frame make-frame
+   :hand hand
+   :roots roots
+   :settle settle})
