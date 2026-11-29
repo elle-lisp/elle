@@ -2,6 +2,15 @@
 # audited: 2026-11-29
 # Leek stops with :bad-spec at a call that does not fit its native's :spec: each row of the check, under a :spec that lies.
 # src/leek/overview.md
+#
+# The counter-factuals: a leek that trusted each :spec would stop at no call
+# of `lies`, and would stop `(list)` with :no-rule. A check that knew a copy
+# by its contents would take the slice for its argument, and would see no
+# item lost where an equal one replaced it. A check that took a copy for a new
+# value would pass the head of `a-pair` as a fresh result, and one that took
+# an immediate for one would pass `(list)`. A check that held an immediate to
+# the rows of a copy would stop a call of `fits`. A check whose walk stopped
+# at a freed region would not find x below the freed p.
 
 (include-file "leek/helpers.lisp")
 
@@ -111,5 +120,16 @@
 # list declares a fresh result, and answers the empty list for no argument.
 (expect-stop (stopped honest (calling [] "list" [])) :bad-spec :call [nil 1]
              "list" "an immediate under a fresh result")
+
+# The Release frees p, and x with it. The call reads p, which draws the
+# verdict, and its result is still the copy of a region that p reaches.
+(assert (= {:error :none}
+           (stopped honest
+                    (calling [(array-of 0 [])  # 0  x, region 0
+                              (const-of 1 ())  # 1
+                              (pair-of 2 0 1)  # 2  p, region 1
+                              (move-of 0 :into 2)  # 3  p owns x
+                              (release 2)] "%first" [2])))
+        "an alias reached through a freed region")
 
 (println "leek-check: ok")

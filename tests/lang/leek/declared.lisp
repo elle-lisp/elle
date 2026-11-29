@@ -30,20 +30,22 @@
                           (release 2)]  # 7
                          (ret 5))]))  # 8
 
-# %push-array's fresh array holds x twice: once out of a, and once as its
-# second argument.
+# %push-array's fresh array holds x out of a, and y as its second argument.
+# No other argument reaches y, so y is in b by the stored parameter alone.
 (def appended
   (function [(make-block 0
                          [(array-of 0 [])  # 0  x, region 0
                           (native-of 1 "array")  # 1
                           (call-of 2 1 [0])  # 2  a, region 1, holds x
-                          (native-of 3 "%push-array")  # 3
-                          (call-of 4 3 [2 0])  # 4  b, region 2
-                          (length-of 5 4)  # 5
-                          (release 4)  # 6
-                          (release 2)  # 7
-                          (release 0)]  # 8
-                         (ret 5))]))  # 9
+                          (array-of 3 [])  # 3  y, region 2
+                          (native-of 4 "%push-array")  # 4
+                          (call-of 5 4 [2 3])  # 5  b, region 3
+                          (length-of 6 5)  # 6
+                          (release 5)  # 7
+                          (release 3)  # 8
+                          (release 2)  # 9
+                          (release 0)]  # 10
+                         (ret 6))]))  # 11
 
 # list's fresh pair holds x, and owns it once x moves there.
 (def listed

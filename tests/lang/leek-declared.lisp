@@ -2,6 +2,14 @@
 # audited: 2026-11-29
 # Leek runs each native that declares a :spec, but for the natives of a fiber, and finds that each of those calls fits.
 # src/leek/overview.md
+#
+# The counter-factuals: a check that let a fresh result hold a :returned
+# argument alone would stop `grown` and `appended`, and one that let it hold
+# a stored argument alone would stop five of the rows. A check that refused an
+# immediate a stored parameter hands over would stop `grown` and `cyclic`. A
+# check that knew a copy by its contents would take the frozen array of
+# `frozen-twin` for the array it copies. A row less than the declarations, or
+# a name more, fails one of the last two assertions.
 
 (include-file "leek/helpers.lisp")
 
