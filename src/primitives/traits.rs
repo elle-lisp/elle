@@ -1,4 +1,4 @@
-// audited: 2026-10-23
+// audited: 2026-11-29
 //! Trait table primitives: attach a table, read it back, and resolve the method a collection operator dispatches through.
 //!
 //! docs/traits.md
@@ -239,7 +239,7 @@ pub(crate) fn prim_traits(
 /// and keeps a plain array free of the trait lookup. Every other value — a struct,
 /// a set, a closure, a box — reaches the trait layer.
 fn is_builtin_sequence(val: &Value) -> bool {
-    if val.is_empty_list() || val.as_syntax().is_some() {
+    if val.is_empty_list() {
         return true;
     }
     if !val.is_heap() {
@@ -255,7 +255,6 @@ fn is_builtin_sequence(val: &Value) -> bool {
             | HeapTag::LStringMut
             | HeapTag::LBytes
             | HeapTag::LBytesMut
-            | HeapTag::Syntax
     )
 }
 
@@ -375,7 +374,7 @@ primitive! {
     "trait/op" => prim_trait_op {
         signal: Signal::errors(),
         arity: Arity::Exact(2),
-        doc: "Return the trait method that overrides a collection operator on a value, or nil. A list, array, string, bytes or syntax object answers nil — those carry their own traversal, so an operator never reads their trait table.",
+        doc: "Return the trait method that overrides a collection operator on a value, or nil. A list, array, string or bytes answers nil — those carry their own traversal, so an operator never reads their trait table.",
         params: &["value", "name"],
         category: "traits",
         example: "(trait/op (with-traits {:a 1} @{:Sequence {:map (fn [self f] :mapped)}}) :map)",

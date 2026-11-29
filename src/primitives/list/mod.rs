@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-11-29
 //! The sequence primitives: `first`, `second`, `rest`, `list`, `length`, `empty?`, `->array` and `->list`.
 //!
 //! docs/traits.md
@@ -9,7 +9,6 @@ use crate::primitives::collection::{coll_empty, coll_len, coll_to_vec};
 use crate::primitives::def::{RegionEffect, RetType};
 use crate::primitives::spec::{Kind, Mode, Spec};
 use crate::signals::Signal;
-use crate::syntax::SyntaxKind;
 use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_OK};
 use crate::value::types::Arity;
 use crate::value::Value;
@@ -19,15 +18,6 @@ pub(crate) fn prim_first(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    // A syntax list or array answers from its items.
-    if let Some(syntax) = args[0].as_syntax() {
-        if let SyntaxKind::List(items) | SyntaxKind::Array(items) = &syntax.kind {
-            if items.is_empty() {
-                return (SIG_OK, Value::NIL);
-            }
-            return (SIG_OK, ctx.syntax(items[0]));
-        }
-    }
     // Empty list is an immediate — no traitset, error explicitly
     if args[0].is_empty_list() {
         return (
@@ -59,18 +49,6 @@ pub(crate) fn prim_rest(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    // A syntax list or array answers from its items.
-    if let Some(syntax) = args[0].as_syntax() {
-        if let SyntaxKind::List(items) | SyntaxKind::Array(items) = &syntax.kind {
-            let arena = ctx.syntax_arena();
-            if items.is_empty() {
-                let empty = crate::syntax::Syntax::list(&arena, &[], syntax.span);
-                return (SIG_OK, ctx.syntax(empty));
-            }
-            let rest = crate::syntax::Syntax::list(&arena, &items[1..], syntax.span);
-            return (SIG_OK, ctx.syntax(rest));
-        }
-    }
     // Empty list is an immediate — no traitset, return empty list
     if args[0].is_empty_list() {
         return (SIG_OK, Value::EMPTY_LIST);
@@ -122,12 +100,7 @@ pub(crate) fn prim_length(
     args: &[Value],
 ) -> (SignalBits, Value) {
     // Types without traitsets that still support length
-    if args[0].is_nil()
-        || args[0].is_symbol()
-        || args[0].is_keyword()
-        || args[0].as_syntax().is_some()
-        || args[0].is_empty_list()
-    {
+    if args[0].is_nil() || args[0].is_symbol() || args[0].is_keyword() || args[0].is_empty_list() {
         match coll_len(&args[0], ctx) {
             Ok(n) => return (SIG_OK, Value::int(n as i64)),
             Err(e) => return (SIG_ERROR, e),
@@ -148,7 +121,7 @@ pub(crate) fn prim_empty(
     args: &[Value],
 ) -> (SignalBits, Value) {
     // Types without traitsets that still support empty?
-    if args[0].as_syntax().is_some() || args[0].is_empty_list() || args[0].is_nil() {
+    if args[0].is_empty_list() || args[0].is_nil() {
         match coll_empty(&args[0], ctx) {
             Ok(empty) => return (SIG_OK, if empty { Value::TRUE } else { Value::FALSE }),
             Err(e) => return (SIG_ERROR, e),
