@@ -117,9 +117,10 @@ terminator it runs:
 |-----|-------|
 | `:node`, `:kind`, `:at` | the instruction or the terminator, its kind and its point |
 | `:heap`, `:frame` | the regions, and the frame the step runs on |
-| `:use` | reads a register under the first invariant |
+| `:use` | reads the register a field of the node names, under the first invariant |
+| `:uses` | reads each register a field of the node lists, in order |
 | `:write` | writes the node's `:dst` |
-| `:shaped` | reads the register a field of the node names; a value of no shape in the set it takes stops leek with `:bad-operand` |
+| `:shaped` | reads as `:use` does; a value of no shape in the set it takes stops leek with `:bad-operand` |
 | `:stop` | stops leek at this step with a reason |
 
 Only [leek.lisp](leek.lisp) holds the stack. A rule answers nil, or an effect:
