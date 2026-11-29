@@ -23,13 +23,17 @@
 # The generator runs on the elle that runs this tool, whatever its build.
 (def elle-bin (elle/executable))
 
+(defn stat-of [path]
+  "PATH's metadata, or nil when nothing is there; file/stat raises instead."
+  (when (path/exists? path) (file/stat path)))
+
 (each service in services
   (def model-path (concat "aws-models/" service ".json"))
   (def output-path (concat "lib/aws/" service ".lisp"))
 
   # ── Fetch model if missing ────────────────────────────────────────
 
-  (def @model-stat (file/stat model-path))
+  (def @model-stat (stat-of model-path))
   (when (nil? model-stat)
     (eprintln service ": fetching model...")
     (let [url (concat "https://raw.githubusercontent.com/awslabs/aws-sdk-rust/main/aws-models/"
@@ -38,6 +42,7 @@
       (when (not (= result:status 200))
         (eprintln service ": fetch failed (HTTP " result:status ")")
         (break nil))
+      (file/mkdir-all "aws-models")
       (def p (port/open model-path :write))
       (port/write p result:body)
       (port/close p)
@@ -46,7 +51,7 @@
 
   # ── Generate if needed ────────────────────────────────────────────
 
-  (def output-stat (file/stat output-path))
+  (def output-stat (stat-of output-path))
   (def needs-gen
     (or (nil? output-stat) (> model-stat:modified output-stat:modified)))
 

@@ -17,6 +17,7 @@
   (eprintln "usage: elle tools/aws/fetch-model.lisp -- <service> [service...]")
   (error {:error :usage :message "missing service name"}))
 
+(file/mkdir-all "aws-models")
 (each service in user-args
   (def url
     (concat "https://raw.githubusercontent.com/awslabs/aws-sdk-rust/main/aws-models/"
