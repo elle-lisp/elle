@@ -15,6 +15,7 @@
 (include-file "reads.lisp")
 (include-file "ascall.lisp")
 (include-file "outside.lisp")
+(include-file "deep.lisp")
 
 (def clean-units
   [["pair-reader :first" [(pair-reader :first)] []]
@@ -63,4 +64,5 @@
    ["constant-pair one" [(constant-pair text text)] []]
    ["constant-pair two" [(constant-pair text twin)] []]
    ["calls-constant" [calls-constant loads-text] []]
-   ["borrows-constant" [borrows-constant] []]])
+   ["borrows-constant" [borrows-constant] []] ["cyclic" [cyclic] []]
+   ["two-paths" [two-paths] []]])
