@@ -1,4 +1,4 @@
-// audited: 2026-10-23
+// audited: 2026-11-29
 //! Per-tag drop/cascade classification: which variants need `Drop`, and which hold region references.
 //!
 //! docs/impl/region/model.md
@@ -82,6 +82,13 @@ pub(crate) fn holds_value_refs(tag: HeapTag) -> bool {
         | HeapTag::External
         | HeapTag::LSet => false,
     }
+}
+
+/// Does this variant own memory outside its region's pages? A detach refuses
+/// a region that lists one (docs/impl/send/parcel.md).
+#[cfg(test)]
+pub(crate) fn owns_outside_pages(_tag: HeapTag) -> bool {
+    false
 }
 
 #[cfg(test)]
