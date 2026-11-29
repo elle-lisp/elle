@@ -1,6 +1,6 @@
 # Macros: the plan
 
-<!-- audited: 2026-11-28 -->
+<!-- audited: 2026-11-29 -->
 
 The order the macro design lands in, what each part changes, and the decisions still open.
 
@@ -64,6 +64,7 @@ show. The harness goes when the old walk goes.
 | The syntax operations take `syntax/` names | Every call of `syntax->datum`, `datum->syntax`, `syntax-e` and the rest |
 | `read` and `syntax/->datum` answer a struct or a set for its literal | A program that walks a datum for a `struct` or `set` head |
 | An atom argument is a syntax object | A macro body that tests a literal argument for truth |
+| A syntax object is neither a collection nor a symbol ([syntax.md](syntax.md)) | A macro body that calls `first`, `rest`, `length`, `empty?`, `reverse` or `append` on a syntax object, or tests one with `pair?`, `list?` or `symbol?` |
 | `if-let`'s else form sees every name | An else form that reads an outer binding of a name the `if-let` binds |
 | A local binding shadows a macro | Code that binds a macro's name and still calls the macro in that scope |
 | A macro and a variable share one namespace | A unit that defines both under one name |
@@ -73,11 +74,11 @@ show. The harness goes when the old walk goes.
 
 A rename rule carries each syntax operation to its new name, and one rule
 rewrites each `begin-for-syntax` definition to a static definition
-([epochs.md](../epochs.md)). The other seven changes have no rule. The epoch's
+([epochs.md](../epochs.md)). The other eight changes have no rule. The epoch's
 summary names each one, and [macros.md](../macros.md) states what a file of an
 older epoch reads instead. No rule can find a walk over a datum, a body that
-tests an atom argument or an else form that reads an outer name, so those
-changes break without an error.
+tests an atom argument, a predicate over a syntax object or an else form that
+reads an outer name, so those changes break without an error.
 
 ## A target no part may break
 
