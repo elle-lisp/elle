@@ -1,0 +1,96 @@
+(elle/epoch 19)
+# audited: 2026-11-29
+# Leek stops with :bad-spec at a call that does not fit its native's :spec: each row of the check, under a :spec that lies.
+# src/leek/overview.md
+
+(include-file "leek/helpers.lisp")
+
+(def natives (compile/primitives))
+(def leek-over (import "../../src/leek/leek"))
+
+(defn spec-of [params result &named rest mutable]
+  "A :spec of the modes PARAMS and the kind RESULT, with the mode REST of
+   each further argument, and a fresh result that is MUTABLE or not."
+  {:params params :rest rest :result result :mutable (= true mutable)})
+
+(defn lying [name spec]
+  "A leek that reads SPEC as the :spec of the native NAME, and the :spec
+   each other native declares."
+  (get (leek-over (->array (map (fn [e]
+                                  (if (= name (get e :name))
+                                    (put e :spec spec)
+                                    e)) natives))) :leek))
+
+(defn calling [made name args]
+  "A unit of the instructions MADE, then a call of the native NAME on the
+   registers ARGS into the register 9, which the unit returns."
+  [(function [(make-block 0
+                          (concat made [(native-of 8 name) (call-of 9 8 args)])
+                          (ret 9))])])
+
+# p, region 1, is a pair whose head is x, region 0.
+(def a-pair [(array-of 0 []) (const-of 1 ()) (pair-of 2 0 1)])
+# The modes of insert, with its index stored and its value borrowed.
+(def index-stored [:returned [:stored [:param 0]] :borrowed])
+
+# What the call does, the native, the :spec that lies about it, the
+# instructions before the call, and the registers of its arguments.
+(def lies
+  [["a new array under an immediate result" "array"
+    (spec-of [] :immediate :rest :returned) [] []]
+   ["a copy under a fresh result" "%first" (spec-of [:returned] :fresh) a-pair
+    [2]]
+   ["a mutable array under a fresh result that declares none" "@array"
+    (spec-of [] :fresh :rest [:stored :result]) [] []]
+   ["an immutable array under a fresh mutable result" "array"
+    (spec-of [] :fresh :rest :returned :mutable true) [] []]
+   ["a fresh result that holds a borrowed argument" "array"
+    (spec-of [] :fresh :rest :borrowed) [(array-of 0 [])] [0]]
+   ["an itself result that is another argument" "%push-array-mut"
+    (spec-of [:returned [:stored [:param 0]]] [:itself 1])
+    [(array-of 0 []) (array-of 1 [])] [0 1]]
+   ["a new array under an alias" "array" (spec-of [] :alias :rest :returned) []
+    []]
+   ["an alias of a borrowed argument" "%first" (spec-of [:borrowed] :alias)
+    a-pair [2]]
+   ["an argument that changed with nothing stored into it" "%push-array-mut"
+    (spec-of [:returned :borrowed] [:itself 0]) [(array-of 0 []) (const-of 1 7)]
+    [0 1]]
+   ["an item taken out of an argument" "remove"
+    (spec-of [:returned [:stored [:param 0]]] [:itself 0])
+    [(const-of 0 7) (array-of 1 [0]) (const-of 2 0)] [1 2]]
+   ["an item gained that the stored parameter did not hand over" "insert"
+    (spec-of index-stored [:itself 0])
+    [(array-of 0 []) (const-of 1 0) (array-of 2 [])] [0 1 2]]])
+
+(each [what name spec made args] in lies
+  (let [unit (calling made name args)
+        declares? (get (first (filter (fn [e] (= name (get e :name))) natives))
+                       :spec)]
+    (expect-stop (refusal-of (fn [] ((lying name spec) unit))) :bad-spec
+                 :call [nil (+ 1 (length made))] name what)
+    (when declares?
+      (assert (get (protect (leek unit)) 0)
+              (string what ": the same call fits the declared :spec")))))
+
+# A call that fits a :spec that lies, and its result: the lie alone stops
+# nothing, and an immediate fits each row that names a copy.
+(def fits
+  [["an immediate held under a borrowed parameter" "array"
+    (spec-of [] :fresh :rest :borrowed) [(const-of 0 7)] [0] [:heap 0]]
+   ["an immediate head under a borrowed parameter" "%first"
+    (spec-of [:borrowed] :alias)
+    [(const-of 0 7) (const-of 1 ()) (pair-of 2 0 1)] [2] 7]
+   ["an immediate gained beside the stored parameter" "insert"
+    (spec-of index-stored [:itself 0])
+    [(array-of 0 []) (const-of 1 0) (const-of 2 7)] [0 1 2] [:heap 0]]])
+
+(each [what name spec made args result] in fits
+  (assert (= result (get ((lying name spec) (calling made name args)) :result))
+          what))
+
+# list declares a fresh result, and answers the empty list for no argument.
+(expect-stop (stop-of [(native-of 0 "list") (call-of 1 0 [])] 1) :bad-spec
+             :call [nil 1] "list" "an immediate under a fresh result")
+
+(println "leek-check: ok")

@@ -16,6 +16,7 @@
 (include-file "ascall.lisp")
 (include-file "outside.lisp")
 (include-file "deep.lisp")
+(include-file "declared.lisp")
 
 (def clean-units
   [["pair-reader :first" [(pair-reader :first)] []]
@@ -68,4 +69,6 @@
    ["two-paths" [two-paths] []]
    ["text-compare :eq" [(text-compare :eq "abc")] []]
    ["text-compare :lt" [(text-compare :lt "abd")] []]
-   ["equal-inside" [equal-inside] []]])
+   ["equal-inside" [equal-inside] []] ["paired" [paired] []]
+   ["head-twin" [head-twin] []] ["appended" [appended] []]
+   ["listed" [listed] []]])
