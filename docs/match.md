@@ -112,6 +112,27 @@ To dispatch against a variable's value, use `case` or a guard:
 (assert (= (point-type [3 4]) :general))
 ```
 
+An array pattern with `& rest` matches an array that holds at least the
+elements it names before the `&`, and an `@[...]` pattern does the same for an
+`@array`. Where two array patterns fit one length, the arms are still tried
+top to bottom:
+
+```lisp
+(defn clause [v]
+  (match v
+    [_ :when _]        :no-body
+    [p :when g & body] [:guarded p g (length body)]
+    [p & body]         [:plain p (length body)]
+    _                  :empty))
+
+(assert (= (clause [1 :when 2 3]) [:guarded 1 2 1]))
+(assert (= (clause [1 :when 2]) :no-body))
+(assert (= (clause [1 2 3]) [:plain 1 2]))
+(assert (= (clause [1 2 3 4]) [:plain 1 3]))
+(assert (= (clause []) :empty))
+(assert (= (match @[1 5 3] @[_ 2 _] :two @[a & r] a _ :other) 1))
+```
+
 Struct patterns match by key, with literal values for dispatch:
 
 ```lisp
@@ -289,6 +310,14 @@ rejects it with "unreachable match arm 2":
 ```lisp
 (assert (not (compiles? "(defn f [n] (match n _ :anything 1 :one))")))
 (assert (not (compiles? "(defn f [n] (match n 1 :one 1 :uno _ :other))")))
+```
+
+An array pattern with `& rest` covers every array of its length or longer, so
+it makes a later arm for one of those lengths unreachable:
+
+```lisp
+(assert (not (compiles? "(defn f [v] (match v [a & r] :some [x y] :two _ :other))")))
+(assert (compiles? "(defn f [v] (match v [x y] :two [a & r] :some _ :other))"))
 ```
 
 Guarded arms never make later arms unreachable — the guard may fail at
