@@ -154,3 +154,5 @@
 ["tests/lang/leek-kinds.lisp" :objects 23]
 ["tests/lang/leek-natives.lisp" :objects 23]
 ["tests/lang/leek-refusals.lisp" :objects 23]
+["tests/lang/leek-closures.lisp" :objects 23]
+["tests/lang/leek-frames.lisp" :objects 23]

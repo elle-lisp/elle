@@ -38,20 +38,19 @@
       :array-mut (apply @array items)
       :pair (pair (get items 0) (get items 1))))
 
-  (defn call [frame node at]
-    "Run the Call NODE at AT on FRAME, and answer the value it writes."
+  (defn call [frame node f at]
+    "Run the call NODE at AT on FRAME, whose callee is the native F, and answer the value it writes."
     (def heap (get frame :heap))
     (defn use [r]
       ((get frame :read) r at))
-    (def f (use (get node :func)))
-    (unless (native-fn? f) (refuse :no-rule :call at))
     (def entry (first (filter (fn [e] (identical? (get e :fn) f)) natives)))
     (defn stop [reason]
-      (refuse reason :call at :native (get entry :name)))
+      (refuse reason (get node :kind) at :native (get entry :name)))
     (def spec (get entry :spec))
     (when (nil? spec) (stop :no-spec))
     (unless (fiberless? spec) (stop :no-rule))
     (def vals (->array (map use (get node :args))))
+    (when (any? (fn [v] (= :closure (shape-of heap v))) vals) (stop :no-rule))
     (def copies @{})
     (defn host [v]
       "The copy V's region shares, or V itself where V is an immediate."

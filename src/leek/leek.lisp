@@ -1,99 +1,92 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# Leek: run a unit's entry function on regions held as data, block by block, and answer its result and verdicts.
+# Leek: run a unit's entry function on regions held as data, a step at a time over a stack of frames, and answer its result and verdicts.
 # src/leek/overview.md
 
 (fn []
-  (def {:make-heap make-heap
-        :pointer? pointer?
-        :check-read check-read
-        :sweep sweep} ((import "./heap")))
+  (def {:make-heap make-heap :sweep sweep} ((import "./heap")))
+  (def {:functions functions :make-frame make-frame :roots roots :settle settle}
+    ((import "./frames")))
   (def {:step step :refuse refuse} ((import "./kinds")))
 
-  (defn layout [fun]
-    "Each block of FUN by its label, and the point of its first instruction in view order."
-    (def blocks @{})
-    (def starts @{})
-    (def @p 0)
-    (each b in (get fun :blocks)
-      (put blocks (get b :label) b)
-      (put starts (get b :label) p)
-      (assign p (+ p (length (get b :instrs)) 1)))
-    [blocks starts])
-
-  (defn make-frame [heap args]
-    "A frame of registers over HEAP and ARGS. A write over a pointer marks the
-     frame, so the run sweeps after the step."
-    (def regs @{})
-    (def frame @{:heap heap :args args :regs regs :dirty false})
-    (put frame :peek (fn [r] (get regs r)))
-    (put frame
-         :read (fn [r at]
-                 (def v (get regs r))
-                 (check-read heap r v at)
-                 v))
-    (put frame
-         :write (fn [r v]
-                  (when (pointer? (get regs r)) (put frame :dirty true))
-                  (put regs r v)))
-    frame)
-
-  (defn settle [frame at]
-    "Sweep at AT where a step of FRAME wrote over a pointer, with its registers as the roots."
-    (when (get frame :dirty)
-      (put frame :dirty false)
-      (sweep (get frame :heap) (values (get frame :regs)) at)))
-
-  (defn hand [frame blocks label args]
-    "Write the values of the registers ARGS into the parameters of the block LABEL, at once."
+  (defn hand [frame label args]
+    "Write the values of the registers ARGS into the parameters of the block
+     LABEL of FRAME, at once, and run that block from its start."
     (def vs (->array (map (get frame :peek) args)))
-    (def params (get (get blocks label) :params []))
+    (def params (get (get (get frame :blocks) label) :params []))
     (each i in (range (length params))
-      ((get frame :write) (get params i) (get vs i))))
+      ((get frame :write) (get params i) (get vs i)))
+    (put frame :label label)
+    (put frame :i 0))
 
-  (defn run-block [frame blocks starts id label]
-    "Run the block LABEL of the function ID on FRAME: [:next l] for the block a
-     jump enters, or [:done v] for the value a Return gives."
-    (def block (get blocks label))
-    (def @p (get starts label))
-    (each node in (get block :instrs)
-      (step frame node [id p])
-      (settle frame [id p])
-      (assign p (+ p 1)))
-    (def term (get block :term))
-    (def at [id p])
-    (def use (get frame :read))
-    (def outcome
-      (match (get term :kind)
-        :return
-          (let [v (use (get term :value) at)]
-            (sweep (get frame :heap) [v] at)
-            [:done v])
-        :jump
-          (begin
-            (hand frame blocks (get term :target) (get term :args []))
-            [:next (get term :target)])
-        :branch
-          (let [[l xs] (if (use (get term :cond) at)
-                         [(get term :then-label) (get term :then-args [])]
-                         [(get term :else-label) (get term :else-args [])])]
-            (hand frame blocks l xs)
-            [:next l])
-        k (refuse :no-rule k at)))
-    (settle frame at)
-    outcome)
+  (defn finish [heap stack v at]
+    "End the frame on top of STACK with the value V at AT: [:done v] for the
+     last frame on STACK, or nil once V is written into the frame below."
+    (def frame (pop stack))
+    (if (empty? stack)
+      (begin
+        (sweep heap [v] at)
+        [:done v])
+      (let [below (last stack)]
+        ((get below :write) (get frame :dst) v)
+        (put below :dirty false)
+        (sweep heap (roots stack) at)
+        nil)))
+
+  (defn enter [heap stack frame e dst at]
+    "Push the frame the call E enters, which returns into the register DST of
+     FRAME. A tail call ends FRAME first, and the new frame returns where FRAME
+     would have."
+    (def back (if (get e :tail) (get (pop stack) :dst) dst))
+    (push stack
+          (make-frame heap (get frame :funs) (get e :fun) (get e :args)
+                      (get e :closure) back))
+    (when (get e :tail) (sweep heap (roots stack) at)))
+
+  (defn terminate [heap stack frame term at]
+    "Run the terminator TERM of FRAME at AT: [:done v] where the run ends, or nil."
+    (def use (fn [r] ((get frame :read) r at)))
+    (match (get term :kind)
+      :return
+        (finish heap stack (use (get term :value)) at)
+      :jump
+        (begin
+          (hand frame (get term :target) (get term :args []))
+          (settle heap stack at)
+          nil)
+      :branch
+        (let [[l xs] (if (use (get term :cond))
+                       [(get term :then-label) (get term :then-args [])]
+                       [(get term :else-label) (get term :else-args [])])]
+          (hand frame l xs)
+          (settle heap stack at)
+          nil)
+      k (refuse :no-rule k at)))
+
+  (defn tick [heap stack]
+    "Run the next step of the frame on top of STACK: [:done v] where the run ends, or nil."
+    (def frame (last stack))
+    (def block (get (get frame :blocks) (get frame :label)))
+    (def i (get frame :i))
+    (def at
+      [(get (get frame :fun) :id)
+       (+ (get (get frame :starts) (get frame :label)) i)])
+    (if (< i (length (get block :instrs)))
+      (let [node (get (get block :instrs) i)
+            e (step frame node at)]
+        (put frame :i (+ i 1))
+        (if (nil? e)
+          (settle heap stack at)
+          (enter heap stack frame e (get node :dst) at))
+        nil)
+      (terminate heap stack frame (get block :term) at)))
 
   (defn leek [unit & args]
     "Run the entry function of UNIT on ARGS: its :result, and the :verdicts the run gives."
-    (def fun (get unit 0))
-    (def [blocks starts] (layout fun))
     (def heap (make-heap))
-    (def frame (make-frame heap args))
-    (def @outcome [:next (get fun :entry)])
-    (while (= :next (get outcome 0))
-      (assign
-        outcome
-        (run-block frame blocks starts (get fun :id) (get outcome 1))))
+    (def stack @[(make-frame heap (functions unit) (get unit 0) args nil nil)])
+    (def @outcome nil)
+    (while (nil? outcome) (assign outcome (tick heap stack)))
     {:result (get outcome 1) :verdicts (freeze (get heap :verdicts))})
 
   {:leek leek})

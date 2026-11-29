@@ -17,12 +17,14 @@
     (get (get heap :regions) n))
 
   (defn shape-of [heap v]
-    "The shape of the value V points to, :array, :array-mut or :pair, or nil for an immediate."
+    "The shape of the value V points to, :array, :array-mut, :pair or
+     :closure, or nil for an immediate."
     (when (pointer? v)
       (get (region-at heap (get v 1)) :shape)))
 
   (defn items-of [heap v]
-    "The elements of the array, or the head and the tail of the pair, that V points to."
+    "The elements of the array, the head and the tail of the pair, or the
+     captures of the closure, that V points to."
     (get (region-at heap (get v 1)) :items))
 
   (defn note [heap verdict]
@@ -47,11 +49,9 @@
                    (not (owned-by? heap n m)))
           (put r :owner n)))))
 
-  (defn alloc [heap shape items at]
-    "A pointer to a new region made at AT, holding the value of SHAPE over ITEMS.
-     The region owns each operand's region the fiber owns."
+  (defn make-region [heap shape items at]
+    "The number of a new region made at AT, holding the value of SHAPE over ITEMS, owning nothing."
     (def regions (get heap :regions))
-    (def n (length regions))
     (push regions
           @{:shape shape
             :items (freeze items)
@@ -59,8 +59,37 @@
             :owner nil
             :freed nil
             :reported false})
+    (- (length regions) 1))
+
+  (defn alloc [heap shape items at]
+    "A pointer to a new region made at AT, holding the value of SHAPE over ITEMS.
+     The region owns each operand's region the fiber owns."
+    (def n (make-region heap shape items at))
     (adopt heap n items)
     [:heap n])
+
+  (defn alloc-closure [heap id captures takes at]
+    "A pointer to a new region made at AT, holding a closure of the function ID
+     over CAPTURES. The region owns each capture at a position of TAKES the fiber owns."
+    (def n (make-region heap :closure captures at))
+    (put (region-at heap n) :function id)
+    (adopt heap n (map (fn [i] (get captures i)) takes))
+    [:heap n])
+
+  (defn function-of [heap v]
+    "The function :id of the closure V points to."
+    (get (region-at heap (get v 1)) :function))
+
+  (defn check-held [heap v at]
+    "Give :stale at AT, with no register, where the region V points to is freed."
+    (def region (region-at heap (get v 1)))
+    (when (get region :freed)
+      (note heap
+            {:verdict :stale
+             :at at
+             :reg nil
+             :region (get v 1)
+             :freed (get region :freed)})))
 
   (defn store [heap v items]
     "Make ITEMS the items of the region V points to, which then owns each of
@@ -131,6 +160,9 @@
    :shape-of shape-of
    :items-of items-of
    :alloc alloc
+   :alloc-closure alloc-closure
+   :function-of function-of
+   :check-held check-held
    :store store
    :free free
    :check-read check-read

@@ -4,8 +4,13 @@
 # src/leek/overview.md
 
 (fn []
-  (def {:shape-of shape-of :items-of items-of :alloc alloc :free free}
-    ((import "./heap")))
+  (def {:shape-of shape-of
+        :items-of items-of
+        :alloc alloc
+        :alloc-closure alloc-closure
+        :function-of function-of
+        :check-held check-held
+        :free free} ((import "./heap")))
 
   (defn refuse [reason kind at &named native]
     "Stop leek at AT: REASON says why KIND has no meaning there, and NATIVE names a Call's native."
@@ -19,10 +24,37 @@
 
   (def {:call call} ((import "./natives") refuse))
 
-  (defn step [frame node at]
-    "Run the instruction NODE at the point AT on FRAME: its :read, :peek, :write, :heap and :args."
+  (defn closure-of [frame kind at]
+    "The closure FRAME runs, which KIND reads at AT; a frame with none has no capture and no self."
+    (def k (get frame :closure))
+    (when (nil? k) (refuse :no-rule kind at))
+    k)
+
+  (defn enter-or-call [frame node at]
+    "Run the call NODE at AT on FRAME: the new frame where its callee points to
+     a closure, or nil once the native it calls writes its result."
     (def heap (get frame :heap))
     (def kind (get node :kind))
+    (defn use [r]
+      ((get frame :read) r at))
+    (def f (use (get node :func)))
+    (cond
+      (= :closure (shape-of heap f))
+        (let [fun (get (get frame :funs) (function-of heap f))
+              args (->array (map use (get node :args)))]
+          (unless (= (length args) (get fun :params))
+            (refuse :bad-operand kind at))
+          {:fun fun :args args :closure f :tail (= kind :tail-call)})
+      (native-fn? f) ((get frame :write) (get node :dst) (call frame node f at))
+      true (refuse :no-rule kind at)))
+
+  (defn step [frame node at]
+    "Run the instruction NODE at the point AT on FRAME: nil, or for a call that
+     enters a closure, the :fun, :args and :closure of the new frame and whether
+     it is a :tail call."
+    (def heap (get frame :heap))
+    (def kind (get node :kind))
+    (def @enter nil)
     (defn g [k]
       (get node k))
     (defn use [r]
@@ -48,15 +80,31 @@
         (let [h (use (g :head))
               t (use (g :tail))]
           (write (alloc heap :pair [h t] at)))
+      :make-closure
+        (let [fun (get (get frame :funs) (g :closure-id))
+              caps (->array (map use (g :captures)))]
+          (when (or (nil? fun)
+                    (not (= (length caps) (length (get fun :captures)))))
+            (refuse :bad-operand kind at))
+          (write (alloc-closure heap (g :closure-id) caps (get node :takes [])
+                                at)))
+      :load-capture-raw
+        (let [k (closure-of frame kind at)]
+          (unless (< (g :index) (length (get (get frame :fun) :captures)))
+            (refuse :no-rule kind at))
+          (check-held heap k at)
+          (write (get (items-of heap k) (g :index))))
+      :load-self (write (closure-of frame kind at))
       :first
         (write (get (items-of heap (shaped :pair |:pair|)) 0))
       :rest
         (write (get (items-of heap (shaped :pair |:pair|)) 1))
       :length
         (write (length (items-of heap (shaped :src |:array :array-mut|))))
-      :call (write (call frame node at))
+      (or :call :tail-call) (assign enter (enter-or-call frame node at))
       :release
         (free heap ((get frame :peek) (g :value)) at)
-      _ (refuse :no-rule kind at)))
+      _ (refuse :no-rule kind at))
+    enter)
 
   {:step step :refuse refuse})
