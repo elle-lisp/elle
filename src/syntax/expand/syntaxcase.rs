@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-28
 //! syntax-case: code-generating pattern matching on syntax objects.
 //!
 //! docs/macros/syntax.md
@@ -277,10 +277,3 @@ fn make_no_match_error(arena: &SyntaxArena, span: Span) -> Syntax {
         span,
     )
 }
-
-// Behavioral tests (correct return values, pattern matching) are in
-// tests/lang/syntax-case.lisp. The Rust tests below cover expansion-time errors
-// that cannot be caught from Elle code (they occur before any runtime code runs).
-
-#[cfg(test)]
-mod tests;

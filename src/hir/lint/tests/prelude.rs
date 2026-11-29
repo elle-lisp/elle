@@ -1,4 +1,4 @@
-// audited: 2026-11-09
+// audited: 2026-11-28
 //! Every prelude macro expands to bindings no lint rule reports.
 //!
 //! docs/cookbook/prelude-macros.md
@@ -51,6 +51,7 @@ const USES: &[(&str, &str)] = &[
         "(fn [alloc f] (with-allocator alloc (f)))",
     ),
     ("import", "(fn [spec] (import spec))"),
+    ("syntax-case", "(fn [s] (syntax-case s ((h) h) (x x)))"),
 ];
 
 /// Every finding `elle lint` gives `source`, an analysis error included, as
