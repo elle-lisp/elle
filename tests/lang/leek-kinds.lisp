@@ -39,8 +39,9 @@
              (make-block 1 [] (ret 3))  # 6
              (make-block 2 [(const-of 4 :no)] (ret 4))]  # 7 8
             :params 1))
-(expect-run (leek [chooses] 7) 2 [] "a true parameter takes the then arm")
-(expect-run (leek [chooses] false) :no [] "a false parameter takes the else arm")
+(expect-run (leek [chooses] [7]) 2 [] "a true parameter takes the then arm")
+(expect-run (leek [chooses] [false]) :no []
+            "a false parameter takes the else arm")
 
 (def frees-nothing
   (function [(make-block 0 [(const-of 0 nil) (release 0)] (ret 0))]))
