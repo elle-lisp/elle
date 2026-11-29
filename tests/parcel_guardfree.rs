@@ -25,6 +25,14 @@ fn eval(rt: &mut Runtime, source: &str) -> Value {
     elle::eval_all(source, symbols, vm, cctx, "<parcel-guardfree>").expect("eval")
 }
 
+/// Call the closure `f` of `rt` with no arguments. A `def` does not outlive
+/// the evaluation that made it, so a later step reaches the channel through a
+/// closure the first evaluation answered.
+fn call(rt: &mut Runtime, f: Value) -> Value {
+    let (vm, _, _) = rt.parts();
+    vm.call_closure(f, &[]).expect("call")
+}
+
 /// The region of the receiver's default traitset for each of `tags`, with its
 /// reference count.
 fn trait_counts(rt: &mut Runtime, tags: &[HeapTag]) -> Vec<u32> {
@@ -48,17 +56,20 @@ fn an_attached_regions_free_releases_what_the_attach_counted() {
     // Guarding is armed by `init_stdlib`, on the thread that runs it, which is
     // the thread every free below runs on.
     let mut src = Runtime::new();
-    let root = eval(
+    let parts = eval(
         &mut src,
-        "(def parcel-chan (chan)) [(get parcel-chan 0) (string \"one\") (string \"two\")]",
+        "(let [c (chan)]
+           [[(get c 0) (string \"one\") (string \"two\")]
+            (fn [] (chan/close (get c 0)))
+            (fn [] (get (chan/recv (get c 1)) 0))])",
     );
+    let parts = parts.as_array().expect("an array").to_vec();
+    let (root, close, state) = (parts[0], parts[1], parts[2]);
     let parcel = {
         let (heap, memo) = src.heap_and_symbols();
         Parcel::seal(heap, memo, root).expect("the seal")
     };
-    eval(&mut src, "(chan/close (get parcel-chan 0))");
-    let open = "(= (get (chan/recv (get parcel-chan 1)) 0) :empty)";
-    let gone = "(= (get (chan/recv (get parcel-chan 1)) 0) :disconnected)";
+    call(&mut src, close);
 
     let mut dst = Runtime::new();
     let tags = [HeapTag::LArray, HeapTag::LString];
@@ -73,8 +84,8 @@ fn an_attached_regions_free_releases_what_the_attach_counted() {
         "the attach counted no default traitset: {before:?} then {counted:?}"
     );
     assert_eq!(
-        eval(&mut src, open),
-        Value::TRUE,
+        call(&mut src, state),
+        Value::keyword("empty"),
         "the moved sender is gone"
     );
 
@@ -86,8 +97,8 @@ fn an_attached_regions_free_releases_what_the_attach_counted() {
         "the free did not release each default traitset once"
     );
     assert_eq!(
-        eval(&mut src, gone),
-        Value::TRUE,
+        call(&mut src, state),
+        Value::keyword("disconnected"),
         "the free did not drop the carried sender"
     );
 }
