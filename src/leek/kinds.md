@@ -21,14 +21,14 @@ test, because it reads the lowerer's own list of kinds.
 
 | Shape | Its items | What makes it |
 |-------|-----------|---------------|
-| `:struct`, `:struct-mut` | each key, then that key's value | a native, and a struct constant |
-| `:leaf` | none: the region holds one host value that holds no heap value | a string, a set or bytes that a native or a constant makes |
+| `:struct`, `:struct-mut` | each key, then that key's value | a native |
 
-A fresh result that is one heap value and no pair or array is a `:leaf`. A
-value with a second heap value inside it still stops leek with `:no-rule`,
-as [the overview](overview.md) says of a native. A TypeOf and a type check
-read a struct by its shape, and a `:leaf` by its host value, as
-[the rules](rules.md) say of each shape leek holds today.
+[The overview](overview.md) says what a leaf is, and a constant makes one
+today. A native's fresh result that is one heap value and no pair or array is
+a leaf too, and so is a set whose elements are each an immediate. A value
+with a second heap value inside it still stops leek with `:no-rule`, as the
+overview says of a native. A TypeOf and a type check read a struct by its
+shape, as [the rules](rules.md) say of each shape leek holds today.
 
 ## The outside
 
@@ -55,7 +55,6 @@ Each rule joins the module that the last column names
 | Kind | What leek does | Module |
 |------|----------------|--------|
 | ValueConst of a heap value | writes the pointer to the constant's region | [make](make.lisp) |
-| MaterializeConst | makes a region that holds a fresh copy of its template | [make](make.lisp) |
 | Freeze, ArraySliceFrom, StructRest | makes a region that holds an immutable copy of the items it reads, each pointer kept | [make](make.lisp) |
 | FirstOrNil, RestOrNil, ArrayMutRefOrNil, StructGetOrNil | writes the element, or nil where its container has none | [read](read.lisp) |
 | FirstDestructure, RestDestructure, ArrayMutRefDestructure, StructGetDestructure | writes the element, and raises where its container has none | [read](read.lisp) |

@@ -19,7 +19,6 @@ it, and then fills it, so a cycle ends.
 
 | An argument reaches | What leek does |
 |---------------------|----------------|
-| a `:leaf` | hands the host value the region holds |
 | a closure or a fiber value | stops with `:no-rule`, because the native would run it outside leek |
 | a cell | stops with `:no-rule`, as it does for an argument that points to one |
 | a freed region | copies it as it stands; the read of the argument has drawn `:stale` |

@@ -50,7 +50,8 @@ for a Release's value and a jump's arguments.
 |------|----------------|
 | Param | writes argument `:index` of its frame into `:dst` |
 | Const | writes `:value` into `:dst` |
-| ValueConst | writes `:value`, a native, into `:dst`; any other value stops leek with `:bad-operand` |
+| ValueConst | writes `:value`, an immediate or a native, into `:dst`; a heap value stops leek with `:bad-operand` |
+| MaterializeConst | makes a region that holds a fresh copy of `:template`, and writes its pointer into `:dst` |
 | MakeArrayMut | makes a region whose value is a mutable array of `:elements`, and writes its pointer into `:dst` |
 | List | makes a region whose value is a pair of `:head` and `:tail`, and writes its pointer into `:dst` |
 | MakeClosure | makes a region whose value is a closure over `:captures`, and writes its pointer into `:dst` |
@@ -76,6 +77,19 @@ for a Release's value and a jump's arguments.
 | Jump | writes each of `:args` into the target block's parameter at its position, then runs that block |
 | Branch | runs `:then-label` with `:then-args` where `:cond` is neither nil nor false, and `:else-label` with `:else-args` otherwise, as a Jump does |
 | Return | ends the frame with `:value` |
+
+## The templates
+
+A MaterializeConst reads no register. Its `:template` decides the value its
+region holds:
+
+| `:template` | The value of the region |
+|-------------|-------------------------|
+| a string or bytes | a leaf: a copy of the template that no other region holds |
+| an array of immediates | an array of those elements |
+| a pair of two immediates, as the list `(1)` | a pair of the two |
+| any other heap value | none: leek stops with `:no-rule`, because the template holds a second heap value, or a value leek has no shape for |
+| an immediate | none: leek stops with `:bad-operand` |
 
 ## The operations
 
@@ -109,9 +123,10 @@ pointer by the shape of its region:
 | `:array-mut` | `:@array` | IsArrayMut |
 | `:pair` | `:list` | IsPair |
 | `:closure` | `:closure` | IsClosure |
+| `:leaf` | the type of its host value | IsString for a string, and IsBytes for bytes |
 | `:cell` | none | none: each of the three kinds stops leek with `:bad-operand` at a cell |
 
 IsNil, IsEmpty, IsBool, IsInt, IsFloat, IsKeyword and IsSymbolCheck are each
 true for one kind of immediate, and IsEmpty for the empty list alone. IsStruct,
-IsStructMut, IsSet, IsSetMut, IsString, IsBytes, IsBox and IsFiber are false
-for every value leek holds.
+IsStructMut, IsSet, IsSetMut, IsBox and IsFiber are false for every value leek
+holds.

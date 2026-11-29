@@ -71,7 +71,8 @@ error of a Call also names its native as `:native`.
 ## The model
 
 Each step that allocates makes one region, and that region holds the one value
-the step makes: an array, a mutable array, a pair, a closure or a cell. A
+the step makes: an array, a mutable array, a pair, a closure, a cell or a
+leaf. A leaf is one host value that holds no heap value: a string or bytes. A
 pointer is `[:heap n]`, where `n` numbers the regions in the order the run
 makes them. No immediate is an array, so no pointer reads as an immediate.
 
@@ -152,8 +153,9 @@ stops leek with `:no-rule` too, because no host value stands for a cell.
 
 Leek calls the native itself, on a copy of each argument that points to a
 region. A copy holds the items of the region's value, and each pointer among
-them stays a pointer. Two arguments that point to one region share one copy.
-A native that raises an error stops leek with `:bad-operand`.
+them stays a pointer. The copy of a leaf is the host value its region holds.
+Two arguments that point to one region share one copy. A native that raises
+an error stops leek with `:bad-operand`.
 
 The `:spec` says what leek keeps of the call:
 
