@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-28
 //! Constructor collection, sub-pattern extraction, and compatibility for the columns of a pattern matrix.
 //!
 //! docs/match.md
@@ -31,6 +31,7 @@ pub(super) fn collect_constructors(matrix: &PatternMatrix, col: usize) -> Vec<Co
         collect_constructors_from_pattern(&row.patterns[col], &mut seen);
     }
     merge_struct_table_constructors(&mut seen);
+    order_cases(&mut seen);
     seen
 }
 
@@ -176,11 +177,12 @@ pub(super) fn extract_sub_patterns(pat: &HirPattern, ctor: &Constructor) -> Vec<
 /// any struct pattern is compatible with any Struct constructor (and
 /// similarly for @Struct), because struct patterns are "open" —
 /// they check key presence, not exclusivity. The merged constructor
-/// carries the union of all keys.
+/// carries the union of all keys. An array pattern with a rest fits every
+/// array case of its kind at least as wide as the elements it names.
 pub(super) fn constructor_compatible(pat_ctor: &Constructor, target: &Constructor) -> bool {
     match (pat_ctor, target) {
         (Constructor::Struct(_), Constructor::Struct(_)) => true,
         (Constructor::Table(_), Constructor::Table(_)) => true,
-        _ => pat_ctor == target,
+        _ => pat_ctor == target || rest_fits(pat_ctor, target),
     }
 }
