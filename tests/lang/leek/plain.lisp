@@ -49,3 +49,30 @@
                           (release 0)  # 2
                           (const-of 1 nil)]  # 3
                          (ret 1))]))  # 4
+
+(defn text-compare [op other]
+  "A function that returns what the Compare OP gives for the string abc and
+   the string OTHER, each a leaf of its own."
+  (function [(make-block 0
+                         [(template-of 0 "abc")  # 0  s, region 0
+                          (template-of 1 other)  # 1  t, region 1
+                          (op-of :compare 2 op 0 1)  # 2
+                          (release 0)  # 3
+                          (release 1)]  # 4
+                         (ret 2))]))  # 5
+
+# p holds x and q holds y, two regions of equal values, so the :eq of p and q
+# reads two levels down.
+(def equal-inside
+  (function [(make-block 0
+                         [(array-of 0 [])  # 0  x, region 0
+                          (array-of 1 [])  # 1  y, region 1
+                          (const-of 2 ())  # 2
+                          (pair-of 3 0 2)  # 3  p, region 2, holds x
+                          (pair-of 4 1 2)  # 4  q, region 3, holds y
+                          (op-of :compare 5 :eq 3 4)  # 5
+                          (release 3)  # 6
+                          (release 4)  # 7
+                          (release 0)  # 8
+                          (release 1)]  # 9
+                         (ret 5))]))  # 10

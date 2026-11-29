@@ -12,9 +12,7 @@
 # value of a leaf would answer 3 for the ArrayMutLen of "abc". A leek that
 # kept one template in two regions would read the two
 # leaves of `leaf-equals` back as one, and report the other unreached. A leek
-# with no copy of a leaf would raise the host's error in `leaf-paired`, and
-# one that handed an operation a leaf's host value would answer true for the
-# :eq of a leaf with itself.
+# with no copy of a leaf would raise the host's error in `leaf-paired`.
 
 (include-file "leek/helpers.lisp")
 
@@ -68,8 +66,5 @@
             "two leaves of one template read back as two regions")
 (expect-run (leek [leaf-paired]) :string []
             "a native takes a leaf, and its pair holds the leaf's pointer")
-
-(expect-stop (stop-of [(template-of 0 "abc") (op-of :compare 1 :eq 0 0)] 1)
-             :no-rule :compare [nil 1] nil "a Compare of a leaf")
 
 (println "leek-consts: ok")

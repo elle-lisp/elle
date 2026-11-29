@@ -12,8 +12,8 @@
 # default would answer nil where each of the six kinds stops. A leek whose
 # OrNil read gave its element to the fiber would see nothing in `read-owned`.
 # A leek whose Has swapped its operands would answer false for "abc" and "b",
-# and one that handed the host a pointer would stop with :bad-operand at a key
-# that points to an array.
+# and one that handed the host a pointer would stop at both runs of
+# `text-holds`, where the host asks for a string.
 
 (include-file "leek/helpers.lisp")
 
@@ -114,8 +114,8 @@
                                 "an :obj that points to an array"]
                                [[(template-of 0 "abc") (const-of 1 :k)]
                                 :bad-operand "a key the host refuses"]
-                               [[(template-of 0 "abc") (array-of 1 [])] :no-rule
-                                "a :key that points to an array"]]
+                               [[(template-of 0 "abc") (array-of 1 [])]
+                                :bad-operand "a :key that points to an array"]]
   (expect-stop (stop-of (concat instrs [(has-of 2 0 1)]) 2) reason :has [nil 2]
                nil (string "a Has of " what)))
 

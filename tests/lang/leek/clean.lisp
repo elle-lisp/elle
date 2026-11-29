@@ -65,4 +65,7 @@
    ["constant-pair two" [(constant-pair text twin)] []]
    ["calls-constant" [calls-constant loads-text] []]
    ["borrows-constant" [borrows-constant] []] ["cyclic" [cyclic] []]
-   ["two-paths" [two-paths] []]])
+   ["two-paths" [two-paths] []]
+   ["text-compare :eq" [(text-compare :eq "abc")] []]
+   ["text-compare :lt" [(text-compare :lt "abd")] []]
+   ["equal-inside" [equal-inside] []]])

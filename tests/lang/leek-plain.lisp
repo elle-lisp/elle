@@ -8,8 +8,7 @@
 # answer -2. A leek whose Convert wrote its operand would answer the integer 3
 # for :int-to-float, and 2.7 for :float-to-int. A leek with one table of
 # operations for the four kinds would answer true for a BinOp of :eq. A leek
-# that handed the host a pointer would answer false for the :not of an array,
-# and would stop with :bad-operand at its :add. A leek whose Identical ran :eq
+# whose Identical ran :eq
 # would answer true for 7 and 7.0, one that compared two values would answer
 # true for `twins`, and one that ran `%identical?` on two pointers would answer
 # false for `same`. A leek whose Identical read no register, or one alone, would
@@ -76,20 +75,6 @@
              :unary-op [nil 1] nil "a UnaryOp of a Convert's :op")
 (expect-stop (op-stop :convert :neg [7]) :bad-operand :convert [nil 1] nil
              "a Convert of a UnaryOp's :op")
-
-(defn pointer-stop [instr]
-  "The error leek raises at INSTR, whose register 0 points to an array and
-   whose register 1 holds 1."
-  (stop-of [(array-of 0 []) (const-of 1 1) instr] 2))
-
-(expect-stop (pointer-stop (op-of :bin-op 2 :add 0 1)) :no-rule :bin-op [nil 2]
-             nil "a BinOp of a pointer")
-(expect-stop (pointer-stop (op-of :compare 2 :eq 1 0)) :no-rule :compare [nil 2]
-             nil "a Compare with a pointer")
-(expect-stop (pointer-stop (op-of :unary-op 2 :not 0)) :no-rule
-             :unary-op [nil 2] nil "a UnaryOp of a pointer")
-(expect-stop (pointer-stop (op-of :convert 2 :int-to-float 0)) :no-rule
-             :convert [nil 2] nil "a Convert of a pointer")
 
 (defn same-unit [a b]
   "A unit that returns whether the immediates A and B are identical."
