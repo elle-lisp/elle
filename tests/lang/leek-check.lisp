@@ -38,10 +38,13 @@
                           (concat made [(native-of 8 name) (call-of 9 8 args)])
                           (ret 9))])])
 
-# p, region 1, is a pair whose head is x, region 0.
-(def a-pair [(array-of 0 []) (const-of 1 ()) (pair-of 2 0 1)])
+# p, region 1, is a pair whose head is x, region 0. x is immutable, so the
+# copy of x differs from a fresh immutable result in nothing but its region.
+(def a-pair [(template-of 0 [1 2]) (const-of 1 ()) (pair-of 2 0 1)])
 # The modes of insert, with its index stored and its value borrowed.
 (def index-stored [:returned [:stored [:param 0]] :borrowed])
+# The modes of a native that stores its third argument into its first.
+(def third-stored [:returned :borrowed [:stored [:param 0]]])
 
 # What the call does, the native, the :spec that lies about it, the
 # instructions before the call, and the registers of its arguments.
@@ -59,6 +62,9 @@
    ["an itself result that is another argument" "%push-array-mut"
     (spec-of [:returned [:stored [:param 0]]] [:itself 1])
     [(array-of 0 []) (array-of 1 [])] [0 1]]
+   ["an itself result that is an equal copy of its argument" "slice"
+    (spec-of [:returned :borrowed :borrowed] [:itself 0])
+    [(const-of 0 7) (array-of 1 [0]) (const-of 2 0) (const-of 3 1)] [1 2 3]]
    ["a new array under an alias" "array" (spec-of [] :alias :rest :returned) []
     []]
    ["an alias of a borrowed argument" "%first" (spec-of [:borrowed] :alias)
@@ -69,6 +75,9 @@
    ["an item taken out of an argument" "remove"
     (spec-of [:returned [:stored [:param 0]]] [:itself 0])
     [(const-of 0 7) (array-of 1 [0]) (const-of 2 0)] [1 2]]
+   ["an item replaced by one that holds an equal value" "%put-array-mut"
+    (spec-of third-stored [:itself 0])
+    [(array-of 0 []) (array-of 1 []) (array-of 2 [0]) (const-of 3 0)] [2 3 1]]
    ["an item gained that the stored parameter did not hand over" "insert"
     (spec-of index-stored [:itself 0])
     [(array-of 0 []) (const-of 1 0) (array-of 2 [])] [0 1 2]]])
