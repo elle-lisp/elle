@@ -1,4 +1,4 @@
-// audited: 2026-11-11
+// audited: 2026-11-29
 //! The JIT's region helpers: each mirrors one arm of the interpreter's region dispatch in src/vm/dispatch/region.rs.
 //!
 //! docs/impl/region/mechanism.md
@@ -6,25 +6,6 @@
 //! docs/impl/region/unwind.md
 
 use super::*;
-
-/// No-op helpers. The vtable declares and registers them, and the translator
-/// emits no call to any of them.
-#[no_mangle]
-pub extern "C" fn elle_jit_region_enter() -> JitValue {
-    JitValue::nil()
-}
-#[no_mangle]
-pub extern "C" fn elle_jit_region_exit() -> JitValue {
-    JitValue::nil()
-}
-#[no_mangle]
-pub extern "C" fn elle_jit_region_exit_call() -> JitValue {
-    JitValue::nil()
-}
-#[no_mangle]
-pub extern "C" fn elle_jit_region_rotate() -> JitValue {
-    JitValue::nil()
-}
 
 /// Resolve (mint + record in the current activation's slot→phys map) this
 /// allocation's per-slot physical region and return its raw id
@@ -150,20 +131,6 @@ pub extern "C" fn elle_jit_incref_value_region(tag: u64, payload: u64, vm: *mut 
     let heap = unsafe { &mut *(*(vm as *mut crate::vm::VM)).heap_ptr };
     let r = crate::value::arena::result_region_of(heap, value);
     crate::value::arena::incref_for_escape(heap, r, crate::value::arena::EscapeSite::ReturnValue);
-}
-
-/// No-op helpers, like the scope-mark ones above: the vtable declares and
-/// registers them, and the translator emits no call to either.
-#[no_mangle]
-pub extern "C" fn elle_jit_incref(tag: u64, payload: u64) -> JitValue {
-    let _val = crate::value::Value { tag, payload };
-    JitValue::nil()
-}
-
-#[no_mangle]
-pub extern "C" fn elle_jit_decref(tag: u64, payload: u64) -> JitValue {
-    let _val = crate::value::Value { tag, payload };
-    JitValue::nil()
 }
 
 /// Link the child value's region as an Owned member of the parent value's

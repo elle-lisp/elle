@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 //! `RuntimeHelpers`: one pre-declared Cranelift `FuncId` per `extern "C"`
 //! runtime helper, so a translator emits a call without re-declaring.
 //!
@@ -89,8 +89,6 @@ pub(crate) struct RuntimeHelpers {
     pub(crate) array_push: FuncId,
     pub(crate) array_extend: FuncId,
     pub(crate) push_param_frame: FuncId,
-    #[allow(dead_code)]
-    pub(crate) is_truthy: FuncId,
     pub(crate) make_capture: FuncId,
     /// Capture cell minted into its OWN fresh per-execution region (JIT-prologue
     /// env path; mirrors the interpreter's `env_value_region`). See
@@ -123,16 +121,6 @@ pub(crate) struct RuntimeHelpers {
     /// below the kill word (docs/impl/jit-fuel.md).
     pub(crate) kill: FuncId,
     pub(crate) has_signal: FuncId,
-    // Declared, and called by no translation: these four, `rotate_pools`,
-    // `incref`, `decref` and `is_truthy`.
-    #[allow(dead_code)]
-    pub(crate) region_enter: FuncId,
-    #[allow(dead_code)]
-    pub(crate) region_exit: FuncId,
-    #[allow(dead_code)]
-    pub(crate) region_exit_call: FuncId,
-    #[allow(dead_code)]
-    pub(crate) region_rotate: FuncId,
     pub(crate) incref_region: FuncId,
     pub(crate) decref_region: FuncId,
     pub(crate) decref_value_region: FuncId,
@@ -167,12 +155,6 @@ pub(crate) struct RuntimeHelpers {
     /// for a slot in `LirView::merged_slots` (builder-idiom merge;
     /// docs/impl/region/merging.md).
     pub(crate) resolve_alloc_region_merged: FuncId,
-    #[allow(dead_code)]
-    pub(crate) rotate_pools: FuncId,
-    #[allow(dead_code)]
-    pub(crate) incref: FuncId,
-    #[allow(dead_code)]
-    pub(crate) decref: FuncId,
     // Intrinsic helpers
     pub(crate) is_empty: FuncId,
     pub(crate) is_bool: FuncId,
