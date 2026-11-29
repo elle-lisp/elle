@@ -118,11 +118,16 @@ Leek runs the host's intrinsic of the same name on the operands, as `%add` for
 `:neg` runs `%sub` on its one operand, `:int-to-float` runs `%float`, and
 `:float-to-int` runs `%int`. Leek reads no `:proof`.
 
+The intrinsic reads an operand that points to a region as the copy of that
+region, which leek makes as it does for the argument of a native
+([the overview](overview.md)). So an `:eq` of two regions answers whether they
+hold equal values, at any depth.
+
 | The step holds | Leek stops with |
 |----------------|-----------------|
 | an `:op` its kind does not take | `:bad-operand` |
-| an operand that is a pointer | `:no-rule`, because the operation reads inside the value, and a pointer is no host value |
-| operands the intrinsic raises an error for, as a division by zero | `:bad-operand` |
+| an operand that has no copy, as a pointer to a closure | `:no-rule` |
+| operands the intrinsic raises an error for, as a division by zero or the sum of two arrays | `:bad-operand` |
 
 ## The types
 
@@ -148,13 +153,11 @@ too.
 
 ## A Has
 
-A Has reads `:obj`, then `:key`. Its `:obj` has to point to a leaf, and its
-`:key` is an immediate or a pointer to a leaf. Leek hands `%has?` the host
-value of each leaf, so a Has of two strings answers whether the first holds
-the second.
+A Has reads `:obj`, then `:key`, and hands them to `%has?` as an operation
+hands its operands to an intrinsic. So a Has of two strings answers whether
+the first holds the second.
 
 | The step holds | Leek stops with |
 |----------------|-----------------|
-| an `:obj` that points to no leaf | `:bad-operand` |
-| a `:key` that points to a region that is no leaf | `:no-rule`, because a pointer is no host value |
-| operands `%has?` raises an error for, as a key that is no string | `:bad-operand` |
+| an operand that has no copy, as a pointer to a closure | `:no-rule` |
+| operands `%has?` raises an error for, as an `:obj` that is an array or a key that is no string | `:bad-operand` |

@@ -43,7 +43,5 @@ Each rule joins the module that the last column names
 | Has of a struct | writes whether the struct `:obj` points to holds `:key` | [plain](plain.lisp) |
 | Eval | stops leek with `:no-rule`, because leek holds no compiler | [call](call.lisp) |
 
-A BinOp, a UnaryOp, a Convert or a Compare that takes a pointer reads the copy
-of its region, as a native does ([the overview](overview.md)). A kind that
-raises does so as [fibers](fibers.md) says, and stops leek with `:bad-operand`
-until fibers are built.
+A kind that raises does so as [fibers](fibers.md) says, and stops leek with
+`:bad-operand` until fibers are built.

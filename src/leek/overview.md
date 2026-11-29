@@ -24,6 +24,7 @@ shares no code with the compiler. `elle leek` waits for a lowering that emits
 | [plain.lisp](plain.lisp) | The rule of each kind whose result is an immediate |
 | [call.lisp](call.lisp) | The rules of Call and TailCall |
 | [natives.lisp](natives.lisp) | A Call of a native: run on copies of its arguments, and read by its `:spec` |
+| [copy.lisp](copy.lisp) | The copy of a value: the host value that a native or an operation reads in its place |
 | [flow.lisp](flow.lisp) | The rule of each terminator |
 | [plant.lisp](plant.lisp) | The faults a clean unit can hold, and the law over them ([planting](plant.md)) |
 
