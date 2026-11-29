@@ -5,10 +5,11 @@
 #
 # The counter-factuals: a leek that handed the host a pointer would answer
 # false for the :eq of two leaves that hold abc, would stop at their :lt, and
-# would answer false for the :not of a closure and for the :eq of a cell. A
-# leek that copied one level would answer false for `equal-inside`. A leek
-# that stopped at every pointer would stop at the :not of an array, and would
-# give the sum of an array the reason :no-rule.
+# would run past the :not of a closure and the :eq of a cell. A leek that
+# copied one level would answer false for `equal-inside`. A leek that stopped
+# at every pointer would stop at the :not of an array, and would give the sum
+# of an array the reason :no-rule. A leek that made the copy inside the guard
+# of the intrinsic would give the :not of a closure the reason :bad-operand.
 
 (include-file "leek/helpers.lisp")
 
