@@ -1,5 +1,5 @@
-(elle/epoch 18)
-# audited: 2026-11-25
+(elle/epoch 19)
+# audited: 2026-11-28
 # The instruction kinds glean knows: the fields of each that hold registers, and which kinds it marks or skips.
 # tools/glean/overview.md
 # tools/glean/present.md
@@ -14,7 +14,7 @@
      :type-of :length :pop :unary-op :convert :check-signal-bound :freeze :thaw
      :array-mut-ref-destructure :array-slice-from :array-mut-slice-from
      :array-mut-ref-or-nil :struct-get-or-nil :struct-get-destructure
-     :struct-rest :store-capture])
+     :struct-rest :store-capture :syntax-view :struct-has-key])
 
   # The fields of each kind that hold a register or an array of registers.
   # A StoreLocal names a value and uses none, so it lists no field.
@@ -82,7 +82,8 @@
     |:bin-op :unary-op :convert :compare :identical :has :length :array-mut-len
      :type-of :is-nil :is-pair :is-array :is-array-mut :is-struct :is-struct-mut
      :is-set :is-set-mut :is-empty :is-bool :is-int :is-float :is-string
-     :is-keyword :is-symbol-check :is-bytes :is-box :is-closure :is-fiber|)
+     :is-keyword :is-symbol-check :is-bytes :is-box :is-closure :is-fiber
+     :struct-has-key|)
 
   # The kinds that read a value out of a container, and the container's field.
   (def reads
@@ -95,7 +96,8 @@
      :array-mut-ref-destructure :src
      :array-mut-ref-or-nil :src
      :struct-get-or-nil :src
-     :struct-get-destructure :src})
+     :struct-get-destructure :src
+     :syntax-view :src})
 
   (defn used [node]
     "Each register NODE reads, in field order. A count instruction reads none

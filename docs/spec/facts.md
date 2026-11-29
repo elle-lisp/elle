@@ -124,13 +124,13 @@ facts it gives:
           (or :first :rest) (add :read [d (g :pair) p])
           (or :first-or-nil :rest-or-nil :first-destructure :rest-destructure
               :array-mut-ref-destructure :array-mut-ref-or-nil :struct-get-or-nil
-              :struct-get-destructure) (add :read [d s p])
+              :struct-get-destructure :syntax-view) (add :read [d s p])
           :pop (add :remove [d s p])
           :array-mut-push (call d "%push-array-mut" [(g :array) (g :value)] p)
           (or :bin-op :unary-op :convert :compare :identical :length :has :type-of :array-mut-len
               :is-nil :is-pair :is-array :is-array-mut :is-struct :is-struct-mut :is-set :is-set-mut
               :is-empty :is-bool :is-int :is-float :is-string :is-keyword :is-symbol-check :is-bytes
-              :is-box :is-closure :is-fiber) (add :immediate d)
+              :is-box :is-closure :is-fiber :struct-has-key) (add :immediate d)
           (or :call :suspending-call) (call d (callee-of fun writer constants (g :func)) (g :args) p)
           :tail-call (begin (call d (callee-of fun writer constants (g :func)) (g :args) p)
                             (add :return [d p]))
