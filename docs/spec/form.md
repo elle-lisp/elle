@@ -1,6 +1,6 @@
 # The data form
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-28 -->
 
 How Elle code reads the IR as data: one struct per function of a unit, one per block, and one per instruction.
 
@@ -69,6 +69,9 @@ A terminator is a struct of the same shape. `Return` and `Jump` carry one
 field each, named `:value` and `:target`. The fields of `Branch` are `:cond`,
 `:then-label` and `:else-label`, and those of `Emit` are `:signal`, `:value`
 and `:resume-label`.
+
+`compile/kinds` answers each kind `compile/lir` can give, as keywords: every
+instruction kind of this implementation's LIR, then every terminator kind.
 
 ## The region IR's additions
 

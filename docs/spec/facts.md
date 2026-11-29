@@ -1,6 +1,6 @@
 # The facts of the region IR
 
-<!-- audited: 2026-11-25 -->
+<!-- audited: 2026-11-28 -->
 
 The facts each instruction of the region IR gives, beside its point, its uses and its call.
 
@@ -41,9 +41,10 @@ scrutinee it reads, `c` a cell, and `i` an index.
 | LoadCaptureCell | `read(d, c, p)` |
 | StoreCaptureCell | `store(x, c, p)` and `remove([:out p], c, p)` |
 | First, Rest, FirstOrNil, RestOrNil, FirstDestructure, RestDestructure, ArrayMutRefDestructure, ArrayMutRefOrNil, StructGetOrNil, StructGetDestructure | `read(d, s, p)`, `s` the container |
+| SyntaxView | `read(d, s, p)`: the view of a syntax object lives in the object's region, and any other value is its own view |
 | Pop | `remove(d, s, p)` |
 | ArrayMutPush | the facts of a call to the native `%push-array-mut` with the array and the value |
-| BinOp, UnaryOp, Convert, Compare, Identical, Length, Has, TypeOf, ArrayMutLen, the type checks | `immediate(d)` |
+| BinOp, UnaryOp, Convert, Compare, Identical, Length, Has, StructHasKey, TypeOf, ArrayMutLen, the type checks | `immediate(d)` |
 | CheckSignalBound | `use` alone |
 | Call, SuspendingCall | the facts of [a call](callees.md) |
 | TailCall | the facts of a call, and `return(d, p)` |
