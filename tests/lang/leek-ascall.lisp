@@ -3,16 +3,15 @@
 # Leek runs a Freeze, an ArrayMutPush and a SuspendingCall as a Call, and an ArraySliceFrom makes an array of the elements it reads.
 # src/leek/rules.md
 #
-# The counter-factuals: a leek whose Freeze answered its operand would stop
-# `freeze-twin` at the second release as a :twice, and one that made the copy
-# own its items would see nothing in `freeze-borrows`. A leek whose
-# ArrayMutPush made an array of its own would report it unreached in `pushes`,
-# and one that stored nothing would answer 0. A leek that entered the closure
-# of a SuspendingCall as a tail call would skip the release after it, and
-# report k unreached in `suspends`. A leek whose ArraySliceFrom ignored
-# :index would answer 3 for `sliced`, and one that took a mutable array would
-# run past the stop. A leek whose slice copied what its elements point to
-# would see nothing in `slice-borrows`.
+# The counter-factuals: a leek whose Freeze answered its operand would give
+# `freeze-twin` a :twice at the second release, and would name m, not x, in
+# `freeze-borrows`. A leek whose ArrayMutPush stored nothing would answer 0
+# for `pushes`. A leek that entered the closure of a SuspendingCall as a tail
+# call would skip the release after it, and report k unreached in `suspends`.
+# A leek whose ArraySliceFrom ignored :index would answer 3 for `sliced`, and
+# one that took a mutable array would run past the stop. A leek whose
+# ArraySliceFrom answered its operand would give `slice-twin` a :twice, and
+# would name a, not x, in `slice-borrows`.
 
 (include-file "leek/helpers.lisp")
 
