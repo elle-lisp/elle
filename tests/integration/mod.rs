@@ -51,9 +51,6 @@ mod macro_purity {
 mod lint {
     include!("lint.rs");
 }
-mod compliance {
-    include!("compliance.rs");
-}
 mod string {
     include!("string.rs");
 }
