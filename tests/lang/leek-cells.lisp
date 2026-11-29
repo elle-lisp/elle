@@ -16,8 +16,8 @@
 # StoreCaptureCell read no register would see nothing in `made-stale` and
 # `stored-stale`. A leek that read any region as a cell would return 7 from
 # the load of an array, and would run past the store into one. A leek that
-# read a cell as an array would answer 1 for its Length, and one that handed
-# a native a cell would not stop at `array`.
+# read a cell as an array would answer 1 for its Length, and one that copied
+# a cell for a native would raise the host's match error at `array`.
 
 (include-file "leek/helpers.lisp")
 
