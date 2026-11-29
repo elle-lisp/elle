@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! The syntax node: a region-resident, `Copy` tree node.
 //!
 //! docs/impl/syntax.md owns the model. Every payload here is a
@@ -262,6 +262,16 @@ impl Syntax {
             SyntaxKind::List(items) | SyntaxKind::Array(items) => Some(items.as_slice()),
             _ => None,
         }
+    }
+
+    /// Whether this node is a `begin` or `do` form, which opens no scope.
+    pub fn is_begin(&self) -> bool {
+        matches!(
+            self.as_list()
+                .and_then(<[Syntax]>::first)
+                .and_then(Syntax::as_symbol),
+            Some("begin" | "do")
+        )
     }
 
     /// The name of this node's kind: the name `type-of` gives the value the
