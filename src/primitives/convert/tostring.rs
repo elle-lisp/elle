@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-11-29
 //! `string`: any value to a string, and several values concatenated into one.
 //!
 //! docs/strings.md
@@ -225,10 +225,13 @@ fn prim_to_string_single(
         return (SIG_OK, ctx.string(name));
     }
 
-    // Handle heap types (Pair, Array, etc.)
+    // Handle heap types (Pair, Array, etc.). A tail that is not a list prints
+    // after a dot, as `fmt_cons` prints it, so `(pair 1 2)` and `(list 1 2)`
+    // never print alike.
     if let Some(_cons) = val.as_pair() {
         let mut items = Vec::new();
         let mut current = val;
+        let mut improper = false;
         loop {
             if current.is_nil() || current.is_empty_list() {
                 break;
@@ -237,6 +240,7 @@ fn prim_to_string_single(
                 items.push(c.first);
                 current = c.rest;
             } else {
+                improper = true;
                 items.push(current);
                 break;
             }
@@ -261,6 +265,10 @@ fn prim_to_string_single(
             }
         }
 
+        if improper {
+            let tail = formatted_items.pop().unwrap_or_default();
+            formatted_items.push(format!(". {tail}"));
+        }
         let list_str = format!("({})", formatted_items.join(" "));
         return (SIG_OK, ctx.string(list_str));
     }
