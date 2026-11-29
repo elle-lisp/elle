@@ -1,0 +1,117 @@
+# The rules of leek
+
+<!-- audited: 2026-11-29 -->
+
+What a rule of leek is, the step it runs on, the effect it answers, and what the rule of each kind does.
+
+[Leek](overview.md) says what a run answers, and holds the model, the
+invariants, the closures and the natives that the rules below name.
+[The kinds leek does not run yet](kinds.md) is the design of each rule that is
+not built.
+
+## A rule
+
+A rule is a function of a step. Each module of rules answers a struct from
+each kind it runs to that kind's rule. [kinds.lisp](kinds.lisp) joins those
+structs into two tables: one for an instruction, and one for a terminator.
+
+A step whose kind has no entry in the table of its place stops leek with
+`:no-rule`. So a Return among a block's instructions has no rule, and neither
+has an instruction in a terminator's place. A kind that two modules name stops
+the load of leek with the error `{:error :leek :reason :two-rules :kind kind}`.
+
+A step is a struct that leek builds once for each instruction and each
+terminator it runs:
+
+| Key | Value |
+|-----|-------|
+| `:node`, `:kind`, `:at` | the instruction or the terminator, its kind and its point |
+| `:heap`, `:frame` | the regions, and the frame the step runs on |
+| `:use` | reads the register a field of the node names, under the first invariant |
+| `:uses` | reads each register a field of the node lists, in order |
+| `:write` | writes the node's `:dst` |
+| `:shaped` | reads as `:use` does; a value of no shape in the set it takes stops leek with `:bad-operand` |
+| `:stop` | stops leek at this step with a reason |
+
+Only [leek.lisp](leek.lisp) holds the stack. A rule answers nil, or an effect:
+a struct that asks the run for a change to the stack.
+
+| `:effect` | Who answers it | What the run does |
+|-----------|----------------|-------------------|
+| `:enter` | a Call or a TailCall of a closure | pushes the callee's frame |
+| `:return` | a Return | ends the frame with the effect's `:value` |
+
+## The kinds
+
+Each register the kinds below read is a read under the first invariant, but
+for a Release's value and a jump's arguments.
+
+| Kind | What leek does |
+|------|----------------|
+| Param | writes argument `:index` of its frame into `:dst` |
+| Const | writes `:value` into `:dst` |
+| ValueConst | writes `:value`, a native, into `:dst`; any other value stops leek with `:bad-operand` |
+| MakeArrayMut | makes a region whose value is a mutable array of `:elements`, and writes its pointer into `:dst` |
+| List | makes a region whose value is a pair of `:head` and `:tail`, and writes its pointer into `:dst` |
+| MakeClosure | makes a region whose value is a closure over `:captures`, and writes its pointer into `:dst` |
+| MakeCaptureCell | makes a region whose value is a cell that holds `:value`, and writes its pointer into `:dst` |
+| LoadCaptureRaw | writes capture `:index` of the frame's closure into `:dst` |
+| LoadSelf | writes the pointer to the frame's closure into `:dst` |
+| First, Rest | writes the head or the tail of the pair `:pair` points to into `:dst` |
+| LoadCaptureCell | writes the value of the cell `:cell` points to into `:dst` |
+| Length | writes the number of elements of the array or mutable array `:src` points to into `:dst` |
+| ArrayMutLen | writes as a Length does, and writes 0 for a value that is no array |
+| BinOp, Compare | writes what the operation of `:op` gives for `:lhs` and `:rhs` into `:dst` |
+| UnaryOp, Convert | writes what the operation of `:op` gives for `:src` into `:dst` |
+| Identical | writes whether `:lhs` and `:rhs` hold one immediate, or point to one region, into `:dst` |
+| TypeOf | writes the keyword of the type of `:src` into `:dst` |
+| a type check | writes whether `:src` is of the type the check names into `:dst` |
+| CheckSignalBound | reads `:src`, and checks nothing |
+| Pop | takes the last element out of the mutable array `:src` points to, and writes it into `:dst`; the element keeps its owner until a Move. An array with no element stops leek with `:bad-operand` |
+| StoreCaptureCell | writes `:value` over the value of the cell `:cell` points to; the old value keeps its owner until a Move |
+| Call | runs the native or the closure in `:func` on `:args`, and writes its result into `:dst` |
+| TailCall | runs as a Call, but its frame ends where it enters a closure |
+| Move | makes the region of `:into` the owner of the region `:value` points to, or gives that region to the fiber where the Move has no `:into` |
+| Release | frees, as the model says |
+| Jump | writes each of `:args` into the target block's parameter at its position, then runs that block |
+| Branch | runs `:then-label` with `:then-args` where `:cond` is neither nil nor false, and `:else-label` with `:else-args` otherwise, as a Jump does |
+| Return | ends the frame with `:value` |
+
+## The operations
+
+| Kind | Each `:op` it takes |
+|------|---------------------|
+| BinOp | `:add`, `:sub`, `:mul`, `:div`, `:rem`, `:bit-and`, `:bit-or`, `:bit-xor`, `:shl`, `:shr` |
+| UnaryOp | `:neg`, `:not`, `:bit-not` |
+| Convert | `:int-to-float`, `:float-to-int` |
+| Compare | `:eq`, `:ne`, `:lt`, `:le`, `:gt`, `:ge` |
+
+Leek runs the host's intrinsic of the same name on the operands, as `%add` for
+`:add` ([intrinsics](../../docs/intrinsics.md)). Three have another name:
+`:neg` runs `%sub` on its one operand, `:int-to-float` runs `%float`, and
+`:float-to-int` runs `%int`. Leek reads no `:proof`.
+
+| The step holds | Leek stops with |
+|----------------|-----------------|
+| an `:op` its kind does not take | `:bad-operand` |
+| an operand that is a pointer | `:no-rule`, because the operation reads inside the value, and a pointer is no host value |
+| operands the intrinsic raises an error for, as a division by zero | `:bad-operand` |
+
+## The types
+
+A TypeOf, a type check and an ArrayMutLen read an immediate as the host value
+it is, so a native has the type `:native-fn` and is no closure. They read a
+pointer by the shape of its region:
+
+| Shape | Its type | The type check that is true for it |
+|-------|----------|------------------------------------|
+| `:array` | `:array` | IsArray |
+| `:array-mut` | `:@array` | IsArrayMut |
+| `:pair` | `:list` | IsPair |
+| `:closure` | `:closure` | IsClosure |
+| `:cell` | none | none: each of the three kinds stops leek with `:bad-operand` at a cell |
+
+IsNil, IsEmpty, IsBool, IsInt, IsFloat, IsKeyword and IsSymbolCheck are each
+true for one kind of immediate, and IsEmpty for the empty list alone. IsStruct,
+IsStructMut, IsSet, IsSetMut, IsString, IsBytes, IsBox and IsFiber are false
+for every value leek holds.

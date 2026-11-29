@@ -27,7 +27,8 @@ shares no code with the compiler. `elle leek` waits for a lowering that emits
 | [flow.lisp](flow.lisp) | The rule of each terminator |
 | [plant.lisp](plant.lisp) | The faults a clean unit can hold, and the law over them ([planting](plant.md)) |
 
-Three designs are not built: [the kinds leek does not run yet](kinds.md),
+[The rules](rules.md) says what a rule is, and what the rule of each kind
+does. Three designs are not built: [the kinds leek does not run yet](kinds.md),
 [the check of a native](natives.md) and [fibers](fibers.md).
 
 ## What it answers
@@ -62,8 +63,8 @@ error of a Call also names its native as `:native`.
 
 | `:reason` | Where leek stops |
 |-----------|------------------|
-| `:no-rule` | a kind with no rule below, or a Call that leek cannot run, as the natives and the closures below say |
-| `:bad-operand` | a step that applies its kind to a value the kind does not take, or a native that raises an error |
+| `:no-rule` | a kind with no rule, or a step that leek cannot run, as [the rules](rules.md), the closures and the natives below say |
+| `:bad-operand` | a step that applies its kind to a value the kind does not take, or a native or an operation that raises an error |
 | `:no-spec` | a Call to a native that declares no `:spec` |
 | `:fuel` | the step after the last one that `:fuel` allows |
 
@@ -107,67 +108,6 @@ Leek also checks where a frame ends: at a Return, and at a TailCall that enters
 a closure. A callee's Return has the result and the frames below it as the
 roots, and the entry function's Return has the result alone. A TailCall has
 the frames left on the stack.
-
-## The rules
-
-A rule is a function of a step. Each module of rules answers a struct from
-each kind it runs to that kind's rule. [kinds.lisp](kinds.lisp) joins those
-structs into two tables: one for an instruction, and one for a terminator.
-
-A step whose kind has no entry in the table of its place stops leek with
-`:no-rule`. So a Return among a block's instructions has no rule, and neither
-has an instruction in a terminator's place. A kind that two modules name stops
-the load of leek with the error `{:error :leek :reason :two-rules :kind kind}`.
-
-A step is a struct that leek builds once for each instruction and each
-terminator it runs:
-
-| Key | Value |
-|-----|-------|
-| `:node`, `:kind`, `:at` | the instruction or the terminator, its kind and its point |
-| `:heap`, `:frame` | the regions, and the frame the step runs on |
-| `:use` | reads the register a field of the node names, under the first invariant |
-| `:uses` | reads each register a field of the node lists, in order |
-| `:write` | writes the node's `:dst` |
-| `:shaped` | reads as `:use` does; a value of no shape in the set it takes stops leek with `:bad-operand` |
-| `:stop` | stops leek at this step with a reason |
-
-Only [leek.lisp](leek.lisp) holds the stack. A rule answers nil, or an effect:
-a struct that asks the run for a change to the stack.
-
-| `:effect` | Who answers it | What the run does |
-|-----------|----------------|-------------------|
-| `:enter` | a Call or a TailCall of a closure | pushes the callee's frame |
-| `:return` | a Return | ends the frame with the effect's `:value` |
-
-## The kinds
-
-Each register the kinds below read is a read under the first invariant, but
-for a Release's value and a jump's arguments.
-
-| Kind | What leek does |
-|------|----------------|
-| Param | writes argument `:index` of its frame into `:dst` |
-| Const | writes `:value` into `:dst` |
-| ValueConst | writes `:value`, a native, into `:dst`; any other value stops leek with `:bad-operand` |
-| MakeArrayMut | makes a region whose value is a mutable array of `:elements`, and writes its pointer into `:dst` |
-| List | makes a region whose value is a pair of `:head` and `:tail`, and writes its pointer into `:dst` |
-| MakeClosure | makes a region whose value is a closure over `:captures`, as the closures below say, and writes its pointer into `:dst` |
-| MakeCaptureCell | makes a region whose value is a cell that holds `:value`, and writes its pointer into `:dst` |
-| LoadCaptureRaw | writes capture `:index` of the frame's closure into `:dst` |
-| LoadSelf | writes the pointer to the frame's closure into `:dst` |
-| First, Rest | writes the head or the tail of the pair `:pair` points to into `:dst` |
-| LoadCaptureCell | writes the value of the cell `:cell` points to into `:dst` |
-| Length | writes the number of elements of the array or mutable array `:src` points to into `:dst` |
-| Pop | takes the last element out of the mutable array `:src` points to, and writes it into `:dst`; the element keeps its owner until a Move. An array with no element stops leek with `:bad-operand` |
-| StoreCaptureCell | writes `:value` over the value of the cell `:cell` points to; the old value keeps its owner until a Move |
-| Call | runs the native in `:func` on `:args`, as the natives below say, or the closure, as the closures below say, and writes its result into `:dst` |
-| TailCall | runs as a Call, but its frame ends where it enters a closure |
-| Move | makes the region of `:into` the owner of the region `:value` points to, or gives that region to the fiber where the Move has no `:into` |
-| Release | frees, as the model says |
-| Jump | writes each of `:args` into the target block's parameter at its position, then runs that block |
-| Branch | runs `:then-label` with `:then-args` where `:cond` is neither nil nor false, and `:else-label` with `:else-args` otherwise, as a Jump does |
-| Return | ends the frame with `:value` |
 
 ## The closures
 

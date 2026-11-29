@@ -1,7 +1,7 @@
 (elle/epoch 19)
 # audited: 2026-11-29
 # Leek's rule of each kind whose result is an immediate: a constant, a native, and a length.
-# src/leek/overview.md
+# src/leek/rules.md
 
 (fn []
   (def {:items-of items-of} ((import "./heap")))

@@ -1,7 +1,7 @@
 (elle/epoch 19)
 # audited: 2026-11-29
 # Leek's rule of each kind that makes a region: a mutable array, a pair, a closure and a cell.
-# src/leek/overview.md
+# src/leek/rules.md
 
 (fn []
   (def {:alloc alloc :alloc-closure alloc-closure} ((import "./heap")))

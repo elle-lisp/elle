@@ -1,7 +1,7 @@
 (elle/epoch 19)
 # audited: 2026-11-29
 # Leek runs each kind it has a rule for to the value the kind gives, stops at a kind with none, and refuses two rules for one kind.
-# src/leek/overview.md
+# src/leek/rules.md
 #
 # The counter-factuals: a leek whose First answered the tail would return ()
 # from `firsts`, and one whose Rest answered the head would return 1 from

@@ -1,7 +1,7 @@
 (elle/epoch 19)
 # audited: 2026-11-29
 # Leek's rule of a Call and of a TailCall: the effect that enters a closure, or the run of a native.
-# src/leek/overview.md
+# src/leek/rules.md
 
 (fn []
   (def {:shape-of shape-of :function-of function-of} ((import "./heap")))

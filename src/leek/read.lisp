@@ -1,7 +1,7 @@
 (elle/epoch 19)
 # audited: 2026-11-29
 # Leek's rule of each kind that reads an argument of its frame, a capture of its closure, an element of a pair, or the value of a cell.
-# src/leek/overview.md
+# src/leek/rules.md
 
 (fn []
   (def {:items-of items-of} ((import "./heap")))

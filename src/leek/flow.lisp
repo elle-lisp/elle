@@ -1,7 +1,7 @@
 (elle/epoch 19)
 # audited: 2026-11-29
 # Leek's rule of each terminator: a Jump and a Branch hand their arguments to a block, and a Return answers an effect.
-# src/leek/overview.md
+# src/leek/rules.md
 
 (fn []
   (def {:hand hand} ((import "./frames")))

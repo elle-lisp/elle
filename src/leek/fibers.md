@@ -23,8 +23,8 @@ fiber runs at a time. Each fiber holds a stack of frames, a mask and a status:
 | `:dead` | its body returned |
 
 [leek.lisp](leek.lisp) alone holds the stacks and changes the running fiber. A
-rule asks for the change with an effect, as [the overview](overview.md) says of
-a call and a Return. Fibers add two effects:
+rule asks for the change with an effect, as [the rules](rules.md) say of a
+call and a Return. Fibers add two effects:
 
 | `:effect` | Who answers it | What the run does |
 |-----------|----------------|-------------------|

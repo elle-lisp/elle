@@ -1,7 +1,7 @@
 (elle/epoch 19)
 # audited: 2026-11-29
 # The step a rule runs on, the two tables that join each module's rules, and the run of a node by the rule of its kind.
-# src/leek/overview.md
+# src/leek/rules.md
 
 (fn []
   (def {:shape-of shape-of} ((import "./heap")))

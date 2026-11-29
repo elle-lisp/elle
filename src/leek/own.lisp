@@ -1,7 +1,7 @@
 (elle/epoch 19)
 # audited: 2026-11-29
 # Leek's rules of the kinds that change who owns or holds a value: Move, Release, Pop and StoreCaptureCell.
-# src/leek/overview.md
+# src/leek/rules.md
 
 (fn []
   (def {:items-of items-of

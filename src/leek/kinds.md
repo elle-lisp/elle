@@ -4,8 +4,8 @@
 
 A design, not yet built: the shapes and the owner that new rules need, each kind leek has no rule for, and the kind test.
 
-[Leek](overview.md) lists the kinds it runs today, and says what a rule and
-its table are. [The facts](../../docs/spec/facts.md) gives a rule to each kind
+[The rules](rules.md) lists the kinds leek runs today, and says what a rule
+and its table are. [The facts](../../docs/spec/facts.md) gives a rule to each kind
 the verifier accepts, and leek has to run every one of those kinds: a unit the
 verifier accepts and leek cannot run proves nothing. [Fibers](fibers.md) holds
 the kinds and natives of a fiber.
@@ -26,7 +26,9 @@ test, because it reads the lowerer's own list of kinds.
 
 A fresh result that is one heap value and no pair or array is a `:leaf`. A
 value with a second heap value inside it still stops leek with `:no-rule`,
-as [the overview](overview.md) says of a native.
+as [the overview](overview.md) says of a native. A TypeOf and a type check
+read a struct by its shape, and a `:leaf` by its host value, as
+[the rules](rules.md) say of each shape leek holds today.
 
 ## The outside
 
@@ -57,11 +59,7 @@ Each rule joins the module that the last column names
 | FirstOrNil, RestOrNil, ArrayMutRefOrNil, StructGetOrNil | writes the element, or nil where its container has none | [read](read.lisp) |
 | FirstDestructure, RestDestructure, ArrayMutRefDestructure, StructGetDestructure | writes the element, and raises where its container has none | [read](read.lisp) |
 | ArrayMutPush | runs as a Call of the native `%push-array-mut` | [call](call.lisp) |
-| ArrayMutLen | writes the number of elements | [plain](plain.lisp) |
-| BinOp, UnaryOp, Convert, Compare | writes what the host's own operation gives for `:op` | [plain](plain.lisp) |
-| Identical | writes whether its operands are one immediate or one region | [plain](plain.lisp) |
-| Has, TypeOf, and each type check | writes what the shape, or the host value of a `:leaf`, answers | [plain](plain.lisp) |
-| CheckSignalBound | reads its operand, and checks nothing | [plain](plain.lisp) |
+| Has | writes whether the struct, or the host value of the `:leaf`, that `:obj` points to holds `:key` | [plain](plain.lisp) |
 | SuspendingCall | runs as a Call | [call](call.lisp) |
 | Unreachable | stops leek with `:bad-operand` | [flow](flow.lisp) |
 | Eval | stops leek with `:no-rule`, because leek holds no compiler | [call](call.lisp) |
