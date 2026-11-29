@@ -1,0 +1,27 @@
+(elle/epoch 19)
+# audited: 2026-11-29
+# The clean units of leek's tests that read an element by an OrNil kind, or a leaf by a Has: leek gives each of them no verdict.
+# src/leek/plant.md
+# tests/lang/overview.md
+
+(defn text-holds [key]
+  "A function that returns whether the string abc holds the string KEY."
+  (function [(make-block 0
+                         [(template-of 0 "abc")  # 0  s, region 0
+                          (template-of 1 key)  # 1  t, region 1
+                          (has-of 2 0 1)  # 2
+                          (release 0)  # 3
+                          (release 1)]  # 4
+                         (ret 2))]))  # 5
+
+# y is read out of the pair p, which owns x, and p is freed after the read.
+(def or-nil-twin
+  (function [(make-block 0
+                         [(array-of 0 [])  # 0  x, region 0
+                          (const-of 1 nil)  # 1
+                          (pair-of 2 0 1)  # 2  p, region 1
+                          (move-of 0 :into 2)  # 3  p owns x
+                          (kind-of :first-or-nil 3 2)  # 4  y is x
+                          (length-of 4 3)  # 5  reads y
+                          (release 2)]  # 6
+                         (ret 4))]))  # 7

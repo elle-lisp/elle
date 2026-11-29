@@ -12,6 +12,7 @@
 (include-file "cells.lisp")
 (include-file "plain.lisp")
 (include-file "consts.lisp")
+(include-file "reads.lisp")
 
 (def clean-units
   [["pair-reader :first" [(pair-reader :first)] []]
@@ -41,4 +42,15 @@
    ["template-reader string" [(template-reader "abc" (kind-of :type-of 1 0))] []]
    ["template-reader pair" [(template-reader (quote (1)) (part-of :first 1 0))]
     []] ["template-reader array" [(template-reader [1 2] (length-of 1 0))] []]
-   ["leaf-equals" [leaf-equals] []] ["leaf-paired" [leaf-paired] []]])
+   ["leaf-equals" [leaf-equals] []] ["leaf-paired" [leaf-paired] []]
+   ["first-or-nil" [(template-reader (pair 1 2) (kind-of :first-or-nil 1 0))] []]
+   ["rest-or-nil" [(template-reader (pair 1 2) (kind-of :rest-or-nil 1 0))] []]
+   ["first-destructure"
+    [(template-reader (pair 1 2) (kind-of :first-destructure 1 0))] []]
+   ["rest-destructure"
+    [(template-reader (pair 1 2) (kind-of :rest-destructure 1 0))] []]
+   ["array-mut-ref-or-nil"
+    [(template-reader [1 2] (ref-of :array-mut-ref-or-nil 1 0 1))] []]
+   ["array-mut-ref-destructure"
+    [(template-reader [1 2] (ref-of :array-mut-ref-destructure 1 0 1))] []]
+   ["text-holds b" [(text-holds "b")] []] ["or-nil-twin" [or-nil-twin] []]])

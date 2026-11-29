@@ -105,6 +105,15 @@
   "An instruction of KIND that reads the register SRC into the register DST."
   {:kind kind :dst dst :src src})
 
+(defn ref-of [kind dst src index]
+  "An instruction of KIND that reads the element INDEX of the register SRC
+   into the register DST."
+  {:kind kind :dst dst :src src :index index})
+
+(defn has-of [dst obj key]
+  "A Has of the register KEY in the register OBJ, into the register DST."
+  {:kind :has :dst dst :obj obj :key key})
+
 (defn bound-of [src]
   "A CheckSignalBound of the register SRC, which allows no signal."
   {:kind :check-signal-bound :src src :allowed-bits ||})
