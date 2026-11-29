@@ -1,5 +1,5 @@
 (elle/epoch 19)
-## audited: 2026-11-28
+## audited: 2026-11-29
 ## Elle standard prelude: the macros every program is expanded against.
 ## docs/stdlib.md
 ##
@@ -613,3 +613,82 @@
      (defer
        (allocator/uninstall)
        ,;body)))
+
+## syntax-case - match a syntax object against patterns
+## (syntax-case stx (pattern body...) (pattern when guard body...) ...)
+## Each clause becomes an arm of a match over STX, and (literal sym) becomes
+## 'sym, so a clause matches as match reads a syntax object
+## (docs/macros/syntax.md). A malformed clause or pattern fails the compile at
+## its node. A name compares as a string, because the reader reads no '.
+(defmacro syntax-case (stx & clauses)
+  (letrec [named? (fn (pat names)
+                    (match names
+                      () false
+                      (n & more)
+                        (if (= (syntax/e n) (syntax/e pat))
+                          true
+                          (named? pat more))))
+           ## [pattern names]: PAT as a match pattern, and NAMES grown by the
+           ## pattern variables it binds.
+           translated (fn (pat names)
+                        (match (syntax/kind pat)
+                          :symbol
+                            (match (string (syntax/e pat))
+                              "_" [pat names]
+                              (or "&" "&rest" "." "or")
+                                (syntax/error pat
+                                  "no pattern variable is named &, &rest, . or or")
+                              _
+                                (if (named? pat names)
+                                  (syntax/error pat
+                                    "a clause names a pattern variable twice")
+                                  [pat (%pair pat names)]))
+                          :list
+                            (match pat
+                              ('literal & args)
+                                (match args
+                                  (sym) when
+                                  (= (syntax/kind sym) :symbol)
+                                    [(list 'quote sym) names]
+                                  _
+                                    (syntax/error pat
+                                      "(literal sym) takes one symbol"))
+                              _ (elements (syntax/children pat) () names))
+                          (or :nil :boolean :integer :float :string :keyword)
+                            [pat names]
+                          _
+                            (syntax/error pat
+                              "a pattern is _, a name, a literal, (literal sym) or a list")))
+           ## [list names]: each pattern of KIDS translated, after DONE reversed.
+           elements (fn (kids done names)
+                      (if (empty? kids)
+                        [(reverse done) names]
+                        (let [[p ns] (translated (first kids) names)]
+                          (elements (rest kids) (%pair p done) ns))))
+           ## The match arm of CLAUSE, as a list of its parts. Match reads a
+           ## quoting form as a list, so the clause's kind decides first.
+           arm (fn (clause)
+                 (match (match (syntax/kind clause)
+                          (or :list :array) (syntax/children clause)
+                          _ [])
+                   [pat 'when guard b & more]
+                     (list (first (translated pat ())) 'when guard
+                           `(begin
+                              ,b
+                              ,;more))
+                   [_ 'when _]
+                     (syntax/error clause "a clause must be (pattern body...)")
+                   [pat b & more]
+                     (list (first (translated pat ()))
+                           `(begin
+                              ,b
+                              ,;more))
+                   _ (syntax/error clause "a clause must be (pattern body...)")))
+           arms (fn (cs)
+                  (if (empty? cs)
+                    ()
+                    (append (arm (first cs)) (arms (rest cs)))))]
+    (if (empty? clauses)
+      (syntax/error stx "wants at least one clause")
+      `(match ,stx
+         ,;(arms clauses)))))
