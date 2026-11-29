@@ -1,5 +1,5 @@
 (elle/epoch 19)
-# audited: 2026-11-24
+# audited: 2026-11-28
 # syntax-case picks the first clause whose pattern, and guard if any, matches a syntax object, and binds its pattern variables.
 # docs/macros/syntax.md
 
@@ -117,3 +117,83 @@
 (assert (= (my-if true 1 2) 1) "a literal true test selects then")
 (assert (= (my-if false 1 2) 2) "a literal false test selects else")
 (assert (= (my-if (= 1 1) 1 2) 1) "any other test expands to an if")
+
+# ── Clauses ──────────────────────────────────────────────────────────
+
+(defmacro sc-array-clause [stx]
+  (syntax-case stx [42 :found] [_ :other]))
+(assert (= (sc-array-clause 42) :found) "a clause may be an array")
+(assert (= (sc-array-clause 7) :other) "an array clause falls through")
+
+(defmacro sc-body [stx]
+  (syntax-case stx
+               (x (assert (= (syntax/->datum x) 1) "the first form runs") :last)))
+(assert (= (sc-body 1) :last) "a clause answers its last body form")
+
+# ── A macro over match ───────────────────────────────────────────────
+
+(assert (macro? syntax-case) "syntax-case is a prelude macro")
+
+# The trap: match reads a quoting form as a list, so a list pattern of two
+# matches 'x. The expansion that tested each node's kind refused it.
+(defmacro sc-quoted [stx]
+  (syntax-case stx ((h q) (list 'quote [h q])) (_ :other)))
+(assert (= (sc-quoted 'x) '[quote x]) "a list pattern reads 'x as (quote x)")
+
+# Counter-factual: an expansion that signals its own error carries no value.
+(let [[ok? err] (protect (syntax-case (syntax/<-datum nil 5) (1 :one)))]
+  (assert (not ok?) "no clause matches 5")
+  (assert (= (get err :error) :match-error) "the error is :match-error")
+  (assert (= (syntax/e (get err :value)) 5) "the error carries the node"))
+
+# ── Calls the macro refuses ──────────────────────────────────────────
+
+(defn refusal [src]
+  "The message of the compile error SRC draws."
+  (let [[ok? err] (protect (compile/whole-module src "<test>"))]
+    (assert (not ok?) (string "the compile refuses " src))
+    (get err :message)))
+
+(defn refuses? [src words]
+  "Whether the compile of SRC fails with a message that holds WORDS."
+  (string/contains? (refusal src) words))
+
+(assert (refuses? "(syntax-case)" "Macro 'syntax-case' expects")
+        "a call needs a syntax object")
+(assert (refuses? "(syntax-case 1)"
+                  "macro 'syntax-case': wants at least one clause")
+        "a call needs a clause")
+
+(def no-clause "macro 'syntax-case': a clause must be (pattern body...)")
+(assert (refuses? "(syntax-case 1 42)" no-clause) "a clause is a list")
+(assert (refuses? "(syntax-case 1 (x))" no-clause) "a clause has a body")
+(assert (refuses? "(syntax-case 1 (x when true))" no-clause)
+        "a guarded clause has a body")
+(assert (refuses? "(syntax-case 1 'x)" no-clause) "a quoting form is no clause")
+
+(def bad-literal "macro 'syntax-case': (literal sym) takes one symbol")
+(assert (refuses? "(syntax-case 1 ((literal) 1))" bad-literal)
+        "(literal) names no symbol")
+(assert (refuses? "(syntax-case 1 ((literal 1) 1))" bad-literal)
+        "(literal 1) names no symbol")
+(assert (refuses? "(syntax-case 1 ((literal a b) 1))" bad-literal)
+        "(literal a b) names two")
+
+(assert (refuses? "(syntax-case 1 ([a] 1))"
+                  "macro 'syntax-case': a pattern is _, a name, a literal, (literal sym) or a list")
+        "an array is no pattern")
+(assert (refuses? "(syntax-case 1 ((x x) x))"
+                  "macro 'syntax-case': a clause names a pattern variable twice")
+        "a clause binds a name once")
+
+# Counter-factual: each name below passed to match as written reads as part
+# of the pattern, so (a & b) would match a list of one or more.
+(def marker
+  "macro 'syntax-case': no pattern variable is named &, &rest, . or or")
+(each src in ["(syntax-case 1 ((a & b) a))" "(syntax-case 1 ((a &rest b) a))"
+              "(syntax-case 1 ((a . b) a))" "(syntax-case 1 ((or a) a))"
+              "(syntax-case 1 (or 1))"]
+  (assert (refuses? src marker) src))
+
+(assert (refuses? "(syntax-case 1 (_ 1) (2 2))" "unreachable match arm 2")
+        "a clause that earlier clauses cover fails the compile")
