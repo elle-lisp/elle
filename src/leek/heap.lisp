@@ -1,6 +1,6 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# Leek's regions: making one per allocation, its owner, freeing it with what it owns, and what a value reaches.
+# Leek's regions: making one per allocation, the Move that changes its owner, freeing it with what it owns, and what a value reaches.
 # src/leek/overview.md
 
 (fn []
@@ -39,18 +39,9 @@
       true
         (owned-by? heap (get (region-at heap r) :owner) n)))
 
-  (defn adopt [heap n items]
-    "Make the region N the owner of each region of ITEMS the fiber owns, but
-     one on N's own chain of owners, which would close a cycle."
-    (each v in (filter pointer? items)
-      (let [m (get v 1)
-            r (region-at heap m)]
-        (when (and (nil? (get r :owner)) (nil? (get r :freed))
-                   (not (owned-by? heap n m)))
-          (put r :owner n)))))
-
-  (defn make-region [heap shape items at]
-    "The number of a new region made at AT, holding the value of SHAPE over ITEMS, owning nothing."
+  (defn alloc [heap shape items at]
+    "A pointer to a new region made at AT, holding the value of SHAPE over
+     ITEMS. The fiber owns the region, and the region owns nothing."
     (def regions (get heap :regions))
     (push regions
           @{:shape shape
@@ -59,22 +50,14 @@
             :owner nil
             :freed nil
             :reported false})
-    (- (length regions) 1))
+    [:heap (- (length regions) 1)])
 
-  (defn alloc [heap shape items at]
-    "A pointer to a new region made at AT, holding the value of SHAPE over ITEMS.
-     The region owns each operand's region the fiber owns."
-    (def n (make-region heap shape items at))
-    (adopt heap n items)
-    [:heap n])
-
-  (defn alloc-closure [heap id captures takes at]
+  (defn alloc-closure [heap id captures at]
     "A pointer to a new region made at AT, holding a closure of the function ID
-     over CAPTURES. The region owns each capture at a position of TAKES the fiber owns."
-    (def n (make-region heap :closure captures at))
-    (put (region-at heap n) :function id)
-    (adopt heap n (map (fn [i] (get captures i)) takes))
-    [:heap n])
+     over CAPTURES, which it borrows."
+    (def v (alloc heap :closure captures at))
+    (put (region-at heap (get v 1)) :function id)
+    v)
 
   (defn function-of [heap v]
     "The function :id of the closure V points to."
@@ -92,10 +75,41 @@
              :freed (get region :freed)})))
 
   (defn store [heap v items]
-    "Make ITEMS the items of the region V points to, which then owns each of
-     their regions the fiber owns."
-    (put (region-at heap (get v 1)) :items (freeze items))
-    (adopt heap (get v 1) items))
+    "Make ITEMS the items of the region V points to. No owner changes."
+    (put (region-at heap (get v 1)) :items (freeze items)))
+
+  (defn holds? [heap n v]
+    "Whether the value of the region N holds the pointer V among its items."
+    (any? (fn [x] (and (pointer? x) (= (get x 1) (get v 1))))
+          (get (region-at heap n) :items)))
+
+  (defn move-into [heap v c]
+    "Run a Move of V into the container C, and answer whether the moves
+     document accepts it. A Move of an immediate changes nothing."
+    (def r (when (pointer? v) (region-at heap (get v 1))))
+    (cond
+      (nil? r) true
+      (not (nil? (get r :owner))) false
+      (not (pointer? c)) false
+      (owned-by? heap (get c 1) (get v 1)) false
+      true
+        (begin
+          (put r :owner (get c 1))
+          true)))
+
+  (defn move-out [heap v]
+    "Run a Move of V to the fiber, and answer whether the moves document
+     accepts it. A Move of an immediate, or of a value the fiber owns, changes
+     nothing."
+    (def r (when (pointer? v) (region-at heap (get v 1))))
+    (def o (when r (get r :owner)))
+    (cond
+      (nil? o) true
+      (holds? heap o v) false
+      true
+        (begin
+          (put r :owner nil)
+          true)))
 
   (defn free [heap v at]
     "Free at AT the region V points to, and every region it owns; :twice for one freed before."
@@ -164,6 +178,8 @@
    :function-of function-of
    :check-held check-held
    :store store
+   :move-into move-into
+   :move-out move-out
    :free free
    :check-read check-read
    :sweep sweep})

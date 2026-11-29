@@ -10,6 +10,9 @@
         :alloc-closure alloc-closure
         :function-of function-of
         :check-held check-held
+        :store store
+        :move-into move-into
+        :move-out move-out
         :free free} ((import "./heap")))
 
   (defn refuse [reason kind at &named native]
@@ -86,8 +89,7 @@
           (when (or (nil? fun)
                     (not (= (length caps) (length (get fun :captures)))))
             (refuse :bad-operand kind at))
-          (write (alloc-closure heap (g :closure-id) caps (get node :takes [])
-                                at)))
+          (write (alloc-closure heap (g :closure-id) caps at)))
       :load-capture-raw
         (let [k (closure-of frame kind at)]
           (unless (< (g :index) (length (get (get frame :fun) :captures)))
@@ -101,6 +103,18 @@
         (write (get (items-of heap (shaped :pair |:pair|)) 1))
       :length
         (write (length (items-of heap (shaped :src |:array :array-mut|))))
+      :pop
+        (let [m (shaped :src |:array-mut|)
+              xs (items-of heap m)]
+          (when (empty? xs) (refuse :bad-operand kind at))
+          (store heap m (slice xs 0 (- (length xs) 1)))
+          (write (last xs)))
+      :move
+        (let [v (use (g :value))]
+          (unless (if (has? node :into)
+                    (move-into heap v (use (g :into)))
+                    (move-out heap v))
+            (refuse :bad-operand kind at)))
       (or :call :tail-call) (assign enter (enter-or-call frame node at))
       :release
         (free heap ((get frame :peek) (g :value)) at)
