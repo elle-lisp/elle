@@ -13,11 +13,18 @@ shares no code with the compiler. `elle leek` waits for a lowering that emits
 
 | File | What it holds |
 |------|---------------|
-| [leek.lisp](leek.lisp) | `leek`: the stack of frames, the run from block to block, and the answer |
-| [frames.lisp](frames.lisp) | A frame: its function's blocks, its registers and its closure, and the roots of a stack |
-| [heap.lisp](heap.lisp) | The regions: making, owning, freeing, and what a value reaches |
-| [kinds.lisp](kinds.lisp) | The rule of each kind leek runs |
-| [natives.lisp](natives.lisp) | The rule of a Call: a native run on copies of its arguments, read by its `:spec` |
+| [leek.lisp](leek.lisp) | `leek`: the stack of frames, the run from step to step, each effect, and the answer |
+| [frames.lisp](frames.lisp) | A frame: its function's blocks, its registers and its closure, the jump to a block, and the roots of a stack |
+| [heap.lisp](heap.lisp) | The regions: making, owning, a Move and a free |
+| [reach.lisp](reach.lisp) | What a value reaches, and the check of each invariant |
+| [kinds.lisp](kinds.lisp) | The step, the two tables of rules, and the rule of a step's kind |
+| [make.lisp](make.lisp) | The rule of each kind that makes a region |
+| [read.lisp](read.lisp) | The rule of each kind that reads an argument, an element or a capture |
+| [own.lisp](own.lisp) | The rules of Move, Release and Pop |
+| [plain.lisp](plain.lisp) | The rule of each kind whose result is an immediate |
+| [call.lisp](call.lisp) | The rules of Call and TailCall |
+| [natives.lisp](natives.lisp) | A Call of a native: run on copies of its arguments, and read by its `:spec` |
+| [flow.lisp](flow.lisp) | The rule of each terminator |
 
 Four designs are not built: [the kinds leek does not run yet](kinds.md),
 [the check of a native](natives.md), [planting](plant.md) and
@@ -91,6 +98,37 @@ a closure. A callee's Return has the result and the frames below it as the
 roots, and the entry function's Return has the result alone. A TailCall has
 the frames left on the stack. Each region that is neither freed nor reached
 draws `:unreached` once.
+
+## The rules
+
+A rule is a function of a step. Each module of rules answers a struct from
+each kind it runs to that kind's rule. [kinds.lisp](kinds.lisp) joins those
+structs into two tables: one for an instruction, and one for a terminator.
+
+A step whose kind has no entry in the table of its place stops leek with
+`:no-rule`. So a Return among a block's instructions has no rule, and neither
+has an instruction in a terminator's place. A kind that two modules name stops
+the load of leek with the error `{:error :leek :reason :two-rules :kind kind}`.
+
+A step is a struct that leek builds once for each instruction and each
+terminator it runs:
+
+| Key | Value |
+|-----|-------|
+| `:node`, `:kind`, `:at` | the instruction or the terminator, its kind and its point |
+| `:heap`, `:frame` | the regions, and the frame the step runs on |
+| `:use` | reads a register under the first invariant |
+| `:write` | writes the node's `:dst` |
+| `:shaped` | reads the register a field of the node names; a value of no shape in the set it takes stops leek with `:bad-operand` |
+| `:stop` | stops leek at this step with a reason |
+
+Only [leek.lisp](leek.lisp) holds the stack. A rule answers nil, or an effect:
+a struct that asks the run for a change to the stack.
+
+| `:effect` | Who answers it | What the run does |
+|-----------|----------------|-------------------|
+| `:enter` | a Call or a TailCall of a closure | pushes the callee's frame |
+| `:return` | a Return | ends the frame with the effect's `:value` |
 
 ## The kinds
 

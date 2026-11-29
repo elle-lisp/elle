@@ -23,11 +23,11 @@ fiber runs at a time. Each fiber holds a stack of frames, a mask and a status:
 | `:dead` | its body returned |
 
 [leek.lisp](leek.lisp) alone holds the stacks and changes the running fiber. A
-rule of a kind answers nil, or an effect that asks for the change:
+rule asks for the change with an effect, as [the overview](overview.md) says of
+a call and a Return. Fibers add two effects:
 
 | `:effect` | Who answers it | What the run does |
 |-----------|----------------|-------------------|
-| `:enter` | a Call or a TailCall of a closure | pushes the callee's frame |
 | `:resume` | a Call of `fiber/resume` | makes the child the running fiber |
 | `:emit` | an Emit, and each step that raises | parks the fiber, and runs its parent on |
 
