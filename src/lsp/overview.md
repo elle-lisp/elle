@@ -7,7 +7,8 @@ navigation, rename, completion and formatting.
 
 The server is synchronous. [run.rs](run.rs) reads each `Content-Length` framed
 JSON-RPC message from stdin, answers on stdout, and runs no async runtime. It
-replies to each request and to no notification. After `exit` it returns 0 when a
+replies to each request and to no notification. A request for a method it lacks
+answers error -32601, JSON-RPC's MethodNotFound. After `exit` it returns 0 when a
 `shutdown` came first, and 1 otherwise. [tests/cli/lsp.lisp](../../tests/cli/lsp.lisp)
 drives the binary through that lifecycle.
 

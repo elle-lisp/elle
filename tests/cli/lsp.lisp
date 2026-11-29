@@ -169,6 +169,22 @@
               (string "resolve answers the item it was sent: " r))))
   (shutdown s))
 
+# JSON-RPC answers a request for a method the server lacks with error -32601,
+# so a client can tell a missing method from an empty answer. A notification
+# takes no answer: the next message read answers the request.
+(eprintln "scenario: an unknown request answers MethodNotFound")
+(let [s (start)]
+  (initialize s)
+  (send s {:jsonrpc "2.0" :method "elle/noSuchNotification" :params {}})
+  (send s {:jsonrpc "2.0" :id 3 :method "elle/noSuchMethod" :params {}})
+  (let [r (receive s)
+        error (get r "error")]
+    (assert (= (get r "id") 3) (string "the request is answered, alone: " r))
+    (assert (and (struct? error) (= (get error "code") -32601))
+            (string "it answers MethodNotFound: " r))
+    (assert (not (has? r "result")) (string "it answers no result: " r)))
+  (shutdown s))
+
 (eprintln "scenario: a change publishes new diagnostics")
 (let [s (start)]
   (initialize s)
