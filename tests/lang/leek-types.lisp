@@ -7,11 +7,10 @@
 # :array for the type of every region, and true for the IsArray of each. A
 # leek that ran the host's `array?` for IsArray would answer true for a
 # mutable array, and one that ran its `empty?` for IsEmpty would raise at an
-# integer. A leek that read a native as a closure would answer :closure for
-# its type. A leek that counted the items of any region would answer 2 for
-# the ArrayMutLen of a pair, and one that took a mutable array alone would
-# answer 0 for an array. A leek that read a cell as a host value would answer
-# a type for it, and 0 for its ArrayMutLen.
+# integer. A leek that counted the items of any region would answer 2 for the
+# ArrayMutLen of a pair, and one that took a mutable array alone would answer
+# 0 for an array. A leek that read a cell as a host value would answer a type
+# for it, and 0 for its ArrayMutLen.
 
 (include-file "leek/helpers.lisp")
 

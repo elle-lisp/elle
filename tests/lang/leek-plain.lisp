@@ -11,8 +11,8 @@
 # that handed the host a pointer would answer false for the :not of an array,
 # and would stop with :bad-operand at its :add. A leek whose Identical ran :eq
 # would answer true for 7 and 7.0, one that compared two values would answer
-# true for `twins`, and one that compared two host arrays would answer false
-# for `same`. A leek whose Identical read no register, or one alone, would
+# true for `twins`, and one that ran `%identical?` on two pointers would answer
+# false for `same`. A leek whose Identical read no register, or one alone, would
 # give fewer than two verdicts in `same-stale`. A leek whose CheckSignalBound
 # checked the signal of a closure would stop at `k`, which declares none.
 
