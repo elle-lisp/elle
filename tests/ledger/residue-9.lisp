@@ -150,3 +150,7 @@
 ["tests/lang/pattern-unexpanded.lisp" :residue 0]
 ["tests/lang/syntax-case-refusals.lisp" :residue 0]
 ["tests/lang/syntax-opaque.lisp" :residue 0]
+["tests/lang/leek-stale.lisp" :residue 126]
+["tests/lang/leek-unreached.lisp" :residue 89]
+["tests/lang/leek-twice.lisp" :residue 61]
+["tests/lang/leek-kinds.lisp" :residue 107]

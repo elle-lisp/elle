@@ -148,3 +148,7 @@
 ["tests/lang/match-array-overlap.lisp" :objects 23]
 ["tests/lang/syntax-case-refusals.lisp" :objects 23]
 ["tests/lang/syntax-opaque.lisp" :objects 23]
+["tests/lang/leek-stale.lisp" :objects 23]
+["tests/lang/leek-unreached.lisp" :objects 23]
+["tests/lang/leek-twice.lisp" :objects 23]
+["tests/lang/leek-kinds.lisp" :objects 23]
