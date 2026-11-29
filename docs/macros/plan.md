@@ -46,8 +46,8 @@ because a struct pattern read as a datum is a list that starts with `struct`.
 
 The expander's tree walk does more than expand, and each of its other jobs
 moves into the analyzer: quasiquote lowering, the mutable string literal, the
-splice of an include, `syntax-case`, the `macro?` and `expand-macro` forms,
-and keyword learning. A body's forms are classified
+splice of an include, the `macro?` and `expand-macro` forms, and keyword
+learning. A body's forms are classified
 after their heads expand, because `defn` is a macro. The analyzer runs
 transformers, so it takes the VM an expansion runs on
 ([pipeline.md](../pipeline.md)).

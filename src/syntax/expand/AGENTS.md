@@ -8,7 +8,6 @@ Hygienic macro expansion: macro definition, macro calls, quasiquote, and introsp
 
 - Expand macros with hygiene (scope sets prevent accidental capture)
 - Handle `defmacro` definitions
-- Expand `syntax-case` into pattern-matching code
 - Expand quasiquote to runtime list construction
 - Provide `macro?` and `expand-macro` introspection
 - Handle `begin-for-syntax` compile-time definitions
@@ -110,7 +109,6 @@ Special forms recognized before macro calls:
 - **`macro?`** — Check if a name is a registered macro. Returns a literal boolean.
 - **`expand-macro`** — Expand a quoted form. Returns the expanded form wrapped in quote.
 - **`begin-for-syntax`** — Compile-time definitions. Evaluates `(def <symbol> <expr>)` forms via `eval_syntax` and stores the resulting values in `Expander.compile_time_env`. Returns nil. Processed in [compiletime.rs](compiletime.rs). Only plain-symbol `def` forms are supported; all others are rejected at expansion time.
-- **`syntax-case`** — Pattern matching on syntax objects. Recognized before macro calls. Generates a chain of `let`/`if` forms using the syntax predicates. The scrutinee is bound to a gensym at the outermost level. No `eval_syntax` calls — pure code generation. Implemented in [syntaxcase.rs](syntaxcase.rs).
 - **`match`** — Expand the value, each guard and each body, and leave each pattern as written, so a list pattern headed by a macro's name binds that name ([docs/match.md](../../../docs/match.md)). Implemented in [matching.rs](matching.rs).
 - **`include-file`** — Read the file the form names, and splice its forms into the sequence that holds the include, each form stamped with the scopes of the include's head. A macro whose expansion is an include splices where the call stood. A position that holds one form, such as the root of `expand`, takes the forms inside a `begin`. The chain of files being included is what the cycle check reads.
 
@@ -186,8 +184,6 @@ The expander holds two. `arena` is the working arena of the unit under expansion
 9. **Expansion depth is bounded.** Max 200 levels to prevent infinite expansion. If exceeded, compilation fails with "macro expansion depth exceeded" error.
 
 10. **`compile_time_env` belongs to one unit.** A clone starts with it empty, and `begin_unit` empties it. So a compile-time definition reaches no other compile: not one that clones the instance's expander, and not a later datum the VM's cached `eval` expander begins. See the manual `Clone` impl and `begin_unit` in [mod.rs](mod.rs).
-
-11. **`syntax-case` is pure code generation, not expansion-time evaluation.** The scrutinee expression is not evaluated at expansion time (it may be a macro parameter with no value). Instead, `syntax-case` generates a chain of `let`/`if` forms that perform pattern matching at runtime using the syntax predicates. The generated code runs when the macro transformer closure executes inside the VM.
 
 ## When to modify
 
