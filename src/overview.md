@@ -1,6 +1,6 @@
 # The elle crate
 
-<!-- audited: 2026-10-22 -->
+<!-- audited: 2026-11-29 -->
 
 How source text becomes bytecode that a VM runs, the module that owns each stage, and the invariants every change keeps.
 
@@ -56,10 +56,14 @@ JIT, the WASM tier and the MLIR tier compile from the LIR
 | `path` | UTF-8 path operations |
 | `repl` | The read-eval-print loop |
 | `test`, `semver` | The `elle test` runner and `elle semver`, both written in Elle |
+| `leek` | The exact judge of the memory model, written in Elle ([leek](leek/overview.md)) |
 | `dump`, `trace` | The `--dump` artifacts, and the `--trace` channels |
+| `scratch`, `testalloc` | In the unit-test build: a scratch directory for an inline test, and the allocator that counts each thread's allocations |
 
-[stdlib.lisp](stdlib.lisp) is the standard library every instance loads at
-startup ([stdlib](../docs/stdlib.md)).
+A boot compiles three Elle files, in order ([stdlib](../docs/stdlib.md)).
+[core.lisp](core.lisp) holds the sequence operators and their trait layer,
+[prelude.lisp](prelude.lisp) the macros every program expands against, and
+[stdlib.lisp](stdlib.lisp) the standard library.
 
 ## Invariants
 
