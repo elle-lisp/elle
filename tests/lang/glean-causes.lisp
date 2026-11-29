@@ -1,14 +1,17 @@
-(elle/epoch 18)
-# audited: 2026-11-23
+(elle/epoch 19)
+# audited: 2026-11-28
 # Each cause claims the mismatched names of a census row that it explains, and the tally counts them.
 # tools/glean/census.md
 #
 # The counter-factuals: noise from another function of the unit, a hand call
 # whose callee glean calls by a closure constant, a judged or a returning row
-# that stopped, a value made on a line of f's own, and an alloc whose glean
-# call is to a native. A census that let any of them claim a name would hide
-# the name, so w, v and x keep the causes below, and c and r stay unclaimed
-# when the row that drops them stops.
+# that stopped, a value made on a line of f's own, an alloc whose glean call is
+# to a native, and a slot's name that the source writes. A census that let any
+# of them claim a name would hide the name, so w, v, x and kept keep the causes
+# below, and c and r stay unclaimed when the row that drops them stops. A
+# census that read only compound glean names as unnamed would leave val, the
+# name of a slot the source never writes, as a grafted callee's slot is,
+# unclaimed beside the unnamed p.
 
 (def {:claims claims :tally tally} ((import "../../tools/glean/causes")))
 
@@ -20,7 +23,7 @@
 (def fence
   {:name 'f
    :doc "a claim"
-   :source "(defn f [] nil)"
+   :source "(defn f [] (def kept nil) nil)"
    :check (fn [] true)
    :facts {:alloc [[:x 0] [:k 1]]
            :call [[:n :g 3] [:m :h 4] [:o :elsewhere 6]]
@@ -43,7 +46,7 @@
 (def unit
   [{:id 0
     :name 'f
-    :slots ['t 'x nil]
+    :slots ['t 'x nil 'val 'kept]
     :captures [:synthetic]
     :blocks [{:label 0
               :instrs [{:kind :const :dst 7 :value nil :at [1 1]}  # 0
@@ -68,10 +71,10 @@
    :name 'f
    :marks {}
    :released {:hand [:x :t :n :u :q :w :v :k :r] :glean [[:reg 7] [:reg 8] :z]}
-   :refused {:hand [:c] :glean []}})
+   :refused {:hand [:c :p] :glean [:val :kept]}})
 
 # The judged row drops c, and the returning row drops r.
-(def judged (put raw :refused {:hand [] :glean []}))
+(def judged (put raw :refused {:hand [:p] :glean [:val :kept]}))
 (def returned
   (put raw
        :released {:hand [:x :t :n :u :q :w :v :k] :glean [[:reg 7] [:reg 8] :z]}))
@@ -97,7 +100,9 @@
    (claim :released :hand :r |:returning|)
    (claim :released :glean [:reg 7] |:unnamed|)
    (claim :released :glean [:reg 8] |:grafted :unnamed|)
-   (claim :released :glean :z |:grafted|) (claim :refused :hand :c |:captures|)])
+   (claim :released :glean :z |:grafted|) (claim :refused :hand :c |:captures|)
+   (claim :refused :hand :p |:unnamed|) (claim :refused :glean :val |:unnamed|)
+   (claim :refused :glean :kept ||)])
 
 (def got (claims fence answer unit noise raw judges))
 (assert (= (length got) (length expected)) "one claim for each name of the row")
@@ -120,7 +125,7 @@
                       :unruled 1
                       :error-path 0
                       :grafted 4
-                      :unnamed 4
+                      :unnamed 6
                       :captures 1
                       :returning 1
                       :closure-result 1}
@@ -129,12 +134,12 @@
                     :unruled 0
                     :error-path 0
                     :grafted 2
-                    :unnamed 2
+                    :unnamed 4
                     :captures 1
                     :returning 1
                     :closure-result 1}
             :shared 3
-            :unclaimed [(get expected 5) (get expected 6)]})
+            :unclaimed [(get expected 5) (get expected 6) (get expected 15)]})
         "the tally counts each cause's claims, those it makes alone, the shared, and the rest")
 
 (println "glean-causes: ok")

@@ -1,11 +1,13 @@
-(elle/epoch 18)
-# audited: 2026-11-22
-# Every spec document imports, every fence's claims hold, and every fence's source compiles.
+(elle/epoch 19)
+# audited: 2026-11-28
+# Every spec document imports, every fence's claims hold, and every fence's source compiles to its function.
 # docs/spec.md
 #
 # The counter-factual: `make doctest` only builds each document's module, so a
 # fence whose claim went false, or whose source does not compile, would pass
-# it. This file stops at the first such fence.
+# it. This file stops at the first such fence. A source whose function bears
+# no name, as an anonymous closure does, still compiles and passes its check,
+# and the census, which no gate runs, stops on it for want of the function.
 
 # A document imports each document whose functions it calls, and the default
 # loader runs a module again at every import, so the tree would build its
@@ -60,6 +62,9 @@
         (each fence in (get doc :fences)
           (fence:check)
           (when (string? fence:source)
-            (compile/lir fence:source (string file ":" fence:name))))))))
+            (let [where (string file ":" fence:name)
+                  unit (compile/lir fence:source where)]
+              (assert (any? (fn [fun] (= (get fun :name) fence:name)) unit)
+                      (string where " defines a function of the fence's name")))))))))
 
 (println "spec: ok")
