@@ -3312,13 +3312,13 @@
          profiles [profile (if (= profile "release") "debug" "release")]
          relative? (or (string/starts-with? spec "./")
                        (string/starts-with? spec "../"))
-         cwd (path/cwd)
+         base (or dir (path/cwd))
          dirs (cond
-                relative? (if dir [dir cwd] [cwd])
+                relative? [base]
                 (path/absolute? spec) ["/"]
                 (filter path/dir?
                         (map path/absolute
-                             (concat [(or dir cwd)] (vm/config :path)
+                             (concat [base] (vm/config :path)
                                      (filter identity [(or home exe-dir)])))))
          found (or (when std-name
                      (file-in [(path/join root "lib" (string std-name ".lisp"))]))
