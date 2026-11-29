@@ -1,12 +1,16 @@
+// audited: 2026-11-29
+// Lets, blocks and loops whose bindings die inside them, and values that escape a let, answer correctly.
+// docs/regions.md
+
 use super::*;
 
 #[test]
 fn correct_scope_binding_with_immediate_init() {
-    // Scope binding x holds 42 (immediate), returned directly
+    // The let binds x to an immediate and returns it.
     eval_source("(let [x 42] x)", |r| assert_eq!(r.unwrap(), Value::int(42)));
 }
 
-// ── Correctness: Tier 4 nested let/block returns correct values ─────
+// ── Nested lets and blocks ──────────────────────────────────────────
 
 #[test]
 fn correct_nested_let_with_length() {
@@ -29,11 +33,12 @@ fn correct_deeply_nested_let() {
     });
 }
 
-// ── Regression: unsafe patterns must produce correct results ────────
+// ── Regression: a value that escapes its let ────────────────────────
 //
-// These verify that the analysis correctly REJECTS patterns that would
-// be use-after-free if scope-allocated. The programs must work correctly
-// (values are NOT freed because scope allocation was not applied).
+// Each value leaves its let: returned, assigned to a global, captured, or
+// yielded. A region freed when the let ends would leave the reader below
+// reading freed memory, so a wrong length or a crash means the value died
+// at the let's end instead of at its last use.
 
 #[test]
 fn regression_returned_binding_not_freed() {
@@ -91,16 +96,12 @@ fn regression_yielded_value_not_freed() {
     );
 }
 
-// ── Stress: allocation-heavy programs with scope allocation ─────────
+// ── Stress: lets inside loops ───────────────────────────────────────
 
 #[test]
-fn stress_loop_with_scope_allocation() {
-    // Tight loop where each iteration scope-allocates and releases.
-    // Note: the let body does `(assign i ...)` which is an outward set.
-    // The let itself does NOT scope-allocate (Set in result position is
-    // conservatively unsafe in result_is_safe). However, the implicit
-    // while-block DOES scope-allocate since Tier 8 recognizes the outward
-    // set value `(+ a b)` as immediate.
+fn stress_loop_rebinding_each_turn() {
+    // Each turn binds a and b afresh and assigns their sum to the outer i,
+    // and the loop still ends.
     eval_source(
         "(var i 0)
          (while (< i 1000)
@@ -114,7 +115,7 @@ fn stress_loop_with_scope_allocation() {
 }
 
 #[test]
-fn stress_nested_scope_allocation() {
+fn stress_nested_lets_in_loop() {
     eval_source(
         "(var sum 0)
          (var i 0)
@@ -132,12 +133,12 @@ fn stress_nested_scope_allocation() {
     );
 }
 
-// ── Correctness of break with scoped blocks ─────────────────────────
+// ── Break out of lets and blocks ────────────────────────────────────
 
 #[test]
 fn break_from_nested_scoped_let_correct() {
-    // Inner let qualifies for scope allocation.
-    // Break exits the block, compensating exits fire for the inner let's scope.
+    // The break leaves both lets at once, carrying a value computed from
+    // both bindings.
     eval_source(
         "(block :done
            (let [x 10]
@@ -150,11 +151,9 @@ fn break_from_nested_scoped_let_correct() {
     );
 }
 
-// ── Tier 7 correctness: inner break with scope allocation ───────────
-
 #[test]
 fn correct_let_with_inner_block_break() {
-    // Let scope-allocates; inner block break stays within the let's scope.
+    // The break leaves an inner block and stays inside the let.
     eval_source(
         "(let [x 42]
            (block :inner
@@ -168,7 +167,8 @@ fn correct_let_with_inner_block_break() {
 
 #[test]
 fn correct_let_with_while_break() {
-    // Let scope-allocates; while-break targets the implicit while-block.
+    // The break leaves the loop through the while's implicit block and stays
+    // inside the let.
     eval_source(
         "(let [n 100]
            (var i 0)
@@ -197,7 +197,7 @@ fn correct_let_with_inner_break_returns_last_expr() {
     );
 }
 
-// ── Correctness of while/break with scope allocation ────────────────
+// ── Loops and blocks inside lets ────────────────────────────────────
 
 #[test]
 fn correct_while_in_scoped_let() {

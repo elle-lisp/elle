@@ -1,10 +1,14 @@
+// audited: 2026-11-29
+// Lets that assign to an outer binding, and lets that call a primitive or match on their bindings.
+// docs/regions.md
+
 use super::*;
 
-// ── Tier 8 correctness: programs with immediate outward set ─────────
+// ── Assigning an immediate to an outer binding ──────────────────────
 
 #[test]
 fn correct_outward_set_immediate_in_scope() {
-    // Verify the assign actually takes effect when scope-allocated.
+    // The assign inside the let reaches the outer counter.
     eval_source(
         "(begin
            (var counter 0)
@@ -37,7 +41,7 @@ fn correct_outward_set_bool_in_scope() {
 
 #[test]
 fn correct_loop_with_outward_set_counter() {
-    // Loop where each iteration scope-allocates and sets an outer counter.
+    // Each turn binds a fresh array and adds its length to an outer total.
     eval_source(
         "(begin
            (var total 0)
@@ -69,7 +73,7 @@ fn correct_inner_let_set_own_binding() {
     );
 }
 
-// ── Correctness: programs with scope allocation produce correct results ─
+// ── Lets, letrec and block ──────────────────────────────────────────
 
 #[test]
 fn correct_arithmetic_in_scope() {
@@ -128,7 +132,7 @@ fn correct_deeply_nested_scopes() {
     );
 }
 
-// ── Correctness: Tier 1 primitive whitelist produces correct results ─
+// ── A primitive call on a let's binding ─────────────────────────────
 
 #[test]
 fn correct_length_in_scope() {
@@ -179,17 +183,17 @@ fn correct_unary_minus_in_scope() {
     });
 }
 
-// ── Correctness: Tier 3 outer-Var returns correct values ────────────
+// ── Returning an outer binding from an inner let ────────────────────
 
 #[test]
 fn correct_outer_binding_returned_from_scope() {
-    // Inner let does work with temp, returns outer binding x
+    // The inner let binds a list it never uses and returns the outer x.
     eval_source("(let [x 42] (let [temp (list 1 2 3)] x))", |r| {
         assert_eq!(r.unwrap(), Value::int(42))
     });
 }
 
-// ── Correctness: Tier 5 match produces correct results ─────────────
+// ── Match inside a let ──────────────────────────────────────────────
 
 #[test]
 fn correct_match_in_scope_keyword_result() {
@@ -212,7 +216,7 @@ fn correct_match_in_scope_with_intrinsic() {
     });
 }
 
-// ── Correctness: Tier 6 while produces correct results ─────────────
+// ── While inside a let ──────────────────────────────────────────────
 
 #[test]
 fn correct_while_in_scope_returns_nil() {
