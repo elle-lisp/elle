@@ -1,6 +1,6 @@
 # Where a release is anchored
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-28 -->
 
 Where the solver anchors a release: what each binding form pins, and what a
 `break` does to the releases its jump passes over.
@@ -114,7 +114,8 @@ lambda's owned parameter: a placeholder region in `call_result_regions`, and no
 region at runtime, so there is no compiled allocation for a static slot to name,
 and a slot-resolved release would name nothing. The lowerer parks the built
 collection in a stack slot of its own and records that slot as the region's
-route. The ordinary value route does the rest: `LoadLocal`,
+route. A decision tree binds one rest name at several leaves, and every leaf
+parks into that one slot. The ordinary value route does the rest: `LoadLocal`,
 `DecrefValueRegion`, nil-stamp, at the placeholder's `decref_point`.
 
 The slot is the lowerer's rather than the rest name's, because the rest name is
@@ -191,10 +192,10 @@ collection of its own. No operand of a tail call can name such a collection
 either. So it takes none of the exemption below, and its release is carried
 ahead of the call like the scrutinee's ([relocate.md](relocate.md)).
 
-`match` keeps the baseline for a nested rest whole (elle-lisp/elle#1127).
-`lower_destructure` emits one build per rest sub-pattern, so one placeholder
-per sub-pattern is one per allocation. The decision tree loads each name by
-walking its own access path. It re-runs the `Slice` step on every path through
+A decision tree folds a nested array rest into its parent, so `match` reads
+`[x & [p q]]` as `[x p q]` and builds nothing. It keeps the baseline for a
+nested struct rest whole (elle-lisp/elle#1127). It loads each name by walking
+its own access path and re-runs the `StructRest` step on every path through
 the rest, so the count there is a fact about the tree rather than the pattern.
 
 One more shape keeps the baseline, for a reason of the relocation's rather than
@@ -231,9 +232,9 @@ The language-level half is
 fixed names a `& _` pattern still binds, and the type error the skipped opcode
 must not take with it.
 
-The reclamation pins are the `q`–`v`, `x` and `y` rows of
+The reclamation pins are the `q`–`y` rows of
 [region-rest-pattern-slice.lisp](../../../tests/impl/region-rest-pattern-slice.lisp).
-Its `u` and `w` rows are the two baselines, each of which must read the FULL
+Its `u` and `z` rows are the two baselines, each of which must read the FULL
 rate. `region::infer::tests::patterns` pins what the solver records against the
 node, and `hir::pattern::rest_tests` the three predicates both sides read.
 `lir::lower::tests::release::restpattern` pins the parked slot and the
