@@ -24,13 +24,14 @@ shares no code with the compiler. `elle leek` waits for a lowering that emits
 | [plain.lisp](plain.lisp) | The rule of each kind whose result is an immediate |
 | [call.lisp](call.lisp) | The rules of Call and TailCall |
 | [natives.lisp](natives.lisp) | A Call of a native: run on copies of its arguments, and read by its `:spec` |
+| [check.lisp](check.lisp) | Whether what a native answered and stored fits its `:spec` |
 | [copy.lisp](copy.lisp) | The copy of a value: the host value that a native or an operation reads in its place |
 | [flow.lisp](flow.lisp) | The rule of each terminator |
 | [plant.lisp](plant.lisp) | The faults a clean unit can hold, and the law over them ([planting](plant.md)) |
 
 [The rules](rules.md) says what a rule is, and what the rule of each kind
-does. Three designs are not built: [the kinds leek does not run yet](kinds.md),
-[the check of a native](natives.md) and [fibers](fibers.md).
+does. Two designs are not built: [the kinds leek does not run yet](kinds.md)
+and [fibers](fibers.md).
 
 ## What it answers
 
@@ -67,6 +68,7 @@ error of a Call also names its native as `:native`.
 | `:no-rule` | a kind with no rule, or a step that leek cannot run, as [the rules](rules.md), the closures and the natives below say |
 | `:bad-operand` | a step that applies its kind to a value the kind does not take, or a native or an operation that raises an error |
 | `:no-spec` | a Call to a native that declares no `:spec` |
+| `:bad-spec` | a Call to a native whose call does not fit its `:spec` |
 | `:fuel` | the step after the last one that `:fuel` allows |
 
 ## The model
@@ -156,10 +158,12 @@ runs as a Call to it, and its frame runs on.
 
 ## The natives
 
-Leek reads the native's `:spec` from `compile/primitives`
-([the data form](../../docs/spec/form.md)), and a native that declares none
-stops leek with `:no-spec`. A `:spec` with a crossing or a resumed parameter,
-or a payload result, stops leek with `:no-rule`, because leek holds no fiber.
+Leek reads the native's `:spec` from a table of natives in the form of
+`compile/primitives` ([the data form](../../docs/spec/form.md)). The module's
+function takes that table, and reads `compile/primitives` itself where its
+caller hands it none. A native that declares no `:spec` stops leek with
+`:no-spec`. A `:spec` with a crossing or a resumed parameter, or a payload
+result, stops leek with `:no-rule`, because leek holds no fiber.
 
 Leek calls the native itself, on a copy of each argument that points to a
 region. A native may read inside its argument, so the copy of a region holds
@@ -175,7 +179,29 @@ region, or a closure of the host, and the native would run it outside leek. A
 pointer to a cell stops leek the same way, because no host value stands for a
 cell. A native that raises an error stops leek with `:bad-operand`.
 
-The `:spec` says what leek keeps of the call:
+After the call, leek names each host value the native answered or stored. An
+immediate is itself. A copy is the pointer to its region. Leek knows a copy by
+`%identical?`, so two regions that hold equal values read back as two. Any
+other heap value is new: the native made it.
+
+Leek stops with `:bad-spec` where the call does not fit the `:spec`:
+
+| The `:spec` says | The call fits when |
+|------------------|--------------------|
+| an immediate result | the result is an immediate |
+| a fresh result | the result is new, and mutable exactly where `:mutable` says so; each copy it holds is reached from an argument at a `:returned` or a `[:stored :result]` parameter |
+| `[:itself i]` | the result is argument `i` |
+| an alias | the result is an immediate, or a copy reached from an argument at a `:returned` parameter |
+| no parameter stored into `[:param j]` | the copy of argument `j` holds what it held before the call |
+| a parameter stored into `[:param j]` | the copy of argument `j` lost no item, and each item it gained is an immediate, or a copy reached from that parameter's argument |
+
+Here an argument reaches each region whose copy its own copy holds at any
+depth, a freed region included. A native that takes an element out of an
+argument fails the last row, because a `:spec` cannot say a removal yet. The
+check proves a `:spec` wrong on the arguments of one call, and proves none
+right.
+
+Leek keeps of a call that fits what its `:spec` says:
 
 | The `:spec` says | What leek does |
 |------------------|----------------|
@@ -184,12 +210,8 @@ The `:spec` says what leek keeps of the call:
 | `[:itself i]` | writes argument `i` |
 | an alias or an immediate result | writes the native's result |
 
-A copy inside what leek keeps reads as the pointer to its region. Leek knows a
-copy by `%identical?`, so two regions that hold equal values read back as two.
-A heap value that the native made inside its result stops leek with
-`:no-rule`, because a region holds one value: `(list 1 2)` makes two pairs.
-Leek keeps nothing else of a copy, so a native that writes to an argument its
-`:spec` names no place for writes to nothing leek reads.
+A new value inside a fresh result stops leek with `:no-rule`, because a region
+holds one value: `(list 1 2)` makes two pairs.
 
 ## Tests
 
@@ -199,3 +221,8 @@ with the helpers of [the points](../../docs/spec/points.md), and reads no
 implementation artifact. Each planted fault has a twin that places the free
 where the fault does not arise, and leek gives the twin no verdict. The twins
 stand in one helper, where the law of [planting](plant.md) reads them.
+
+[leek-declared.lisp](../../tests/lang/leek-declared.lisp) runs each native
+that declares a `:spec`, but for the natives of a fiber. It fails for a
+declared native it holds no unit for, so a new declaration meets the check in
+the change that adds it.

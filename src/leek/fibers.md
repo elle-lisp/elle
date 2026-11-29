@@ -72,6 +72,10 @@ the fiber parked, as the next section says, and runs the fiber on. The Call
 that resumed the child writes the child's payload into its own `:dst` when
 the child parks or dies.
 
+Any other native that is handed a fiber value, alone or inside an argument,
+stops leek with `:no-rule`, as one handed a closure does
+([the overview](overview.md)).
+
 ## An emit, a return and a raise
 
 An Emit reads its `:value`, writes it over the payload, and parks its fiber at
