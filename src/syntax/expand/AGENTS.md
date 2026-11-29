@@ -111,7 +111,7 @@ Special forms recognized before macro calls:
 - **`expand-macro`** — Expand a quoted form. Returns the expanded form wrapped in quote.
 - **`begin-for-syntax`** — Compile-time definitions. Evaluates `(def <symbol> <expr>)` forms via `eval_syntax` and stores the resulting values in `Expander.compile_time_env`. Returns nil. Processed in [compiletime.rs](compiletime.rs). Only plain-symbol `def` forms are supported; all others are rejected at expansion time.
 - **`syntax-case`** — Pattern matching on syntax objects. Recognized before macro calls. Generates a chain of `let`/`if` forms using the syntax predicates. The scrutinee is bound to a gensym at the outermost level. No `eval_syntax` calls — pure code generation. Implemented in [syntaxcase.rs](syntaxcase.rs).
-- **`match`** — Expand the value, each guard and each body, and leave each pattern as written, so a list pattern headed by a macro's name binds that name ([docs/match.md](../../../docs/match.md)).
+- **`match`** — Expand the value, each guard and each body, and leave each pattern as written, so a list pattern headed by a macro's name binds that name ([docs/match.md](../../../docs/match.md)). Implemented in [matching.rs](matching.rs).
 - **`include-file`** — Read the file the form names, and splice its forms into the sequence that holds the include, each form stamped with the scopes of the include's head. A macro whose expansion is an include splices where the call stood. A position that holds one form, such as the root of `expand`, takes the forms inside a `begin`. The chain of files being included is what the cycle check reads.
 
 ## Expander struct
