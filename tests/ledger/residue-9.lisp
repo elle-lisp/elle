@@ -161,5 +161,7 @@
 ["tests/lang/leek-moves.lisp" :residue 0]
 ["tests/lang/leek-run.lisp" :residue 0]
 ["tests/lang/cases.lisp" :residue 0]
-["tests/lang/leek-plant.lisp" :residue 1470]
+["tests/lang/leek-plant.lisp" :residue 1713]
 ["tests/lang/leek-cells.lisp" :residue 57]
+["tests/lang/leek-plain.lisp" :residue 2]
+["tests/lang/leek-types.lisp" :residue 13]

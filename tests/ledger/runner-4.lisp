@@ -161,3 +161,5 @@
 ["tests/lang/cases.lisp" :objects 23]
 ["tests/lang/leek-plant.lisp" :objects 23]
 ["tests/lang/leek-cells.lisp" :objects 23]
+["tests/lang/leek-plain.lisp" :objects 23]
+["tests/lang/leek-types.lisp" :objects 23]
