@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-11-29
 //! Type-introspection opcodes: the `is-*` predicates, and the queries `type-of`,
 //! `length`, `identical?`, `ne` and `bit-not`.
 //!
@@ -226,7 +226,7 @@ pub(crate) fn handle_type_of(vm: &mut VM) {
         .stack
         .pop()
         .expect("VM bug: Stack underflow on TypeOf");
-    vm.fiber.stack.push(Value::keyword(val.type_name()));
+    vm.fiber.stack.push(val.type_keyword());
 }
 
 pub(crate) fn handle_length(vm: &mut VM) {

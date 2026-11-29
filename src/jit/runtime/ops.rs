@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-11-29
 //! The JIT's runtime helpers for the type tests and the intrinsic data operations.
 //!
 //! docs/impl/jit.md
@@ -98,7 +98,7 @@ pub extern "C" fn elle_jit_is_fiber(tag: u64, _payload: u64) -> JitValue {
 #[no_mangle]
 pub extern "C" fn elle_jit_type_of(tag: u64, payload: u64) -> JitValue {
     let v = Value { tag, payload };
-    JitValue::from_value(Value::keyword(v.type_name()))
+    JitValue::from_value(v.type_keyword())
 }
 
 /// Polymorphic length — panics on unsupported types (intrinsic contract).

@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 //! Loading a value along a pattern's access path, the view each step reads into, and the constants a struct pattern's keys lower to.
 //!
 //! docs/impl/lir.md
@@ -28,6 +28,14 @@ pub(super) fn excluded_keys<'k>(keys: impl IntoIterator<Item = &'k PatternKey>) 
         .collect()
 }
 
+/// Whether a test reads a value through its view, or reads the value itself
+/// because inference proved it is no syntax object.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum ViewStep {
+    Take,
+    Skip,
+}
+
 /// What a decision tree has read on the way to the node being lowered: the
 /// scrutinee's slot, and a slot holding the view of each value a switch above
 /// tested (docs/macros/syntax.md).
@@ -37,14 +45,28 @@ pub(super) fn excluded_keys<'k>(keys: impl IntoIterator<Item = &'k PatternKey>) 
 /// dominates its subtree, so a load in the subtree may read it.
 pub(super) struct Viewed {
     pub(super) scrutinee_slot: u16,
+    /// The step the scrutinee takes. A value an access reaches has no
+    /// inferred type, so it takes the view.
+    root: ViewStep,
     views: Vec<(AccessPath, u16)>,
 }
 
 impl Viewed {
-    pub(super) fn new(scrutinee_slot: u16) -> Self {
+    pub(super) fn new(scrutinee_slot: u16, root: ViewStep) -> Self {
         Viewed {
             scrutinee_slot,
+            root,
             views: Vec::new(),
+        }
+    }
+
+    /// The step the value at `access` takes before a test reads it. A key's
+    /// presence is a boolean, so it has no view to take.
+    pub(super) fn step_at(&self, access: &AccessPath) -> ViewStep {
+        match access {
+            AccessPath::Root => self.root,
+            AccessPath::Has(..) => ViewStep::Skip,
+            _ => ViewStep::Take,
         }
     }
 
@@ -69,11 +91,24 @@ impl Viewed {
 
 impl<'a> Lowerer<'a> {
     /// What `match` reads the value in `src` as: a syntax object's view, and
-    /// any other value unchanged (docs/macros/syntax.md).
-    pub(super) fn emit_syntax_view(&mut self, src: Reg) -> Reg {
+    /// any other value unchanged (docs/macros/syntax.md). `Skip` emits nothing
+    /// and answers `src`.
+    pub(super) fn emit_syntax_view(&mut self, src: Reg, step: ViewStep) -> Reg {
+        if step == ViewStep::Skip {
+            return src;
+        }
         let dst = self.fresh_reg();
         self.emit(InstrRef::SyntaxView { dst, src });
         dst
+    }
+
+    /// The step a match takes before it tests `scrutinee`: `Skip` where
+    /// inference proved its type.
+    pub(super) fn scrutinee_view_step(&self, scrutinee: &Hir) -> ViewStep {
+        match self.hir_types.get(&scrutinee.id) {
+            Some(ty) if crate::hir::types::TypeInterner::excludes_syntax(*ty) => ViewStep::Skip,
+            _ => ViewStep::Take,
+        }
     }
 
     /// Load the value at `access`, as a name bound there holds it.
@@ -165,6 +200,6 @@ impl<'a> Lowerer<'a> {
             return Ok(dst);
         }
         let value = self.load_access_path(access, viewed)?;
-        Ok(self.emit_syntax_view(value))
+        Ok(self.emit_syntax_view(value, viewed.step_at(access)))
     }
 }

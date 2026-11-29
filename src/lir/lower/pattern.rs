@@ -327,13 +327,8 @@ impl<'a> Lowerer<'a> {
                 // temp slot, then pop it from the operand stack. The view is
                 // reloaded via LoadLocal for each constructor test, and every
                 // access in the subtree steps into it.
-                // A key's presence is a boolean, so it has no view to take.
                 let value_reg = self.load_access_path(access, viewed)?;
-                let value_reg = if matches!(access, AccessPath::Has(..)) {
-                    value_reg
-                } else {
-                    self.emit_syntax_view(value_reg)
-                };
+                let value_reg = self.emit_syntax_view(value_reg, viewed.step_at(access));
                 let temp_slot = self.fresh_local();
                 self.emit(InstrRef::StoreLocal {
                     slot: temp_slot,

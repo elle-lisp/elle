@@ -1,10 +1,11 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 //! The pattern-match entry point: the scalar patterns lower here, and the sequence and keyed families go to `seq` and `keyed`.
 //!
 //! src/lir/lower/overview.md
 //! docs/match.md
 
 use super::*;
+use crate::lir::lower::access::ViewStep;
 
 impl<'a> Lowerer<'a> {
     /// The value in stack slot `slot`, in a fresh register. A pattern parks
@@ -33,12 +34,27 @@ impl<'a> Lowerer<'a> {
     /// current block.
     ///
     /// A pattern that tests its value tests the value's view, and a name
-    /// binds the value itself (docs/macros/syntax.md).
+    /// binds the value itself (docs/macros/syntax.md). The value has no
+    /// inferred type, as every element a pattern steps into has none.
     pub(in crate::lir::lower) fn lower_pattern_match(
         &mut self,
         pattern: &HirPattern,
         value_reg: Reg,
         fail_label: Label,
+    ) -> Result<(), String> {
+        self.lower_pattern_match_with(pattern, value_reg, fail_label, ViewStep::Take)
+    }
+
+    /// [`lower_pattern_match`](Self::lower_pattern_match) for a value that
+    /// takes `step` before a test reads it. A set pattern's binding and an
+    /// or-pattern's alternatives match the same value, so they take the same
+    /// step.
+    pub(in crate::lir::lower) fn lower_pattern_match_with(
+        &mut self,
+        pattern: &HirPattern,
+        value_reg: Reg,
+        fail_label: Label,
+        step: ViewStep,
     ) -> Result<(), String> {
         let value_reg = match pattern {
             HirPattern::Wildcard
@@ -46,7 +62,7 @@ impl<'a> Lowerer<'a> {
             | HirPattern::Or(_)
             | HirPattern::Set { .. }
             | HirPattern::SetMut { .. } => value_reg,
-            _ => self.emit_syntax_view(value_reg),
+            _ => self.emit_syntax_view(value_reg, step),
         };
         match pattern {
             HirPattern::Wildcard => {
@@ -98,13 +114,13 @@ impl<'a> Lowerer<'a> {
             | HirPattern::Tuple { .. }
             | HirPattern::Array { .. } => self.lower_seq_pattern(pattern, value_reg, fail_label),
             HirPattern::Struct { .. } | HirPattern::Table { .. } | HirPattern::Or(..) => {
-                self.lower_keyed_pattern(pattern, value_reg, fail_label)
+                self.lower_keyed_pattern(pattern, value_reg, fail_label, step)
             }
             HirPattern::Set { binding } => {
-                self.lower_set_pattern(binding, value_reg, fail_label, true)
+                self.lower_set_pattern(binding, value_reg, fail_label, true, step)
             }
             HirPattern::SetMut { binding } => {
-                self.lower_set_pattern(binding, value_reg, fail_label, false)
+                self.lower_set_pattern(binding, value_reg, fail_label, false, step)
             }
             HirPattern::NamedStruct { .. } => {
                 // NamedStruct only appears in &named parameter destructuring, never in match.
@@ -122,6 +138,7 @@ impl<'a> Lowerer<'a> {
         value_reg: Reg,
         fail_label: Label,
         immutable: bool,
+        step: ViewStep,
     ) -> Result<(), String> {
         // A temp slot is a stack local, never a capture cell. The test
         // consumes one reload and the binding another.
@@ -131,7 +148,7 @@ impl<'a> Lowerer<'a> {
             src: value_reg,
         });
         let reloaded = self.reload(temp_slot);
-        let view = self.emit_syntax_view(reloaded);
+        let view = self.emit_syntax_view(reloaded, step);
         let is_set_reg = self.fresh_reg();
         self.emit(if immutable {
             InstrRef::IsSet {
@@ -147,6 +164,6 @@ impl<'a> Lowerer<'a> {
 
         self.continue_if(is_set_reg, fail_label);
         let reloaded = self.reload(temp_slot);
-        self.lower_pattern_match(binding, reloaded, fail_label)
+        self.lower_pattern_match_with(binding, reloaded, fail_label, step)
     }
 }

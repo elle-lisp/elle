@@ -15,6 +15,7 @@ impl<'a> Lowerer<'a> {
         // The emitter pre-allocates space for all locals at the start of
         // the entry block, so StoreLocal never clobbers operand values
         // from enclosing expressions.
+        let step = self.scrutinee_view_step(value);
         let value_reg = self.lower_expr(value)?;
         let scrutinee_slot = self.fresh_local();
         self.emit(InstrRef::StoreLocal {
@@ -42,7 +43,14 @@ impl<'a> Lowerer<'a> {
         let branch_hoists = self.begin_branch_arms();
 
         if any_guard_yields {
-            self.lower_match_sequential(arms, scrutinee_slot, result_slot, result_reg, done_label)?;
+            self.lower_match_sequential(
+                arms,
+                scrutinee_slot,
+                step,
+                result_slot,
+                result_reg,
+                done_label,
+            )?;
             self.open_branch_merge(branch_hoists);
             return Ok(result_reg);
         }
@@ -57,7 +65,7 @@ impl<'a> Lowerer<'a> {
         self.lower_decision_tree(
             &tree,
             arms,
-            &mut crate::lir::lower::access::Viewed::new(scrutinee_slot),
+            &mut crate::lir::lower::access::Viewed::new(scrutinee_slot, step),
             result_slot,
             done_label,
             &mut lowered_arms,
@@ -91,6 +99,7 @@ impl<'a> Lowerer<'a> {
         &mut self,
         arms: &[(HirPattern, Option<Hir>, Hir)],
         scrutinee_slot: u16,
+        step: crate::lir::lower::access::ViewStep,
         result_slot: u16,
         result_reg: Reg,
         done_label: Label,
@@ -131,7 +140,7 @@ impl<'a> Lowerer<'a> {
                     slot: scrutinee_slot,
                 });
 
-                self.lower_pattern_match(alt, alt_value_reg, next_label)?;
+                self.lower_pattern_match_with(alt, alt_value_reg, next_label, step)?;
 
                 if let Some(guard_expr) = guard {
                     let guard_reg = self.lower_expr(guard_expr)?;

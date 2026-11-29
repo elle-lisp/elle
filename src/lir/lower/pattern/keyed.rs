@@ -1,18 +1,21 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! Keyed and or-pattern lowering: `Struct`, `Table`, `Or`.
 //!
 //! docs/match.md
 
 use super::*;
 use crate::hir::PatternKey;
-use crate::lir::lower::access::{excluded_keys, pattern_key_const};
+use crate::lir::lower::access::{excluded_keys, pattern_key_const, ViewStep};
 
 impl<'a> Lowerer<'a> {
+    /// `step` is the step the value takes, which each alternative of an
+    /// or-pattern takes before its own test.
     pub(in crate::lir::lower) fn lower_keyed_pattern(
         &mut self,
         pattern: &HirPattern,
         value_reg: Reg,
         fail_label: Label,
+        step: ViewStep,
     ) -> Result<(), String> {
         match pattern {
             HirPattern::Struct { entries, rest } | HirPattern::Table { entries, rest } => {
@@ -46,7 +49,7 @@ impl<'a> Lowerer<'a> {
                         slot: temp_slot,
                     });
 
-                    self.lower_pattern_match(alt, reloaded, next_alt_label)?;
+                    self.lower_pattern_match_with(alt, reloaded, next_alt_label, step)?;
 
                     // This alternative matched — jump to success
                     self.terminate(Terminator::Jump(success_label));

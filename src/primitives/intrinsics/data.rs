@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 //! The `%`-intrinsic bodies over data: the type predicates, the collection reads and writes, and freeze and thaw.
 //!
 //! docs/intrinsics.md
@@ -42,7 +42,7 @@ pub(super) fn prim_type_of(
     _ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    (SIG_OK, Value::keyword(args[0].type_name()))
+    (SIG_OK, args[0].type_keyword())
 }
 
 // ── Data access ─────────────────────────────────────────────────────
