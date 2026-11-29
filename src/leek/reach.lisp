@@ -49,7 +49,9 @@
     (unless (empty? freed) (stale heap at r (first freed))))
 
   (defn sweep [heap roots at]
-    "Give :unreached at AT, once, for each region neither freed nor reached from ROOTS."
+    "Give :unreached at AT, once, for each region neither freed nor reached
+     from ROOTS. The sweep answers for each pointer a step let go of before it."
+    (put heap :let-go false)
     (def reached @{})
     (each n in (reach heap roots)
       (put reached n true))

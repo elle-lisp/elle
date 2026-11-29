@@ -20,7 +20,6 @@
         [:done v])
       (let [below (last stack)]
         ((get below :write) (get frame :dst) v)
-        (put below :dirty false)
         (sweep heap (roots stack) at)
         nil)))
 

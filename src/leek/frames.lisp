@@ -4,7 +4,7 @@
 # src/leek/overview.md
 
 (fn []
-  (def {:pointer? pointer?} ((import "./heap")))
+  (def {:pointer? pointer? :let-go let-go} ((import "./heap")))
   (def {:check-read check-read :sweep sweep} ((import "./reach")))
 
   (defn layout [fun]
@@ -28,7 +28,7 @@
   (defn make-frame [heap funs fun args closure dst]
     "A frame that runs FUN on ARGS, over HEAP and the functions FUNS. CLOSURE is
      the closure it runs or nil, and DST the register of the frame below that
-     its Return writes. A write over a pointer marks the frame, so the run sweeps
+     its Return writes. A write over a pointer lets go of it, so the run sweeps
      after the step."
     (def [blocks starts] (layout fun))
     (def regs @{})
@@ -43,8 +43,7 @@
         :dst dst
         :regs regs
         :label (get fun :entry)
-        :i 0
-        :dirty false})
+        :i 0})
     (put frame :peek (fn [r] (get regs r)))
     (put frame
          :read (fn [r at]
@@ -53,7 +52,7 @@
                  v))
     (put frame
          :write (fn [r v]
-                  (when (pointer? (get regs r)) (put frame :dirty true))
+                  (when (pointer? (get regs r)) (let-go heap))
                   (put regs r v)
                   nil))
     frame)
@@ -74,11 +73,8 @@
     (mapcat (fn [f] [(get f :closure) ;(values (get f :regs))]) stack))
 
   (defn settle [heap stack at]
-    "Sweep at AT where a step of the frame on top of STACK wrote over a pointer."
-    (def frame (last stack))
-    (when (get frame :dirty)
-      (put frame :dirty false)
-      (sweep heap (roots stack) at)))
+    "Sweep at AT, with the roots of STACK, where a step let go of a pointer."
+    (when (get heap :let-go) (sweep heap (roots stack) at)))
 
   {:functions functions
    :layout layout

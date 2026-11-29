@@ -49,7 +49,8 @@
     (when (nil? spec) (stop :no-spec))
     (unless (fiberless? spec) (stop :no-rule))
     (def vals (s:uses :args))
-    (when (any? (fn [v] (= :closure (shape-of heap v))) vals) (stop :no-rule))
+    (when (any? (fn [v] (has? |:closure :cell| (shape-of heap v))) vals)
+      (stop :no-rule))
     (def copies @{})
     (defn host [v]
       "The copy V's region shares, or V itself where V is an immediate."

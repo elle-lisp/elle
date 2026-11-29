@@ -1,6 +1,6 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# Leek's rule of each kind that makes a region: a mutable array, a pair and a closure.
+# Leek's rule of each kind that makes a region: a mutable array, a pair, a closure and a cell.
 # src/leek/overview.md
 
 (fn []
@@ -26,4 +26,11 @@
       (s:stop :bad-operand))
     (s:write (alloc-closure s:heap id caps s:at)))
 
-  {:make-array-mut make-array-mut :list make-pair :make-closure make-closure})
+  (defn make-cell [s]
+    "Make a cell that holds the step S's :value, which it borrows."
+    (s:write (alloc s:heap :cell [(s:use :value)] s:at)))
+
+  {:make-array-mut make-array-mut
+   :list make-pair
+   :make-closure make-closure
+   :make-capture-cell make-cell})

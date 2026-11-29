@@ -5,8 +5,8 @@
 
 (fn []
   (defn make-heap []
-    "An empty heap: no region yet, and no verdict."
-    @{:regions @[] :verdicts @[]})
+    "An empty heap: no region yet, no verdict, and no pointer let go of."
+    @{:regions @[] :verdicts @[] :let-go false})
 
   (defn pointer? [v]
     "Whether V is a pointer, [:heap n], and not an immediate."
@@ -17,14 +17,14 @@
     (get (get heap :regions) n))
 
   (defn shape-of [heap v]
-    "The shape of the value V points to, :array, :array-mut, :pair or
-     :closure, or nil for an immediate."
+    "The shape of the value V points to, :array, :array-mut, :pair, :closure
+     or :cell, or nil for an immediate."
     (when (pointer? v)
       (get (region-at heap (get v 1)) :shape)))
 
   (defn items-of [heap v]
-    "The elements of the array, the head and the tail of the pair, or the
-     captures of the closure, that V points to."
+    "The elements of the array, the head and the tail of the pair, the
+     captures of the closure, or the one value of the cell, that V points to."
     (get (region-at heap (get v 1)) :items))
 
   (defn note [heap verdict]
@@ -63,14 +63,27 @@
     "The function :id of the closure V points to."
     (get (region-at heap (get v 1)) :function))
 
+  (defn let-go [heap]
+    "Record that a step took a pointer out of a register or of a region's
+     value, so the run sweeps after the step."
+    (put heap :let-go true))
+
+  (defn among? [items v]
+    "Whether ITEMS hold the pointer V."
+    (any? (fn [x] (and (pointer? x) (= (get x 1) (get v 1)))) items))
+
   (defn store [heap v items]
-    "Make ITEMS the items of the region V points to. No owner changes."
-    (put (region-at heap (get v 1)) :items (freeze items)))
+    "Make ITEMS the items of the region V points to. No owner changes, and a
+     pointer the region held that ITEMS lack is let go of."
+    (def region (region-at heap (get v 1)))
+    (unless (all? (fn [x] (or (not (pointer? x)) (among? items x)))
+                  (get region :items))
+      (let-go heap))
+    (put region :items (freeze items)))
 
   (defn holds? [heap n v]
     "Whether the value of the region N holds the pointer V among its items."
-    (any? (fn [x] (and (pointer? x) (= (get x 1) (get v 1))))
-          (get (region-at heap n) :items)))
+    (among? (get (region-at heap n) :items) v))
 
   (defn move-into [heap v c]
     "Run a Move of V into the container C, and answer whether the moves
@@ -122,6 +135,7 @@
    :pointer? pointer?
    :region-at region-at
    :note note
+   :let-go let-go
    :shape-of shape-of
    :items-of items-of
    :alloc alloc

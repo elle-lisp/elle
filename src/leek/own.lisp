@@ -1,6 +1,6 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# Leek's rules of the kinds that change who owns or holds a value: Move, Release and Pop.
+# Leek's rules of the kinds that change who owns or holds a value: Move, Release, Pop and StoreCaptureCell.
 # src/leek/overview.md
 
 (fn []
@@ -33,4 +33,12 @@
     (store s:heap m (slice xs 0 (- (length xs) 1)))
     (s:write (last xs)))
 
-  {:move move :release release :pop pop-last})
+  (defn store-cell [s]
+    "Write the step S's :value over the value of the cell its :cell points to.
+     The old value keeps its owner."
+    (let [c (s:shaped :cell |:cell|)
+          v (s:use :value)]
+      (store s:heap c [v])
+      nil))
+
+  {:move move :release release :pop pop-last :store-capture-cell store-cell})

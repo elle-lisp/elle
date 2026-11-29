@@ -1,6 +1,6 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# Leek's rule of each kind that reads an argument of its frame, a capture of its closure, or an element of a pair.
+# Leek's rule of each kind that reads an argument of its frame, a capture of its closure, an element of a pair, or the value of a cell.
 # src/leek/overview.md
 
 (fn []
@@ -26,12 +26,14 @@
     (check-held s:heap k s:at)
     (s:write (get (items-of s:heap k) i)))
 
-  (defn item [i]
-    "A rule that writes the item at I of the pair the step's :pair points to."
-    (fn [s] (s:write (get (items-of s:heap (s:shaped :pair |:pair|)) i))))
+  (defn item [field shapes i]
+    "A rule that writes the item at I of the value the step's FIELD points to,
+     which has to be of a shape in SHAPES."
+    (fn [s] (s:write (get (items-of s:heap (s:shaped field shapes)) i))))
 
   {:param param
    :load-capture-raw load-capture-raw
    :load-self (fn [s] (s:write (closure-of s)))
-   :first (item 0)
-   :rest (item 1)})
+   :first (item :pair |:pair| 0)
+   :rest (item :pair |:pair| 1)
+   :load-capture-cell (item :cell |:cell| 0)})
