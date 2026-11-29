@@ -85,10 +85,11 @@ so neither draws one.
 For the second invariant, the roots are the registers of each frame on the
 stack, and the closure each frame runs. A region is reached when a root's value
 reaches it. Leek checks after each step that writes over a register that held
-a pointer, and when a function returns. A callee's return has the result and
-the frames below it as the roots, and the entry function's return has the
-result alone. Each region that is neither freed nor reached draws `:unreached`
-once.
+a pointer, and where a frame ends: at a Return, and at a TailCall that enters
+a closure. A callee's Return has the result and the frames below it as the
+roots, and the entry function's Return has the result alone. A TailCall has
+the frames left on the stack. Each region that is neither freed nor reached
+draws `:unreached` once.
 
 ## The kinds
 
