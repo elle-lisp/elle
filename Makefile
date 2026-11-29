@@ -1,6 +1,6 @@
 .PHONY: all elle release elle-rig boot-blob docs docgen smoke test qa crosscheck clean space help \
        smoke-lang smoke-impl smoke-eager smoke-producers smoke-charge smoke-scrub \
-       tree-producers \
+       tree-producers rise \
        smoke-source-boot smoke-nojit smoke-pool smoke-pool-impl smoke-pool-producers \
        smoke-mlir smoke-mlir-impl smoke-mlir-producers smoke-noffi \
        smoke-wasm smoke-wasm-impl smoke-wasm-full \
@@ -316,7 +316,7 @@ ISOLATED_IMPL_FILES := $(filter-out $(PRODUCER_FILES),$(IMPL_FILES))
 # The producers that read the tree and not the build. They read the same on
 # every build, so `qa` judges them once, and no build's producer pass runs
 # them again (docs/analysis/ci.md).
-TREE_PRODUCERS  := tests/ratchet/audit.lisp tests/ratchet/agents.lisp tests/ratchet/size.lisp
+TREE_PRODUCERS  := tests/ratchet/agents.lisp tests/ratchet/size.lisp
 BUILD_PRODUCERS := $(filter-out $(TREE_PRODUCERS),$(PRODUCER_FILES))
 
 # The charge pass reads what each file's second run in-process costs the
@@ -466,10 +466,16 @@ smoke-producers: elle elle-rig  ## The build's producers, in-process on the rig
 	@echo "=== the producers, in-process on the rig ==="
 	$(call RUN_SUITE,$(BUILD_PRODUCERS),,$(ELLE_RIG))
 
-tree-producers:  ## The audit, index and size ledgers, in-process on the release rig
+tree-producers:  ## The index and size ledgers, in-process on the release rig
 	cargo build --release -p elle-rig
 	@echo "=== the tree's producers, in-process on the release rig ==="
 	$(call RUN_SUITE,$(TREE_PRODUCERS),,$(RELEASE_RIG))
+
+# A total is read against the commit a change lands on: BASE in CI, and the
+# fork point from origin/main here (docs/ratchet.md).
+rise:  ## Fail on a total the tree holds over its base: make rise BASE=<commit>
+	cargo build --release -p elle-rig
+	@$(RELEASE_RIG) scripts/rise $(or $(BASE),$$(git merge-base HEAD origin/main))
 
 smoke-charge: elle elle-rig  ## Each file's charge on the runner's heap, in-process on the rig
 	@echo "=== each file's charge on the runner's heap, in-process on the rig ==="
@@ -757,7 +763,7 @@ smoke: qa  ## qa, then both suites, the doctests, the embedding demo and the sur
 # `prose` comes first: it fails most often and reports in seconds, and the QA
 # job runs it before anything else (docs/analysis/ci.md). `tree-producers`
 # builds the release rig, so it follows the checks that take seconds.
-qa: prose audit agents-check tree-producers crosscheck  ## The PR gate's QA job and the Android cross-check, locally (docs/testing.md)
+qa: prose audit agents-check tree-producers rise crosscheck  ## The PR gate's QA job and the Android cross-check, locally (docs/testing.md)
 	cargo fmt --check
 	cargo clippy --workspace --all-targets --all-features -- -D warnings
 	RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --document-private-items

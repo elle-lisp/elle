@@ -1,0 +1,120 @@
+#!/usr/bin/env elle
+(elle/epoch 19)
+# audited: 2026-11-29
+# Fails a tree that holds more than its base in a total that only falls: the audit counts and the size excess.
+# docs/ratchet.md
+#
+# Run it from the checkout that holds it, as `make rise` does: the
+# scripts/audit it starts and the caps it reads are that checkout's.
+
+(include-file "../tests/ratchet/size/count.lisp")
+
+(def led ((import "std/ratchet/ledger")))
+
+(def usage "usage: scripts/rise [--root DIR] BASE")
+
+(defn fail [message code]
+  (eprintln "rise: " message)
+  (os/exit code))
+
+(def args (->array (sys/args)))
+(def @root (path/cwd))
+(def @base nil)
+(def @at 0)
+(while (< at (length args))
+  (let [word (get args at)]
+    (cond
+      (and (= word "--root") (< (+ at 1) (length args)))
+        (begin
+          (assign root (get args (+ at 1)))
+          (assign at (+ at 2)))
+      (and (nil? base) (not (string/starts-with? word "-")))
+        (begin
+          (assign base word)
+          (assign at (+ at 1)))
+      true (fail usage 2))))
+(when (nil? base) (fail usage 2))
+
+(defn git [& words]
+  "What git answers for WORDS in the tree: {:exit :stdout :stderr}."
+  (subprocess/system "git" (concat ["-C" root] (->array words))))
+
+(unless (= (get (git "rev-parse" "--verify" "--quiet" (string base "^{commit}"))
+                :exit) 0)
+  (fail (string base " names no commit in " root) 2))
+
+(defn counts [dir]
+  "The audit counts over DIR, by the name scripts/audit --counts prints."
+  (let [r (subprocess/system "scripts/audit" ["--root" dir "--counts"])
+        @out @{}]
+    (unless (= (get r :exit) 0)
+      (fail (string "scripts/audit --counts over " dir ": " (get r :stderr)) 2))
+    (each line in (string/split (get r :stdout) "\n")
+      (let [words (string/split line " ")]
+        (when (= (length words) 2)
+          (put out (get words 0) (parse-int (get words 1))))))
+    out))
+
+(defn excess-of [dir]
+  "The excess the size ledger under DIR carries. A row counts when its
+   subject is a path, and no path this tree tracks holds a space."
+  (let [ledgers (path/join dir "tests/ledger")
+        l (when (path/dir? ledgers)
+            (get (led:load-dir ledgers led:reference-build)
+                 "tests/ratchet/size.lisp"))]
+    (if (nil? l)
+      0
+      (let [rows (get l :rows)
+            @priced @[]]
+        (each k in (keys rows)
+          (let [row (get rows k)]
+            (unless (string/contains? (get row :subject) " ")
+              (push priced [(get row :subject) (get row :bound)]))))
+        (get (excess priced tables) :sheds)))))
+
+(defn policy-date [dir]
+  "The day DIR's policy names on its `policy:` line, or nil."
+  (let [text (slurp (path/join dir "DOCUMENTATION.md"))
+        at (string/find text "policy: ")]
+    (when at (slice text (+ at 8) (+ at 18)))))
+
+(defn totals [dir]
+  (put (counts dir) "excess" (excess-of dir)))
+
+(def names ["unstamped" "before-policy" "deviation" "excess"])
+
+(defn at-base [scratch]
+  "The totals and the policy day of the tree BASE holds, written under
+   SCRATCH, or a string that says why it could not be written."
+  (let [tree (path/join scratch "tree")]
+    (file/mkdir tree)
+    # A pipe, so the tree is all the scratch space holds.
+    (let [r (subprocess/system "bash"
+                               ["-c"
+                                "set -o pipefail; git -C \"$1\" archive \"$2\" | tar -x -C \"$3\""
+                                "rise" root base tree])]
+      (if (= (get r :exit) 0)
+        {:totals (totals tree) :policy (policy-date tree)}
+        (string "cannot write the tree " base " holds: " (get r :stderr))))))
+
+# The base's tree is written and read inside the scope that removes it, and
+# the script exits only once that scope has closed.
+(def was (with-temp-dir scratch (at-base scratch)))
+(when (string? was) (fail was 2))
+
+(def now (totals root))
+# A rule change returns every file stamped before it to the queue.
+(def moved (not (= (get was :policy) (policy-date root))))
+(def @rose @[])
+(each name in names
+  (let [a (get (get was :totals) name)
+        b (get now name)]
+    (println name "\t" a "\t" b)
+    (when (and (> b a) (not (and moved (= name "before-policy"))))
+      (push rose (string name " rose from " a " to " b " over " base)))))
+
+(unless (empty? rose)
+  (each line in rose
+    (eprintln "rise: " line))
+  (eprintln "rise: a total only falls (docs/ratchet.md)")
+  (os/exit 1))

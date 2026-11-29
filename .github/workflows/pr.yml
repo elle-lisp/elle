@@ -80,10 +80,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libsqlite3-dev libzstd-dev
-      # The audit and size producers read the tree, not the build, so a stale
+      # The index and size producers read the tree, not the build, so a stale
       # row fails here rather than in a suite job (docs/analysis/ci.md).
       - name: Judge the tree's ledgers
         run: make tree-producers
+      # A total is read against the base, and the checkout holds the merge
+      # commit alone (docs/ratchet.md).
+      - name: Fetch the base
+        run: git fetch --no-tags --depth=1 origin ${{github.event.pull_request.base.sha}}
+      - name: Read the tree's totals against the base
+        run: make rise BASE=${{github.event.pull_request.base.sha}}
       # The generated AGENTS.md indexes are committed, so a worktree starts
       # with one. The pre-commit hook rebuilds and re-stages them; this is the
       # hard gate, because CI cannot rewrite the tree. The generator runs on
