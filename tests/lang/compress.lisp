@@ -1,9 +1,11 @@
-(elle/epoch 12)
-## Compress module tests (FFI to libz + libzstd)
-
-# Gate the whole file on libz + libzstd: if either can't load, re-raise as a loud
-# :gated so `elle test` records a file-level SKIP with a reason (docs § Gating).
-# Eager (def …), so it gates during barrier-module setup, before any test thunk.
+(elle/epoch 19)
+# audited: 2026-11-29
+# std/compress round-trips gzip, zlib, raw deflate and zstd, and frees every C buffer a call takes.
+# docs/libraries.md
+#
+# The file gates on libz and libzstd: if either cannot load, it raises a loud
+# :gated, so `elle test` records a file-level skip with a reason. The gate is
+# an eager def, so it fires while the file sets up, before any test runs.
 # Never (exit 0): under the runner that would kill the process mid-run.
 (def _compress-libs
   (let [z (protect (ffi/native "libz.so"))
@@ -58,5 +60,25 @@
 (assert (= (z:unzlib (z:zlib "")) (bytes "")) "zlib empty")
 (assert (= (z:inflate (z:deflate "")) (bytes "")) "deflate empty")
 (assert (= (z:unzstd (z:zstd "")) (bytes "")) "zstd empty")
+
+## every C buffer a call takes is freed
+# Each call copies its input into a C buffer with ffi/pin, which the caller
+# must free. The counter-factual freed no pin, so forty calls over a megabyte
+# raised the peak resident set by about forty megabytes: 52 MB for zstd and
+# 39 MB for gzip. The bound is a quarter of what the calls handed in.
+(let [big (bytes (string/repeat "a" 1000000))
+      calls 40]
+  (defn peak-kb []
+    (get (sys/rusage) :max-rss-kb))
+  (each [name compress] in [["zstd" z:zstd] ["gzip" z:gzip]]
+    (each _ in (range 3)
+      (compress big))
+    (let [before (peak-kb)]
+      (each _ in (range calls)
+        (compress big))
+      (let [growth (- (peak-kb) before)]
+        (assert (< growth (/ (* calls 1000) 4))
+                (string name " frees its input's buffer: the peak rose " growth
+                        " KiB over " calls " calls of 1 MB"))))))
 
 (println "compress: all tests passed")
