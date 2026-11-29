@@ -228,6 +228,7 @@ mod coalesce;
 mod cycletail;
 mod heap;
 mod keyword;
+mod loops;
 mod merge;
 mod regs;
 mod release;
