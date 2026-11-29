@@ -7,9 +7,9 @@ CI structure and failure diagnosis.
 ## CI structure
 
 [pr.yml](../../.github/workflows/pr.yml) runs on every pull request. `QA` runs
-first, on every pull request, and every other job waits for it to pass. `Detect
-Changes` reads the diff and sets `source`, which gates every job after QA except
-two. `Documentation Build` runs on a Markdown-only PR too, because a renamed
+on every pull request, beside every other job, and cancels the run when it
+fails. `Detect Changes` reads the diff and sets `source`, which gates every job
+but QA and two others. `Documentation Build` runs on a Markdown-only PR too, because a renamed
 heading breaks the site generator. `Plugin Tests` reads `plugins`, which is also
 set when the diff moves only the submodule pointer.
 
@@ -47,11 +47,13 @@ suite on beta and nightly at 128 cases. Every push to main and the weekly
 schedule run the dependency audit ([advisories](advisories.md)), and every
 push to main publishes the documentation site ([pages](pages.md)).
 
-### QA runs first, and every other job waits for it
+### QA starts with the matrix, and a failed QA cancels it
 
-QA fails in minutes, and the suites and the Rust tests take up to an hour. So
-no other job starts until QA passes, and a change that fails QA costs one short
-job instead of the whole matrix.
+QA fails in minutes, and the suites and the Rust tests take up to an hour.
+Every job starts with QA, and QA's last step cancels the run when an earlier
+step fails. A change that fails QA holds the matrix's runners for QA's minutes,
+not for the matrix's hour. A gate that held the matrix until QA passed would add
+QA's length to every run that passes.
 
 The prose checks run first inside QA. [prose.rs](../../tests/prose.rs) holds
 every stamped file to the parts of [the policy](../../DOCUMENTATION.md) a
@@ -78,7 +80,8 @@ against the merge group's base the same way.
 QA runs on every pull request, with no `source` gate. A Markdown-only change
 can break a call-out or a link, and those are what the prose checks read.
 [qa_gate.rs](../../tests/integration/qa_gate.rs) is the standing check that QA
-runs first, runs always, and gates every other job.
+runs always, that no job but the gate waits for it, and that a failed QA
+cancels the run.
 
 ### Each build is an implementation
 
@@ -127,8 +130,8 @@ about the same time. Each job builds `elle` for itself, because every rig
 target names it as a prerequisite.
 
 A platform's Smoke jobs run each pass `SMOKE_PASSES` names once, as a step of
-its own, and not `make smoke` itself. They run no `make qa`: the `QA` job is the
-QA gate for every platform.
+its own, and not `make smoke` itself. They run no `make qa`: the `QA` job runs
+it once for every platform.
 
 ### One step, one pass
 
@@ -322,11 +325,11 @@ standing check that every job recording a run uploads its store.
 `All Checks Passed` is the only status check branch protection requires
 ([BRANCH_PROTECTION.md](../../.github/BRANCH_PROTECTION.md)). A new job that
 is missing from that job's `needs` list runs, reports, and cannot block a
-merge. Add the job to `needs` and give it a check step. Name `qa` in the new
-job's own `needs`, so it waits for QA like every other job.
+merge. Add the job to `needs` and give it a check step. Leave `qa` out of the
+new job's own `needs`: the job starts with QA, and a failed QA cancels it.
 [workflows.rs](../../tests/integration/workflows.rs) fails when either of the
 first two is missing, and [qa_gate.rs](../../tests/integration/qa_gate.rs) when
-the third is.
+the job waits for QA.
 
 
 ## Failure triage
