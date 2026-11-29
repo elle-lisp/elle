@@ -1,6 +1,6 @@
 # A release past a frame-replacing tail call
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-29 -->
 
 Every release the lowerer emits after a `TailCall` is dead on the closure path,
 and what it costs to move one ahead of that call.
@@ -373,6 +373,18 @@ covers every stranding tail path of an admitted cycle
 **non-upvalue** reference, for the reason the arena channel is. A nested
 closure that captures the member completes its own activation before the
 enclosing letrec's later uses, so deferring there frees the region early.
+
+The demise reading excludes a release that an **argument** owns as well. A
+parameter can be its own callee: `(self self (- n 1))`, or a `let` alias
+`(s s …)` of it. The frame holds one reference to that closure's region, and the
+release the call strands is that reference. The Rule 5 move hands it to the new
+activation's parameter, so a deferral spends it a second time and frees the
+closure while the recursion still runs it. A callee region that a moved argument
+carries therefore does not defer, and the reading of moved arguments is the one
+the exemption above makes (`regions_moved_by`).
+`self_passing_tail_call_releases_the_callee_once`, in
+[runtime::tests::ownership::selfrec](../../../src/runtime/tests/ownership/selfrec/selfarg.rs),
+pins it.
 
 The sibling's forward **cell** is not the callee's own region. It relocates like
 any other holder, and its cascade drops the `cell ⊇ closure` edge ahead of the

@@ -244,19 +244,7 @@ impl<'a> Lowerer<'a> {
         // The argument half is reconsidered per region before it joins `exempt`,
         // so a region the CALLEE or the call's own result already exempts keeps
         // that exemption whatever an argument names.
-        let moved: Vec<&crate::hir::CallArg> = args
-            .iter()
-            .filter(|a| !retained.contains(&a.expr.id))
-            .collect();
-        let mut by_args = rustc_hash::FxHashSet::default();
-        for a in &moved {
-            self.region_info
-                .operand_value_regions(&a.expr, &mut by_args);
-        }
-        for a in &moved {
-            self.drop_leaf_only_exemptions(&a.expr, &loaded, &mut by_args);
-        }
-        exempt.extend(by_args);
+        exempt.extend(self.regions_moved_by(args, &loaded, retained));
         // This call dominates every position after it in the block, so it alone
         // covers them and every earlier point is dropped. Dropping a licence to
         // replicate can only over-keep.
@@ -272,10 +260,42 @@ impl<'a> Lowerer<'a> {
         self.open_operand_arm_points(call_id, func, args, &fixed);
     }
 
+    /// The regions a tail call's arguments hand the callee by the move,
+    /// canonicalized through the merge forest. The release the frame strands
+    /// for each is the reference the callee's owned-param release takes over.
+    /// An argument in `retained` moves none of the frame's references, and a
+    /// destructured leaf moves a region only where the call passes the slot
+    /// that region's release loads (`loaded`).
+    ///
+    /// Read by the call's relocation point, which keeps each release in place,
+    /// and by the callee deferral, which must not claim one of them twice.
+    ///
+    /// docs/impl/region/relocate.md
+    pub(super) fn regions_moved_by(
+        &self,
+        args: &[crate::hir::CallArg],
+        loaded: &LoadedFrom,
+        retained: &rustc_hash::FxHashSet<HirId>,
+    ) -> rustc_hash::FxHashSet<crate::hir::region::Region> {
+        let moved: Vec<&crate::hir::CallArg> = args
+            .iter()
+            .filter(|a| !retained.contains(&a.expr.id))
+            .collect();
+        let mut regions = rustc_hash::FxHashSet::default();
+        for a in &moved {
+            self.region_info
+                .operand_value_regions(&a.expr, &mut regions);
+        }
+        for a in &moved {
+            self.drop_leaf_only_exemptions(&a.expr, loaded, &mut regions);
+        }
+        regions
+    }
+
     /// The local slots and capture indices the open block's loads into
     /// registers `wanted` selects read from — what an operand now on the stack
     /// was loaded from, read off the emitted instructions.
-    fn loaded_from(&self, wanted: impl Fn(Reg) -> bool) -> LoadedFrom {
+    pub(super) fn loaded_from(&self, wanted: impl Fn(Reg) -> bool) -> LoadedFrom {
         let mut loaded = LoadedFrom::default();
         for i in self.built().open_instrs(0) {
             match i {

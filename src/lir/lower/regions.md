@@ -1,6 +1,6 @@
 # The region instructions
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-29 -->
 
 The retains and releases the lowerer emits where the region solver put them, and how it saves a release a tail call or a `break` strands.
 
@@ -81,7 +81,8 @@ reference across it, and each function's doc comment holds its rule:
 general reading. A stranded self-recursive callee defers and asks escape
 nothing. A closure-cycle member and a letrec member the body tail-calls each
 defer unless the binding escapes its fiber. Every other callee defers where its
-region dies at the call and does not escape.
+region dies at the call, no argument the call moves carries that region, and
+the callee does not escape.
 
 A release moves or takes a copy only where the frame holds its region alone
 (`RegionInfo::frame_held_regions`). A copy has to count once per path, so only

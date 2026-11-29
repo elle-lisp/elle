@@ -62,7 +62,14 @@ impl<'a> Lowerer<'a> {
         // (see `InstrRef::TailCall`); the interpreter leaves the result
         // on the stack and ignores it.
         let dst = self.fresh_reg();
-        let defer_callee_release = self.tail_callee_defers_release(func);
+        // The values the call is about to consume, in the registers that
+        // hold them — what the relocation point below must not release.
+        let operands: Vec<Reg> = arg_regs.iter().copied().chain([func_reg]).collect();
+        // A callee region an argument also moves is that argument's: the
+        // deferral must not take the same stranded release over again.
+        let loaded = self.loaded_from(|r| operands.contains(&r));
+        let moved = self.regions_moved_by(args, &loaded, borrowed.retained());
+        let defer_callee_release = self.tail_callee_defers_release(func, &moved);
         // A letrec body tail-calling a NON-member out of closure-cycle merged
         // arenas carries each arena's root slot: each binding-scope
         // `DecrefRegion` is dead past this frame-replacing `TailCall`, so a
@@ -80,9 +87,6 @@ impl<'a> Lowerer<'a> {
             .into_iter()
             .map(|root| self.static_slot(root).get())
             .collect();
-        // The values the call is about to consume, in the registers that
-        // hold them — what the relocation point below must not release.
-        let operands: Vec<Reg> = arg_regs.iter().copied().chain([func_reg]).collect();
         self.emit_alloc(|region| InstrRef::TailCall {
             region,
             dst,
