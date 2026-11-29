@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 //! Region table: maps a physical region id → RegionEntry (RegionPool + RC).
 //!
 //! `RegionStore` lives on `FiberHeap` and owns the `PagePool` (per-thread
@@ -223,6 +223,7 @@ use kept::{KEPT_ENTRIES, KEPT_ENTRY_ROOM};
 mod introspect;
 mod mintscope;
 mod ownership;
+mod parcel;
 mod pointer;
 mod refcount;
 

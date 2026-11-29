@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-11-29
 //! The channel primitives: make a channel, send, receive, clone and close; the select pair lives in `select`.
 //!
 //! docs/threads.md
@@ -193,11 +193,8 @@ pub(super) fn prim_chan_new(
     };
 
     let wake = WakeList::new(ctx.heap_mut().trace_cell());
-    let sender = ctx.external(
-        "chan/sender",
-        ChanSender(RefCell::new(Some(tx)), Arc::clone(&wake)),
-    );
-    let receiver = ctx.external("chan/receiver", ChanReceiver(RefCell::new(Some(rx)), wake));
+    let sender = ctx.external("chan/sender", ChanSender::new(tx, Arc::clone(&wake)));
+    let receiver = ctx.external("chan/receiver", ChanReceiver::new(rx, wake));
     (SIG_OK, ctx.array(vec![sender, receiver]))
 }
 
@@ -282,7 +279,7 @@ pub(super) fn prim_chan_clone(
                 SIG_OK,
                 ctx.external(
                     "chan/sender",
-                    ChanSender(RefCell::new(Some(cloned)), Arc::clone(&sender.1)),
+                    ChanSender::new(cloned, Arc::clone(&sender.1)),
                 ),
             )
         }

@@ -1,17 +1,19 @@
 // audited: 2026-11-29
-//! What the copying walk carries: its policy, the sharing map, the spellings, the rebuilt fields and the containers left to settle.
+//! What the copying walk carries: its policy, the sharing map, the spellings, the rebuilt fields, the carried values and what it leaves.
 //!
 //! docs/impl/send/walk.md
 //! docs/impl/image/dumping.md
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::symbol::SymbolTable;
 use crate::value::closure::{ClosureTemplate, CodePayload};
+use crate::value::fiberheap::SlotAddr;
 use crate::value::region_slice::RegionSlice;
 use crate::value::Value;
 
 use super::super::format::Ctor;
+use super::super::parcel::carried::Carried;
 use super::finish::Settle;
 use super::policy::{Class, Policy, Verdict};
 use super::ImageError;
@@ -44,6 +46,17 @@ pub(super) struct Walk<'a> {
     /// The sets and structs the finish pass settles, in the order their
     /// copies completed.
     pending: Vec<Settle>,
+    /// Each slot the walk reserved for a carried value, with the Rust-side
+    /// object a parcel carries for it (docs/impl/send/walk.md).
+    carried: Vec<(SlotAddr, Carried)>,
+}
+
+/// What a walk leaves besides the copy: the name table, the fields the
+/// receiving instance rebuilds, and the carried entries.
+pub(super) struct Tables {
+    pub(super) names: Vec<Box<str>>,
+    pub(super) reconstructions: HashMap<usize, Ctor>,
+    pub(super) carried: Vec<(SlotAddr, Carried)>,
 }
 
 impl<'a> Walk<'a> {
@@ -57,6 +70,7 @@ impl<'a> Walk<'a> {
             names: BTreeSet::new(),
             reconstructions: HashMap::new(),
             pending: Vec::new(),
+            carried: Vec::new(),
         }
     }
 
@@ -137,7 +151,22 @@ impl<'a> Walk<'a> {
         std::mem::take(&mut self.pending)
     }
 
-    pub(super) fn into_tables(self) -> (Vec<Box<str>>, HashMap<usize, Ctor>) {
-        (self.names.into_iter().collect(), self.reconstructions)
+    /// Record the slot reserved for a carried value, with its entry.
+    pub(super) fn carry(&mut self, slot: SlotAddr, entry: Carried) {
+        self.carried.push((slot, entry));
+    }
+
+    /// The address of every slot reserved for a carried value: what the
+    /// finish pass must never read through.
+    pub(super) fn carried_slots(&self) -> HashSet<usize> {
+        self.carried.iter().map(|(slot, _)| slot.addr()).collect()
+    }
+
+    pub(super) fn into_tables(self) -> Tables {
+        Tables {
+            names: self.names.into_iter().collect(),
+            reconstructions: self.reconstructions,
+            carried: self.carried,
+        }
     }
 }

@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 //! `FiberHeap` region-allocator surface.
 //!
 //! Everything that allocates into, reference-counts, adopts, or inspects the
@@ -37,20 +37,20 @@ impl FiberHeap {
                 self.alloc_count
             );
         }
-        self.alloc_count += 1;
-        self.note_mint();
+        self.note_mints(1);
         v
     }
 
-    /// Record one mint after `alloc_count` was bumped: advance the live high-water
-    /// mark and the monotonic cumulative counter. The sole `alloc_count += 1` site
-    /// is `alloc_in_region`, so both derived counts update in lockstep with it.
+    /// Count `n` objects that joined this heap: the live count, its high-water
+    /// mark and the monotonic cumulative counter move in lockstep. An
+    /// allocation, a hydration and an attach all count here.
     #[inline(always)]
-    fn note_mint(&mut self) {
+    pub(super) fn note_mints(&mut self, n: usize) {
+        self.alloc_count += n;
         if self.alloc_count > self.peak_alloc_count {
             self.peak_alloc_count = self.alloc_count;
         }
-        self.total_alloc_count += 1;
+        self.total_alloc_count += n as u64;
     }
 
     /// Allocate a `RegionSlice` directly into a specific region.
@@ -217,11 +217,7 @@ impl FiberHeap {
         let id = self
             .region_store
             .install_hydrated_region(pages, objects, base);
-        self.alloc_count += objects.len();
-        if self.alloc_count > self.peak_alloc_count {
-            self.peak_alloc_count = self.alloc_count;
-        }
-        self.total_alloc_count += objects.len() as u64;
+        self.note_mints(objects.len());
         id
     }
 

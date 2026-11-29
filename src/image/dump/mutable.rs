@@ -108,7 +108,7 @@ pub(super) fn copy_store(
             walk.settle(Settle::Struct { shell, entries });
             return Ok(shell);
         }
-        other => return super::outside::copy_outside(v, other, walk),
+        other => return super::outside::copy_outside(heap, region, v, other, traits, walk),
     };
     reserve(walk, key, shell, &traits);
     Ok(shell)

@@ -1,4 +1,4 @@
-// audited: 2026-09-30
+// audited: 2026-11-29
 //! Channel primitives — crossbeam-channel wrappers for inter-fiber messaging.
 //!
 //! docs/threads.md
@@ -57,6 +57,13 @@ pub(crate) struct ChanSender(
     pub(crate) Arc<WakeList>,
 );
 
+impl ChanSender {
+    /// An open sender half over `tx`, sharing `wake` with its channel.
+    pub(crate) fn new(tx: crossbeam_channel::Sender<SendableValue>, wake: Arc<WakeList>) -> Self {
+        ChanSender(RefCell::new(Some(tx)), wake)
+    }
+}
+
 /// Receiver half of a channel, wrapped for `Value::external`.
 ///
 /// Field 1 is the same shared `WakeList` carried by every matching
@@ -65,6 +72,13 @@ pub(crate) struct ChanReceiver(
     pub(crate) RefCell<Option<crossbeam_channel::Receiver<SendableValue>>>,
     pub(crate) Arc<WakeList>,
 );
+
+impl ChanReceiver {
+    /// An open receiver half over `rx`, sharing `wake` with its channel.
+    pub(crate) fn new(rx: crossbeam_channel::Receiver<SendableValue>, wake: Arc<WakeList>) -> Self {
+        ChanReceiver(RefCell::new(Some(rx)), wake)
+    }
+}
 
 /// Clone the crossbeam sender and the shared `WakeList` from a sender
 /// Value.  Returns None if the value is not a `chan/sender` or its
@@ -96,7 +110,7 @@ pub(crate) fn sender_value(
     wake: Arc<WakeList>,
     ctx: &mut crate::primitives::ctx::Alloc,
 ) -> Value {
-    ctx.external("chan/sender", ChanSender(RefCell::new(Some(tx)), wake))
+    ctx.external("chan/sender", ChanSender::new(tx, wake))
 }
 
 /// Create a chan/receiver Value from a raw crossbeam receiver and its
@@ -106,7 +120,7 @@ pub(crate) fn receiver_value(
     wake: Arc<WakeList>,
     ctx: &mut crate::primitives::ctx::Alloc,
 ) -> Value {
-    ctx.external("chan/receiver", ChanReceiver(RefCell::new(Some(rx)), wake))
+    ctx.external("chan/receiver", ChanReceiver::new(rx, wake))
 }
 
 primitive! {

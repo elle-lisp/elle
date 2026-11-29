@@ -148,14 +148,6 @@ impl Policy {
         };
         ImageError::Unsupported(format!("under the {self} policy, {what}{hint}"))
     }
-
-    /// The refusal of a value this column carries, which no seal records
-    /// until a parcel holds the carried object (docs/impl/send/parcel.md).
-    pub(super) fn uncarried(self, what: impl fmt::Display) -> ImageError {
-        ImageError::Unsupported(format!(
-            "under the {self} policy, {what} is carried, and this seal records no carried value"
-        ))
-    }
 }
 
 /// The lowest bit a user declaration is handed. Below it are the built-ins and

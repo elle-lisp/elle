@@ -28,8 +28,8 @@ pub(super) enum Crossing {
     /// The receiving instance's own value, named by a constructor. The copy
     /// carries nil until that instance fills the slot in.
     Reconstruct(Ctor),
-    /// Program data, copied into the sealed region like any other value.
-    Carried(Value),
+    /// A copy in the sealed region: program data, or a carried value's slot.
+    Body(Value),
 }
 
 impl Crossing {
@@ -37,7 +37,7 @@ impl Crossing {
     /// reconstructed slot, so the copy leaves it nil and the emitter zeroes it.
     pub(super) fn value(&self) -> Value {
         match self {
-            Crossing::Carried(v) => *v,
+            Crossing::Body(v) => *v,
             _ => Value::NIL,
         }
     }
@@ -69,15 +69,15 @@ pub(super) fn copy_traits(
             other => unreachable!("every column rebuilds a default traitset, not {other:?}"),
         };
     }
-    Ok(Crossing::Carried(copy_value(heap, region, traits, walk)?))
+    Ok(Crossing::Body(copy_value(heap, region, traits, walk)?))
 }
 
 /// Decide what a `Parameter`'s `default` field crosses as.
 ///
 /// An `External` is the one thing a default may hold that is not sealed data,
 /// and among externals only a standard stream travels: the receiving instance
-/// opens its own, or a move carries it. Everything else fails the seal here,
-/// naming what it met.
+/// opens its own, or a move carries it in a reserved slot, as the walk carries
+/// one anywhere else. Everything else fails the seal here, naming what it met.
 pub(super) fn copy_default(
     heap: &mut FiberHeap,
     region: RuntimeRegion,
@@ -85,15 +85,14 @@ pub(super) fn copy_default(
     walk: &mut Walk,
 ) -> Result<Crossing, ImageError> {
     let Some(type_name) = default.external_type_name() else {
-        return Ok(Crossing::Carried(copy_value(heap, region, default, walk)?));
+        return Ok(Crossing::Body(copy_value(heap, region, default, walk)?));
     };
     let kind = default.as_external::<Port>().map(|p| p.kind());
     match kind.and_then(Stdio::of) {
         Some(stream) => match walk.verdict(Class::StdioDefault) {
             Verdict::Rebuild => Ok(Crossing::Reconstruct(Ctor::StdioPort(stream))),
-            _ => Err(walk
-                .policy
-                .uncarried(format!("a parameter's {stream:?} port default"))),
+            Verdict::Carry => Ok(Crossing::Body(copy_value(heap, region, default, walk)?)),
+            other => unreachable!("a stdio default is rebuilt or carried, not {other:?}"),
         },
         None => Err(walk.policy.refused(
             Class::Resource,

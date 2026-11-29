@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 //! Region-and-heap-explicit value construction, one constructor per heap type.
 //!
 //! docs/impl/region/ctx.md
@@ -252,13 +252,22 @@ pub(crate) fn external<T: Any + 'static>(
     data: T,
     region: RuntimeRegion,
 ) -> Value {
-    heap.alloc_in_region(
-        HeapObject::External {
-            obj: ExternalObject::opaque(type_name, Rc::new(data)),
-            traits: Value::NIL,
-        },
-        region,
-    )
+    heap.alloc_in_region(external_object(type_name, data, Value::NIL), region)
+}
+
+/// The external object over `data`, with `traits`, before any region holds it:
+/// what an allocation writes, and what an attach writes into a reserved slot
+/// (docs/impl/send/parcel.md).
+#[inline]
+pub(crate) fn external_object<T: Any + 'static>(
+    type_name: &'static str,
+    data: T,
+    traits: Value,
+) -> HeapObject {
+    HeapObject::External {
+        obj: ExternalObject::opaque(type_name, Rc::new(data)),
+        traits,
+    }
 }
 
 /// Build a proper list (cons chain) into `region` on `heap` (Rule 3).

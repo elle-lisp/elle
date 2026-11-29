@@ -28,11 +28,12 @@ pub mod census;
 // method-call or path resolution unchanged. See each module's own docs.
 mod custom;
 mod dropsafety;
-#[cfg(test)]
 mod parcel;
 mod region;
 
-pub(crate) use dropsafety::{holds_value_refs, needs_drop};
+pub(crate) use dropsafety::{holds_value_refs, needs_drop, owns_outside_pages};
+pub(crate) use parcel::SlotAddr;
+pub(crate) use regionpool::Detached;
 
 use regionstore::RegionStore;
 

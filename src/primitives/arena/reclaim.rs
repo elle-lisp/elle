@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-11-29
 //! The reclamation gauges: how a heap's regions have ended, one integer per primitive.
 //!
 //! docs/impl/region/diagnostics.md
@@ -38,6 +38,8 @@ counter_primitive!(prim_rescues, rescues);
 counter_primitive!(prim_rescue_survivors, rescue_survivors);
 counter_primitive!(prim_extracts, extracts);
 counter_primitive!(prim_reparents, reparents);
+counter_primitive!(prim_detaches, detaches);
+counter_primitive!(prim_attaches, attaches);
 
 /// (arena/owned) — the regions owned now: a reading, not a count.
 pub(crate) fn prim_owned(ctx: &mut NativeCtx<'_>, _args: &[Value]) -> (SignalBits, Value) {
@@ -206,6 +208,24 @@ primitive! {
         category: "debug",
         example: "(debug/arena-reparents)",
         aliases: &["arena/reparents"],
+        effect: RegionEffect::Immediate,
+    }
+    "debug/arena-detaches" => prim_detaches {
+        ret: RetType::Int,
+        signal: Signal::ambient_errors(),
+        doc: "Return sealed regions moved out of this heap into a parcel (monotonic).",
+        category: "debug",
+        example: "(debug/arena-detaches)",
+        aliases: &["arena/detaches"],
+        effect: RegionEffect::Immediate,
+    }
+    "debug/arena-attaches" => prim_attaches {
+        ret: RetType::Int,
+        signal: Signal::ambient_errors(),
+        doc: "Return regions this heap built from a parcel's pages (monotonic).",
+        category: "debug",
+        example: "(debug/arena-attaches)",
+        aliases: &["arena/attaches"],
         effect: RegionEffect::Immediate,
     }
     "debug/arena-owned" => prim_owned {

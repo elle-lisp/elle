@@ -121,6 +121,16 @@ impl ReclaimCounters {
         self.count(|c| c.reparents += n);
     }
 
+    /// Count one sealed region moved out into a parcel.
+    pub(super) fn count_detach(&mut self) {
+        self.count(|c| c.detaches += 1);
+    }
+
+    /// Count one region built from a parcel's pages.
+    pub(super) fn count_attach(&mut self) {
+        self.count(|c| c.attaches += 1);
+    }
+
     /// Count one drop's rescue: `rescued` regions returned to counted, and the
     /// `survivors` that outlived the drop with them.
     pub(super) fn count_rescue(&mut self, rescued: u64, survivors: u64) {

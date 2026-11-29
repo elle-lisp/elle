@@ -19,10 +19,6 @@ use crate::syntax::SyntaxArena;
 use crate::value::closure::{Closure, ClosureTemplate, TemplateRef};
 use crate::value::fiberheap::FiberHeap;
 use crate::value::heap::{deref, HeapObject, HeapTag, Pair};
-use crate::value::repr::{
-    TAG_EMPTY_LIST, TAG_FALSE, TAG_FLOAT, TAG_INT, TAG_KEYWORD, TAG_NATIVE_FN, TAG_NIL, TAG_SYMBOL,
-    TAG_TRUE,
-};
 use crate::value::{TableKey, Value};
 
 use super::super::layout;
@@ -31,7 +27,7 @@ use super::crossing::{copy_default, copy_traits, Crossing};
 use super::finish::Settle;
 use super::policy::Class;
 use super::walk::Walk;
-use super::{primitive_name, ImageError};
+use super::ImageError;
 
 /// Deep-copy one value into the scratch region, preserving sharing through
 /// the walk's visited map (keyed on source payload address). A value the
@@ -43,28 +39,7 @@ pub(super) fn copy_value(
     walk: &mut Walk,
 ) -> Result<Value, ImageError> {
     if !v.is_heap() {
-        return match v.tag {
-            TAG_INT | TAG_FLOAT | TAG_NIL | TAG_TRUE | TAG_FALSE | TAG_EMPTY_LIST => Ok(v),
-            // A symbol and a keyword payload are name hashes, so the value
-            // means the same thing in every process; only the spelling has to
-            // travel beside it.
-            TAG_SYMBOL | TAG_KEYWORD => {
-                walk.note_name(v);
-                Ok(v)
-            }
-            // A native-fn is its `prim_id`, which means nothing in another
-            // process — so it crosses an image only if a canonical name
-            // carries it, and a move carries the id itself. The emitter records
-            // the slot; this is where an unnameable def fails, at the value.
-            TAG_NATIVE_FN => {
-                walk.unless_admitted(Class::ProcessLocal, || primitive_name(v).map(drop))?;
-                Ok(v)
-            }
-            _ => Err(walk.policy.refused(
-                Class::Resource,
-                format!("immediate {} is not portable data", v.type_name()),
-            )),
-        };
+        return super::immediate::copy_immediate(v, walk);
     }
     let key = v.payload as usize;
     if let Some(&copy) = walk.visited.get(&key) {

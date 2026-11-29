@@ -11,8 +11,9 @@
 //! name. The file policy.rs owns the column a seal runs under, copy.rs the
 //! walk, walk.rs what the walk carries, and finish.rs the pass after it.
 //! code.rs owns the half of the walk that copies a code object, crossing.rs
-//! the two fields that may name a process-owned resource, mutable.rs a store
-//! and a capture cell, and outside.rs what no body holds. The file emit.rs owns
+//! the two fields that may name a process-owned resource, immediate.rs a value
+//! with no heap object, mutable.rs a store and a capture cell, outside.rs what
+//! no body holds, and carry.rs what a move carries. The file emit.rs owns
 //! the page bytes and the streams that point into them, and payload.rs the
 //! part of that pass that walks a code payload and its LIR body. The file
 //! backing.rs owns the writers that put a slice's bytes into their place.
@@ -23,11 +24,13 @@
 //! byte-identical whole files.
 
 mod backing;
+mod carry;
 mod code;
 mod copy;
 mod crossing;
 mod emit;
 mod finish;
+mod immediate;
 mod mutable;
 mod outside;
 mod payload;
@@ -44,7 +47,7 @@ use std::path::Path;
 
 use crate::hir::region::RuntimeRegion;
 use crate::symbol::SymbolTable;
-use crate::value::fiberheap::FiberHeap;
+use crate::value::fiberheap::{FiberHeap, SlotAddr};
 use crate::value::Value;
 
 use self::copy::copy_value;
@@ -52,6 +55,7 @@ use self::emit::Placement;
 use self::policy::{portable_signals, primitive_name};
 use self::walk::Walk;
 use super::format::{self, Header, PageEntry};
+use super::parcel::carried::Carried;
 use super::ImageError;
 
 pub use self::policy::Policy;
@@ -96,14 +100,29 @@ pub struct Sealed {
     pub region: RuntimeRegion,
     pub(crate) names: Vec<Box<str>>,
     pub(crate) reconstructions: std::collections::HashMap<usize, super::format::Ctor>,
+    /// Each slot reserved for a carried value, with its entry.
+    pub(crate) carried: Vec<(SlotAddr, Carried)>,
 }
 
 impl Sealed {
     /// The address of every slot the seal reserved for a carried value.
     #[cfg(test)]
     pub(crate) fn carried_slots(&self) -> Vec<usize> {
-        Vec::new()
+        self.carried.iter().map(|(slot, _)| slot.addr()).collect()
     }
+}
+
+/// Answer what `policy` makes of the immediate `root`, which needs no scratch
+/// region: the spellings it leaves, or a refusal (docs/impl/send/parcel.md).
+pub(crate) fn seal_immediate(
+    symbols: &SymbolTable,
+    root: Value,
+    policy: Policy,
+) -> Result<Vec<Box<str>>, ImageError> {
+    debug_assert!(!root.is_heap(), "seal_immediate takes an immediate");
+    let mut walk = Walk::new(symbols, policy);
+    immediate::copy_immediate(root, &mut walk)?;
+    Ok(walk.into_tables().names)
 }
 
 /// Copy `root`'s graph into a fresh scratch region under `policy`, then run
@@ -122,18 +141,20 @@ pub fn seal(
     let region = heap.new_runtime_region();
     let mut walk = Walk::new(symbols, policy);
     let copied = copy_value(heap, region, root, &mut walk).and_then(|copy| {
-        finish::finish(heap, walk.take_pending(), policy)?;
+        let carried = walk.carried_slots();
+        finish::finish(heap, walk.take_pending(), policy, &carried)?;
         Ok(copy)
     });
     heap.set_object_limit(limit);
     match copied {
         Ok(root) => {
-            let (names, reconstructions) = walk.into_tables();
+            let tables = walk.into_tables();
             Ok(Sealed {
                 root,
                 region,
-                names,
-                reconstructions,
+                names: tables.names,
+                reconstructions: tables.reconstructions,
+                carried: tables.carried,
             })
         }
         Err(e) => {

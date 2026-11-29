@@ -28,15 +28,18 @@ is reclaimed.
 - It resolves a pointer to its region: through the interval table for a
   hydrated image, and through the page-base walk for every other page.
 - It runs destructors, and stamps and checks each page's identity.
+- It moves a sealed region out of the store into a parcel, and builds a
+  region from a parcel's pages ([parcel](../../../docs/impl/send/parcel.md)).
 
 | Module | Role |
 |--------|------|
 | [mod.rs](mod.rs) | `FiberHeap`: the store, the counts, and the instance's own trait tables, root region and code holds |
 | [region.rs](region.rs) | The `FiberHeap` methods that allocate into, count, adopt and inspect the store |
 | [custom.rs](custom.rs) | The `with-allocator` stack, and the teardown `clear` and `Drop` share |
-| [dropsafety.rs](dropsafety.rs) | The two per-tag tables teardown reads: which variants need `Drop`, and which hold `Value`s |
-| [regionstore.rs](regionstore.rs) | `RegionStore` and `Reclaim`, with the minting, counting, forest, pointer, free, mint-scope and hydration code under `regionstore/` |
-| [regionpool.rs](regionpool.rs) | `RegionPool`: one region's pages and cursors, with the page header and the image layout under `regionpool/` |
+| [dropsafety.rs](dropsafety.rs) | The three per-tag tables: which variants need `Drop`, which hold `Value`s, and which own memory outside their pages, which a detach refuses |
+| [parcel.rs](parcel.rs) | The `FiberHeap` methods that detach a sealed region and attach a parcel's pages |
+| [regionstore.rs](regionstore.rs) | `RegionStore` and `Reclaim`, with the minting, counting, forest, pointer, free, mint-scope, hydration and parcel code under `regionstore/` |
+| [regionpool.rs](regionpool.rs) | `RegionPool`: one region's pages and cursors, with the page header, the image layout and a parcel's pages under `regionpool/` |
 | [pagepool.rs](pagepool.rs) | `PagePool`: the page cache by size class, with the mapping itself under `pagepool/` |
 | [freelog.rs](freelog.rs) | The `--trace=free` log that names the free behind a stale read |
 | [census.rs](census.rs) | The `--trace=census` heap census after boot ([sealing](../../../docs/impl/image/sealing.md)) |
@@ -65,9 +68,10 @@ leaves the table after one range check
 ## Generations
 
 `RegionStore` keeps a generation for each physical id, and bumps it on every
-path that returns the id's pages: `release_pages`, which both a free and
-`teardown_all` reach. A pool stamps each page it claims with
-`(generation, store_id)`. `region_of_ptr`, behind `arena::region_of`, compares
+path that gives up the id's pages: `release_pages`, which both a free and
+`teardown_all` reach, and `detach_region`. A pool stamps each page it claims
+with `(generation, store_id)`, and an attached page takes the stamp of the
+region that attaches it. `region_of_ptr`, behind `arena::region_of`, compares
 the stamp to the counter in a debug build and panics on a mismatch, at the
 read itself. The store id scopes the comparison, so a page another store
 claimed is never checked. The cascade resolves pointers through
@@ -77,12 +81,12 @@ claimed is never checked. The cascade resolves pointers through
 
 1. `RegionPool::teardown` runs the destructors in reverse allocation order,
    then returns the pages to the `PagePool`.
-2. `needs_drop` and `holds_value_refs` have no wildcard arm, so a new
-   `HeapTag` does not compile until both decide.
+2. `needs_drop`, `holds_value_refs` and `owns_outside_pages` have no
+   wildcard arm, so a new `HeapTag` does not compile until all three decide.
 3. A minted id never names a live region. `new_runtime_region` skips an id
    with a live entry, because static-slot ids overlap the mint range.
-4. Generations only rise within a store, and a page's stamp is written at
-   claim alone.
+4. Generations only rise within a store. A page's stamp is written when a
+   region claims it, hydrates it or attaches it.
 5. Id 0 is no region, and `RuntimeRegion` cannot hold it. Id 1 is reserved and
    never minted. Minting starts at 2, so every live region can be reclaimed.
 6. The page body belongs to the region, and the header to the pool.

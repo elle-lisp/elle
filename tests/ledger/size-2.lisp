@@ -72,7 +72,7 @@
 ["src/hir/typeinfer/tests/fold.rs" :tokens 3500]
 ["src/hir/typeinfer/tests/graft.rs" :tokens 4500]
 ["src/hir/typeinfer/tests/narrow.rs" :tokens 3500]
-["src/image/dump/copy.rs" :tokens 3500]
+["src/image/dump/copy.rs" :tokens 3000]
 ["src/image/dump/emit.rs" :tokens 4000]
 ["src/image/dump/mod.rs" :tokens 3000]
 ["src/image/format/mod.rs" :tokens 4000]
