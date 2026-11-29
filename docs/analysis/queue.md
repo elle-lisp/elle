@@ -6,6 +6,8 @@ The merge queue checks that a branch still passes once it merges with the main i
 
 A pull request reaches the queue after every job in
 [pr.yml](../../.github/workflows/pr.yml) passed on its branch ([ci](ci.md)).
+`make land` rebuilds a branch on main and queues it
+([landing](../../tools/land/overview.md)).
 Two branches that each passed can break each other only where their changes
 meet: in a compile, in a ledger row that both move, or in a test that one
 branch wrote against code that the other changed. So
