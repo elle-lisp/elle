@@ -1,0 +1,48 @@
+(elle/epoch 19)
+# audited: 2026-11-29
+# The clean units of leek's tests that read a region by a kind whose result is an immediate: leek gives each of them no verdict.
+# src/leek/plant.md
+# tests/lang/overview.md
+#
+# Each unit frees a region after the step that reads it, so the early free of
+# planting makes that read stale.
+
+(defn src-reader [kind]
+  "A function that makes the mutable array [7 7], and returns what KIND reads
+   out of it."
+  (function [(make-block 0
+                         [(const-of 0 7)  # 0
+                          (array-of 1 [0 0])  # 1  m, region 0
+                          (kind-of kind 2 1)  # 2
+                          (release 1)]  # 3
+                         (ret 2))]))  # 4
+
+# y is read out of the pair p, and it is x.
+(def same
+  (function [(make-block 0
+                         [(array-of 0 [])  # 0  x, region 0
+                          (const-of 1 nil)  # 1
+                          (pair-of 2 0 1)  # 2  p, region 1
+                          (part-of :first 3 2)  # 3  y is x
+                          (release 2)  # 4
+                          (identical-of 4 0 3)  # 5
+                          (release 0)]  # 6
+                         (ret 4))]))  # 7
+
+# x and y hold equal values, and they are two regions.
+(def twins
+  (function [(make-block 0
+                         [(array-of 0 [])  # 0  x, region 0
+                          (array-of 1 [])  # 1  y, region 1
+                          (identical-of 2 0 1)  # 2
+                          (release 0)  # 3
+                          (release 1)]  # 4
+                         (ret 2))]))  # 5
+
+(def bounded
+  (function [(make-block 0
+                         [(array-of 0 [])  # 0  x, region 0
+                          (bound-of 0)  # 1
+                          (release 0)  # 2
+                          (const-of 1 nil)]  # 3
+                         (ret 1))]))  # 4

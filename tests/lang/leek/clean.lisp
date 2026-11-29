@@ -10,6 +10,7 @@
 (include-file "units.lisp")
 (include-file "calls.lisp")
 (include-file "cells.lisp")
+(include-file "plain.lisp")
 
 (def clean-units
   [["pair-reader :first" [(pair-reader :first)] []]
@@ -31,4 +32,8 @@
    ["native-tail" [native-tail] []] ["walks" [walks heads] []]
    ["loads" [loads] []] ["stores" [stores] []]
    ["cell-borrows" [cell-borrows] []] ["cell-owns-twin" [cell-owns-twin] []]
-   ["swapped" [swapped] []] ["shares" [shares sets] []]])
+   ["swapped" [swapped] []] ["shares" [shares sets] []]
+   ["src-reader :array-mut-len" [(src-reader :array-mut-len)] []]
+   ["src-reader :type-of" [(src-reader :type-of)] []]
+   ["src-reader :is-array-mut" [(src-reader :is-array-mut)] []]
+   ["same" [same] []] ["twins" [twins] []] ["bounded" [bounded] []]])

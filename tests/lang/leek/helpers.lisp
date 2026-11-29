@@ -83,6 +83,25 @@
   "A StoreCaptureCell of the register VALUE into the register CELL."
   {:kind :store-capture-cell :cell cell :value value})
 
+(defn op-of [kind dst op & regs]
+  "An instruction of KIND that runs OP on the registers REGS into the register
+   DST: one register is its :src, and two are its :lhs and its :rhs."
+  (if (= 1 (length regs))
+    {:kind kind :dst dst :op op :src (first regs)}
+    {:kind kind :dst dst :op op :lhs (first regs) :rhs (first (rest regs))}))
+
+(defn identical-of [dst lhs rhs]
+  "An Identical of the registers LHS and RHS into the register DST."
+  {:kind :identical :dst dst :lhs lhs :rhs rhs})
+
+(defn kind-of [kind dst src]
+  "An instruction of KIND that reads the register SRC into the register DST."
+  {:kind kind :dst dst :src src})
+
+(defn bound-of [src]
+  "A CheckSignalBound of the register SRC, which allows no signal."
+  {:kind :check-signal-bound :src src :allowed-bits ||})
+
 (defn ret [v]
   "A Return of the register V."
   {:kind :return :value v})
