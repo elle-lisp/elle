@@ -1,6 +1,6 @@
 # Macros
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-28 -->
 
 Elle's macros run as ordinary Elle code at expansion time, and are hygienic by
 sets of scopes; `syntax/<-datum` breaks hygiene on purpose.
@@ -21,6 +21,9 @@ closures, recursion. The body usually builds its result with quasiquote.
 
 (assert (= (my-when true 1 2) 2))
 (assert (= (expand-macro '(my-when ok (f))) '(if ok (begin (f)) nil)))
+
+(defmacro args [a &opt b & more] (list 'quote [a b more]))
+(assert (= [(args 1) (args 1 2 3)] [[1 nil ()] [1 2 '(3)]]))
 ```
 
 - **`define-macro`** is an alias for `defmacro`.

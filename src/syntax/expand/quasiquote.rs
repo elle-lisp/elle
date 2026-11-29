@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-28
 //! Quasiquote lowering: a template becomes the code that builds its value.
 //!
 //! docs/syntax.md
@@ -39,6 +39,9 @@ impl Expander {
             SyntaxKind::Array(items) => {
                 self.constructor_call("array", items, depth, span, symbols, vm)
             }
+            SyntaxKind::ArrayMut(items) => {
+                self.constructor_call("@array", items, depth, span, symbols, vm)
+            }
             // Code that runs at expansion builds code, so a template symbol
             // there keeps the scopes of the place it was written. The analyzer
             // materializes the literal as a syntax object.
@@ -46,10 +49,43 @@ impl Expander {
                 SyntaxKind::SyntaxLiteral(self.arena().node(*syntax)),
                 *span,
             )),
-            // Every other form is data: an atom, a struct, or a symbol in code
-            // that runs after expansion.
-            _ => Ok(self.quoted(*syntax, span)),
+            // A struct, set or bytes template is the template of the call a
+            // quote writes for it, so a hole inside it evaluates.
+            kind => match crate::syntax::convert::call_head(kind) {
+                Some(head) => self.call_template(head, syntax, depth, span, symbols, vm),
+                // Every other form is data: an atom, or a symbol in code that
+                // runs after expansion.
+                None => Ok(self.quoted(*syntax, span)),
+            },
         }
+    }
+
+    /// The code that builds `(head child…)` from `node`'s children. The head
+    /// carries the node's scopes, as a symbol written there would, so in a
+    /// transformer it resolves where the template was written.
+    fn call_template(
+        &mut self,
+        head: &str,
+        node: &Syntax,
+        depth: usize,
+        span: &Span,
+        symbols: &mut SymbolTable,
+        vm: &mut VM,
+    ) -> Result<Syntax, String> {
+        let arena = self.arena();
+        let mut items = vec![Syntax::symbol_scoped(
+            &arena,
+            head,
+            node.span,
+            node.scopes(),
+        )];
+        items.extend_from_slice(node.kind.children());
+        let call = Syntax::with_scope_slice(
+            SyntaxKind::List(arena.nodes(&items)),
+            node.span,
+            node.scope_slice(),
+        );
+        self.quasiquote_to_code(&call, depth, span, symbols, vm)
     }
 
     /// `(list 'name level)`: a quoting form inside the template, which stays a

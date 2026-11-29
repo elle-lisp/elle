@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-28
 //! Expands one macro call by running its transformer closure on the VM and
 //! deep-copying the result back to owned `Syntax`.
 //!
@@ -214,10 +214,6 @@ impl Expander {
             ));
         }
 
-        let opt_start = macro_def.params.required().len();
-        let opt_end = opt_start + macro_def.params.optional().len();
-        let opt_provided = args.len().min(opt_end);
-
         // Hygiene (sets of scopes): mint this expansion's intro scope and
         // PRE-STAMP it on every argument before the transformer runs. After
         // the call, flip_scope_recursive removes it from argument-origin
@@ -256,15 +252,9 @@ impl Expander {
                     region,
                 )
             };
-            let mut arg_values: Vec<Value> = args[..opt_start].iter().map(stamp).collect();
-            for arg in &args[opt_start..opt_provided] {
-                arg_values.push(stamp(arg));
-            }
-            if macro_def.params.rest().is_some() {
-                for arg in &args[opt_end..] {
-                    arg_values.push(stamp(arg));
-                }
-            }
+            // The arity check above admitted every argument, so the closure
+            // takes them all, and its own parameter list sorts them.
+            let arg_values: Vec<Value> = args.iter().map(stamp).collect();
 
             crate::value::fiberheap::freelog::set_context(format!(
                 "macro '{}' at {}",

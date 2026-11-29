@@ -1,6 +1,6 @@
 (elle/epoch 19)
-# audited: 2026-11-24
-# A quoting form means one thing in either spelling, a quasiquote outside a macro builds data, and ,; spreads any sequence.
+# audited: 2026-11-28
+# A quoting form means one thing in either spelling, a template fills its holes in any collection, and ,; spreads any sequence.
 # docs/syntax.md
 # docs/macros.md
 
@@ -111,6 +111,39 @@
 (assert (= (type-of (first `(a))) :symbol))
 (assert (= (string (first `(a))) "a"))
 (assert (= (eval `(+ ,1 2)) 3))
+
+## ── a struct, set or bytes template is its call ───────────────────
+
+# The counter-factual: the expander quoted such a template whole, so an
+# unquote stayed in the value as a form and no hole evaluated.
+#
+# The trap: assert reads its predicate as a datum, which refuses a struct
+# literal of three forms, so the spliced template is bound outside it.
+(let [x 10
+      kvs [:k 1]
+      spliced `{,;kvs :b ,x}]
+  (assert (= `{:a ,x} '(struct :a 10)) "a hole in a struct template")
+  (assert (= spliced '(struct :k 1 :b 10)) "a splice into a struct template")
+  (assert (= `@{:a ,x} '(@struct :a 10)) "a hole in an @struct template")
+  (assert (= `|,x| '(set 10)) "a hole in a set template")
+  (assert (= `@|,x| '(@set 10)) "a hole in an @set template")
+  (assert (= `b[,x] '(bytes 10)) "a hole in a bytes template")
+  (assert (= `@b[,x] '(@bytes 10)) "a hole in an @bytes template")
+  (assert (= (type-of `@[1 ,x]) :@array) "an @array template builds an @array")
+  (assert (= (freeze `@[1 ,x]) [1 10]) "a hole in an @array template"))
+(assert (= `{:a 1} '{:a 1}) "a template with no hole is the quote of the form")
+
+# In a macro the call is code, and its head resolves where the template was
+# written, so a caller's local struct does not capture it.
+(defmacro tagged [v]
+  `{:tag :t :value ,v})
+(assert (= (tagged (+ 1 2)) {:tag :t :value 3}) "a struct template in a macro")
+(let [struct (fn [& _] :captured)]
+  (assert (= (tagged 1) {:tag :t :value 1})
+          "the template's struct, not the caller's"))
+(defmacro pair-set [a b]
+  `|,a ,b|)
+(assert (= (pair-set (+ 1 1) 3) |2 3|) "a set template in a macro")
 
 ## ── a quasiquote in a transformer builds code ─────────────────────
 
