@@ -21,6 +21,16 @@
                                     (put e :spec spec)
                                     e)) natives))) :leek))
 
+# A leek that reads the :spec each native declares. The case runner stands in
+# for the leek of the helpers alone, so each run here goes through `stopped`.
+(def honest (get (leek-over) :leek))
+
+(defn stopped [run unit]
+  "The error the leek RUN raises on UNIT, or {:error :none} where it raises
+   none."
+  (def [ok? e] (protect (run unit)))
+  (if ok? {:error :none} e))
+
 (defn calling [made name args]
   "A unit of the instructions MADE, then a call of the native NAME on the
    registers ARGS into the register 9, which the unit returns."
@@ -67,10 +77,10 @@
   (let [unit (calling made name args)
         declares? (get (first (filter (fn [e] (= name (get e :name))) natives))
                        :spec)]
-    (expect-stop (refusal-of (fn [] ((lying name spec) unit))) :bad-spec
+    (expect-stop (stopped (lying name spec) unit) :bad-spec
                  :call [nil (+ 1 (length made))] name what)
     (when declares?
-      (assert (get (protect (leek unit)) 0)
+      (assert (= {:error :none} (stopped honest unit))
               (string what ": the same call fits the declared :spec")))))
 
 # A call that fits a :spec that lies, and its result: the lie alone stops
@@ -90,7 +100,7 @@
           what))
 
 # list declares a fresh result, and answers the empty list for no argument.
-(expect-stop (stop-of [(native-of 0 "list") (call-of 1 0 [])] 1) :bad-spec
-             :call [nil 1] "list" "an immediate under a fresh result")
+(expect-stop (stopped honest (calling [] "list" [])) :bad-spec :call [nil 1]
+             "list" "an immediate under a fresh result")
 
 (println "leek-check: ok")
