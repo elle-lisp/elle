@@ -1,5 +1,5 @@
-// audited: 2026-11-24
-//! Tests for the epoch 19 migration of the tree: every syntax operation takes its name under syntax/.
+// audited: 2026-11-29
+//! Tests for the epoch 19 migration of the tree: each syntax operation epoch 19 keeps takes its name under syntax/.
 //!
 //! docs/macros.md
 //! docs/epochs.md
@@ -17,18 +17,32 @@ fn each_operation_takes_its_syntax_name_from_the_bare_and_the_meta_spelling() {
         ("syntax->datum", "syntax/->datum"),
         ("datum->syntax", "syntax/<-datum"),
         ("syntax-e", "syntax/e"),
-        ("syntax-pair?", "syntax/pair?"),
-        ("syntax-list?", "syntax/list?"),
-        ("syntax-symbol?", "syntax/symbol?"),
-        ("syntax-keyword?", "syntax/keyword?"),
-        ("syntax-nil?", "syntax/nil?"),
-        ("syntax->list", "syntax/->list"),
-        ("syntax-first", "syntax/first"),
-        ("syntax-rest", "syntax/rest"),
     ];
     for (old, new) in cases {
         assert_eq!(from_18(&format!("({old} x)")), format!("({new} x)"));
         assert_eq!(from_18(&format!("(meta/{old} x)")), format!("({new} x)"));
+    }
+}
+
+#[test]
+fn an_operation_epoch_19_removed_has_no_rule_and_keeps_its_name() {
+    // syntax/kind and syntax/children replace these, so a call of one is left
+    // for the compile to refuse as an undefined variable.
+    let removed = [
+        "syntax-pair?",
+        "syntax-list?",
+        "syntax-symbol?",
+        "syntax-keyword?",
+        "syntax-nil?",
+        "syntax->list",
+        "syntax-first",
+        "syntax-rest",
+    ];
+    for old in removed {
+        for spelling in [old.to_string(), format!("meta/{old}")] {
+            let source = format!("({spelling} x)");
+            assert_eq!(from_18(&source), source);
+        }
     }
 }
 
@@ -61,14 +75,14 @@ fn the_meta_operations_that_read_no_syntax_keep_their_names() {
 
 #[test]
 fn no_epoch_before_19_renames_an_operation() {
-    let source = "(syntax-e (meta/syntax-first x))";
+    let source = "(syntax-e (meta/datum->syntax x y))";
     assert_eq!(migrated_text(source, 0, 18).unwrap(), source);
 }
 
 #[test]
 fn a_file_at_epoch_17_reaches_the_syntax_names() {
     assert_eq!(
-        migrated_text("(syntax-first x)", 17, 19).unwrap(),
-        "(syntax/first x)"
+        migrated_text("(syntax-e x)", 17, 19).unwrap(),
+        "(syntax/e x)"
     );
 }
