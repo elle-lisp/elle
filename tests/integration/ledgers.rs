@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 // The committed ledgers: each producer has one, each row names a subject its
 // producer reads, and no row is in two files.
 //
@@ -163,7 +163,6 @@ const PRODUCERS: &[&str] = &[
     "tests/impl/region-macro-id-recycle.lisp",
     "tests/impl/region-collector-arg-move.lisp",
     "tests/impl/resource.lisp",
-    "tests/ratchet/audit.lisp",
     "tests/ratchet/agents.lisp",
     "tests/ratchet/valgrind.lisp",
     SIZE,

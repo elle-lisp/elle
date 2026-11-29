@@ -1,5 +1,5 @@
-// audited: 2026-11-25
-// `elle-rig test --repin` moves the rows of the run's build to what it read, adopts what had none, and refuses a regression.
+// audited: 2026-11-29
+// `elle-rig test --repin` moves the rows of the run's build to what it read, adopts what had none in order, and refuses a regression.
 // docs/ratchet.md
 // docs/test-cli.md
 //
@@ -154,6 +154,64 @@ fn repin_on_a_build_with_no_rows_adopts_every_reading() {
         "against this build's rows:\n{}",
         b.rows()
     );
+}
+
+/// A producer that reads `apple`, `banana` and `cherry`.
+const FRUIT: &str = "(def r ((import \"std/ratchet\")))\n\
+                     (r:read \"apple\" :count 1)\n\
+                     (r:read \"banana\" :count 2)\n\
+                     (r:read \"cherry\" :count 3)\n";
+
+#[test]
+fn repin_adopts_a_row_in_order_among_the_rows_of_its_file() {
+    // The counter-factual: an adopted row went after the file's last row, so
+    // two branches that each adopted one wrote the same line and conflicted.
+    let b = Bench::new(
+        "order",
+        &[own("[\"apple\" :count 1"), own("[\"cherry\" :count 3")],
+        FRUIT,
+    );
+    let out = b.run(&["--repin"]);
+    let want = format!(
+        "{}\n{}\n{}\n",
+        own("[\"apple\" :count 1"),
+        adopted("[\"banana\" :count 2"),
+        own("[\"cherry\" :count 3")
+    );
+    let text = b.ledger();
+    assert!(
+        text.contains(&want),
+        "the row sits between the rows it sorts between, got:\n{text}\n{}",
+        stderr(&out)
+    );
+    assert!(b.run(&[]).status.success(), "and the next run gates green");
+}
+
+#[test]
+fn repin_adopts_a_row_that_sorts_first_above_the_first_rows_comment() {
+    // The comment above a row belongs to that row, so the first row keeps it.
+    let b = Bench::new(
+        "first",
+        &[
+            "# why banana is pinned".to_string(),
+            own("[\"banana\" :count 2"),
+            own("[\"cherry\" :count 3"),
+        ],
+        FRUIT,
+    );
+    let out = b.run(&["--repin"]);
+    let want = format!(
+        "(producer \"producer.lisp\")\n{}\n# why banana is pinned\n{}\n",
+        adopted("[\"apple\" :count 1"),
+        own("[\"banana\" :count 2")
+    );
+    let text = b.ledger();
+    assert!(
+        text.contains(&want),
+        "the row opens the rows, above the first row's comment, got:\n{text}\n{}",
+        stderr(&out)
+    );
+    assert!(b.run(&[]).status.success(), "and the next run gates green");
 }
 
 #[test]

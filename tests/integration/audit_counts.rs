@@ -1,10 +1,10 @@
-// audited: 2026-10-22
+// audited: 2026-11-29
 // The audit queue's three counts, the walk over the files git tracks, and the processes it starts.
 //
 // docs/impl/audit.md
 //
-// The counts are what tests/ratchet/audit.lisp reads and the ledger pins, so
-// a count that differed between two checkouts of one commit would fail a run
+// The counts are what scripts/rise reads in the tree and at the base, so a
+// count that differed between two checkouts of one commit would fail a change
 // on one box and pass it on another.
 
 use std::path::Path;
@@ -213,8 +213,7 @@ fn the_counts_start_as_many_processes_over_forty_files_as_over_four() {
     // The counter-factual: a walk that reads each stamp through a pipeline,
     // and each directory through `dirname`, starts processes in proportion to
     // the tree. Every count still comes out right, so only the process count
-    // shows it. The ratchet's producer runs this walk under a deadline, and on
-    // macOS each process start costs milliseconds.
+    // shows it. scripts/rise runs this walk over two trees in every QA run.
     let few = processes_for(4);
     let many = processes_for(40);
     assert_eq!(

@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 // The merge queue runs QA and each pass a merge can break once, in jobs that start together behind one gate.
 //
 // docs/analysis/queue.md
@@ -94,6 +94,30 @@ fn no_queue_job_runs_two_long_targets() {
              costs their sum"
         );
     }
+}
+
+// The merge group holds earlier entries, so its totals are read against the
+// main it lands on, which the checkout does not hold. The counter-factual: the
+// queue's `make qa` read them against the fork point from `origin/main`, which
+// a shallow checkout cannot compute, so every merge failed (docs/ratchet.md).
+#[test]
+fn the_queue_reads_the_totals_against_the_merge_groups_base() {
+    const BASE: &str = "${{github.event.merge_group.base_sha}}";
+    let (_, qa) = queue_jobs()
+        .into_iter()
+        .find(|(_, body)| runs_target(body, "qa"))
+        .expect("a queue job runs `make qa`");
+    let lines: Vec<&str> = qa.lines().map(str::trim).collect();
+    let fetch = lines
+        .iter()
+        .position(|l| l.starts_with("run: git fetch") && l.ends_with(BASE));
+    let make = lines
+        .iter()
+        .position(|l| *l == format!("run: make qa BASE={BASE}"));
+    assert!(
+        matches!((fetch, make), (Some(f), Some(m)) if f < m),
+        "the queue fetches {BASE}, then runs `make qa` against it:\n{qa}"
+    );
 }
 
 // A job that waits for another adds the other's length to every merge. The
