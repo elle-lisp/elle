@@ -1,18 +1,21 @@
+// audited: 2026-11-29
+//! The stable ABI's constructors allocate where their ctx says, and its predicates agree with the accessors they guard.
+//!
+//! docs/impl/region/ctx.md
+//! docs/plugins.md
+
 use super::*;
 use crate::value::arena::region_of;
 use crate::value::fiberheap::FiberHeap;
 
 // Spec: a stable-ABI constructor allocates into the region carried by the
-// `CallCtx` it is handed — not any ambient/thread-scoped default. This is the
-// property the v3 ctx-threading buys over the former `PLUGIN_CALL_ALLOC`
-// thread-local: the region is an explicit argument, so it cannot be stale,
-// missing, or belong to a different call.
+// `CallCtx` it is handed, never an ambient or thread-scoped default. The
+// region is an explicit argument, so it cannot be stale, missing, or belong
+// to a different call.
 //
-// Pin validity (fault-injection, per the project's counterfactual discipline):
-// these asserts detonate if a constructor ignores its ctx. Making `with_ctx`
-// mint a fresh region (`heap.new_runtime_region()`) instead of `cx.region`, or
-// read a hardcoded region, makes `region_of` report the wrong region and every
-// assert here fails — confirmed RED before being reverted.
+// The counter-factual: a `with_ctx` that mints a fresh region
+// (`heap.new_runtime_region()`) instead of `cx.region`, or reads a hardcoded
+// one, makes `region_of` report the wrong region, and every assert here fails.
 
 fn ctx_over(heap: &mut FiberHeap, region: crate::hir::region::RuntimeRegion) -> CallCtx {
     CallCtx {
@@ -74,10 +77,10 @@ fn make_array_and_struct_born_in_ctx_region() {
     );
 }
 
-// The capability is per-call: two ctxs naming *different* regions on the same
-// heap route their allocations to their own regions. Under the old single
-// ambient slot, "the region" was whichever was installed last; an explicit
-// per-call argument cannot be reached or overridden by a sibling call.
+// The capability is per call: two ctxs naming different regions on the same
+// heap route their allocations to their own regions. A single ambient slot
+// would answer whichever region was installed last; an explicit per-call
+// argument cannot be reached or overridden by a sibling call.
 #[test]
 fn distinct_ctxs_route_to_distinct_regions() {
     let mut heap = FiberHeap::new();
@@ -119,7 +122,7 @@ fn ctx_with_memo(
 // Spec: a name that arrives from a plugin is learned by the instance the call
 // belongs to, because nothing else can spell it — the string lives in the
 // plugin's `.so`, so the static vocabulary cannot carry it
-// (docs/impl/symbol.md § "Keywords in the plugin ABI").
+// (docs/impl/symbol.md).
 //
 // The external's type name is the one step removed: it is not a keyword when
 // the plugin hands it over, but `(type-of …)` mints one from it, so an
@@ -155,4 +158,80 @@ fn a_plugin_name_is_learned_by_the_calling_instance() {
         Some(ext),
         "an external's type name is learned too — `type-of` mints a keyword from it",
     );
+}
+
+// Spec: a value a predicate accepts, every accessor that predicate guards
+// reads. `is_array` accepts an `@array`, so `array_len` and `array_get` read
+// one as they read an array.
+//
+// The counter-factual: accessors that test for the immutable tag alone answer
+// -1 and nil for an `@array`. A plugin that checked `is_array` and read -1
+// took a script's `@[...]` of paths for an empty array, and found nothing.
+#[test]
+fn every_array_is_array_accepts_reads_through_the_accessors() {
+    let mut heap = FiberHeap::new();
+    let region = heap.new_runtime_region();
+    let elements = [Value::int(7), Value::int(8)];
+    let frozen = crate::value::build::array(&mut heap, elements, region);
+    let thawed = crate::value::build::array_mut(&mut heap, elements, region);
+
+    for (name, v) in [("array", frozen), ("@array", thawed)] {
+        let raw = from_value(v);
+        assert!(is_array(raw), "is_array accepts an {name}");
+        assert_eq!(array_len(raw), 2, "array_len reads an {name}");
+        for (idx, want) in elements.iter().enumerate() {
+            let got = unsafe { to_value(array_get(raw, idx)) };
+            assert_eq!(got, *want, "array_get reads element {idx} of an {name}");
+        }
+        let past = unsafe { to_value(array_get(raw, 2)) };
+        assert!(past.is_nil(), "array_get past the end of an {name} is nil");
+    }
+}
+
+// Spec: `is_struct` accepts an `@struct`, so `struct_len`, `struct_get`,
+// `struct_key` and `struct_value` read one as they read a struct. The
+// counter-factual is the array test's: -1, nil and null for an `@struct`.
+#[test]
+fn every_struct_is_struct_accepts_reads_through_the_accessors() {
+    let mut heap = FiberHeap::new();
+    let mut memo = crate::symbol::SymbolTable::new();
+    let region = heap.new_runtime_region();
+    let a = TableKey::Keyword(memo.keyword("a"));
+    let b = TableKey::Keyword(memo.keyword("b"));
+    let entries = std::collections::BTreeMap::from([(a, Value::int(1)), (b, Value::int(2))]);
+    let frozen = crate::value::build::struct_from(&mut heap, entries.clone(), region);
+    let thawed = crate::value::build::struct_mut_from(&mut heap, entries, region);
+
+    for (name, v) in [("struct", frozen), ("@struct", thawed)] {
+        let raw = from_value(v);
+        assert!(is_struct(raw), "is_struct accepts an {name}");
+        assert_eq!(struct_len(raw), 2, "struct_len reads an {name}");
+        let got = unsafe { to_value(struct_get(raw, "b".as_ptr(), 1)) };
+        assert_eq!(got, Value::int(2), "struct_get reads :b of an {name}");
+
+        let mut ctx = ctx_with_memo(&mut heap, region, &mut memo);
+        let mut read = Vec::new();
+        for idx in 0..2 {
+            let mut len = 0usize;
+            let ptr = struct_key(&mut ctx, raw, idx, &mut len);
+            assert!(!ptr.is_null(), "struct_key reads key {idx} of an {name}");
+            let key = unsafe { std::str::from_utf8(std::slice::from_raw_parts(ptr, len)) };
+            let value = unsafe { to_value(struct_value(raw, idx)) };
+            read.push((key.expect("a key spells in UTF-8").to_string(), value));
+        }
+        read.sort_by(|x, y| x.0.cmp(&y.0));
+        let want = vec![
+            ("a".to_string(), Value::int(1)),
+            ("b".to_string(), Value::int(2)),
+        ];
+        assert_eq!(
+            read, want,
+            "struct_key and struct_value pair up in an {name}"
+        );
+        let past = unsafe { to_value(struct_value(raw, 2)) };
+        assert!(
+            past.is_nil(),
+            "struct_value past the end of an {name} is nil"
+        );
+    }
 }
