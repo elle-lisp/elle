@@ -161,3 +161,4 @@
 ["tests/lang/leek-moves.lisp" :residue 324]
 ["tests/lang/leek-run.lisp" :residue 124]
 ["tests/lang/cases.lisp" :residue 0]
+["tests/lang/leek-plant.lisp" :residue 6563]

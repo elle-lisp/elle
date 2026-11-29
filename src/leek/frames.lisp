@@ -81,6 +81,7 @@
       (sweep heap (roots stack) at)))
 
   {:functions functions
+   :layout layout
    :make-frame make-frame
    :hand hand
    :roots roots
