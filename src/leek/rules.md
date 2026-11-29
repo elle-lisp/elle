@@ -56,6 +56,7 @@ for a Release's value and a jump's arguments.
 | List | makes a region whose value is a pair of `:head` and `:tail`, and writes its pointer into `:dst` |
 | MakeClosure | makes a region whose value is a closure over `:captures`, and writes its pointer into `:dst` |
 | MakeCaptureCell | makes a region whose value is a cell that holds `:value`, and writes its pointer into `:dst` |
+| ArraySliceFrom | makes a region whose value is an array of the elements from `:index` on of the array `:src` points to, each pointer kept, and writes its pointer into `:dst`; a mutable array stops leek with `:bad-operand` |
 | LoadCaptureRaw | writes capture `:index` of the frame's closure into `:dst` |
 | LoadSelf | writes the pointer to the frame's closure into `:dst` |
 | First, Rest | writes the head or the tail of the pair `:pair` points to into `:dst` |
@@ -76,11 +77,15 @@ for a Release's value and a jump's arguments.
 | StoreCaptureCell | writes `:value` over the value of the cell `:cell` points to; the old value keeps its owner until a Move |
 | Call | runs the native or the closure in `:func` on `:args`, and writes its result into `:dst` |
 | TailCall | runs as a Call, but its frame ends where it enters a closure |
+| SuspendingCall | runs as a Call |
+| Freeze | runs as a Call of the native `%freeze` on `:src` |
+| ArrayMutPush | runs as a Call of the native `%push-array-mut` on `:array` and `:value` |
 | Move | makes the region of `:into` the owner of the region `:value` points to, or gives that region to the fiber where the Move has no `:into` |
 | Release | frees, as the model says |
 | Jump | writes each of `:args` into the target block's parameter at its position, then runs that block |
 | Branch | runs `:then-label` with `:then-args` where `:cond` is neither nil nor false, and `:else-label` with `:else-args` otherwise, as a Jump does |
 | Return | ends the frame with `:value` |
+| Unreachable | stops leek with `:bad-operand` |
 
 ## The templates
 

@@ -55,13 +55,10 @@ Each rule joins the module that the last column names
 | Kind | What leek does | Module |
 |------|----------------|--------|
 | ValueConst of a heap value | writes the pointer to the constant's region | [make](make.lisp) |
-| Freeze, ArraySliceFrom, StructRest | makes a region that holds an immutable copy of the items it reads, each pointer kept | [make](make.lisp) |
+| StructRest | makes a region that holds a struct of the keys of `:src` that `:exclude-keys` does not name, each pointer kept | [make](make.lisp) |
 | StructGetOrNil | writes the value of `:key`, or nil where its struct has none | [read](read.lisp) |
 | StructGetDestructure | writes the value of `:key`, and raises where its struct has none | [read](read.lisp) |
-| ArrayMutPush | runs as a Call of the native `%push-array-mut` | [call](call.lisp) |
 | Has of a struct | writes whether the struct `:obj` points to holds `:key` | [plain](plain.lisp) |
-| SuspendingCall | runs as a Call | [call](call.lisp) |
-| Unreachable | stops leek with `:bad-operand` | [flow](flow.lisp) |
 | Eval | stops leek with `:no-rule`, because leek holds no compiler | [call](call.lisp) |
 
 A BinOp, a UnaryOp, a Convert or a Compare that takes a pointer reads the deep
