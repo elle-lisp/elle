@@ -152,6 +152,12 @@ impl CompilerState {
         doc.symbol_index = extract_symbols_from_hir(&analysis.hir, symbols, &analysis.arena);
         crate::lsp::locate::snap_definition_locations(&mut doc.symbol_index, &doc.source_text);
 
+        doc.diagnostics.extend(
+            analysis
+                .errors
+                .iter()
+                .map(|e| Diagnostic::from_error(e, &source_name)),
+        );
         doc.diagnostics
             .extend(crate::lint::lint_analysis(&analysis, symbols));
 

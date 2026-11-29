@@ -22,7 +22,7 @@ change and save compiles the document again from it:
 | `analyze_file` | Reads, expands and analyzes the text as one letrec, and runs none of it |
 | `extract_symbols_from_hir` | Builds the document's index ([symbols](../symbols/README.md)) |
 | `snap_definition_locations` | Moves each definition's column onto its name |
-| `lint_analysis` | The lint findings, with the codes `elle lint` reports; the analysis errors are dropped (#1602) |
+| the diagnostics | Each analysis error, then `lint_analysis`'s findings, with the codes `elle lint` reports |
 
 An analysis that fails outright, on a form the reader cannot close for example,
 leaves one `syntax-error` diagnostic at the location its message names.

@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! A diagnostic's type, its severity, and the one table of codes each surface reports under.
 //!
 //! docs/cookbook/lint-rules.md
@@ -143,6 +143,24 @@ impl Diagnostic {
             suggestions: Vec::new(),
             function: None,
         }
+    }
+
+    /// The error an analysis survived, under the code its kind reports on every
+    /// surface ([`LintCode::for_error_kind`]). An error with no location sits at
+    /// line 0 of `file`.
+    pub fn from_error(error: &crate::error::LError, file: &str) -> Self {
+        let LintCode { code, rule } = LintCode::for_error_kind(&error.kind);
+        let location = error
+            .location
+            .clone()
+            .unwrap_or_else(|| SourceLoc::new(file, 0, 0));
+        Self::new(
+            Severity::Error,
+            code,
+            rule,
+            error.description(),
+            Some(location),
+        )
     }
 
     /// A warning built from its registry entry, which is how every rule raises
