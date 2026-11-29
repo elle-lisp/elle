@@ -1,5 +1,5 @@
-(elle/epoch 18)
-# audited: 2026-11-23
+(elle/epoch 19)
+# audited: 2026-11-28
 # The causes that claim each name of a census row, and the tally of their claims.
 # tools/glean/census.md
 
@@ -129,6 +129,23 @@
         (unless (or (nil? b) (= b :synthetic)) (push out (spelled b)))))
     (set ;out))
 
+  (defn written [source]
+    "The set of the symbols the text SOURCE writes, spelled."
+    (def out @[])
+    (defn walk [form]
+      (cond
+        (symbol? form) (push out (spelled form))
+        (struct? form)
+          (each [k v] in (pairs form)
+            (walk k)
+            (walk v))
+        (or (pair? form) (array? form) (set? form))
+          (each x in form
+            (walk x))))
+    (each form in (read-all source)
+      (walk form))
+    (set ;out))
+
   (defn compound? [name]
     "Whether NAME is a glean name of a slot, a register or a constant."
     (and (array? name) (contains? |:slot :reg :const| (get name 0))))
@@ -148,12 +165,16 @@
             made-by-call (closure-results fence fun)
             holds (held (get fun :facts))
             bound (bindings unit)
+            source (written (get fence :source))
             all (entries raw)]
         (defn unnamed-hand? [s n]
           (and (= s :hand) (not (contains? holds n)) (not (contains? bound n))))
+        # A binding the source never writes is a grafted callee's.
         (defn unnamed? [j s n]
           (or (unnamed-hand? s n)
-              (and (= s :glean) (compound? n)
+              (and (= s :glean)
+                   (or (compound? n)
+                       (and (contains? bound n) (not (contains? source n))))
                    (any? (fn [[j2 s2 n2]] (and (= j2 j) (unnamed-hand? s2 n2)))
                          all))))
         (defn dropped? [cause j n]
