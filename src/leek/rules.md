@@ -59,6 +59,9 @@ for a Release's value and a jump's arguments.
 | LoadCaptureRaw | writes capture `:index` of the frame's closure into `:dst` |
 | LoadSelf | writes the pointer to the frame's closure into `:dst` |
 | First, Rest | writes the head or the tail of the pair `:pair` points to into `:dst` |
+| FirstOrNil, RestOrNil | writes the head or the tail of the pair `:src` points to into `:dst`; for a value that is no pair, a FirstOrNil writes nil and a RestOrNil the empty list |
+| ArrayMutRefOrNil | writes element `:index` of the array or mutable array `:src` points to into `:dst`, or nil for a value that is no array or that holds no such element |
+| FirstDestructure, RestDestructure, ArrayMutRefDestructure | writes as the OrNil kind of its name does where the value holds the element, and stops leek with `:bad-operand` where it holds none |
 | LoadCaptureCell | writes the value of the cell `:cell` points to into `:dst` |
 | Length | writes the number of elements of the array or mutable array `:src` points to into `:dst` |
 | ArrayMutLen | writes as a Length does, and writes 0 for a value that is no array |
@@ -67,6 +70,7 @@ for a Release's value and a jump's arguments.
 | Identical | writes whether `:lhs` and `:rhs` hold one immediate, or point to one region, into `:dst` |
 | TypeOf | writes the keyword of the type of `:src` into `:dst` |
 | a type check | writes whether `:src` is of the type the check names into `:dst` |
+| Has | writes what the host's `%has?` answers for `:obj` and `:key` into `:dst` |
 | CheckSignalBound | reads `:src`, and checks nothing |
 | Pop | takes the last element out of the mutable array `:src` points to, and writes it into `:dst`; the element keeps its owner until a Move. An array with no element stops leek with `:bad-operand` |
 | StoreCaptureCell | writes `:value` over the value of the cell `:cell` points to; the old value keeps its owner until a Move |
@@ -129,4 +133,18 @@ pointer by the shape of its region:
 IsNil, IsEmpty, IsBool, IsInt, IsFloat, IsKeyword and IsSymbolCheck are each
 true for one kind of immediate, and IsEmpty for the empty list alone. IsStruct,
 IsStructMut, IsSet, IsSetMut, IsBox and IsFiber are false for every value leek
-holds.
+holds. An OrNil or a Destructure read of a cell stops leek with `:bad-operand`
+too.
+
+## A Has
+
+A Has reads `:obj`, then `:key`. Its `:obj` has to point to a leaf, and its
+`:key` is an immediate or a pointer to a leaf. Leek hands `%has?` the host
+value of each leaf, so a Has of two strings answers whether the first holds
+the second.
+
+| The step holds | Leek stops with |
+|----------------|-----------------|
+| an `:obj` that points to no leaf | `:bad-operand` |
+| a `:key` that points to a region that is no leaf | `:no-rule`, because a pointer is no host value |
+| operands `%has?` raises an error for, as a key that is no string | `:bad-operand` |

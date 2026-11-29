@@ -56,10 +56,10 @@ Each rule joins the module that the last column names
 |------|----------------|--------|
 | ValueConst of a heap value | writes the pointer to the constant's region | [make](make.lisp) |
 | Freeze, ArraySliceFrom, StructRest | makes a region that holds an immutable copy of the items it reads, each pointer kept | [make](make.lisp) |
-| FirstOrNil, RestOrNil, ArrayMutRefOrNil, StructGetOrNil | writes the element, or nil where its container has none | [read](read.lisp) |
-| FirstDestructure, RestDestructure, ArrayMutRefDestructure, StructGetDestructure | writes the element, and raises where its container has none | [read](read.lisp) |
+| StructGetOrNil | writes the value of `:key`, or nil where its struct has none | [read](read.lisp) |
+| StructGetDestructure | writes the value of `:key`, and raises where its struct has none | [read](read.lisp) |
 | ArrayMutPush | runs as a Call of the native `%push-array-mut` | [call](call.lisp) |
-| Has | writes whether the struct, or the host value of the `:leaf`, that `:obj` points to holds `:key` | [plain](plain.lisp) |
+| Has of a struct | writes whether the struct `:obj` points to holds `:key` | [plain](plain.lisp) |
 | SuspendingCall | runs as a Call | [call](call.lisp) |
 | Unreachable | stops leek with `:bad-operand` | [flow](flow.lisp) |
 | Eval | stops leek with `:no-rule`, because leek holds no compiler | [call](call.lisp) |
