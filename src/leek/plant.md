@@ -16,9 +16,9 @@ verdict. Each twin in leek's tests is a clean unit.
 ## The plants
 
 `(plants unit answer)` reads a clean unit and the answer leek gave for it,
-with its `:regions` ([kinds](kinds.md)). It answers one struct for each plant:
-`:unit` holds the planted unit, and `:expect` the keys of the verdict that
-unit has to draw.
+with its `:regions` ([the overview](overview.md)). It answers one struct for
+each plant: `:unit` holds the planted unit, and `:expect` the keys of the
+verdict that unit has to draw.
 
 A plant stands at a Release that freed a region in the clean run. A Release
 that freed nothing has no plant, because its fault changes no run.

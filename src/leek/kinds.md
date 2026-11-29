@@ -2,7 +2,7 @@
 
 <!-- audited: 2026-11-29 -->
 
-A design, not yet built: the shapes and the owner that new rules need, each kind leek has no rule for, a step limit, and the kind test.
+A design, not yet built: the shapes and the owner that new rules need, each kind leek has no rule for, and the kind test.
 
 [Leek](overview.md) lists the kinds it runs today, and says what a rule and
 its table are. [The facts](../../docs/spec/facts.md) gives a rule to each kind
@@ -74,14 +74,3 @@ A BinOp, a UnaryOp, a Convert or a Compare that takes a pointer reads the deep
 copy of its region ([natives](natives.md)). A kind that raises does so as
 [fibers](fibers.md) says, and stops leek with `:bad-operand` until fibers
 are built.
-
-## The step limit and the answer
-
-`(leek unit args :fuel n)` runs at most `n` steps, and then stops with the
-reason `:fuel`. Without `:fuel` a run has no limit. The arguments are one
-array, so that an option has a place to stand.
-
-The answer gains `:regions`: one struct for each region the run made, in the
-order it made them. `:made` is the point that made the region, and `:freed`
-the point that freed it, or nil. [Planting](plant.md) reads it to find the
-Release that freed each region.

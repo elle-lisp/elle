@@ -32,13 +32,19 @@ Four designs are not built: [the kinds leek does not run yet](kinds.md),
 
 ## What it answers
 
-`(leek unit & args)` runs the entry function of `unit`, its first function, on
-`args`. Each argument is an immediate. Leek answers a struct:
+`(leek unit args :fuel n)` runs the entry function of `unit`, its first
+function, on `args`: an array of immediates, one for each parameter. A call
+without `args` hands the function none. An `args` that is no array is the error
+`{:error :leek :reason :bad-arguments}`.
+
+A run takes at most `n` steps, each one instruction or one terminator, and a
+run without `:fuel` has no limit. Leek answers a struct:
 
 | Key | Value |
 |-----|-------|
 | `:result` | the value the entry function returns |
 | `:verdicts` | each verdict, in the order the run met them |
+| `:regions` | one struct for each region the run made, in the order it made them: `:made` is the point that made the region, and `:freed` the point that freed it, or nil |
 
 A verdict is a struct. Its `:at` is the point where leek met it, and its
 `:region` the region it names. A point is `[f p]`: `f` is the function's `:id`,
@@ -59,6 +65,7 @@ error of a Call also names its native as `:native`.
 | `:no-rule` | a kind with no rule below, or a Call that leek cannot run, as the natives and the closures below say |
 | `:bad-operand` | a step that applies its kind to a value the kind does not take, or a native that raises an error |
 | `:no-spec` | a Call to a native that declares no `:spec` |
+| `:fuel` | the step after the last one that `:fuel` allows |
 
 ## The model
 
