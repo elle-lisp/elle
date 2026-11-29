@@ -112,15 +112,15 @@ span, and the message names the macro. A transformer that catches one reads
 the node under `:syntax`.
 
 ```lisp
-(def src "(defmacro named [form]\n  (if (syntax/symbol? form) form (syntax/error form \"wants a name\")))\n(named (f 1))")
+(def src "(defmacro named [form]\n  (if (= (syntax/kind form) :symbol) form (syntax/error form \"wants a name\")))\n(named (f 1))")
 (let [[ok? err] (protect (compile/whole-module src "<doc>"))]
   (assert (not ok?))
   (assert (string/contains? (get err :message) "<doc>:3:8: macro 'named': wants a name")))
 
 (defmacro caught (form)
   (let [[_ err] (protect (syntax/error form "no"))]
-    [(get err :error) (syntax/symbol? (get err :syntax))]))
-(assert (= (caught x) [:syntax-error true]))
+    [(get err :error) (syntax/kind (get err :syntax))]))
+(assert (= (caught x) [:syntax-error :symbol]))
 ```
 
 ## A datum keeps its kind
@@ -149,22 +149,27 @@ Every syntax operation is named under `syntax/`, as the string operations are
 named under `string/`. A name keeps the stem Racket gives the operation, so
 `syntax->datum` is `syntax/->datum` and `datum->syntax` is `syntax/<-datum`. No
 operation has a second name, and `(doc name)` states what each one does.
+`syntax/kind` and `syntax/children` answer what `syntax/->list`,
+`syntax/first`, `syntax/rest` and the five kind predicates such as
+`syntax/symbol?` answered, so those eight are gone.
 
 ```lisp
-(defmacro head-is-symbol? (form) (syntax/symbol? (syntax/first form)))
-(assert (head-is-symbol? (f 1)))
 (assert (= (syntax/->datum (syntax/<-datum nil '(a b))) '(a b)))
 (assert (not (first (protect (eval 'syntax->datum)))) "the old name is gone")
+(assert (not (first (protect (eval 'syntax/first)))) "so is syntax/first")
 ```
 
 A file of epoch 18 or older spells each operation with the name it had then:
 `syntax->datum`, `datum->syntax`, `syntax-e`, or the name with `meta/` in
-front. Migration renames it ([epochs.md](../epochs.md)):
+front. Migration renames it ([epochs.md](../epochs.md)). An older name of the
+eight that are gone has no rule, so a call of it is an undefined variable:
 
 ```lisp
 (assert (= (map syntax/->datum
                 (compile/read-forms "(elle/epoch 18)\n(datum->syntax x (syntax-e y))" "<doc>"))
            '((syntax/<-datum x (syntax/e y)))))
+(let [[_ err] (protect (compile/whole-module "(elle/epoch 18)\n(syntax-first x)" "<doc>"))]
+  (assert (string/contains? (get err :message) "undefined variable: syntax-first")))
 ```
 
 ## Pattern matching on syntax: `syntax-case`
@@ -302,8 +307,8 @@ and a branch for an object.
 an arm for a syntax object, and each arm answered a little differently from the
 same operation over a list.
 
-**A predicate for each kind.** Five exist today. A walk over them needs an arm
-for each, and a kind added later reaches no walker.
+**A predicate for each kind.** A walk over predicates needs an arm for each,
+and a kind added later reaches no walker.
 
 **The `meta/` prefix.** It already holds `meta/location` and `meta/gensym`,
 which read no syntax object.
