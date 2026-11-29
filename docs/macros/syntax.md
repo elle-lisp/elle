@@ -1,6 +1,6 @@
 # Macros: syntax as data
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-28 -->
 
 A transformer reads its arguments as syntax objects: each node's kind, children, span and binding, through the `syntax/` operations.
 
@@ -151,7 +151,8 @@ front. Migration renames it ([epochs.md](../epochs.md)):
 `syntax-case` matches a syntax object against patterns: `_`, a pattern
 variable, a literal, `(literal sym)` for a symbol, or a list of patterns. A
 literal matches an atom node of its value, at the top or inside a list. A
-clause may carry a `when` guard.
+clause is `(pattern body...)` or `(pattern when guard body...)`, written as a
+list or an array.
 
 ```lisp
 (defmacro classify (stx)
@@ -167,6 +168,40 @@ clause may carry a `when` guard.
 (assert (= (classify (x 42)) :ends-in-forty-two))
 (assert (= (classify (x y)) :a-pair))
 (assert (= (classify z) :other))
+```
+
+`syntax-case` is a prelude macro. It writes each clause as an arm of a `match`
+over the syntax object, and `(literal sym)` as `'sym`. A clause therefore
+matches as the next section states, and three rules of `match` apply
+([match.md](../match.md)):
+
+| Case | Result |
+|------|--------|
+| No clause matches | `:match-error`, which carries the value |
+| A clause that earlier clauses already cover | A compile error |
+| A list pattern meets a quoting form | The form matches as a list such as `(quote x)` |
+
+The macro fails the compile at the node for a call with no clause, or for a
+clause that is not a pattern and a body. It also refuses a pattern of any other
+kind, such as an array, and a `(literal ...)` that holds anything but one
+symbol. A clause may name a pattern variable once. A pattern variable may not
+be named `&`, `&rest`, `.` or `or`, because `match` reads each of those as part
+of a pattern.
+
+```lisp
+(defmacro quoted (stx) (syntax-case stx ((a b) (list 'quote a)) (_ :other)))
+(assert (= (quoted 'x) 'quote) "a quoting form reads as (quote x)")
+
+(let [[ok? err] (protect (syntax-case (syntax/<-datum nil 5) (1 :one)))]
+  (assert (= [ok? (get err :error)] [false :match-error])))
+
+(defn refusal [src]
+  (let [[ok? err] (protect (compile/whole-module src "<doc>"))]
+    (assert (not ok?) src)
+    (get err :message)))
+(assert (string/contains? (refusal "(syntax-case 1 ((x x) x))") "macro 'syntax-case'"))
+(assert (string/contains? (refusal "(syntax-case 1 ((a & b) a))") "macro 'syntax-case'"))
+(assert (string/contains? (refusal "(syntax-case 1 (_ 1) (2 2))") "unreachable"))
 ```
 
 ## Destructuring a node with `match`
