@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-28
 //! Lowering a compiled decision tree to blocks: bindings, guards, arm bodies, and the switch that chooses between them.
 //!
 //! src/lir/lower/overview.md
@@ -117,9 +117,13 @@ impl<'a> Lowerer<'a> {
         self.park_in_lowerer_slot(region, value)
     }
 
-    /// Park `value` in a fresh stack slot and record that slot as `region`'s
-    /// release route. A no-op with the value unchanged where the solver minted
-    /// no placeholder, which is every build it decided nothing owns.
+    /// Park `value` in the stack slot that is `region`'s release route, taking
+    /// a fresh slot as the route where it has none. A no-op with the value
+    /// unchanged where the solver minted no placeholder, which is every build
+    /// it decided nothing owns.
+    ///
+    /// A decision tree binds one rest name at every leaf of its arm, and the
+    /// release reads one route, so every leaf parks into the same slot.
     fn park_in_lowerer_slot(
         &mut self,
         region: Option<crate::hir::region::Region>,
@@ -128,10 +132,16 @@ impl<'a> Lowerer<'a> {
         let Some(region) = region else {
             return value;
         };
-        let slot = self.fresh_local();
+        let slot = match self.region_to_slot.get(&region).and_then(|s| s.local()) {
+            Some(slot) => slot,
+            None => {
+                let slot = self.fresh_local();
+                self.region_to_slot
+                    .insert(region, super::ValueSlot::Local(slot));
+                slot
+            }
+        };
         self.emit(InstrRef::StoreLocal { slot, src: value });
-        self.region_to_slot
-            .insert(region, super::ValueSlot::Local(slot));
         let dst = self.fresh_reg();
         self.emit(InstrRef::LoadLocal { dst, slot });
         dst

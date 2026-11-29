@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-28
 //! Decision tree compilation for `match`: the arms' patterns as a matrix, compiled to a tree of tests.
 //!
 //! docs/match.md
@@ -18,6 +18,8 @@ use std::collections::HashSet;
 
 mod algo;
 use algo::*;
+mod arrays;
+use arrays::*;
 mod constructors;
 use constructors::*;
 mod redundancy;
@@ -65,11 +67,13 @@ pub(crate) enum Constructor {
     EmptyList,
     /// Immutable array of exactly `n` elements.
     Array(usize),
-    /// Immutable array of at least `n` fixed elements (has `& rest`).
+    /// Immutable array of at least `n` fixed elements (has `& rest`). A
+    /// switch tests it after every exact length and every longer rest case.
     ArrayRest(usize),
     /// Mutable array of exactly `n` elements.
     ArrayMut(usize),
-    /// Mutable array of at least `n` fixed elements (has `& rest`).
+    /// Mutable array of at least `n` fixed elements (has `& rest`), tested as
+    /// `ArrayRest` is.
     ArrayMutRest(usize),
     /// Struct with these keys (open match — presence, not exclusivity). Each
     /// key expands to two sub-patterns: whether the struct holds it, then
@@ -208,8 +212,12 @@ impl PatternMatrix {
         PatternMatrix { rows }
     }
 
-    /// Compile the matrix into a decision tree.
-    pub fn compile(self, col_access: Vec<AccessPath>) -> DecisionTree {
+    /// Compile the matrix into a decision tree, each array rest that is an
+    /// array pattern first folded into its parent ([`flatten`]).
+    pub fn compile(mut self, col_access: Vec<AccessPath>) -> DecisionTree {
+        for row in &mut self.rows {
+            row.patterns = row.patterns.iter().map(flatten).collect();
+        }
         compile_matrix(self, col_access)
     }
 }

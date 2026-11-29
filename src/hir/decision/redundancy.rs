@@ -1,4 +1,7 @@
-//! Or-pattern alternative redundancy.
+// audited: 2026-11-28
+//! Or-pattern alternative redundancy: the first alternative that earlier arms or alternatives already cover.
+//!
+//! docs/match.md
 //!
 //! Left-to-right usefulness, at any nesting depth: an alternative is
 //! dead when every value it matches is already matched by an earlier
@@ -150,8 +153,8 @@ fn pin(pattern: &HirPattern, path: &[usize], alternative: usize) -> HirPattern {
 
 /// Immediate sub-patterns, in a fixed order `with_child` agrees with:
 /// elements/entries first, then the rest pattern if present.
-/// `child_order_agreement` in tests.rs pins that agreement.
-fn children(pattern: &HirPattern) -> Vec<&HirPattern> {
+/// A test in tests/reachability.rs pins that agreement.
+pub(super) fn children(pattern: &HirPattern) -> Vec<&HirPattern> {
     match pattern {
         HirPattern::Wildcard | HirPattern::Nil | HirPattern::Literal(_) | HirPattern::Var(_) => {
             Vec::new()
@@ -174,7 +177,7 @@ fn children(pattern: &HirPattern) -> Vec<&HirPattern> {
 }
 
 /// Clone `pattern` with child `index` (per `children()` order) replaced.
-fn with_child(pattern: &HirPattern, index: usize, new: HirPattern) -> HirPattern {
+pub(super) fn with_child(pattern: &HirPattern, index: usize, new: HirPattern) -> HirPattern {
     // Shared splice rule: positional children first, then `rest`.
     fn splice(
         elements: &[HirPattern],
