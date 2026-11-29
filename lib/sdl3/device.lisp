@@ -1,5 +1,5 @@
-(elle/epoch 15)
-# audited: 2026-11-12
+(elle/epoch 19)
+# audited: 2026-11-29
 ## SDL3 audio streams, keyboard and mouse input, the clipboard, displays and desktop calls.
 ## docs/stdlib/overview.md
 
@@ -58,6 +58,17 @@
   (ffi/defbind sdl-disable-screensaver libsdl "SDL_DisableScreenSaver" :bool [])
   (ffi/defbind sdl-enable-screensaver libsdl "SDL_EnableScreenSaver" :bool [])
 
+  # Memory SDL hands the caller
+  (ffi/defbind sdl-free libsdl "SDL_free" :void [:ptr])
+
+  (defn with-sdl-owned [ptr body-fn]
+    "Call (body-fn ptr), then free ptr with SDL_free: the clipboard text,
+     the display and device lists, and a WAV's samples are the caller's to
+     free. A null ptr is freed as SDL frees it, which is not at all."
+    (defer
+      (unless (core:null? ptr) (sdl-free ptr))
+      (body-fn ptr)))
+
   (defn read-u32-array [ptr count]
     "The count u32 values at ptr, as a mutable array."
     (def @result @[])
@@ -111,9 +122,12 @@
       (check-bool (sdl-load-wav path spec-buf audio-ptr audio-len)
                   "sdl/load-wav")
       (let* [sp (ffi/read spec-buf audio-spec-type)
-             ptr (ffi/read audio-ptr :ptr)
              len (ffi/read audio-len :u32)
-             data (if (> len 0) (ffi/read ptr (ffi/array :u8 len)) (bytes))]
+             data (with-sdl-owned (ffi/read audio-ptr :ptr)
+                                  (fn [ptr]
+                                    (if (> len 0)
+                                      (ffi/read ptr (ffi/array :u8 len))
+                                      (bytes))))]
         {:spec {:format (get sp 0) :channels (get sp 1) :freq (get sp 2)}
          :data data
          :length len})))
@@ -121,11 +135,12 @@
   (defn sdl/audio-playback-devices []
     "Get list of audio playback device IDs."
     (ffi/with-stack [[count-ptr :int 0]]
-      (let* [ptr (sdl-get-audio-playback-devices count-ptr)
-             count (ffi/read count-ptr :int)]
-        (when (and (core:null? ptr) (not (= count 0)))
-          (core:sdl-error "sdl/audio-playback-devices"))
-        (read-u32-array ptr count))))
+      (with-sdl-owned (sdl-get-audio-playback-devices count-ptr)
+                      (fn [ptr]
+                        (let [count (ffi/read count-ptr :int)]
+                          (when (and (core:null? ptr) (not (= count 0)))
+                            (core:sdl-error "sdl/audio-playback-devices"))
+                          (read-u32-array ptr count))))))
 
   # ── Input ─────────────────────────────────────────────────────────────
 
@@ -181,8 +196,8 @@
 
   (defn sdl/get-clipboard []
     "Get clipboard text. Returns a string."
-    (let [ptr (sdl-get-clipboard)]
-      (if (core:null? ptr) "" (ffi/string ptr))))
+    (with-sdl-owned (sdl-get-clipboard)
+                    (fn [ptr] (if (core:null? ptr) "" (ffi/string ptr)))))
 
   (defn sdl/has-clipboard? []
     "Check if clipboard has text."
@@ -203,11 +218,12 @@
   (defn sdl/displays []
     "Get list of display IDs."
     (ffi/with-stack [[count-ptr :int 0]]
-      (let* [ptr (sdl-get-displays count-ptr)
-             count (ffi/read count-ptr :int)]
-        (when (and (core:null? ptr) (not (= count 0)))
-          (core:sdl-error "sdl/displays"))
-        (read-u32-array ptr count))))
+      (with-sdl-owned (sdl-get-displays count-ptr)
+                      (fn [ptr]
+                        (let [count (ffi/read count-ptr :int)]
+                          (when (and (core:null? ptr) (not (= count 0)))
+                            (core:sdl-error "sdl/displays"))
+                          (read-u32-array ptr count))))))
 
   (defn sdl/display-bounds [display-id]
     "Get display bounds as {:x :y :w :h}."

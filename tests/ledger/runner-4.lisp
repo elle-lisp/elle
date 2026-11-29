@@ -34,6 +34,7 @@
 ["tests/lang/recur-reassign.lisp" :objects 23]
 ["tests/lang/sdl3-pixfmt.lisp" :objects 23]
 ["tests/lang/sdl3-text.lisp" :objects 23]
+["tests/lang/sdl3-wav.lisp" :objects 23]
 ["tests/lang/splice-merge.lisp" :objects 23]
 ["tests/lang/joint-signals.lisp" :objects 23]
 ["tests/lang/assigned-arity.lisp" :objects 23]
