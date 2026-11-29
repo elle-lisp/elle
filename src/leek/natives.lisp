@@ -1,6 +1,6 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# A Call of a native in leek: run it on copies of its arguments, and keep of the call what its :spec says.
+# A Call of a native in leek: run it on a deep copy of each argument, and keep of the call what its :spec says.
 # src/leek/overview.md
 
 (fn []
@@ -27,22 +27,6 @@
            [:payload _] false
            _ true)))
 
-  (defn copy-of [heap v]
-    "A host value that holds the items of the region V points to, in its
-     shape. The copy of a leaf is the host value its region holds."
-    (def items (items-of heap v))
-    (match (shape-of heap v)
-      :array (apply array items)
-      :array-mut (apply @array items)
-      :pair (pair (get items 0) (get items 1))
-      :leaf (host-of heap v)))
-
-  (defn refused? [heap v]
-    "Whether no native takes V: a pointer to a closure or to a cell, a closure
-     of the host, or a pointer to a region whose value holds one."
-    (or (closure? v) (has? |:closure :cell| (shape-of heap v))
-        (and (pointer? v) (any? closure? (items-of heap v)))))
-
   (defn native-named [name]
     "The native that compile/primitives lists under NAME."
     (get (first (filter (fn [e] (= name (get e :name))) natives)) :fn))
@@ -58,22 +42,45 @@
     (def spec (get entry :spec))
     (when (nil? spec) (stop :no-spec))
     (unless (fiberless? spec) (stop :no-rule))
-    (when (any? (fn [v] (refused? heap v)) vals) (stop :no-rule))
     (def copies @{})
+    (defn keep [n c]
+      "Record C as the copy of the region N, and answer C."
+      (put copies n c)
+      c)
     (defn host [v]
-      "The copy V's region shares, or V itself where V is an immediate."
-      (when (and (pointer? v) (not (has? copies (get v 1))))
-        (put copies (get v 1) (copy-of heap v)))
-      (if (pointer? v) (get copies (get v 1)) v))
+      "The host value that stands for V in this call: V itself where it is an
+       immediate, or the one copy of the region it points to. The copy of a
+       mutable array is recorded before its items are copied, so a cycle ends.
+       A closure and a cell have no copy."
+      (def n (when (pointer? v) (get v 1)))
+      (cond
+        (closure? v) (stop :no-rule)
+        (nil? n) v
+        (has? copies n) (get copies n)
+        true
+          (let [items (items-of heap v)]
+            (match (shape-of heap v)
+              :leaf (keep n (host-of heap v))
+              :array
+                (keep n (apply array (->array (map host items))))
+              :pair
+                (keep n (pair (host (get items 0)) (host (get items 1))))
+              :array-mut
+                (let [c (keep n @[])]
+                  (each x in items
+                    (push c (host x)))
+                  c)
+              _ (stop :no-rule)))))
     (def args (->array (map host vals)))
     (def [ok? r] (protect (apply f args)))
     (unless ok? (stop :bad-operand))
     (defn back [x]
-      "The pointer to the region whose copy X is, or X itself where X is no heap value of the native's."
-      (def hit (filter (fn [n] (%identical? (get copies n) x)) (keys copies)))
+      "The pointer to the region whose copy X is, or X itself where X is an
+       immediate. Any other heap value is one the native made."
+      (def n (find (fn [n] (%identical? (get copies n) x)) (keys copies)))
       (cond
-        (not (empty? hit)) [:heap (first hit)]
-        (or (pointer? x) (immediate? x)) x
+        (not (nil? n)) [:heap n]
+        (immediate? x) x
         true (stop :no-rule)))
     (defn items [x]
       "The items of the host value X, each read back."
