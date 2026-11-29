@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-11-29
 //! `ThreadHandle`: what a spawned thread's handle holds, and the `WorkerOutcome` it reports.
 //!
 //! docs/threads.md
@@ -51,24 +51,28 @@ pub struct ThreadHandle {
     /// The spawner's end of the worker's kill switch, which `sys/kill` pulls
     /// (docs/threads.md).
     pub(crate) kill: crate::value::fiber::KillSwitch,
+    /// The box that holds the joined result (docs/impl/send/spawn.md).
+    pub joined: crate::value::Value,
 }
 
 impl ThreadHandle {
     /// Create a new thread handle with a shared outcome slot, the
-    /// receiver/wake-list halves of its completion channel, and the
-    /// spawner's end of the worker's kill switch.
+    /// receiver/wake-list halves of its completion channel, the spawner's end
+    /// of the worker's kill switch, and the box that holds the joined result.
     /// `pub(crate)`: takes the crate-private `SendableValue` channel type.
     pub(crate) fn new(
         result: OutcomeSlot,
         done_rx: crossbeam_channel::Receiver<crate::primitives::chan::SendableValue>,
         done_wake: Arc<crate::primitives::chan::WakeList>,
         kill: crate::value::fiber::KillSwitch,
+        joined: crate::value::Value,
     ) -> Self {
         ThreadHandle {
             result,
             done_rx,
             done_wake,
             kill,
+            joined,
         }
     }
 }

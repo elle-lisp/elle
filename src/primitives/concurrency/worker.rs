@@ -1,4 +1,4 @@
-// audited: 2026-11-26
+// audited: 2026-11-29
 //! The `sys/spawn` worker: stack sizing, the fresh VM it stands up, the kill
 //! switch it reads, and the completion channel it answers on.
 //!
@@ -348,7 +348,7 @@ pub(super) fn spawn_closure_impl(
         .map_err(|e| LError::generic(format!("spawn: failed to start worker thread: {}", e)))?;
 
     Ok(ctx.alloc(HeapObject::ThreadHandle {
-        handle: ThreadHandle::new(result_holder, done_rx, done_wake, kill),
+        handle: ThreadHandle::new(result_holder, done_rx, done_wake, kill, Value::NIL),
         traits: Value::NIL,
     }))
 }
