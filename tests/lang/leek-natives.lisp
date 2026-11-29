@@ -13,7 +13,8 @@
 # fresh region for `[:itself i]` would answer [:heap 1] from `itself`. A leek
 # that read a fresh mutable result as an immutable array would stop `grown` at
 # the push. A leek whose free walked every pointer would loop forever in
-# `self`.
+# `self`. A leek that knew a copy by its contents would read the two arrays of
+# `equals` back as one region, and report the other unreached.
 
 (include-file "leek/helpers.lisp")
 
@@ -83,6 +84,9 @@
             "a value moved into the parameter a call stores it into")
 
 (expect-run (leek [itself]) [:heap 0] [] "an itself result is its argument")
+
+(expect-run (leek [equals]) 2 []
+            "two arguments that hold equal values read back as two regions")
 
 (expect-run (leek [inserted]) 2 []
             "insert's array grows and owns what moves into it")
