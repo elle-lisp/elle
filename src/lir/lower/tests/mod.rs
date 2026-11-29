@@ -128,35 +128,6 @@ const CAPTURE_CELL_SHAPE: &str = "(begin \
      (def u4 (fn () acc)) (def u5 (fn () acc)) \
      (g (u1)) (g (u5)))";
 
-/// Rewrite every `StaticRegion(N)` in a compact-debug LIR dump to its
-/// first-appearance rank. Static region ids come from a process-global
-/// counter (`new_static_region`), so absolute ids legitimately differ
-/// between two compiles of the same source; the *order in which slots are
-/// minted and used* is what must be deterministic.
-fn canonicalize_static_regions(s: &str) -> String {
-    let mut ranks: HashMap<u64, usize> = HashMap::new();
-    let mut out = String::with_capacity(s.len());
-    let mut rest = s;
-    const NEEDLE: &str = "StaticRegion(";
-    while let Some(pos) = rest.find(NEEDLE) {
-        let num_start = pos + NEEDLE.len();
-        out.push_str(&rest[..num_start]);
-        rest = &rest[num_start..];
-        let num_len = rest.find(')').expect("unclosed StaticRegion(");
-        let id: u64 = rest[..num_len]
-            .trim()
-            .trim_end_matches(',')
-            .parse()
-            .expect("StaticRegion id");
-        let next = ranks.len();
-        let rank = *ranks.entry(id).or_insert(next);
-        out.push_str(&format!("#{rank}"));
-        rest = &rest[num_len..];
-    }
-    out.push_str(rest);
-    out
-}
-
 /// Pointers to every `HirKind::Return`'s value child — the node `lower_return`
 /// (and so the coalescing predicate) receives. Raw pointers because
 /// `for_each_child`'s closure cannot extend the borrow; the HIR outlives the
