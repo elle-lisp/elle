@@ -1,5 +1,5 @@
 (elle/epoch 19)
-# audited: 2026-11-24
+# audited: 2026-11-29
 # A transformer reads a node's kind, children and span, rebuilds a node over new children, and fails the compile at a node.
 # docs/macros/syntax.md
 
@@ -131,7 +131,7 @@
 # ── syntax/error ─────────────────────────────────────────────────────
 
 (def named-src
-  "(defmacro named [form]\n  (if (syntax/symbol? form) form (syntax/error form \"wants a name\")))\n(named (f 1))")
+  "(defmacro named [form]\n  (if (= (syntax/kind form) :symbol) form (syntax/error form \"wants a name\")))\n(named (f 1))")
 (let [[ok? err] (protect (compile/whole-module named-src "<test>"))]
   (assert (not ok?) "a syntax error that leaves a transformer fails the compile")
   (assert (string/contains? (get err :message)
@@ -148,8 +148,8 @@
 
 (defmacro caught (form)
   (let [[ok? err] (protect (syntax/error form "no"))]
-    [ok? (get err :error) (get err :message) (syntax/symbol? (get err :syntax))]))
-(assert (= (caught x) [false :syntax-error "no" true])
+    [ok? (get err :error) (get err :message) (syntax/kind (get err :syntax))]))
+(assert (= (caught x) [false :syntax-error "no" :symbol])
         "a transformer catches the error, which holds the node")
 
 (let [[ok? err] (protect (syntax/error a-symbol "at run time"))]

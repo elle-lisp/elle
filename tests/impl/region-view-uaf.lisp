@@ -1,5 +1,5 @@
 (elle/epoch 19)
-# audited: 2026-11-24
+# audited: 2026-11-29
 # A name match binds through the view of a syntax object keeps the node's region alive through its uses.
 # docs/macros/syntax.md
 #
@@ -53,7 +53,7 @@
 (defn w-guard []
   (syntax/kind (match (node (list 'f (list 1)))
                  ('f x) when
-                 (syntax/list? x) x
+                 (= (syntax/kind x) :list) x
                  _ :fail)))
 
 # ── controls: the same reads through syntax/children ────────────────

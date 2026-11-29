@@ -96,7 +96,7 @@
 # ── Guards and clause order ──────────────────────────────────────────
 
 (defmacro sc-guard [stx]
-  (syntax-case stx (x when (syntax/symbol? x) :got-symbol) (_ :other)))
+  (syntax-case stx (x when (= (syntax/kind x) :symbol) :got-symbol) (_ :other)))
 (assert (= (sc-guard foo) :got-symbol) "a guard that holds selects its clause")
 (assert (= (sc-guard 42) :other) "a guard that fails passes to the next clause")
 
