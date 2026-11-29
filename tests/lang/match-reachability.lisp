@@ -1,6 +1,6 @@
-(elle/epoch 14)
-# audited: 2026-09-30
-# An arm no value can reach fails to compile, and a value no arm takes raises a :match-error that carries it.
+(elle/epoch 19)
+# audited: 2026-11-28
+# An arm no value can reach fails to compile, and a value no arm takes signals a :match-error that carries it.
 # docs/match.md
 
 # ============================================================================
@@ -36,6 +36,37 @@
                                    2 :b
                                    _ :c)))))]
   (assert (not ok?) "arm covered by earlier or-pattern is a compile error"))
+
+# An array rest covers every array of its length or longer. The counter-
+# factual: a tree that kept each array shape apart found a leaf for the
+# fixed arm under its own shape, and called it reachable.
+(let [[ok? _] (protect ((fn ()
+                          (eval '(match [1 2]
+                                   [a & r] :some
+                                   [x y] :two
+                                   _ :other)))))]
+  (assert (not ok?) "a fixed arm a rest arm covers is a compile error"))
+
+(let [[ok? _] (protect ((fn ()
+                          (eval '(match [1 2]
+                                   [a & r] :some
+                                   [x y & s] :two
+                                   _ :other)))))]
+  (assert (not ok?) "a longer rest arm a shorter one covers is a compile error"))
+
+(assert (= (match [1 2 3]
+             [x y] :two
+             [a & r] :some
+             _ :other) :some) "a rest arm after a fixed arm is reachable")
+(assert (= (match [1]
+             [a b & r] :long
+             [a & r] :short
+             _ :other) :short)
+        "a shorter rest arm after a longer one is reachable")
+(assert (= (match []
+             [a & r] :some
+             [] :empty) :empty)
+        "an array shorter than a rest arm's names reaches a later arm")
 
 # ============================================================================
 # Guards never make later arms unreachable
@@ -118,7 +149,7 @@
 (let [[ok? err] (protect (match (pair :a :b)
                            (or (x . _) (_ . x)) when
                            (= x 99) x))]
-  (assert (not ok?) "all alternatives failing the guard raises")
+  (assert (not ok?) "all alternatives failing the guard signals")
   (assert (= (get err :error) :match-error) "guard-exhausted error kind"))
 
 # nested or inside an or-alternative: the ancestor's earlier
@@ -136,9 +167,9 @@
 # a match without an irrefutable guardless arm violates (silent!)
 (let [[ok? _] (protect ((fn ()
                           (eval '(defn silent-match-hole (x)
-                                  (silent!)
-                                  (match x
-                                    1 :one))))))]
+                                   (silent!)
+                                   (match x
+                                     1 :one))))))]
   (assert (not ok?) "non-exhaustive match violates silent!"))
 
 # with a catch-all arm the match is silent
@@ -150,17 +181,17 @@
 (assert (= (silent-match-ok 2) :other) "catch-all match satisfies silent!")
 
 # ============================================================================
-# No catch-all: unmatched values raise :match-error at runtime
+# No catch-all: unmatched values signal :match-error at runtime
 # ============================================================================
 
 # single-arm match works when it matches
 (assert (= (match 1
              1 :one) :one) "single-arm match matches")
 
-# single-arm match raises when it doesn't
+# single-arm match signals when it doesn't
 (let [[ok? err] (protect (match 2
                            1 :one))]
-  (assert (not ok?) "single-arm no-match raises")
+  (assert (not ok?) "single-arm no-match signals")
   (assert (= (get err :error) :match-error) "single-arm error kind")
   (assert (= (get err :value) 2) "single-arm error carries the value"))
 
@@ -173,26 +204,26 @@
 (let [[ok? err] (protect (match -1
                            x when
                            (> x 0) :pos))]
-  (assert (not ok?) "a failed guard with no arm after it raises")
+  (assert (not ok?) "a failed guard with no arm after it signals")
   (assert (= (get err :error) :match-error) "the failed-guard error kind"))
 
-# bool arms on a non-bool scrutinee raise
+# bool arms on a non-bool scrutinee signal
 (let [[ok? err] (protect (match 5
                            true 1
                            false 2))]
-  (assert (not ok?) "bool arms on non-bool scrutinee raise")
+  (assert (not ok?) "bool arms on non-bool scrutinee signal")
   (assert (= (get err :error) :match-error) "the bool-arm error kind")
   (assert (= (get err :value) 5) "the bool-arm error carries the value"))
 
 # structural no-match carries the whole scrutinee
 (let [[ok? err] (protect (match (list 1 2)
                            (x) x))]
-  (assert (not ok?) "structural no-match raises")
+  (assert (not ok?) "structural no-match signals")
   (assert (= (get err :error) :match-error) "structural error kind")
   (assert (= (get err :value) (list 1 2)) "structural error carries the value"))
 
 # the error message names the match failure
 (let [[ok? err] (protect (match 7
                            1 :one))]
-  (assert (not ok?) "message test raises")
+  (assert (not ok?) "message test signals")
   (assert (string/contains? (get err :message) "match") "message mentions match"))
