@@ -57,14 +57,11 @@ the step makes: an array, a mutable array, a pair or a closure. A pointer is
 immediate is an array, so no pointer reads as an immediate.
 
 Each region has an owner: the fiber, or the region of a container
-([the memory model](../../docs/spec/memory.md)). A step that makes a container,
-or stores into one, makes the container's region the owner of each region the
-container holds that the fiber owns. That is the Store rule for a mutable
-container, and the Allocation operand rule for an immutable one
-([the ownership rules](../../docs/spec/ownership.md)). A closure is the one
-exception: it owns only the captures its MakeClosure takes. Any other region a
-container holds keeps its owner, and the container holds a pointer to it. A
-container stored into itself, or into a region it owns, also keeps a pointer,
+([the memory model](../../docs/spec/memory.md)). A step that makes a value
+gives its region to the fiber. Only a Move changes an owner
+([moves](../../docs/spec/moves.md)). A step that makes a container, or stores
+into one, writes a pointer to each value it puts there and moves nothing. A
+Move of a form that the moves document refuses stops leek with `:bad-operand`,
 so no chain of owners is a cycle.
 
 A free frees the region it names, and every region whose chain of owners
@@ -110,6 +107,7 @@ for a Release's value and a jump's arguments.
 | Length | writes the number of elements of the array or mutable array `:src` points to into `:dst` |
 | Call | runs the native in `:func` on `:args`, as the natives below say, or the closure, as the closures below say, and writes its result into `:dst` |
 | TailCall | runs as a Call, but its frame ends where it enters a closure |
+| Move | makes the region of `:into` the owner of the region `:value` points to, or gives that region to the fiber where the Move has no `:into` |
 | Release | frees, as the model says |
 | Jump | writes each of `:args` into the target block's parameter at its position, then runs that block |
 | Branch | runs `:then-label` with `:then-args` where `:cond` is neither nil nor false, and `:else-label` with `:else-args` otherwise, as a Jump does |
@@ -124,8 +122,8 @@ closure.
 A MakeClosure's `:closure-id` names the function of the unit whose `:id` it is.
 A MakeClosure that names no function, or that has a number of captures other
 than the length of that function's `:captures`, stops leek with
-`:bad-operand`. The closure's region owns the region of each capture at a
-position of `:takes` that the fiber owns, and borrows every other capture.
+`:bad-operand`. The closure's region holds a pointer to each capture, and owns
+a capture only once a Move moves it there.
 
 A Call reads its callee, then each argument. A callee that points to a closure
 runs the closure's function in a new frame, on the values of `:args`. A number
@@ -164,8 +162,8 @@ The `:spec` says what leek keeps of the call:
 
 | The `:spec` says | What leek does |
 |------------------|----------------|
-| a parameter stored into `[:param j]` | writes the copy of argument `j` back into its region, as a store into that container |
-| a fresh result | makes a region that holds the native's result, as a step that allocates |
+| a parameter stored into `[:param j]` | writes the copy of argument `j` back into its region, and moves nothing |
+| a fresh result | makes a region that holds the native's result, and gives it to the fiber |
 | `[:itself i]` | writes argument `i` |
 | an alias or an immediate result | writes the native's result |
 

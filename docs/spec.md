@@ -1,6 +1,6 @@
 # The language specification
 
-<!-- audited: 2026-11-28 -->
+<!-- audited: 2026-11-29 -->
 
 What the specification of Elle holds, what it leaves to an implementation, and
 how a test says which of the two it checks.
@@ -120,6 +120,7 @@ test of when memory is released lives in the implementation suite.
 | The IR as Elle data | [form](spec/form.md) |
 | The points of the IR | [points](spec/points.md) |
 | The facts of the IR | [facts](spec/facts.md) |
+| Moves in the IR | [moves](spec/moves.md) |
 | The callees of the IR | [callees](spec/callees.md) |
 | What the verifier refuses | [refused](spec/refused.md) |
 | The rules in Datalog | [datalog](spec/datalog.md) |
