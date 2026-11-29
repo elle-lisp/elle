@@ -1,15 +1,14 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# Leek stops with an error, naming the native, at a call it cannot run, and at a ValueConst that holds a heap value.
+# Leek stops with an error, naming the native, at a call it cannot run.
 # src/leek/overview.md
 #
 # The counter-factuals: a leek that called `first` or `fiber/resume` here
 # would stop with :bad-operand, because neither takes no argument. A leek
 # that kept the first pair of `(list 1 1)` alone would hold a pair whose tail
 # is no pointer and no immediate. A leek that copied every array as a mutable
-# one would let `%push-array-mut` grow the result of `array`. A leek that
-# wrote any ValueConst would write the string. A leek that ran `array` on a
-# closure would answer a pointer, not stop.
+# one would let `%push-array-mut` grow the result of `array`. A leek that ran
+# `array` on a closure would answer a pointer, not stop.
 
 (include-file "leek/helpers.lisp")
 
@@ -46,8 +45,5 @@
                                     [(make-block 0 [(const-of 0 1)] (ret 0))]
                                     :id 0)]))) :no-rule :call [nil 2] "array"
              "a native handed a closure")
-
-(expect-stop (stop-of [(value-of 0 "abc")] 0) :bad-operand :value-const [nil 0]
-             nil "a ValueConst that holds a heap value")
 
 (println "leek-refusals: ok")

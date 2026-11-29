@@ -14,6 +14,7 @@
 (include-file "consts.lisp")
 (include-file "reads.lisp")
 (include-file "ascall.lisp")
+(include-file "outside.lisp")
 
 (def clean-units
   [["pair-reader :first" [(pair-reader :first)] []]
@@ -57,4 +58,9 @@
    ["text-holds b" [(text-holds "b")] []] ["or-nil-twin" [or-nil-twin] []]
    ["freeze-twin" [freeze-twin] []] ["pushes" [pushes] []]
    ["suspends" [suspends gives] []] ["suspends-native" [suspends-native] []]
-   ["sliced" [sliced] []] ["slice-twin" [slice-twin] []]])
+   ["sliced" [sliced] []] ["slice-twin" [slice-twin] []]
+   ["constant-reader string" [(constant-reader text (kind-of :type-of 1 0))] []]
+   ["constant-pair one" [(constant-pair text text)] []]
+   ["constant-pair two" [(constant-pair text twin)] []]
+   ["calls-constant" [calls-constant loads-text] []]
+   ["borrows-constant" [borrows-constant] []]])
