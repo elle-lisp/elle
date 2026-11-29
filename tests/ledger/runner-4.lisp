@@ -139,3 +139,4 @@
 ["tests/impl/compile-kinds.lisp" :objects 23]
 ["tests/lang/match-array-overlap.lisp" :objects 23]
 ["tests/lang/syntax-case-refusals.lisp" :objects 23]
+["tests/lang/syntax-opaque.lisp" :objects 23]
