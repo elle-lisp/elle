@@ -127,3 +127,4 @@
 ["tests/lang/datum.lisp" :residue 0]
 ["tests/lang/loop-alias-reread.lisp" :residue 0]
 ["tests/runner/no-datum.lisp" :residue 0]
+["tests/lang/prelude-shapes.lisp" :residue 0]

@@ -1,6 +1,6 @@
 # Control Flow
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-28 -->
 
 Elle control flow forms are expressions — they return values. Only `nil` and
 `false` are falsy; everything else is truthy.
@@ -111,6 +111,13 @@ each of its names to nil.
 (assert (= (if-let [a 1 b false] :then [a b]) [1 false]))
 (assert (= (if-let [[a b] [1 2] c nil] :then [a b c]) [1 2 nil]) "a pattern that ran")
 (assert (= (if-let [x nil {:k k} {:k 1}] :then k) nil) "a pattern that did not run")
+```
+
+The bindings are pairs of a name or a pattern and an expression. An odd count
+does not compile, because the last name has no expression:
+
+```lisp
+(assert (not (first (protect (compile/whole-module "(if-let [x 1 y] x :else)" "<doc>")))))
 ```
 
 A file of epoch 18 or older expands `if-let` the same way, so its else form
