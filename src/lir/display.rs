@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 //! Compact human-readable display for LIR instructions and terminators.
 //!
 //! src/lir/overview.md
@@ -16,7 +16,7 @@ use std::fmt;
 /// An unproven operation gets none, so the common case reads unchanged.
 fn proof_mark(proof: OperandProof) -> &'static str {
     match proof {
-        OperandProof::Unproven => "",
+        OperandProof::Unproven | OperandProof::Keyword => "",
         OperandProof::Int => " :int",
     }
 }

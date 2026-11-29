@@ -227,6 +227,7 @@ mod cells;
 mod coalesce;
 mod cycletail;
 mod heap;
+mod keyword;
 mod merge;
 mod regs;
 mod release;

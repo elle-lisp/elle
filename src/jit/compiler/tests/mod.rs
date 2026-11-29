@@ -1,4 +1,4 @@
-// audited: 2026-11-27
+// audited: 2026-11-29
 //! What the solo-compilation gate accepts and rejects, what its compiled entry
 //! records, whether Cranelift verifies it, and the frame it opens.
 //!
@@ -15,6 +15,7 @@ use crate::value::Arity;
 mod clif;
 mod exits;
 mod frames;
+mod keyword;
 mod makeclosure;
 mod postponed;
 mod regions;

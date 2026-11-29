@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! The field each operand type is in the data form: an integer, a list of integers, a keyword, a constant, a value.
 //!
 //! docs/spec/form.md
@@ -73,7 +73,7 @@ operands! {
         CmpOp::Ge => "ge",
     });
     OperandProof => |p| Field::Keyword(match p {
-        OperandProof::Unproven => "unproven",
+        OperandProof::Unproven | OperandProof::Keyword => "unproven",
         OperandProof::Int => "int",
     });
 }

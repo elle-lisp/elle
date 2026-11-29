@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! The spelling `--dump=lir` gives each register, label, operator, constant,
 //! instruction and terminator.
 //!
@@ -96,6 +96,14 @@ fn test_instr_tailcall() {
 fn test_instr_compare() {
     let instr = InstrRef::compare(Reg(3), CmpOp::Lt, Reg(1), Reg(2));
     assert_eq!(shown(instr), "r3 ← r1 < r2");
+}
+
+/// The dump marks a keyword proof as it marks the int one, so a reader of
+/// `--dump=lir` sees which comparison the JIT compiles inline.
+#[test]
+fn a_keyword_comparison_shows_its_proof() {
+    let instr = InstrRef::keyword_compare(Reg(3), CmpOp::Eq, Reg(1), Reg(2));
+    assert_eq!(shown(instr), "r3 ← r1 = r2 :keyword");
 }
 
 #[test]
