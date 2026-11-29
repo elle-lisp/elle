@@ -8,25 +8,31 @@
 //!
 //! This file holds `seal`, and assembles the file: it seals the graph, asks
 //! emit.rs what the sections hold, and writes the result out under a temporary
-//! name. The file policy.rs owns the column a seal runs under, and copy.rs the
-//! walk. code.rs owns the half of the walk that copies a code object, and
-//! crossing.rs the two fields that may name a process-owned resource. The file
-//! emit.rs owns the page bytes and the streams that point into them, and
-//! payload.rs the part of that pass that walks a code payload and its LIR body.
-//! The file backing.rs owns the writers that put a slice's bytes into their
-//! place.
+//! name. The file policy.rs owns the column a seal runs under, copy.rs the
+//! walk, walk.rs what the walk carries, and finish.rs the pass after it.
+//! code.rs owns the half of the walk that copies a code object, crossing.rs
+//! the two fields that may name a process-owned resource, mutable.rs a store
+//! and a capture cell, and outside.rs what no body holds. The file emit.rs owns
+//! the page bytes and the streams that point into them, and payload.rs the
+//! part of that pass that walks a code payload and its LIR body. The file
+//! backing.rs owns the writers that put a slice's bytes into their place.
 //!
 //! Determinism is engineered: the copy visits children in order, no map is
-//! ever iterated, and every table is sorted before it is written. Two dumps
-//! of one graph are byte-identical whole files.
+//! ever iterated, the finish pass settles in the order the copies completed,
+//! and every table is sorted before it is written. Two dumps of one graph are
+//! byte-identical whole files.
 
 mod backing;
 mod code;
 mod copy;
 mod crossing;
 mod emit;
+mod finish;
+mod mutable;
+mod outside;
 mod payload;
 mod policy;
+mod walk;
 
 #[cfg(test)]
 mod tests;
@@ -41,8 +47,10 @@ use crate::symbol::SymbolTable;
 use crate::value::fiberheap::FiberHeap;
 use crate::value::Value;
 
-use self::copy::{copy_value, Walk};
+use self::copy::copy_value;
 use self::emit::Placement;
+use self::policy::{portable_signals, primitive_name};
+use self::walk::Walk;
 use super::format::{self, Header, PageEntry};
 use super::ImageError;
 
@@ -90,16 +98,27 @@ pub struct Sealed {
     pub(crate) reconstructions: std::collections::HashMap<usize, super::format::Ctor>,
 }
 
-/// Copy `root`'s graph into a fresh scratch region under `policy`.
+/// Copy `root`'s graph into a fresh scratch region under `policy`, then run
+/// the finish pass (docs/impl/send/walk.md).
+///
+/// The scratch region belongs to this heap, so the seal lifts the heap's
+/// object limit for its own run and puts it back. A refusal frees the scratch
+/// region and changes nothing else.
 pub fn seal(
     heap: &mut FiberHeap,
     symbols: &SymbolTable,
     root: Value,
-    _policy: Policy,
+    policy: Policy,
 ) -> Result<Sealed, ImageError> {
+    let limit = heap.set_object_limit(None);
     let region = heap.new_runtime_region();
-    let mut walk = Walk::new(symbols);
-    match copy_value(heap, region, root, &mut walk) {
+    let mut walk = Walk::new(symbols, policy);
+    let copied = copy_value(heap, region, root, &mut walk).and_then(|copy| {
+        finish::finish(heap, walk.take_pending(), policy)?;
+        Ok(copy)
+    });
+    heap.set_object_limit(limit);
+    match copied {
         Ok(root) => {
             let (names, reconstructions) = walk.into_tables();
             Ok(Sealed {
@@ -113,58 +132,6 @@ pub fn seal(
             heap.decref_region_if_present(region);
             Err(e)
         }
-    }
-}
-
-/// The lowest bit a user declaration is handed. Below it are the built-ins and
-/// the VM's own, which every process registers alike
-/// (docs/signals/protocol.md).
-const FIRST_USER_SIGNAL_BIT: u32 = 32;
-
-/// Refuse a mask that names a signal this process declared, naming it.
-///
-/// Such a bit means whatever the registry handed out here, and no image
-/// carries a signal table (docs/impl/image/sealing.md). The test is against
-/// what the registry actually handed out rather than against the whole user
-/// range. Signal inference sets high bits to mean "this may signal anything",
-/// and those mean the same in the instance that hydrates them as in the one
-/// that dumped them. A declared bit does not. `what` names the value the mask
-/// is on, so a refusal points at the closure rather than at a number.
-pub(super) fn portable_signals(
-    bits: crate::value::fiber::SignalBits,
-    what: &str,
-) -> Result<(), ImageError> {
-    let named = crate::signals::registry::with_registry(|registry| {
-        registry
-            .entries()
-            .iter()
-            .find(|e| e.bit_position >= FIRST_USER_SIGNAL_BIT && bits.has_bit(e.bit_position))
-            .map(|e| e.name.clone())
-    });
-    match named {
-        None => Ok(()),
-        Some(signal) => Err(ImageError::Unsupported(format!(
-            "{what} names the declared signal :{signal}, whose bit is this \
-             process's own and no image carries a signal table"
-        ))),
-    }
-}
-
-/// The canonical name a native-fn crosses as, or a refusal naming the def.
-///
-/// A `prim_id` is an index into this process's registry, so only a name the
-/// canonical tables carry can be resolved again elsewhere
-/// (docs/impl/image/format.md).
-pub(super) fn primitive_name(v: Value) -> Result<&'static str, ImageError> {
-    let def = v
-        .as_native_def()
-        .ok_or_else(|| ImageError::Unsupported("a native-fn payload names no primitive".into()))?;
-    match crate::primitives::registration::def_by_name(def.name) {
-        Some(canonical) if std::ptr::eq(canonical, def) => Ok(def.name),
-        _ => Err(ImageError::Unsupported(format!(
-            "native-fn {} is outside the canonical primitive tables, so no name carries it",
-            def.name
-        ))),
     }
 }
 

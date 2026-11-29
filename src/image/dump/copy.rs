@@ -1,127 +1,41 @@
-// audited: 2026-10-22
-//! The compacting copy: what the dumper accepts into an image's body, and
-//! the spellings it records on the way through.
+// audited: 2026-11-29
+//! The compacting copy: the value walk every seal runs, one arm per variant.
 //!
+//! docs/impl/send/walk.md
 //! docs/impl/image/sealing.md
 //!
-//! One walk builds a sealed twin of the graph in a scratch region, sharing
-//! preserved through a map keyed on source payload address. A value outside
-//! the sealed set fails the copy, naming the variant, before any byte is
-//! written. Every symbol and keyword the walk meets leaves its spelling in the
-//! name table: in a value position, as a struct key, or among the names a code
-//! payload holds outside its values. A closure's header crosses as its one
-//! payload slice; code.rs owns what the payload behind it costs, and
-//! crossing.rs owns the two fields that may name a process-owned resource
-//! (docs/impl/image/sealing.md).
-
-use std::collections::{BTreeSet, HashMap};
+//! One walk builds a twin of the graph in a scratch region, sharing preserved
+//! through a map keyed on source payload address. Every symbol and keyword the
+//! walk meets leaves its spelling in the name table: in a value position, as a
+//! struct key, or among the names a code payload holds outside its values. The
+//! policy answers each row the walk meets (policy.rs), and walk.rs holds what
+//! the walk carries. A closure's header crosses as its one payload slice, and
+//! code.rs owns the payload behind it. crossing.rs owns the two fields that may
+//! name a process-owned resource. A store and a capture cell go to mutable.rs,
+//! and what no body holds to outside.rs.
 
 use crate::hir::region::RuntimeRegion;
-use crate::symbol::SymbolTable;
 use crate::syntax::SyntaxArena;
-use crate::value::closure::{Closure, ClosureTemplate, CodePayload, TemplateRef};
+use crate::value::closure::{Closure, ClosureTemplate, TemplateRef};
 use crate::value::fiberheap::FiberHeap;
-use crate::value::heap::{deref, CellOrigin, HeapObject, Pair};
-use crate::value::region_slice::RegionSlice;
+use crate::value::heap::{deref, HeapObject, HeapTag, Pair};
 use crate::value::repr::{
     TAG_EMPTY_LIST, TAG_FALSE, TAG_FLOAT, TAG_INT, TAG_KEYWORD, TAG_NATIVE_FN, TAG_NIL, TAG_SYMBOL,
     TAG_TRUE,
 };
 use crate::value::{TableKey, Value};
 
-use super::super::format::Ctor;
 use super::super::layout;
 use super::code::copy_payload;
 use super::crossing::{copy_default, copy_traits, Crossing};
+use super::finish::Settle;
+use super::policy::Class;
+use super::walk::Walk;
 use super::{primitive_name, ImageError};
 
-/// What the copying walk carries: the sharing map, and the spellings met so
-/// far. Both are per-dump state the walk threads through every value.
-pub(super) struct Walk<'a> {
-    /// Source payload address → its copy in the scratch region.
-    visited: HashMap<usize, Value>,
-    /// Source code-payload backing → its copy, so two headers over one
-    /// payload keep one payload copy (docs/impl/image/sealing.md).
-    /// code.rs is the only reader.
-    pub(super) payloads: HashMap<usize, RegionSlice<CodePayload>>,
-    /// Source code-payload backing → the body header the walk built for it as
-    /// somebody's child. Keyed like `payloads`, because one payload is one
-    /// code object, and separate from it because a child table names the
-    /// header rather than the payload.
-    pub(super) children: HashMap<usize, Value>,
-    /// The dumping instance's display memo, read for spellings.
-    memo: &'a SymbolTable,
-    /// The spellings met, deduplicated and ordered by name — the order the
-    /// name table is written in, so one graph writes one table whatever order
-    /// the memo learned them in.
-    names: BTreeSet<Box<str>>,
-    /// The fields the hydrating instance fills in for itself, by the address
-    /// of the field inside its copy. Emit turns each into a reconstruction
-    /// entry once it knows where that address lands in the image. Keyed by the
-    /// field rather than by the object, because one object has two such fields.
-    reconstructions: HashMap<usize, Ctor>,
-}
-
-impl<'a> Walk<'a> {
-    pub(super) fn new(memo: &'a SymbolTable) -> Self {
-        Walk {
-            visited: HashMap::new(),
-            payloads: HashMap::new(),
-            children: HashMap::new(),
-            memo,
-            names: BTreeSet::new(),
-            reconstructions: HashMap::new(),
-        }
-    }
-
-    /// Record the spelling of a symbol or keyword the walk just met. A value
-    /// whose spelling this instance never learned contributes none: it still
-    /// dumps, and it still prints as `#<symbol:hash>` on the other side
-    /// (docs/impl/symbol.md).
-    fn note_name(&mut self, v: Value) {
-        let memo = self.memo;
-        let name = match v.as_symbol() {
-            Some(id) => memo.name(id),
-            None => crate::value::keyword::resolve_keyword_name(Some(memo), v.payload),
-        };
-        if let Some(name) = name {
-            self.record(name);
-        }
-    }
-
-    /// Record the spelling of every name `t`'s payload holds outside its value
-    /// slots, which the value walk never meets (docs/impl/region/template.md).
-    pub(super) fn note_payload_names(&mut self, t: &ClosureTemplate) {
-        let memo = self.memo;
-        t.for_each_name(|n| {
-            if let Some((_, name)) = n.spelling(Some(memo)) {
-                self.record(name);
-            }
-        });
-    }
-
-    fn record(&mut self, name: &str) {
-        if !self.names.contains(name) {
-            self.names.insert(name.into());
-        }
-    }
-
-    /// Record that the field at `offset` inside the copy at `at` is one the
-    /// hydrating instance builds. `offset` comes from the layout probe, which
-    /// has a slot for every field a reconstruction may name.
-    fn reconstruct(&mut self, at: usize, offset: Option<usize>, ctor: Ctor) {
-        let offset = offset.expect("a reconstructed field's variant carries a probed slot");
-        self.reconstructions.insert(at + offset, ctor);
-    }
-
-    pub(super) fn into_tables(self) -> (Vec<Box<str>>, HashMap<usize, Ctor>) {
-        (self.names.into_iter().collect(), self.reconstructions)
-    }
-}
-
-/// Deep-copy one sealed data value into the scratch region, preserving
-/// sharing through the walk's visited map (keyed on source payload address).
-/// A value outside the sealed set fails the copy, naming the variant.
+/// Deep-copy one value into the scratch region, preserving sharing through
+/// the walk's visited map (keyed on source payload address). A value the
+/// policy refuses fails the copy, naming the variant and the policy.
 pub(super) fn copy_value(
     heap: &mut FiberHeap,
     region: RuntimeRegion,
@@ -139,17 +53,17 @@ pub(super) fn copy_value(
                 Ok(v)
             }
             // A native-fn is its `prim_id`, which means nothing in another
-            // process — so the value only crosses if a canonical name carries
-            // it. The emitter records the slot; this is where an unnameable
-            // def fails, at the value rather than at the byte.
+            // process — so it crosses an image only if a canonical name
+            // carries it, and a move carries the id itself. The emitter records
+            // the slot; this is where an unnameable def fails, at the value.
             TAG_NATIVE_FN => {
-                primitive_name(v)?;
+                walk.unless_admitted(Class::ProcessLocal, || primitive_name(v).map(drop))?;
                 Ok(v)
             }
-            _ => Err(ImageError::Unsupported(format!(
-                "immediate {} is not portable data",
-                v.type_name()
-            ))),
+            _ => Err(walk.policy.refused(
+                Class::Resource,
+                format!("immediate {} is not portable data", v.type_name()),
+            )),
         };
     }
     let key = v.payload as usize;
@@ -203,10 +117,9 @@ pub(super) fn copy_value(
                 region,
             )
         }
-        // A sorted container copies in order and is never re-sorted. Every key
-        // and element an image may carry ranks by its own content. So the order
-        // the copy preserves is the order the hydrating instance's comparator
-        // agrees with (docs/impl/image/sealing.md).
+        // A sorted container copies in the source's order, and the finish
+        // pass settles that order once every copy is complete
+        // (docs/impl/send/walk.md).
         HeapObject::LSet { data, .. } => {
             let mut copies = Vec::with_capacity(data.len());
             for &el in data.iter() {
@@ -269,7 +182,9 @@ pub(super) fn copy_value(
         // value lands in the same scratch region, so the patch writes
         // self-edges the RC ledger never counts.
         HeapObject::Closure { closure, .. } => {
-            super::portable_signals(closure.squelch_mask, "a closure's squelch mask")?;
+            walk.unless_admitted(Class::ProcessLocal, || {
+                super::portable_signals(closure.squelch_mask, "a closure's squelch mask")
+            })?;
             let nils = vec![Value::NIL; closure.env.len()];
             let env = heap.alloc_region_slice_in_region(&nils, region);
             let copy = heap.alloc_in_region(
@@ -299,37 +214,6 @@ pub(super) fn copy_value(
             }
             copy
         }
-        // A compiled cell for a never-assigned binding snaps: the copy is the
-        // content, keyed under the cell so every capturer shares it
-        // (docs/impl/image/sealing.md). The refusals are the assigned
-        // binding, by name, and the run-time cell, by variant.
-        HeapObject::CaptureCell { cell, origin, .. } => match origin {
-            CellOrigin::Compiled { mutated: false, .. } => {
-                let content = cell.get();
-                let copy = copy_value(heap, region, content, walk)?;
-                walk.visited.insert(key, copy);
-                return Ok(copy);
-            }
-            CellOrigin::Compiled {
-                name,
-                mutated: true,
-            } => {
-                let spelled = walk
-                    .memo
-                    .name(*name)
-                    .map(str::to_owned)
-                    .unwrap_or_else(|| format!("#<symbol:{:#x}>", name.0));
-                return Err(ImageError::Unsupported(format!(
-                    "top-level {spelled} is assigned, so its capture cell is \
-                     mutable state no image carries"
-                )));
-            }
-            CellOrigin::Runtime => {
-                return Err(ImageError::Unsupported(
-                    "a run-time CaptureCell is mutable state no image carries".into(),
-                ));
-            }
-        },
         // A header is its payload slice and nothing else, so its copy is a
         // header over the payload's copy.
         HeapObject::ClosureTemplate(t) => {
@@ -340,12 +224,7 @@ pub(super) fn copy_value(
             )
         }
         HeapObject::Float(f) => heap.alloc_in_region(HeapObject::Float(*f), region),
-        other => {
-            return Err(ImageError::Unsupported(format!(
-                "{:?} is not sealed data (docs/impl/image/sealing.md)",
-                other.tag()
-            )))
-        }
+        other => return super::mutable::copy_store(heap, region, v, other, traits, walk),
     };
     let at = copy.as_heap_ptr().expect("a copied object is heap") as usize;
     let tag = obj.tag();
@@ -356,6 +235,9 @@ pub(super) fn copy_value(
         walk.reconstruct(at, layout::default_slot_in(tag), ctor);
     }
     walk.visited.insert(key, copy);
+    if matches!(tag, HeapTag::LSet | HeapTag::LStruct) {
+        walk.settle(Settle::Order(copy));
+    }
     Ok(copy)
 }
 
@@ -436,7 +318,7 @@ fn copy_pair_spine(
 ///
 /// A key is also a name site. Keys never pass through [`copy_value`], so a
 /// symbol or keyword key's spelling is recorded here or nowhere.
-fn copy_key(
+pub(super) fn copy_key(
     heap: &mut FiberHeap,
     region: RuntimeRegion,
     key: TableKey,

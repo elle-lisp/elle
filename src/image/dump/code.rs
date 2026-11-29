@@ -1,8 +1,9 @@
-// audited: 2026-11-09
+// audited: 2026-11-29
 //! The code-object half of the compacting copy: a payload, its LIR body, and the
 //! child code objects its `MakeClosure` instructions index.
 //!
 //! docs/impl/image/sealing.md
+//! docs/impl/send/walk.md
 //!
 //! copy.rs owns the value walk and calls in here whenever it meets a code
 //! object. A payload copies once however many headers name it, its constants
@@ -17,7 +18,9 @@ use crate::value::heap::HeapObject;
 use crate::value::region_slice::RegionSlice;
 use crate::value::Value;
 
-use super::copy::{copy_value, Walk};
+use super::copy::copy_value;
+use super::policy::{Class, Verdict};
+use super::walk::Walk;
 use super::ImageError;
 
 /// Copy one code payload into the scratch region, deduplicated on the source
@@ -26,23 +29,34 @@ use super::ImageError;
 /// names outside them leave their spellings in the walk's table, and every
 /// other field is plain data.
 ///
-/// The refusal lives here because the payload is what names it: a WASM-built
-/// closure dispatches through a function table this process holds
-/// (docs/impl/image/sealing.md).
+/// The WASM verdict lives here because the payload is what names the
+/// dispatch index: a WASM-built closure dispatches through a function table
+/// this process holds (docs/impl/image/sealing.md). A column that admits one
+/// copies the payload without the index, so the receiver runs the bytecode.
 pub(super) fn copy_payload(
     heap: &mut FiberHeap,
     region: RuntimeRegion,
     t: &ClosureTemplate,
     walk: &mut Walk,
 ) -> Result<RegionSlice<CodePayload>, ImageError> {
-    if t.wasm_func_idx().is_some() {
-        return Err(ImageError::Unsupported(format!(
-            "closure {} dispatches into a WASM module this process holds, so no \
-             image carries it",
+    let wasm = t.wasm_func_idx().is_some();
+    if wasm {
+        let what = format!(
+            "closure {} dispatches into a WASM module this process holds",
             t.display_label()
-        )));
+        );
+        match walk.verdict(Class::Wasm) {
+            Verdict::Body if !t.bytecode().is_empty() => {}
+            Verdict::Body => {
+                let what = format!("{what}, and has no bytecode to run anywhere else");
+                return Err(walk.policy.refused(Class::Wasm, what));
+            }
+            _ => return Err(walk.policy.refused(Class::Wasm, what)),
+        }
     }
-    super::portable_signals(t.signal().bits, &format!("closure {}", t.display_label()))?;
+    walk.unless_admitted(Class::ProcessLocal, || {
+        super::portable_signals(t.signal().bits, &format!("closure {}", t.display_label()))
+    })?;
     let key = t.payload_backing() as usize;
     if let Some(&copy) = walk.payloads.get(&key) {
         return Ok(copy);
@@ -79,6 +93,9 @@ pub(super) fn copy_payload(
         fragment: heap.alloc_region_slice_in_region(src.fragment.as_slice(), region),
         captures: heap.alloc_region_slice_in_region(src.captures.as_slice(), region),
         lir: copy_lir(heap, region, &src.lir, walk)?,
+        // An admitted WASM closure crosses without its dispatch index.
+        wasm_func_idx: if wasm { 0 } else { src.wasm_func_idx },
+        has_wasm_idx: src.has_wasm_idx && !wasm,
         ..src
     };
     let copy = heap.alloc_region_slice_in_region(&[payload], region);
