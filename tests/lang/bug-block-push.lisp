@@ -1,10 +1,10 @@
-(elle/epoch 12)
-# Regression: block + def + push returned broken heap ref
+(elle/epoch 19)
+# audited: 2026-11-29
+# A mutable container a `block` defines, fills and returns stays whole after the block exits.
 #
-# The escape analysis in can_scope_allocate_block treated def bindings
-# inside a block body as outer bindings (safe to return). RegionExit
-# freed the mutable array while a reference to it was still live.
-# Fix: result_is_safe tracks Define bindings in Begin nodes.
+# The counter-factual: reading the block's own `def` as a binding from
+# outside the block, which is safe to return, releases the container at
+# the block's exit, while the caller still holds it.
 
 # Basic case: block + def + push + return
 (def r1
@@ -33,13 +33,13 @@
 (assert (= (type r3) :@struct) "r3 should be @struct")
 (assert (= (get r3 :k) 42) "r3:k should be 42")
 
-# Immutable value in block is fine (should still scope-allocate)
+# An immediate returned from a block
 (def r4
   (block (def x 42)
     x))
 (assert (= r4 42) "r4 should be 42")
 
-# let* inside block (was already immune)
+# The same shape in a let*
 (def r5
   (let* [a @[]]
     (push a 1)

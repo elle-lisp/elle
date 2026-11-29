@@ -1,14 +1,13 @@
 #!/usr/bin/env elle
-(elle/epoch 12)
-
-# Regression test: let* + yield + calls that store heap objects externally.
+(elle/epoch 19)
+# audited: 2026-11-29
+# A struct a `let*` body stores into an outer table outlives the scope, while another fiber reads it.
+# docs/impl/region/model.md
 #
-# Root cause: let* desugars to nested single-binding let forms. The
-# innermost let (whose body doesn't suspend) could be scope-allocated
-# with RegionEnter/RegionExit. If the body calls a function that
-# internally allocates heap objects and stores them in an external
-# mutable structure (via put), RegionExit frees those objects while
-# they're still referenced — use-after-free.
+# `let*` nests one `let` per binding, so the innermost scope's body does
+# not suspend even though an earlier binding does. The counter-factual:
+# releasing that scope's allocations at its end frees the struct
+# `store-in-table` built, and the reader's `get` meets freed memory.
 
 (defn make-table []
   @{})

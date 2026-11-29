@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! Lowering a tail call: the frame-replacing `TailCall`, the relocation point it opens, and what its native fall-through owes.
 //!
 //! docs/impl/region/relocate.md
@@ -50,9 +50,9 @@ impl<'a> Lowerer<'a> {
         // see that loop's comment for the stack-layout reasoning. A late
         // mint has none there: the runtime makes it at the `TailCall`.
 
-        // Emit pending RegionExits before TailCall — the scope's
-        // allocations must be freed before the frame is replaced.
-        //
+        // Release each enclosing binder's scope region, by its slot, before
+        // the frame is replaced. A `DecrefRegion` past the `TailCall` would
+        // never run.
         self.emit_pending_free_regions();
 
         // `dst` is the call's result register, also returned as this
