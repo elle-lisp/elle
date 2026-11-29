@@ -1,5 +1,5 @@
 (elle/epoch 18)
-# audited: 2026-11-25
+# audited: 2026-11-29
 ## elle test — --repin: after the run, move each ledger to what the run read,
 ## adopt what it had no row for, and refuse what regressed.
 ## docs/ratchet.md
@@ -64,7 +64,7 @@
       (nil? row)
         (let [row-text (repin:row-for r0 adopting-build)]
           (say "adopt" file r0 row-text)
-          (repin:adopt text row-text))
+          (repin:adopt text row-text (get r0 :subject) (get r0 :axis)))
       (any-verdict? rs :stale)
         (let [w (worst-of rs (get row :better))
               token (repin:write-number (get w :value) (get w :half))

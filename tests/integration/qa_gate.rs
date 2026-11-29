@@ -1,6 +1,6 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 // QA runs on every pull request, runs the prose checks first, judges the tree's
-// ledgers, and every other job waits for it.
+// ledgers and totals, and every other job waits for it.
 //
 // docs/analysis/ci.md
 //
@@ -162,6 +162,42 @@ fn make_tree_producers_judges_the_tree_ledgers_on_the_release_rig() {
     assert!(
         recipe.contains("cargo build --release -p elle-rig"),
         "`make tree-producers` runs a release rig it never builds:\n{recipe}"
+    );
+}
+
+/// The pull request's base, as a step names it.
+const PR_BASE: &str = "${{github.event.pull_request.base.sha}}";
+
+// The checkout holds the merge commit alone, so the job fetches the base before
+// it reads the tree's totals against it. The counter-factual: the job read the
+// totals against a commit the checkout did not hold, or against none, and a
+// rise passed QA (docs/ratchet.md).
+#[test]
+fn the_qa_job_reads_the_totals_against_the_base_it_fetched() {
+    let text = workflow_text();
+    let steps = runs(&qa_body(&text));
+    let fetch = steps
+        .iter()
+        .position(|s| s.starts_with("git fetch") && s.ends_with(PR_BASE));
+    let rise = steps
+        .iter()
+        .position(|s| s == &format!("make rise BASE={PR_BASE}"));
+    assert!(
+        matches!((fetch, rise), (Some(f), Some(r)) if f < r),
+        "the `{QA}` job fetches {PR_BASE}, then runs `make rise` against it: {steps:?}"
+    );
+}
+
+// `make qa` runs what the job runs, against the base a caller names.
+#[test]
+fn make_qa_reads_the_totals_against_the_base_it_is_given() {
+    let recipe = crate::common::make_dry_run_with("qa", &["BASE=f00dfeed"])
+        .expect("`make --dry-run qa BASE=…` succeeds");
+    assert!(
+        recipe
+            .lines()
+            .any(|l| l.contains("scripts/rise") && l.ends_with("f00dfeed")),
+        "`make qa` never runs scripts/rise against the base it was given:\n{recipe}"
     );
 }
 

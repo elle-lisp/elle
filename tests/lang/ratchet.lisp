@@ -1,5 +1,5 @@
 (elle/epoch 14)
-# audited: 2026-10-05
+# audited: 2026-11-29
 # The ratchet's judge, row reader and line reader, as the pure functions of the
 # ledger module the runner judges with (docs/ratchet.md).
 #
@@ -49,49 +49,47 @@
 # build had none of its own, so a build that never read a pin was judged
 # against the reference build's footprint.
 (def foreign "interp-pool-plan9-mips")
-(with-temp-dir dir (def path (path/join dir "p.lisp"))
-               (spit path
-                     (string "(elle/epoch 13)\n(producer \"p\")\n"
-                             "[\"plain\" :count 1]\n"
-                             "[\"named\" :count 2 :build \"" l:reference-build
-                             "\"]\n" "[\"foreign\" :count 3 :build \"" foreign
-                             "\"]\n"))
-               (def home (get (l:load-file path l:reference-build) :rows))
-               (assert (= (get (get home (l:row-key "plain" :count)) :bound) 1)
-                       "a row with no :build belongs to the reference build")
-               (assert (= (get (get home (l:row-key "named" :count)) :bound) 2)
-                       "and so does a row naming the reference key")
-               (assert (nil? (get home (l:row-key "foreign" :count)))
-                       "a row of another build is no row on the reference build")
-               (def away (get (l:load-file path foreign) :rows))
-               (assert (= (length (keys away)) 1)
-                       "another build loads its own rows alone")
-               (assert (= (get (get away (l:row-key "foreign" :count)) :bound) 3)
-                       "which are the rows naming it")
-               (def none (get (l:load-file path "mlir-pool-plan9-mips") :rows))
-               (assert (empty? (keys none))
-                       "a build with no rows of its own loads none, not the reference build's"))
+(with-temp-dir dir
+  (def path (path/join dir "p.lisp"))
+  (spit path
+        (string "(elle/epoch 13)\n(producer \"p\")\n" "[\"plain\" :count 1]\n"
+                "[\"named\" :count 2 :build \"" l:reference-build "\"]\n"
+                "[\"foreign\" :count 3 :build \"" foreign "\"]\n"))
+  (def home (get (l:load-file path l:reference-build) :rows))
+  (assert (= (get (get home (l:row-key "plain" :count)) :bound) 1)
+          "a row with no :build belongs to the reference build")
+  (assert (= (get (get home (l:row-key "named" :count)) :bound) 2)
+          "and so does a row naming the reference key")
+  (assert (nil? (get home (l:row-key "foreign" :count)))
+          "a row of another build is no row on the reference build")
+  (def away (get (l:load-file path foreign) :rows))
+  (assert (= (length (keys away)) 1) "another build loads its own rows alone")
+  (assert (= (get (get away (l:row-key "foreign" :count)) :bound) 3)
+          "which are the rows naming it")
+  (def none (get (l:load-file path "mlir-pool-plan9-mips") :rows))
+  (assert (empty? (keys none))
+          "a build with no rows of its own loads none, not the reference build's"))
 
 # ── a producer's rows may span several files ─────────────────────────
 # The counter-factual: the directory was keyed by producer, so a second file
 # naming the same producer replaced the first, and its rows were no rows.
-(with-temp-dir dir (def a (path/join dir "q-1.lisp"))
-               (def b (path/join dir "q-2.lisp"))
-               (spit a "(elle/epoch 14)\n(producer \"q\")\n[\"x\" :count 1]\n")
-               (spit b "(elle/epoch 14)\n(producer \"q\")\n[\"y\" :count 2]\n")
-               (def q (get (l:load-dir dir l:reference-build) "q"))
-               (assert (= (length (keys (get q :rows))) 2)
-                       "the rows of every file naming a producer are its ledger")
-               (assert (= (get (get (get q :rows) (l:row-key "x" :count))
-                               :ledger) a)
-                       "and each row knows the file that holds it")
-               (assert (= (get (get (get q :rows) (l:row-key "y" :count))
-                               :ledger) b) "whichever file that is")
-               (assert (= (get q :files) [a b])
-                       "the producer's files are in name order, last the one an adoption lands in")
-               (spit b "(elle/epoch 14)\n(producer \"q\")\n[\"x\" :count 3]\n")
-               (assert (not (first (protect (l:load-dir dir l:reference-build))))
-                       "one build's row of a subject and an axis is in one file only"))
+(with-temp-dir dir
+  (def a (path/join dir "q-1.lisp"))
+  (def b (path/join dir "q-2.lisp"))
+  (spit a "(elle/epoch 14)\n(producer \"q\")\n[\"x\" :count 1]\n")
+  (spit b "(elle/epoch 14)\n(producer \"q\")\n[\"y\" :count 2]\n")
+  (def q (get (l:load-dir dir l:reference-build) "q"))
+  (assert (= (length (keys (get q :rows))) 2)
+          "the rows of every file naming a producer are its ledger")
+  (assert (= (get (get (get q :rows) (l:row-key "x" :count)) :ledger) a)
+          "and each row knows the file that holds it")
+  (assert (= (get (get (get q :rows) (l:row-key "y" :count)) :ledger) b)
+          "whichever file that is")
+  (assert (= (get q :files) [a b])
+          "the producer's files are in name order, last the one an adoption lands in")
+  (spit b "(elle/epoch 14)\n(producer \"q\")\n[\"x\" :count 3]\n")
+  (assert (not (first (protect (l:load-dir dir l:reference-build))))
+          "one build's row of a subject and an axis is in one file only"))
 
 # ── the judge ─────────────────────────────────────────────────────────
 (def pin {:kind :pin :bound 1.0 :better :lower :slack 0.0})
@@ -136,8 +134,8 @@
 # ── judge-all: a dead gauge voids its axis ────────────────────────────
 (def rows
   @{(l:row-key "w gauge (live-growth)" :w) {:kind :floor
-    :bound 0.5
-    :class :growth}
+                                            :bound 0.5
+                                            :class :growth}
     (l:row-key "thing" :w) {:kind :pin :bound 0}
     (l:row-key "other" :count) {:kind :pin :bound 1}})
 (def judged
@@ -244,9 +242,16 @@
 
 (assert (nil? (rp:move ledger-text "nobody" :count "1" nil)) "no row, no move")
 
-(def adopted (rp:adopt ledger-text "[\"new\" :count 5]"))
-(assert (string/ends-with? adopted "[\"new\" :count 5]\n")
-        "an adopted row is appended after the last row, on a line of its own")
+# The counter-factual: an adopted row went after the file's last row, so two
+# branches that each adopted one wrote the same line and conflicted.
+(def adopted (rp:adopt ledger-text "[\"new\" :count 5]" "new" :count))
+(assert (string/contains? adopted
+                          "wrapped by fmt\"]\n[\"new\" :count 5]\n[\"odd \\\"q")
+        "an adopted row follows the row sorting last before it, past its last line")
+(def opening (rp:adopt ledger-text "[\"aa\" :count 5]" "aa" :count))
+(assert (string/contains? opening
+                          "(producer \"p\")\n[\"aa\" :count 5]\n[\"answer\" :count 43]")
+        "and goes before the first row when no row sorts before it")
 
 (assert (= (rp:row-for {:subject "x" :axis :count :value 42 :half 0} nil)
            "[\"x\" :count 42]")

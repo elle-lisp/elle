@@ -1,6 +1,6 @@
 # The merge queue in CI
 
-<!-- audited: 2026-11-25 -->
+<!-- audited: 2026-11-29 -->
 
 The merge queue checks that a branch still passes once it merges with the main it lands on.
 
@@ -16,7 +16,7 @@ that read those places, on the default build alone.
 
 | Job | Runs | What a merge can break there |
 |-----|------|------------------------------|
-| QA | `make qa` | A call-out, a link, an audit count, a size row, an index, the format, and clippy and rustdoc over code that both branches changed |
+| QA | `make qa`, its totals read against the merge group's base | A call-out, a link, a total that rose, a size row, an index, the format, and clippy and rustdoc over code that both branches changed |
 | Producers | `smoke-producers` on the rig | A build ledger row that both branches move |
 | Charge | `smoke-charge` on the rig | A file's charge under the other branch's runtime, read against its row |
 | Language suite | `smoke-lang`, `doctest` and `semver-check` on `elle` | A language test or a document example against the merged code, and a library surface |

@@ -1,6 +1,6 @@
 # The ratchet
 
-<!-- audited: 2026-11-25 -->
+<!-- audited: 2026-11-29 -->
 
 One library measures, one committed ledger holds every bound, and the runner
 judges, records and re-pins; nothing else carries a number.
@@ -272,9 +272,27 @@ reference build is adopted as a `:build` row.
 A producer with no ledger file gets one by hand, never from the tool. The
 rewrite is in [repin.lisp](../lib/ratchet/repin.lisp): it scans the text of the
 file that holds the row for the row's brackets and replaces the bound's token.
-It appends an adopted row after the last row of a file that holds rows of the
-reading's axis, the last such file by name. When no file holds one, the row
-goes to the producer's file that sorts last.
+An adopted row joins the last file by name that holds a row of the reading's
+axis, or the producer's file that sorts last when none does. In that file it
+goes after the row whose subject and axis sort last before its own, or before
+the first row when none sorts before it. Two branches that each adopt a row
+then write different lines, and the two rows merge cleanly.
+
+### A total is read against the base
+
+A total over many subjects is a row every change moves, so two branches that
+each move it conflict on its line however far apart their changes are. No
+total has a row. `scripts/rise BASE` reads each total in the tree and at BASE,
+the commit the change lands on, and fails on a total that rose. A total that
+fell needs no edit.
+
+| Total | Read from |
+|-------|-----------|
+| the unstamped files, the files stamped before the policy, the files stamped with a deviation | `scripts/audit --counts` ([the audit queue](impl/audit.md)) |
+| the excess | each size row's bound less its file's cap, summed over the files that are not tables ([the size producer](../tests/ratchet/overview.md)) |
+
+In CI, BASE is the base of the pull request or of the merge group, and `make
+rise` takes the fork point from `origin/main`.
 
 A `run` row records the build's key, or NULL for a run with none, so a
 reading's history groups by the build that read it ([test-store](test-store.md)).
@@ -341,6 +359,8 @@ it is `missing` until the producer reads it.
 
 - A stale pin fails the gate. The alternative is a warning, which is what a
   comment saying shrink-only is today.
+- A total is judged against the base and never pinned, because a pinned total
+  is one line that every change rewrites.
 - The runner is the only judge, and the instrument measures and prints. One
   judge is one code path, and the producer's path and the ledger lookup stay
   out of programs. A direct run's verdict is not a requirement. The instrument

@@ -1,6 +1,6 @@
 (elle/epoch 15)
-# audited: 2026-10-20
-# Every source and document over its cap at its 500-token bucket, and the excess they carry, read against tests/ledger/size-*.lisp.
+# audited: 2026-11-29
+# Every source and document over its cap at its 500-token bucket, read against tests/ledger/size-*.lisp.
 # tests/ratchet/overview.md
 #
 # The script lists the files under the working directory, which is the
@@ -24,13 +24,6 @@
     (filter (fn [path] (not (empty? path)))
             (string/split (get run :stdout) "\n"))))
 
-(def @priced @[])
 (each path in (concat (listed "--sources") (listed "--documents"))
   (let [value (reading path (elle/tokens (slurp path)))]
-    (when value
-      (r:read path :tokens value)
-      (push priced [path value]))))
-
-(let [split (excess priced tables)]
-  (r:read "the excess the work sheds" :tokens (get split :sheds))
-  (r:read "the excess tables carry" :tokens (get split :tables)))
+    (when value (r:read path :tokens value))))

@@ -43,8 +43,12 @@ jobs:
           echo "deb http://apt.llvm.org/$(lsb_release -cs)/ llvm-toolchain-$(lsb_release -cs)-22 main" | sudo tee /etc/apt/sources.list.d/llvm.list
           sudo apt-get update
           sudo apt-get install -y libsqlite3-dev libzstd-dev llvm-22-dev libpolly-22-dev mlir-22-tools libmlir-22-dev libclang-22-dev clang-22
+      # `make qa` reads the totals against the main this group lands on, which
+      # the checkout does not hold (docs/analysis/queue.md).
+      - name: Fetch the base
+        run: git fetch --no-tags --depth=1 origin ${{github.event.merge_group.base_sha}}
       - name: make qa
-        run: make qa
+        run: make qa BASE=${{github.event.merge_group.base_sha}}
       - name: Upload the session store
         if: always()
         uses: actions/upload-artifact@v4

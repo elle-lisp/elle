@@ -1,7 +1,7 @@
 (elle/epoch 14)
-# audited: 2026-10-05
+# audited: 2026-11-29
 ## lib/ratchet/repin.lisp — moving a ledger to what a run read: one bound token
-## replaced inside its row's brackets, and one row appended per adopted reading.
+## replaced inside its row's brackets, and one row placed in order per adopted reading.
 ## docs/ratchet.md
 ##
 ## Loaded by the runner for `elle-rig test --repin`. The rewrite is over the
@@ -171,11 +171,41 @@
           (string (slice text 0 (get bound :start)) token
                   (slice text (get bound :end) (length text)))))))
 
-  (defn adopt [text row-text]
-    "TEXT with ROW-TEXT appended after the last row, on a line of its own."
-    (string text
-            (if (or (= (length text) 0) (string/ends-with? text "\n")) "" "\n")
-            row-text "\n"))
+  (defn key-of [row]
+    "A row's place in order: its subject, a tab, then its axis as written."
+    (let [ts (get row :tokens)]
+      (string (first (read-all (get (get ts 0) :text))) "\t"
+              (get (get ts 1) :text))))
+
+  (defn line-start [text i]
+    "The index where the line that holds I starts."
+    (let [@j i]
+      (while (and (> j 0) (not (= (get text (- j 1)) "\n"))) (assign j (- j 1)))
+      j))
+
+  (defn adopt [text row-text subject axis]
+    "TEXT with ROW-TEXT on a line of its own, in order: after the row whose
+     key sorts last before SUBJECT's and AXIS's, or else above the first row
+     and the comment lines over it, which are that row's (docs/ratchet.md)."
+    (let [want (string subject "\t:" (string axis))
+          ended (if (or (= (length text) 0) (string/ends-with? text "\n"))
+                  text
+                  (string text "\n"))
+          rows (filter (fn [r]
+                         (string/starts-with?
+                           (get (get (get r :tokens) 0) :text) "\""))
+                       (rows-in ended))
+          below (filter (fn [r] (< (key-of r) want)) rows)
+          @at (length ended)]
+      (if (empty? below)
+        (when (not (empty? rows))
+          (assign at (line-start ended (get (first rows) :start)))
+          (while (and (> at 0) (= (get ended (line-start ended (- at 1))) "#"))
+            (assign at (line-start ended (- at 1)))))
+        (let [r (fold (fn [a b] (if (< (key-of a) (key-of b)) b a))
+                      (first below) below)]
+          (assign at (+ (line-end ended (get r :end)) 1))))
+      (string (slice ended 0 at) row-text "\n" (slice ended at (length ended)))))
 
   (defn row-for [r build]
     "The row an unledgered reading becomes: a growth reading is a growth floor

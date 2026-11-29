@@ -1,5 +1,5 @@
-// audited: 2026-11-23
-// The size producer reads each source and document over its cap at its bucket, the excess over all of them, and nothing else.
+// audited: 2026-11-29
+// The size producer reads each source and document over its cap at its bucket, and nothing else.
 // tests/ratchet/overview.md
 //
 // The counter-factuals a ledger of real seeds cannot give: every row is green
@@ -150,12 +150,9 @@ fn a_document_over_its_own_cap_reads_at_its_bucket() {
     );
 }
 
-/// The paths the producer read, less the totals.
+/// Every subject the producer read.
 fn paths(read: &BTreeMap<String, (String, u64)>) -> Vec<&str> {
-    read.keys()
-        .map(String::as_str)
-        .filter(|s| !s.starts_with("the excess"))
-        .collect()
+    read.keys().map(String::as_str).collect()
 }
 
 #[test]
@@ -188,11 +185,11 @@ fn a_file_at_its_cap_and_an_exempt_file_read_nothing() {
 }
 
 #[test]
-fn the_excess_is_each_reading_less_its_cap_summed() {
-    // The counter-factual: a total over exact token counts moves on every
-    // edit, a total that skipped a file lets a new one in unseen, and a total
-    // that took the source cap from a document charges it 2,000 too much.
-    let t = audited_tree("size-excess");
+fn the_producer_reads_each_file_and_no_total() {
+    // The counter-factual: a total read here is pinned in a row, and every
+    // change that crossed a bucket rewrote that one line, so two branches
+    // that each did conflicted there. scripts/rise holds the total instead.
+    let t = audited_tree("size-files");
     t.write("src/dense.rs", &RUST.repeat(300));
     t.write("lib/big.lisp", &LISP.repeat(400));
     t.write("docs/big.md", &document("Big", 600));
@@ -200,16 +197,6 @@ fn the_excess_is_each_reading_less_its_cap_summed() {
         return;
     }
     let read = readings(&produce(&t));
-    assert_eq!(
-        read.get("the excess the work sheds").cloned(),
-        Some(("tokens".to_string(), 2000)),
-        "3,000 and 3,500 less the source cap, and 4,500 less the document cap: {read:?}"
-    );
-    assert_eq!(
-        read.get("the excess tables carry").cloned(),
-        Some(("tokens".to_string(), 0)),
-        "no table is admitted, so tables carry nothing: {read:?}"
-    );
     assert_eq!(
         paths(&read),
         ["docs/big.md", "lib/big.lisp", "src/dense.rs"],

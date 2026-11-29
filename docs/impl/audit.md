@@ -1,6 +1,6 @@
 # The audit queue
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-29 -->
 
 Every file carries the day it last met the documentation policy, and the queue
 names what to read next by what a stale file costs.
@@ -38,6 +38,13 @@ placed to notice that a paragraph has gone wrong.
 
 The gate cannot ask whether the audit was honest. It makes the claim explicit
 and dated, which is enough to make a false claim visible later.
+
+A re-pin's edit is not a touch ([the policy](../../DOCUMENTATION.md)). The gate
+accepts a staged file under `tests/ledger` with no stamp for today when every
+line its staged change adds or removes opens a row, that is, starts with `[`.
+A change to a comment, the header or a note on a line of its own still needs
+the stamp, and so does a new ledger file. Two branches that each re-pin one
+ledger file then leave its stamp line alone, and their rows merge cleanly.
 
 ## What the queue is for
 
@@ -187,30 +194,25 @@ read off that stamp returns to the queue every file stamped since the last rule
 change, though no rule changed. The script refuses a policy with no policy date,
 because a floor it guessed would be wrong silently.
 
-## The counts are on the ratchet
+## The counts only fall
 
 `scripts/audit --counts` prints three lines: `unstamped N`, `before-policy N`
 and `deviation N`. The first counts the files with no stamp, the second the
 plain stamps older than the policy date, and the third the deviation stamps of
 any date. No file is in two of them.
-[tests/ratchet/audit.lisp](../../tests/ratchet/audit.lisp) reads each count,
-and [its ledger](../../tests/ledger/audit.lisp) pins each one
-([the ratchet](../ratchet.md)).
 
-The walk starts the same number of processes however many files the tree
-holds. The producer runs under the runner's per-file deadline, once per JIT
-policy and both at once, and starting a process costs milliseconds on macOS.
-So the eligibility test and the stamp read use shell builtins alone.
-
-A pin is two-sided. A commit that stamps a file in the first two counts, or
-repairs a deviation, lowers that count, and `make qa` then fails on a `stale`
-pin ([CI](../analysis/ci.md)). Re-pin it in the same pull request with
-`elle-rig test --repin tests/ratchet/audit.lisp`, so the ledger's diff shows
-how far the change moved the queue.
+No row pins them. `scripts/rise` reads the three counts in the tree and at the
+base the change lands on, and refuses a count that rose
+([the ratchet](../ratchet.md)). A commit that stamps a file, or repairs a
+deviation, lowers a count and edits nothing else.
 
 A rule change moves the policy date, and every file stamped before that day
-joins the second count. That reading is a `regression`, which `--repin`
-refuses. Edit the pin by hand in the change that moved the rule.
+joins the second count. So the second count may rise in a tree whose policy
+date is not the base's, and the other two may not.
+
+The walk starts the same number of processes however many files the tree
+holds, because `scripts/rise` walks two trees in every QA run. So the
+eligibility test and the stamp read use shell builtins alone.
 
 ## A stamp is a claim the build can falsify
 

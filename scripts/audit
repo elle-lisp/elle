@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# audited: 2026-11-24
+# audited: 2026-11-29
 # Names the files whose stale documentation costs the most, and gates a commit
 # on the files it stages carrying today's stamp.
 # docs/impl/audit.md
@@ -24,17 +24,7 @@ usage:
   scripts/audit --root DIR       treat DIR as the repository root
   scripts/audit --help           this text
 
-A source file stamps itself in its header comment, a document in an HTML
-comment under its title:
-
-  // audited: 2026-09-04
-  <!-- audited: 2026-09-04 -->
-
-Apply DOCUMENTATION.md to a file, then stamp today's date. A file that breaks a
-rule with no issue behind it carries no stamp. A file that cannot meet a rule
-yet names the issue that tracks it:
-
-  // audited: 2026-09-04 (#1400)
+docs/impl/audit.md says where a file carries its stamp, and what it claims.
 EOF
 }
 
@@ -77,12 +67,8 @@ eligible() {
     local dir=.
     case "$1" in */*) dir=${1%/*} ;; esac
     if vendored "$dir"; then return 1; fi
-    # Every file queued here is read whole by somebody. A makefile is read
-    # through `make help`, one `##` line at a time, the standard library and
-    # the prelude through `(doc name)`, one docstring at a time, and the LIR
-    # instruction enum one variant at a time, from a match arm. None is
-    # queued. Each is named by path so every file beside it stays. See
-    # docs/impl/audit.md.
+    # Nobody reads these three whole, and each is named by path so the files
+    # beside it stay queued (docs/impl/audit.md).
     case "$1" in
         src/stdlib.lisp | src/prelude.lisp | src/lir/code/instr.rs) return 1 ;;
         scripts/* | *.rs | *.lisp | *.md) return 0 ;;
@@ -216,6 +202,21 @@ policy_floor() {
     fi
 }
 
+# Whether FILE is a ledger whose staged change only opens rows: a re-pin's
+# edit, which is not a touch (docs/impl/audit.md). A new file is a touch.
+repinned() {
+    case "$1" in tests/ledger/*.lisp) ;; *) return 1 ;; esac
+    local line rows=0
+    while IFS= read -r line; do
+        case "$line" in
+            '+++ '* | '--- '*) ;;
+            [-+]\[*) rows=$((rows + 1)) ;;
+            [-+]*) return 1 ;;
+        esac
+    done < <(git -C "$root" diff --cached -U0 -- "$1" 2>/dev/null)
+    [ "$rows" -gt 0 ]
+}
+
 case "$mode" in
     --staged)
         today=$(date +%F)
@@ -230,7 +231,7 @@ case "$mode" in
         for f in ${paths+"${paths[@]}"}; do
             eligible "$f" || continue
             [ -f "$f" ] || continue
-            header_has "$f" 8 "audited: $today" || stale+=("$f")
+            header_has "$f" 8 "audited: $today" || repinned "$f" || stale+=("$f")
         done
         if [ ${#stale[@]} -gt 0 ]; then
             echo "audit: these files changed today and carry no stamp for $today:" >&2
@@ -246,7 +247,7 @@ case "$mode" in
         ranked | awk -F'\t' -v floor="$floor" '$2 == "never" || $2 < floor' | show
         ;;
     --counts)
-        # The three counts the ratchet pins. No file is in two, and none needs
+        # The three counts scripts/rise holds. No file is in two, and none needs
         # the ranking, whose cost per file is most of a walk. A deviation stamp
         # counts as one whatever its date.
         floor=$(policy_floor)
