@@ -1,5 +1,5 @@
 (elle/epoch 19)
-# audited: 2026-11-24
+# audited: 2026-11-29
 # syntax-case picks the first clause whose pattern, and guard if any, matches a syntax object, and binds its pattern variables.
 # docs/macros/syntax.md
 
@@ -96,7 +96,7 @@
 # ── Guards and clause order ──────────────────────────────────────────
 
 (defmacro sc-guard [stx]
-  (syntax-case stx (x when (syntax/symbol? x) :got-symbol) (_ :other)))
+  (syntax-case stx (x when (= (syntax/kind x) :symbol) :got-symbol) (_ :other)))
 (assert (= (sc-guard foo) :got-symbol) "a guard that holds selects its clause")
 (assert (= (sc-guard 42) :other) "a guard that fails passes to the next clause")
 
@@ -117,3 +117,31 @@
 (assert (= (my-if true 1 2) 1) "a literal true test selects then")
 (assert (= (my-if false 1 2) 2) "a literal false test selects else")
 (assert (= (my-if (= 1 1) 1 2) 1) "any other test expands to an if")
+
+# ── Clauses ──────────────────────────────────────────────────────────
+
+(defmacro sc-array-clause [stx]
+  (syntax-case stx [42 :found] [_ :other]))
+(assert (= (sc-array-clause 42) :found) "a clause may be an array")
+(assert (= (sc-array-clause 7) :other) "an array clause falls through")
+
+(defmacro sc-body [stx]
+  (syntax-case stx
+               (x (assert (= (syntax/->datum x) 1) "the first form runs") :last)))
+(assert (= (sc-body 1) :last) "a clause answers its last body form")
+
+# ── A macro over match ───────────────────────────────────────────────
+
+(assert (macro? syntax-case) "syntax-case is a prelude macro")
+
+# The trap: match reads a quoting form as a list, so a list pattern of two
+# matches 'x. The expansion that tested each node's kind refused it.
+(defmacro sc-quoted [stx]
+  (syntax-case stx ((h q) (list 'quote [h q])) (_ :other)))
+(assert (= (sc-quoted 'x) '[quote x]) "a list pattern reads 'x as (quote x)")
+
+# Counter-factual: an expansion that signals its own error carries no value.
+(let [[ok? err] (protect (syntax-case (syntax/<-datum nil 5) (1 :one)))]
+  (assert (not ok?) "no clause matches 5")
+  (assert (= (get err :error) :match-error) "the error is :match-error")
+  (assert (= (syntax/e (get err :value)) 5) "the error carries the node"))

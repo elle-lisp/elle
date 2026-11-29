@@ -1,94 +1,11 @@
-// audited: 2026-11-24
-//! The syntax-object accessors, the `squelch` and `attune` boundaries, `meta/origin`, and the SPIR-V primitives git, fn/git? and disgit.
+// audited: 2026-11-29
+//! `syntax/e`, the `squelch` and `attune` boundaries, `meta/origin`, and the SPIR-V primitives git, fn/git? and disgit.
 //!
-//! docs/macros.md
+//! docs/macros/syntax.md
 //! docs/impl/spirv.md
 //! docs/signals/squelch.md
 
 use super::*;
-
-pub(crate) fn prim_syntax_to_list(
-    ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
-    args: &[Value],
-) -> (SignalBits, Value) {
-    let stx = match require_syntax(args, "syntax/->list", ctx) {
-        Ok(s) => s,
-        Err(e) => return e,
-    };
-    match &stx.kind {
-        SyntaxKind::List(items) => {
-            let elems: Vec<Value> = items.iter().map(|item| ctx.syntax(*item)).collect();
-            (SIG_OK, ctx.array(elems))
-        }
-        _ => (
-            SIG_ERROR,
-            ctx.error(
-                "type-error",
-                format!(
-                    "syntax/->list: expected syntax list, got {}",
-                    stx.kind_label()
-                ),
-            ),
-        ),
-    }
-}
-
-pub(crate) fn prim_syntax_first(
-    ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
-    args: &[Value],
-) -> (SignalBits, Value) {
-    let stx = match require_syntax(args, "syntax/first", ctx) {
-        Ok(s) => s,
-        Err(e) => return e,
-    };
-    match &stx.kind {
-        SyntaxKind::List(items) if !items.is_empty() => (SIG_OK, ctx.syntax(items[0])),
-        SyntaxKind::List(_) => (
-            SIG_ERROR,
-            ctx.error("type-error", "syntax/first: expected non-empty syntax list"),
-        ),
-        _ => (
-            SIG_ERROR,
-            ctx.error(
-                "type-error",
-                format!(
-                    "syntax/first: expected syntax list, got {}",
-                    stx.kind_label()
-                ),
-            ),
-        ),
-    }
-}
-
-pub(crate) fn prim_syntax_rest(
-    ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
-    args: &[Value],
-) -> (SignalBits, Value) {
-    let stx = match require_syntax(args, "syntax/rest", ctx) {
-        Ok(s) => s,
-        Err(e) => return e,
-    };
-    match &stx.kind {
-        SyntaxKind::List(items) if !items.is_empty() => {
-            let rest = Syntax::list(&ctx.syntax_arena(), &items[1..], stx.span);
-            (SIG_OK, ctx.syntax(rest))
-        }
-        SyntaxKind::List(_) => (
-            SIG_ERROR,
-            ctx.error("type-error", "syntax/rest: expected non-empty syntax list"),
-        ),
-        _ => (
-            SIG_ERROR,
-            ctx.error(
-                "type-error",
-                format!(
-                    "syntax/rest: expected syntax list, got {}",
-                    stx.kind_label()
-                ),
-            ),
-        ),
-    }
-}
 
 pub(crate) fn prim_syntax_e(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,

@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! Meta-programming primitives: gensym, the syntax-object operations, squelch and attune, meta/origin, and git.
 //!
 //! docs/macros.md
@@ -12,7 +12,7 @@ use crate::primitives::ctx::NativeCtx;
 use crate::primitives::def::RegionEffect;
 use crate::signals::Signal;
 use crate::signals::SIG_GPU;
-use crate::syntax::{Syntax, SyntaxKind};
+use crate::syntax::Syntax;
 use crate::value::closure::Closure;
 use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_OK, SIG_QUERY};
 use crate::value::heap::TableKey;
@@ -204,68 +204,6 @@ pub(crate) fn require_syntax(
     }
 }
 
-pub(crate) fn prim_syntax_pair(
-    _ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
-    args: &[Value],
-) -> (SignalBits, Value) {
-    match args[0].as_syntax() {
-        Some(stx) => {
-            let result = matches!(&stx.kind, SyntaxKind::List(items) if !items.is_empty());
-            (SIG_OK, Value::bool(result))
-        }
-        None => (SIG_OK, Value::FALSE),
-    }
-}
-
-pub(crate) fn prim_syntax_list(
-    _ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
-    args: &[Value],
-) -> (SignalBits, Value) {
-    match args[0].as_syntax() {
-        Some(stx) => (
-            SIG_OK,
-            Value::bool(matches!(&stx.kind, SyntaxKind::List(_))),
-        ),
-        None => (SIG_OK, Value::FALSE),
-    }
-}
-
-pub(crate) fn prim_syntax_symbol(
-    _ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
-    args: &[Value],
-) -> (SignalBits, Value) {
-    match args[0].as_syntax() {
-        Some(stx) => (
-            SIG_OK,
-            Value::bool(matches!(&stx.kind, SyntaxKind::Symbol(_))),
-        ),
-        None => (SIG_OK, Value::FALSE),
-    }
-}
-
-pub(crate) fn prim_syntax_keyword(
-    _ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
-    args: &[Value],
-) -> (SignalBits, Value) {
-    match args[0].as_syntax() {
-        Some(stx) => (
-            SIG_OK,
-            Value::bool(matches!(&stx.kind, SyntaxKind::Keyword(_))),
-        ),
-        None => (SIG_OK, Value::FALSE),
-    }
-}
-
-pub(crate) fn prim_syntax_nil(
-    _ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
-    args: &[Value],
-) -> (SignalBits, Value) {
-    match args[0].as_syntax() {
-        Some(stx) => (SIG_OK, Value::bool(matches!(&stx.kind, SyntaxKind::Nil))),
-        None => (SIG_OK, Value::FALSE),
-    }
-}
-
 primitive! {
     "meta/gensym" => prim_gensym {
         signal: Signal::errors(),
@@ -299,73 +237,6 @@ primitive! {
         category: "syntax",
         example: "(syntax/->datum stx)",
         effect: RegionEffect::Funnel,
-    }
-    "syntax/pair?" => prim_syntax_pair {
-        arity: Arity::Exact(1),
-        doc: "Return true if stx is a syntax object wrapping a non-empty list",
-        params: &["stx"],
-        category: "syntax",
-        example: "(syntax/pair? stx)",
-        effect: RegionEffect::Immediate,
-    }
-    "syntax/list?" => prim_syntax_list {
-        arity: Arity::Exact(1),
-        doc: "Return true if stx is a syntax object wrapping a list (including empty)",
-        params: &["stx"],
-        category: "syntax",
-        example: "(syntax/list? stx)",
-        effect: RegionEffect::Immediate,
-    }
-    "syntax/symbol?" => prim_syntax_symbol {
-        arity: Arity::Exact(1),
-        doc: "Return true if stx is a syntax object wrapping a symbol",
-        params: &["stx"],
-        category: "syntax",
-        example: "(syntax/symbol? stx)",
-        effect: RegionEffect::Immediate,
-    }
-    "syntax/keyword?" => prim_syntax_keyword {
-        arity: Arity::Exact(1),
-        doc: "Return true if stx is a syntax object wrapping a keyword",
-        params: &["stx"],
-        category: "syntax",
-        example: "(syntax/keyword? stx)",
-        effect: RegionEffect::Immediate,
-    }
-    "syntax/nil?" => prim_syntax_nil {
-        arity: Arity::Exact(1),
-        doc: "Return true if stx is a syntax object wrapping nil",
-        params: &["stx"],
-        category: "syntax",
-        example: "(syntax/nil? stx)",
-        effect: RegionEffect::Immediate,
-    }
-    "syntax/->list" => prim_syntax_to_list {
-        signal: Signal::errors(),
-        arity: Arity::Exact(1),
-        doc: "Convert a syntax list to an immutable array of syntax objects",
-        params: &["stx"],
-        category: "syntax",
-        example: "(syntax/->list stx)",
-        effect: RegionEffect::Fresh,
-    }
-    "syntax/first" => prim_syntax_first {
-        signal: Signal::errors(),
-        arity: Arity::Exact(1),
-        doc: "Return the first element of a syntax list as a syntax object",
-        params: &["stx"],
-        category: "syntax",
-        example: "(syntax/first stx)",
-        effect: RegionEffect::Fresh,
-    }
-    "syntax/rest" => prim_syntax_rest {
-        signal: Signal::errors(),
-        arity: Arity::Exact(1),
-        doc: "Return a syntax list of all but the first element",
-        params: &["stx"],
-        category: "syntax",
-        example: "(syntax/rest stx)",
-        effect: RegionEffect::Fresh,
     }
     "syntax/e" => prim_syntax_e {
         signal: Signal::errors(),

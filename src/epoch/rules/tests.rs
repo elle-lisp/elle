@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! Tests for the epoch rule tables, the collectors that read them, and the
 //! lexicon's respelling of a token.
 //!
@@ -66,9 +66,10 @@ fn test_renames_through_current() {
     // (src/epoch/transform/tests/syntax.rs checks each one)
     assert_eq!(renames.get("datum->syntax"), Some(&"syntax/<-datum"));
     assert_eq!(renames.get("meta/syntax-e"), Some(&"syntax/e"));
+    assert_eq!(renames.get("syntax-first"), None);
     // 13 base renames (epochs 1–10) + 2 spawn (epoch 11) + 11 coro (epoch 12)
-    // + 22 syntax operations (epoch 19)
-    assert_eq!(renames.len(), 48);
+    // + 6 syntax operations (epoch 19)
+    assert_eq!(renames.len(), 32);
 }
 
 #[test]

@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-11-29
 //! Collection protocol: centralized dispatch for all container types.
 //!
 //! docs/traits.md
@@ -55,12 +55,6 @@ pub fn coll_empty(val: &Value, ctx: &mut NativeCtx) -> Result<bool, Value> {
     }
     if let Some(t) = val.struct_mut_read() {
         return Ok(t.is_empty());
-    }
-    if let Some(syntax) = val.as_syntax() {
-        use crate::syntax::SyntaxKind;
-        if let SyntaxKind::List(items) | SyntaxKind::Array(items) = &syntax.kind {
-            return Ok(items.is_empty());
-        }
     }
     Err(ctx.error(
         "type-error",
@@ -129,12 +123,6 @@ pub fn coll_len(val: &Value, ctx: &mut NativeCtx) -> Result<usize, Value> {
     }
     if let Some(name) = ctx.keyword_spelling(*val) {
         return Ok(crate::segment::grapheme_count(&name, gen));
-    }
-    if let Some(syntax) = val.as_syntax() {
-        use crate::syntax::SyntaxKind;
-        if let SyntaxKind::List(items) | SyntaxKind::Array(items) = &syntax.kind {
-            return Ok(items.len());
-        }
     }
     Err(ctx.error(
         "type-error",

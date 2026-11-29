@@ -1,6 +1,6 @@
 # Grafting a call
 
-<!-- audited: 2026-11-26 -->
+<!-- audited: 2026-11-29 -->
 
 A call into another unit's function becomes that function's body, and the proven types delete every branch its operands cannot take.
 
@@ -303,8 +303,9 @@ programs it did before.
 ## Guard facts from a grafted predicate
 
 A predicate such as `number?` is itself a stdlib function, so a guard's call to
-it is grafted too. Each stdlib type predicate dispatches on `%type-of`, which
-is no call. Guard recognition reads the grafted form: a
+it is grafted too. Each stdlib type predicate dispatches on `%type-of` or
+answers one `%`-predicate, and neither is a call: `pair?` answers `%pair?`,
+which proves a pair. Guard recognition reads the grafted form: a
 `(match (%type-of x) …)` whose arms are `true` and `false` literals proves, when
 truthy, the join of the types whose arms answer `true`. The same match over a
 call to `type-of` proves the same. It proves that only when
@@ -433,7 +434,8 @@ still runs, and deletes what the types decide around the calls that stay.
   bytecode under both boots.
 - [the graft corpus test](../../tests/impl/graft.lisp) — a branch no value
   reaches goes without the binding the rest of the program reads. A deletion
-  narrows a join, and a guard narrows through the wrappers it is written with.
+  narrows a join, and a guard narrows through the wrappers it is written with,
+  `pair?` among them.
 - [the wrapper corpus test](../../tests/impl/wrapper-lowering.lisp) — each
   wrapper over two proven numbers leaves no `Emit` in the disassembly, and over
   unproven operands it keeps its guards.

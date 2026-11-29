@@ -1,6 +1,6 @@
 # Standard Library
 
-<!-- audited: 2026-11-18 -->
+<!-- audited: 2026-11-28 -->
 
 Elle's standard library has four layers: Rust primitives, core operators,
 prelude macros, and stdlib functions.
@@ -38,8 +38,8 @@ module's exports. Some of them:
 ## Core operators
 
 [core.lisp](../src/core.lisp) is compiled and run before the prelude, from
-special forms and `%` intrinsics alone, because prelude macros call them while they expand. They are the
-sequence operators and the trait layer those operators dispatch through
+special forms and primitives alone, because prelude macros call its operators
+while they expand. They are the sequence operators and the trait layer those operators dispatch through
 ([traits.md](traits.md)):
 
 ```text
@@ -70,13 +70,14 @@ protect     error capture
 defer       guaranteed cleanup
 with        resource management
 with-temp-dir   a scratch directory, removed afterwards
-error       raise an error
+error       signal an error
 assert      check a condition
-gate!       run a body, or raise :gated
+gate!       run a body, or signal :gated
 yield yield*    emit :yield
 apply       call with a spread argument list
 default     a default for a &named parameter left nil
 import      ask the nearest handler for a module by spec
+syntax-case match a syntax object against patterns
 ```
 
 `cond` and `match` are special forms, not macros.

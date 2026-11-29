@@ -1,6 +1,6 @@
 # Macros: syntax as data
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-29 -->
 
 A transformer reads its arguments as syntax objects: each node's kind, children, span and binding, through the `syntax/` operations.
 
@@ -33,6 +33,27 @@ can find a body that tests an atom argument.
 
 (defmacro line-of (x) (get (syntax/span x) :line))
 (let [here (meta/location)] (assert (= (line-of 7) (get here :line))))
+```
+
+A syntax object is neither a collection nor a symbol. `first`, `rest`,
+`length`, `empty?`, `reverse` and `append` signal `:type-error` for one, and
+`pair?`, `list?` and `symbol?` answer false. A body reads a node through
+`match`, `syntax/e` or the operations below. A `&` parameter holds a list of
+syntax objects, so the list operations read that list.
+
+```lisp
+(defmacro first-error (form)
+  (let [[ok? err] (protect (first form))] (if ok? :answered (get err :error))))
+(assert (= (first-error (f 1)) :type-error))
+
+(defmacro tests (x) [(pair? x) (list? x) (symbol? x) (symbol? (syntax/e x))])
+(assert (= [(tests (f 1)) (tests foo)] [[false false false false] [false false false true]]))
+
+(defmacro head (form) (list 'quote (first (syntax/e form))))
+(assert (= (head (f 1)) 'f))
+
+(defmacro count-args (& args) (length args))
+(assert (= (count-args a b c) 3))
 ```
 
 ## Reading a node
@@ -91,15 +112,15 @@ span, and the message names the macro. A transformer that catches one reads
 the node under `:syntax`.
 
 ```lisp
-(def src "(defmacro named [form]\n  (if (syntax/symbol? form) form (syntax/error form \"wants a name\")))\n(named (f 1))")
+(def src "(defmacro named [form]\n  (if (= (syntax/kind form) :symbol) form (syntax/error form \"wants a name\")))\n(named (f 1))")
 (let [[ok? err] (protect (compile/whole-module src "<doc>"))]
   (assert (not ok?))
   (assert (string/contains? (get err :message) "<doc>:3:8: macro 'named': wants a name")))
 
 (defmacro caught (form)
   (let [[_ err] (protect (syntax/error form "no"))]
-    [(get err :error) (syntax/symbol? (get err :syntax))]))
-(assert (= (caught x) [:syntax-error true]))
+    [(get err :error) (syntax/kind (get err :syntax))]))
+(assert (= (caught x) [:syntax-error :symbol]))
 ```
 
 ## A datum keeps its kind
@@ -128,22 +149,27 @@ Every syntax operation is named under `syntax/`, as the string operations are
 named under `string/`. A name keeps the stem Racket gives the operation, so
 `syntax->datum` is `syntax/->datum` and `datum->syntax` is `syntax/<-datum`. No
 operation has a second name, and `(doc name)` states what each one does.
+`syntax/kind` and `syntax/children` answer what `syntax/->list`,
+`syntax/first`, `syntax/rest` and the five kind predicates such as
+`syntax/symbol?` answered, so those eight are gone.
 
 ```lisp
-(defmacro head-is-symbol? (form) (syntax/symbol? (syntax/first form)))
-(assert (head-is-symbol? (f 1)))
 (assert (= (syntax/->datum (syntax/<-datum nil '(a b))) '(a b)))
 (assert (not (first (protect (eval 'syntax->datum)))) "the old name is gone")
+(assert (not (first (protect (eval 'syntax/first)))) "so is syntax/first")
 ```
 
 A file of epoch 18 or older spells each operation with the name it had then:
 `syntax->datum`, `datum->syntax`, `syntax-e`, or the name with `meta/` in
-front. Migration renames it ([epochs.md](../epochs.md)):
+front. Migration renames it ([epochs.md](../epochs.md)). An older name of the
+eight that are gone has no rule, so a call of it is an undefined variable:
 
 ```lisp
 (assert (= (map syntax/->datum
                 (compile/read-forms "(elle/epoch 18)\n(datum->syntax x (syntax-e y))" "<doc>"))
            '((syntax/<-datum x (syntax/e y)))))
+(let [[_ err] (protect (compile/whole-module "(elle/epoch 18)\n(syntax-first x)" "<doc>"))]
+  (assert (string/contains? (get err :message) "undefined variable: syntax-first")))
 ```
 
 ## Pattern matching on syntax: `syntax-case`
@@ -151,7 +177,8 @@ front. Migration renames it ([epochs.md](../epochs.md)):
 `syntax-case` matches a syntax object against patterns: `_`, a pattern
 variable, a literal, `(literal sym)` for a symbol, or a list of patterns. A
 literal matches an atom node of its value, at the top or inside a list. A
-clause may carry a `when` guard.
+clause is `(pattern body...)` or `(pattern when guard body...)`, written as a
+list or an array.
 
 ```lisp
 (defmacro classify (stx)
@@ -167,6 +194,40 @@ clause may carry a `when` guard.
 (assert (= (classify (x 42)) :ends-in-forty-two))
 (assert (= (classify (x y)) :a-pair))
 (assert (= (classify z) :other))
+```
+
+`syntax-case` is a prelude macro. It writes each clause as an arm of a `match`
+over the syntax object, and `(literal sym)` as `'sym`. A clause therefore
+matches as the next section states, and three rules of `match` apply
+([match.md](../match.md)):
+
+| Case | Result |
+|------|--------|
+| No clause matches | `:match-error`, which carries the value |
+| A clause that earlier clauses already cover | A compile error |
+| A list pattern meets a quoting form | The form matches as a list such as `(quote x)` |
+
+The macro fails the compile at the node for a call with no clause, or for a
+clause that is not a pattern and a body. It also refuses a pattern of any other
+kind, such as an array, and a `(literal ...)` that holds anything but one
+symbol. A clause may name a pattern variable once. A pattern variable may not
+be named `&`, `&rest`, `.` or `or`, because `match` reads each of those as part
+of a pattern.
+
+```lisp
+(defmacro quoted (stx) (syntax-case stx ((a b) (list 'quote a)) (_ :other)))
+(assert (= (quoted 'x) 'quote) "a quoting form reads as (quote x)")
+
+(let [[ok? err] (protect (syntax-case (syntax/<-datum nil 5) (1 :one)))]
+  (assert (= [ok? (get err :error)] [false :match-error])))
+
+(defn refusal [src]
+  (let [[ok? err] (protect (compile/whole-module src "<doc>"))]
+    (assert (not ok?) src)
+    (get err :message)))
+(assert (string/contains? (refusal "(syntax-case 1 ((x x) x))") "macro 'syntax-case'"))
+(assert (string/contains? (refusal "(syntax-case 1 ((a & b) a))") "macro 'syntax-case'"))
+(assert (string/contains? (refusal "(syntax-case 1 (_ 1) (2 2))") "unreachable"))
 ```
 
 ## Destructuring a node with `match`
@@ -242,8 +303,12 @@ release of its own.
 no span and no scopes, and every test of a kind would need a branch for a value
 and a branch for an object.
 
-**A predicate for each kind.** Five exist today. A walk over them needs an arm
-for each, and a kind added later reaches no walker.
+**The list operations read a syntax list.** Every list operation would need
+an arm for a syntax object, and each arm answered a little differently from the
+same operation over a list.
+
+**A predicate for each kind.** A walk over predicates needs an arm for each,
+and a kind added later reaches no walker.
 
 **The `meta/` prefix.** It already holds `meta/location` and `meta/gensym`,
 which read no syntax object.
