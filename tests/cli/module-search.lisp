@@ -115,12 +115,15 @@
     (prints root ["-"] "(print (import \"./m\"))" "42" "./m loads"))
 
   # The program lives in prog/ and runs from the root, where m.lisp is. The
-  # counter-factual looked in prog/ alone.
-  (eprintln "scenario: a relative spec falls back to the working directory")
-  (let [root (case-dir "fallback")]
+  # counter-factual fell back to the working directory, and printed 42.
+  (eprintln "scenario: a relative spec in a file does not search the working directory")
+  (let [root (case-dir "no-fallback")]
     (write-module root "m.lisp" "42")
     (write-module root "prog/main.lisp" "(print (import \"./m\"))")
-    (prints root ["prog/main.lisp"] "" "42" "./m falls back to the root"))
+    (let [r (run-in root ["prog/main.lisp"] "")]
+      (assert (not (= r:exit 0)) (string "the import fails; printed " r:out))
+      (assert (string/contains? r:err "module './m' not found")
+              (string "the error names the spec; stderr: " r:err))))
 
   (eprintln "scenario: a relative spec prefers the writer's directory")
   (let [root (case-dir "writer")]

@@ -20,7 +20,7 @@
   (assert (= :io-error (get err :error))
           "a spec that names nothing raises :io-error"))
 
-# ── ./ and ../ name a file relative to dir, then the working directory ──
+# ── ./ and ../ name a file relative to dir, or the working directory ────
 
 (assert (= (path/join here "import-resolve.lisp")
            (import/resolve "./import-resolve" here))
@@ -38,6 +38,10 @@
   (string "./" (path/relative (path/join here "import-resolve.lisp") (path/cwd))))
 (assert (= (path/join here "import-resolve.lisp") (import/resolve from-cwd))
         "without dir, a ./ spec names a file in the working directory")
+# The counter-factual fell back to the working directory, so a file where the
+# user ran stood in for a library's missing module.
+(assert (not (resolves? from-cwd (path/join here "no-such-dir")))
+        "with dir, a ./ spec never names a file in the working directory")
 
 # ── A bare spec searches dir, or the working directory, then --path and home
 
