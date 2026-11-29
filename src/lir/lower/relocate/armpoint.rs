@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! The point each arm of a tail call's branch operand opens at its end, for a release only a sibling arm hands the call.
 //!
 //! docs/impl/region/operand.md
@@ -8,6 +8,9 @@ use super::super::*;
 use crate::hir::region::Region;
 use crate::hir::CallArg;
 use rustc_hash::{FxHashMap, FxHashSet};
+
+mod bound;
+pub(crate) use bound::BoundOperand;
 
 /// What opened a relocation point, and so how long it lives and which
 /// releases it admits.
@@ -31,7 +34,8 @@ pub(crate) enum PointKind {
     /// reads. It dies with the call's own point, at a block boundary or a later
     /// tail call, and a merge inherits the two together. A branch lowered after
     /// the call in the call's block inherits neither, because `finish_block`
-    /// drops the call's point.
+    /// drops the call's point. An arm of the branch a binder gives a name the
+    /// call reads opens one too, and postpones nothing.
     OperandArm {
         call: HirId,
         release: FxHashSet<Region>,
@@ -209,6 +213,8 @@ impl<'a> Lowerer<'a> {
                 .filter(|r| call.exempt.contains(r) && !fixed.contains(r))
                 .filter(|r| (0..args.len()).all(|j| j == i || !values[j].contains(r)))
                 .partition(|r| later.contains(r));
+            let owned = only_here.union(&read_later).copied().collect();
+            self.open_bound_arm_points(call_id, &args[i].expr, &call, owned);
             for end in ends {
                 let ours = |set: &FxHashSet<Region>| -> FxHashSet<Region> {
                     set.iter()

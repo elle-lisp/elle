@@ -1,4 +1,4 @@
-// audited: 2026-11-19
+// audited: 2026-11-29
 //! The non-scoped mutating binding forms: `define` (a local `def`) and `set` (`lower_assign`).
 //!
 //! docs/impl/region/bindings.md
@@ -66,7 +66,7 @@ impl<'a> Lowerer<'a> {
         }
 
         // Now lower the value (which can reference the binding)
-        let value_reg = self.lower_expr(value)?;
+        let value_reg = self.lower_bound_init(binding, value)?;
         self.emit_counted_cell_read_retain(value.id, value_reg);
         self.emit_counted_cell_init_retain(value.id, value_reg);
         self.note_borrowed_alias(binding, value);

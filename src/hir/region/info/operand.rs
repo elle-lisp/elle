@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! What a tail-call operand's value names, what its evaluation reads, and what it allocates, each as regions.
 //!
 //! docs/impl/region/operand.md
@@ -86,19 +86,31 @@ impl RegionInfo {
     ///
     /// docs/impl/region/operand.md
     pub fn evaluation_regions(&self, h: &Hir, out: &mut FxHashSet<Region>) {
+        self.evaluation_regions_but(h, None, out);
+    }
+
+    /// [`Self::evaluation_regions`], less each read and each capture of `skip`.
+    /// A bound operand's arm asks it of what follows the binder, where a read
+    /// of the binding reads that arm's value (docs/impl/region/bound.md).
+    pub fn evaluation_regions_but(
+        &self,
+        h: &Hir,
+        skip: Option<Binding>,
+        out: &mut FxHashSet<Region>,
+    ) {
         if let Some(&r) = self.alloc_region.get(&h.id) {
             out.insert(self.merged_root(r));
         }
         match &h.kind {
-            HirKind::Var(b) => self.binding_regions(*b, out),
+            HirKind::Var(b) if skip != Some(*b) => self.binding_regions(*b, out),
             HirKind::Lambda(l) => {
-                for c in &l.captures {
+                for c in l.captures.iter().filter(|c| skip != Some(c.binding)) {
                     self.binding_regions(c.binding, out);
                 }
             }
             _ => {}
         }
-        h.for_each_child(|c| self.evaluation_regions(c, out));
+        h.for_each_child(|c| self.evaluation_regions_but(c, skip, out));
     }
 
     /// Every region a node of the subtree mints, but for the subtrees `skip`

@@ -1,4 +1,4 @@
-// audited: 2026-11-14
+// audited: 2026-11-29
 //! The arms in value position of a tail-call operand, and what the operand allocates off the prefix that runs on every path to each.
 //!
 //! docs/impl/region/operand.md
@@ -57,6 +57,11 @@ impl<'a> Lowerer<'a> {
                 (a.arm, elsewhere)
             })
             .collect()
+    }
+
+    /// Whether `h` has an arm in value position, as [`Self::operand_arms`] reads one.
+    pub(in crate::lir::lower) fn has_operand_arms(h: &Hir) -> bool {
+        !Self::operand_arms(h).is_empty()
     }
 
     /// The arms in value position of the tail-call operand `h`: each arm of an

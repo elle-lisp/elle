@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! The relocation points that say which paths a release still has to cover.
 //! A frame-replacing tail call opens one, as do a `break` and each arm of a
 //! branch operand; a branch merge and a block's exit label inherit them.
@@ -12,7 +12,7 @@ use super::*;
 mod armpoint;
 mod arms;
 mod breakpoint;
-pub(crate) use armpoint::{OperandArmEnd, PointKind, TailOperandArm};
+pub(crate) use armpoint::{BoundOperand, OperandArmEnd, PointKind, TailOperandArm};
 
 /// A position some path leaves the release stream at, into which a release
 /// emitted later may be MOVED or REPLICATED.
