@@ -1,5 +1,5 @@
 (elle/epoch 19)
-# audited: 2026-11-28
+# audited: 2026-11-29
 # A rest pattern's collection is built, not read out, so its region takes a release.
 #
 # docs/impl/region/anchors.md
@@ -22,17 +22,9 @@
 # of the scrutinee and allocates nothing. Both already read zero, so a subject's
 # rate is the built collection and nothing else.
 #
-# THE BOUNDARY the (u) and (z) rows hold. A holder that is an operand of the
-# body's frame-replacing tail call keeps its collection's exemption, and a
-# `match` builds a nested struct rest once per access path rather than once per
-# sub-pattern. Both are stated as rows reading the FULL rate, so a change that
-# reaches one of them fails here.
-#
-# THE COUNTER-FACTUAL the (wa) and (wb) rows catch. A decision tree binds one
-# rest name at several leaves: an arm a wider array case takes as well as its
-# own, or each alternative of an or-pattern. A leaf that parked its collection
-# in a slot of its own left the release reading another leaf's slot, so the
-# collection the path built stranded on every call.
+# THE BOUNDARY the (u) row holds. A holder that is an operand of the body's
+# frame-replacing tail call keeps its collection's exemption. The row reads the
+# FULL rate, so a change that reaches it fails here.
 #
 # THE COUNTER-FACTUAL the (v), (x) and (y) rows catch. A build reaches its
 # placeholder by POSITION, so a collection no name of the program holds still
@@ -47,7 +39,8 @@
 #
 # This file is the LEAK gauge — an `arena/region-count` delta over a fixed
 # window, BOUNDED for every subject. The soundness complement is
-# tests/impl/region-rest-pattern-slice-uaf.lisp.
+# tests/impl/region-rest-pattern-slice-uaf.lisp, and the `match` shapes are
+# tests/impl/region-rest-match.lisp.
 
 (def window 400)
 
@@ -73,25 +66,11 @@
   (let [[x y & r] arr]
     (length r)))
 
-# (c) `match` reads the pattern the same way `let` does — the decision tree
-# loads the rest name by an access path ending in the slice.
-(defn c-match-rest-unread []
-  (match arr
-    [x y & r] x))
-
-(defn d-match-rest-read []
-  (match arr
-    [x y & r] (length r)))
-
 # (e) a STRUCT rest builds a new struct of the keys the pattern did not name —
 # the same build through `StructRest` rather than `ArrayMutSliceFrom`.
 (defn e-struct-rest []
   (let [{:a x & r} rec]
     x))
-
-(defn f-match-struct-rest []
-  (match rec
-    {:a x & r} (length r)))
 
 # (g) a MUTABLE `@array` rest. The built collection is a container the free
 # cascade walks rather than an immutable one it scanned at allocation.
@@ -204,32 +183,10 @@
   (let [[& _] arr]
     0))
 
-# (w) a nested array rest in a `match`. The decision tree folds `& [p q]` into
-# its parent, so `p` and `q` are elements of the scrutinee and no collection is
-# built.
-(defn w-match-nested-rest []
-  (match arr
-    [x y z & [p q]] x))
-
-# (wa) a rest arm that a wider array case takes: `arr` holds five elements, so
-# the case is the fixed arm's, and the rest arm's leaf there binds `r`.
-(defn wa-match-rest-wider-case []
-  (match arr
-    [_ 9 _ _ _] :nine
-    [x y & r] (length r)
-    _ 0))
-
-# (wb) an or-pattern whose two alternatives bind one rest name.
-(defn wb-match-or-rest []
-  (match arr
-    (or [1 & r] [2 _ & r]) (length r)
-    _ 0))
-
-# baselines ────────────────────────────────────────────────────────────────────
+# baseline ─────────────────────────────────────────────────────────────────────
 #
-# The two shapes the release does not reach, stated as rows so a change that
-# reaches one of them fails here and sends the author to
-# docs/impl/region/anchors.md.
+# The shape the release does not reach, stated as a row so a change that
+# reaches it fails here and sends the author to docs/impl/region/anchors.md.
 
 # (u) a name the inner pattern bound, as an operand of the body's
 # frame-replacing tail call. The call receives an element, and the caller holds
@@ -241,14 +198,6 @@
 (defn u-nested-tail []
   (let [[x & [p q]] arr]
     (take-one p)))
-
-# (z) a nested struct rest in a `match`. The decision tree loads each name by
-# walking its own access path, and re-runs the `StructRest` step on every path
-# through the rest. So the count is a fact about the tree rather than about the
-# pattern.
-(defn z-match-nested-struct-rest []
-  (match rec
-    {:a x & {:b bb}} (+ x bb)))
 
 # controls ─────────────────────────────────────────────────────────────────────
 
@@ -268,10 +217,7 @@
 
 (def d-a (measure-regions a-array-rest-unread 20 window))
 (def d-b (measure-regions b-array-rest-read 20 window))
-(def d-c (measure-regions c-match-rest-unread 20 window))
-(def d-d (measure-regions d-match-rest-read 20 window))
 (def d-e (measure-regions e-struct-rest 20 window))
-(def d-f (measure-regions f-match-struct-rest 20 window))
 (def d-g (measure-regions g-array-mut-rest 20 window))
 (def d-h (measure-regions h-param-rest 20 window))
 (def d-i (measure-regions i-rest-returned 20 window))
@@ -285,13 +231,9 @@
 (def d-t (measure-regions t-nested-in-nested 20 window))
 (def d-u (measure-regions u-nested-tail 20 window))
 (def d-v (measure-regions v-wildcard-rest 20 window))
-(def d-w (measure-regions w-match-nested-rest 20 window))
-(def d-wa (measure-regions wa-match-rest-wider-case 20 window))
-(def d-wb (measure-regions wb-match-or-rest 20 window))
 (def d-x (measure-regions x-inner-only-name 20 window))
 (def d-x2 (measure-regions x2-inner-only-name-read 20 window))
 (def d-y (measure-regions y-bare-wildcard-rest 20 window))
-(def d-z (measure-regions z-match-nested-struct-rest 20 window))
 (def d-k (measure-regions k-flat-pattern 20 window))
 (def d-l (measure-regions l-list-rest 20 window))
 
@@ -310,10 +252,7 @@
 (println "region-rest-pattern-slice over " window " iters (region deltas):")
 (println "  a array-rest-unread " d-a)
 (println "  b array-rest-read   " d-b)
-(println "  c match-rest-unread " d-c)
-(println "  d match-rest-read   " d-d)
 (println "  e struct-rest       " d-e)
-(println "  f match-struct-rest " d-f)
 (println "  g array-mut-rest    " d-g)
 (println "  h param-rest        " d-h)
 (println "  i rest-returned     " d-i)
@@ -326,14 +265,10 @@
 (println "  s nested-struct     " d-s)
 (println "  t nested-in-nested  " d-t)
 (println "  v wildcard-rest     " d-v)
-(println "  w match-nested      " d-w)
-(println "  wa match-wider-case " d-wa)
-(println "  wb match-or-rest    " d-wb)
 (println "  x inner-only-name   " d-x)
 (println "  x2 inner-only-read  " d-x2)
 (println "  y bare-wildcard     " d-y)
 (println "  u nested-tail       " d-u " (baseline)")
-(println "  z match-struct-nest " d-z " (baseline)")
 (println "  k flat-pattern      " d-k " (control)")
 (println "  l list-rest         " d-l " (control)")
 (println "  m inline-loop       " d-m)
@@ -351,18 +286,9 @@
 (assert (%lt d-b 40)
         (concat "a read array rest name strands its collection, delta="
                 (number->string d-b)))
-(assert (%lt d-c 40)
-        (concat "an unread `match` rest name strands its collection, delta="
-                (number->string d-c)))
-(assert (%lt d-d 40)
-        (concat "a read `match` rest name strands its collection, delta="
-                (number->string d-d)))
 (assert (%lt d-e 40)
         (concat "a struct rest name strands its collection, delta="
                 (number->string d-e)))
-(assert (%lt d-f 40)
-        (concat "a `match` struct rest name strands its collection, delta="
-                (number->string d-f)))
 (assert (%lt d-g 40)
         (concat "an `@array` rest name strands its collection, delta="
                 (number->string d-g)))
@@ -402,15 +328,6 @@
 (assert (%lt d-v 40)
         (concat "a wildcard rest builds a collection nothing can read, delta="
                 (number->string d-v)))
-(assert (%lt d-w 40)
-        (concat "a `match` nested array rest builds a collection, delta="
-                (number->string d-w)))
-(assert (%lt d-wa 40)
-        (concat "a `match` rest arm a wider case takes strands its collection, "
-                "delta=" (number->string d-wa)))
-(assert (%lt d-wb 40)
-        (concat "an or-pattern's rest name strands its collection, delta="
-                (number->string d-wb)))
 (assert (%lt d-x 40)
         (concat "a rest whose only name holds the inner collection strands the "
                 "outer one, delta=" (number->string d-x)))
@@ -420,15 +337,12 @@
 (assert (%lt d-y 40)
         (concat "a bare wildcard rest strands the collection its type check "
                 "builds, delta=" (number->string d-y)))
-# The baselines read the FULL rate — one region per iteration at least. A row
+# The baseline reads the FULL rate — one region per iteration at least. A row
 # that drops below it means the shape is covered now, which
 # docs/impl/region/anchors.md says it is not. Repair the document and move the
 # row up to a subject.
 (assert (>= d-u window)
         (concat "baseline: a nested rest name is an operand of the body's tail "
                 "call, delta=" (number->string d-u)))
-(assert (>= d-z window)
-        (concat "baseline: a `match` nested struct rest rebuilds per access path, "
-                "delta=" (number->string d-z)))
 
 (println "region-rest-pattern-slice: ok")
