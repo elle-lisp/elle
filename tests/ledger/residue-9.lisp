@@ -124,6 +124,7 @@
 ["tests/impl/region-tail-operand-bound-uaf.lisp" :residue 2701]
 ["tests/impl/region-tail-operand-bound.lisp" :residue 0]
 ["tests/impl/region-view-uaf.lisp" :residue 0]
+["tests/impl/sched-spawn-scaling.lisp" :residue 0]
 ["tests/lang/binding-views.lisp" :residue 2]
 ["tests/impl/region-view-leak.lisp" :residue 0]
 ["tests/lang/iflet.lisp" :residue 3]
