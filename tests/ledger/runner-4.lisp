@@ -163,3 +163,4 @@
 ["tests/lang/leek-cells.lisp" :objects 23]
 ["tests/lang/leek-plain.lisp" :objects 23]
 ["tests/lang/leek-types.lisp" :objects 23]
+["tests/lang/leek-consts.lisp" :objects 23]

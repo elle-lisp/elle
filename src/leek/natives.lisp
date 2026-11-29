@@ -5,6 +5,8 @@
 
 (fn []
   (def {:pointer? pointer?
+        :immediate? immediate?
+        :host-of host-of
         :shape-of shape-of
         :items-of items-of
         :alloc alloc
@@ -25,18 +27,15 @@
            [:payload _] false
            _ true)))
 
-  (defn immediate? [x]
-    "Whether X is an immediate: no heap value of the subject's."
-    (or (nil? x) (= () x) (boolean? x) (number? x) (symbol? x) (keyword? x)
-        (native-fn? x)))
-
   (defn copy-of [heap v]
-    "A host value that holds the items of the region V points to, in its shape."
+    "A host value that holds the items of the region V points to, in its
+     shape. The copy of a leaf is the host value its region holds."
     (def items (items-of heap v))
     (match (shape-of heap v)
       :array (apply array items)
       :array-mut (apply @array items)
-      :pair (pair (get items 0) (get items 1))))
+      :pair (pair (get items 0) (get items 1))
+      :leaf (host-of heap v)))
 
   (defn call [s f]
     "Run the call of the step S, whose callee is the native F, and answer the value it writes."

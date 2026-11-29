@@ -1,10 +1,13 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# Leek's rule of each kind that makes a region: a mutable array, a pair, a closure and a cell.
+# Leek's rule of each kind that makes a region: a mutable array, a pair, a closure, a cell and the value of a constant.
 # src/leek/rules.md
 
 (fn []
-  (def {:alloc alloc :alloc-closure alloc-closure} ((import "./heap")))
+  (def {:immediate? immediate?
+        :alloc alloc
+        :alloc-closure alloc-closure
+        :alloc-leaf alloc-leaf} ((import "./heap")))
 
   (defn make-array-mut [s]
     "Make a mutable array of the step S's :elements."
@@ -30,7 +33,23 @@
     "Make a cell that holds the step S's :value, which it borrows."
     (s:write (alloc s:heap :cell [(s:use :value)] s:at)))
 
+  (defn materialize [s]
+    "Make a region that holds a copy of the step S's :template: a leaf, an
+     array of immediates, or one pair of two. Each leaf is a copy of its own,
+     so no two regions hold one host value."
+    (def t (get s:node :template))
+    (s:write (cond
+               (immediate? t) (s:stop :bad-operand)
+               (mutable? t) (s:stop :no-rule)
+               (or (string? t) (bytes? t))
+                 (alloc-leaf s:heap (freeze (thaw t)) s:at)
+               (and (array? t) (all? immediate? t)) (alloc s:heap :array t s:at)
+               (and (pair? t) (immediate? (first t)) (immediate? (rest t)))
+                 (alloc s:heap :pair [(first t) (rest t)] s:at)
+               true (s:stop :no-rule))))
+
   {:make-array-mut make-array-mut
+   :materialize-const materialize
    :list make-pair
    :make-closure make-closure
    :make-capture-cell make-cell})

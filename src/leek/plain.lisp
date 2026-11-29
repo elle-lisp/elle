@@ -4,12 +4,15 @@
 # src/leek/rules.md
 
 (fn []
-  (def {:pointer? pointer? :shape-of shape-of :items-of items-of}
-    ((import "./heap")))
+  (def {:pointer? pointer?
+        :immediate? immediate?
+        :shape-of shape-of
+        :items-of items-of
+        :host-of host-of} ((import "./heap")))
 
   (defn value-const [s]
-    "Write the step S's :value, which has to be a native."
-    (unless (native-fn? (get s:node :value)) (s:stop :bad-operand))
+    "Write the step S's :value, which has to be an immediate."
+    (unless (immediate? (get s:node :value)) (s:stop :bad-operand))
     (s:write (get s:node :value)))
 
   (defn count-items [s]
@@ -56,7 +59,8 @@
                  (%identical? a b)))))
 
   # A host value of each shape that has a type. The host answers a question
-  # about the type of a region for the witness of the region's shape.
+  # about the type of a region for the witness of the region's shape, and a
+  # leaf is its own witness.
   (def witnesses
     {:array [] :array-mut @[] :pair (pair nil nil) :closure (fn [] nil)})
 
@@ -64,7 +68,8 @@
     "The host value that has the type of V at the step S: V itself where it is
      an immediate, or the witness of the shape it points to. A cell has none."
     (if (pointer? v)
-      (let [w (get witnesses (shape-of s:heap v))]
+      (let [shape (shape-of s:heap v)
+            w (if (= :leaf shape) (host-of s:heap v) (get witnesses shape))]
         (when (nil? w) (s:stop :bad-operand))
         w)
       v))

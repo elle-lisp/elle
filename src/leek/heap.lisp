@@ -12,19 +12,25 @@
     "Whether V is a pointer, [:heap n], and not an immediate."
     (and (array? v) (= :heap (get v 0))))
 
+  (defn immediate? [x]
+    "Whether X is an immediate: no heap value of the subject's."
+    (or (nil? x) (= () x) (boolean? x) (number? x) (symbol? x) (keyword? x)
+        (native-fn? x)))
+
   (defn region-at [heap n]
     "The region numbered N."
     (get (get heap :regions) n))
 
   (defn shape-of [heap v]
-    "The shape of the value V points to, :array, :array-mut, :pair, :closure
-     or :cell, or nil for an immediate."
+    "The shape of the value V points to, :array, :array-mut, :pair, :closure,
+     :cell or :leaf, or nil for an immediate."
     (when (pointer? v)
       (get (region-at heap (get v 1)) :shape)))
 
   (defn items-of [heap v]
     "The elements of the array, the head and the tail of the pair, the
-     captures of the closure, or the one value of the cell, that V points to."
+     captures of the closure, or the one value of the cell, that V points to.
+     A leaf has none."
     (get (region-at heap (get v 1)) :items))
 
   (defn note [heap verdict]
@@ -62,6 +68,17 @@
   (defn function-of [heap v]
     "The function :id of the closure V points to."
     (get (region-at heap (get v 1)) :function))
+
+  (defn alloc-leaf [heap host at]
+    "A pointer to a new region made at AT, holding the leaf HOST: a host value
+     that holds no heap value, and that no other region holds."
+    (def v (alloc heap :leaf [] at))
+    (put (region-at heap (get v 1)) :host host)
+    v)
+
+  (defn host-of [heap v]
+    "The host value of the leaf V points to."
+    (get (region-at heap (get v 1)) :host))
 
   (defn let-go [heap]
     "Record that a step took a pointer out of a register or of a region's
@@ -133,6 +150,7 @@
   {:make-heap make-heap
    :regions-of regions-of
    :pointer? pointer?
+   :immediate? immediate?
    :region-at region-at
    :note note
    :let-go let-go
@@ -141,6 +159,8 @@
    :alloc alloc
    :alloc-closure alloc-closure
    :function-of function-of
+   :alloc-leaf alloc-leaf
+   :host-of host-of
    :store store
    :move-into move-into
    :move-out move-out
