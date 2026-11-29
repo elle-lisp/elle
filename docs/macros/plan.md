@@ -1,6 +1,6 @@
 # Macros: the plan
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-28 -->
 
 The order the macro design lands in, what each part changes, and the decisions still open.
 
@@ -68,7 +68,7 @@ show. The harness goes when the old walk goes.
 | A local binding shadows a macro | Code that binds a macro's name and still calls the macro in that scope |
 | A macro and a variable share one namespace | A unit that defines both under one name |
 | A `defmacro` in a body ends with the body | Code after a function that calls a macro the function defined |
-| A pattern and a parameter list are not expanded | A parameter list whose first name is a macro's, which is a compile error today |
+| A binding pattern and a parameter list are not expanded, as a `match` pattern is not ([match.md](../match.md)) | A parameter list whose first name is a macro's, which is a compile error today |
 | `begin-for-syntax` goes | Every unit that uses it |
 
 A rename rule carries each syntax operation to its new name, and one rule

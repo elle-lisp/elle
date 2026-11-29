@@ -1,6 +1,6 @@
 # Pattern Matching
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-28 -->
 
 `match` dispatches on the structure and value of data. Arms are tried
 top to bottom; the first pattern that matches (and whose guard, if any,
@@ -316,6 +316,20 @@ make later ones dead: a failed guard retries the remaining alternatives
 (see Guards above), so `(or (x . _) (_ . x)) when (= x 5)` is legal —
 the second alternative is reachable through guard fallthrough. Coverage
 by earlier *arms* still applies to guarded arms as usual.
+
+## A pattern is not expanded
+
+No macro expands inside a pattern, so a list pattern whose head names a macro
+binds that name. The value, each guard and each body expand as code.
+
+```lisp
+(assert (= (match (list 1 2)
+             (when a) [when a]
+             _ :other) [1 2]))
+(assert (= (match 3
+             x when (when (> x 2) true) (unless false x)
+             _ 0) 3))
+```
 
 ## Syntax objects
 
