@@ -1,6 +1,6 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-## sdl/text-size and sdl/render-text-blended hand SDL3_ttf the text's length in bytes, so text outside ASCII is measured and drawn whole.
+## SDL3_ttf measures and draws text outside ASCII whole, and a font that does not open raises :sdl-error.
 ## lib/sdl3/texture.lisp
 ##
 ## SDL3_ttf reads its length argument in bytes, and `length` of a string
@@ -48,6 +48,19 @@
                   " then " w2)))
 
 (println "  2. render-text-blended draws all of \"éé\"")
+
+## ── 3. a font that does not open raises :sdl-error ──────────────────
+
+# SDL answers NULL, which an FFI call reads as nil. The counter-factual
+# tested the pointer with ptr/to-int, which raises :argument-error on nil
+# before check-ptr can raise SDL's own error.
+(with-temp-dir dir
+  (let [[ok? err] (protect (sdl:open-font (path/join dir "none.ttf") 12))]
+    (assert (not ok?) "open-font: a missing font does not open")
+    (assert (= (get err :error) :sdl-error)
+            (string "open-font: a missing font raises :sdl-error, got " err))))
+
+(println "  3. a font that does not open raises :sdl-error")
 
 (sdl:close-font font)
 (sdl:ttf-quit)
