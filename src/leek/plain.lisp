@@ -1,6 +1,6 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# Leek's rule of each kind whose result is an immediate: a constant, an operation, an identity, a type and a length.
+# Leek's rule of each kind whose result is an immediate: a constant, an operation, an identity, a type, a length and a Has.
 # src/leek/rules.md
 
 (fn []
@@ -103,6 +103,22 @@
      :is-set (fixed %set? false)
      :is-set-mut (fixed %set? true)})
 
+  # Applied as a value, the intrinsic checks its operands as it runs.
+  (def host-has %has?)
+
+  (defn has [s]
+    "Write what the host's %has? answers for the leaf the step S's :obj points
+     to and its :key: an immediate, or the host value of a leaf."
+    (def obj (s:shaped :obj |:leaf|))
+    (def key (s:use :key))
+    (when (and (pointer? key) (not (= :leaf (shape-of s:heap key))))
+      (s:stop :no-rule))
+    (def [ok? r]
+      (protect (host-has (host-of s:heap obj)
+                         (if (pointer? key) (host-of s:heap key) key))))
+    (unless ok? (s:stop :bad-operand))
+    (s:write r))
+
   (defn count-array [s]
     "Write the number of elements of the array the step S's :src points to, or
      0 for a value that is no array."
@@ -119,6 +135,7 @@
           :convert (operate [:src])
           :identical identical
           :type-of (of-type %type-of)
+          :has has
           :check-signal-bound (fn [s]
                                 (s:use :src)
                                 nil)}

@@ -1,10 +1,10 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# Leek's rule of each kind that reads an argument of its frame, a capture of its closure, an element of a pair, or the value of a cell.
+# Leek's rule of each kind that reads an argument of its frame, a capture of its closure, an element of a pair or an array, or a cell.
 # src/leek/rules.md
 
 (fn []
-  (def {:items-of items-of} ((import "./heap")))
+  (def {:shape-of shape-of :items-of items-of} ((import "./heap")))
   (def {:check-held check-held} ((import "./reach")))
 
   (defn closure-of [s]
@@ -31,9 +31,31 @@
      which has to be of a shape in SHAPES."
     (fn [s] (s:write (get (items-of s:heap (s:shaped field shapes)) i))))
 
+  (defn held [shapes at absent raises?]
+    "A rule that reads the step's :src, and writes its item at AT, or at the
+     step's :index where AT is nil. The value has to be of a shape in SHAPES
+     and hold that item. For any other value the rule writes ABSENT, or stops
+     where RAISES?. A cell is no value a unit reads this way."
+    (fn [s]
+      (def v (s:use :src))
+      (def shape (shape-of s:heap v))
+      (when (= :cell shape) (s:stop :bad-operand))
+      (def i (if (nil? at) (get s:node :index) at))
+      (def items (if (has? shapes shape) (items-of s:heap v) []))
+      (cond
+        (< i (length items)) (s:write (get items i))
+        raises? (s:stop :bad-operand)
+        true (s:write absent))))
+
   {:param param
    :load-capture-raw load-capture-raw
    :load-self (fn [s] (s:write (closure-of s)))
    :first (item :pair |:pair| 0)
    :rest (item :pair |:pair| 1)
-   :load-capture-cell (item :cell |:cell| 0)})
+   :load-capture-cell (item :cell |:cell| 0)
+   :first-or-nil (held |:pair| 0 nil false)
+   :rest-or-nil (held |:pair| 1 () false)
+   :array-mut-ref-or-nil (held |:array :array-mut| nil nil false)
+   :first-destructure (held |:pair| 0 nil true)
+   :rest-destructure (held |:pair| 1 nil true)
+   :array-mut-ref-destructure (held |:array :array-mut| nil nil true)})
