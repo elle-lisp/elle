@@ -1,3 +1,4 @@
+// audited: 2026-11-29
 //! LSP server main loop and JSON-RPC dispatch.
 
 use crate::lsp::{
@@ -195,7 +196,7 @@ fn handle_request(request: &Value, compiler_state: &mut CompilerState) -> (Value
                         "workspaceSymbolProvider": true,
                         "documentFormattingProvider": true,
                         "completionProvider": {
-                            "resolveProvider": true,
+                            "resolveProvider": false,
                             "triggerCharacters": ["("]
                         }
                     },

@@ -61,7 +61,8 @@ provider returns.
 
 Completion's builtin names are the global functions of the compile context,
 less the `%` intrinsics and the `__` gensyms. Their documentation, and hover's,
-comes from the VM's docs map.
+comes from the VM's docs map. Each item carries its documentation, so the
+server advertises no `completionItem/resolve`.
 
 `workspace/didChangeWatchedFiles` compiles again each changed file that is
 open, and ignores the rest. No index spans the workspace, so rename cannot

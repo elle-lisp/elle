@@ -153,6 +153,22 @@
             "completion includes +"))
   (shutdown s))
 
+# The protocol answers a resolve with a CompletionItem. A client that reads
+# `resolveProvider` true sends each selected item back, and a null in its place
+# loses the item.
+(eprintln "scenario: a server that advertises resolve answers it with the item")
+(let [s (start)
+      caps (get (initialize s) "capabilities")
+      item {:label "+" :kind 3}]
+  (when (get (get caps "completionProvider") "resolveProvider")
+    (send s {:jsonrpc "2.0" :id 2 :method "completionItem/resolve" :params item})
+    (let [r (receive s)
+          result (get r "result")]
+      (assert (= (get r "id") 2) "resolve answers its id")
+      (assert (and (struct? result) (= (get result "label") "+"))
+              (string "resolve answers the item it was sent: " r))))
+  (shutdown s))
+
 (eprintln "scenario: a change publishes new diagnostics")
 (let [s (start)]
   (initialize s)
