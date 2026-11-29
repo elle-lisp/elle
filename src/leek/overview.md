@@ -25,10 +25,10 @@ shares no code with the compiler. `elle leek` waits for a lowering that emits
 | [call.lisp](call.lisp) | The rules of Call and TailCall |
 | [natives.lisp](natives.lisp) | A Call of a native: run on copies of its arguments, and read by its `:spec` |
 | [flow.lisp](flow.lisp) | The rule of each terminator |
+| [plant.lisp](plant.lisp) | The faults a clean unit can hold, and the law over them ([planting](plant.md)) |
 
-Four designs are not built: [the kinds leek does not run yet](kinds.md),
-[the check of a native](natives.md), [planting](plant.md) and
-[fibers](fibers.md).
+Three designs are not built: [the kinds leek does not run yet](kinds.md),
+[the check of a native](natives.md) and [fibers](fibers.md).
 
 ## What it answers
 
@@ -230,4 +230,5 @@ Leek's tests are language tests: files named `leek-*.lisp` at the top of
 [tests/lang](../../tests/lang/overview.md). Each runs a hand-built unit, built
 with the helpers of [the points](../../docs/spec/points.md), and reads no
 implementation artifact. Each planted fault has a twin that places the free
-where the fault does not arise, and leek gives the twin no verdict.
+where the fault does not arise, and leek gives the twin no verdict. The twins
+stand in one helper, where the law of [planting](plant.md) reads them.

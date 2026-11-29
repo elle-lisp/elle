@@ -10,4 +10,4 @@ Up: [..](../AGENTS.md)
 - [kinds.md](kinds.md) — **The kinds leek does not run yet** A design, not yet built: the shapes and the owner that new rules need, each kind leek has no rule for, and the kind test.
 - [natives.md](natives.md) — **Natives in leek, checked** A design, not yet built: leek hands a native a deep copy of each argument, and checks what the native did against its `:spec`.
 - [overview.md](overview.md) — **Leek** Leek runs a unit of the region IR on regions it holds as data, and reports each step where the run breaks a memory invariant.
-- [plant.md](plant.md) — **Planting faults** A design, not yet built: a module that plants each fault a clean unit can hold, and names the verdict leek has to give.
+- [plant.md](plant.md) — **Planting faults** Planting writes each fault a clean unit can hold, names the verdict leek has to give for it, and checks that leek gives that verdict.
