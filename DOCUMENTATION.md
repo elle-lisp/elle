@@ -1,6 +1,6 @@
 # Documentation policy
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-29 -->
 <!-- policy: 2026-11-12 -->
 
 Every document and every source file says what is true now, names the document
@@ -51,6 +51,10 @@ year ago.
 **A false stamp is worse than none.** An unstamped file waits in the queue for
 somebody to reach it. A stamped one has left the queue, so a wrong claim stops
 anybody being sent back.
+
+**A tool's edit is not a touch.** An edit that changes no claim, made by a
+repository tool, leaves the stamp alone. A repository's own section names each
+such tool, and the check that tells its edit from a hand edit.
 
 A source file carries the stamp in its header block. A document carries it in an
 HTML comment under the title.
@@ -376,12 +380,11 @@ that carries this file. These rules belong to this one.
 - A file past its row is a `regression`, which the remedies above answer, and a
   file a whole bucket under its row is `stale`. A file back under its cap leaves
   its row `missing`, so delete the row.
-- One more row pins the excess: each bucket less its file's cap, summed.
-  `elle-rig test --repin` adopts the row of a source new to the ledger, and the
-  excess then reads as a `regression`, which it refuses.
-- The size producer holds the list a table is admitted to, because the runner
-  alone reads the ledger. A table's excess is a reading of its own, apart from
-  the excess that has to fall.
+- The excess is each row's bucket less its file's cap, summed over the files
+  that are not tables, and it never rises over the base
+  ([the ratchet](docs/ratchet.md)).
+- A re-pin's edit to a ledger row is not a touch
+  ([the audit queue](docs/impl/audit.md)).
 - [The prose checks](tests/prose.rs) hold every stamped file to the rules a
   machine decides here. Every link resolves, no document is named in a bare
   code span, and every call-out is present and under 140 characters.
@@ -389,8 +392,7 @@ that carries this file. These rules belong to this one.
   names. A file stamped with a deviation is exempt from all of them. The stamp
   claims sentence length and repeated sentences by hand.
 - [The audit queue](docs/impl/audit.md) owns `scripts/audit`: the queue, the
-  commit gate, the files exempt by name, and the counts
-  [the audit producer](tests/ratchet/audit.lisp) pins.
+  commit gate, the files exempt by name, and the counts.
 - A module under `lib/` keeps its documents under `docs/stdlib/`, at the path
   the module has under `lib/`. `elle` runs a `.md` file as a program, and a
   search of `lib/` finds code alone.
@@ -401,8 +403,7 @@ that carries this file. These rules belong to this one.
   ([the generated index](tools/agents/overview.md)). Edit the document, never
   the index.
 - `make doctest` runs every `lisp` fence in the documents
-  [the root guide](AGENTS.md) names, so a claim in one fails the build when it
-  goes stale.
+  [the root guide](AGENTS.md) names, so a stale claim in one fails the build.
 - A pull request lands as one squashed commit. Its title is the subject, and
   GitHub appends ` (#N)`, so keep a title to 47 characters or fewer. Its body is
   the commit's body.
