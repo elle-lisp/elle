@@ -21,7 +21,6 @@ test, because it reads the lowerer's own list of kinds.
 
 | Shape | Its items | What makes it |
 |-------|-----------|---------------|
-| `:cell` | one value | MakeCaptureCell |
 | `:struct`, `:struct-mut` | each key, then that key's value | a native, and a struct constant |
 | `:leaf` | none: the region holds one host value that holds no heap value | a string, a set or bytes that a native or a constant makes |
 
@@ -54,9 +53,6 @@ Each rule joins the module that the last column names
 |------|----------------|--------|
 | ValueConst of a heap value | writes the pointer to the constant's region | [make](make.lisp) |
 | MaterializeConst | makes a region that holds a fresh copy of its template | [make](make.lisp) |
-| MakeCaptureCell | makes a `:cell` that holds `:value` | [make](make.lisp) |
-| LoadCaptureCell | writes the value the cell holds | [read](read.lisp) |
-| StoreCaptureCell | writes `:value` over the cell's value, which keeps its owner | [own](own.lisp) |
 | Freeze, ArraySliceFrom, StructRest | makes a region that holds an immutable copy of the items it reads, each pointer kept | [make](make.lisp) |
 | FirstOrNil, RestOrNil, ArrayMutRefOrNil, StructGetOrNil | writes the element, or nil where its container has none | [read](read.lisp) |
 | FirstDestructure, RestDestructure, ArrayMutRefDestructure, StructGetDestructure | writes the element, and raises where its container has none | [read](read.lisp) |

@@ -19,8 +19,8 @@ shares no code with the compiler. `elle leek` waits for a lowering that emits
 | [reach.lisp](reach.lisp) | What a value reaches, and the check of each invariant |
 | [kinds.lisp](kinds.lisp) | The step, the two tables of rules, and the rule of a step's kind |
 | [make.lisp](make.lisp) | The rule of each kind that makes a region |
-| [read.lisp](read.lisp) | The rule of each kind that reads an argument, an element or a capture |
-| [own.lisp](own.lisp) | The rules of Move, Release and Pop |
+| [read.lisp](read.lisp) | The rule of each kind that reads an argument, an element, a capture or a cell |
+| [own.lisp](own.lisp) | The rules of Move, Release, Pop and StoreCaptureCell |
 | [plain.lisp](plain.lisp) | The rule of each kind whose result is an immediate |
 | [call.lisp](call.lisp) | The rules of Call and TailCall |
 | [natives.lisp](natives.lisp) | A Call of a native: run on copies of its arguments, and read by its `:spec` |
@@ -70,9 +70,9 @@ error of a Call also names its native as `:native`.
 ## The model
 
 Each step that allocates makes one region, and that region holds the one value
-the step makes: an array, a mutable array, a pair or a closure. A pointer is
-`[:heap n]`, where `n` numbers the regions in the order the run makes them. No
-immediate is an array, so no pointer reads as an immediate.
+the step makes: an array, a mutable array, a pair, a closure or a cell. A
+pointer is `[:heap n]`, where `n` numbers the regions in the order the run
+makes them. No immediate is an array, so no pointer reads as an immediate.
 
 Each region has an owner: the fiber, or the region of a container
 ([the memory model](../../docs/spec/memory.md)). A step that makes a value
@@ -99,12 +99,14 @@ so neither draws one.
 
 For the second invariant, the roots are the registers of each frame on the
 stack, and the closure each frame runs. A region is reached when a root's value
-reaches it. Leek checks after each step that writes over a register that held
-a pointer, and where a frame ends: at a Return, and at a TailCall that enters
+reaches it. Leek checks after each step that writes over a pointer in a
+register, or takes one out of a region's value. Each region that is neither
+freed nor reached draws `:unreached` once.
+
+Leek also checks where a frame ends: at a Return, and at a TailCall that enters
 a closure. A callee's Return has the result and the frames below it as the
 roots, and the entry function's Return has the result alone. A TailCall has
-the frames left on the stack. Each region that is neither freed nor reached
-draws `:unreached` once.
+the frames left on the stack.
 
 ## The rules
 
@@ -151,11 +153,14 @@ for a Release's value and a jump's arguments.
 | MakeArrayMut | makes a region whose value is a mutable array of `:elements`, and writes its pointer into `:dst` |
 | List | makes a region whose value is a pair of `:head` and `:tail`, and writes its pointer into `:dst` |
 | MakeClosure | makes a region whose value is a closure over `:captures`, as the closures below say, and writes its pointer into `:dst` |
+| MakeCaptureCell | makes a region whose value is a cell that holds `:value`, and writes its pointer into `:dst` |
 | LoadCaptureRaw | writes capture `:index` of the frame's closure into `:dst` |
 | LoadSelf | writes the pointer to the frame's closure into `:dst` |
 | First, Rest | writes the head or the tail of the pair `:pair` points to into `:dst` |
+| LoadCaptureCell | writes the value of the cell `:cell` points to into `:dst` |
 | Length | writes the number of elements of the array or mutable array `:src` points to into `:dst` |
 | Pop | takes the last element out of the mutable array `:src` points to, and writes it into `:dst`; the element keeps its owner until a Move. An array with no element stops leek with `:bad-operand` |
+| StoreCaptureCell | writes `:value` over the value of the cell `:cell` points to; the old value keeps its owner until a Move |
 | Call | runs the native in `:func` on `:args`, as the natives below say, or the closure, as the closures below say, and writes its result into `:dst` |
 | TailCall | runs as a Call, but its frame ends where it enters a closure |
 | Move | makes the region of `:into` the owner of the region `:value` points to, or gives that region to the fiber where the Move has no `:into` |
@@ -202,7 +207,8 @@ Leek reads the native's `:spec` from `compile/primitives`
 stops leek with `:no-spec`. A `:spec` with a crossing or a resumed parameter,
 or a payload result, stops leek with `:no-rule`, because leek holds no fiber.
 An argument that points to a closure stops leek with `:no-rule`, because the
-native would run the closure outside leek.
+native would run the closure outside leek. An argument that points to a cell
+stops leek with `:no-rule` too, because no host value stands for a cell.
 
 Leek calls the native itself, on a copy of each argument that points to a
 region. A copy holds the items of the region's value, and each pointer among
