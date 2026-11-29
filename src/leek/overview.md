@@ -16,6 +16,7 @@ shares no code with the compiler. `elle leek` waits for a lowering that emits
 | [leek.lisp](leek.lisp) | `leek`: the frame, the run from block to block, and the answer |
 | [heap.lisp](heap.lisp) | The regions: making, owning, freeing, and what a value reaches |
 | [kinds.lisp](kinds.lisp) | The rule of each kind leek runs |
+| [natives.lisp](natives.lisp) | The rule of a Call: a native run on copies of its arguments, read by its `:spec` |
 
 ## What it answers
 
@@ -37,25 +38,32 @@ and `p` the step's point in view order.
 | `:twice` | a free reaches a region that is already freed | `:freed`, the point of the first free |
 | `:unreached` | a region that nothing reaches is not freed | `:made`, the point of the step that made the region |
 
-A unit that holds a kind with no rule below stops leek with the error
-`{:error :leek :reason :no-rule :kind kind :at point}`. So does a step that
-applies its kind to a value the kind does not take, with the reason
-`:bad-operand`. Neither is a verdict, because the run has no meaning past it.
+Leek stops with the error `{:error :leek :reason reason :kind kind :at point}`
+where the run has no meaning past a step, so the error is not a verdict. The
+error of a Call also names its native as `:native`.
+
+| `:reason` | Where leek stops |
+|-----------|------------------|
+| `:no-rule` | a kind with no rule below, or a Call that leek cannot run, as the natives below say |
+| `:bad-operand` | a step that applies its kind to a value the kind does not take, or a native that raises an error |
+| `:no-spec` | a Call to a native that declares no `:spec` |
 
 ## The model
 
 Each step that allocates makes one region, and that region holds the one value
-the step makes. A pointer is `[:heap n]`, where `n` numbers the regions in the
-order the run makes them. No immediate is an array, so no pointer reads as an
-immediate.
+the step makes: an array, a mutable array or a pair. A pointer is `[:heap n]`,
+where `n` numbers the regions in the order the run makes them. No immediate is
+an array, so no pointer reads as an immediate.
 
 Each region has an owner: the fiber, or the region of a container
-([the memory model](../../docs/spec/memory.md)). A step that makes a container
-over an operand whose region the fiber owns makes the container's region that
-region's owner. That is the Store rule for a mutable container, and the
-Allocation operand rule for an immutable one
-([the ownership rules](../../docs/spec/ownership.md)). The region of any other
-operand keeps its owner, and the container holds a pointer to it.
+([the memory model](../../docs/spec/memory.md)). A step that makes a container,
+or stores into one, makes the container's region the owner of each region the
+container holds that the fiber owns. That is the Store rule for a mutable
+container, and the Allocation operand rule for an immutable one
+([the ownership rules](../../docs/spec/ownership.md)). Any other region the
+container holds keeps its owner, and the container holds a pointer to it. A
+container stored into itself, or into a region it owns, also keeps a pointer,
+so no chain of owners is a cycle.
 
 A free frees the region it names, and every region whose chain of owners
 reaches that region. A Release frees the region its value's pointer names, and
@@ -80,7 +88,7 @@ nor reached draws `:unreached` once.
 
 ## The kinds
 
-Leek runs one function, so a call is a kind with no rule yet. Each register
+Leek runs one function, so a Call runs a native and no closure. Each register
 the kinds below read is a read under the first invariant, but for a Release's
 value and a jump's arguments.
 
@@ -88,14 +96,45 @@ value and a jump's arguments.
 |------|----------------|
 | Param | writes argument `:index` into `:dst` |
 | Const | writes `:value` into `:dst` |
-| MakeArrayMut | makes a region whose value is an array of `:elements`, and writes its pointer into `:dst` |
+| ValueConst | writes `:value`, a native, into `:dst`; any other value stops leek with `:bad-operand` |
+| MakeArrayMut | makes a region whose value is a mutable array of `:elements`, and writes its pointer into `:dst` |
 | List | makes a region whose value is a pair of `:head` and `:tail`, and writes its pointer into `:dst` |
 | First, Rest | writes the head or the tail of the pair `:pair` points to into `:dst` |
-| Length | writes the number of elements of the array `:src` points to into `:dst` |
+| Length | writes the number of elements of the array or mutable array `:src` points to into `:dst` |
+| Call | runs the native in `:func` on `:args`, as the natives below say, and writes its result into `:dst` |
 | Release | frees, as the model says |
 | Jump | writes each of `:args` into the target block's parameter at its position, then runs that block |
 | Branch | runs `:then-label` with `:then-args` where `:cond` is neither nil nor false, and `:else-label` with `:else-args` otherwise, as a Jump does |
 | Return | ends the run with `:value` |
+
+## The natives
+
+A Call reads its callee, then each argument. A callee that is not a native
+stops leek with `:no-rule`. Leek reads the native's `:spec` from
+`compile/primitives` ([the data form](../../docs/spec/form.md)), and a native
+that declares none stops leek with `:no-spec`. A `:spec` with a crossing or a
+resumed parameter, or a payload result, stops leek with `:no-rule`, because
+leek holds no fiber.
+
+Leek calls the native itself, on a copy of each argument that points to a
+region. A copy holds the items of the region's value, and each pointer among
+them stays a pointer. Two arguments that point to one region share one copy.
+A native that raises an error stops leek with `:bad-operand`.
+
+The `:spec` says what leek keeps of the call:
+
+| The `:spec` says | What leek does |
+|------------------|----------------|
+| a parameter stored into `[:param j]` | writes the copy of argument `j` back into its region, as a store into that container |
+| a fresh result | makes a region that holds the native's result, as a step that allocates |
+| `[:itself i]` | writes argument `i` |
+| an alias or an immediate result | writes the native's result |
+
+A copy inside what leek keeps reads as the pointer to its region. A heap value
+that the native made inside its result stops leek with `:no-rule`, because a
+region holds one value: `(list 1 2)` makes two pairs. Leek keeps nothing else
+of a copy, so a native that writes to an argument its `:spec` names no place
+for writes to nothing leek reads.
 
 ## Tests
 
