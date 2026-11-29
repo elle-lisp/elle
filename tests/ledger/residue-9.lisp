@@ -128,6 +128,7 @@
 ["tests/impl/region-view-leak.lisp" :residue 0]
 ["tests/lang/iflet.lisp" :residue 3]
 ["tests/lang/quoting.lisp" :residue 3]
+["tests/lang/sdl3-pixfmt.lisp" :residue 27]
 ["tests/lang/sdl3-text.lisp" :residue 27]
 ["tests/lang/syntax-nodes.lisp" :residue 0]
 ["tests/lang/syntax-names.lisp" :residue 0]
