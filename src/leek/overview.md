@@ -164,11 +164,12 @@ The `:spec` says what leek keeps of the call:
 | `[:itself i]` | writes argument `i` |
 | an alias or an immediate result | writes the native's result |
 
-A copy inside what leek keeps reads as the pointer to its region. A heap value
-that the native made inside its result stops leek with `:no-rule`, because a
-region holds one value: `(list 1 2)` makes two pairs. Leek keeps nothing else
-of a copy, so a native that writes to an argument its `:spec` names no place
-for writes to nothing leek reads.
+A copy inside what leek keeps reads as the pointer to its region. Leek knows a
+copy by `%identical?`, so two regions that hold equal values read back as two.
+A heap value that the native made inside its result stops leek with
+`:no-rule`, because a region holds one value: `(list 1 2)` makes two pairs.
+Leek keeps nothing else of a copy, so a native that writes to an argument its
+`:spec` names no place for writes to nothing leek reads.
 
 ## Tests
 

@@ -31,7 +31,7 @@ After the call, leek names each host value the native answered or stored:
 | The host value | Its name |
 |----------------|----------|
 | an immediate | itself |
-| a copy, by `identical?` | the pointer to the region it copies |
+| a copy, by `%identical?` | the pointer to the region it copies |
 | any other heap value | new: the native made it |
 
 A new value is kept only as a fresh result, and it has to hold no second new

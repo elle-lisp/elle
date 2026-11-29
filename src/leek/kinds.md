@@ -34,7 +34,8 @@ read a struct by its shape, and a `:leaf` by its host value, as
 
 A heap constant belongs to no fiber of the run. Its region has the owner
 `:outside`: one region for each constant, made the first time a ValueConst
-loads it, and compared with `identical?`.
+loads it. Leek compares two constants with `%identical?`, because `identical?`
+compares contents.
 
 | Step | On a region the outside owns |
 |------|------------------------------|
