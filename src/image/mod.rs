@@ -14,12 +14,15 @@
 //! carries the portable immediates, symbols, keywords and native-fns among
 //! them. `boot` is the configuration that dumps a booted instance and hydrates
 //! one. The environment configuration image.md designs has no code yet.
+//! `parcel` moves a sealed region to another store of this process with no
+//! file at all (docs/impl/send/parcel.md).
 
 pub mod boot;
 mod dump;
 mod format;
 mod hydrate;
 pub(crate) mod layout;
+mod parcel;
 mod source;
 mod verify;
 
@@ -29,6 +32,7 @@ mod tests;
 pub use dump::{dump, seal, Policy, Sealed};
 pub use format::{fingerprint, sections, Sections};
 pub use hydrate::{hydrate, hydrate_path};
+pub use parcel::{Attached, Parcel};
 pub use source::ImageSource;
 
 use crate::hir::region::RuntimeRegion;

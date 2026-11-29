@@ -13,10 +13,6 @@ use crate::value::build;
 use crate::value::closure::CodeBuilder;
 use crate::value::Arity;
 
-// The cells of the move column for a standard-stream port, a channel half and
-// an FFI type descriptor are carried, which only a parcel can do, so no pin
-// here seals one of them under that column.
-
 /// Whether the copy's own bytes hold the slot `at`.
 fn inside(copy: Value, at: usize) -> bool {
     let base = copy.as_heap_ptr().expect("the copy is a heap value") as usize;
@@ -93,22 +89,85 @@ fn a_stdio_port_is_rebuilt_as_a_default_and_refused_elsewhere() {
 #[test]
 fn a_channel_half_and_a_type_descriptor_are_refused_by_an_image() {
     let mut rt = crate::runtime::Runtime::new();
-    let halves = {
-        let (vm, symbols, cctx) = rt.parts();
-        crate::pipeline::eval_all("(chan)", symbols, vm, cctx, "<seal-chan>").expect("eval")
-    };
-    let (heap, _) = rt.heap_and_symbols();
+    let pair = halves(&mut rt);
+    let heap = rt.heap();
     let region = heap.new_runtime_region();
     let ffi = heap.alloc_in_region(
         HeapObject::FFIType(crate::ffi::types::TypeDesc::I32),
         region,
     );
-    let pair = elements(halves);
     for policy in [BOOT, ENV, OPT_IN, BYTES] {
         refuses(heap, pair[0], policy, "chan/sender");
         refuses(heap, pair[1], policy, "chan/receiver");
         refuses(heap, ffi, policy, "FFIType");
     }
+}
+
+/// A channel's two halves, made in `rt`.
+fn halves(rt: &mut crate::runtime::Runtime) -> Vec<Value> {
+    let (vm, symbols, cctx) = rt.parts();
+    let pair = crate::pipeline::eval_all("(chan)", symbols, vm, cctx, "<seal-chan>").expect("eval");
+    elements(pair)
+}
+
+// The move column carries a channel half, an FFI type descriptor and a
+// standard-stream port. Each copy points at a slot the seal reserved in its
+// own region, and the seal records one entry for it, however many references
+// name the source. A parameter's stdio default is carried too, not rebuilt.
+#[test]
+fn the_move_column_carries_a_channel_half_a_type_and_a_port() {
+    let mut rt = crate::runtime::Runtime::new();
+    let pair = halves(&mut rt);
+    let heap = rt.heap();
+    let region = heap.new_runtime_region();
+    let ffi = heap.alloc_in_region(
+        HeapObject::FFIType(crate::ffi::types::TypeDesc::I32),
+        region,
+    );
+    let stdout = port_value(heap, Port::stdout());
+    for value in [pair[0], pair[1], ffi, stdout] {
+        let s = sealed(heap, value, MOVE);
+        let at = s.root.as_heap_ptr().expect("the copy is a heap value") as usize;
+        assert_eq!(s.carried_slots(), [at], "the copy names no carried slot");
+        assert_eq!(heap.owning_region_of(s.root), Some(s.region));
+        heap.decref_region_if_present(s.region);
+    }
+    let twice = build::array(heap, [stdout, stdout], region);
+    let s = sealed(heap, twice, MOVE);
+    assert_eq!(s.carried_slots().len(), 1, "one port took two slots");
+    heap.decref_region_if_present(s.region);
+
+    let param = heap.alloc_in_region(
+        HeapObject::Parameter {
+            id: 5,
+            default: stdout,
+            traits: Value::NIL,
+        },
+        region,
+    );
+    let s = sealed(heap, param, MOVE);
+    assert!(s.reconstructions.is_empty(), "the move rebuilt the default");
+    let HeapObject::Parameter { default, .. } = (unsafe { deref(s.root) }) else {
+        panic!("the copy of a parameter is not one");
+    };
+    let at = default.as_heap_ptr().expect("a carried default") as usize;
+    assert_eq!(s.carried_slots(), [at], "the default names no carried slot");
+    heap.decref_region_if_present(s.region);
+}
+
+// A closed half has no crossbeam end to clone, so a move refuses it by name.
+#[test]
+fn a_closed_channel_half_refuses_a_move() {
+    use crate::primitives::chan::{ChanReceiver, ChanSender};
+    let mut rt = crate::runtime::Runtime::new();
+    let pair = halves(&mut rt);
+    let sender = pair[0].as_external::<ChanSender>().expect("a sender");
+    sender.0.borrow_mut().take();
+    let receiver = pair[1].as_external::<ChanReceiver>().expect("a receiver");
+    receiver.0.borrow_mut().take();
+    let heap = rt.heap();
+    refuses(heap, pair[0], MOVE, "closed chan/sender");
+    refuses(heap, pair[1], MOVE, "closed chan/receiver");
 }
 
 // A native-fn outside the canonical tables is an id only this process can

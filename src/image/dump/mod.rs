@@ -98,6 +98,14 @@ pub struct Sealed {
     pub(crate) reconstructions: std::collections::HashMap<usize, super::format::Ctor>,
 }
 
+impl Sealed {
+    /// The address of every slot the seal reserved for a carried value.
+    #[cfg(test)]
+    pub(crate) fn carried_slots(&self) -> Vec<usize> {
+        Vec::new()
+    }
+}
+
 /// Copy `root`'s graph into a fresh scratch region under `policy`, then run
 /// the finish pass (docs/impl/send/walk.md).
 ///

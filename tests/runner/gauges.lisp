@@ -1,5 +1,5 @@
-(elle/epoch 18)
-## audited: 2026-11-24
+(elle/epoch 19)
+## audited: 2026-11-29
 ## The runner reads every heap gauge on its own heap and on its test code's heaps, per file.
 ## tests/runner/overview.md
 ## docs/test-gauges.md
@@ -22,7 +22,7 @@
    "one-page-frees" "empty-frees" "one-object-frees" "few-object-frees"
    "many-object-frees" "adopts" "adopts-into-empty" "owned" "owned-frees"
    "owned-free-pages" "owned-free-objects" "owned-one-page-frees" "rescues"
-   "rescue-survivors" "extracts" "reparents"])
+   "rescue-survivors" "extracts" "reparents" "detaches" "attaches"])
 
 (defn this-run [db rest]
   "The rows REST selects from the latest run's gauges."

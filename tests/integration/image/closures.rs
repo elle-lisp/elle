@@ -1,8 +1,9 @@
-// audited: 2026-10-22
+// audited: 2026-11-29
 // A closure and its code object cross the body, field by field and sharing
 // kept.
 // docs/impl/image/sealing.md
 // docs/impl/image/pins.md
+// docs/impl/send/parcel.md
 
 use super::*;
 use elle::hir::region::StaticRegion;
@@ -355,17 +356,16 @@ fn a_compiled_closure_answers_a_call_after_hydration() {
     );
 }
 
-// A hydrated closure sent to a worker carries its LIR, read out of the
-// image's pages, so the worker's JIT can compile what arrives. The
-// counter-factual is a sender that drops the LIR: the worker would run the
+// A hydrated closure moved to another heap carries its LIR, read out of the
+// image's pages, so the receiver's JIT can compile what arrives. The
+// counter-factual is a move that drops the LIR: the receiver would run the
 // closure interpreted with every answer still right.
 #[test]
-fn a_hydrated_closure_sends_its_lir() {
+fn a_hydrated_closure_moves_with_its_lir() {
     use elle::lir::code::Op;
-    use elle::lir::{LirOwned, LirView};
-    use elle::value::{SendBundle, SendValue};
+    use elle::lir::LirView;
 
-    let dir = crate::common::ScratchDir::new("image-closure-send-lir");
+    let dir = crate::common::ScratchDir::new("image-closure-move-lir");
     let path = dir.join("compiled.image");
     let ops = |v: &LirView<'_>| v.nodes().map(|n| n.op()).collect::<Vec<Op>>();
 
@@ -380,17 +380,19 @@ fn a_hydrated_closure_sends_its_lir() {
 
     let mut dst = FiberHeap::new();
     let hydrated = image::hydrate_path(&mut dst, &mut SymbolTable::new(), &path).expect("hydrate");
-    let bundle = SendBundle::from_value(hydrated.root, &dst, None).expect("a closure is sendable");
-    let SendValue::Ref(idx) = bundle.root else {
-        panic!("a closure bundle roots at an interned closure");
-    };
-    let sent = &bundle.closures[idx];
-    let code = sent.lir.clone().expect("the sent closure lost its LIR");
-    let arrived = LirOwned::from_parts(code, vec![Value::NIL; sent.lir_values.len()])
-        .expect("the sent LIR names every value it carries");
+    let parcel =
+        image::Parcel::seal(&mut dst, &SymbolTable::new(), hydrated.root).expect("a closure seals");
+    let mut far = FiberHeap::new();
+    let moved = parcel
+        .attach(&mut far, &mut SymbolTable::new())
+        .expect("the parcel attaches");
+    let arrived = closure_of(moved.root)
+        .template
+        .lir()
+        .expect("the moved closure lost its LIR");
     assert_eq!(
-        ops(&arrived.view()),
+        ops(&arrived),
         want,
-        "the sent LIR runs different instructions"
+        "the moved LIR runs different instructions"
     );
 }

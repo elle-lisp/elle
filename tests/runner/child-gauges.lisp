@@ -1,5 +1,5 @@
-(elle/epoch 18)
-## audited: 2026-11-24
+(elle/epoch 19)
+## audited: 2026-11-29
 ## An isolated child's reclamation report lands as one child gauge row per counter, the last line of each name taken.
 ## tests/runner/overview.md
 ## docs/test-gauges.md
@@ -7,7 +7,7 @@
 ## The counter-factual: a runner that writes no child row passes every other
 ## runner test, because an isolated file's verdict is its exit status. One that
 ## writes the runner's own counters, or zeros, under the child heap still
-## writes 19 rows, so the adopting child must outcount the plain one. One that
+## writes 21 rows, so the adopting child must outcount the plain one. One that
 ## takes the first line of a name records whatever the program printed first.
 
 (include-file "lib/harness.lisp")
@@ -18,7 +18,7 @@
    "one-object-frees" "few-object-frees" "many-object-frees" "adopts"
    "adopts-into-empty" "owned" "owned-frees" "owned-free-pages"
    "owned-free-objects" "owned-one-page-frees" "rescues" "rescue-survivors"
-   "extracts" "reparents"])
+   "extracts" "reparents" "detaches" "attaches"])
 
 # A function whose push adopts the pushed array into the container. The trap:
 # the array holds the call's argument. An array of constants is built once
