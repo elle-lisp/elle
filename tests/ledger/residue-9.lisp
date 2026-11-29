@@ -130,3 +130,4 @@
 ["tests/lang/prelude-shapes.lisp" :residue 0]
 ["tests/impl/region-rest-match.lisp" :residue 421]
 ["tests/lang/match-array-overlap.lisp" :residue 5]
+["tests/lang/syntax-case-refusals.lisp" :residue 0]
