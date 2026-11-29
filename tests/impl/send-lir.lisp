@@ -1,10 +1,10 @@
-(elle/epoch 14)
-# audited: 2026-10-06
+(elle/epoch 19)
+# audited: 2026-11-29
 # A closure shipped to a worker keeps its LIR, so the worker's JIT compiles it.
 # docs/threads.md
 #
-# A worker rebuilds a closure from its bundle, and the LIR has to arrive with
-# it. A sender that dropped the LIR would leave the closure running correctly on
+# A worker receives a copy of a closure, and the LIR has to arrive with it. A
+# sender that dropped the LIR would leave the closure running correctly on
 # the interpreter, so each case below forces the worker onto :jit, where a
 # closure with no LIR is rejected (:ineligible) rather than answered.
 #
@@ -51,7 +51,7 @@
 
   # A call into the standard library: `inc` is a stdlib closure, which the LIR
   # loads as a `ValueConst`. The light worker has no stdlib of its own, so the
-  # closure it calls is the one that crossed in the bundle.
+  # closure it calls is the one that crossed with the thunk.
   (let [r (ship-to-jit (fn [] (inc 41)))]
     (assert (get r 0)
             (string "a closure calling stdlib must run on :jit after send, got "

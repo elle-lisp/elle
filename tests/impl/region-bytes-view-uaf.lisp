@@ -1,5 +1,5 @@
-(elle/epoch 15)
-# audited: 2026-10-20
+(elle/epoch 19)
+# audited: 2026-11-29
 # A view over immutable bytes or a string keeps its source's pages alive, so it outlives its source.
 # docs/impl/values.md
 #
@@ -46,7 +46,7 @@
 
 (assert (= (mid 4096) "mmm") "a view of a view holds the first source")
 
-# Read across a spawn boundary, where the send serializer walks the payload.
+# Read across a spawn boundary, where the send's walk copies the payload.
 (let [v (slice (string/repeat "ab" 2048) 2 6)]
   (assert (= (sys/join (sys/spawn-vm (fn [] (length v)))) 4)
           "a view survives its source and a spawn round-trip"))

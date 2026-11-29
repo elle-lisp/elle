@@ -1,21 +1,22 @@
-(elle/epoch 12)
-# A mutated, closure-captured LOCAL of an os/spawn worker must survive the
-# worker's own region recycling and come back intact across the join.
+(elle/epoch 19)
+# audited: 2026-11-29
+# A mutated, closure-captured local of a worker survives the worker's own region recycling and comes back across the join.
+# docs/impl/send/spawn.md
 #
-# Mechanism (src/primitives/concurrency.rs): when the spawned closure has a local
-# that one of its own nested closures captures, the worker pre-allocates that
-# local's capture cell in its `recv_region` (the `capture_cell(.., recv_region)`
-# loop over `capture_locals_mask`). Each `(assign box ...)` is an UpdateCapture,
-# which routes through the cross-region store funnel
+# When the spawned closure has a local that one of its own nested closures
+# captures, the worker gives that local's capture cell a fresh region of its
+# own (the loop over `capture_locals_mask` in
+# src/primitives/concurrency/worker.rs). Each `(assign box ...)` is an
+# UpdateCapture, which routes through the cross-region store funnel
 # (`capture_store_with_rebind`, src/value/arena/mutate.rs): storing a body-region
-# array into the recv_region cell increfs the body region, so the body's
-# allocation churn cannot free the region the live cell points into; overwriting
-# decrefs the displaced region. The body returns the captured value through the
-# nested closure, and `SendBundle::from_value` deep-copies it out before
-# `decref_region(recv_region)` frees the worker's reconstruction region.
+# array into the cell increfs the body region, so the body's allocation churn
+# cannot free the region the live cell points into; overwriting decrefs the
+# displaced region. The body returns the captured value through the nested
+# closure, and the seal copies it into a parcel before the worker releases its
+# receive region.
 #
 # If the funnel failed to retain the stored region, the churn would free it while
-# the recv_region cell still referenced it: in debug the region-generation guard
+# the cell still referenced it: in debug the region-generation guard
 # panics at the worker's deref (caught by catch_unwind -> the join returns
 # [:failed ...], so the equality assert goes RED); under --trace=guardfree the
 # freed page faults on the worker thread (now that the worker arms the oracle).
@@ -42,8 +43,8 @@
     (assign ok (+ ok 1)))
   (assign i (+ i 1)))
 
-# Heavy worker (sys/spawn, runs init_stdlib): same property, stdlib-loaded
-# recv_region, with a captured @struct accumulator mutated in place.
+# Heavy worker (sys/spawn, holds the stdlib): same property, with a captured
+# @struct accumulator mutated in place.
 (let [h (sys/spawn (fn []
                      (var acc @{})
                      (var upd (fn [k v] (put acc k v)))
