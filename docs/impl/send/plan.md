@@ -7,7 +7,7 @@ the risks still open.
 
 [The send design](../send.md) owns the argument, and
 [mutable stores in region pages](../mutable.md) owns the foundation. The first
-two milestones have landed, and nothing else here has.
+three milestones have landed, and nothing else here has.
 
 ## Landing order
 
@@ -50,6 +50,7 @@ A milestone changes the documents that state the behavior it changes.
 | Milestone | Documents |
 |-----------|-----------|
 | policy | [sealing](../image/sealing.md) and [dumping](../image/dumping.md), which say the dumper refuses a mutable value |
+| parcel | [diagnostics](../region/diagnostics.md) and [the runner's gauges](../../test-gauges.md), which list the reclaim counters |
 | spawn | [threads](../../threads.md), [traits](../../traits.md), [the test runner](../../test-runner.md), [the value module](../../../src/value/AGENTS.md), [merging](../region/merging.md) |
 | channels | [threads](../../threads.md), and the foreign-shell rule in [mutable stores](../mutable.md) |
 | delete | [values](../values.md), [the syntax tree](../syntax.md), [foundations](../image/foundations.md) |
@@ -128,6 +129,8 @@ guards a behavior its milestone must keep.
   each default-traits reference once and runs each carried destructor once.
 - **Counters.** A store's mints, frees, detaches and attaches balance after a
   seal, a move and a free.
+- **Hydrated code.** A closure hydrated from an image crosses in a parcel, with
+  its child code objects, and runs in the receiving store.
 
 ### spawn
 

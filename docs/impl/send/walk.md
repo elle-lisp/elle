@@ -7,8 +7,7 @@ values, and settles each sorted container.
 
 [The send design](../send.md) owns the policy table, and
 [sealing](../image/sealing.md) owns what the boot column accepts. Everything
-here is implemented but the carried slot: until [the parcel](parcel.md) records
-one, the move column refuses a value it carries.
+here is implemented, and [the parcel](parcel.md) holds what a seal carries.
 
 ## One walk, one policy
 
@@ -72,9 +71,10 @@ reads it. The walk records the slot's address with the Rust-side object:
 | a standard-stream port | which stream |
 | an FFI type descriptor | a clone of the descriptor |
 
-An entry also holds the copy of a user trait table, when the source carries
-one. Every entry is `Send`, and none holds an `Rc`. A closed channel half
-refuses the send by name.
+An entry also holds what the source's traits slot crosses as: the copy of a
+user table, or the tag of a default traitset, which the attach resolves. Every
+entry is `Send`, and none holds an `Rc`. A closed channel half refuses the send
+by name.
 
 The visited map keys the source object, so two references to one sender arrive
 as one sender. Under the move column a parameter's standard-stream default
@@ -88,19 +88,21 @@ then, which a compare needs: a pair the walk reserved and has not filled reads
 as a pair of nils. The pass settles each set and struct in the order its copy
 completed, so a container nested in another settles first.
 
-1. It fills each reserved `@set` and `@struct` from its copied entries.
-2. It asks the policy about each set and struct whose order reads an address.
+1. It refuses a set or struct whose order reads a carried slot. An external
+   ranks by its handle, which exists only after the attach, and a fill or a
+   sort would read the empty slot.
+2. It fills each reserved `@set` and `@struct` from its copied entries.
+3. It asks the policy about each set and struct whose order reads an address.
    The move column sorts an immutable one again, because a closure, a
    parameter and a syntax object rank by address, and a copy has a new address.
    The bytes column refuses one, mutable or not, because an image's pages land
    at new offsets.
-3. It refuses a sorted container whose order reads a carried slot. An external
-   ranks by its handle, which exists only after the attach.
 
 A set's order reads an address when a member does, and a struct's when a key
 does. A value reads one when it ranks by address, or holds such a value through
-an array, a pair, a set, a struct or a box, which compare by content. The sort
-in step 2 runs in place on the copy's slice, which is scratch memory only the
+an array, a pair, a set, a struct or a box, which compare by content. A carried
+slot is read the same way, through the same containers. The sort in step 3
+runs in place on the copy's slice, which is scratch memory only the
 walk has seen. A filled store needs no sort, because each insertion compares
 the copies.
 
@@ -151,4 +153,4 @@ reads to choose its in-process path ([the test runner](../../test-runner.md)).
 | [code.rs](../../../src/image/dump/code.rs) | the signal and WASM checks ask the policy |
 | [crossing.rs](../../../src/image/dump/crossing.rs) | a parameter's default asks the policy |
 | new, beside them | the policy, the mutable arms, the carried arms, the finish pass |
-| [regionpool.rs](../../../src/value/fiberheap/regionpool.rs) | the reserved object slot |
+| new, beside [regionpool.rs](../../../src/value/fiberheap/regionpool.rs) | the reserved object slot |

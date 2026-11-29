@@ -6,7 +6,9 @@ What a parcel holds, how a store detaches a sealed region into one, and how
 another store attaches it.
 
 [The send design](../send.md) owns the argument, and [the walk](walk.md) owns
-the sealed region a parcel starts from. Nothing here is implemented yet.
+the sealed region a parcel starts from. Everything here is implemented but step
+3 of the seal, which lands with the channels milestone ([the plan](plan.md)).
+Until then a carried receiver's buffer stays where it is.
 
 ## What a parcel holds
 
@@ -25,12 +27,16 @@ reference lists, and its object count. Only the region store builds one and
 only the region store takes one apart. `SlotAddr` is the address of a slot
 inside those pages, as a type of its own. A parcel is not `Clone`.
 
+A `Carried` is the Rust-side object of one carried value, and what the value's
+traits slot crosses as: nothing, the copy of a user table, or the tag of a
+default traitset.
+
 A parcel is `Send` by this argument, which the `unsafe impl` states:
 
 - It owns every page it names, and no store indexes them.
 - Every pointer in its lists and every `SlotAddr` points into those pages.
 - No object in those pages owns memory outside them, which the detach checks.
-- Every carried entry is `Send` by its own type.
+- Every carried object is `Send` by its own type.
 
 Dropping a parcel unmaps its pages and drops its carried entries. No destructor
 runs, because its pages hold none.
@@ -39,8 +45,9 @@ runs, because its pages hold none.
 
 `Parcel::seal` takes the heap, the display memo and a root.
 
-1. An immediate root makes a parcel with no region. A symbol or a keyword
-   leaves its spelling in the name table.
+1. An immediate root makes a parcel with no region. The move policy answers
+   for the immediate alone, and a symbol or a keyword leaves its spelling in
+   the name table.
 2. Otherwise it runs `seal` under the move policy into a fresh scratch region.
 3. It stages each carried receiver's buffer, and commits every carried
    channel's phase ([channels](channels.md)).
@@ -90,10 +97,11 @@ root with the region at one reference, the caller's.
    header with its own region id and stamp, keeps each page's cursors, and takes
    the two object lists and the count. The heap's object count rises.
 4. Build each carried value on this thread and write it into its reserved slot.
-   The slot joins the destructor list.
+   The slot joins the destructor list and counts as an object of the region.
 5. Write each default traitset into its slot, count the reference, and record
    the edge from the new region, as hydration does for a reconstructed value
-   ([hydration](../image/hydration.md)).
+   ([hydration](../image/hydration.md)). A carried value's traits slot takes
+   its default traitset the same way.
 
 A parcel with no region skips steps 3 to 5 and answers the immediate.
 
@@ -121,17 +129,24 @@ receiver's work is linear in objects. It allocates nothing for them.
 ## The counters
 
 A detached region is neither freed nor leaked, and an attached one was never
-minted by an allocation. The reclaim counters count a detach and an attach, so
-a store's mints, frees, detaches and attaches balance
-([diagnostics](../region/diagnostics.md)). The `mapped_bytes` gauge counts a
-page once from its mapping to its unmapping, whichever thread holds it.
+minted by an allocation. So `arena/detaches` and `arena/attaches` count them
+beside the frees ([diagnostics](../region/diagnostics.md)).
+
+A region enters a heap when an allocation materializes it or an attach builds
+it, and it leaves by a free, a detach or the teardown. So across a window that
+tears nothing down, the change in `arena/region-count` is the regions
+materialized, plus `attaches`, less `region-frees` and `detaches`. The
+`mapped_bytes` gauge counts a page once from its mapping to its unmapping,
+whichever thread holds it.
 
 ## Where the code lands
 
 | File | Change |
 |------|--------|
 | new, under `src/image` | `Parcel`, `Carried`, seal and attach |
-| [regionstore.rs](../../../src/value/fiberheap/regionstore.rs) and a sibling | `detach_region`, `attach_region` |
-| [regionpool.rs](../../../src/value/fiberheap/regionpool.rs) | handing over and taking pages and lists |
+| new, beside the walk in `src/image/dump` | the carried arm, which reserves a slot and records the entry |
+| new, beside [regionstore.rs](../../../src/value/fiberheap/regionstore.rs) | `detach_region`, `attach_region` |
+| new, beside [regionpool.rs](../../../src/value/fiberheap/regionpool.rs) | `Detached`, the reserved slot, and handing over and taking pages and lists |
 | [dropsafety.rs](../../../src/value/fiberheap/dropsafety.rs) | the third predicate |
-| [region.rs](../../../src/value/fiberheap/region.rs) | the heap's wrappers, which move the object count |
+| new, beside [region.rs](../../../src/value/fiberheap/region.rs) | the heap's wrappers, which move the object count |
+| [counters.rs](../../../src/value/fiberheap/regionstore/counters.rs) | the detach and attach counters |

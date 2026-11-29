@@ -17,7 +17,7 @@ carry the mechanism:
 | [the plan](send/plan.md) | the landing order, the pins and the open risks |
 
 [Mutable stores in region pages](mutable.md) owns the foundation this rests
-on. The foundation and the policy walk are the parts implemented
+on. The foundation, the policy walk and the parcel are the parts implemented
 ([the plan](send/plan.md)). The copy is [the dumper's](image/dumping.md), and
 the bytes are [an image](image.md).
 

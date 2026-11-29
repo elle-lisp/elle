@@ -1,6 +1,6 @@
 # Region diagnostics and validation
 
-<!-- audited: 2026-11-14 -->
+<!-- audited: 2026-11-29 -->
 
 Implementation-facing: the instruments that tell correct from broken, and the
 test scaffolding that keeps the region rules honest.
@@ -225,10 +225,13 @@ teardown is not a reclamation the program's code caused.
 | `arena/rescue-survivors` | regions that outlived their owner's drop through a rescue: each rescued region and the owned subtree it keeps |
 | `arena/extracts` | owned regions a moves-out removal (`%pop`) returned to counted |
 | `arena/reparents` | owned regions handed from one owner to another |
+| `arena/detaches` | regions moved out into a parcel |
+| `arena/attaches` | regions built from a parcel's pages |
 | `arena/owned` | regions owned now; a reading, not a count |
 
 [ownership.md](ownership.md) owns adoption, the subtree drop, the rescue, the
-extraction and the transfer these count.
+extraction and the transfer these count. [The parcel](../send/parcel.md) owns
+the detach and the attach.
 
 **The forest counters close.** Every adoption ends in exactly one owned free,
 one rescue, or one extraction, or its region is still owned. So on any heap
