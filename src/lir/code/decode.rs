@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 //! Decoding a frozen node or block record into what a reader matches on.
 //!
 //! src/lir/overview.md
@@ -77,6 +77,8 @@ fn slot(word: u32) -> StaticRegion {
 fn proof(node: &Node) -> OperandProof {
     if node.flags & flag::PROOF_INT != 0 {
         OperandProof::Int
+    } else if node.flags & flag::PROOF_KEYWORD != 0 {
+        OperandProof::Keyword
     } else {
         OperandProof::Unproven
     }

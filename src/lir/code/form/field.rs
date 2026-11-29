@@ -73,7 +73,8 @@ operands! {
         CmpOp::Ge => "ge",
     });
     OperandProof => |p| Field::Keyword(match p {
-        OperandProof::Unproven | OperandProof::Keyword => "unproven",
+        OperandProof::Unproven => "unproven",
         OperandProof::Int => "int",
+        OperandProof::Keyword => "keyword",
     });
 }

@@ -16,8 +16,9 @@ use std::fmt;
 /// An unproven operation gets none, so the common case reads unchanged.
 fn proof_mark(proof: OperandProof) -> &'static str {
     match proof {
-        OperandProof::Unproven | OperandProof::Keyword => "",
+        OperandProof::Unproven => "",
         OperandProof::Int => " :int",
+        OperandProof::Keyword => " :keyword",
     }
 }
 

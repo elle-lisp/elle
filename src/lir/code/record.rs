@@ -1,4 +1,4 @@
-// audited: 2026-11-26
+// audited: 2026-11-29
 //! The plain records a frozen function is made of: nodes, blocks, constants and sites.
 //!
 //! docs/impl/lir.md
@@ -137,6 +137,8 @@ pub(crate) mod flag {
     pub(crate) const DEFER_CALLEE: u8 = 1 << 5;
     /// `BinOp`, `Compare`, `UnaryOp`: the operands are proven integers.
     pub(crate) const PROOF_INT: u8 = 1 << 4;
+    /// `Compare`: one operand of an `Eq` or `Ne` is a keyword constant.
+    pub(crate) const PROOF_KEYWORD: u8 = 1 << 5;
     /// `MakeCaptureCell`: the unit assigns the binding.
     pub(crate) const MUTATED: u8 = 1 << 4;
     /// The sub-operation selector.

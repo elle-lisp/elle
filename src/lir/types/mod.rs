@@ -87,6 +87,11 @@ impl OperandProof {
     pub fn is_int(self) -> bool {
         matches!(self, OperandProof::Int)
     }
+
+    /// Is one operand of an `Eq` or `Ne` a keyword constant?
+    pub fn is_keyword(self) -> bool {
+        matches!(self, OperandProof::Keyword)
+    }
 }
 
 /// Comparison operations
