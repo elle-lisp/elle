@@ -1,5 +1,5 @@
 (elle/epoch 19)
-# audited: 2026-11-26
+# audited: 2026-11-28
 # The runner's residue ledger, part 9 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/lang/socket-options.lisp" :residue 0]
@@ -126,3 +126,4 @@
 ["tests/lang/views.lisp" :residue 2]
 ["tests/lang/datum.lisp" :residue 0]
 ["tests/lang/loop-alias-reread.lisp" :residue 0]
+["tests/runner/no-datum.lisp" :residue 0]
