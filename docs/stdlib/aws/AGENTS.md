@@ -1,6 +1,6 @@
 # AWS Module
 
-<!-- audited: 2026-11-12 -->
+<!-- audited: 2026-11-29 -->
 
 The implementor's guide to the AWS client: its files, the generator that
 writes the service modules, and the invariants they keep. A caller reads
@@ -33,10 +33,10 @@ elle tools/aws/fetch-model.lisp -- s3
 elle tools/aws/aws-codegen.lisp -- s3 > lib/aws/s3.lisp
 ```
 
-The models live in `aws-models/`, which git ignores. The fetch tools load
-the tls plugin from `target/debug/`, and `aws-gen.lisp` runs the
-generator with `ELLE_BIN`, by default `./target/debug/elle`. Both need a
-debug build.
+The models live in `aws-models/`, which git ignores. The tools run on any
+build. The fetch tools load the tls plugin beside the `elle` that runs them,
+and `aws-gen.lisp` runs the generator on that same `elle`
+(`elle/executable`).
 
 ## What the generator emits
 

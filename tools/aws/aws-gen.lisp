@@ -20,7 +20,8 @@
   (eprintln "       for example s3, dynamodb, lambda, ec2, sqs, sns, sts, iam")
   (error {:error :usage :message "missing service name"}))
 
-(def elle-bin (or (sys/env "ELLE_BIN") "./target/debug/elle"))
+# The generator runs on the elle that runs this tool, whatever its build.
+(def elle-bin (elle/executable))
 
 (each service in services
   (def model-path (concat "aws-models/" service ".json"))
