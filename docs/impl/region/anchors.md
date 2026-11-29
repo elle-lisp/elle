@@ -1,6 +1,6 @@
 # Where a release is anchored
 
-<!-- audited: 2026-11-28 -->
+<!-- audited: 2026-11-29 -->
 
 Where the solver anchors a release: what each binding form pins, and what a
 `break` does to the releases its jump passes over.
@@ -166,8 +166,7 @@ must already read zero. `region::infer::tests::patterns` pins the placement,
 structurally. [region-rest-pattern-slice-uaf.lisp](../../../tests/impl/region-rest-pattern-slice-uaf.lisp)
 is the soundness complement. A rest collection returned, stored, captured,
 carried across a yield, or read after the loop iteration that built it must
-survive the release. The pure pattern queries the two sides read are
-`hir::pattern::rest_tests`.
+survive the release.
 
 ### What the names reach, and where the descent stops
 
@@ -233,8 +232,9 @@ fixed names a `& _` pattern still binds, and the type error the skipped opcode
 must not take with it.
 
 The reclamation pins are the `q`–`y` rows of
-[region-rest-pattern-slice.lisp](../../../tests/impl/region-rest-pattern-slice.lisp).
-Its `u` and `z` rows are the two baselines, each of which must read the FULL
+[region-rest-pattern-slice.lisp](../../../tests/impl/region-rest-pattern-slice.lisp)
+and the `match` rows of [region-rest-match.lisp](../../../tests/impl/region-rest-match.lisp).
+Their `u` and `z` rows are the two baselines, each of which must read the FULL
 rate. `region::infer::tests::patterns` pins what the solver records against the
 node, and `hir::pattern::rest_tests` the three predicates both sides read.
 `lir::lower::tests::release::restpattern` pins the parked slot and the
