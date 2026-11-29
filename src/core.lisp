@@ -1,5 +1,5 @@
-(elle/epoch 18)
-## audited: 2026-11-19
+(elle/epoch 19)
+## audited: 2026-11-29
 ## Pre-prelude definitions: the sequence operators, and the trait layer the
 ## operators dispatch through.
 ## docs/traits.md
@@ -206,11 +206,11 @@
 
 (def reverse-builtin
   (fn [coll]
-    "Reverse a builtin sequence: list/syntax yield a new list, and the other
+    "Reverse a builtin sequence: a list yields a new list, and the other
      families a new immutable value of their own kind. Signals :type-error
      for anything else. Internal helper for reverse."
     (let [t (type-of coll)]
-      (if (if (%eq t :list) true (%eq t :syntax))
+      (if (%eq t :list)
         (letrec [go (fn [xs acc]
                       (if (empty? xs)
                         acc
@@ -245,7 +245,7 @@
 (def reverse
   (fn [coll]
     "Return a reversed copy of a sequence (list, array, string, or bytes).
-     Lists/syntax return a new list; other sequences return a new immutable
+     A list returns a new list; other sequences return a new immutable
      value of the same family. COLL's :reverse trait method answers instead
      when it carries one, and a trait-driven collection is rebuilt from its
      elements. Signals :type-error for a non-sequence."
@@ -310,12 +310,11 @@
         (core-fold-step f arr n 1 (get arr 0))))))
 
 ## ── append ─────────────────────────────────────────────────────────
-## :syntax branch handles syntax lists from quasiquote expansion.
 
 (def append-list
   (fn [a b]
-    "Append two lists (or syntax-lists) into a new list, preserving order.
-     Internal helper for append's list/syntax branches."
+    "Append two lists into a new list, preserving order. Internal helper for
+     append's list branch."
     (letrec [collect (fn [xs acc]
                        (if (empty? xs)
                          acc
@@ -326,18 +325,16 @@
                        (build (rest xs) (%pair (first xs) acc))))]
       (build (collect b (collect a ())) ()))))
 
-# Type compatibility for append/concat: same type, list↔syntax,
-# or types differing only in mutability class.
+# Type compatibility for append/concat: same type, or types differing only in
+# mutability class.
 (def append-types-ok?
   (fn [ta tb]
     "True if values of types `ta` and `tb` may be appended/concatenated:
-     the same type, list↔syntax, or two values differing only in mutability
-     (e.g. :array and :@array). Internal helper."
+     the same type, or two values differing only in mutability (e.g. :array
+     and :@array). Internal helper."
     (if (%eq ta tb)
       true
       (match [ta tb]
-        [:list :syntax] true
-        [:syntax :list] true
         [:array :@array] true
         [:@array :array] true
         [:string :@string] true
@@ -369,7 +366,6 @@
         ## which proves the container arguments of the %-store helpers below.
         (match ta
           :list (append-list a b)
-          :syntax (append-list a b)
           :array
             (let [r (@array)]
               (push-all r a)
@@ -420,7 +416,7 @@
 ## accumulator and freeze once. Immutable first arg → fresh accumulator,
 ## frozen result (a is copied in, unchanged). Mutable first arg → mutate
 ## a in place and return it, matching `append`'s @-variant behavior.
-## list/syntax/set/struct keep the pairwise fold (no push-all path).
+## list/set/struct keep the pairwise fold (no push-all path).
 
 (def concat-seq
   (fn [a rest acc fresh?]
