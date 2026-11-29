@@ -13,13 +13,12 @@ those. This module holds the errors the Rust implementation returns.
 
 | Type | What it is |
 |------|------------|
-| `LError` | `kind`, `location` and `trace` |
+| `LError` | `kind` and `location` |
 | `ErrorKind` | Every category of error, each variant with the fields its message needs |
 | `LResult<T>` | `Result<T, LError>` |
 | `SourceLoc` | A file, line and column, re-exported from the reader |
 | `LocationMap` | Bytecode instruction index to `SourceLoc`, which the emitter builds and the VM reads |
 | `StackFrame` | A function name and location, which the VM builds for a runtime error's message |
-| `TraceSource` | `None`, `Vm(frames)` or `Cps(frames)`; no caller sets one yet (#1601) |
 
 A function that can fail returns `LResult`. A caller handles the error or
 propagates it with `?`, and never drops it.

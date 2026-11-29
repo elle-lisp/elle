@@ -8,7 +8,7 @@ mod types;
 
 // Re-export core types
 pub use crate::reader::SourceLoc;
-pub use types::{ErrorKind, LError, LResult, StackFrame, TraceSource};
+pub use types::{ErrorKind, LError, LResult, StackFrame};
 
 /// Mapping from bytecode instruction index to source location
 pub type LocationMap = rustc_hash::FxHashMap<usize, SourceLoc>;

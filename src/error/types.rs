@@ -1,8 +1,10 @@
-//! Error type definitions for Elle
+// audited: 2026-11-29
+//! The `LError` wrapper, the `StackFrame` the VM builds, and the core constructors.
 //!
-//! The module root holds the `LError` wrapper, its stack-trace types, and the
-//! core constructors; the bulk lives in submodules re-exported here so every
-//! `crate::error::types::<Item>` path resolves unchanged:
+//! src/error/overview.md
+//!
+//! The bulk lives in submodules re-exported here, so every
+//! `crate::error::types::<Item>` path resolves:
 //! - `kind`: the `ErrorKind` enum.
 //! - `display`: `description`, source-context formatting, `Display`/`Error`, conversions.
 //! - `builders`: the per-category `LError::*` constructors.
@@ -15,23 +17,11 @@ mod kind;
 
 pub use kind::ErrorKind;
 
-/// Stack frame for error traces
+/// One frame of a runtime error's stack, which the VM writes into the message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StackFrame {
     pub function_name: Option<String>,
     pub location: Option<SourceLoc>,
-}
-
-/// Source of stack trace — supports deferred capture
-#[derive(Debug, Clone, Default)]
-pub enum TraceSource {
-    /// No trace available
-    #[default]
-    None,
-    /// Captured from bytecode VM
-    Vm(Vec<StackFrame>),
-    /// Captured from CPS continuation chain (future)
-    Cps(Vec<StackFrame>),
 }
 
 /// Unified error type for Elle
@@ -39,7 +29,6 @@ pub enum TraceSource {
 pub struct LError {
     pub kind: ErrorKind,
     pub location: Option<SourceLoc>,
-    pub trace: TraceSource,
 }
 
 /// Result type alias
@@ -51,19 +40,12 @@ impl LError {
         LError {
             kind,
             location: None,
-            trace: TraceSource::None,
         }
     }
 
     /// Add location information
     pub fn with_location(mut self, loc: SourceLoc) -> Self {
         self.location = Some(loc);
-        self
-    }
-
-    /// Add trace information
-    pub fn with_trace(mut self, trace: TraceSource) -> Self {
-        self.trace = trace;
         self
     }
 }
