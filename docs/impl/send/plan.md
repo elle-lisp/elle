@@ -7,7 +7,7 @@ the risks still open.
 
 [The send design](../send.md) owns the argument, and
 [mutable stores in region pages](../mutable.md) owns the foundation. The first
-milestone has landed, and nothing else here has.
+two milestones have landed, and nothing else here has.
 
 ## Landing order
 

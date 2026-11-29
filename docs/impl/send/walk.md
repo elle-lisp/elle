@@ -6,8 +6,9 @@ How the dumper's copying walk takes a policy, copies mutable and carried
 values, and settles each sorted container.
 
 [The send design](../send.md) owns the policy table, and
-[sealing](../image/sealing.md) owns what the boot column accepts today. Nothing
-here is implemented yet.
+[sealing](../image/sealing.md) owns what the boot column accepts. Everything
+here is implemented but the carried slot: until [the parcel](parcel.md) records
+one, the move column refuses a value it carries.
 
 ## One walk, one policy
 
@@ -25,9 +26,9 @@ entries. A dump is `seal` then the emit pass. A parcel is `seal` then a detach
 ([the parcel](parcel.md)).
 
 [copy.rs](../../../src/image/dump/copy.rs) is over the source cap, so it takes
-no new arm. Its catch-all arm hands a mutable variant, an external and an FFI
-type descriptor to arms in files of their own, and the policy and the finish
-pass each get a file.
+no new arm. Its catch-all arm hands a mutable variant, a capture cell, an
+external and an FFI type descriptor to arms in files of their own, and the
+policy and the finish pass each get a file.
 
 ## A mutable value is reserved, then filled
 
@@ -48,8 +49,9 @@ Every fill goes through the tracked funnels in
 scratch region with its container, and the funnels count no self-edge, so the
 scratch region records no edge at all. The walk writes no store directly.
 
-A capture cell's origin copies unchanged. A store that a Rust-side write holds
-borrowed refuses the send by name, as it does today.
+A capture cell's origin copies unchanged. A cell the column snaps copies its
+content instead, with no cell between ([sealing](../image/sealing.md)). A store
+that a Rust-side write holds borrowed refuses the seal by name.
 
 A fill by insertion builds a tree one entry at a time, where the store's own
 build loads sorted entries into exactly the nodes they need. A build that fills
@@ -83,26 +85,28 @@ only reconstruction entry is a default traitset, which is a lookup.
 
 The finish pass runs when the root's copy returns. Every copy is complete by
 then, which a compare needs: a pair the walk reserved and has not filled reads
-as a pair of nils.
+as a pair of nils. The pass settles each set and struct in the order its copy
+completed, so a container nested in another settles first.
 
 1. It fills each reserved `@set` and `@struct` from its copied entries.
-2. Under the move column, it sorts again each immutable set and struct that
-   holds a heap member or key other than a string or bytes. A closure, a
+2. It asks the policy about each set and struct whose order reads an address.
+   The move column sorts an immutable one again, because a closure, a
    parameter and a syntax object rank by address, and a copy has a new address.
+   The bytes column refuses one, mutable or not, because an image's pages land
+   at new offsets.
 3. It refuses a sorted container whose order reads a carried slot. An external
    ranks by its handle, which exists only after the attach.
-4. Under the bytes column, it refuses a sorted container whose order reads an
-   address, because an image's pages land at new offsets.
 
-The sort in step 2 runs in place on the copy's slice, which is scratch memory
-only the walk has seen. Steps 3 and 4 follow the members through arrays, pairs,
-sets, structs and boxes, which compare by content, and stop at every value that
-ranks by address.
+A set's order reads an address when a member does, and a struct's when a key
+does. A value reads one when it ranks by address, or holds such a value through
+an array, a pair, a set, a struct or a box, which compare by content. The sort
+in step 2 runs in place on the copy's slice, which is scratch memory only the
+walk has seen. A filled store needs no sort, because each insertion compares
+the copies.
 
-The boot and environment columns skip steps 2 to 4 and keep source order, the
-answer the dumper gives today. `SendKey` refused every struct key that is a
-pair, bytes, a set or a struct. The walk copies those, because each ranks by
-content.
+The boot and environment columns keep the order the copy has, the answer the
+dumper gives today. `SendKey` refused every struct key that is a pair, bytes, a
+set or a struct. The walk copies those, because each ranks by content.
 
 ## Code under the move column
 

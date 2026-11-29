@@ -1,6 +1,6 @@
 # Sealing
 
-<!-- audited: 2026-11-09 -->
+<!-- audited: 2026-11-29 -->
 
 What an image's body may hold, what the hydrating instance rebuilds for itself,
 and what fails the dump.
@@ -31,14 +31,16 @@ tables do not name — a trait-method handler the registry appended at run time 
 fails the dump instead. Nothing loses by that refusal: those handlers are
 reachable only through the default trait tables, which hydration reconstructs.
 
-A sorted container copies in order and is never re-sorted. Every key an image
-may carry ranks by its own content. A symbol or a keyword ranks by its name
-hash, a string by its bytes, an array by its elements, and anything else by its
-structure.
-So the order the dump wrote is the order the hydrating instance's comparator
-agrees with, and a binary search over the mapped entries finds what it found
-before. The keys that rank by address instead belong to values the dumper
-refuses anyway.
+A sorted container copies in order and is never re-sorted. A symbol or a
+keyword ranks by its name hash, a string by its bytes, an array by its
+elements, and a pair, a set or a struct by its structure. Where every key ranks
+by its own content, the order the dump wrote is the order the hydrating
+instance's comparator agrees with, and a binary search over the mapped entries
+finds what it found before. A closure, a parameter and a syntax object rank by
+address, so a set or struct whose order reads one keeps the dumping instance's
+order. [The plan](../send/plan.md) lists that as an open risk, and
+[the walk](../send/walk.md) owns what the other policies do with such a
+container.
 
 ## A closure crosses whole
 
@@ -117,19 +119,21 @@ a standard library. [The measurements](measurements.md) count the boot
 graph's cells; stdlib assigns no top-level, so every one of them snaps.
 
 A cell minted at run time — a captured parameter, a captured lambda-local —
-records no binding and never snaps: it fails the dump as unsealed data,
-named by variant.
+records no binding and never snaps. The boot policy refuses it by variant, and
+the environment policy admits it only on opt-in.
 
 ## What the body refuses
 
 Refused outright: `Fiber`, thread and library handles, ports, externals, FFI
-signatures, managed pointers.
+signatures and type descriptors, managed pointers.
 
-Every mutable variant, `LBox` and an unsnapped capture cell are refused as
-unsealed data. Each holds its contents in region pages
-([mutable stores](../mutable.md)), so it is body data, and the dump policy alone
-decides on it ([sending a region](../send.md) holds its table). Until that
-policy lands, the dumper refuses them.
+A mutable variant, `LBox` and an unsnapped capture cell each hold their
+contents in region pages ([mutable stores](../mutable.md)), so each is body
+data, and the policy alone decides on it. The boot policy refuses each one by
+variant, and the environment policy admits it on opt-in.
+[Sending a region](../send.md) holds the policy table, and
+[the walk](../send/walk.md) copies what a policy admits. Every refusal names
+the policy beside the value.
 
 A closure whose signal or squelch mask names a signal this process *declared*
 is refused too, by the signal's name. A process-global registry hands out bits
