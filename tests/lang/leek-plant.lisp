@@ -49,7 +49,7 @@
 # again-twin's Release follows no read of its register, and frees a region on
 # each of two passes.
 (def looped (plants [again-twin] (leek [again-twin])))
-(assert (= [:deleted :deleted :doubled :doubled]
+(assert (= (sort [:deleted :deleted :doubled :doubled])
            (sort (->array (map (fn [p] (get p :fault)) looped))))
         "a plant for each region the Release freed, and no early free")
 (assert (= [0 1]
