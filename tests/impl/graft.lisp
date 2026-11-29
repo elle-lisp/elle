@@ -1,5 +1,5 @@
-(elle/epoch 15)
-# audited: 2026-10-21
+(elle/epoch 19)
+# audited: 2026-11-29
 # The fold deletes the branches a grafted call's operands cannot take, and a
 # guard narrows through the wrappers it is written with.
 #
@@ -10,8 +10,8 @@
 # what those calls passed. The traps are the ones the fold can hit. A branch no
 # value reaches must go without taking a binding the rest of the program reads.
 # A deletion must narrow the join the branch fed. A guard must still narrow
-# through the grafted not and integer? it is written with. What each operator
-# answers is a language claim, in tests/lang/operators.lisp.
+# through the grafted not, integer? and pair? it is written with. What each
+# operator answers is a language claim, in tests/lang/operators.lisp.
 
 (defn raises [thunk]
   "The :error kind thunk raises, or nil when it returns."
@@ -28,8 +28,9 @@
 (defn walk-if-array [x]
   "The :array arm binds a cell for its walk; an int never takes it."
   (match (type-of x)
-    :array (each v x
-             (println v))
+    :array
+      (each v x
+        (println v))
     _ :none))
 (assert (= (walk-if-array 1) :none) "deleting the arm orphans nothing")
 
@@ -50,3 +51,16 @@
   (%bit-and x 1))
 (assert (= (low-bit 3) 1) "an int passes the guard")
 (assert (= (raises (fn [] (low-bit :k))) :type-error) "a keyword raises")
+
+# pair? grafts as well. Only its guard proves the %first and %rest operands,
+# so the file compiles only while the grafted pair? proves a pair.
+(defn firsts [xs]
+  "Each element of the list xs, walked under a pair? guard."
+  (def out @[])
+  (var cur xs)
+  (while (pair? cur)
+    (push out (%first cur))
+    (assign cur (%rest cur)))
+  (freeze out))
+(assert (= (firsts (list 1 2 3)) [1 2 3]) "the guard proves the walk")
+(assert (= (firsts [1 2]) []) "an array is no pair")
