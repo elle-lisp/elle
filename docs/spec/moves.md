@@ -19,7 +19,10 @@ that the lowering makes, so [leek](../../src/leek/overview.md) runs it and
 
 A step that makes a value gives the new value to the fiber, as the Unheld
 value rule says. No other step changes an owner. A Move names a value by its
-register, as a Release does.
+register, as a Release does. A Move of an immediate moves nothing, as a
+Release of one frees nothing, so the lowering need not know whether a value
+lives in a region. A Move to the fiber of a value the fiber owns changes
+nothing.
 
 ## What the other steps leave to a Move
 

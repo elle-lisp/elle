@@ -105,6 +105,7 @@ for a Release's value and a jump's arguments.
 | LoadSelf | writes the pointer to the frame's closure into `:dst` |
 | First, Rest | writes the head or the tail of the pair `:pair` points to into `:dst` |
 | Length | writes the number of elements of the array or mutable array `:src` points to into `:dst` |
+| Pop | takes the last element out of the mutable array `:src` points to, and writes it into `:dst`; the element keeps its owner until a Move. An array with no element stops leek with `:bad-operand` |
 | Call | runs the native in `:func` on `:args`, as the natives below say, or the closure, as the closures below say, and writes its result into `:dst` |
 | TailCall | runs as a Call, but its frame ends where it enters a closure |
 | Move | makes the region of `:into` the owner of the region `:value` points to, or gives that region to the fiber where the Move has no `:into` |
