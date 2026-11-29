@@ -1,5 +1,5 @@
-(elle/epoch 15)
-# audited: 2026-11-12
+(elle/epoch 19)
+# audited: 2026-11-29
 ## HPACK header compression (RFC 7541): the tables, the integer and string codecs, and the coders.
 ## docs/stdlib/http2/overview.md
 ##
@@ -41,7 +41,8 @@
   ## ── Static table reverse lookup ────────────────────────────────────────
 
   (defn build-static-index []
-    "Build name→index and name+value→index maps for fast lookup."
+    "Build name→index and [name value]→index maps for fast lookup. The pair
+     key is an array, so no name and value can spell another pair's key."
     (let [by-name @{}
           by-pair @{}]
       (def @i 1)
@@ -49,7 +50,7 @@
         (let* [entry (get static-table i)
                name (get entry 0)
                value (get entry 1)
-               pair-key (concat name "x00" value)]
+               pair-key [name value]]
           # Store the first occurrence of each name and of each pair
           (when (nil? (get by-name name)) (put by-name name i))
           (when (nil? (get by-pair pair-key)) (put by-pair pair-key i)))
@@ -98,7 +99,7 @@
   (defn dt-lookup [dt name value]
     "Look up a header in static + dynamic tables.
      Returns {:index i :exact? bool} or nil."
-    (block (let [pair-key (concat name "x00" value)]
+    (block (let [pair-key [name value]]
              (let [exact-static (get static-index:by-pair pair-key)]
                (when (not (nil? exact-static))
                  (break {:index exact-static :exact? true})))
