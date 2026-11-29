@@ -67,7 +67,19 @@ pub(super) fn admits(heap: &mut FiberHeap, root: Value, policy: Policy) -> Value
 /// Seal `root` under `policy`, and expect a refusal that names `what` and the
 /// policy.
 pub(super) fn refuses(heap: &mut FiberHeap, root: Value, policy: Policy, what: &str) {
-    match seal(heap, &SymbolTable::new(), root, policy) {
+    refuses_in(heap, &SymbolTable::new(), root, policy, what);
+}
+
+/// [`refuses`], sealing with `memo` as the display memo, for a refusal that
+/// spells a name.
+pub(super) fn refuses_in(
+    heap: &mut FiberHeap,
+    memo: &SymbolTable,
+    root: Value,
+    policy: Policy,
+    what: &str,
+) {
+    match seal(heap, memo, root, policy) {
         Err(ImageError::Unsupported(text)) => {
             assert!(
                 text.contains(what),

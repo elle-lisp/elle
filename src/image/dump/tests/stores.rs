@@ -154,9 +154,12 @@ fn any_other_cell_is_a_cell_wherever_the_column_admits_it() {
     let region = heap.new_runtime_region();
     let runtime = build::capture_cell(&mut heap, Value::int(5), CellOrigin::Runtime, region);
     let assigned = compiled_cell(&mut heap, "counter", true, Value::int(6));
+    // A refusal spells the binding through the memo, so the memo must know it.
+    let mut memo = SymbolTable::new();
+    memo.intern("counter");
     for (cell, named) in [(runtime, "CaptureCell"), (assigned, "counter")] {
-        refuses(&mut heap, cell, BOOT, named);
-        refuses(&mut heap, cell, ENV, named);
+        refuses_in(&mut heap, &memo, cell, BOOT, named);
+        refuses_in(&mut heap, &memo, cell, ENV, named);
         for policy in [OPT_IN, MOVE, BYTES] {
             let (content, origin) = cell_of(admits(&mut heap, cell, policy));
             assert_eq!(
