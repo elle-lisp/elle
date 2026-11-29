@@ -8,18 +8,14 @@
 # that kept the first pair of `(list 1 1)` alone would hold a pair whose tail
 # is no pointer and no immediate. A leek that copied every array as a mutable
 # one would let `%push-array-mut` grow the result of `array`. A leek that
-# wrote any ValueConst would write the string.
+# wrote any ValueConst would write the string. A leek that ran `array` on a
+# closure would answer a pointer, not stop.
 
 (include-file "leek/helpers.lisp")
 
 (defn stop-of [instrs r]
   "The error leek raises on a function of INSTRS that returns the register R."
   (refusal-of (fn [] (leek [(function [(make-block 0 instrs (ret r))])]))))
-
-(defn expect-stop [e reason kind at native what]
-  "Assert that the error E is leek's, with REASON, KIND, AT and NATIVE."
-  (assert (= [:leek reason kind at native]
-             [e:error e:reason e:kind e:at e:native]) what))
 
 (expect-stop (stop-of [(native-of 0 "first") (call-of 1 0 [])] 1) :no-spec
              :call [nil 1] "first" "a native that declares no :spec")
@@ -41,7 +37,19 @@
              "a native that raises an error")
 
 (expect-stop (stop-of [(const-of 0 1) (call-of 1 0 [])] 1) :no-rule
-             :call [nil 1] nil "a callee that is no native")
+             :call [nil 1] nil "a callee that is no closure and no native")
+
+(expect-stop (refusal-of (fn []
+                           (leek [(function
+                                    [(make-block 0
+                                       [(closure-of 0 0 [])  # 0
+                                        (native-of 1 "array")  # 1
+                                        (call-of 2 1 [0])]  # 2
+                                       (ret 2))])
+                                  (function
+                                    [(make-block 0 [(const-of 0 1)] (ret 0))]
+                                    :id 0)]))) :no-rule :call [nil 2] "array"
+             "a native handed a closure")
 
 (expect-stop (stop-of [{:kind :value-const :dst 0 :value "abc"}] 0) :bad-operand
              :value-const [nil 0] nil "a ValueConst that holds no native")

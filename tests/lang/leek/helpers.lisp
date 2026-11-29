@@ -35,6 +35,28 @@
   "A Call of the register FUNC on the registers ARGS, into the register DST."
   {:kind :call :dst dst :func func :args args})
 
+(defn tail-call-of [dst func args]
+  "A TailCall of the register FUNC on the registers ARGS, into the register DST."
+  {:kind :tail-call :dst dst :func func :args args})
+
+(defn param-of [dst index]
+  "A Param of the parameter INDEX into the register DST."
+  {:kind :param :dst dst :index index})
+
+(defn closure-of [dst id captures &named takes]
+  "A MakeClosure of the function ID over the registers CAPTURES into the
+   register DST, taking the captures at the positions TAKES; no :takes without it."
+  (def node {:kind :make-closure :dst dst :closure-id id :captures captures})
+  (if (nil? takes) node (put node :takes takes)))
+
+(defn capture-of [dst index]
+  "A LoadCaptureRaw of the capture INDEX into the register DST."
+  {:kind :load-capture-raw :dst dst :index index})
+
+(defn self-of [dst]
+  "A LoadSelf into the register DST."
+  {:kind :load-self :dst dst})
+
 (defn ret [v]
   "A Return of the register V."
   {:kind :return :value v})
@@ -49,3 +71,8 @@
   (def [ok? err] (protect (thunk)))
   (assert (not ok?) "leek raises an error")
   err)
+
+(defn expect-stop [e reason kind at native what]
+  "Assert that the error E is leek's, with REASON, KIND, AT and NATIVE."
+  (assert (= [:leek reason kind at native]
+             [e:error e:reason e:kind e:at e:native]) what))
