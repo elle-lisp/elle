@@ -1,6 +1,6 @@
 # Macros: the design
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-28 -->
 
 Where macros are going: a macro is a lexical binding and a sealed value, the analyzer expands it, and the fold answers questions of type.
 
@@ -11,15 +11,16 @@ order it lands in, the parts that are built, and the decisions still open.
 ## Where the macro system stands
 
 The expander finds a macro by the spelling of a form's head, in one table for
-the whole unit. It walks every list the same way, so it expands a pattern and a
-parameter list as code. Each claim below runs as written:
+the whole unit. It walks a binding pattern and a parameter list as it walks
+code, so it expands one whose head names a macro. A `match` pattern stays as
+written ([match.md](../match.md)). Each claim below runs as written:
 
 ```lisp
 # A local binding does not shadow a macro.
 (assert (= 2 (let [when (fn [a b] :local)] (when 1 2))))
 
-# A pattern and a parameter list are expanded as code.
-(assert (= :no (match (list 1 2) (when b) :matched _ :no)))
+# A binding pattern and a parameter list are expanded as code.
+(assert (not (first (protect (eval '(let [(unless) (list 1 2)] 1))))))
 (assert (not (first (protect (eval '((fn (when x) x) 1 2))))))
 
 # A macro and a variable of one name are two things.

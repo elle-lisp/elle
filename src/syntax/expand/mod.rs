@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-28
 //! Hygienic macro expansion: the macro table, the unit under expansion, and the
 //! walk that rewrites a form until no macro heads it.
 //!
@@ -16,6 +16,7 @@ mod include;
 mod introspection;
 mod macro_expand;
 mod macrodef;
+mod matching;
 mod prelude;
 mod quasiquote;
 mod scope;
@@ -307,6 +308,7 @@ impl Expander {
                     self.handle_begin_for_syntax(items, &syntax.span, symbols, vm)
                 }
                 Some("syntax-case") => self.handle_syntax_case(items, &syntax.span, symbols, vm),
+                Some("match") => self.expand_match(items, &syntax, symbols, vm),
                 Some(name) => {
                     if let Some(include) = crate::pipeline::IncludeName::of(&syntax) {
                         return self.splice_include(syntax, include, out, symbols, vm);
