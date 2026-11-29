@@ -1,6 +1,6 @@
 // audited: 2026-11-29
 //! What a dump or a seal writes that only this crate can see: scope sets, a
-//! parameter, the policy, the static-region watermark, and a raced path.
+//! parameter, the policy, a watermark, and a raced path.
 //!
 //! docs/impl/image/sealing.md
 //! docs/impl/image/format.md
