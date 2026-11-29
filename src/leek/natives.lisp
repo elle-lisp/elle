@@ -42,7 +42,7 @@
     "Run the call of the step S, whose callee is the native F, and answer the value it writes."
     (def heap s:heap)
     (def at s:at)
-    (def entry (first (filter (fn [e] (identical? (get e :fn) f)) natives)))
+    (def entry (first (filter (fn [e] (%identical? (get e :fn) f)) natives)))
     (defn stop [reason]
       (s:stop reason :native (get entry :name)))
     (def spec (get entry :spec))
@@ -62,7 +62,7 @@
     (unless ok? (stop :bad-operand))
     (defn back [x]
       "The pointer to the region whose copy X is, or X itself where X is no heap value of the native's."
-      (def hit (filter (fn [n] (identical? (get copies n) x)) (keys copies)))
+      (def hit (filter (fn [n] (%identical? (get copies n) x)) (keys copies)))
       (cond
         (not (empty? hit)) [:heap (first hit)]
         (or (pointer? x) (immediate? x)) x
