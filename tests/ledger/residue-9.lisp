@@ -153,4 +153,6 @@
 ["tests/lang/leek-stale.lisp" :residue 126]
 ["tests/lang/leek-unreached.lisp" :residue 89]
 ["tests/lang/leek-twice.lisp" :residue 61]
-["tests/lang/leek-kinds.lisp" :residue 107]
+["tests/lang/leek-kinds.lisp" :residue 101]
+["tests/lang/leek-natives.lisp" :residue 214]
+["tests/lang/leek-refusals.lisp" :residue 119]

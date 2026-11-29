@@ -152,3 +152,5 @@
 ["tests/lang/leek-unreached.lisp" :objects 23]
 ["tests/lang/leek-twice.lisp" :objects 23]
 ["tests/lang/leek-kinds.lisp" :objects 23]
+["tests/lang/leek-natives.lisp" :objects 23]
+["tests/lang/leek-refusals.lisp" :objects 23]

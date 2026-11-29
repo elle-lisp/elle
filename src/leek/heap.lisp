@@ -17,7 +17,7 @@
     (get (get heap :regions) n))
 
   (defn shape-of [heap v]
-    "The shape of the value V points to, :array or :pair, or nil for an immediate."
+    "The shape of the value V points to, :array, :array-mut or :pair, or nil for an immediate."
     (when (pointer? v)
       (get (region-at heap (get v 1)) :shape)))
 
@@ -28,6 +28,24 @@
   (defn note [heap verdict]
     "Add VERDICT to the verdicts HEAP holds, in the order the run meets them."
     (push (get heap :verdicts) verdict))
+
+  (defn owned-by? [heap r n]
+    "Whether the chain of owners of the region R reaches the region N."
+    (cond
+      (= r n) true
+      (nil? (get (region-at heap r) :owner)) false
+      true
+        (owned-by? heap (get (region-at heap r) :owner) n)))
+
+  (defn adopt [heap n items]
+    "Make the region N the owner of each region of ITEMS the fiber owns, but
+     one on N's own chain of owners, which would close a cycle."
+    (each v in (filter pointer? items)
+      (let [m (get v 1)
+            r (region-at heap m)]
+        (when (and (nil? (get r :owner)) (nil? (get r :freed))
+                   (not (owned-by? heap n m)))
+          (put r :owner n)))))
 
   (defn alloc [heap shape items at]
     "A pointer to a new region made at AT, holding the value of SHAPE over ITEMS.
@@ -41,18 +59,14 @@
             :owner nil
             :freed nil
             :reported false})
-    (each v in (filter pointer? items)
-      (let [r (region-at heap (get v 1))]
-        (when (and (nil? (get r :owner)) (nil? (get r :freed))) (put r :owner n))))
+    (adopt heap n items)
     [:heap n])
 
-  (defn owned-by? [heap r n]
-    "Whether the chain of owners of the region R reaches the region N."
-    (cond
-      (= r n) true
-      (nil? (get (region-at heap r) :owner)) false
-      true
-        (owned-by? heap (get (region-at heap r) :owner) n)))
+  (defn store [heap v items]
+    "Make ITEMS the items of the region V points to, which then owns each of
+     their regions the fiber owns."
+    (put (region-at heap (get v 1)) :items (freeze items))
+    (adopt heap (get v 1) items))
 
   (defn free [heap v at]
     "Free at AT the region V points to, and every region it owns; :twice for one freed before."
@@ -117,6 +131,7 @@
    :shape-of shape-of
    :items-of items-of
    :alloc alloc
+   :store store
    :free free
    :check-read check-read
    :sweep sweep})
