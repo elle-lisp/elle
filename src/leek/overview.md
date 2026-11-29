@@ -19,6 +19,10 @@ shares no code with the compiler. `elle leek` waits for a lowering that emits
 | [kinds.lisp](kinds.lisp) | The rule of each kind leek runs |
 | [natives.lisp](natives.lisp) | The rule of a Call: a native run on copies of its arguments, read by its `:spec` |
 
+Four designs are not built: [the kinds leek does not run yet](kinds.md),
+[the check of a native](natives.md), [planting](plant.md) and
+[fibers](fibers.md).
+
 ## What it answers
 
 `(leek unit & args)` runs the entry function of `unit`, its first function, on
