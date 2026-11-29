@@ -8,7 +8,7 @@
        doctest doctest-list myplugin suite-plugins suite-plugins-verify \
        plugins plugins-all \
        plugins-verify smoke-plugins mcp embedding semver-check \
-       fmt fmt-check audit agents agents-check prose budget checkbench page-claims perf hotspot census witness \
+       fmt fmt-check audit agents agents-check land prose budget checkbench page-claims perf hotspot census witness \
        bytecode-golden bytecode-golden-check bytecode-parity
 
 .DEFAULT_GOAL := all
@@ -221,6 +221,11 @@ audit:  ## What to audit next against DOCUMENTATION.md
 agents:  ## Write each directory's AGENTS.md from its documents' call-outs
 	cargo build --release -p elle-rig
 	@$(RELEASE_RIG) tools/agents/main.lisp
+
+# The landing tool runs on the release elle (tools/land/overview.md).
+land:  ## Rebuild a pull request on main, run QA, push and queue it: make land PR=N [WATCH=1] [STACK=1]
+	cargo build --release -p elle --bin elle
+	@./target/release/elle tools/land/main.lisp $(if $(WATCH),--watch) $(if $(STACK),--stack) $(PR)
 
 agents-check:  ## Fail when a committed AGENTS.md is stale
 	cargo build --release -p elle-rig
