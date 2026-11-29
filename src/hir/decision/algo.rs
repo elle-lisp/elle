@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-28
 //! Maranget's compilation over a pattern matrix: column choice, specialization, the default matrix, and reachability.
 //!
 //! docs/match.md
@@ -209,11 +209,15 @@ pub(super) fn specialize(
                         .as_ref()
                         .is_some_and(|c| constructor_compatible(c, ctor))
                 {
+                    let Some((sub_patterns, rest_binding)) = sub_patterns_at(alt, ctor, col_access)
+                    else {
+                        continue;
+                    };
                     let mut new_bindings = row.bindings.clone();
                     if let HirPattern::Var(binding) = alt {
                         new_bindings.push((*binding, col_access.clone()));
                     }
-                    let sub_patterns = extract_sub_patterns(alt, ctor);
+                    new_bindings.extend(rest_binding);
                     let mut new_patterns = row.patterns[..col].to_vec();
                     new_patterns.extend(sub_patterns);
                     new_patterns.extend_from_slice(&row.patterns[col + 1..]);
@@ -225,18 +229,21 @@ pub(super) fn specialize(
                     });
                 }
             }
-        } else if pattern_constructor(pat)
+        } else if let Some((sub_patterns, rest_binding)) = pattern_constructor(pat)
             .as_ref()
             .is_some_and(|c| constructor_compatible(c, ctor))
+            .then(|| sub_patterns_at(pat, ctor, col_access))
+            .flatten()
         {
-            let sub_patterns = extract_sub_patterns(pat, ctor);
             let mut new_patterns = row.patterns[..col].to_vec();
             new_patterns.extend(sub_patterns);
             new_patterns.extend_from_slice(&row.patterns[col + 1..]);
             // Accumulate the rest binding (if any) for Struct/Table patterns.
             // The rest sub-pattern is NOT added to sub_patterns (no decision tree
             // constructor for it), so we accumulate it directly into bindings now.
+            // An array rest under a wider case binds the same way.
             let mut new_bindings = row.bindings.clone();
+            new_bindings.extend(rest_binding);
             match pat {
                 HirPattern::Struct {
                     entries,

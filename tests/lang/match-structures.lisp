@@ -1,5 +1,5 @@
 (elle/epoch 19)
-# audited: 2026-11-24
+# audited: 2026-11-29
 # match patterns take arrays, pairs, lists and structs apart, to any depth, and bind their parts.
 # docs/match.md
 

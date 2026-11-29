@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! `match` lowering: the decision tree, and the sequential fallback a suspending guard forces.
 //!
 //! docs/match.md
@@ -165,7 +165,7 @@ impl<'a> Lowerer<'a> {
 
         // No match block: signal :match-error carrying the scrutinee
         self.open_block(no_match_label);
-        self.emit_no_match(scrutinee_slot, result_slot, done_label)?;
+        self.emit_no_match(scrutinee_slot, result_slot, done_label);
 
         // Done block
         self.open_block(done_label);

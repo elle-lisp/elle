@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 //! Lowering a compiled decision tree to blocks: bindings, guards, arm bodies, and the switch that chooses between them.
 //!
 //! src/lir/lower/overview.md
@@ -29,8 +29,8 @@ pub(super) fn access_is_borrowed_element(access: &AccessPath) -> bool {
     match access {
         // A key's presence is a boolean, never an element.
         AccessPath::Root | AccessPath::Has(..) => false,
-        AccessPath::First(_inner) | AccessPath::Rest(_inner) => true,
-        AccessPath::Index(_inner, _) | AccessPath::Key(_inner, _) => true,
+        AccessPath::First(_) | AccessPath::Rest(_) => true,
+        AccessPath::Index(..) | AccessPath::Key(..) => true,
         // Slice/StructRest mint a fresh owned container — a path through
         // them (and whatever element loads sit beneath them) is not a
         // borrow of the scrutinee.
@@ -117,9 +117,13 @@ impl<'a> Lowerer<'a> {
         self.park_in_lowerer_slot(region, value)
     }
 
-    /// Park `value` in a fresh stack slot and record that slot as `region`'s
-    /// release route. A no-op with the value unchanged where the solver minted
-    /// no placeholder, which is every build it decided nothing owns.
+    /// Park `value` in the stack slot that is `region`'s release route, taking
+    /// a fresh slot as the route where it has none. A no-op with the value
+    /// unchanged where the solver minted no placeholder, which is every build
+    /// it decided nothing owns.
+    ///
+    /// A decision tree binds one rest name at every leaf of its arm, and the
+    /// release reads one route, so every leaf parks into the same slot.
     fn park_in_lowerer_slot(
         &mut self,
         region: Option<crate::hir::region::Region>,
@@ -128,10 +132,11 @@ impl<'a> Lowerer<'a> {
         let Some(region) = region else {
             return value;
         };
-        let slot = self.fresh_local();
-        self.emit(InstrRef::StoreLocal { slot, src: value });
+        let route = self.region_to_slot.get(&region).and_then(|s| s.local());
+        let slot = route.unwrap_or_else(|| self.fresh_local());
         self.region_to_slot
             .insert(region, super::ValueSlot::Local(slot));
+        self.emit(InstrRef::StoreLocal { slot, src: value });
         let dst = self.fresh_reg();
         self.emit(InstrRef::LoadLocal { dst, slot });
         dst
@@ -161,7 +166,7 @@ impl<'a> Lowerer<'a> {
         scrutinee_slot: u16,
         result_slot: u16,
         done_label: Label,
-    ) -> Result<(), String> {
+    ) {
         let scrut = self.fresh_reg();
         self.emit(InstrRef::LoadLocal {
             dst: scrut,
@@ -175,7 +180,6 @@ impl<'a> Lowerer<'a> {
         });
         self.terminate(Terminator::Jump(done_label));
         self.finish_block();
-        Ok(())
     }
 
     /// Bind each name a tree node establishes to the value at its access path.
@@ -200,10 +204,9 @@ impl<'a> Lowerer<'a> {
             if access_is_borrowed_element(access) {
                 self.destructure_alias_bindings.insert(*binding);
             }
-            let slot = if let Some(&existing) = self.binding_to_slot.get(binding) {
-                existing
-            } else {
-                self.allocate_slot(*binding)
+            let slot = match self.binding_to_slot.get(binding) {
+                Some(&existing) => existing,
+                None => self.allocate_slot(*binding),
             };
             let needs_capture = self.arena.get(*binding).needs_capture();
             if self.in_lambda && needs_capture {
@@ -240,7 +243,8 @@ impl<'a> Lowerer<'a> {
     ) -> Result<(), String> {
         match tree {
             DecisionTree::Fail => {
-                self.emit_no_match(viewed.scrutinee_slot, result_slot, done_label)
+                self.emit_no_match(viewed.scrutinee_slot, result_slot, done_label);
+                Ok(())
             }
             DecisionTree::Leaf {
                 arm_index,
@@ -267,7 +271,6 @@ impl<'a> Lowerer<'a> {
                 self.finish_block();
                 self.open_block(body_label);
 
-                // Lower body
                 let body = &arms[*arm_index].2;
                 let body_reg = self.lower_expr(body)?;
                 // This arm's relocation points, sealed for the done block to
@@ -283,7 +286,6 @@ impl<'a> Lowerer<'a> {
                 otherwise,
             } => {
                 self.bind_tree_bindings(bindings, viewed)?;
-                // Evaluate guard
                 let guard_expr = arms[*arm_index]
                     .1
                     .as_ref()
@@ -396,7 +398,7 @@ impl<'a> Lowerer<'a> {
                     )?;
                 } else {
                     // No default → no constructor matched the scrutinee
-                    self.emit_no_match(viewed.scrutinee_slot, result_slot, done_label)?;
+                    self.emit_no_match(viewed.scrutinee_slot, result_slot, done_label);
                 }
                 viewed.pop();
 

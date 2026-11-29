@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-28
 //! What a pattern's rest name owns, and where the solver anchors its release.
 //!
 //! docs/impl/region/anchors.md
@@ -421,7 +421,7 @@ fn a_match_arm_rest_name_takes_a_placeholder_pinned_at_the_match() {
 fn each_arm_of_a_match_gets_its_own_placeholder() {
     // Two arms, two collections, two regions: one release per arm, each
     // loading its own slot, so the arm that did not run releases a `nil`.
-    let (hir, arena, info) = pipeline(&format!("{PRELUDE} (match src [x & r] x [x y & q] y _ 0)"));
+    let (hir, arena, info) = pipeline(&format!("{PRELUDE} (match src [x y & q] y [x & r] x _ 0)"));
     let node = first_match(&hir).expect("a Match node");
     let mut expected = vec![SymbolId::of("q"), SymbolId::of("r")];
     expected.sort_by_key(|s| format!("{s}"));
