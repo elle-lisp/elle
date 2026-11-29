@@ -9,8 +9,8 @@
   (function [(make-block 0
                          [(const-of 0 1)  # 0
                           (const-of 1 ())  # 1
-                          {:kind :list :dst 2 :head 0 :tail 1}  # 2
-                          {:kind kind :dst 3 :pair 2}  # 3
+                          (pair-of 2 0 1)  # 2
+                          (part-of kind 3 2)  # 3
                           (release 2)]  # 4
                          (ret 3))]))  # 5
 

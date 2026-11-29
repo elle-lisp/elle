@@ -92,7 +92,7 @@
   (function [(make-block 0
                          [(array-of 0 [])  # 0  x, region 0
                           (const-of 1 ())  # 1
-                          {:kind :list :dst 2 :head 0 :tail 1}  # 2  p, region 1
+                          (pair-of 2 0 1)  # 2  p, region 1
                           (move-of 0 :into 2)  # 3  p owns x
                           (native-of 3 "%first")  # 4
                           (call-of 4 3 [2])  # 5  y is x

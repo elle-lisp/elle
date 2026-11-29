@@ -9,7 +9,7 @@
   (function [(make-block 0
                          [(param-of 0 0)  # 0
                           (capture-of 1 0)  # 1
-                          {:kind :list :dst 2 :head 1 :tail 0}]  # 2
+                          (pair-of 2 1 0)]  # 2
                          (ret 2))]  # 3
             :id 0 :params 1 :captures ['c]))
 
@@ -20,7 +20,7 @@
                           (closure-of 1 0 [0])  # 1  k, region 0
                           (const-of 2 1)  # 2
                           (call-of 3 1 [2])  # 3  p, region 1
-                          {:kind kind :dst 4 :pair 3}  # 4
+                          (part-of kind 4 3)  # 4
                           (release 3)  # 5
                           (release 1)]  # 6
                          (ret 4))]))  # 7
@@ -113,14 +113,14 @@
 (def heads
   (function [(make-block 0
                          [(param-of 0 0)  # 0  xs
-                          {:kind :rest :dst 1 :pair 0}]  # 1
+                          (part-of :rest 1 0)]  # 1
                          {:kind :branch :cond 1 :then-label 1 :else-label 2})  # 2
              (make-block 1
                          [(self-of 2)  # 3
                           (call-of 3 2 [1])]  # 4
                          {:kind :jump :target 2})  # 5
              (make-block 2
-                         [{:kind :first :dst 4 :pair 0}]  # 6
+                         [(part-of :first 4 0)]  # 6
                          (ret 4))]  # 7
             :id 0 :params 1))
 
@@ -128,12 +128,12 @@
   (function [(make-block 0
                          [(const-of 0 3)  # 0
                           (const-of 1 nil)  # 1
-                          {:kind :list :dst 2 :head 0 :tail 1}  # 2  (3), region 0
+                          (pair-of 2 0 1)  # 2  (3), region 0
                           (const-of 3 2)  # 3
-                          {:kind :list :dst 4 :head 3 :tail 2}  # 4  (2 3), region 1
+                          (pair-of 4 3 2)  # 4  (2 3), region 1
                           (move-of 2 :into 4)  # 5
                           (const-of 5 1)  # 6
-                          {:kind :list :dst 6 :head 5 :tail 4}  # 7  (1 2 3), region 2
+                          (pair-of 6 5 4)  # 7  (1 2 3), region 2
                           (move-of 4 :into 6)  # 8
                           (closure-of 7 0 [])  # 9  k, region 3
                           (call-of 8 7 [6])  # 10

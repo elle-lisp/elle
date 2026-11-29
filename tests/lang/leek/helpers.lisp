@@ -16,6 +16,14 @@
   "A Const of VALUE into the register DST."
   {:kind :const :dst dst :value value})
 
+(defn pair-of [dst head tail]
+  "A List of the registers HEAD and TAIL into the register DST."
+  {:kind :list :dst dst :head head :tail tail})
+
+(defn part-of [kind dst pair]
+  "A First or a Rest, as KIND says, of the register PAIR into the register DST."
+  {:kind kind :dst dst :pair pair})
+
 (defn release [v]
   "A Release of the register V."
   {:kind :release :value v})
