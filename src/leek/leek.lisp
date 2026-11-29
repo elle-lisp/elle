@@ -3,12 +3,12 @@
 # Leek: run a unit's entry function on regions held as data, a step at a time over a stack of frames, and answer what the run gave.
 # src/leek/overview.md
 
-(fn []
+(fn [&opt natives]
   (def {:make-heap make-heap :regions-of regions-of} ((import "./heap")))
   (def {:sweep sweep} ((import "./reach")))
   (def {:functions functions :make-frame make-frame :roots roots :settle settle}
     ((import "./frames")))
-  (def {:step step :run run} ((import "./kinds")))
+  (def {:step step :run run} ((import "./kinds") natives))
 
   (defn finish [heap stack v at]
     "End the frame on top of STACK with the value V at AT: [:done v] for the

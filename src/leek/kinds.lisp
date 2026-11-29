@@ -3,7 +3,7 @@
 # The step a rule runs on, the two tables that join each module's rules, and the run of a node by the rule of its kind.
 # src/leek/rules.md
 
-(fn []
+(fn [&opt natives]
   (def {:shape-of shape-of} ((import "./heap")))
 
   (defn refuse [reason kind at native]
@@ -33,7 +33,7 @@
 
   (def instrs
     [((import "./make")) ((import "./read")) ((import "./own"))
-     ((import "./plain")) ((import "./call"))])
+     ((import "./plain")) ((import "./call") natives)])
   (def terms [((import "./flow"))])
 
   # A kind is an instruction or a terminator, so no kind has a rule in both.

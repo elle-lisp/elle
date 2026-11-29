@@ -1,19 +1,17 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# A Call of a native in leek: run it on a deep copy of each argument, and keep of the call what its :spec says.
+# A Call of a native in leek: run it on a deep copy of each argument, check the call against its :spec, and keep what the :spec says.
 # src/leek/overview.md
 
-(fn []
+(fn [&opt table]
   (def {:pointer? pointer? :immediate? immediate? :alloc alloc :store store}
     ((import "./heap")))
   (def {:hosting hosting} ((import "./copy")))
+  (def {:mode-of mode-of :region-of region-of :parts parts :fitting fitting}
+    ((import "./check")))
 
-  (def natives (compile/primitives))
-
-  (defn mode-of [spec i]
-    "The mode SPEC gives the argument at the position I."
-    (def params (get spec :params))
-    (if (< i (length params)) (get params i) (get spec :rest)))
+  # A caller that hands no table reads the natives of the host.
+  (def natives (if (nil? table) (compile/primitives) table))
 
   (defn fiberless? [spec]
     "Whether SPEC names no crossing or resumed parameter, and no payload result."
@@ -24,7 +22,7 @@
            _ true)))
 
   (defn native-named [name]
-    "The native that compile/primitives lists under NAME."
+    "The native that the table of natives lists under NAME."
     (get (first (filter (fn [e] (= name (get e :name))) natives)) :fn))
 
   (defn call [s f vals]
@@ -41,21 +39,21 @@
     (def copies @{})
     (def host (hosting heap copies stop))
     (def args (->array (map host vals)))
+    (def fits? (fitting heap spec vals copies))
     (def [ok? r] (protect (apply f args)))
     (unless ok? (stop :bad-operand))
+    (unless (fits? r) (stop :bad-spec))
     (defn back [x]
       "The pointer to the region whose copy X is, or X itself where X is an
        immediate. Any other heap value is one the native made."
-      (def n (find (fn [n] (%identical? (get copies n) x)) (keys copies)))
+      (def n (region-of copies x))
       (cond
         (not (nil? n)) [:heap n]
         (immediate? x) x
         true (stop :no-rule)))
     (defn items [x]
       "The items of the host value X, each read back."
-      (if (pair? x)
-        [(back (first x)) (back (rest x))]
-        (->array (map back x))))
+      (->array (map back (parts x))))
     (each i in (range (length vals))
       (match (mode-of spec i)
         [:stored [:param j]]

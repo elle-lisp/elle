@@ -169,3 +169,5 @@
 ["tests/lang/leek-outside.lisp" :objects 23]
 ["tests/lang/leek-deep.lisp" :objects 23]
 ["tests/lang/leek-operands.lisp" :objects 23]
+["tests/lang/leek-check.lisp" :objects 23]
+["tests/lang/leek-declared.lisp" :objects 23]

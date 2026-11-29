@@ -3,9 +3,9 @@
 # Leek's rule of a Call, of a TailCall, and of each kind that runs as one: the effect that enters a closure, or the run of a native.
 # src/leek/rules.md
 
-(fn []
+(fn [&opt natives]
   (def {:shape-of shape-of :function-of function-of} ((import "./heap")))
-  (def {:call call :native-named native-named} ((import "./natives")))
+  (def {:call call :native-named native-named} ((import "./natives") natives))
 
   (defn enter-or-call [s]
     "Run the call of the step S: the effect that enters the closure its callee
