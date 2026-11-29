@@ -13,6 +13,7 @@
 (include-file "plain.lisp")
 (include-file "consts.lisp")
 (include-file "reads.lisp")
+(include-file "ascall.lisp")
 
 (def clean-units
   [["pair-reader :first" [(pair-reader :first)] []]
@@ -53,4 +54,7 @@
     [(template-reader [1 2] (ref-of :array-mut-ref-or-nil 1 0 1))] []]
    ["array-mut-ref-destructure"
     [(template-reader [1 2] (ref-of :array-mut-ref-destructure 1 0 1))] []]
-   ["text-holds b" [(text-holds "b")] []] ["or-nil-twin" [or-nil-twin] []]])
+   ["text-holds b" [(text-holds "b")] []] ["or-nil-twin" [or-nil-twin] []]
+   ["freeze-twin" [freeze-twin] []] ["pushes" [pushes] []]
+   ["suspends" [suspends gives] []] ["suspends-native" [suspends-native] []]
+   ["sliced" [sliced] []] ["slice-twin" [slice-twin] []]])

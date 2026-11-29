@@ -9,7 +9,8 @@
 # false. A leek that took a pointer for an immediate would answer Length on
 # an integer instead of stopping, and a leek that skipped a kind it does not
 # know would run past the Get. A leek with one table for both places would
-# return 1 from `early`, and would run `unended` forever. A join that kept the
+# return 1 from `early`, and would run `unended` forever. A leek with no rule
+# for an Unreachable would give `dead` the reason :no-rule. A join that kept the
 # later of two rules would answer a table for `twice`, and one that kept the
 # first module alone would answer one kind for `apart`.
 
@@ -58,6 +59,13 @@
   (refusal-of (fn [] (leek [(function [(make-block 0 [] (const-of 0 1))])]))))
 (expect-stop unended :no-rule :const [nil 0] nil
              "an instruction in a terminator's place has no rule")
+
+(def dead
+  (refusal-of (fn []
+                (leek [(function [(make-block 0 [(const-of 0 1)]
+                                    {:kind :unreachable})])]))))
+(expect-stop dead :bad-operand :unreachable [nil 1] nil
+             "an Unreachable that the run meets")
 
 # Each module of rules is a struct from a kind to its rule, and `join` makes
 # one table of them.

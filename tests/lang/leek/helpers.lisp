@@ -54,6 +54,16 @@
   "A TailCall of the register FUNC on the registers ARGS, into the register DST."
   {:kind :tail-call :dst dst :func func :args args})
 
+(defn suspending-call-of [dst func args]
+  "A SuspendingCall of the register FUNC on the registers ARGS, into the
+   register DST."
+  {:kind :suspending-call :dst dst :func func :args args})
+
+(defn push-of [dst array value]
+  "An ArrayMutPush of the register VALUE onto the register ARRAY, into the
+   register DST."
+  {:kind :array-mut-push :dst dst :array array :value value})
+
 (defn param-of [dst index]
   "A Param of the parameter INDEX into the register DST."
   {:kind :param :dst dst :index index})
