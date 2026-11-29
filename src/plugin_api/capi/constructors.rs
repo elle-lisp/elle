@@ -1,9 +1,23 @@
-//! Stable-ABI value constructors: the `make_*` family plus external-object
-//! wrapping. Each allocates into the call's region via the `CallCtx` capability
-//! threaded in as the leading argument (see `with_ctx` in the module root).
+// audited: 2026-11-29
+//! Stable-ABI value constructors: the `make_*` family and external-object wrapping.
+//!
+//! docs/impl/symbol.md
+//!
+//! Each allocates into the call's region through the `CallCtx` passed as its
+//! leading argument (`with_ctx` in the module root). Each name a plugin hands
+//! over reaches the calling instance's memo through `learn_keyword`.
 
 use super::super::*;
 use super::{from_value, to_value, with_ctx, CallCtx};
+
+/// Record `name` in the memo of the instance the call belongs to. A plugin's
+/// string lives in its `.so`, so no vocabulary entry can spell it. A ctx that
+/// carries no memo records nothing.
+fn learn_keyword(ctx: *mut CallCtx, name: &str) {
+    if let Some(symbols) = unsafe { ctx.as_ref().and_then(|c| c.symbols.as_mut()) } {
+        symbols.keyword(name);
+    }
+}
 
 // ── Constructors ──────────────────────────────────────────────────────
 
@@ -55,11 +69,7 @@ pub(in crate::plugin_api) extern "C" fn make_keyword(
     len: usize,
 ) -> [u64; 2] {
     let name = unsafe { std::str::from_utf8_unchecked(std::slice::from_raw_parts(ptr, len)) };
-    // A learning site: the dispatching instance's memo records the spelling,
-    // so a plugin-minted keyword prints in the instance the call belongs to.
-    if let Some(symbols) = unsafe { ctx.as_ref().and_then(|c| c.symbols.as_mut()) } {
-        symbols.keyword(name);
-    }
+    learn_keyword(ctx, name);
     from_value(Value::keyword(name))
 }
 
@@ -98,9 +108,7 @@ pub(in crate::plugin_api) extern "C" fn make_struct(
                 std::str::from_utf8_unchecked(std::slice::from_raw_parts(kv.key, kv.key_len))
             };
             let value = unsafe { to_value(kv.value) };
-            if let Some(symbols) = unsafe { ctx.as_ref().and_then(|c| c.symbols.as_mut()) } {
-                symbols.keyword(key_str);
-            }
+            learn_keyword(ctx, key_str);
             fields.insert(TableKey::keyword(key_str), value);
         }
     }
@@ -113,10 +121,8 @@ pub(in crate::plugin_api) extern "C" fn make_struct(
 
 /// Layout-compatible with `ElleKV` in elle-plugin.
 ///
-/// Fields are `pub(in crate::plugin_api)` — not private — because the ctx-region
-/// tests construct one directly. Previously the struct sat in the `capi` root, so
-/// its private fields were reachable from the sibling `tests` module; moving it
-/// down into `constructors` requires the wider visibility to keep that access.
+/// The fields are `pub(in crate::plugin_api)` because the ctx-region tests, a
+/// sibling module, build one directly.
 #[repr(C)]
 pub(in crate::plugin_api) struct ElleKVRaw {
     pub(in crate::plugin_api) key: *const u8,
@@ -159,6 +165,8 @@ pub(in crate::plugin_api) extern "C" fn make_error(
         unsafe { std::str::from_utf8_unchecked(std::slice::from_raw_parts(kind_ptr, kind_len)) };
     let msg =
         unsafe { std::str::from_utf8_unchecked(std::slice::from_raw_parts(msg_ptr, msg_len)) };
+    // The kind becomes the keyword of the error's `:error` field.
+    learn_keyword(ctx, kind);
     from_value(unsafe {
         with_ctx(ctx, |heap, region| {
             crate::value::error_val_in(heap, kind, msg, region)
@@ -199,9 +207,7 @@ pub(in crate::plugin_api) extern "C" fn make_external(
     // …)` mints a keyword from this name, and the name lives in the plugin's
     // `.so`, so no static vocabulary entry can carry it
     // (docs/impl/symbol.md § "Keywords in the plugin ABI").
-    if let Some(symbols) = unsafe { ctx.as_ref().and_then(|c| c.symbols.as_mut()) } {
-        symbols.keyword(type_name);
-    }
+    learn_keyword(ctx, type_name);
     let wrapper = ExternalWrapper { data, drop_fn };
     from_value(unsafe {
         with_ctx(ctx, |heap, region| {

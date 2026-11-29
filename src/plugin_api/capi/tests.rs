@@ -160,4 +160,27 @@ fn a_plugin_name_is_learned_by_the_calling_instance() {
     );
 }
 
+// An error's kind becomes the keyword of its `:error` field, and the plugin
+// names it, so `make_error` is a learning site as `make_keyword` is. An
+// unlearned kind prints `#<keyword:hash>` wherever the error is shown.
+#[test]
+fn a_plugin_error_kind_is_learned_by_the_calling_instance() {
+    let mut heap = FiberHeap::new();
+    let mut memo = crate::symbol::SymbolTable::new();
+    let region = heap.new_runtime_region();
+
+    let kind = "plugin-error-kind-xt";
+    let msg = "it failed";
+    {
+        let mut ctx = ctx_with_memo(&mut heap, region, &mut memo);
+        make_error(&mut ctx, kind.as_ptr(), kind.len(), msg.as_ptr(), msg.len());
+    }
+
+    assert_eq!(
+        memo.keyword_name(crate::value::keyword::keyword_hash(kind)),
+        Some(kind),
+        "a plugin error's kind is learned by the instance the call belongs to",
+    );
+}
+
 mod reads;
