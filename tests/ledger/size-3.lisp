@@ -96,5 +96,4 @@
 ["src/primitives/json/serializer.rs" :tokens 4000]
 ["src/primitives/loading.rs" :tokens 3500]
 ["src/primitives/memory.rs" :tokens 4000]
-["src/primitives/meta.rs" :tokens 4500]
-["src/primitives/meta/syntaxops.rs" :tokens 3000]
+["src/primitives/meta.rs" :tokens 3500]
