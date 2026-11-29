@@ -1,6 +1,6 @@
 # Macros: syntax as data
 
-<!-- audited: 2026-11-28 -->
+<!-- audited: 2026-11-29 -->
 
 A transformer reads its arguments as syntax objects: each node's kind, children, span and binding, through the `syntax/` operations.
 
@@ -33,6 +33,27 @@ can find a body that tests an atom argument.
 
 (defmacro line-of (x) (get (syntax/span x) :line))
 (let [here (meta/location)] (assert (= (line-of 7) (get here :line))))
+```
+
+A syntax object is neither a collection nor a symbol. `first`, `rest`,
+`length`, `empty?`, `reverse` and `append` signal `:type-error` for one, and
+`pair?`, `list?` and `symbol?` answer false. A body reads a node through
+`match`, `syntax/e` or the operations below. A `&` parameter holds a list of
+syntax objects, so the list operations read that list.
+
+```lisp
+(defmacro first-error (form)
+  (let [[ok? err] (protect (first form))] (if ok? :answered (get err :error))))
+(assert (= (first-error (f 1)) :type-error))
+
+(defmacro tests (x) [(pair? x) (list? x) (symbol? x) (symbol? (syntax/e x))])
+(assert (= [(tests (f 1)) (tests foo)] [[false false false false] [false false false true]]))
+
+(defmacro head (form) (list 'quote (first (syntax/e form))))
+(assert (= (head (f 1)) 'f))
+
+(defmacro count-args (& args) (length args))
+(assert (= (count-args a b c) 3))
 ```
 
 ## Reading a node
@@ -276,6 +297,10 @@ release of its own.
 **Atoms stay plain values.** No macro body would change. An atom would carry
 no span and no scopes, and every test of a kind would need a branch for a value
 and a branch for an object.
+
+**The list operations read a syntax list.** Every list operation would need
+an arm for a syntax object, and each arm answered a little differently from the
+same operation over a list.
 
 **A predicate for each kind.** Five exist today. A walk over them needs an arm
 for each, and a kind added later reaches no walker.
