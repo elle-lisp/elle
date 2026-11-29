@@ -3,14 +3,13 @@
 # Leek hands a native a deep copy of each argument: one copy for each region, a cycle that ends, and a stop at a closure or a cell at any depth.
 # src/leek/overview.md
 #
-# The counter-factuals: a leek that copied one level would hand `%first` the
-# pair that holds a pointer to a closure or to a cell, and answer 7. A leek
-# that looked for a closure one level down alone would answer 7 for the pair
-# two levels above one. A leek that filled the copy of a mutable array before
-# it recorded that copy would never end in `cyclic`. A leek that copied a
-# region once for each path to it would not know the first copy of x in the
-# frozen array of `two-paths`, and would stop. A leek that refused a freed
-# region would stop in `freed-inside`, where the read has given the verdict.
+# The counter-factuals: a leek that copied one level would hand `%first` each
+# of the three pairs that reach a closure or a cell, and answer 7. A leek that
+# filled the copy of a mutable array before it recorded that copy would never
+# end in `cyclic`. A leek that copied a region once for each path to it would
+# not know the first copy of x in the frozen array of `two-paths`, and would
+# stop. A leek that refused a freed region would stop in `freed-inside`, where
+# the read has given the verdict.
 
 (include-file "leek/helpers.lisp")
 
@@ -45,7 +44,6 @@
              :no-rule :call [nil 5] "%first"
              "a native handed a pair two levels above a closure")
 
-(expect-run (leek [cyclic]) 2 [] "the copy of a region that holds itself")
 (expect-run (leek [two-paths]) 2 [] "two paths to one region reach one copy")
 
 # The release frees x while m still points to it. The Freeze reads m, which
@@ -66,5 +64,8 @@
             "a native handed an array that holds a freed region")
 (assert (= {:made [nil 3] :freed [nil 5]} (get (get ran :regions) 2))
         "the call ran, and made its result")
+
+# Last, because a leek that never ends here runs no case after it.
+(expect-run (leek [cyclic]) 2 [] "the copy of a region that holds itself")
 
 (println "leek-deep: ok")
