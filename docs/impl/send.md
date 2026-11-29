@@ -17,20 +17,19 @@ carry the mechanism:
 | [the plan](send/plan.md) | the landing order, the pins and the open risks |
 
 [Mutable stores in region pages](mutable.md) owns the foundation this rests
-on. The foundation, the policy walk and the parcel are the parts implemented
-([the plan](send/plan.md)). The copy is [the dumper's](image/dumping.md), and
+on. The foundation, the policy walk, the parcel and spawn are the parts
+implemented ([the plan](send/plan.md)). The copy is [the dumper's](image/dumping.md), and
 the bytes are [an image](image.md).
 
 ## The problem
 
-`sys/spawn` moves a closure and its result as a `SendBundle`
-([threads](../threads.md)). `SendValue` is a second encoding of every heap
-variant, on the Rust heap: `SendValue`, `SendableClosure`, `SendKey` and
-`SendSyntax`. The sender walks the graph into boxes, vectors, strings and maps;
-the receiver rebuilds every object through an allocation context. That is two
-copies and an allocation per object, and every change to a heap layout is paid
-in both encodings. A code object crosses as its fields, and its origin span
-does not cross at all.
+`SendValue` is a second encoding of every heap variant, on the Rust heap:
+`SendValue`, `SendableClosure`, `SendKey` and `SendSyntax`. A send through it
+walks the graph into boxes, vectors, strings and maps, and the receiver
+rebuilds every object through an allocation context. That is two copies and an
+allocation per object, and every change to a heap layout is paid in both
+encodings. A code object crosses as its fields, and its origin span does not
+cross at all.
 
 The image dumper already walks the same graph into a sealed region, so every
 new heap variant is written into two walks.

@@ -1,6 +1,6 @@
 # Threads
 
-<!-- audited: 2026-11-26 -->
+<!-- audited: 2026-11-29 -->
 
 OS threads for CPU-bound work. For I/O-bound concurrency, prefer
 `ev/spawn` / `ev/join` (see [concurrency.md](concurrency.md)).
@@ -13,12 +13,30 @@ OS threads for CPU-bound work. For I/O-bound concurrency, prefer
 (assert (integer? (sys/thread-id)) "the current OS thread ID")
 ```
 
-`sys/spawn` **deep-copies** the closure and all captured values into the
-new thread as a `SendBundle`, so a mutation on one side is invisible to the
-other. A value that cannot be serialized (a fiber,
-an open file or socket port) makes the spawn fail with a `:thread-error`. The
-thread's result comes back the same way: it is serialized into a shared slot
-and reconstructed in the joining thread's heap.
+`sys/spawn` **copies** the closure and every value it reaches into the new
+thread, so a mutation on one side is invisible to the other. The copy keeps
+the sharing inside it: two closures over one `@array` arrive over one `@array`
+([sending a region](impl/send.md)). The thread's result comes back the same
+way, and every join of one thread answers that one value.
+
+```lisp
+(def journal @[])
+(assert (= (sys/join (sys/spawn (fn [] (push journal :worker) journal))) @[:worker]))
+(assert (= journal @[]) "the worker pushed onto a copy")
+
+(let [shared @[]
+      add (fn [x] (push shared x))
+      size (fn [] (length shared))]
+  (assert (= 1 (sys/join (sys/spawn (fn [] (add :x) (size)))))
+          "two closures over one @array share it in the worker"))
+
+(def twice (sys/spawn (fn [] @[1 2])))
+(push (sys/join twice) 3)
+(assert (= (sys/join twice) @[1 2 3]) "both joins answer one @array")
+```
+
+A value that cannot be copied (a fiber, an open file or socket port) makes the
+spawn fail with a `:thread-error`, before any thread starts:
 
 ```lisp
 (def a-fiber (fiber/new (fn [] 1) 0))
@@ -53,12 +71,12 @@ the fourth a worker could call that primitive and could not name it in an
 
 ### Two worker environments: `sys/spawn` vs `sys/spawn-vm`
 
-Both run a deep-copied closure on a fresh OS thread with its own VM. They
-differ in how much of the language is *materialized* in that worker. That
-matters for **runtime reflection** (`eval`, `read`, `meta`): code the worker
-compiles on the fly resolves names against the worker's own symbol table and
-globals. The shipped closure itself does not need them, because its references
-are baked in at compile time and ride along in the bundle.
+Both run a copied closure on a fresh OS thread with its own VM. They differ in
+how much of the language is *materialized* in that worker. That matters for
+**runtime reflection** (`eval`, `read`, `meta`): code the worker compiles on
+the fly resolves names against the worker's own symbol table and globals. The
+shipped closure itself does not need them, because its references are baked in
+at compile time and cross with it.
 
 | Primitive | Worker has | `eval` can resolve |
 |-----------|-----------|--------------------|
@@ -94,29 +112,21 @@ heavy worker of that instance compiles the standard library at every spawn.
 
 #### Quoted symbols cross the boundary unchanged
 
-A deep-copied value (a closure, a quoted datum, a join result) crosses threads
-inside a `SendBundle`. A symbol id is the FNV-1a hash of its name
-([impl/symbol.md](impl/symbol.md)), so it means the same thing on both sides and
-copies verbatim — as an immediate, with no name and no re-interning. This is what
-lets `(eval '(begin …))` work in a worker: `begin`'s id in the worker is
-`begin`'s id everywhere. The same holds for symbols baked into compiled
-*bytecode*, which needs no name table to travel.
+A symbol id is the FNV-1a hash of its name ([impl/symbol.md](impl/symbol.md)),
+so a symbol crosses as itself, in a quoted datum and in compiled bytecode
+alike. That is what lets `(eval '(begin …))` work in a worker: `begin`'s id in
+the worker is `begin`'s id everywhere.
 
 Aliases: `sys/spawn` = `os/spawn` (heavy); `sys/spawn-vm` = `os/spawn-vm` (light).
-There is no bare `spawn` — it would collide with the
-`(ev/scope (fn [spawn] …))` nursery param, so it is not a primitive alias;
-top-level code uses `sys/spawn`/`sys/spawn-vm`.
+There is no bare `spawn`, because it would collide with the
+`(ev/scope (fn [spawn] …))` nursery parameter.
 
-#### A closure crosses with its compiled LIR
+#### A closure crosses with its whole code object
 
-A closure carries its LIR across the boundary, so the worker's JIT can compile
-it as the sending thread's could. The LIR crosses as data: its frozen records
-copy verbatim, and the values its `ValueConst` instructions load cross through
-the same value walk as the closure's constants. A stdlib closure that such a
-value names interns into the bundle once, like any closure the graph reaches
-twice. Nothing in the LIR is rewritten on the way out or patched on the way in
-([impl/lir.md](impl/lir.md)). The body fragment a graft reads crosses beside
-it, as the bytes the payload holds ([impl/graft.md](impl/graft.md)).
+A closure crosses with its LIR, the body fragment a graft reads and its
+defining span. So the worker's JIT compiles it as the sending thread's could,
+a later compile grafts it ([impl/graft.md](impl/graft.md)), and `meta/origin`
+answers in the worker.
 
 #### Worker stack size matches the main thread
 
@@ -138,18 +148,16 @@ order:
 2. otherwise the main thread's `RLIMIT_STACK` soft limit;
 3. otherwise an 8 MB fallback (when the limit is unbounded or unreadable),
 
-clamped to a `[2 MB, 64 MB]` range. The deepest corpus file needs about 3–4 MB
-of worker stack in a debug build, so matching the main thread leaves ample
-headroom without reserving an absurd per-worker stack.
+clamped to a `[2 MB, 64 MB]` range, so no worker reserves an absurd stack.
 
 #### A worker owns its heap and gives it back
 
 A worker builds a whole instance of its own: a VM, a symbol table, a compile
 context, and the region heap all its values live in. The result crosses back to
-the joiner as a serialized bundle — a deep copy — so nothing the worker
+the joiner as a copy whose pages leave the worker's heap, so nothing the worker
 allocated is reachable once the thread ends. The worker therefore **owns** its
 heap: the thread's exit tears every region down and returns the pages to the
-OS.
+OS. A handle that dies unjoined releases its result's pages too.
 
 This is what bounds a program that runs many workers in sequence. The test
 runner is the extreme case: it ships each corpus file to its own worker, twice

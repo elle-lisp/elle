@@ -339,17 +339,10 @@ The methods cross a thread with the value, as § Cross-thread behavior says.
 ## Cross-thread behavior
 
 Default traitsets belong to one runtime instance: each heap builds its own
-through `init_default_traits`, so each worker thread's VM has its own. When
-sending a value to another thread:
-
-- Default traits are skipped (sent as NIL). The receiving thread's
-  constructors stamp its own registry defaults.
-- User-attached traits are deep-copied, except on a string, a closure, a
-  syntax object, a channel end or a stdio port. The wire form of those five
-  carries no table, so the value arrives with the receiving thread's default.
-
-Detection uses pointer identity against `default_traits_for(tag)`,
-not a type heuristic.
+through `init_default_traits`. A value sent to another thread keeps its traits
+([sending a region](impl/send.md)). A default traitset arrives as the receiving
+heap's own, and a user-attached table is copied with the value, whatever its
+type:
 
 ```lisp
 (def tagged {:Tag {:name :mine}})
@@ -357,7 +350,7 @@ not a type heuristic.
 (def text (with-traits "hi" tagged))
 (def back (sys/join (sys/spawn (fn [] [arr text]))))
 (assert (= (traits (get back 0)) tagged) "an array keeps its table")
-(assert (nil? (get (traits (get back 1)) :Tag)) "a string's table stays behind")
+(assert (= (traits (get back 1)) tagged) "a string keeps its table")
 ```
 
 ## Allocation

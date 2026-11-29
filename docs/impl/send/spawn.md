@@ -6,9 +6,8 @@ How `sys/spawn` moves its closure to a worker as a parcel, how the result
 comes back, and what keeps a joined result alive.
 
 [The send design](../send.md) owns the argument, and [the parcel](parcel.md)
-owns seal and attach. [Threads](../../threads.md) states what a program sees,
-and it changes with the milestone that lands this. Nothing here is implemented
-yet.
+owns seal and attach. [Threads](../../threads.md) states what a program sees.
+Everything here is implemented.
 
 ## The closure goes out
 
@@ -70,9 +69,9 @@ An attach that refuses leaves `Failed` with its message. A result that is an
 immediate has no region, and step 3 releases nothing.
 
 The cross-reference scan in
-[introspect.rs](../../../src/value/fiberheap/regionpool/introspect.rs) gains a
+[introspect.rs](../../../src/value/fiberheap/regionpool/introspect.rs) has a
 thread-handle arm that reads the box field. A `with-traits` copy of the handle
-then counts its own reference to the box's region at allocation, like any
+therefore counts its own reference to the box's region at allocation, like any
 field. Every copy reads one box, so every copy answers one value.
 
 When the last handle goes, the box goes, and the cascade frees the result's
@@ -97,8 +96,12 @@ the call's region that names a value in a counted region, which is the shape
 
 The runner ships a file's syntax to a worker inside a closure's captures
 ([the test runner](../../test-runner.md)). A syntax object is body data, so it
-crosses in the closure's parcel with its spans and scopes, and the mirror type
-that carried it goes.
+crosses in the closure's parcel with its spans and scopes. The mirror type that
+carried it has no caller left.
+
+A form whose value cannot cross runs in the runner's own process. The runner
+reads the word "send" in the `:thread-error` message to tell that refusal from
+a worker's own failure, and both routes above hold it.
 
 ## Where the code lands
 
@@ -107,5 +110,7 @@ that carried it goes.
 | [worker.rs](../../../src/primitives/concurrency/worker.rs) | seal the argument, attach in the worker, seal the result |
 | [concurrency.rs](../../../src/primitives/concurrency.rs) | hand the spawn its argument value |
 | [thread.rs](../../../src/value/heap/thread.rs) | the outcome holds a parcel, `Joined`, and the handle's box field |
+| [build.rs](../../../src/primitives/ctx/build.rs) | the handle's constructor, which takes the box |
 | [handle.rs](../../../src/primitives/concurrency/handle.rs) | the first join attaches, and later joins read the box |
-| [introspect.rs](../../../src/value/fiberheap/regionpool/introspect.rs) | the thread-handle arm of the scan |
+| [introspect.rs](../../../src/value/fiberheap/regionpool/introspect.rs) | the thread-handle arm of the scan, which moves the pool's other questions to a file beside it |
+| [exec.lisp](../../../src/test/exec.lisp) | the in-process fallback reads "send" alone |

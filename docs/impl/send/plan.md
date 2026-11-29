@@ -7,7 +7,7 @@ the risks still open.
 
 [The send design](../send.md) owns the argument, and
 [mutable stores in region pages](../mutable.md) owns the foundation. The first
-three milestones have landed, and nothing else here has.
+four milestones have landed, and nothing else here has.
 
 ## Landing order
 
@@ -148,8 +148,16 @@ guards a behavior its milestone must keep.
   spawn, and the worker raises that signal by name.
 - **Origin.** `meta/origin` of a spawned closure answers its span in the
   worker. Today it answers nothing.
-- **Traits.** A user trait table on a string crosses a spawn. Today it is
-  dropped.
+- **Traits.** A user trait table on a string and on a closure crosses a spawn.
+  Today it is dropped.
+- **Keys.** A struct keyed by a pair, bytes, a set and a struct crosses a
+  spawn. Today the spawn refuses it.
+- **A copied handle outlives its original.** Under `--trace=guardfree`, a
+  `with-traits` copy joins after the original handle's region is freed.
+  Without the scan's thread-handle arm the box frees with that region, and the
+  join faults.
+- **Refusals.** A closure that captures a file port fails its spawn with
+  `:thread-error`, and the message says it cannot send.
 - **Bounded memory.** [The worker heap pin](../../../tests/worker_heap.rs)
   holds: a program that spawns workers in sequence peaks at its largest worker.
   An unjoined handle that dies releases its parcel's pages.
