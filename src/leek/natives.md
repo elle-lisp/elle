@@ -2,26 +2,14 @@
 
 <!-- audited: 2026-11-29 -->
 
-A design, not yet built: leek hands a native a deep copy of each argument, and checks what the native did against its `:spec`.
+A design, not yet built: leek checks what a native did to the copies of its arguments against the native's `:spec`.
 
-[Leek](overview.md) says how a Call of a native runs today: on a copy one
-level deep, and with the `:spec` trusted.
+[Leek](overview.md) says how a Call of a native runs today: on a copy of each
+argument, and with the `:spec` trusted.
 [Signatures](../../docs/spec/signature.md) says what a `:spec` declares, and
-[the data form](../../docs/spec/form.md) how leek reads one.
-
-## Deep copies
-
-A native may read inside its argument, as a comparison does. So the copy of a
-region holds, for each pointer among its items, the copy of the region that
-pointer names. One call makes one copy for each region, so two paths to a
-region reach one copy. Leek makes the copy of a mutable region empty, records
-it, and then fills it, so a cycle ends.
-
-| An argument reaches | What leek does |
-|---------------------|----------------|
-| a closure or a fiber value | stops with `:no-rule`, because the native would run it outside leek |
-| a cell | stops with `:no-rule`, as it does for an argument that points to one |
-| a freed region | copies it as it stands; the read of the argument has drawn `:stale` |
+[the data form](../../docs/spec/form.md) how leek reads one. A copy that would
+hold a fiber value stops leek with `:no-rule`, as one that would hold a
+closure does, once leek holds a fiber value ([fibers](fibers.md)).
 
 ## Reading back
 
@@ -60,9 +48,8 @@ prove a `:spec` right.
 
 ## What leek keeps
 
-Leek keeps what it keeps today, read from the deep copies: it writes each
-changed mutable copy back into its region, and makes a region for a fresh
-result.
+Leek keeps what it keeps today: it writes each changed mutable copy back into
+its region, and makes a region for a fresh result.
 
 ## Every declared native is run
 

@@ -159,17 +159,20 @@ Leek reads the native's `:spec` from `compile/primitives`
 ([the data form](../../docs/spec/form.md)), and a native that declares none
 stops leek with `:no-spec`. A `:spec` with a crossing or a resumed parameter,
 or a payload result, stops leek with `:no-rule`, because leek holds no fiber.
-An argument that points to a closure stops leek with `:no-rule`, because the
-native would run the closure outside leek. So does an argument that is a
-closure of the host, or that points to a region whose value holds one. An
-argument that points to a cell stops leek with `:no-rule` too, because no host
-value stands for a cell.
 
 Leek calls the native itself, on a copy of each argument that points to a
-region. A copy holds the items of the region's value, and each pointer among
-them stays a pointer. The copy of a leaf is the host value its region holds.
-Two arguments that point to one region share one copy. A native that raises
-an error stops leek with `:bad-operand`.
+region. A native may read inside its argument, so the copy of a region holds
+the copy of each region its items point to. The copy of a leaf is the host
+value its region holds. One call makes one copy for each region, so two paths
+to a region reach one copy. Leek records the copy of a mutable array before it
+fills that copy, so a cycle ends. Leek copies a freed region as it stands,
+because the read of the argument has drawn `:stale`.
+
+An argument stops leek with `:no-rule` where it is a closure, or where its
+copy would hold one at any depth. A closure here is a pointer to a closure's
+region, or a closure of the host, and the native would run it outside leek. A
+pointer to a cell stops leek the same way, because no host value stands for a
+cell. A native that raises an error stops leek with `:bad-operand`.
 
 The `:spec` says what leek keeps of the call:
 
