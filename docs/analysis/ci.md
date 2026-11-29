@@ -62,11 +62,12 @@ inside the Rust Tests jobs. The checks have a binary of their own, so QA does
 not wait for the shared test binary to compile. `make prose` runs them, and
 `make qa` runs `make prose` before anything else.
 
-Two producers read the tree and not the build:
+Three producers read the tree and not the build:
 [agents.lisp](../../tests/ratchet/agents.lisp) counts the hand-written indexes,
-and [size.lisp](../../tests/ratchet/size.lisp) prices each file over its cap.
-A change to any document can move each reading, and a build cannot. So QA
-builds the release rig and runs `make tree-producers`, which judges both
+[citations.lisp](../../tests/ratchet/citations.lisp) the section citations in
+source, and [size.lisp](../../tests/ratchet/size.lisp) prices each file over
+its cap. A change to any file can move each reading, and a build cannot. So QA
+builds the release rig and runs `make tree-producers`, which judges each
 against their ledgers before any suite starts, and no build's producer pass
 runs them again. That step records a run, so QA uploads its store. The index
 check runs [the generator](../../tools/agents/overview.md) on the same rig, so it
@@ -345,7 +346,7 @@ the job waits for QA.
 | **Property tests fail** | `Rust Tests` fails with a shrunk counterexample | The shrunk output shows the *minimal* failing input. | Reproduce with the exact shrunk values as a unit test. Check the files under `tests/proptest-regressions/`. |
 | **Integration tests fail** | `Rust Tests` fails | Tests use `eval_source()` which runs the full pipeline. | Read the assertion. Check whether the test expects `.unwrap()` (success) or `.is_err()` (error). |
 | **Prose** | `QA` fails on `make prose` | A stamped file breaks a rule a machine can check: a call-out over 140 characters, a broken link, a bare filename, or banned wording. | Run `make prose` and repair the file the message names ([DOCUMENTATION.md](../../DOCUMENTATION.md)). |
-| **The tree's ledgers** | `QA` fails `make tree-producers` on a row of [size.lisp](../../tests/ratchet/size.lisp) or [agents.lisp](../../tests/ratchet/agents.lisp) | A file grew past its bucket or shrank under it, or a change converted a directory's index or added a row to a hand-written one. | Shed the growth or split the file ([DOCUMENTATION.md](../../DOCUMENTATION.md)). Move a new index row to a leaf document ([the generated index](../../tools/agents/overview.md)). Re-pin a stale row with `elle-rig test --repin` and the producer's path, and delete a missing one. |
+| **The tree's ledgers** | `QA` fails `make tree-producers` on a row of [size.lisp](../../tests/ratchet/size.lisp), [agents.lisp](../../tests/ratchet/agents.lisp) or [citations.lisp](../../tests/ratchet/citations.lisp) | A file grew past its bucket or shrank under it, a change converted a directory's index or added a row to a hand-written one, or a source cited a section. Cite the file alone. | Shed the growth or split the file ([DOCUMENTATION.md](../../DOCUMENTATION.md)). Move a new index row to a leaf document ([the generated index](../../tools/agents/overview.md)). Re-pin a stale row with `elle-rig test --repin` and the producer's path, and delete a missing one. |
 | **The tree's totals** | `QA` fails `make rise` | A total rose over the base: a file lost its stamp or took a deviation, or a size row arrived or rose ([the ratchet](../ratchet.md)). | Stamp the file or repair the deviation. Cut tokens elsewhere until the excess is back at the base's. |
 | **Clippy** | `QA` fails on the clippy step | Any Rust warning. CI runs with `-D warnings`. | Run `cargo clippy --workspace --all-targets -- -D warnings` locally. |
 | **Formatting** | `QA` fails on `cargo fmt --check` | Unformatted Rust code. | Run `cargo fmt`. |

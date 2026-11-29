@@ -164,6 +164,7 @@ const PRODUCERS: &[&str] = &[
     "tests/impl/region-collector-arg-move.lisp",
     "tests/impl/resource.lisp",
     "tests/ratchet/agents.lisp",
+    "tests/ratchet/citations.lisp",
     "tests/ratchet/valgrind.lisp",
     SIZE,
     RUNNER,

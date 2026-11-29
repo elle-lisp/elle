@@ -310,8 +310,8 @@
 ## Ordering dispatch: a proven number/number pair takes the silent opcode; the
 ## other comparable families (strings and keywords, whose mutability mix the
 ## type lattice cannot pin) go through the ordering NativeFn called as a
-## VALUE — the documented dynamic form (docs/intrinsics.md § Intrinsics as
-## callable values), which validates at runtime exactly like the wrapper's
+## VALUE — the documented dynamic form (docs/intrinsics.md), which
+## validates at runtime exactly like the wrapper's
 ## own contract promises. check-comparable has already rejected everything
 ## the native would.
 
@@ -750,7 +750,7 @@
 ## The second drives :iter, and rebuilds through :Collection :empty/:conj when
 ## the operator answers with a collection of the same kind. A builtin family
 ## reaches neither: `trait/op` and `trait/iterable?` (src/primitives/traits.rs)
-## answer nil and false for one. docs/traits.md § Collection operators.
+## answer nil and false for one. docs/traits.md
 
 (defn map [f coll]
   "Apply f to each element of coll, returning a new collection of the same type. Type-preserving: lists return lists, arrays return arrays, sets return sets. A :map trait method, or :iter with :empty and :conj, carries a collection of any other kind."

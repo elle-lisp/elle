@@ -321,7 +321,7 @@ ISOLATED_IMPL_FILES := $(filter-out $(PRODUCER_FILES),$(IMPL_FILES))
 # The producers that read the tree and not the build. They read the same on
 # every build, so `qa` judges them once, and no build's producer pass runs
 # them again (docs/analysis/ci.md).
-TREE_PRODUCERS  := tests/ratchet/agents.lisp tests/ratchet/size.lisp
+TREE_PRODUCERS  := tests/ratchet/agents.lisp tests/ratchet/citations.lisp tests/ratchet/size.lisp
 BUILD_PRODUCERS := $(filter-out $(TREE_PRODUCERS),$(PRODUCER_FILES))
 
 # The charge pass reads what each file's second run in-process costs the
