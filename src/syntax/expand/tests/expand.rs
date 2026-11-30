@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! The expand-macro form, and how a macro's transformer cache fills and is reused.
 //!
 //! src/syntax/expand/AGENTS.md
@@ -226,7 +226,7 @@ fn test_macro_arg_wrapping_does_not_leak() {
         // per-call allocation is the `wrap_macro_arg_value` wrapper for the arg.
         expander.define_macro(MacroDef::new(
             "idmac",
-            MacroParams::fixed(vec!["x".to_string()]),
+            MacroParams::symbols(&arena, &["x"], span),
             Syntax::symbol(&arena, "x", span),
         ));
 

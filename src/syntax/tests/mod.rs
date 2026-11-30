@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-11-29
 //! Tests for syntax nodes: construction, scopes, the printed form the reader
 //! reads back, and expansion.
 //!
@@ -332,10 +332,10 @@ fn test_expander_quote_not_expanded() {
     assert_eq!(result.unwrap().to_string(), syntax.to_string());
 }
 
-/// Build a `MacroDef` with no optional or rest parameters.
-fn macro_def(name: &str, params: &[&str], template: Syntax) -> MacroDef {
-    let params = params.iter().map(|p| p.to_string()).collect();
-    MacroDef::new(name, MacroParams::fixed(params), template)
+/// Build a `MacroDef` whose parameter list is the names `params`, born in `a`.
+fn macro_def(a: &SyntaxArena, name: &str, params: &[&str], template: Syntax) -> MacroDef {
+    let params = MacroParams::symbols(a, params, template.span);
+    MacroDef::new(name, params, template)
 }
 
 #[test]
@@ -363,7 +363,7 @@ fn test_macro_definition_and_expansion() {
         );
         let template = Syntax::new(SyntaxKind::Quasiquote(a.node(body)), span);
 
-        expander.define_macro(macro_def("double", &["x"], template));
+        expander.define_macro(macro_def(&a, "double", &["x"], template));
 
         // Expand (double 5)
         let call = Syntax::list(
@@ -382,31 +382,36 @@ fn test_macro_definition_and_expansion() {
     });
 }
 
+/// The count comes from the transformer the first call compiles, so the check
+/// compiles it and needs the region a compile allocates in.
 #[test]
 fn test_macro_arity_check() {
-    let mut symbols = crate::symbol::SymbolTable::new();
-    let mut vm = crate::vm::VM::new();
-    let _signals = crate::primitives::register_primitives(&mut vm, &mut symbols);
-    let (mut expander, a) = expander_on(&mut vm);
-    let span = Span::new(0, 5, 1, 1);
+    crate::value::arena::with_test_region(|| {
+        let mut symbols = crate::symbol::SymbolTable::new();
+        let mut vm = crate::vm::VM::new();
+        let _signals = crate::primitives::register_primitives(&mut vm, &mut symbols);
+        let (mut expander, a) = expander_on(&mut vm);
+        expander.set_eval_meta(crate::primitives::build_primitive_meta(&mut symbols));
+        let span = Span::new(0, 5, 1, 1);
 
-    let template = Syntax::symbol(&a, "x", span);
-    expander.define_macro(macro_def("single", &["x"], template));
+        let template = Syntax::symbol(&a, "x", span);
+        expander.define_macro(macro_def(&a, "single", &["x"], template));
 
-    // Try to call with wrong arity
-    let call = Syntax::list(
-        &a,
-        &[
-            Syntax::symbol(&a, "single", span),
-            Syntax::new(SyntaxKind::Int(1), span),
-            Syntax::new(SyntaxKind::Int(2), span),
-        ],
-        span,
-    );
+        // Try to call with wrong arity
+        let call = Syntax::list(
+            &a,
+            &[
+                Syntax::symbol(&a, "single", span),
+                Syntax::new(SyntaxKind::Int(1), span),
+                Syntax::new(SyntaxKind::Int(2), span),
+            ],
+            span,
+        );
 
-    let result = expander.expand(call, &mut symbols, &mut vm);
-    assert!(result.is_err());
-    assert!(result.unwrap_err().contains("expects 1 arguments, got 2"));
+        let result = expander.expand(call, &mut symbols, &mut vm);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("expects 1 arguments, got 2"));
+    });
 }
 
 #[test]
