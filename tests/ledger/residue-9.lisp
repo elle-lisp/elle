@@ -2,7 +2,8 @@
 # audited: 2026-11-30
 # The runner's residue ledger, part 9 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
-["tests/cli/aws-codegen.lisp" :residue 0]
+["tests/cli/aws-codegen-rest.lisp" :residue 0]
+["tests/cli/aws-codegen-rpc.lisp" :residue 0]
 ["tests/cli/land-failures.lisp" :residue 0]
 ["tests/cli/land-ledger.lisp" :residue 0]
 ["tests/cli/land-refusals.lisp" :residue 0]
