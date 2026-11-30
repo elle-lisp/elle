@@ -6,13 +6,10 @@ The facts each instruction of the region IR gives, beside its point, its uses an
 
 [The region IR](ir.md) says what the IR holds, [the data form](form.md) how
 Elle code reads it, and [the principles](principles.md) how a value is named.
-[Datalog](datalog.md) and the documents it names
-define each fact below. They write the facts of the kernel forms by hand, and
-this document derives the same facts from a function of the IR.
-[The points](points.md) gives each step's point, its `next`, its `use` facts,
-and what a jump hands to a block's parameters. [The callees](callees.md) gives
-a call's facts, and [refused](refused.md) lists the kinds the verifier refuses.
-[The verifier's checks](verifier.md) read `release`.
+[Datalog](datalog.md) and the documents it names define each fact below. They
+write the facts of the kernel forms by hand, and this document derives the
+same facts from a function of the IR. [The callees](callees.md) gives a call's
+facts, and [refused](refused.md) lists the kinds the verifier refuses.
 
 ## The rules
 
@@ -55,8 +52,7 @@ A type check is a kind whose name starts with Is. Each answers an immediate
 and allocates nothing, so its value has no owner fact.
 
 A cell is a container of one value, so an overwrite takes the old value out,
-as `put` does in [datalog](datalog.md). A kind [refused](refused.md) lists
-gives no fact of this table.
+as `put` does in [datalog](datalog.md).
 
 ## The module
 
