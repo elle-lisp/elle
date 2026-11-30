@@ -48,14 +48,17 @@ jobs:
             echo "plugins=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # The first gate. Every other job names `qa` in its `needs`, so nothing else
-  # starts until QA passes: QA fails in minutes, and the rest of the matrix takes
-  # up to an hour. It runs on every pull request, with no `source` gate, because
-  # a Markdown-only change can break what the prose checks read
-  # (docs/analysis/ci.md).
+  # QA starts with every other job, and its last step cancels the run when it
+  # fails (docs/analysis/ci.md). It runs on every pull request, with no `source`
+  # gate, because a Markdown-only change can break what the prose checks read.
   qa:
     name: QA (prose, fmt, ledgers, clippy, doc)
     runs-on: ubuntu-latest
+    # The cancel step needs `actions: write`; naming one permission drops the
+    # rest, so the checkout's `contents: read` is named too.
+    permissions:
+      contents: read
+      actions: write
     env:
       MLIR_SYS_220_PREFIX: /usr/lib/llvm-22
       TABLEGEN_220_PREFIX: /usr/lib/llvm-22
@@ -136,6 +139,14 @@ jobs:
             target/elle-state/elle-tests.db
             target/elle-state/cas
           retention-days: 14
+      # Last, so the store's upload above finishes before the cancel stops it.
+      - name: Cancel the run
+        if: failure()
+        run: >
+          curl --fail -sS -X POST
+          -H "Authorization: Bearer ${{ github.token }}"
+          -H "Accept: application/vnd.github+json"
+          https://api.github.com/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/cancel
 
   # The documentation site is generated from docs/*.md plus the Elle sources
   # under src/, so it breaks on a renamed heading or a moved source file as
@@ -149,7 +160,6 @@ jobs:
   # would skip the one job that checks it.
   docs:
     name: Documentation Build
-    needs: qa
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -170,7 +180,7 @@ jobs:
   # (docs/analysis/ci.md).
   default-elle:
     name: Default Build Tests (elle)
-    needs: [changes, qa]
+    needs: changes
     runs-on: ubuntu-latest
     if: needs.changes.outputs.source == 'true'
     env:
@@ -221,7 +231,7 @@ jobs:
   # because the runner's acceptance tests start it (docs/analysis/ci.md).
   default-rig:
     name: Default Build Tests (rig)
-    needs: [changes, qa]
+    needs: changes
     runs-on: ubuntu-latest
     if: needs.changes.outputs.source == 'true'
     env:
@@ -272,7 +282,7 @@ jobs:
   # in a job of its own (docs/analysis/ci.md).
   default-charge:
     name: Default Build Tests (charge)
-    needs: [changes, qa]
+    needs: changes
     runs-on: ubuntu-latest
     if: needs.changes.outputs.source == 'true'
     env:
@@ -316,7 +326,7 @@ jobs:
   # only the interpreter shows would reach main green without this job.
   nojit:
     name: No-JIT Build Tests
-    needs: [changes, qa]
+    needs: changes
     runs-on: ubuntu-latest
     if: needs.changes.outputs.source == 'true'
     env:
@@ -355,7 +365,7 @@ jobs:
   # alike, and that the warm cache hydrates (docs/analysis/ci.md).
   source-boot:
     name: Source Boot Tests
-    needs: [changes, qa]
+    needs: changes
     runs-on: ubuntu-latest
     if: needs.changes.outputs.source == 'true'
     env:
@@ -402,7 +412,7 @@ jobs:
   # the very file that proves the point.
   pool:
     name: Thread-Pool I/O Tests
-    needs: [changes, qa]
+    needs: changes
     runs-on: ubuntu-latest
     if: needs.changes.outputs.source == 'true'
     env:
@@ -452,7 +462,7 @@ jobs:
   # optimized. The test thread count is the runner's (docs/analysis/ci.md).
   tests-combined:
     name: Rust Tests
-    needs: [changes, qa]
+    needs: changes
     runs-on: ubuntu-latest
     if: needs.changes.outputs.source == 'true'
     env:
@@ -474,7 +484,7 @@ jobs:
 
   mlir:
     name: MLIR Tests
-    needs: [changes, qa]
+    needs: changes
     runs-on: ubuntu-latest
     if: needs.changes.outputs.source == 'true'
     env:
@@ -522,7 +532,7 @@ jobs:
 
   wasm:
     name: WASM Build
-    needs: [changes, qa]
+    needs: changes
     runs-on: ubuntu-latest
     if: needs.changes.outputs.source == 'true'
     steps:
@@ -563,7 +573,7 @@ jobs:
   # build output".
   plugins:
     name: Plugin Tests
-    needs: [changes, qa]
+    needs: changes
     runs-on: ubuntu-latest
     if: needs.changes.outputs.plugins == 'true'
     steps:
@@ -613,7 +623,7 @@ jobs:
   # own (docs/analysis/ci.md).
   aarch64-elle:
     name: AArch64 Smoke (elle)
-    needs: [changes, qa]
+    needs: changes
     runs-on: ubuntu-24.04-arm
     if: needs.changes.outputs.source == 'true'
     env:
@@ -658,7 +668,7 @@ jobs:
   # The passes of the AArch64 tier that run on the rig, but the charge.
   aarch64-rig:
     name: AArch64 Smoke (rig)
-    needs: [changes, qa]
+    needs: changes
     runs-on: ubuntu-24.04-arm
     if: needs.changes.outputs.source == 'true'
     env:
@@ -704,7 +714,7 @@ jobs:
   # The AArch64 tier's charge pass, in a job of its own as on x86_64.
   aarch64-charge:
     name: AArch64 Smoke (charge)
-    needs: [changes, qa]
+    needs: changes
     runs-on: ubuntu-24.04-arm
     if: needs.changes.outputs.source == 'true'
     env:
@@ -746,7 +756,7 @@ jobs:
   # fills one with release artifacts.
   aarch64-tests:
     name: AArch64 Rust Tests
-    needs: [changes, qa]
+    needs: changes
     runs-on: ubuntu-24.04-arm
     if: needs.changes.outputs.source == 'true'
     env:
@@ -770,7 +780,7 @@ jobs:
 
   aarch64-noffi:
     name: AArch64 No-Features
-    needs: [changes, qa]
+    needs: changes
     runs-on: ubuntu-24.04-arm
     if: needs.changes.outputs.source == 'true'
     env:
@@ -807,7 +817,7 @@ jobs:
 
   android:
     name: Android Cross-Check
-    needs: [changes, qa]
+    needs: changes
     runs-on: ubuntu-latest
     if: needs.changes.outputs.source == 'true'
     steps:
@@ -835,7 +845,7 @@ jobs:
   # from — see docs/analysis/ci.md.
   macos-elle:
     name: macOS Smoke (elle)
-    needs: [changes, qa]
+    needs: changes
     runs-on: macos-latest
     if: needs.changes.outputs.source == 'true'
     env:
@@ -906,7 +916,7 @@ jobs:
   # (docs/analysis/ci.md).
   macos-rig:
     name: macOS Smoke (rig)
-    needs: [changes, qa]
+    needs: changes
     runs-on: macos-latest
     if: needs.changes.outputs.source == 'true'
     env:
@@ -960,7 +970,7 @@ jobs:
   # passes so the two jobs take about the same time (docs/analysis/ci.md).
   macos-charge:
     name: macOS Smoke (charge)
-    needs: [changes, qa]
+    needs: changes
     runs-on: macos-latest
     if: needs.changes.outputs.source == 'true'
     env:
@@ -1021,7 +1031,7 @@ jobs:
   # the Smoke jobs fill theirs with release artifacts.
   macos-tests:
     name: macOS Rust Tests
-    needs: [changes, qa]
+    needs: changes
     runs-on: macos-latest
     if: needs.changes.outputs.source == 'true'
     env:

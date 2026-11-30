@@ -121,8 +121,8 @@ fn the_queue_reads_the_totals_against_the_merge_groups_base() {
 }
 
 // A job that waits for another adds the other's length to every merge. The
-// counter-factual: the suite jobs wait for QA, as they do on a pull request,
-// and the queue costs QA plus its slowest pass.
+// counter-factual: the suite jobs wait for QA, and the queue costs QA plus its
+// slowest pass.
 #[test]
 fn no_queue_job_waits_for_another() {
     for (name, body) in queue_jobs() {

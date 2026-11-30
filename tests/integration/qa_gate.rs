@@ -1,15 +1,16 @@
 // audited: 2026-11-29
-// QA runs on every pull request, runs the prose checks first, judges the tree's
-// ledgers and totals, and every other job waits for it.
+// QA runs on every pull request, prose checks first, judges the ledgers, and
+// cancels the run on a failure.
 //
 // docs/analysis/ci.md
 //
 // QA fails in minutes, and the rest of the matrix takes up to an hour. A job
-// that starts beside QA spends that hour on a change QA has already refused.
+// that waits for QA adds QA's length to every run that passes, and a run that
+// goes on past a failed QA spends that hour on a change QA has refused.
 
 use crate::common::{
-    assert_rig_runs, job_needs, make_dry_run, repo_root, the_pass, workflow_jobs as jobs,
-    TREE_PRODUCERS,
+    assert_rig_runs, job_needs, job_steps, make_dry_run, repo_root, the_pass,
+    workflow_jobs as jobs, TREE_PRODUCERS,
 };
 use std::collections::BTreeSet;
 
@@ -37,11 +38,11 @@ fn condition(body: &str) -> Option<&str> {
         .map(str::trim)
 }
 
-// The counter-factual: the Rust Tests jobs started beside QA, and an over-long
-// call-out failed all three of them 20 to 47 minutes in. `changes` reads only
-// the diff, so it starts beside QA. The gate job names `qa` like every other.
+// The counter-factual: every job named `qa` in its `needs`, and every run that
+// passed waited QA's minutes before the matrix began. The gate job waits for QA,
+// because it reports QA's result.
 #[test]
-fn every_job_waits_for_qa() {
+fn no_job_but_the_gate_waits_for_qa() {
     let text = workflow_text();
     let all = jobs(&text);
     assert!(
@@ -49,22 +50,53 @@ fn every_job_waits_for_qa() {
         "found only {} jobs; the parse is broken, not the workflow",
         all.len()
     );
-    let starting: Vec<&String> = all
+    let waiting: Vec<&String> = all
         .iter()
-        .filter(|(name, _)| name != QA && name != "changes")
-        .filter(|(_, body)| !job_needs(body).iter().any(|need| need == QA))
+        .filter(|(name, _)| name != "all-checks")
+        .filter(|(_, body)| job_needs(body).iter().any(|need| need == QA))
         .map(|(name, _)| name)
         .collect();
     assert!(
-        starting.is_empty(),
-        "these jobs start without waiting for `{QA}`, so they run on a change \
-         QA refuses: {starting:?}"
+        waiting.is_empty(),
+        "these jobs wait for `{QA}`, so every run that passes pays QA's length \
+         first: {waiting:?}"
     );
 }
 
-// A status function in a job's condition runs the job whatever its `needs`
-// answered, so a job that waits for QA and says `always()` still runs after QA
-// fails. Only the gate job may say so: it has to run to report the failure.
+/// The run's cancel endpoint, as QA's last step names it.
+const CANCEL: &str = "/actions/runs/${{ github.run_id }}/cancel";
+
+// The counter-factual: the Rust Tests jobs started beside a QA that cancelled
+// nothing, and an over-long call-out failed all three of them 20 to 47 minutes
+// in. The cancel is the last step, so it follows the store's upload.
+#[test]
+fn a_failed_qa_cancels_the_run() {
+    let body = qa_body(&workflow_text());
+    let steps = job_steps(&body);
+    let last = steps.last().map(String::as_str).unwrap_or_default();
+    assert!(
+        last.contains("if: failure()") && last.contains(CANCEL),
+        "the `{QA}` job's last step does not cancel the run on a failure:\n{last}"
+    );
+    let lines: Vec<&str> = body.lines().collect();
+    let permitted = lines
+        .iter()
+        .position(|l| *l == "    permissions:")
+        .is_some_and(|at| {
+            lines[at + 1..]
+                .iter()
+                .take(4)
+                .any(|l| l.trim() == "actions: write")
+        });
+    assert!(
+        permitted,
+        "the `{QA}` job does not hold `actions: write`, so its cancel is refused"
+    );
+}
+
+// A status function in a job's condition runs the job whatever the run's other
+// jobs answered, so a job that says `always()` runs on after QA cancels the run.
+// Only the gate job may say so: it has to run to report the failure.
 #[test]
 fn no_job_but_the_gate_runs_after_qa_fails() {
     let text = workflow_text();
@@ -201,7 +233,7 @@ fn make_qa_reads_the_totals_against_the_base_it_is_given() {
     );
 }
 
-// QA is the gate every other job waits for, so the tree's ledgers fail it, and
+// QA judges the tree's ledgers, so a stale row fails it and cancels the run, and
 // `make qa` runs what the job runs. The counter-factual: the job judged neither
 // ledger, and every suite job started over a stale row.
 #[test]
