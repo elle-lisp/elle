@@ -30,7 +30,8 @@
    ["%push-array-mut" [cyclic] 2] ["%freeze" [frozen-twin] nil]
    ["list" [listed] 0]])
 
-# Leek holds no fiber, so no unit calls one of these.
+# Leek runs these by rules of their own, and reads no :spec for them
+# (src/leek/natives.md), so leek-fibers.lisp calls them.
 (def of-a-fiber ["fiber/resume" "fiber/status" "fiber/value"])
 
 (each [name unit result] in rows

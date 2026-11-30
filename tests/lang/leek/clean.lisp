@@ -17,6 +17,7 @@
 (include-file "outside.lisp")
 (include-file "deep.lisp")
 (include-file "declared.lisp")
+(include-file "fibers.lisp")
 
 (def clean-units
   [["pair-reader :first" [(pair-reader :first)] []]
@@ -71,4 +72,8 @@
    ["text-compare :lt" [(text-compare :lt "abd")] []]
    ["equal-inside" [equal-inside] []] ["paired" [paired] []]
    ["head-twin" [head-twin] []] ["appended" [appended] []]
-   ["listed" [listed] []]])
+   ["listed" [listed] []] ["staged 1" (staged 1 nil) []]
+   ["staged 2" (staged 2 nil) []] ["staged value" (staged 1 "fiber/value") []]
+   ["first-param" first-param []] ["handed" handed []] ["tidy" tidy []]
+   ["abandoned-twin" abandoned-twin []] ["parked" parked []] ["taken" taken []]
+   ["released-inside" released-inside []] ["typed" (typed :type-of) []]])

@@ -22,9 +22,9 @@
         "refused answers the kinds it refuses whatever their fields")
 
 # The kinds a design names that leek has no rule for yet: the kinds of a
-# struct (src/leek/kinds.md), and the Emit of a fiber (src/leek/fibers.md).
+# struct (src/leek/kinds.md).
 (def waiting
-  |:struct-get-or-nil :struct-get-destructure :struct-has-key :struct-rest :emit|)
+  |:struct-get-or-nil :struct-get-destructure :struct-has-key :struct-rest|)
 
 (def lowered (seq->set (compile/kinds)))
 (def ruled (seq->set (concat (keys (or rules {})) (keys (or ends {})))))

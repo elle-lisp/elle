@@ -128,6 +128,14 @@
   "A CheckSignalBound of the register SRC, which allows no signal."
   {:kind :check-signal-bound :src src :allowed-bits ||})
 
+(defn emit-of [v label &named signal]
+  "An Emit of the register V that resumes at the block LABEL, with the signal
+   :yield, or SIGNAL where the call names one."
+  {:kind :emit
+   :signal (if (nil? signal) |:yield| (set signal))
+   :value v
+   :resume-label label})
+
 (defn ret [v]
   "A Return of the register V."
   {:kind :return :value v})
