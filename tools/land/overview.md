@@ -1,6 +1,6 @@
 # Landing a pull request
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 `make land PR=N` rebuilds a pull request on main, runs QA on it, pushes it, and queues it, in one order every time.
 
@@ -55,6 +55,12 @@ A row stays in the file the commit put it in. A commit that edits anything in a
 ledger file but rows, such as a comment or the header, takes git's own merge of
 that file. A conflict in such a file stops the replay, as does a row that main
 and the commit both rewrote.
+
+### Git's own maintenance
+
+Every git command the script runs turns `maintenance.auto` off. A commit
+otherwise starts git's automatic maintenance in the background, and its `rerere
+gc` holds the lock the next replayed commit takes, so that commit fails.
 
 ## Refusals
 
