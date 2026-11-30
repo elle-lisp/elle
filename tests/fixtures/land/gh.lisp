@@ -7,7 +7,9 @@
 #
 # STATE holds {:origin :log :prs}. Each pull request carries its number, state,
 # head, base, labels, mergeable, checks, and :on-queue, which says what a queue
-# does with it: "merge", "dequeue", "conflict", or "wait".
+# does with it: "merge", "dequeue", "conflict", "enter", or "wait". A pull
+# request that enters the queue loses its auto-merge, as on GitHub, and merges
+# at the second read that follows.
 
 (def args (->array (sys/args)))
 (def state-path (get args 0))
@@ -56,6 +58,11 @@
 (defn by-number [n]
   (find (fn [pr] (= (get pr :number) n)) (get st :prs)))
 
+(defn saved [n]
+  "Pull request N as the state file now holds it."
+  (find (fn [pr] (= (get pr :number) n))
+        (get (json/parse (slurp state-path) :keys :keyword) :prs)))
+
 (defn save [prs]
   (spit state-path (json/serialize (put st :prs prs))))
 
@@ -77,7 +84,11 @@
     (save (map (fn [p]
                  (cond
                    (= (get p :number) (get pr :number))
-                     (merge p {:state "MERGED" :final-head oid :auto false})
+                     (merge p
+                            {:state "MERGED"
+                             :final-head oid
+                             :auto false
+                             :queue nil})
                    (and (= (get p :base) head) (= (get p :state) "OPEN"))
                      (merge p {:base "main" :previous-base head})
                    true p)) (get st :prs)))))
@@ -89,7 +100,17 @@
       (change (get pr :number) (fn [p] (merge p {:auto false :queue nil})))
     "conflict"
       (change (get pr :number) (fn [p] (merge p {:mergeable "CONFLICTING"})))
+    "enter"
+      (change (get pr :number)
+              (fn [p] (merge p {:auto false :queue "QUEUED" :reads 2})))
     (change (get pr :number) (fn [p] (put p :auto true)))))
+
+(defn read-queued [pr]
+  "Count one read of PR while it sits in the queue, and merge it at the
+   second."
+  (if (> (get pr :reads) 1)
+    (change (get pr :number) (fn [p] (put p :reads (- (get p :reads) 1))))
+    (merge-into-main pr)))
 
 (defn answer [data]
   (println (json/serialize {:data {:repository data}})))
@@ -100,7 +121,10 @@
     (let [query (field "query")]
       (cond
         (string/contains? query "query Land")
-          (answer {:pullRequest (shape (by-number (parse-int (field "number"))))})
+          (let [n (parse-int (field "number"))]
+            (when (= (get (by-number n) :queue) "QUEUED")
+              (read-queued (by-number n)))
+            (answer {:pullRequest (shape (saved n))}))
         (string/contains? query "query PullsByHead")
           (answer {:pullRequests {:nodes (map shape
                                            (filter
