@@ -1,6 +1,6 @@
 (elle/epoch 20)
 # audited: 2026-11-30
-# The runner's charge ledger, part 4 of 4: the objects each file's second run in-process leaves live in the runner's heap.
+# The runner's charge ledger, part 4 of 5: the objects each file's second run in-process leaves live in the runner's heap.
 (producer "elle test")
 ["tests/lang/file-content.lisp" :objects 23]
 ["tests/lang/file-sync.lisp" :objects 23]
@@ -63,7 +63,6 @@
 ["tests/lang/subprocess-system.lisp" :objects 23]
 ["tests/lang/file-yields.lisp" :objects 23]
 ["tests/impl/io-empty-answer.lisp" :objects 23]
-["tests/impl/leek-lowered.lisp" :objects 23]
 ["tests/lang/literal-macro.lisp" :objects 23]
 ["tests/impl/hoist-slot-limit.lisp" :objects 23]
 ["tests/lang/capture-param-local.lisp" :objects 23]
@@ -149,26 +148,3 @@
 ["tests/lang/match-array-overlap.lisp" :objects 23]
 ["tests/lang/syntax-case-refusals.lisp" :objects 23]
 ["tests/lang/syntax-opaque.lisp" :objects 23]
-["tests/lang/leek-stale.lisp" :objects 23]
-["tests/lang/leek-unreached.lisp" :objects 23]
-["tests/lang/leek-twice.lisp" :objects 23]
-["tests/lang/leek-kinds.lisp" :objects 23]
-["tests/lang/leek-natives.lisp" :objects 23]
-["tests/lang/leek-refusals.lisp" :objects 23]
-["tests/lang/leek-closures.lisp" :objects 23]
-["tests/lang/leek-frames.lisp" :objects 23]
-["tests/lang/leek-moves.lisp" :objects 23]
-["tests/lang/leek-run.lisp" :objects 23]
-["tests/lang/cases.lisp" :objects 23]
-["tests/lang/leek-plant.lisp" :objects 23]
-["tests/lang/leek-cells.lisp" :objects 23]
-["tests/lang/leek-plain.lisp" :objects 23]
-["tests/lang/leek-types.lisp" :objects 23]
-["tests/lang/leek-consts.lisp" :objects 23]
-["tests/lang/leek-reads.lisp" :objects 23]
-["tests/lang/leek-ascall.lisp" :objects 23]
-["tests/lang/leek-outside.lisp" :objects 23]
-["tests/lang/leek-deep.lisp" :objects 23]
-["tests/lang/leek-operands.lisp" :objects 23]
-["tests/lang/leek-check.lisp" :objects 23]
-["tests/lang/leek-declared.lisp" :objects 23]
