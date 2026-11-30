@@ -46,12 +46,18 @@ The generator reads the protocol off the model's service shape:
   operation, with its query and header bindings.
 - **awsJson1_0 and awsJson1_1**: `POST /` with an `X-Amz-Target` header and
   a JSON body.
-- **awsQuery and ec2Query**: `POST /` with an `Action=` form body.
+- **awsQuery and ec2Query**: `POST /` with an `Action=` and `Version=` form
+  body.
+
+A module declares the epoch the generator's templates are written in, so a
+later epoch migrates the module when it loads. Raise `template-epoch` in
+[aws-codegen.lisp](../../../tools/aws/aws-codegen.lisp) only together with the
+templates.
 
 A module is a function of the core client, `(fn [aws] ...)`, and each
 operation becomes one function,
 `(defn operation-name [required-arg1 required-arg2 &keys opts] ...)`, that
-calls `aws:request` with the service name. The required members are
+calls `aws:request` with the service name and the caller's keywords. The required members are
 positional, in the order their names sort,
 because the generator walks the model's members through `pairs`. A REST
 operation puts its URI labels first, then its required query parameters.

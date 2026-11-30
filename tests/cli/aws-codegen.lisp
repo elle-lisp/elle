@@ -60,6 +60,14 @@
       (assert (= gen:exit 0) (string "the generator exits 0; stderr: " gen:err))
       (assert (string/contains? gen:err banner)
               (string "the generator reports " banner ": " gen:err))
+      # The counter-factual: a module with no epoch line compiles under the
+      # newest epoch, so the next epoch that changes a template's meaning
+      # breaks it where a declared epoch would have migrated it.
+      (let [epoch-at (string/find gen:out "\n(elle/epoch ")
+            fn-at (string/find gen:out "\n(fn [aws]")]
+        (assert (and epoch-at fn-at (< epoch-at fn-at))
+                (string "the module declares its epoch before its form:\n"
+                        gen:out)))
       (let [[ok? m] (protect ((import/load-source "fixture.lisp" gen:out) client))]
         (assert ok? (string "the generated module loads: " m "\n" gen:out))
         (assert (= m:api-version "2026-01-01")

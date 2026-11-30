@@ -322,6 +322,11 @@
 
 # ── Main: collect ops, emit module ───────────────────────────────────
 
+# The epoch the emitters' templates are written in. A generated module
+# declares it, so a later epoch migrates the module when it loads. Raise it
+# only together with templates rewritten in that epoch's forms.
+(def template-epoch 20)
+
 (def @ops @[])
 (each [name shape] in (pairs shapes)
   (when (= (get shape "type") "operation") (push ops [name shape])))
@@ -348,6 +353,7 @@
 (emit-line "##   elle tools/aws/aws-codegen.lisp -- " service " > lib/aws/"
            service ".lisp")
 (emit-line)
+(emit-line "(elle/epoch " template-epoch ")")
 (emit-line "(fn [aws]")
 (emit-line "  (def request (partial aws:request :" service "))")
 
