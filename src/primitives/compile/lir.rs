@@ -1,4 +1,4 @@
-// audited: 2026-11-28
+// audited: 2026-11-29
 //! `compile/lir` and `compile/kinds`: a unit's frozen LIR as Elle data, and every kind that data names.
 //!
 //! docs/spec/form.md
@@ -45,11 +45,12 @@ fn prim_compile_lir(
 }
 
 /// `(compile/kinds)` — each kind is a keyword, so the array holds no heap
-/// value but itself.
+/// value but itself. The ctx records each spelling, as `compile/lir`'s form
+/// does, because no source text spells most kinds.
 fn prim_compile_kinds(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     _args: &[Value],
 ) -> (SignalBits, Value) {
-    let kinds: Vec<Value> = form::kinds().iter().map(|k| Value::keyword(k)).collect();
+    let kinds: Vec<Value> = form::kinds().iter().map(|k| ctx.keyword(k)).collect();
     (SIG_OK, ctx.array(kinds))
 }
