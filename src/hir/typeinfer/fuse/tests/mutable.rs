@@ -1,6 +1,6 @@
-// audited: 2026-10-21
-//! A single `map` or `filter` over a mutable `@array` fuses to an unfrozen result;
-//! a `fold` or a composition over one declines.
+// audited: 2026-11-29
+//! A single `map` or `filter` over a mutable `@array` fuses to an unfrozen result
+//! whose walk reads the length on every pass; a `fold` or a composition declines.
 //!
 //! docs/impl/dissolution.md
 
@@ -109,4 +109,46 @@ fn composition_over_mutable_array_fuses_inner_only() {
         count_op(&hir, &arena, &mut rt, "*") > 0,
         "the inner transform still inlines on the recursion; callees were {cs:?}",
     );
+}
+
+/// The calls to `length` inside a loop node: a fused walk's range test, read once
+/// per pass. A read before the loop is outside every loop node.
+fn length_reads_per_pass(h: &Hir, arena: &BindingArena, rt: &mut crate::runtime::Runtime) -> usize {
+    if matches!(h.kind, HirKind::Loop { .. } | HirKind::While { .. }) {
+        return count_callee(h, arena, rt, "length");
+    }
+    let mut n = 0;
+    h.for_each_child(|c| n += length_reads_per_pass(c, arena, rt));
+    n
+}
+
+/// A fused walk over a mutable base reads `(length coll)` on every pass, as the
+/// stdlib arm it stands in for does, so a function that pushes onto or pops from
+/// the base sees the same walk either way (#1410). An immutable base cannot change
+/// its length, and its walk keeps the one read before the loop.
+#[test]
+fn walk_over_mutable_array_reads_the_length_each_pass() {
+    for src in [
+        "(map (fn [x] (* x 2)) @[1 2 3])",
+        "(filter (fn [x] (> x 2)) @[1 2 3 4])",
+    ] {
+        let (hir, arena, mut rt) = compile(src);
+        assert_eq!(count_loops(&hir), 1, "`{src}` fuses to one loop");
+        assert!(
+            length_reads_per_pass(&hir, &arena, &mut rt) > 0,
+            "`{src}` must read the base's length inside the loop",
+        );
+    }
+    for src in [
+        "(map (fn [x] (* x 2)) [1 2 3])",
+        "(filter (fn [x] (> x 2)) [1 2 3 4])",
+    ] {
+        let (hir, arena, mut rt) = compile(src);
+        assert_eq!(count_loops(&hir), 1, "`{src}` fuses to one loop");
+        assert_eq!(
+            length_reads_per_pass(&hir, &arena, &mut rt),
+            0,
+            "`{src}` reads an immutable base's length once, before the loop",
+        );
+    }
 }

@@ -1,4 +1,4 @@
-// audited: 2026-10-24
+// audited: 2026-11-29
 //! Deciding whether a HOF call heads a chain the pass may fuse, and with which
 //! terminal and result arm.
 //!
@@ -123,15 +123,17 @@ pub(super) fn validate_chain(
     }
     let base = classify_base(cur, arena, bases)?;
     // A mutable `@array` base fuses only a single `map`/`filter`/`mapcat`. The fused
-    // loop walks the base LIVE against a `len` captured once, which matches those
-    // stdlib arms exactly for one op. A `mapcat` matches through the `each` macro's
-    // own indexed arm, which captures the length once as well. Under a mutating
-    // lambda, these would each diverge from an interleaved live walk:
+    // loop walks the base LIVE and reads its length on every pass, which matches
+    // those stdlib arms exactly for one op. A `mapcat` matches through the `each`
+    // macro's own indexed arm, which reads a mutable sequence's length the same
+    // way. Under a mutating lambda, these would each diverge from the fused walk:
     //
     // - a `fold`, which snapshots through `trait/elements`;
-    // - a `count`, a search, a `map-indexed`, a `take-while` and a `drop-while`,
-    //   which re-read `(length coll)` every iteration;
     // - a composition, whose staged ops each run to completion over a fresh array.
+    //
+    // A `count`, a search, a `map-indexed`, a `take-while` and a `drop-while`
+    // re-read `(length coll)` too, so the length no longer separates them. The
+    // gate still declines them, and admitting one is a change of its own.
     //
     // The pre-order recursion still fuses the innermost single op of a declined
     // mutable chain.

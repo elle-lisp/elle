@@ -310,8 +310,10 @@
 ## The template places BODY once, in one while, and dispatches on the
 ## sequence's type at the start, the test, the read and the advance
 ## (docs/macros/types.md). A list walks its cells. An indexed sequence counts
-## from zero up to the length it had at the start, so `length` runs once and a
-## push in BODY moves no position. A fiber is resumed once per pass.
+## from zero up to its length. A mutable one's test reads the length on every
+## pass, so an element BODY pushes is visited and a pop ends the walk; an
+## immutable one's cannot change and is read once. A fiber is resumed once per
+## pass.
 ##
 ## The fiber's test ends on its status, never on the value it yields, so a nil
 ## or false yield is an element. A fiber whose mask catches errors stops :paused
@@ -361,6 +363,7 @@
                                   (when (fiber/signaled? seq :error)
                                     (fiber/propagate seq))
                                   (%not (= (fiber/status seq) :dead)))
+                              (or :@array :@string :@bytes) (< at (length seq))
                               _ (< at n))
                        (let [,var (match (type-of seq)
                                     :list (first at)

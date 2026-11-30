@@ -760,10 +760,13 @@
       (trait/iterable? coll)
         (trait/rebuild coll (map f (trait/elements coll)))
       (or (array? coll) (string? coll) (bytes? coll))
+        # A mutable collection's length is read on every step, since f may push
+        # or pop; an immutable one's cannot change (docs/loops.md).
         (let* [len (length coll)
+               live (mutable? coll)
                acc @[]]
           (def @i 0)
-          (while (< i len)
+          (while (< i (if live (length coll) len))
             (push acc (f (get coll i)))
             (assign i (+ i 1)))
           (if (mutable? coll) acc (freeze acc)))
@@ -795,10 +798,12 @@
       (trait/iterable? coll)
         (trait/rebuild coll (filter p (trait/elements coll)))
       (or (array? coll) (string? coll) (bytes? coll))
+        # Read as map reads it: live for a mutable collection.
         (let* [len (length coll)
+               live (mutable? coll)
                acc @[]]
           (def @i 0)
-          (while (< i len)
+          (while (< i (if live (length coll) len))
             (let [item (get coll i)]
               (when (p item) (push acc item)))
             (assign i (+ i 1)))

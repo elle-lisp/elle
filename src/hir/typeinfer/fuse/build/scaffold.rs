@@ -1,4 +1,4 @@
-// audited: 2026-10-26
+// audited: 2026-11-29
 //! The loop scaffold around a fused chain: the accumulator, the stage locals, the
 //! walk and its condition, and the result arm. The terminal picks the accumulator.
 //!
@@ -95,7 +95,8 @@ impl Accum {
 /// The Collect terminal's `unfrozen` flag selects its result arm: an immutable base
 /// freezes the accumulator, while a mutable `@array` base returns it unfrozen. An
 /// empty base takes the same arm, because each stdlib op reaches its array arm with
-/// an empty array too.
+/// an empty array too. A mutable base also reads `(length coll)` in the range test
+/// on every pass, in place of `len`, because the function may push or pop.
 pub(in crate::hir::typeinfer::fuse) fn build_loop(
     chain: FusedChain,
     arena: &mut BindingArena,
@@ -229,7 +230,16 @@ pub(in crate::hir::typeinfer::fuse) fn build_loop(
     let body_stmt = b.element(&mut stages.into_iter(), &mut pipeline_base, acc_b, elem0);
 
     let incr = b.advance(i_b);
-    let in_range = b.call(ops.lt, vec![b.var(i_b), b.var(len_b)]);
+    // A mutable base's walk reads the length on every pass, as the stdlib arm
+    // does, so a function that pushes onto or pops from the base sees the same
+    // walk either way. Only a Collect admits a mutable base, and its `unfrozen`
+    // says it has one. An immutable base keeps the one read before the loop.
+    let bound = if unfrozen {
+        b.call(ops.length, vec![b.var(coll_b)])
+    } else {
+        b.var(len_b)
+    };
+    let in_range = b.call(ops.lt, vec![b.var(i_b), bound]);
     // The condition reads the early exit of the chain's innermost op alone: a
     // walk-ending `take-while`'s sentinel, or — where the chain is a lone search —
     // the search's. Anything with something inner to it keeps the exhaustive walk

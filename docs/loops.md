@@ -1,6 +1,6 @@
 # Loops
 
-<!-- audited: 2026-11-25 -->
+<!-- audited: 2026-11-29 -->
 
 Elle's loop forms are `while`, `forever`, `repeat`, and `each`. All
 support early exit via `break`. See [control.md](control.md) for the
@@ -79,10 +79,13 @@ The collection decides what an element is:
 [structs.md](structs.md) holds the key order, and [traits.md](traits.md)
 the `:iter` protocol.
 
-`each` reads the length of an indexed collection once, before the first pass,
-then visits the positions from the first up to that length. So an element the
-body pushes onto an `@array` is not visited, and every element that was there
-is visited in order.
+`each` visits an indexed collection's positions from the first while the
+position is below the collection's length. It reads the length of a mutable
+collection (`@array`, `@string`, `@bytes`) before every pass. So an element the
+body pushes is visited, and a pop ends the walk at the new length. A body that
+always pushes never ends. An immutable collection cannot change its length, so
+`each` reads it once. `map`, `filter` and `mapcat` walk a mutable collection by
+the same rule.
 
 ```lisp
 (def queue @[1 2 3])
@@ -90,7 +93,14 @@ is visited in order.
 (each x in queue
   (when (= x 1) (push queue 9))
   (push seen x))
-(assert (= (freeze seen) [1 2 3]))
+(assert (= (freeze seen) [1 2 3 9]))
+
+(def stack @[1 2 3])
+(def popped @[])
+(each x in stack
+  (push popped x)
+  (when (= x 1) (pop stack) (pop stack)))
+(assert (= (freeze popped) [1]))
 ```
 
 `each` places its body once, whatever the collection, so a nested `each` adds
