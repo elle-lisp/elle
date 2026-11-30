@@ -1,6 +1,6 @@
 # The test runner's heap gauges
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 What each file of an `elle test` run cost the runner's own heap, and the heaps its test code ran on.
 
@@ -151,6 +151,12 @@ runner heap around the second run alone, from the moment that run starts until
 its results are recorded. Each file then has one reading for the producer
 `elle test`, with the path as the subject: the `objects` the run left live
 ([ratchet](ratchet.md)). The `gauge` rows still chain over both runs.
+
+The window opens and closes on one call to `arena/count`, which allocates
+nothing. No table holds either reading, so the window holds no cost of its own,
+and a run that leaves nothing live reads 0. A table of every gauge at each end
+would charge each file what the tables hold, and that charge would grow with
+every gauge the list gains.
 
 The second run is the reading because a window over a file's first run holds
 work that is not the file's own, and its size follows what ran before:
