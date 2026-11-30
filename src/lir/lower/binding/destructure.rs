@@ -1,8 +1,9 @@
-// audited: 2026-11-25
-//! Lowering a binding form's destructure: the extraction each pattern shape emits, and the slot each value lands in.
+// audited: 2026-11-29
+//! Lowering a binding form's destructure: the extraction each pattern emits, the view it reads a node through, and each value's slot.
 //!
 //! src/lir/lower/overview.md
 //! docs/destructuring.md
+//! docs/macros/syntax.md
 
 use super::*;
 use crate::hir::types::TypeInterner;
@@ -55,7 +56,7 @@ impl<'a> Lowerer<'a> {
                 Ok(())
             }
             HirPattern::List { elements, rest } => {
-                let mut current = value_reg;
+                let mut current = self.emit_syntax_view(value_reg);
                 let has_rest = rest.is_some();
 
                 // Allocate one temp slot for the entire list traversal
@@ -141,6 +142,8 @@ impl<'a> Lowerer<'a> {
             }
             HirPattern::NamedStruct { entries } => {
                 // &named parameter destructuring: missing keys always produce nil (not errors).
+                // The value is the struct the call collected, never a node, so
+                // it takes no view.
                 let temp_slot = self.fresh_local();
                 self.emit(InstrRef::StoreLocal {
                     slot: temp_slot,
@@ -165,10 +168,11 @@ impl<'a> Lowerer<'a> {
                 Ok(())
             }
             HirPattern::Struct { entries, rest } | HirPattern::Table { entries, rest } => {
+                let view = self.emit_syntax_view(value_reg);
                 let temp_slot = self.fresh_local();
                 self.emit(InstrRef::StoreLocal {
                     slot: temp_slot,
-                    src: value_reg,
+                    src: view,
                 });
 
                 for (key, sub_pattern) in entries.iter() {
@@ -209,6 +213,9 @@ impl<'a> Lowerer<'a> {
     /// Destructure an array pattern, `[...]` or `@[...]`. A binding form takes
     /// an array of either kind whatever the brackets, and the rest keeps the
     /// value's kind: `known` where the value's type proves it, else tested.
+    ///
+    /// A value of unproven kind may be a syntax object, so the pattern reads
+    /// its view; a proven array is no node and takes none.
     pub(super) fn lower_array_destructure(
         &mut self,
         pattern: &HirPattern,
@@ -220,6 +227,10 @@ impl<'a> Lowerer<'a> {
         let (HirPattern::Tuple { elements, rest } | HirPattern::Array { elements, rest }) = pattern
         else {
             return Err(format!("not an array pattern: {:?}", pattern));
+        };
+        let value_reg = match known {
+            Some(_) => value_reg,
+            None => self.emit_syntax_view(value_reg),
         };
         // Allocate one temp slot for the array
         let temp_slot = self.fresh_local();

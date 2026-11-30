@@ -1,9 +1,9 @@
-// audited: 2026-10-07
+// audited: 2026-11-29
 //! Read a hydrated boot image's macro table back into an expander.
 //!
 //! docs/impl/image/boot.md
 //!
-//! A macro entry is a struct, so reading one is five field lookups and a
+//! A macro entry is a struct, so reading one is three field lookups and a
 //! borrow of the tree it names. The tree stays where it is: the hydrated
 //! region is a process root, so it outlives every expansion that reads it.
 
@@ -13,7 +13,7 @@ use crate::value::fiberheap::FiberHeap;
 use crate::value::{TableKey, Value};
 
 use super::super::ImageError;
-use super::{field, field_text, key, Boot};
+use super::{field, key, Boot};
 
 /// Every macro name the image carries has a learned spelling.
 ///
@@ -73,11 +73,8 @@ pub(super) fn macros(
 
 /// One macro definition out of its entry struct.
 fn macro_def(heap: &mut FiberHeap, name: &str, entry: Value) -> Option<MacroDef> {
-    let tree = field(entry, key::TEMPLATE)?;
-    let template = *tree.as_syntax()?;
-    let params = MacroParams::fixed(strings(entry, key::PARAMS))
-        .with_optional(strings(entry, key::OPTIONAL))
-        .with_rest(field_text(entry, key::REST));
+    let template = *field(entry, key::TEMPLATE)?.as_syntax()?;
+    let params = MacroParams::new(*field(entry, key::PARAMS)?.as_syntax()?);
     let def = MacroDef::new(name, params, template);
     if let Some(v) = field(entry, key::TRANSFORMER).filter(|v| !v.is_nil()) {
         let region = crate::value::arena::region_of(heap, v);
@@ -87,18 +84,4 @@ fn macro_def(heap: &mut FiberHeap, name: &str, entry: Value) -> Option<MacroDef>
         unsafe { def.transformer().fill(heap, v) };
     }
     Some(def)
-}
-
-/// A parameter list: the strings of the array the entry holds under `name`.
-fn strings(entry: Value, name: &str) -> Vec<String> {
-    let Some(array) = field(entry, name) else {
-        return Vec::new();
-    };
-    let Some(items) = array.as_array() else {
-        return Vec::new();
-    };
-    items
-        .iter()
-        .filter_map(|v| v.as_str().map(str::to_owned))
-        .collect()
 }
