@@ -76,7 +76,9 @@ crosses a fiber. No rule of its own covers an emit.
 One rule governs a crossing, and it is a target
 ([the judgment](judgment.md)). A value passes to a holder whose hold is not
 nested inside the giver's only by a move, and only its owner can move it. A
-resume moves its value.
+resume moves its value, even into a fiber value whose hold is nested inside
+the giver's. The child's code owns the value a resume hands it, whichever
+fiber resumes it, so no resume can lend.
 
 | Rule | Statement |
 |------|-----------|

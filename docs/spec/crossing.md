@@ -37,8 +37,10 @@ refused in four cases:
 An immediate needs no owner and crosses as a copy, so neither of the first two
 cases refuses it.
 
-The other fiber's hold is not nested inside this one's, so a crossing is a
-move. The pass ends the hold, as a sink does, and nothing reads `[:cross p]`,
+An emit hands its value to a hold that is not nested inside this one's, so it
+moves the value. A resume moves its value too, even into a fiber value this
+fiber owns, because the child owns its emit's result on every path. The pass
+ends the hold, as a sink does, and nothing reads `[:cross p]`,
 so this fiber holds no release for the value. The probe step `[:on p]` adds a
 use of the value alone, and so decides what it borrows from
 ([the principles](principles.md)). A closure that borrows a mutable capture
@@ -60,7 +62,8 @@ rule, and names the sunk instance. That instance owns `x` from its entry, so
 its emit is accepted.
 
 In `ua`, `w` is used after the resume moves it, while the child may already
-have released it. In `sh`, the pair `v` borrows `x` out of `m`, which stays
+have released it. `uo` makes the fiber value it resumes, and its use of `w` is
+refused too. In `sh`, the pair `v` borrows `x` out of `m`, which stays
 here. In `kc`, the closure `k` borrows `a`, which is used after the emit, so
 the capture is not late. In `km`, the last use of `a` comes before the emit, so
 the capture is late, and `a` moves with `k`. In `yn`, the immediate `n` crosses
