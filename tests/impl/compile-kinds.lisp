@@ -1,5 +1,5 @@
 (elle/epoch 19)
-# audited: 2026-11-28
+# audited: 2026-11-29
 # compile/kinds names every kind compile/lir gives, and the spec's facts and glean each know every one of them.
 # docs/spec/form.md
 # docs/spec/facts.md
@@ -11,13 +11,23 @@
 # every fence whose program holds it. The counter-factual: a facts-of or a
 # glean with no arm for one kind compiled programs give passes every other
 # test, and fails here, naming that kind.
+#
+# The trap: a module that spells a kind as a keyword teaches the instance
+# that spelling when it is imported, and facts.md and glean spell each kind.
+# So each kind's spelling is checked before the first import. A compile/kinds
+# that minted with Value::keyword passed that check after the imports, and
+# printed most kinds as a hash before them.
+
+(def kinds (compile/kinds))
+(each k in kinds
+  (assert (not (string/starts-with? (string k) "#<"))
+          (string "compile/kinds spells " k)))
 
 (def {:facts-of facts-of} ((import "../../docs/spec/facts.md")))
 (def {:function function :make-block make-block}
   ((import "../../docs/spec/points.md")))
 (def {:known? known?} ((import "../../tools/glean/kinds")))
 
-(def kinds (compile/kinds))
 (def named (set ;kinds))
 
 (assert (all? keyword? kinds) "compile/kinds answers keywords")
