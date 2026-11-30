@@ -21,7 +21,7 @@ Up: [..](../AGENTS.md)
 - [lsp/](lsp/AGENTS.md) — `elle lsp` serves editors over the Language Server Protocol: diagnostics, navigation, rename, completion and formatting.
 - [pipeline/](pipeline/AGENTS.md) — The compilation entry points, from source text to bytecode, LIR, HIR or a value, and the compile context they share.
 - [primitives/](primitives/AGENTS.md) — The built-in functions every instance registers at startup, each a Rust function behind a `PrimitiveDef`.
-- [reader/](reader/AGENTS.md) — Reader
+- [reader/](reader/AGENTS.md) — The reader's entry points: source text becomes `Syntax` trees for the compiler, or a `Value` tree for an embedder.
 - [rewrite/](rewrite/AGENTS.md) — Source Rewriting
 - [signals/](signals/AGENTS.md) — The compile-time `Signal` each function carries, the registry that names each signal bit, and the predicates every tier asks of a signal.
 - [symbols/](symbols/AGENTS.md) — Symbol index
