@@ -84,6 +84,138 @@ order:
 The verifier accepts a function where each of these keys but `:id` and `:name`
 holds nothing.
 
+In `clean`, each arm releases what it no longer uses on entry or after its
+last use, and the `then` arm releases two values in one run. In `edge`, the
+Branch hands `b` to each arm's parameter, and the `else` edge enters a block
+that takes one, so the release of `a` lies at that block's first step.
+
+`twice` releases `a` again, and `foreign` releases `x` after the push moved it
+into `c`. `stale` releases `a` before its use, so the use is stale, the release
+is early, and no release lies after the use. In `early`, the closure `k`
+borrows the immutable `a`, so `a` waits for `k`. `late` releases `a` one step
+past the edge. A count instruction stays refused in `counted`. In `claimed`,
+the callee's claim that its result is fresh makes the fiber hold `r`, and
+without the claim the release of `r` is not the fiber's:
+
+```lisp
+(fn []
+  (def {:fence fence} ((import "../spec.md")))
+  (def {:function function :make-block make-block} ((import "./points.md")))
+  (def {:facts-of facts-of} ((import "./facts.md")))
+
+  (def verdicts [:refused :twice :foreign :stale :early :late])
+
+  (defn verify [unit sigs]
+    "One struct per function of UNIT: its :id, :name, :refused and each check's verdicts,
+     under the callees' claimed signatures SIGS."
+    (->array (map (fn [f] (merge {:id (get f :id) :name (get f :name)}
+                                 (from-pairs (map (fn [k] [k []]) verdicts))))
+                  (facts-of unit))))
+
+  (defn judges [unit sigs]
+    "A check that UNIT's functions draw its WANTS under SIGS, one struct per function, each
+     verdict a want names holding its tuples in any order, and every other none."
+    (fn [wants]
+      (def answers (verify unit sigs))
+      (and (= (length wants) (length answers))
+           (all? (fn [i]
+                   (all? (fn [k] (= (sort (get (get wants i) k []))
+                                    (sort (get (get answers i) k))))
+                         verdicts))
+                 (range (length wants))))))
+
+  (defn step [kind dst & fields]
+    "An instruction of KIND that writes the register DST, with FIELDS."
+    (merge {:kind kind :dst dst} (struct ...fields)))
+
+  (defn release [v] "A Release of the value in V." {:kind :release :value v})
+  (defn ret [v] "A Return of the value in V." {:kind :return :value v})
+  (defn made [d] "A MakeArrayMut of no elements into D." (step :make-array-mut d :elements []))
+
+  ; a in 1, b in 2; then: both used at 4, released at 5 and 6; else: a at 8, b used at 9.
+  (def clean (fence 'clean :doc "Each release lies on the spec's edge, two in one run."
+    :facts [{}]
+    :check (judges [(function [(make-block 0 [(step :param 0 :index 0) (made 1) (made 2)]
+                                           {:kind :branch :cond 0 :then-label 1 :else-label 2})
+                               (make-block 1 [(step :identical 3 :lhs 1 :rhs 2) (release 1) (release 2)]
+                                           (ret 3))
+                               (make-block 2 [(release 1) (step :length 4 :src 2) (release 2)]
+                                           (ret 4))] :params 1)]
+                   {})))
+
+  ; a in 1 and b in 2; the Branch at 3 hands b to 5 and to 6; the else block starts at 9.
+  (def edge (fence 'edge :doc "A release on an edge point lies at the first step of its block."
+    :facts [{}]
+    :check (judges [(function [(make-block 0 [(step :param 0 :index 0) (made 1) (made 2)]
+                                           {:kind :branch :cond 0 :then-label 1 :then-args [2]
+                                            :else-label 2 :else-args [2]})
+                               (make-block 1 [(step :length 7 :src 1) (release 1)
+                                              (step :length 8 :src 5) (release 5)]
+                                           (ret 8) :params [5])
+                               (make-block 2 [(release 1) (step :length 9 :src 6) (release 6)]
+                                           (ret 9) :params [6])] :params 1)]
+                   {})))
+
+  ; a in 0: used at 1, released at 2 and again at 3.
+  (def twice (fence 'twice :doc "A second release of a value is refused."
+    :facts [{:twice [[0 3]]}]
+    :check (judges [(function [(make-block 0 [(made 0) (step :length 1 :src 0) (release 0) (release 0)]
+                                           (ret 1))])]
+                   {})))
+
+  ; c in 0, x in 1; the push at 2 moves x into c, x is released at 3, c used at 4.
+  (def foreign (fence 'foreign :doc "A release of a value moved into a container is refused."
+    :facts [{:foreign [[1 3]]}]
+    :check (judges [(function [(make-block 0 [(made 0) (made 1) (step :array-mut-push 2 :array 0 :value 1)
+                                              (release 1) (step :length 3 :src 0) (release 0)]
+                                           (ret 3))])]
+                   {})))
+
+  ; a in 0: released at 1, used at 2.
+  (def stale (fence 'stale :doc "A use after its value's release is stale, its release early."
+    :facts [{:stale [[0 2]] :early [[0 1]] :late [[0 2 3]]}]
+    :check (judges [(function [(make-block 0 [(made 0) (release 0) (step :length 1 :src 0)] (ret 1))])]
+                   {})))
+
+  ; a in 1, immutable; k in 2 captures a; a released at 3; k called at 4 and released at 5.
+  (def early (fence 'early :doc "A release while a closure borrows the value is early."
+    :facts [{:early [[1 3]] :late [[1 4 5]]}]
+    :check (judges [(function [(make-block 0 [(step :const 0 :value nil) (step :list 1 :head 0 :tail 0)
+                                              (step :make-closure 2 :closure-id 1 :captures [1])
+                                              (release 1) (step :call 3 :func 2 :args []) (release 2)]
+                                           (ret 3))])]
+                   {})))
+
+  ; a in 0: used at 1, released at 3, past the Const at 2.
+  (def late (fence 'late :doc "A release past the spec's edge is late."
+    :facts [{:late [[0 1 2]]}]
+    :check (judges [(function [(make-block 0 [(made 0) (step :length 1 :src 0) (step :const 2 :value nil)
+                                              (release 0)]
+                                           (ret 1))])]
+                   {})))
+
+  (def counted (fence 'counted :doc "A count instruction stays refused."
+    :facts [{:refused [[:decref-region 3]]}]
+    :check (judges [(function [(make-block 0 [(made 0) (step :length 1 :src 0) (release 0)
+                                              {:kind :decref-region :region-id 0}]
+                                           (ret 1))])]
+                   {})))
+
+  ; k in 0 is called at 1 into r in 1; k released at 2; r used at 3 and released at 4.
+  (def claimed-unit
+    [(function [(make-block 0 [(step :make-closure 0 :closure-id 1 :captures [])
+                               (step :call 1 :func 0 :args []) (release 0)
+                               (step :length 2 :src 1) (release 1)]
+                            (ret 2))])])
+  (def claimed (fence 'claimed :doc "A callee claimed fresh gives the fiber its result."
+    :facts [[{}] [{:foreign [[1 4]]}]]
+    :check (fn [[with without]]
+             (and ((judges claimed-unit {:fresh [[:closure 1]]}) with)
+                  ((judges claimed-unit {}) without)))))
+
+  {:verify verify :fences [clean edge twice foreign stale early late counted claimed]})
+```
+
 ## Not written yet
 
 - The Sink and Owner not passed rules, and an instance's sunk parameters and
