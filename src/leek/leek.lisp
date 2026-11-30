@@ -100,20 +100,24 @@
     nil)
 
   (defn park [heap stacks e at]
-    "Park the running fiber at the effect E's block, with E's value as its
-     payload, and run its parent on: nil, or [:signal s v] where the first
-     fiber emits, which ends the run."
+    "Park the running fiber with the effect E's value as its payload, and run
+     its parent on: nil, or [:signal s v] where the first fiber emits, which
+     ends the run. An Emit parks at E's block, and a raise, which names no
+     block, after its step, where a resume writes into E's :dst."
     (def n (get heap :running))
     (if (nil? n)
       [:signal (get e :signal) (get e :value)]
       (let [fiber (region-at heap n)
             top (last (get stacks n))
-            params (get (get (get top :blocks) (get e :label)) :params [])]
+            label (get e :label)]
         (payload heap n (get e :value))
         (put fiber :status :paused)
-        (put fiber :param (unless (empty? params) (get params 0)))
-        (put top :label (get e :label))
-        (put top :i 0)
+        (if (nil? label)
+          (put fiber :param (get e :dst))
+          (let [params (get (get (get top :blocks) label) :params [])]
+            (put fiber :param (unless (empty? params) (get params 0)))
+            (put top :label label)
+            (put top :i 0)))
         (back heap stacks fiber (get e :value))
         (settle heap (get stacks :first) at (held-of stacks))
         nil)))

@@ -1,22 +1,48 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# Leek's rules of the natives of a fiber and of an Emit: a fiber value made, resumed and read, and the effect that parks a fiber.
+# Leek's rules of the natives of a fiber and of an Emit, the signals a mask catches, and the effect of a raise.
 # src/leek/natives.md
-# src/leek/overview.md
+# src/leek/fibers.md
 
 (fn [&opt natives]
-  (def {:alloc alloc
+  (def {:pointer? pointer?
+        :alloc alloc
+        :alloc-leaf alloc-leaf
         :region-at region-at
         :items-of items-of
         :shape-of shape-of
         :function-of function-of} ((import "./heap")))
   (def {:native-named native-named} ((import "./natives") natives))
 
+  (defn caught? [mask signal]
+    "Whether the integer MASK holds a keyword of the set SIGNAL, by the bit
+     the registry gives each keyword. The registry is read at each catch,
+     because a module's own data outlives the run."
+    (def bits (signals))
+    (any? (fn [k]
+            (def b (get bits k))
+            (and (not (nil? b)) (not (= 0 (bit/and mask (bit/shl 1 b))))))
+          (->array signal)))
+
+  (defn catches? [heap signal]
+    "Whether the running fiber of HEAP catches SIGNAL: the first fiber hands
+     each signal to the run's caller."
+    (def running (get heap :running))
+    (or (nil? running) (caught? (get (region-at heap running) :mask) signal)))
+
   (defn fiber-of [s v name]
     "The region of the fiber value V, which the step S hands the native NAME.
-     Any other value stops leek with :bad-operand."
-    (unless (= :fiber (shape-of s:heap v)) (s:stop :bad-operand :native name))
+     Any other value raises."
+    (unless (= :fiber (shape-of s:heap v)) (s:raise :native name))
     (region-at s:heap (get v 1)))
+
+  (defn mask-of [s m]
+    "The integer mask of M, a keyword or an integer, which the host's
+     fiber/new checks. A mask that points to a region has no rule."
+    (when (pointer? m) (s:stop :no-rule :native "fiber/new"))
+    (def [ok? w] (protect (fiber/new (fn [] nil) m)))
+    (unless ok? (s:raise :host w))
+    (fiber/mask w))
 
   (defn make [s vals]
     "Write a new fiber value over the closure and the mask VALS hand
@@ -26,11 +52,11 @@
     (unless (= 2 (length vals)) (stop :no-rule))
     (def k (get vals 0))
     (when (closure? k) (stop :no-rule))
-    (unless (= :closure (shape-of s:heap k)) (stop :bad-operand))
-    (unless (keyword? (get vals 1)) (stop :no-rule))
+    (unless (= :closure (shape-of s:heap k)) (s:raise :native "fiber/new"))
+    (def mask (mask-of s (get vals 1)))
     (def v (alloc s:heap :fiber [k nil] s:at))
     (def region (region-at s:heap (get v 1)))
-    (put region :mask (get vals 1))
+    (put region :mask mask)
     (put region :status :new)
     (s:write v))
 
@@ -57,7 +83,7 @@
            :args (if (= 0 n) [] [v])
            :closure k})
       :paused {:effect :resume :fiber f :value v}
-      _ (stop :bad-operand)))
+      _ (s:raise :native "fiber/resume")))
 
   (defn reader [name key]
     "The rule of the native NAME, which writes what KEY names of its one
@@ -80,13 +106,20 @@
 
   (defn emit [s]
     "The effect that parks the running fiber with the step S's :value. A mask
-     that the Emit's :signal does not hold stops leek with :no-rule."
+     that holds no keyword of the Emit's :signal stops leek with :no-rule."
     (def v (s:use :value))
-    (def running (get s:heap :running))
     (def signal (get s:node :signal))
-    (unless (or (nil? running)
-                (has? signal (get (region-at s:heap running) :mask)))
-      (s:stop :no-rule))
+    (unless (catches? s:heap signal) (s:stop :no-rule))
     {:effect :emit :signal signal :value v :label (get s:node :resume-label)})
 
-  {:rule-of rule-of :ends {:emit emit}})
+  (defn raised [s err]
+    "The effect that emits ERR, the error value of the step S's raise, from
+     a region of its own. The fiber parks after S, and a resume writes into
+     S's :dst. A mask that does not catch :error stops leek with :no-rule."
+    (unless (catches? s:heap |:error|) (s:stop :no-rule))
+    {:effect :emit
+     :signal |:error|
+     :value (alloc-leaf s:heap err s:at)
+     :dst (get s:node :dst)})
+
+  {:rule-of rule-of :ends {:emit emit} :raised raised})

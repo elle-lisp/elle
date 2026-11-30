@@ -33,12 +33,13 @@
 
   (defn ask [s f fields]
     "Write what the host function F gives for the registers FIELDS name at
-     the step S. F reads a pointer as the copy of its region, which leek makes
-     before the guard, so a stop at an operand is no error of F."
+     the step S, or raise the error F raises. F reads a pointer as the copy of
+     its region, which leek makes before the guard, so a stop at an operand is
+     no error of F."
     (def host (hosting s:heap @{} s:stop))
     (def operands (->array (map host (->array (map s:use fields)))))
     (def [ok? r] (protect (apply f operands)))
-    (unless ok? (s:stop :bad-operand))
+    (unless ok? (s:raise :host r))
     (s:write r))
 
   (defn operate [fields]

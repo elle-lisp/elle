@@ -34,8 +34,8 @@
   (defn held [shapes at absent raises?]
     "A rule that reads the step's :src, and writes its item at AT, or at the
      step's :index where AT is nil. The value has to be of a shape in SHAPES
-     and hold that item. For any other value the rule writes ABSENT, or stops
-     where RAISES?. A cell is no value a unit reads this way."
+     and hold that item. For any other value the rule writes ABSENT, or
+     raises where RAISES?. A cell is no value a unit reads this way."
     (fn [s]
       (def v (s:use :src))
       (def shape (shape-of s:heap v))
@@ -44,7 +44,7 @@
       (def items (if (has? shapes shape) (items-of s:heap v) []))
       (cond
         (< i (length items)) (s:write (get items i))
-        raises? (s:stop :bad-operand)
+        raises? (s:raise)
         true (s:write absent))))
 
   {:param param
@@ -62,4 +62,4 @@
    :syntax-view (fn [s] (s:write (s:use :src)))
    :match-fail (fn [s]
                  (s:use :src)
-                 (s:stop :bad-operand))})
+                 (s:raise))})

@@ -27,7 +27,8 @@
 
   (defn call [s f vals]
     "Run the call of the step S, whose callee is the native F, on the values
-     VALS of its arguments, and answer the value it writes."
+     VALS of its arguments, and answer the value it writes. A native that
+     raises raises its error at S."
     (def heap s:heap)
     (def at s:at)
     (def entry (first (filter (fn [e] (%identical? (get e :fn) f)) natives)))
@@ -41,7 +42,7 @@
     (def args (->array (map host vals)))
     (def fits? (fitting heap spec vals copies))
     (def [ok? r] (protect (apply f args)))
-    (unless ok? (stop :bad-operand))
+    (unless ok? (s:raise :host r))
     (unless (fits? r) (stop :bad-spec))
     (defn back [x]
       "The pointer to the region whose copy X is, or X itself where X is an

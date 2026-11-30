@@ -30,10 +30,10 @@
 
   (defn pop-last [s]
     "Take the last element out of the mutable array the step S's :src points
-     to, and write it. No owner changes."
+     to, and write it. No owner changes, and an empty array raises."
     (def m (s:shaped :src |:array-mut|))
     (def xs (items-of s:heap m))
-    (when (empty? xs) (s:stop :bad-operand))
+    (when (empty? xs) (s:raise))
     (store s:heap m (slice xs 0 (- (length xs) 1)))
     (s:write (last xs)))
 
