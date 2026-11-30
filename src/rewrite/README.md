@@ -1,6 +1,6 @@
 # Source Rewriting
 
-<!-- audited: 2026-11-20 -->
+<!-- audited: 2026-11-30 -->
 
 This module edits Elle source by byte span, so a rewritten file keeps its
 comments, whitespace and layout.
@@ -22,29 +22,15 @@ command line, and the order the rules run in.
 - Apply rewrite rules to tokens, producing edits
 - Respell tokens whose lexical rules changed since the file's epoch
 - Fold a file of several forms into its last `fn` form (`fold_module`). This
-  pass reads the tree that `crate::epoch::fold` plans over, before the def
-  placement
-- Turn each def outside a body that a read after its form reaches into an
-  assign, then move each other def that stands outside a body into a let
-  (`place_defs`). This pass reads the syntax tree that
-  `crate::epoch::placement` plans over, re-reads the text after the assigns,
-  and still edits by byte span
-- Splice each begin in a body that the epoch 18 rule names, then move each
-  def a forward read reaches above the first form that reads it
-  (`move_defs`). This pass reads the tree `crate::epoch::forward` orders,
-  after the placement pass, and re-reads the text after the splices and
-  before each body
-- Bind each run of defs a lambda still reads ahead of in one letrec, and each
-  def that reads its own name in a let (`bind_forward`). This pass reads the
-  tree `crate::epoch::forward` plans over, after the moves
-- Name, at each include in the final text, each read in the included file of
-  a name its body defines after the include (`included_notes`). This pass
-  reads each included file, and changes no text
+  pass reads the tree that `crate::epoch::fold` plans over
+- Name each forward read the epoch 18 rule refuses (`forward_notes`). This
+  pass reads the tree `crate::epoch::forward` reads, after the fold, and
+  changes no text
 - Apply edits back-to-front to preserve byte offsets
 
 The module does not format code; [the formatter](../formatter/AGENTS.md)
 calls `rewrite_file` first. It reads no scope or binding, except the reads the
-def placement, move and letrec plans and the include notes check.
+epoch 18 rule checks.
 
 ## Interface
 
@@ -58,10 +44,7 @@ def placement, move and letrec plans and the include notes check.
 | `collect_edits` | Lex a `SourceText` and collect the edits a set of rules makes |
 | `collect_lexical_edits` | Respell tokens between two lexicons, by byte span |
 | `fold_module` | The epoch 16 fold over rewritten text: new text, and one rewrite or none |
-| `place_defs` | The epoch 17 assigns and def placement over folded text: new text, defs assigned or moved, notes |
-| `move_defs` | The epoch 18 splices and moves over the placed text: new text, begins spliced and defs moved; notes move with the text |
-| `bind_forward` | The epoch 18 letrec pass over the moved text: new text, defs bound, notes |
-| `included_notes` | The epoch 18 notes for the reads in each included file, over the final text |
+| `forward_notes` | The epoch 18 notes over the folded text: one at each forward read |
 | `rewrite_file_with_notes` | Every migration rule over one file; answers `Rewritten` |
 | `Rewritten` | The new text and edit count, or `None`, and each note `LINE:COL: why` |
 | `rewrite_file` | `rewrite_file_with_notes` without the notes (`elle fmt`) |
@@ -87,24 +70,15 @@ For each token, apply rules and respell → collect Vec<Edit>
 apply_edits(source, edits) → new source string
     │
     ▼
-fold_module(new source) → read the tree, plan, edit → folded text
+fold_module(new source) → read the tree, plan, edit → final text
     │
     ▼
-place_defs(folded text) → read the tree, assign, read again, plan, edit → placed text and notes
-    │
-    ▼
-move_defs(placed text) → read the tree, splice, read again, order each body, edit → moved text
-    │
-    ▼
-bind_forward(moved text) → read the tree, plan, edit → final text and notes
-    │
-    ▼
-included_notes(final text) → read the tree and each included file → notes
+forward_notes(final text) → read the tree → notes
 ```
 
 Every token pass reads its tokens through `SourceText`, never through a bare
 `Lexer`. A file written before a token-level change tokenizes under its own
 epoch's rules, and one pass reaching for the current epoch's would silently
 disagree with the others ([lexicon](../../docs/impl/lexicon.md)). The fold
-and the def placement, move and letrec passes read text that is already in the
-current epoch's spelling.
+and the epoch 18 notes read text that is already in the current epoch's
+spelling.

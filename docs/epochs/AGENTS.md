@@ -6,4 +6,4 @@ Up: [..](../AGENTS.md)
 
 ## Documents
 
-- [bodies.md](bodies.md) — **Bodies across epochs 17 and 18** The epoch 17 and 18 rules: a `def` outside a body moves into a `let`, and a function that reads a later `def` is refused.
+- [bodies.md](bodies.md) — **Bodies across epochs 17 and 18** Epoch 17 moves no `def` that stands outside a body, and epoch 18 refuses a function that reads a later `def`.

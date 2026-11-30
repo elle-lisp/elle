@@ -277,9 +277,8 @@ A `def` anywhere else is a compile error. That is a branch of `if`, `cond` or
 value, or a `begin` that stands in one of those. A `def` there could be skipped or
 repeated, and a reader could not tell which binding a later read finds. The
 message names the form that holds the `def` and where that form stands. Write
-a `let` or a `block` there instead. In a file that declares epoch 16 or earlier,
-the compiler moves such a `def` into a `let`, or turns it into an `assign`, where
-the change keeps its meaning ([epochs](epochs.md)).
+a `let` or a `block` there instead. A file that declares epoch 16 or earlier
+meets the same error, because no rule moves the `def` ([bodies](epochs/bodies.md)).
 
 ```lisp
 (assert (string/contains? (compile-error "(defn f [c] (when c (def x 1)) 2)")

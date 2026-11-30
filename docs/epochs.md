@@ -61,10 +61,9 @@ string escape means.
 Each epoch bump defines a set of migration rules. The set is empty when no
 rule can find the code a change breaks, and the epoch's summary then names the
 change. The `MigrationRule` enum in
-[src/epoch/rules.rs](../src/epoch/rules.rs) has eleven variants: `Rename`,
+[src/epoch/rules.rs](../src/epoch/rules.rs) has ten variants: `Rename`,
 `Remove`, `Unwrap`, `Replace`, `MillisToSeconds`, `FlattenBindings`,
-`FlattenClauses`, `Desugar`, `FoldModule`, `DefIntoLet` and
-`DefsBeforeReads`.
+`FlattenClauses`, `Desugar`, `FoldModule` and `DefsBeforeReads`.
 `elle rewrite --list-rules` lists the rules each epoch adds, under that
 epoch's summary.
 
@@ -178,7 +177,7 @@ the condition a shorthand must meet before an epoch may desugar it.
 
 Carries a module across epoch 16, which makes a module one form
 ([modules](modules.md)). The rule carries no data. It runs after the table
-rules and before `DefIntoLet`, and it reads a file's top-level forms alone.
+rules and before `DefsBeforeReads`, and it reads a file's top-level forms alone.
 
 The rule folds a file that holds more than one form and whose last form is a
 `fn` form. Every form before the function moves into the function's body,
@@ -215,13 +214,13 @@ modules. `elle rewrite` cannot tell a module from a program, so it folds every
 file whose last form is a `fn` form. A program has no use for a last form that
 only builds a function.
 
-### DefIntoLet and DefsBeforeReads
+### DefsBeforeReads
 
-Epoch 17's `DefIntoLet` moves a `def` that stands outside a body into a `let`.
 Epoch 18's `DefsBeforeReads` refuses a function that reads a name before the
-body's `def` of it. Both carry no data, and both read each body of the tree, so
-they run last. [bodies.md](epochs/bodies.md) states what each reads, and which
-forms each leaves for their author.
+body's `def` of it. The rule carries no data, and it reads each body of the
+tree, so it runs last. Epoch 17 carries no rule, and the compiler refuses a
+`def` outside a body. [bodies.md](epochs/bodies.md) states both, and what the
+rule reads.
 
 ## The `elle rewrite` CLI tool
 
