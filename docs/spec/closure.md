@@ -1,6 +1,6 @@
 # A closure handed over, in Datalog
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-11-30 -->
 
 How a closure a jump hands on stays live for the checks of its captures, and is refused where it outlives a borrow, as Datalog on proof.
 
@@ -56,18 +56,21 @@ rule refuses `bh`:
   (def capture ((import "./capture.md")))
   (def {:with-captures with-captures :live-all live-all :gone-of gone-of} capture)
 
+  (defn outlived-from [all owned live-r]
+    "refused(x, k, q) as [x k q], under the Borrow before release rule, from the facts ALL of
+     the final pass, the OWNED that ownership returns and the relation LIVE-R."
+    (def gone (proof:relation (map (fn [xq] [xq true])
+                                   (gone-of all owned (released-from all owned live-r)))))
+    ; capture(x, k, a), live-as(k, q), gone(x, q)
+    (def by-closure (proof:relation (map (fn [[x k a]] [k x]) (get all :capture []))))
+    (def k-live (proof:join by-closure (live-as-of all live-r) (fn [k x q] [[x q] k])))
+    (proof:elements (proof:join k-live gone (fn [[x q] k _] [x k q]))))
+
   (defn borrow-refusals [facts & waits]
     "refused(x, k, q) as [x k q], under the Borrow before release rule, read from the final
      pass with WAITS."
     (def all (with-captures facts ...waits))
-    (def owned (ownership all))
-    (def live-r (live-all all ...waits))
-    (def gone (proof:relation (map (fn [xq] [xq true])
-                                   (gone-of all owned (released-from all owned live-r)))))
-    ; capture(x, k, a), live-as(k, q), gone(x, q)
-    (def by-closure (proof:relation (map (fn [[x k a]] [k x]) (get facts :capture []))))
-    (def k-live (proof:join by-closure (live-as-of all live-r) (fn [k x q] [[x q] k])))
-    (proof:elements (proof:join k-live gone (fn [[x q] k _] [x k q]))))
+    (outlived-from all (ownership all) (live-all all ...waits)))
 
   (defn borrows-none [name]
     "The fence NAME of capture, built here: its closure outlives no value it captures."
@@ -128,6 +131,6 @@ rule refuses `bh`:
             :use     [[:x 8] [:r 9]]}
     :check (fn [bh] (and (empty? ((with-captures bh) :store)) (= [[:x :k 9]] (borrow-refusals bh))))))
 
-  {:borrow-refusals borrow-refusals
+  {:outlived-from outlived-from :borrow-refusals borrow-refusals
    :fences [bb ...(map borrows-none ['c1 'c2 'c4 'lc 'l5]) ck bh]})
 ```

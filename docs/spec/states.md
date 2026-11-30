@@ -1,6 +1,6 @@
 # A result in two states, in Datalog
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-11-30 -->
 
 How a value fresh on one path and a parameter or free name itself on another is refused after the join, as Datalog on proof.
 
@@ -32,14 +32,17 @@ a result in one state:
   (def return ((import "./return.md")))
   (def {:is-of is-of :returning returning} return)
 
+  (defn itself-from [facts owned live-r]
+    "refused(v, p) as [v p], under the Join rule, where v is a parameter or free name itself,
+     from the OWNED that ownership returns and the relation LIVE-R that liveness returns."
+    ; refused(v, p) :- owned(v, :fiber, p), is(v, x), live(v, p).
+    (def named (proof:join (fiber-held owned) (is-of facts) (fn [v p x] [[v p] true])))
+    (proof:elements (proof:join named (proof:map live-r (fn [vp] [vp true])) (fn [vp _ _] vp))))
+
   (defn itself-refusals [facts]
     "refused(v, p) as [v p], under the Join rule, where v is a parameter or free name itself."
     (def owned (ownership facts))
-    (def fiber (fiber-held owned))
-    ; refused(v, p) :- owned(v, :fiber, p), is(v, x), live(v, p).
-    (def named (proof:join fiber (is-of facts) (fn [v p x] [[v p] true])))
-    (proof:elements (proof:join named (proof:map (liveness facts owned) (fn [vp] [vp true]))
-                                (fn [vp _ _] vp))))
+    (itself-from facts owned (liveness facts owned)))
 
   (defn one-state [name]
     "The fence NAME of return, built here: its result is in one state."
@@ -61,6 +64,6 @@ a result in one state:
     :check (fn [fresh-or] (and (= [[:r 4] [:r 5]] (itself-refusals (returning fresh-or)))
                                (empty? (itself-refusals (put fresh-or :return [])))))))
 
-  {:itself-refusals itself-refusals
+  {:itself-from itself-from :itself-refusals itself-refusals
    :fences [fresh-or ...(map one-state ['either 'fill 'id])]})
 ```

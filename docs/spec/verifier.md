@@ -111,15 +111,19 @@ the fiber comes to hold:
 ```lisp
 (fn []
   (def proof ((import "std/proof")))
-  (def {:ownership ownership :fiber-held fiber-held} ((import "./datalog.md")))
+  (def {:ownership ownership :fiber-held fiber-held :refusals refusals} ((import "./datalog.md")))
   (def {:function function :make-block make-block :points points} ((import "./points.md")))
   (def {:facts-of facts-of} ((import "./facts.md")))
   (def {:live-all live-all :released-all released-all :gone-of gone-of}
     ((import "./capture.md")))
-  (def {:crossing crossing} ((import "./crossing.md")))
+  (def {:crossing crossing :cross-refusals cross-refusals} ((import "./crossing.md")))
   (def {:returning returning} ((import "./return.md")))
   (def {:after-calls after-calls :lent lent} ((import "./borrows.md")))
   (def {:replaced replaced} ((import "./replace.md")))
+  (def {:made-again made-again} ((import "./again.md")))
+  (def {:two-states two-states} ((import "./release.md")))
+  (def {:itself-from itself-from} ((import "./states.md")))
+  (def {:outlived-from outlived-from} ((import "./closure.md")))
 
   (def verdicts [:refused :twice :foreign :stale :early :late :unit :again :join :outlives :crossing])
 
@@ -130,9 +134,9 @@ the fiber comes to hold:
     (put facts :remove (map (fn [[v c p]] [(if (= v [:out p]) (get (get (get nodes p) :node) :out) v) c p])
                             (get facts :remove []))))
 
-  (defn judged-facts [fun facts sigs]
-    "The FACTS of FUN after the rules the spec reads, in their order, under SIGS."
-    (crossing (outs fun (replaced (returning ((after-calls sigs) facts)))) (lent sigs)))
+  (defn read-facts [fun facts sigs]
+    "The FACTS of FUN after the rules the spec reads before the crossing pass, under SIGS."
+    (outs fun (replaced (returning ((after-calls sigs) facts)))))
 
   (defn frees-of [facts]
     "frees(v, q) as a set of [v q], under the Prompt release rule."
@@ -155,7 +159,8 @@ the fiber comes to hold:
 
   (defn checks [fun facts sigs]
     "The verdicts of each check for the FACTS of the function FUN, under SIGS."
-    (def all (judged-facts fun facts sigs))
+    (def uncrossed (read-facts fun facts sigs))
+    (def all (crossing uncrossed (lent sigs)))
     (def owned (ownership all))
     (def release (get facts :release []))
     ; release(v, p), next(p, q), as [v p q]
@@ -165,7 +170,8 @@ the fiber comes to hold:
     ; ended(v, q): gone, read from the releases AFTER.
     (def ended (set ...(gone-of all owned after)))
     (def fiber (set ...(proof:elements (fiber-held owned))))
-    (def live (set ...(proof:elements (live-all all (lent sigs)))))
+    (def live-r (live-all all (lent sigs)))
+    (def live (set ...(proof:elements live-r)))
     (def frees (frees-of facts))
     ; twice(v, p) :- release(v, p), ended(v, p).
     {:twice   (filter (fn [vp] (contains? ended vp)) release)
@@ -177,7 +183,12 @@ the fiber comes to hold:
      :early   (map (fn [[v p q]] [v p]) (filter (fn [[v p q]] (contains? live [v q])) after))
      ; late(v, p, q) :- released(v, p, q), not frees(v, q).
      :late    (filter (fn [[v p q]] (not (contains? frees [v q]))) (released-all all (lent sigs)))
-     :unit [] :again [] :join [] :outlives [] :crossing []})
+     ; The ownership refusals, each the spec's own.
+     :unit     (refusals all owned)
+     :again    (made-again all live-r)
+     :join     (distinct (concat (two-states all owned live-r) (itself-from all owned live-r)))
+     :outlives (outlived-from all owned live-r)
+     :crossing (cross-refusals uncrossed (lent sigs))})
 
   (defn verify [unit sigs]
     "One struct per function of UNIT: its :id, :name, :refused and each check's verdicts,
