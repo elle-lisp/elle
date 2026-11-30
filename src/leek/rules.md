@@ -7,8 +7,6 @@ What a rule of leek is, the step it runs on, the effect it answers, and what the
 [Leek](overview.md) says what a run answers, and holds the model, the
 invariants and the closures that the rules below name.
 [Natives](natives.md) says how leek runs a Call of a native.
-[The shapes leek does not hold yet](shapes.md) is the design of each shape
-that is not built.
 
 ## A rule
 
@@ -161,14 +159,16 @@ pointer by the shape of its region:
 | `:pair` | `:list` | IsPair |
 | `:struct` | `:struct` | IsStruct |
 | `:struct-mut` | `:@struct` | IsStructMut |
+| `:set` | `:set` | IsSet |
+| `:set-mut` | `:@set` | IsSetMut |
 | `:closure` | `:closure` | IsClosure |
 | `:fiber` | `:fiber` | IsFiber |
-| `:leaf` | the type of its host value | IsString for a string, IsBytes for bytes, and IsStruct for the error value of a raise |
+| `:leaf` | the type of its host value | IsString for a string, IsBytes for bytes, each mutable or not, and IsStruct for the error value of a raise |
 | `:cell` | none | none: each of the three kinds stops leek with `:bad-operand` at a cell |
 
 IsNil, IsEmpty, IsBool, IsInt, IsFloat, IsKeyword and IsSymbolCheck are each
 true for one kind of immediate, and IsEmpty for the empty list alone.
-IsSet, IsSetMut and IsBox are false for every value leek holds.
+IsBox is false for every value leek holds.
 
 ## A Has
 

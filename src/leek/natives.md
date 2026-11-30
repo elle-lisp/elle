@@ -9,7 +9,7 @@ and the file that holds each part of a native's call.
 
 ## The table of natives
 
-Leek reads the native's `:spec` from a table of natives in the form of
+Leek reads the native's `:spec` and `:embeds` from a table of natives in the form of
 `compile/primitives` ([the data form](../../docs/spec/form.md)). The module's
 function takes that table, and reads `compile/primitives` itself where its
 caller hands it none. A native that declares no `:spec` stops leek with
@@ -21,13 +21,14 @@ rules of the natives of a fiber below.
 
 Leek calls the native itself, on a copy of each argument that points to a
 region. A native may read inside its argument, so the copy of a region holds
-the copy of each region its items point to. The copy of a struct is a host
-struct over the copies of its keys and values, and the copy of a mutable
-struct a host mutable struct over them. The copy of a leaf is the host value
-its region holds. One call makes one copy for each region, so two paths to a
-region reach one copy. Leek records the copy of a mutable array or a mutable
-struct before it fills that copy, so a cycle ends. Leek copies a freed region as it stands,
-because the read of the argument has drawn `:stale`.
+the copy of each region its items point to. The copy of a struct or a set,
+mutable or not, is a host value of that type over the copies of its items. The
+copy of a leaf is a new host value equal to the one its region holds, so a
+native that writes into it writes into no region. One call makes one copy for
+each region, so two paths to a region reach one copy. Leek records the copy of
+a mutable array, struct or set before it fills that copy, so a cycle ends. Leek
+copies a freed region as it stands, because the read of the argument has drawn
+`:stale`.
 
 An argument stops leek with `:no-rule` where it is a closure, or where its
 copy would hold one at any depth. A closure here is a pointer to a closure's
@@ -55,7 +56,10 @@ Leek stops with `:bad-spec` where the call does not fit the `:spec`:
 | a parameter stored into `[:param j]` | the copy of argument `j` lost no item, and each item it gained is an immediate, or a copy reached from that parameter's argument |
 
 Here an argument reaches each region whose copy its own copy holds at any
-depth, a freed region included. A struct holds each key and each value. A native that takes an element out of an
+depth, a freed region included. A struct holds each key and each value, and a
+set each element. A leaf holds no item, so its copy holds what it held where it
+equals the value its region holds, and a leaf stored into fits whatever it
+became. A native that takes an element out of an
 argument fails the last row, because a `:spec` cannot say a removal yet. The
 check proves a `:spec` wrong on the arguments of one call, and proves none
 right.
@@ -67,14 +71,20 @@ Leek keeps of a call that fits what its `:spec` says:
 | The `:spec` says | What leek does |
 |------------------|----------------|
 | a parameter stored into `[:param j]` | writes the copy of argument `j` back into its region, and moves nothing |
-| a fresh result | makes a region that holds the native's result, a pair, an array, a mutable array, a struct or a mutable struct, and gives it to the fiber |
+| a fresh result | makes a region that holds the native's result, and gives it to the fiber: a pair, or an array, a struct or a set, mutable or not, over its items; or a leaf of a string or bytes, mutable or not |
 | `[:itself i]` | writes argument `i` |
 | an alias or an immediate result | writes the native's result |
 
-A fresh result of any other shape stops leek with `:no-rule`. So does a new
-value inside a fresh result, because a region holds one value: `(list 1 2)`
-makes two pairs, and `struct` and `@struct` each copy a string key or an array
-key into their own value.
+A fresh result of any other type, as a box, stops leek with `:no-rule`. So
+does a new value inside a fresh result, because a region holds one value:
+`(list 1 2)` makes two pairs, `struct` and `@struct` each copy a string key or
+an array key into their own value, and `set` copies a mutable element into an
+immutable one.
+
+A native whose result lies over the memory of an argument names that
+argument's index in its `:embeds`, as `string` names the bytes it decodes in
+place. A leaf holds no pointer, so a fresh leaf result stops leek with
+`:no-rule` where an argument at an index of `:embeds` points to a region.
 
 ## The natives of a fiber
 

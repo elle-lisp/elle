@@ -34,8 +34,7 @@ shares no code with the compiler. `elle leek` waits for a lowering that emits
 [The rules](rules.md) says what a rule is, and what the rule of each kind
 does. [Natives](natives.md) says how leek runs a Call of a native, and checks
 it against the native's `:spec`. [Fibers](fibers.md) says how leek runs a
-tree of fibers, and what a step that raises does. One design is not built:
-[the shapes leek does not hold yet](shapes.md).
+tree of fibers, and what a step that raises does.
 
 ## What it answers
 
@@ -79,10 +78,12 @@ error of a Call also names its native as `:native`.
 ## The model
 
 Each step that allocates makes one region, and that region holds the one value
-the step makes: an array, a mutable array, a pair, a struct, a mutable struct,
-a closure, a cell, a fiber value or a leaf. The items of a struct, mutable or
-not, are each key, then that key's value, in the order of the host's struct. A leaf is one host value that leek reads
-whole: a string, bytes, or the error value of a raise ([fibers](fibers.md)). A
+the step makes: a pair, an array, a struct or a set, mutable or not, a closure,
+a cell, a fiber value or a leaf. The items of a struct, mutable or not, are
+each key, then that key's value, in the order of the host's struct, and the
+items of a set are its elements in the host's order. A leaf is one host value
+that holds no item, and that leek reads whole: a string or bytes, mutable or
+not, or the error value of a raise ([fibers](fibers.md)). A
 pointer is `[:heap n]`, where `n` numbers the regions in the order the run
 makes them. No immediate is an array, so no pointer reads as an immediate.
 
