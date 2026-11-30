@@ -1,6 +1,6 @@
 # Leek
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 Leek runs a unit of the region IR on regions it holds as data, and reports each step where the run breaks a memory invariant.
 
@@ -22,6 +22,7 @@ shares no code with the compiler. `elle leek` waits for a lowering that emits
 | [read.lisp](read.lisp) | The rule of each kind that reads an argument, a capture, an item of a region or a scrutinee |
 | [own.lisp](own.lisp) | The rules of Move, Release, Pop and StoreCaptureCell |
 | [plain.lisp](plain.lisp) | The rule of each kind whose result is an immediate |
+| [entries.lisp](entries.lisp) | The rule of each kind that reads a struct by its keys |
 | [call.lisp](call.lisp) | The rules of Call, of each kind that runs as one, and of Eval |
 | [natives.lisp](natives.lisp) | A Call of a native: run on copies of its arguments, and read by its `:spec` |
 | [check.lisp](check.lisp) | Whether what a native answered and stored fits its `:spec` |
@@ -34,7 +35,7 @@ shares no code with the compiler. `elle leek` waits for a lowering that emits
 does. [Natives](natives.md) says how leek runs a Call of a native, and checks
 it against the native's `:spec`. [Fibers](fibers.md) says how leek runs a
 tree of fibers, and what a step that raises does. One design is not built:
-[the kinds leek does not run yet](kinds.md).
+[the shapes leek does not hold yet](shapes.md).
 
 ## What it answers
 

@@ -1,14 +1,14 @@
 # The rules of leek
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 What a rule of leek is, the step it runs on, the effect it answers, and what the rule of each kind does.
 
 [Leek](overview.md) says what a run answers, and holds the model, the
 invariants and the closures that the rules below name.
 [Natives](natives.md) says how leek runs a Call of a native.
-[The kinds leek does not run yet](kinds.md) is the design of each rule that is
-not built.
+[The shapes leek does not hold yet](shapes.md) is the design of each shape
+that is not built.
 
 ## A rule
 
@@ -73,6 +73,10 @@ the value a kind reads, any other value raises. A cell there stops leek with
 | FirstOrNil, RestOrNil | writes the head or the tail of the pair `:src` points to into `:dst`; for a value that is no pair, a FirstOrNil writes nil and a RestOrNil the empty list |
 | ArrayMutRefOrNil | writes element `:index` of the array or mutable array `:src` points to into `:dst`, or nil for a value that is no array or that holds no such element |
 | FirstDestructure, RestDestructure, ArrayMutRefDestructure | writes as the OrNil kind of its name does where the value holds the element, and raises where it holds none |
+| StructGetOrNil | writes the value of `:key` in the struct `:src` points to into `:dst`, or nil where the struct holds no such key or the value is no struct |
+| StructGetDestructure | writes as a StructGetOrNil does where the struct holds `:key`, and raises otherwise |
+| StructHasKey | writes whether the struct `:src` points to holds `:key` into `:dst`, a key whose value is nil included, and false for a value that is no struct |
+| StructRest | makes a region whose value is a struct of each key of the struct `:src` points to that `:exclude-keys` does not name, each pointer kept, and writes its pointer into `:dst`; a value that is no struct gives a struct of no key |
 | LoadCaptureCell | writes the value of the cell `:cell` points to into `:dst` |
 | SyntaxView | writes `:src` into `:dst`, because leek holds no syntax object and any other value is its own view |
 | MatchFail | reads `:src`, and raises |
@@ -175,3 +179,18 @@ the first holds the second, and a Has of a struct whether it holds the key.
 |----------------|----------------|
 | an operand that has no copy, as a pointer to a closure | stops with `:no-rule` |
 | operands `%has?` raises an error for, as an `:obj` that is an array or a key that is no string | raises the error of `%has?` |
+
+## A struct's keys
+
+A StructGetOrNil, a StructGetDestructure, a StructHasKey and a StructRest
+read `:src` as a struct where it points to a region of shape `:struct`, or to
+a leaf whose host value is a struct, as the error value of a raise. A leaf's
+key or value that is a heap value has no region, so leek writes and keeps it
+nowhere. Any other value is no struct to these kinds, but for a cell.
+
+| The step holds | What leek does |
+|----------------|----------------|
+| a `:src` that points to a cell | stops with `:bad-operand` |
+| a `:key` that is no keyword or symbol, or an `:exclude-keys` that is no array of keywords and symbols | stops with `:bad-operand` |
+| a StructGetOrNil or a StructGetDestructure whose leaf holds a heap value at `:key` | stops with `:no-rule` |
+| a StructRest that keeps a heap key or a heap value of a leaf | stops with `:no-rule` |
