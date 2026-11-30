@@ -10,9 +10,10 @@
   (def rows ((import "./rows")))
 
   (defn run [words]
-    "Git WORDS in the clone, with git's automatic maintenance off."
+    "Git WORDS in the clone, with git's automatic maintenance and rerere off."
     (subprocess/system "git"
-                       (concat ["-C" root "-c" "maintenance.auto=false"] words)))
+                       (concat ["-C" root "-c" "maintenance.auto=false" "-c"
+                                "rerere.enabled=false"] words)))
 
   (defn refuse [message]
     (error {:error :land-refusal :message message}))
