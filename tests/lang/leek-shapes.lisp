@@ -6,12 +6,14 @@
 # The counter-factuals: a leek that stopped at a fresh set, string or bytes
 # would run none of the clean units here, and a set, string or bytes with no
 # :spec stops each with :no-spec. A leek that held a set as a leaf, with no
-# item, would draw :unreached for x in `set-holds` at the release, and one
-# with no copy of a set would stop its Has with :no-rule. A leek with no
-# witness of a set would stop each type kind of `set-made` with :bad-operand.
-# A bytes that answered bytes handed to it would draw :bad-spec at the second
-# call of `byted`. A leek that read no :embeds would run `(string b)` over the
-# bytes b. A leek that handed a native the leaf itself would see no change in
+# item, would draw :unreached for x in `set-holds` where the register lets go
+# of x, and would run the set of a mutable array. One with no copy of a set,
+# or of a mutable set, would stop the Has of either with :no-rule. A leek with
+# no witness of a set would stop each type kind of `set-made` with
+# :bad-operand. A bytes that answered bytes handed to it would draw :bad-spec
+# at the second call of `byted`. A leek that read no :embeds would run
+# `(string b)` over the bytes b, and one that stopped at a region at any
+# argument would stop `string-borrows`. A leek that handed a native the leaf itself would see no change in
 # the @string that %string-push-mut writes into, and a leek that wrote no
 # leaf back would answer false for the stored push.
 
@@ -52,6 +54,13 @@
             "a mutable set's type")
 (expect-run (told set-mut-leek [(set-made :is-set-mut "@set")]) true []
             "a mutable set is a mutable set")
+(expect-run (told set-mut-leek
+                  (returning [(const-of 0 1)  # 0
+                              (native-of 1 "@set")  # 1
+                              (call-of 2 1 [0])  # 2  s, region 0
+                              (has-of 3 2 0)  # 3
+                              (release 2)] 3))  # 4
+            true [] "a mutable set holds what it was made with")
 
 # set copies a mutable element into an immutable one, so the set holds a
 # second heap value.

@@ -16,7 +16,8 @@
                           (release 3)]  # 5
                          (ret 4))]))  # 6
 
-# s holds the pointer to x, and owns x once x moves there.
+# s holds the pointer to x, and owns x once x moves there. The register lets
+# go of x, so s alone reaches x until the release of s frees both.
 (def set-holds
   (function [(make-block 0
                          [(template-of 0 "ab")  # 0  x, region 0
@@ -24,8 +25,9 @@
                           (call-of 2 1 [0])  # 2  s, region 1, holds x
                           (move-of 0 :into 2)  # 3  s owns x
                           (has-of 3 2 0)  # 4
-                          (release 2)]  # 5  frees s and x
-                         (ret 3))]))  # 6
+                          (const-of 0 nil)  # 5  the register lets go of x
+                          (release 2)]  # 6  frees s and x
+                         (ret 3))]))  # 7
 
 (defn string-of [instrs regs]
   "A function that runs INSTRS, which leave the register 0 holding 1, then
