@@ -56,11 +56,17 @@ ledger file but rows, such as a comment or the header, takes git's own merge of
 that file. A conflict in such a file stops the replay, as does a row that main
 and the commit both rewrote.
 
-### Git's own maintenance
+### Git's own configuration
 
 Every git command the script runs turns `maintenance.auto` off. A commit
 otherwise starts git's automatic maintenance in the background, and its `rerere
 gc` holds the lock the next replayed commit takes, so that commit fails.
+
+Every git command the script runs also turns `rerere.enabled` off. A
+resolution that rerere recorded earlier, in a rebase by hand, would resolve a
+ledger file by its text. With `rerere.autoupdate` on, rerere also stages that
+file, so the replay finds no conflict to apply the row rule to, and refuses the
+commit.
 
 ## Refusals
 
