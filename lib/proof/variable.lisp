@@ -1,4 +1,4 @@
-(elle/epoch 15)
+(elle/epoch 20)
 # audited: 2026-11-18
 ## The iteration, a variable's three stages, the round `changed?` ends, and the rules that write a variable.
 ## docs/stdlib/proof/overview.md
@@ -79,15 +79,15 @@
     # The tuples added become new, less those a distinct variable holds.
     (let [to-add (v :to-add)]
       (unless (empty? to-add)
-        (var added (pop to-add))
-        (while (not (empty? to-add))
-          (assign added (relation:merge added (pop to-add))))
-        (when (v :distinct)
-          (var xs (relation:elements added))
-          (each batch in (v :stable)
-            (assign xs (not-in xs (relation:elements batch))))
-          (assign added (relation:from-sorted xs)))
-        (put v :recent added)))
+        (let [@added (pop to-add)]
+          (while (not (empty? to-add))
+            (assign added (relation:merge added (pop to-add))))
+          (when (v :distinct)
+            (let [@xs (relation:elements added)]
+              (each batch in (v :stable)
+                (assign xs (not-in xs (relation:elements batch))))
+              (assign added (relation:from-sorted xs))))
+          (put v :recent added))))
     (not (relation:empty? (v :recent))))
 
   (defn changed? [it]

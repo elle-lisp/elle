@@ -1,4 +1,4 @@
-(elle/epoch 15)
+(elle/epoch 20)
 # audited: 2026-11-14
 # A branch operand's arm that hands a tail call a fresh value releases what only a sibling arm hands over.
 # docs/impl/region/operand.md
@@ -78,8 +78,7 @@
   (if (empty? c)
     (length acc)
     (keep-begin (rest c)
-                (begin
-                  (def t (pair (first c) acc))
+                (let [t (pair (first c) acc)]
                   (if (< 0 (first c)) t acc)))))
 
 # (g) the pair bound ahead of a `cond` whose second clause hands over `acc`.

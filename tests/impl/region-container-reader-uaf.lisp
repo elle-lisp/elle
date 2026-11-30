@@ -1,4 +1,4 @@
-(elle/epoch 15)
+(elle/epoch 20)
 # audited: 2026-11-17
 # A name bound to a loop's var keeps the value it read after the loop's next assign of that var.
 # docs/impl/region/reads.md
@@ -23,10 +23,10 @@
   (var c (array 0))
   (var i 0)
   (while (< i n)
-    (def t c)
-    (assign c (array i))
-    (push out (get t 0))
-    (assign i (+ i 1)))
+    (let [t c]
+      (assign c (array i))
+      (push out (get t 0))
+      (assign i (+ i 1))))
   (freeze out))
 
 # (b) a let reader of the loop's var.
@@ -47,10 +47,10 @@
   (var c nil)
   (var i 0)
   (while (< i n)
-    (def t c)
-    (assign c (array i))
-    (push out (if (nil? t) -1 (get t 0)))
-    (assign i (+ i 1)))
+    (let [t c]
+      (assign c (array i))
+      (push out (if (nil? t) -1 (get t 0)))
+      (assign i (+ i 1))))
   (freeze out))
 
 # (d) the same, with the vars bound by a let.
@@ -59,10 +59,10 @@
   (let [@c nil
         @i 0]
     (while (< i n)
-      (def t c)
-      (assign c (array i))
-      (push out (if (nil? t) -1 (get t 0)))
-      (assign i (+ i 1))))
+      (let [t c]
+        (assign c (array i))
+        (push out (if (nil? t) -1 (get t 0)))
+        (assign i (+ i 1)))))
   (freeze out))
 
 # (e) the control: `each` does not carry the var as a loop parameter.
@@ -82,10 +82,10 @@
   (var c (array "s-0" @[0]))
   (var i 0)
   (while (< i n)
-    (def t c)
-    (assign c (array (string "s-" (+ i 1)) @[(+ i 1)]))
-    (push out [(get t 0) (get (get t 1) 0)])
-    (assign i (+ i 1)))
+    (let [t c]
+      (assign c (array (string "s-" (+ i 1)) @[(+ i 1)]))
+      (push out [(get t 0) (get (get t 1) 0)])
+      (assign i (+ i 1))))
   (freeze out))
 
 (assert (= (a-run 4) [0 0 1 2])

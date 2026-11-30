@@ -1,4 +1,4 @@
-(elle/epoch 15)
+(elle/epoch 20)
 # audited: 2026-11-18
 ## The leapjoin, which extends each source tuple with the values several relations agree on, and its six leapers.
 ## docs/stdlib/proof/overview.md
@@ -165,15 +165,15 @@
                   (assign least c)
                   (assign least-at i))))
             (when (> least 0)
-              (var values
-                   (values-in (get ls least-at) (get (get counts least-at) 1)))
-              (each i in (range (length ls))
-                (unless (= i least-at)
-                  (assign
-                    values
-                    (intersect (get ls i) t (get (get counts i) 1) values))))
-              (each v in values
-                (push results (f t v)))))))
+              (let [@values (values-in (get ls least-at)
+                                       (get (get counts least-at) 1))]
+                (each i in (range (length ls))
+                  (unless (= i least-at)
+                    (assign
+                      values
+                      (intersect (get ls i) t (get (get counts i) 1) values))))
+                (each v in values
+                  (push results (f t v))))))))
       (relation:relation results)))
 
   (defn leapjoin [r leapers f]
