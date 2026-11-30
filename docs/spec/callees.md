@@ -100,14 +100,14 @@ each register to the node that writes it, and the unit's closure constants.
   (def one (fn [] 1))
   (def two (fn [] 2))
   (def names (fence 'names
-    :doc "A native, a closure constant, a closure id and the function itself each name a callee; another register names itself."
-    :facts ["%push-array-mut" [:constant 0] [:closure 4] [:closure 3] [:constant 1] 5 [:constant 0]]
+    :doc "A native, a closure constant, a closure id and the function itself each name a callee; another register names itself, as does one no instruction writes."
+    :facts ["%push-array-mut" [:constant 0] [:closure 4] [:closure 3] [:constant 1] 5 [:constant 0] 6]
     :check (fn [want]
              (def writer {0 {:kind :value-const :value push-fn} 1 {:kind :value-const :value one}
                           2 {:kind :make-closure :closure-id 4} 3 {:kind :load-self}
                           4 {:kind :value-const :value two} 5 {:kind :param :index 0}})
              (def constants @[])
-             (= want (->array (map (fn [r] (callee-of {:id 3} writer constants r)) [0 1 2 3 4 5 1]))))))
+             (= want (->array (map (fn [r] (callee-of {:id 3} writer constants r)) [0 1 2 3 4 5 1 6]))))))
 
   (def call (fence 'call
     :doc "A call names its callee and arguments, and a native's signature makes, resumes, crosses, hands over its payload, and stores into an argument or its result."
