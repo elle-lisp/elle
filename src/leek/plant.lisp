@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Planting: each fault a clean unit can hold at a Release, the verdict leek has to give for it, and the plants that draw none.
 # src/leek/plant.md
 

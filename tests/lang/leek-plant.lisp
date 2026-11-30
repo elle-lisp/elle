@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Planting writes a deleted, a doubled and an early free at each Release that freed a region, and leek gives each plant its verdict.
 # src/leek/plant.md
 #

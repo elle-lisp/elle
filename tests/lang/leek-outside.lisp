@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # The outside owns the region of a heap constant: leek makes it once, reports it never, and refuses each step that would free or move it.
 # src/leek/overview.md
 #

@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek runs each call to a closure in a frame of its own, and the frames on the stack and their closures are the roots.
 # src/leek/overview.md
 #

@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek changes an owner at a Move alone, gives a popped value to the fiber at a Move, and stops at a Move the rules refuse.
 # src/leek/overview.md
 #

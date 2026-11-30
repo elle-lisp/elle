@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek makes a closure that borrows its captures until a Move moves one into it, and reads each capture out of it.
 # src/leek/overview.md
 #

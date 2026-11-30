@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek's two invariants: what a value reaches, the check of a read, and the sweep for a region that nothing reaches.
 # src/leek/overview.md
 

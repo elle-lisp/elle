@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # The case runner prints a line for each assertion of a test file, runs on past a failure, and stops a run at its limit.
 # tools/cases/overview.md
 #

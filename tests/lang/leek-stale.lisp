@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek gives :stale where a step reads a value that reaches a freed region, and no verdict where the free follows the read.
 # src/leek/overview.md
 #

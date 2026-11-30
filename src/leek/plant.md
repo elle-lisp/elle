@@ -1,6 +1,6 @@
 # Planting faults
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 Planting writes each fault a clean unit can hold, names the verdict leek has to give for it, and checks that leek gives that verdict.
 

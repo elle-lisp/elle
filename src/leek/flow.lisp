@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek's rule of each terminator: a Jump and a Branch hand arguments to a block, a Return answers an effect, and an Unreachable stops.
 # src/leek/rules.md
 

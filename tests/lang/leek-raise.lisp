@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # A step that raises makes its error value, and parks its fiber where the mask catches :error; a resume then writes into the step that raised.
 # src/leek/fibers.md
 # src/leek/rules.md

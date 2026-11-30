@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek runs a Freeze, an ArrayMutPush and a SuspendingCall as a Call, and an ArraySliceFrom makes an array of the elements it reads.
 # src/leek/rules.md
 #

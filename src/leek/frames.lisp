@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek's frames: a run of one function, its registers and its closure, its jump to a block, and the roots a stack of them holds.
 # src/leek/overview.md
 

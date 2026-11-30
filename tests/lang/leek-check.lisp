@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek stops at a call under a :spec that lies: :bad-spec at each row of the check, and :no-rule where the :spec names a fiber.
 # src/leek/natives.md
 #

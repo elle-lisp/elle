@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek gives :unreached for a region nothing reaches that is not freed, where the last register lets go of it, once.
 # src/leek/overview.md
 #

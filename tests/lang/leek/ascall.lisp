@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # The clean units of leek's tests that hold a kind which runs as a Call, or an ArraySliceFrom: leek gives each of them no verdict.
 # src/leek/plant.md
 # tests/lang/overview.md

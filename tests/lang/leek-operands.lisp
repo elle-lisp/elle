@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # An operation and a Has of leek read the copy of each operand that points to a region, at any depth, and stop at an operand that has no copy.
 # src/leek/rules.md
 #

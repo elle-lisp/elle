@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek's rule of each kind that reads an argument of its frame, a capture of its closure, an item of a region, or a scrutinee.
 # src/leek/rules.md
 

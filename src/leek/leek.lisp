@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek: run a unit's entry function on regions held as data, a step at a time over the stack of each fiber, and answer what the run gave.
 # src/leek/overview.md
 

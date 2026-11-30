@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # The clean units of leek's tests that call a closure, as the functions of each: an entry function and the closure it calls.
 # src/leek/plant.md
 # tests/lang/overview.md

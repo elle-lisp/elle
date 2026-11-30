@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek makes a cell that borrows its one value, reads and writes that value, and sweeps where a store takes a pointer out.
 # src/leek/overview.md
 #

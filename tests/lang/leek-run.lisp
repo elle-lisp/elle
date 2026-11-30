@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek takes its arguments as one array, stops a run at its step limit, and lists each region the run made.
 # src/leek/overview.md
 #

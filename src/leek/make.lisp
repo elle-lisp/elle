@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek's rule of each kind that makes a region: a mutable array, a pair, a closure, a cell, a slice, and the value of a template or a constant.
 # src/leek/rules.md
 

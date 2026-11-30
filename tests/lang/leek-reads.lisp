@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek reads an element by an OrNil kind or its default, raises at a Destructure where the value holds none, and asks the host a Has of a leaf.
 # src/leek/rules.md
 #

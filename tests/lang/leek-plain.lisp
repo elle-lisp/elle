@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek runs each operation of a BinOp, a UnaryOp, a Convert and a Compare by the host's intrinsic, and reads identity by region.
 # src/leek/rules.md
 #

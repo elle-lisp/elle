@@ -1,6 +1,6 @@
 # The case runner
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 Runs a leek test file case by case: each assertion prints PASS or FAIL, and a time limit stops a run that loops.
 

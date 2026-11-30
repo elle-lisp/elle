@@ -1,6 +1,6 @@
 # Fibers in leek
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 How leek runs a tree of fibers: a fiber value, its mask, a resume, an Emit, a raise, and the return of a fiber's body.
 

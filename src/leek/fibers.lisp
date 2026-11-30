@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek's rules of the natives of a fiber and of an Emit, the signals a mask catches, and the effect of a raise.
 # src/leek/natives.md
 # src/leek/fibers.md

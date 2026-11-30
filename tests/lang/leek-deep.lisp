@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek hands a native a deep copy of each argument: one copy for each region, a cycle that ends, and a stop at a closure or a cell at any depth.
 # src/leek/overview.md
 #

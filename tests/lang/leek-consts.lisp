@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek writes any immediate a ValueConst holds, and a MaterializeConst makes a leaf, an array or one pair from its template.
 # src/leek/rules.md
 #

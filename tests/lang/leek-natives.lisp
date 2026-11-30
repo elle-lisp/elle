@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek runs a native on copies of its arguments; its :spec says which copy goes back and what the result is, and a Move who owns what.
 # src/leek/natives.md
 #

@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek gives :twice where a free reaches a region already freed, whether the Release names it or its owner's free does.
 # src/leek/overview.md
 #
