@@ -25,13 +25,14 @@
 
   (defn shape-of [heap v]
     "The shape of the value V points to, :array, :array-mut, :pair, :struct,
-     :struct-mut, :closure, :cell, :fiber or :leaf, or nil for an immediate."
+     :struct-mut, :set, :set-mut, :closure, :cell, :fiber or :leaf, or nil for
+     an immediate."
     (when (pointer? v)
       (get (region-at heap (get v 1)) :shape)))
 
   (defn items-of [heap v]
-    "The elements of the array, the head and the tail of the pair, each key
-     then its value of the struct, mutable or not, the captures of the
+    "The elements of the array or the set, the head and the tail of the pair,
+     each key then its value of the struct, mutable or not, the captures of the
      closure, or the one value of the cell, that V points to. A leaf has none."
     (get (region-at heap (get v 1)) :items))
 
@@ -103,6 +104,10 @@
   (defn host-of [heap v]
     "The host value of the leaf V points to."
     (get (region-at heap (get v 1)) :host))
+
+  (defn store-leaf [heap v host]
+    "Make HOST the host value of the leaf V points to. No owner changes."
+    (put (region-at heap (get v 1)) :host host))
 
   (defn let-go [heap]
     "Record that a step took a pointer out of a register or of a region's
@@ -214,6 +219,7 @@
    :function-of function-of
    :alloc-leaf alloc-leaf
    :host-of host-of
+   :store-leaf store-leaf
    :store store
    :outside? outside?
    :constant-of constant-of

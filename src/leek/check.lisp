@@ -1,11 +1,14 @@
-(elle/epoch 19)
+(elle/epoch 20)
 # audited: 2026-11-30
 # Reading back a native's call in leek: the region a host value is the copy of, and whether what the native answered and stored fits its :spec.
 # src/leek/natives.md
 
 (fn []
-  (def {:pointer? pointer? :immediate? immediate? :items-of items-of}
-    ((import "./heap")))
+  (def {:pointer? pointer?
+        :immediate? immediate?
+        :items-of items-of
+        :shape-of shape-of
+        :host-of host-of} ((import "./heap")))
 
   (defn mode-of [spec i]
     "The mode SPEC gives the argument at the position I."
@@ -18,12 +21,12 @@
     (find (fn [n] (%identical? (get copies n) x)) (keys copies)))
 
   (defn parts [x]
-    "The host values that the pair, the array or the struct X holds, in order,
-     as an array of its own. A struct holds each key, then that key's value.
-     Any other value holds none."
+    "The host values that the pair, the array, the set or the struct X holds,
+     in order, as an array of its own. A struct holds each key, then that
+     key's value. Any other value holds none."
     (cond
       (pair? x) [(first x) (rest x)]
-      (array? x) (->array x)
+      (or (array? x) (set? x)) (->array x)
       (struct? x)
         (mapcat (fn [kv] kv) (->array (pairs x)))
       true []))
@@ -85,6 +88,12 @@
         (empty? roots) (empty? new)
         true
           (all? (fn [x] (or (immediate? x) (from? x roots))) new)))
+    (defn leaf-fits? [n]
+      "Whether the copy of the region N, where N holds a leaf, still equals
+       the leaf, or SPEC stores into it."
+      (def v [:heap n])
+      (or (not (= :leaf (shape-of heap v))) (not (empty? (stored-into n)))
+          (= (get copies n) (host-of heap v))))
     (defn argument [i]
       "The host value the native took as its argument at the position I."
       (def v (get vals i))
@@ -105,6 +114,8 @@
         :alias
           (or (immediate? r) (from? r (handed (fn [mode] (= :returned mode)))))
         _ true))
-    (fn [r] (and (all? store-fits? (keys before)) (result-fits? r))))
+    (fn [r]
+      (and (all? store-fits? (keys before)) (all? leaf-fits? (keys copies))
+           (result-fits? r))))
 
   {:mode-of mode-of :region-of region-of :parts parts :fitting fitting})

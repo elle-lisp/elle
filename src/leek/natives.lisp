@@ -4,8 +4,13 @@
 # src/leek/natives.md
 
 (fn [&opt table]
-  (def {:pointer? pointer? :immediate? immediate? :alloc alloc :store store}
-    ((import "./heap")))
+  (def {:pointer? pointer?
+        :immediate? immediate?
+        :shape-of shape-of
+        :alloc alloc
+        :alloc-leaf alloc-leaf
+        :store store
+        :store-leaf store-leaf} ((import "./heap")))
   (def {:hosting hosting} ((import "./copy")))
   (def {:mode-of mode-of :region-of region-of :parts parts :fitting fitting}
     ((import "./check")))
@@ -58,9 +63,19 @@
     (each i in (range (length vals))
       (match (mode-of spec i)
         [:stored [:param j]]
-          (when (pointer? (get vals j))
-            (store heap (get vals j) (items (get args j))))
+          (let [v (get vals j)]
+            (cond
+              (not (pointer? v)) nil
+              (= :leaf (shape-of heap v)) (store-leaf heap v (get args j))
+              true
+                (store heap v (items (get args j)))))
         _ nil))
+    (defn leaf [r]
+      "A region of the leaf R, unless R may lie over an argument the native
+       embeds, which a leaf holds no pointer to."
+      (when (any? (fn [i] (pointer? (get vals i))) (get entry :embeds []))
+        (stop :no-rule))
+      (alloc-leaf heap r at))
     (match (get spec :result)
       :fresh
         (cond
@@ -69,6 +84,9 @@
             (alloc heap (if (mutable? r) :array-mut :array) (items r) at)
           (struct? r)
             (alloc heap (if (mutable? r) :struct-mut :struct) (items r) at)
+          (set? r)
+            (alloc heap (if (mutable? r) :set-mut :set) (items r) at)
+          (or (string? r) (bytes? r)) (leaf r)
           true (stop :no-rule))
       [:itself i] (get vals i)
       _ (back r)))

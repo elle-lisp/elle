@@ -9,6 +9,10 @@
         :shape-of shape-of
         :items-of items-of} ((import "./heap")))
 
+  (defn duplicate [h]
+    "A new host value equal to the leaf H, and as mutable as H."
+    (if (mutable? h) (thaw (freeze h)) (freeze (thaw h))))
+
   (defn hosting [heap copies stop]
     "A function from a value to the host value that stands for it: the value
      itself where it is an immediate, or the one copy of the region it points
@@ -19,9 +23,8 @@
       (put copies n c)
       c)
     (defn host [v]
-      "The host value that stands for V. The copy of a mutable array or a
-       mutable struct is recorded before its items are copied, so a cycle
-       ends."
+      "The host value that stands for V. The copy of a mutable array, struct
+       or set is recorded before its items are copied, so a cycle ends."
       (def n (when (pointer? v) (get v 1)))
       (cond
         (closure? v) (stop :no-rule)
@@ -30,9 +33,17 @@
         true
           (let [items (items-of heap v)]
             (match (shape-of heap v)
-              :leaf (keep n (host-of heap v))
+              :leaf
+                (keep n (duplicate (host-of heap v)))
               :array
                 (keep n (apply array (->array (map host items))))
+              :set
+                (keep n (apply set (->array (map host items))))
+              :set-mut
+                (let [c (keep n @||)]
+                  (each x in items
+                    (put c (host x)))
+                  c)
               :pair
                 (keep n (pair (host (get items 0)) (host (get items 1))))
               :struct

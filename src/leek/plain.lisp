@@ -68,6 +68,8 @@
      :pair (pair nil nil)
      :struct {}
      :struct-mut @{}
+     :set ||
+     :set-mut @||
      :closure (fn [] nil)
      :fiber (fiber/new (fn [] nil) :yield)})
 
