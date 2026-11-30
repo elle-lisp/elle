@@ -78,5 +78,5 @@ constants. `kinds` is the set of kinds it refuses whatever their fields:
                          {:kind :list :dst 4 :head 0 :tail 1}])
              (= want (->array (map (fn [n] (refusal {:captures ['a]} writer @[] n)) nodes))))))
 
-  {:refusal refusal :fences [refusals]})
+  {:refusal refusal :kinds kinds :fences [refusals]})
 ```

@@ -72,4 +72,4 @@
     (when (nil? rule) ((get s :stop) :no-rule))
     (rule s))
 
-  {:join join :step step :run run})
+  {:join join :step step :run run :rules rules :ends ends})

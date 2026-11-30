@@ -137,3 +137,4 @@
 ["tests/lang/leek-operands.lisp" :residue 0]
 ["tests/lang/leek-check.lisp" :residue 706]
 ["tests/lang/leek-declared.lisp" :residue 0]
+["tests/impl/leek-lowered.lisp" :residue 3]

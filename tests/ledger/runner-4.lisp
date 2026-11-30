@@ -63,6 +63,7 @@
 ["tests/lang/subprocess-system.lisp" :objects 23]
 ["tests/lang/file-yields.lisp" :objects 23]
 ["tests/impl/io-empty-answer.lisp" :objects 23]
+["tests/impl/leek-lowered.lisp" :objects 23]
 ["tests/lang/literal-macro.lisp" :objects 23]
 ["tests/impl/hoist-slot-limit.lisp" :objects 23]
 ["tests/lang/capture-param-local.lisp" :objects 23]

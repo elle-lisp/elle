@@ -1,6 +1,6 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# Leek's rule of each kind that reads an argument of its frame, a capture of its closure, an element of a pair or an array, or a cell.
+# Leek's rule of each kind that reads an argument of its frame, a capture of its closure, an item of a region, or a scrutinee.
 # src/leek/rules.md
 
 (fn []
@@ -58,4 +58,8 @@
    :array-mut-ref-or-nil (held |:array :array-mut| nil nil false)
    :first-destructure (held |:pair| 0 nil true)
    :rest-destructure (held |:pair| 1 nil true)
-   :array-mut-ref-destructure (held |:array :array-mut| nil nil true)})
+   :array-mut-ref-destructure (held |:array :array-mut| nil nil true)
+   :syntax-view (fn [s] (s:write (s:use :src)))
+   :match-fail (fn [s]
+                 (s:use :src)
+                 (s:stop :bad-operand))})

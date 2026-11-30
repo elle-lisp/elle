@@ -19,10 +19,10 @@ shares no code with the compiler. `elle leek` waits for a lowering that emits
 | [reach.lisp](reach.lisp) | What a value reaches, and the check of each invariant |
 | [kinds.lisp](kinds.lisp) | The step, the two tables of rules, and the rule of a step's kind |
 | [make.lisp](make.lisp) | The rule of each kind that makes a region |
-| [read.lisp](read.lisp) | The rule of each kind that reads an argument, an element, a capture or a cell |
+| [read.lisp](read.lisp) | The rule of each kind that reads an argument, a capture, an item of a region or a scrutinee |
 | [own.lisp](own.lisp) | The rules of Move, Release, Pop and StoreCaptureCell |
 | [plain.lisp](plain.lisp) | The rule of each kind whose result is an immediate |
-| [call.lisp](call.lisp) | The rules of Call and TailCall |
+| [call.lisp](call.lisp) | The rules of Call, of each kind that runs as one, and of Eval |
 | [natives.lisp](natives.lisp) | A Call of a native: run on copies of its arguments, and read by its `:spec` |
 | [check.lisp](check.lisp) | Whether what a native answered and stored fits its `:spec` |
 | [copy.lisp](copy.lisp) | The copy of a value: the host value that a native or an operation reads in its place |
