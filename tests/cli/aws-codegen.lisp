@@ -93,7 +93,7 @@
                                               (member ;label ;required))}})
 
 # The counter-factual: an emitter that binds with `let*` and bracketed pairs,
-# which epoch 12 no longer reads. The load then raises "let bindings must
+# which epoch 7 stopped reading. The load then raises "let bindings must
 # have an even number of forms". A `(def opts (or opts {}))` in its place
 # fails too: the new `opts` is in scope inside its own initializer.
 (eprintln "scenario: the generator writes a restJson1 module that loads")
