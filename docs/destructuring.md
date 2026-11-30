@@ -115,6 +115,14 @@ pattern whose head names a macro binds that name, as in `match`
 (assert (= (let [v (when true 5)] (unless false v)) 5))
 ```
 
+Epoch 20 makes this change, and no rule can find a pattern whose head names a
+macro. A file of epoch 19 or older therefore reads each pattern the same way:
+
+```lisp
+(def old-file "(elle/epoch 19)\n(let [(when w) (list 1 2)] [when w])")
+(assert (= ((get (get (compile/whole-module old-file "<doc>") 0) 1)) [1 2]))
+```
+
 ## Error semantics
 
 A missing element or key signals an error. Use `match` for a pattern that may

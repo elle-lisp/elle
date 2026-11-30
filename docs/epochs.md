@@ -1,6 +1,6 @@
 # Epochs
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-29 -->
 
 Epochs are Elle's mechanism for making breaking changes to the language while
 preserving backwards compatibility. Each epoch is a numbered version of the
@@ -56,7 +56,9 @@ string escape means.
 
 ## Migration rule types
 
-Each epoch bump defines a set of migration rules. The `MigrationRule` enum in
+Each epoch bump defines a set of migration rules. The set is empty when no
+rule can find the code a change breaks, and the epoch's summary then names the
+change. The `MigrationRule` enum in
 [src/epoch/rules.rs](../src/epoch/rules.rs) has eleven variants: `Rename`,
 `Remove`, `Unwrap`, `Replace`, `MillisToSeconds`, `FlattenBindings`,
 `FlattenClauses`, `Desugar`, `FoldModule`, `DefIntoLet` and

@@ -75,9 +75,9 @@ show. The harness goes when the old walk goes.
 
 A rename rule carries each syntax operation to its new name, and one rule
 rewrites each `begin-for-syntax` definition to a static definition
-([epochs.md](../epochs.md)). The other nine changes have no rule. The epoch's
-summary names each one, and [macros.md](../macros.md) states what a file of an
-older epoch reads instead. No rule can find a walk over a datum, a body that
+([epochs.md](../epochs.md)). The other nine changes have no rule. The summary
+of the epoch that makes each one names it, and the document of the feature it
+changes states what a file of an older epoch reads instead. No rule can find a walk over a datum, a body that
 tests an atom argument, a predicate over a syntax object or an else form that
 reads an outer name, so those changes break without an error.
 
