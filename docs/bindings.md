@@ -1,6 +1,6 @@
 # Bindings
 
-<!-- audited: 2026-11-20 -->
+<!-- audited: 2026-11-30 -->
 
 Bindings associate names with values. Elle provides several binding forms,
 each with different scope and mutability rules.
@@ -200,36 +200,20 @@ Functions that call each other bind in one `letrec`:
 (assert (= (parity 7) false))
 ```
 
-In a file that declares epoch 17 or earlier, a body binds every name its `def`
-forms bind before any form runs, and a direct read in a `def`'s value reads the
-binding before it. The compiler moves a `def` that runs no code, such as a
-function's, above the first form that reads it inside a lambda. It moves past
-forms that run no code either, so no form does anything else. Functions that
-call each other, and a read of a `def` that cannot move, bind in one `letrec`
-from the reading `def` through the `def` it reads. A `def` whose value reads
-its own name becomes a `let` over the forms after it. A forward read it cannot
-carry across is a compile error ([epochs](epochs.md)).
+A file that declares epoch 17 or earlier binds the same way. Up to epoch 17 a
+body bound every name before any form ran, so a function could read a `def`
+after it. The compiler refuses such a read where it can see one, and moves no
+`def` ([bodies](epochs/bodies.md)).
 
 ```lisp
-(defn run [src]
-  ((get (get (compile/whole-module src "<doc>") 0) 1)))
-
-(def forward "(defn f [] (g))\n(defn g [] 1)\n(f)")
-(assert (= (run (string "(elle/epoch 17)\n" forward)) 1)
-        "epoch 17 moves g above f")
-(assert (string/contains? (compile-error forward) "undefined variable: g"))
-(def mutual (string "(elle/epoch 17)\n"
-                    "(defn ev? [k] (if (= k 0) true (od? (- k 1))))\n"
-                    "(defn od? [k] (if (= k 0) false (ev? (- k 1))))\n"
-                    "(ev? 4)"))
-(assert (= (run mutual) true)
-        "epoch 17 reads functions that call each other as a letrec")
-(assert (= (run "(elle/epoch 17)\n(def x 1)\n(def x (+ x 1))\nx") 2)
-        "epoch 17 reads the redefinition as a let")
 (assert (string/contains?
-          (compile-error "(elle/epoch 17)\n(defn f [] n)\n(println 1)\n(def n 1)\n(f)")
+          (compile-error "(elle/epoch 17)\n(def f (fn [] n))\n(println 1)\n(def n 1)\n(f)")
           "'n' is read before its def")
-        "a def does not move past code that runs, and a letrec cannot hold it")
+        "a function that reads a later def is refused")
+(assert (string/contains?
+          (compile-error "(elle/epoch 17)\n(defn f [] (g))\n(defn g [] 1)\n(f)")
+          "undefined variable: g")
+        "no def moves above the function that reads it")
 ```
 
 A body may define a name again. Each `def` makes a new binding, code after it
@@ -246,8 +230,7 @@ written.
 ```
 
 Every `def` of a name in one scope agrees on mutability. A `var` and a `def`
-with `@` are mutable, and a mix is a compile error. A parameter is not a `def`,
-so `(def @x x)` may give a parameter a mutable copy.
+with `@` are mutable, and a mix is a compile error.
 
 ```lisp
 (assert (string/contains? (compile-error "((fn [] (def x 1) (def @x 2) x))")

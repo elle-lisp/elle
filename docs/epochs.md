@@ -1,6 +1,6 @@
 # Epochs
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 Epochs are Elle's mechanism for making breaking changes to the language while
 preserving backwards compatibility. Each epoch is a numbered version of the
@@ -44,8 +44,10 @@ Source → [epoch prescan] → Reader → [Epoch Migration] → Expander → HIR
 
 If a file declares `(elle/epoch N)` where N is older than the current epoch, the
 compiler applies all migration rules from epoch N+1 through the current epoch
-to the parsed syntax tree. This is transparent — old-epoch code compiles and
-runs exactly as if it had been written using current-epoch syntax.
+to the parsed syntax tree. Old-epoch code then compiles and runs as if it had
+been written using current-epoch syntax. A change no rule can carry is named
+in its epoch's summary, and epoch 18 refuses the code whose meaning it changes
+([bodies](epochs/bodies.md)).
 
 Because migration operates on parsed trees, it cannot express changes to
 tokenization itself. The reader therefore reads the declaration before it
@@ -216,10 +218,10 @@ only builds a function.
 ### DefIntoLet and DefsBeforeReads
 
 Epoch 17's `DefIntoLet` moves a `def` that stands outside a body into a `let`.
-Epoch 18's `DefsBeforeReads` moves a `def` above a function that reads it
-early, or binds the two in a `letrec`. Both carry no data, and both
-read each body of the tree, so they run last. [bodies.md](epochs/bodies.md)
-states where each moves a `def`, and which forms each leaves for their author.
+Epoch 18's `DefsBeforeReads` refuses a function that reads a name before the
+body's `def` of it. Both carry no data, and both read each body of the tree, so
+they run last. [bodies.md](epochs/bodies.md) states what each reads, and which
+forms each leaves for their author.
 
 ## The `elle rewrite` CLI tool
 
