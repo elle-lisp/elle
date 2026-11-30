@@ -1,12 +1,11 @@
-// audited: 2026-11-20
+// audited: 2026-11-30
 //! The epoch 17 rule over source text: the defs that assign, then each run of defs that moves becomes a let, keeping the layout.
 //!
 //! docs/epochs/bodies.md
 //!
 //! The edits touch a def's head, its closing paren, and the end of the let's
 //! last form, and never a value or a form in the body. So a run nested in
-//! another's value or body makes edits of its own that cannot overlap. The
-//! epoch 18 rule makes its letrec and let forms with [`binder_edits`] too.
+//! another's value or body makes edits of its own that cannot overlap.
 
 use super::assigns::assign_defs;
 use super::*;
@@ -70,30 +69,28 @@ fn placement_edits(text: &str, shebang: usize, forms: &[Syntax], p: &Placement) 
             first: p.first,
             count: p.count,
             end: p.end,
-            head: "let",
             replaces: whole.then_some(parent.span.start),
         },
     )
 }
 
-/// Defs that one `let` or `letrec` binds over the forms after them.
-pub(super) struct BindingForm<'t> {
+/// Defs that one `let` binds over the forms after them.
+struct BindingForm<'t> {
     /// The forms that hold the defs.
-    pub items: &'t [Syntax],
+    items: &'t [Syntax],
     /// The index of the first def among them.
-    pub first: usize,
+    first: usize,
     /// How many defs it binds.
-    pub count: usize,
-    /// The index past the last form the binding form takes in.
-    pub end: usize,
-    pub head: &'static str,
-    /// Where the `begin` the binding form takes the place of starts, if it
-    /// takes one's place.
-    pub replaces: Option<u32>,
+    count: usize,
+    /// The index past the last form the let takes in.
+    end: usize,
+    /// Where the `begin` the let takes the place of starts, if it takes one's
+    /// place.
+    replaces: Option<u32>,
 }
 
-/// The edits that make `b`'s defs one binding form.
-pub(super) fn binder_edits(text: &str, shebang: usize, b: &BindingForm<'_>) -> Vec<Edit> {
+/// The edits that make `b`'s defs one `let`.
+fn binder_edits(text: &str, shebang: usize, b: &BindingForm<'_>) -> Vec<Edit> {
     let at = |offset: u32| offset as usize + shebang;
     let edit = Edit::replace;
     let blank = |from: u32, to: u32| text[at(from)..at(to)].trim().is_empty();
@@ -111,12 +108,8 @@ pub(super) fn binder_edits(text: &str, shebang: usize, b: &BindingForm<'_>) -> V
             Some(begin) if k == 0 => begin,
             _ => def.node.span.start,
         };
-        let open = if k == 0 {
-            format!("({} [", b.head)
-        } else {
-            String::new()
-        };
-        edits.push(edit(at(start), at(head.span.end), &open));
+        let open = if k == 0 { "(let [" } else { "" };
+        edits.push(edit(at(start), at(head.span.end), open));
         if blank(head.span.end, name.span.start) {
             edits.push(edit(at(head.span.end), at(name.span.start), ""));
         }

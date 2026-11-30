@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-11-30
 //! Syntax tree migration: every table rule in an epoch range in one walk, then a module's fold and the epoch 17 and 18 rules.
 //!
 //! docs/epochs.md
@@ -10,7 +10,7 @@
 //! forms then fold into its last `fn` form (`super::fold`). The epoch 17
 //! rule reads where each def stands, so it plans over the walked tree after
 //! (`super::placement`). The epoch 18 rule reads each body as the epoch 17
-//! rule left it (`super::forward`).
+//! rule left it, and changes nothing (`super::forward`).
 
 use crate::syntax::{Span, Syntax, SyntaxArena, SyntaxKind};
 use std::collections::HashMap;
@@ -84,11 +84,10 @@ impl Rules<'_> {
 /// Migrate syntax forms from `from_epoch` to `to_epoch`.
 ///
 /// Applies all renames and replacements in one pass, then moves each def
-/// outside a body into a let (`super::placement`). Last, it moves each def a
-/// forward read reaches above the read, or binds it with the read in a
-/// letrec (`super::forward`). Returns the number of nodes rewritten. Returns
-/// `Err` if a removed form is encountered, or a forward read the last rule
-/// leaves.
+/// outside a body into a let (`super::placement`). Last, it refuses a
+/// function that reads a name before its body's def of it
+/// (`super::forward`). Returns the number of nodes rewritten. Returns `Err`
+/// if a removed form is encountered, or a forward read.
 pub fn migrate(
     arena: &SyntaxArena,
     forms: &mut Vec<Syntax>,
@@ -138,14 +137,9 @@ fn migrate_unit(
         count += super::placement::tree::migrate(arena, forms);
     }
     if super::forward::applies(from_epoch, to_epoch) {
-        count += super::forward::tree::splice(arena, forms);
-        let reorders = super::forward::moves(forms);
-        count += super::forward::tree::reorder(arena, forms, &reorders);
-        let plan = super::forward::plan(forms);
-        if let Some(left) = plan.left.iter().find(|left| left.refused) {
-            return Err(format!("{}: {}", left.span, left.message));
+        if let Some(refusal) = super::forward::refusals(forms).first() {
+            return Err(format!("{}: {}", refusal.span, refusal.message));
         }
-        count += super::forward::tree::apply(arena, forms, &plan);
     }
     Ok(count)
 }

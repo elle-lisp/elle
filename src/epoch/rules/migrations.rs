@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! Every registered migration, ordered by epoch: the data one epoch bump adds.
 //!
 //! docs/epochs.md
@@ -157,8 +157,8 @@ static LATER: &[Migration] = &[
     },
     Migration {
         epoch: 18,
-        summary: "a name exists from its def onward: a def a function reads before \
-                  it moves above the read, or binds with the function in a letrec",
+        summary: "a name exists from its def onward: a function that reads a name \
+                  before its body's def of it is refused",
         rules: &[MigrationRule::DefsBeforeReads],
         lexical: &[],
     },

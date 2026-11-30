@@ -1,48 +1,44 @@
-// audited: 2026-11-19
-//! Where a form reads a name, as the epoch 18 rule asks it: directly, or inside a lambda, under the scope epoch 17 gave.
+// audited: 2026-11-30
+//! Where a form reads a name, as the epoch 18 rule asks it: directly, or inside a function, under the scope epoch 17 gave.
 //!
-//! docs/epochs.md
+//! docs/epochs/bodies.md
 //! docs/bindings.md
 //!
 //! Up to epoch 17 a body binds every name its defs bind before any form runs.
 //! In a body the scan enters, a direct read before the body's first def of a
-//! name reads past it, and a read inside a lambda finds the body's own
+//! name reads past it, and a read inside a function finds the body's own
 //! binding. So the scan tracks two sets of names: the ones a read at this
-//! point finds, and the ones a read inside a lambda opened here finds.
+//! point finds, and the ones a read inside a function opened here finds.
 
-use crate::epoch::placement::reads::{bound, each_parts, names_read, without};
-use crate::epoch::placement::{is_begin, Def, Kind};
+use super::{def_of, flat, special};
+use crate::epoch::placement::reads::{bound, names_read, without};
 use crate::syntax::{Span, Syntax, SyntaxKind};
 
 /// A read of a name the scan looks for.
 pub(super) struct Read<'t> {
     pub name: &'t str,
     pub at: Span,
-    /// Whether the read stands inside a lambda the scanned form holds.
+    /// Whether the read stands inside a function the scanned form holds.
     pub in_lambda: bool,
 }
 
-/// The reads of `names` in `node`, a form that stands directly in the body
-/// the rule reads. A def's own name and target are not reads; its value is.
-pub(super) fn form_reads<'t>(node: &'t Syntax, names: &[&'t str]) -> Vec<Read<'t>> {
-    match Def::of(node) {
-        Some(def) => value_reads(def, names),
-        None => {
-            let mut scan = Scan::default();
-            scan.node(node, &Live::of(names));
-            scan.reads
-        }
-    }
-}
-
-/// The reads of `names` in the value of `def`. A `defn`'s value is the
-/// function its parameters and body make.
-pub(super) fn value_reads<'t>(def: Def<'t>, names: &[&'t str]) -> Vec<Read<'t>> {
+/// The reads of `names` in `node`, a form that stands directly in a body whose
+/// defs bind `calls`. A def's own name is not a read; its value is.
+pub(super) fn form_reads<'t>(
+    node: &'t Syntax,
+    names: &[&'t str],
+    calls: &[&'t str],
+) -> Vec<Read<'t>> {
     let mut scan = Scan::default();
-    let live = Live::of(names);
-    match def.kind {
-        Kind::Defn => scan.lambda(&def.items[2], &def.items[3..], &live),
-        Kind::Def | Kind::Var => scan.node(&def.items[2], &live),
+    let live = Live {
+        here: names.to_vec(),
+        in_lambda: names.to_vec(),
+        lambda: false,
+        calls: calls.to_vec(),
+    };
+    match def_of(node) {
+        Some(def) => scan.node(&def.items[2], &live),
+        None => scan.node(node, &live),
     }
     scan.reads
 }
@@ -52,21 +48,16 @@ pub(super) fn value_reads<'t>(def: Def<'t>, names: &[&'t str]) -> Vec<Read<'t>> 
 struct Live<'t> {
     /// The names a read here finds.
     here: Vec<&'t str>,
-    /// The names a read inside a lambda opened here finds.
+    /// The names a read inside a function opened here finds.
     in_lambda: Vec<&'t str>,
-    /// Whether this point stands inside a lambda.
+    /// Whether this point stands inside a function.
     lambda: bool,
+    /// The names a def binds in a body around this point. A list headed by one
+    /// of them is a call, since a def binds no macro.
+    calls: Vec<&'t str>,
 }
 
 impl<'t> Live<'t> {
-    fn of(names: &[&'t str]) -> Self {
-        Live {
-            here: names.to_vec(),
-            in_lambda: names.to_vec(),
-            lambda: false,
-        }
-    }
-
     fn none(&self) -> bool {
         self.here.is_empty() && self.in_lambda.is_empty()
     }
@@ -76,8 +67,13 @@ impl<'t> Live<'t> {
         Live {
             here: without(&self.here, hidden),
             in_lambda: without(&self.in_lambda, hidden),
-            lambda: self.lambda,
+            ..self.clone()
         }
+    }
+
+    /// Whether a list whose head is `head` is a call of a def's binding.
+    fn calls(&self, head: &str) -> bool {
+        self.calls.iter().any(|n| names_read(head, n))
     }
 }
 
@@ -126,36 +122,39 @@ impl<'t> Scan<'t> {
         }
     }
 
+    /// A list. One whose head is no symbol calls the value its head makes. One
+    /// whose head names no special form is a call when the head names a def's
+    /// binding, and otherwise may be a macro call, which the scan does not
+    /// enter.
     fn form(&mut self, items: &'t [Syntax], live: &Live<'t>) {
-        match items.first().and_then(Syntax::as_symbol) {
-            Some("quote") => {}
-            // A macro's body runs when the macro expands, outside this body.
-            Some("defmacro") => {}
-            Some("fn") if items.len() >= 2 => self.lambda(&items[1], &items[2..], live),
-            Some("defn") if items.len() >= 3 => self.lambda(&items[2], &items[3..], live),
-            Some("def" | "var") if items.len() == 3 => self.node(&items[2], live),
-            Some(head @ ("let" | "let*" | "letrec")) if items.len() >= 2 => {
-                self.bindings(head == "letrec", items, live)
+        let Some(head) = items.first().and_then(Syntax::as_symbol) else {
+            return self.all(items, live);
+        };
+        let Some(form) = special(items) else {
+            if live.calls(head) {
+                self.all(items, live);
             }
-            Some("each") => match each_parts(items) {
-                Some((var, coll, body)) => {
-                    self.node(&items[coll], live);
-                    self.body(body, &live.without(&bound(&items[var]).unwrap_or_default()));
+            return;
+        };
+        match form {
+            "quote" => {}
+            "fn" if items.len() >= 2 => self.lambda(&items[1], &items[2..], live),
+            "def" | "var" if items.len() == 3 => self.node(&items[2], live),
+            "let" | "letrec" if items.len() >= 2 => self.bindings(form == "letrec", items, live),
+            "block" => self.body(&items[1..], live),
+            "parameterize" if items.len() >= 2 => {
+                for pair in items[1].kind.children() {
+                    self.all(pair.kind.children(), live);
                 }
-                None => self.all(items, live),
-            },
-            Some("block") => self.body(&items[1..], live),
-            Some("parameterize") if items.len() >= 2 => {
-                self.node(&items[1], live);
                 self.body(&items[2..], live);
             }
-            Some("match") if items.len() >= 2 => self.arms(items, live),
-            _ => self.all(items, live),
+            "match" if items.len() >= 2 => self.arms(items, live),
+            _ => self.all(&items[1..], live),
         }
     }
 
     /// A function: its parameters bind their names again, and every read in
-    /// its body stands inside a lambda.
+    /// its body stands inside a function.
     fn lambda(&mut self, params: &'t Syntax, body: &'t [Syntax], live: &Live<'t>) {
         let hidden = bound(params).unwrap_or_default();
         let names = without(&live.in_lambda, &hidden);
@@ -163,16 +162,17 @@ impl<'t> Scan<'t> {
             here: names.clone(),
             in_lambda: names,
             lambda: true,
+            calls: live.calls.clone(),
         };
         self.body(body, &inner);
     }
 
-    /// A `let`, `let*` or `letrec` form. Each pair's value reads past the
-    /// names its own and later pairs bind, but a `letrec` binds every name
-    /// before any value.
+    /// A `let` or `letrec` form. Each pair's value reads past the names its
+    /// own and later pairs bind, but a `letrec` binds every name before any
+    /// value.
     fn bindings(&mut self, letrec: bool, items: &'t [Syntax], live: &Live<'t>) {
         let Some(pairs) = items[1].as_list_or_tuple() else {
-            return self.all(items, live);
+            return self.all(&items[1..], live);
         };
         let mut live = live.clone();
         if letrec {
@@ -213,45 +213,32 @@ impl<'t> Scan<'t> {
     }
 
     /// A body: a name one of its defs binds is that def's for a read inside a
-    /// lambda, and for a direct read from the def on.
+    /// function, and for a direct read from the def on.
     fn body(&mut self, forms: &'t [Syntax], live: &Live<'t>) {
-        let flat = flatten(forms);
-        let all: Vec<&str> = flat
+        let forms = flat(forms);
+        let all: Vec<&str> = forms
             .iter()
-            .filter_map(|f| Def::of(f).and_then(|d| d.names().ok()))
+            .filter_map(|f| def_of(f).and_then(|d| d.names().ok()))
             .flatten()
             .collect();
         let in_lambda = without(&live.in_lambda, &all);
+        let mut calls = live.calls.clone();
+        calls.extend(&all);
         let mut seen: Vec<&str> = Vec::new();
-        for form in flat {
+        for form in forms {
             let here = Live {
                 here: without(&live.here, &seen),
                 in_lambda: in_lambda.clone(),
                 lambda: live.lambda,
+                calls: calls.clone(),
             };
-            match Def::of(form) {
+            match def_of(form) {
                 Some(def) => {
-                    match def.kind {
-                        Kind::Defn => self.lambda(&def.items[2], &def.items[3..], &here),
-                        Kind::Def | Kind::Var => self.node(&def.items[2], &here),
-                    }
+                    self.node(&def.items[2], &here);
                     seen.extend(def.names().unwrap_or_default());
                 }
                 None => self.node(form, &here),
             }
         }
     }
-}
-
-/// The forms of a body, through every `begin` in it.
-fn flatten(forms: &[Syntax]) -> Vec<&Syntax> {
-    let mut out = Vec::new();
-    for form in forms {
-        if is_begin(form) {
-            out.extend(flatten(&form.kind.children()[1..]));
-        } else {
-            out.push(form);
-        }
-    }
-    out
 }

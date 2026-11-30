@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-11-30
 //! CLI entry point for `elle rewrite`.
 //!
 //! docs/epochs.md
@@ -176,9 +176,8 @@ pub(crate) struct Rewritten {
 /// The epoch 16 fold and the epoch 17 and 18 rules read a tree, so they run
 /// last, in that order, each over the text every rule before it has already
 /// rewritten. The fold cannot tell a module from a program, so it folds any
-/// file whose last form is a `fn` form (docs/epochs.md). The epoch 18 notes
-/// also name each read in an included file that the rule leaves, so they read
-/// each file an include names.
+/// file whose last form is a `fn` form (docs/epochs.md). The epoch 18 rule
+/// only makes notes.
 pub(crate) fn rewrite_file_with_notes(source: &str, file_path: &str) -> Result<Rewritten, String> {
     let epoch_info = detect_epoch_in_source(source)?;
     let from = epoch_info.as_ref().map(|info| info.epoch);
@@ -199,11 +198,7 @@ pub(crate) fn rewrite_file_with_notes(source: &str, file_path: &str) -> Result<R
         (text, count, notes) = (placed, count + moved, left);
     }
     if forward::applies(epoch, CURRENT_EPOCH) {
-        let (reordered, moved) = move_defs(&text, file_path, &mut notes)?;
-        let (bound, bound_count, left) = bind_forward(&reordered, file_path, &mut notes)?;
-        (text, count) = (bound, count + moved + bound_count);
-        notes.extend(left);
-        notes.extend(included_notes(&text, file_path)?);
+        notes.extend(forward_notes(&text, file_path)?);
     }
     Ok(Rewritten {
         notes: note_lines(&text, &notes),
