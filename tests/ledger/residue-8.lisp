@@ -1,4 +1,4 @@
-(elle/epoch 19)
+(elle/epoch 20)
 # audited: 2026-11-29
 # The runner's residue ledger, part 8 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
@@ -125,7 +125,7 @@
 ["tests/lang/leek-moves.lisp" :residue 4]
 ["tests/lang/leek-run.lisp" :residue 0]
 ["tests/lang/cases.lisp" :residue 0]
-["tests/lang/leek-plant.lisp" :residue 4107]
+["tests/lang/leek-plant.lisp" :residue 6453]
 ["tests/lang/leek-cells.lisp" :residue 58]
 ["tests/lang/leek-plain.lisp" :residue 7]
 ["tests/lang/leek-types.lisp" :residue 14]
@@ -140,4 +140,5 @@
 ["tests/lang/leek-fibers.lisp" :residue 176]
 ["tests/lang/leek-raise.lisp" :residue 74]
 ["tests/lang/leek-structs.lisp" :residue 68]
+["tests/lang/leek-entries.lisp" :residue 262]
 ["tests/impl/leek-lowered.lisp" :residue 3]

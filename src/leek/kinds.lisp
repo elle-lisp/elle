@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # The step a rule runs on, the two tables that join each module's rules, and the run of a node by the rule of its kind.
 # src/leek/rules.md
 # src/leek/fibers.md
@@ -35,7 +35,7 @@
   (def {:ends fiber-ends :raised raised} ((import "./fibers") natives))
   (def instrs
     [((import "./make")) ((import "./read")) ((import "./own"))
-     ((import "./plain")) ((import "./call") natives)])
+     ((import "./plain")) ((import "./entries")) ((import "./call") natives)])
   (def terms [((import "./flow")) fiber-ends])
 
   # A kind is an instruction or a terminator, so no kind has a rule in both.
