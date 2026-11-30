@@ -19,6 +19,7 @@ Up: [..](../AGENTS.md)
 - [datalog.md](datalog.md) — **The rules in Datalog** The facts the ownership rules read from a function in kernel form, and the rules of who owns each value, as Datalog that runs on proof.
 - [facts.md](facts.md) — **The facts of the region IR** The facts each instruction of the region IR gives, beside its point, its uses and its call.
 - [faults.md](faults.md) — **Faults the verifier refuses** A hand-built unit for each fault the verifier refuses, and the verdicts each one draws.
+- [follow.md](follow.md) — **Waits that follow a value** Hand-built units in which a wait on what a value borrows follows the value, each checked against the liveness rules.
 - [form.md](form.md) — **The data form** How Elle code reads the IR as data: one struct per function of a unit, one per block, and one per instruction.
 - [free.md](free.md) — **Free-name stores, in Datalog** How a caller reads a callee's store into a free name: into a definition the caller names, or into the callee, as Datalog that runs on proof.
 - [group.md](group.md) — **Group borrows, in Datalog** How a call into a group waits as the round before says its result borrows, as Datalog that runs on proof.

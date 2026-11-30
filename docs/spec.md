@@ -130,6 +130,7 @@ test of when memory is released lives in the implementation suite.
 | Values the fiber comes to hold, in the verifier | [taken](spec/taken.md) |
 | The rules in Datalog | [datalog](spec/datalog.md) |
 | Liveness in Datalog | [liveness](spec/liveness.md) |
+| Waits that follow a value | [follow](spec/follow.md) |
 | Release in Datalog | [release](spec/release.md) |
 | An unused parameter, in Datalog | [unused](spec/unused.md) |
 | Made again while live, in Datalog | [again](spec/again.md) |
