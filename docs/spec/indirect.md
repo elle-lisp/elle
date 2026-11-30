@@ -47,8 +47,12 @@ releases `xs` on the edge after the call:
 
 ```lisp
 (fn []
-  (def {:fence fence} ((import "../spec.md")))
-  (def {:steps steps} ((import "./datalog.md")))
+  (def {:fence fence :fence-of fence-of :calling calling} ((import "../spec.md")))
+  (def {:steps steps :ownership ownership :refusals refusals} ((import "./datalog.md")))
+  (def {:calls calls} ((import "./call.md")))
+  (def {:after-calls after-calls} ((import "./borrows.md")))
+  (def stored ((import "./stored.md")))
+  (def {:stored-of stored-of} stored)
   (def {:sinks sinks :sunk-judged sunk-judged :lends lends} ((import "./sink.md")))
   (def {:extras extras :owner-judged owner-judged} ((import "./owner.md")))
 
@@ -80,5 +84,56 @@ releases `xs` on the edge after the call:
             :use   [[:xs 1] [:g 2] [:h 2]]}
     :check (fn [ap2] (and (empty? (extras ap2 lends)) (= [[:xs 2 3]] (owner-judged ap2 lends))))))
 
-  {:fences [ap ap2]})
+  (defn passing [sigs x f]
+    "SIGS with each signature fact of F read as a fact of the parameter X, under the Call to a
+     parameter rule."
+    sigs)
+
+  (defn refused-under [facts sigs]
+    "The stores the Store inside a unit rule refuses in FACTS, after calls under SIGS."
+    (def after ((after-calls sigs) facts))
+    (refusals after (ownership after)))
+
+  (def msigs {:fresh [:sized] :returned [[:head 0]]})
+
+  (def mp (fence 'mp :doc "A fresh result moves into acc, and a result borrowed from x is refused."
+    :source "(defn mp [f x]
+  (def acc @[])               ; 0  acc is made
+  (def r (f x))               ; 1  x is lent to f, and r is its result
+  (push acc r)                ; 2  r is stored into acc
+  acc)                        ; 3  acc is returned   4  the exit"
+    :facts {:next   (steps 4)
+            :param  [[:f 0] [:x 1]]
+            :alloc  [[:acc 0]]
+            :call   [[:r :f 1]]
+            :arg    [[:x 0 1]]
+            :store  [[:r :acc 2]]
+            :use    [[:f 1] [:x 1] [:acc 2] [:r 2]]
+            :return [[:acc 3]]}
+    :check (fn [mp]
+             (def at-head (passing msigs :f :head))
+             (and (empty? (refused-under mp (passing msigs :f :sized)))
+                  (= [[:r :x 1]] (((after-calls at-head) mp) :read))
+                  (= [[:r :acc 2]] (refused-under mp at-head))))))
+
+  (def nsigs {:stored (stored-of :note ((fence-of stored 'note) :facts))})
+
+  (def apx (fence 'apx :doc "Where a call site passes note, apx stores x into journal."
+    :source "(defn apx [g x] (g x) nil)  ; 0  x is passed to g   1  z is returned   2  the exit"
+    :facts {:next [[0 1] [1 2]] :param [[:g 0] [:x 1]] :call [[:n :g 0]] :arg [[:x 0 0]]
+            :use [[:g 0] [:x 0]] :return [[:z 1]]}
+    :check (fn [apx]
+             (= [[:apx 1 [:free :journal]]] (stored-of :apx (calls apx (passing nsigs :g :note)))))))
+
+  (def outer (fence 'outer :doc "outer passes h to apx, so where a call site passes note, outer stores y into journal."
+    :source (calling [apx] "(defn outer [h y] (apx h y) nil)  ; 0  y is passed to apx   1  z is returned   2  the exit")
+    :facts {:next [[0 1] [1 2]] :param [[:h 0] [:y 1]] :call [[:n :apx 0]]
+            :arg [[:h 0 0] [:y 1 0]] :use [[:h 0] [:y 0]] :return [[:z 1]]}
+    :check (fn [outer]
+             ; passes(h, note) in outer's instance, and passes(g, h) at its call site.
+             (def at-outer (passing nsigs :h :note))
+             (def at-apx {:stored (stored-of :apx (calls apx:facts (passing at-outer :g :h)))})
+             (= [[:outer 1 [:free :journal]]] (stored-of :outer (calls outer at-apx))))))
+
+  {:passing passing :fences [ap ap2 mp apx outer]})
 ```
