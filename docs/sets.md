@@ -1,5 +1,7 @@
 # Sets
 
+<!-- audited: 2026-11-30 -->
+
 Sets are unordered collections of unique values. `|...|` is immutable;
 `@|...|` is mutable.
 
@@ -47,6 +49,21 @@ Sets are unordered collections of unique values. `|...|` is immutable;
 
 `add` and `del` on mutable sets mutate in place and return the set.
 On immutable sets they return a new set.
+
+## Members are immutable
+
+A set holds a mutable value as its immutable copy, so a later write to the
+value cannot change a member's hash or its place in the set:
+
+```lisp
+(def items @[1 2])
+(def held (set items))
+(push items 3)
+(each member in held
+  (assert (= (type-of member) :array) "the set holds an immutable copy"))
+(assert (contains? held [1 2]) "the member keeps the contents it had")
+(assert (not (contains? held [1 2 3])) "a later push does not reach it")
+```
 
 ## As signal masks
 
