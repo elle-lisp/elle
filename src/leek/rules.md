@@ -14,6 +14,7 @@ not built.
 A rule is a function of a step. Each module of rules answers a struct from
 each kind it runs to that kind's rule. [kinds.lisp](kinds.lisp) joins those
 structs into two tables: one for an instruction, and one for a terminator.
+Its module answers them as `:rules` and `:ends`.
 
 A step whose kind has no entry in the table of its place stops leek with
 `:no-rule`. So a Return among a block's instructions has no rule, and neither
@@ -64,6 +65,8 @@ for a Release's value and a jump's arguments.
 | ArrayMutRefOrNil | writes element `:index` of the array or mutable array `:src` points to into `:dst`, or nil for a value that is no array or that holds no such element |
 | FirstDestructure, RestDestructure, ArrayMutRefDestructure | writes as the OrNil kind of its name does where the value holds the element, and stops leek with `:bad-operand` where it holds none |
 | LoadCaptureCell | writes the value of the cell `:cell` points to into `:dst` |
+| SyntaxView | writes `:src` into `:dst`, because leek holds no syntax object and any other value is its own view |
+| MatchFail | reads `:src`, and stops leek with `:bad-operand`, because it raises ([fibers](fibers.md)) |
 | Length | writes the number of elements of the array or mutable array `:src` points to into `:dst` |
 | ArrayMutLen | writes as a Length does, and writes 0 for a value that is no array |
 | BinOp, Compare | writes what the operation of `:op` gives for `:lhs` and `:rhs` into `:dst` |
@@ -78,6 +81,7 @@ for a Release's value and a jump's arguments.
 | Call | runs the native or the closure in `:func` on `:args`, and writes its result into `:dst` |
 | TailCall | runs as a Call, but its frame ends where it enters a closure |
 | SuspendingCall | runs as a Call |
+| Eval | stops leek with `:no-rule`, because leek holds no compiler |
 | Freeze | runs as a Call of the native `%freeze` on `:src` |
 | ArrayMutPush | runs as a Call of the native `%push-array-mut` on `:array` and `:value` |
 | Move | makes the region of `:into` the owner of the region `:value` points to, or gives that region to the fiber where the Move has no `:into` |

@@ -1,6 +1,6 @@
 # What the verifier refuses
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-29 -->
 
 The instructions of the region IR that have no rule yet, and why the verifier refuses each one.
 
@@ -30,7 +30,7 @@ a native with no `:spec`.
 
 `refusal` answers what refuses a node of a function, or nil, given a struct
 from each register to the node that writes it and the unit's closure
-constants:
+constants. `kinds` is the set of kinds it refuses whatever their fields:
 
 ```lisp
 (fn []

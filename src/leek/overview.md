@@ -226,3 +226,10 @@ stand in one helper, where the law of [planting](plant.md) reads them.
 that declares a `:spec`, but for the natives of a fiber. It fails for a
 declared native it holds no unit for, so a new declaration meets the check in
 the change that adds it.
+
+[The kind test](../../tests/impl/leek-lowered.lisp) holds each kind that
+`compile/kinds` names to one of three lists: the keys of the two tables, the
+kinds that [refused](../../docs/spec/refused.md) refuses whatever their fields,
+and the kinds that wait for a design to be built. The test names each kind that
+waits, and fails where one of them has a rule. It is an implementation test,
+because it reads the lowerer's own list of kinds.

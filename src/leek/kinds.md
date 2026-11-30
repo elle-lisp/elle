@@ -2,20 +2,14 @@
 
 <!-- audited: 2026-11-29 -->
 
-A design, not yet built: the shapes that new rules need, each kind leek has no rule for, and the kind test.
+A design, not yet built: the shape of a struct, and each kind of a struct that leek has no rule for.
 
 [The rules](rules.md) lists the kinds leek runs today, and says what a rule
 and its table are. [The facts](../../docs/spec/facts.md) gives a rule to each kind
 the verifier accepts, and leek has to run every one of those kinds: a unit the
 verifier accepts and leek cannot run proves nothing. [Fibers](fibers.md) holds
-the kinds and natives of a fiber.
-
-## The kind test
-
-The two tables of rules are data, so a test reads their keys. That test holds
-every kind the lowerer gives to one of two lists: the keys of the tables, or
-the kinds [refused](../../docs/spec/refused.md) names. It is an implementation
-test, because it reads the lowerer's own list of kinds.
+the kinds and natives of a fiber. The kind test names each kind below as one
+that waits ([the overview](overview.md)).
 
 ## Shapes
 
@@ -40,8 +34,8 @@ Each rule joins the module that the last column names
 | StructRest | makes a region that holds a struct of the keys of `:src` that `:exclude-keys` does not name, each pointer kept | [make](make.lisp) |
 | StructGetOrNil | writes the value of `:key`, or nil where its struct has none | [read](read.lisp) |
 | StructGetDestructure | writes the value of `:key`, and raises where its struct has none | [read](read.lisp) |
+| StructHasKey | writes whether the struct `:src` points to holds `:key`, and false for any other value | [plain](plain.lisp) |
 | Has of a struct | writes whether the struct `:obj` points to holds `:key` | [plain](plain.lisp) |
-| Eval | stops leek with `:no-rule`, because leek holds no compiler | [call](call.lisp) |
 
 A kind that raises does so as [fibers](fibers.md) says, and stops leek with
 `:bad-operand` until fibers are built.
