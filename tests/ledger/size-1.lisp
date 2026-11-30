@@ -1,4 +1,4 @@
-(elle/epoch 19)
+(elle/epoch 20)
 # audited: 2026-11-28
 # The size ledger of tests/ratchet/size.lisp, part 1: each source over the cap at its 500-token bucket.
 (producer "tests/ratchet/size.lisp")
@@ -58,7 +58,6 @@
 ["src/dump/mod.rs" :tokens 3000]
 ["src/epoch/mod.rs" :tokens 3000]
 ["src/epoch/rules.rs" :tokens 3000]
-["src/epoch/rules/tests.rs" :tokens 3000]
 ["src/epoch/transform.rs" :tokens 4000]
 ["src/epoch/transform/tests.rs" :tokens 3000]
 ["src/ffi/callback.rs" :tokens 4500]
