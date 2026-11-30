@@ -53,6 +53,9 @@ In `kc`, `r` borrows from `xs`, so `xs` waits for the use of `r` at step 6. `s`
 borrows from the closure `pair-first`, which waits for the use of `s` at step
 7, so `arr` moves into it as a late capture ([through](through.md)).
 
+In `kr`, `acc` holds `r`, which borrows from `xs`, so `xs` waits for the use of
+`e` at step 6.
+
 In `kh`, nothing uses `a` after `randomize` returns it, but `r2` still borrows
 from it. The first pass of [calls](call.md) runs the wait, so `a` keeps its
 hold, `r` is read out of it, and `a` waits for `r2`.
@@ -170,6 +173,25 @@ wait for `r`, and the call would read `r` out of `x` instead:
     :check (comp (fn [kc] (= [[:pair-first 7 8] [:xs 6 7] [:s 7 8] [:r 6 7]] (judged kc (lent sigs))))
                  (after-calls sigs))))
 
+  (def kr (fence 'kr :doc "An owner a result borrows from waits while a container holds it."
+    :source (calling [keep-first] "(defn kr []
+  (def xs (list @[1 2] @[3 4]))   ; 0  xs is made
+  (def r (keep-first xs))         ; 1  r is made, and borrows from xs
+  (def acc @[])                   ; 2  acc is made
+  (push acc r)                    ; 3  r is stored into acc
+  (length xs)                     ; 4  xs is used
+  (length (first (get acc 0))))   ; 5  e is read out of acc   6  e is used
+                                  ; 7  the exit")
+    :facts {:next  (steps 7)
+            :alloc [[:xs 0] [:acc 2]]
+            :call  [[:r :keep-first 1]]
+            :arg   [[:xs 0 1]]
+            :store [[:r :acc 3]]
+            :read  [[:e :acc 5]]
+            :use   [[:xs 1] [:acc 3] [:r 3] [:xs 4] [:acc 5] [:e 6]]}
+    :check (comp (fn [kr] (= |[:xs 6 7] [:acc 6 7]| (set ...(judged kr (lent sigs)))))
+                 (after-calls sigs))))
+
   (def kh-sigs (merge sigs {:itself [[:randomize 0]]}))
 
   (def kh (fence 'kh :doc "A borrowed argument is not handed over, and a waits for r2."
@@ -202,5 +224,5 @@ wait for `r`, and the call would read `r` out of `x` instead:
     :check (comp (fn [fw] (= [[:x :r 0]] (fw :pass))) (fn [f] (calls f id-sigs (lent id-sigs))))))
 
   {:borrows-of borrows-of :lent lent :after-calls after-calls
-   :fences [keep-first pair-first fill head kc kh id fw]})
+   :fences [keep-first pair-first fill head kc kr kh id fw]})
 ```

@@ -44,13 +44,16 @@ In `bh`, the first pass sees `x` handed to `s`, so `x` has no release, and the
 capture is not late. `x` is used after the join, so Hand-over at last use reads
 `s` out of `x`, and `x` is released after its use at step 8. `r` still carries
 `k`, which borrows `x`, when it runs at step 9, so the Borrow before release
-rule refuses `bh`:
+rule refuses `bh`.
+
+In `kept`, `acc` holds `k`, which borrows `x` out of `m`, and `k` runs through
+`e` after the release of `m`. So the rule refuses `kept` at steps 6 and 7:
 
 ```lisp
 (fn []
   (def proof ((import "std/proof")))
   (def {:fence fence :fence-from fence-from} ((import "../spec.md")))
-  (def {:ownership ownership} ((import "./datalog.md")))
+  (def {:ownership ownership :steps steps} ((import "./datalog.md")))
   (def {:live-as-of live-as-of} ((import "./liveness.md")))
   (def {:released-from released-from :two-states two-states} ((import "./release.md")))
   (def capture ((import "./capture.md")))
@@ -131,6 +134,24 @@ rule refuses `bh`:
             :use     [[:x 8] [:r 9]]}
     :check (fn [bh] (and (empty? ((with-captures bh) :store)) (= [[:x :k 9]] (borrow-refusals bh))))))
 
+  (def kept (fence 'kept :doc "A container holds k past the release of the x it borrows."
+    :source "(defn kept []
+  (def m @[@[1]])             ; 0  m is made
+  (def x (get m 0))           ; 1  x is read out of m
+  (def k (fn [] (length x)))  ; 2  k is made, and captures x
+  (def acc @[])               ; 3  acc is made
+  (push acc k)                ; 4  k is stored into acc
+  (length m)                  ; 5  m is used
+  ((get acc 0)))              ; 6  e is read out of acc   7  e is used
+                              ; 8  the exit"
+    :facts {:next    (steps 8)
+            :alloc   [[:m 0] [:k 2] [:acc 3]]
+            :read    [[:x :m 1] [:e :acc 6]]
+            :capture [[:x :k 2]]
+            :store   [[:k :acc 4]]
+            :use     [[:m 1] [:acc 4] [:k 4] [:m 5] [:acc 6] [:e 7]]}
+    :check (fn [kept] (= [[:x :k 6] [:x :k 7]] (borrow-refusals kept)))))
+
   {:outlived-from outlived-from :borrow-refusals borrow-refusals
-   :fences [bb ...(map borrows-none ['c1 'c2 'c4 'lc 'l5]) ck bh]})
+   :fences [bb ...(map borrows-none ['c1 'c2 'c4 'lc 'l5]) ck bh kept]})
 ```
