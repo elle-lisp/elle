@@ -283,10 +283,10 @@
     (indent 2 "(when (get opts :" elle-name ")" " (put body \"" m:json-name
             "\" (get opts :" elle-name ")))"))
 
-  (indent 2 "(request \"POST\" \"/\"" " " open-brace ":headers " open-brace
-          ":x-amz-target \"" target-val "\""
+  (indent 2 "(request \"POST\" \"/\" (merge opts " open-brace ":headers "
+          open-brace ":x-amz-target \"" target-val "\""
           " :content-type \"application/x-amz-json-" (or json-version "1.0")
-          "\"" close-brace " :body (json/serialize body)" close-brace "))"))
+          "\"" close-brace " :body (json/serialize body)" close-brace ")))"))
 
 # ── awsQuery protocol emitter ────────────────────────────────────────
 
@@ -316,9 +316,9 @@
     (indent 2 "(when (get opts :" elle-name ")" " (push parts (concat \"" m:name
             "=\" (string (get opts :" elle-name ")))))"))
 
-  (indent 2 "(request \"POST\" \"/\"" " " open-brace ":headers " open-brace
-          ":content-type \"application/x-www-form-urlencoded\"" close-brace
-          " :body (string/join parts \"&\")" close-brace "))"))
+  (indent 2 "(request \"POST\" \"/\" (merge opts " open-brace ":headers "
+          open-brace ":content-type \"application/x-www-form-urlencoded\""
+          close-brace " :body (string/join parts \"&\")" close-brace ")))"))
 
 # ── Main: collect ops, emit module ───────────────────────────────────
 

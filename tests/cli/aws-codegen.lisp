@@ -177,6 +177,14 @@
   (assert (= (length (json/parse r:opts:body)) 0)
           (string "an empty body: " r:opts:body)))
 
+# The counter-factual: an emitter that hands `request` a literal struct, so
+# the keys `aws:request` reads never reach it.
+(eprintln "scenario: an awsJson call passes :region through to the request")
+(let [r (aws-json:get-thing "n" :region "eu-west-1")]
+  (assert (= r:opts:region "eu-west-1") (string "the region: " r:opts))
+  (assert (= r:opts:headers:x-amz-target "Fixture.GetThing")
+          (string "the request's own keys win: " r:opts)))
+
 (eprintln "scenario: the generator writes an awsQuery module that loads")
 (def aws-query
   (generate (rpc-model "aws.protocols#awsQuery") "2 operations (aws-query)"))
@@ -198,5 +206,11 @@
 (eprintln "scenario: an awsQuery operation with no input posts its action alone")
 (let [r (aws-query:ping)]
   (assert (= r:opts:body "Action=Ping") (string "the action: " r:opts:body)))
+
+(eprintln "scenario: an awsQuery call passes :region through to the request")
+(let [r (aws-query:get-thing "n" :region "eu-west-1")]
+  (assert (= r:opts:region "eu-west-1") (string "the region: " r:opts))
+  (assert (= r:opts:body "Action=GetThing&Name=n")
+          (string "the request's own keys win: " r:opts)))
 
 (eprintln "all aws-codegen scenarios passed")
