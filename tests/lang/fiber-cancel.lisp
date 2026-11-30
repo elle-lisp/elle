@@ -1,7 +1,6 @@
-(elle/epoch 13)
-# audited: 2026-09-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # `fiber/cancel` ends a fiber :dead for good, and `fiber/propagate` re-raises a caught signal.
-# tests/AGENTS.md
 # docs/signals/primitives.md
 
 ## ── cancel delivers its value ───────────────────────────────────────
@@ -159,11 +158,13 @@
 (def process ((import "std/process")))
 (def @process-join nil)
 (process:start (fn []
-                 (let* [victim (ev/spawn (fn []
-                          (ev/sleep 0.2)
-                          :never))
-                        killer (ev/spawn (fn []
-                          (fiber/cancel victim {:error :cancelled})))]
+                 (let* [victim (ev/spawn
+                                 (fn []
+                                   (ev/sleep 0.2)
+                                   :never))
+                        killer (ev/spawn
+                                 (fn []
+                                   (fiber/cancel victim {:error :cancelled})))]
                    (ev/join killer)
                    (assign process-join (protect (ev/join victim))))))
 (assert (not (first process-join))

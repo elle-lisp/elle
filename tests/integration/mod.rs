@@ -1,7 +1,7 @@
 // audited: 2026-11-30
 // Registers every integration test file, which is what makes one run.
 //
-// tests/AGENTS.md
+// tests/overview.md
 //
 // A file here is not compiled until it is named below, so an unregistered file
 // is a test suite that reports success having run nothing.

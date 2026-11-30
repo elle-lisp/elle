@@ -1,7 +1,6 @@
-(elle/epoch 13)
-# audited: 2026-09-28
+(elle/epoch 20)
+# audited: 2026-11-30
 # Timed bidi streams over an h2 session that keeps getting replaced, varying what the server does.
-# tests/AGENTS.md
 # docs/concurrency.md
 # docs/scheduler.md
 #
@@ -193,9 +192,10 @@
         (when (> cycle 0) (recycle))
         (if (get opts :concurrent)
           (let* [fibers (map (fn [_]
-                               (ev/spawn (fn []
-                                 (ev/timeout budget
-                                 (fn [] (do-bidi session msgs size))))))
+                               (ev/spawn
+                                 (fn []
+                                   (ev/timeout budget
+                                     (fn [] (do-bidi session msgs size))))))
                              (range 0 streams))
                  results (map ev/join fibers)]
             (each r in results
@@ -212,7 +212,7 @@
         (let [resp (ev/timeout unary-budget
                                (fn []
                                  (http2:send session "GET"
-                                 (concat "/health?i=" (string i)))))]
+                                   (concat "/health?i=" (string i)))))]
           (assert (not (nil? resp))
                   (string label ": unary request " (string i)
                           " reached its budget"))

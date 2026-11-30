@@ -1,7 +1,6 @@
-(elle/epoch 13)
-# audited: 2026-09-28
+(elle/epoch 20)
+# audited: 2026-11-30
 # Timed bidi streams over an h2 session that keeps getting replaced, varying the recycle.
-# tests/AGENTS.md
 # docs/concurrency.md
 # docs/scheduler.md
 #

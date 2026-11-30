@@ -1,6 +1,6 @@
 # Property tests
 
-<!-- audited: 2026-11-25 -->
+<!-- audited: 2026-11-30 -->
 
 Proptest checks an invariant over generated inputs, and shrinks a failing input to the smallest that still fails.
 
@@ -22,7 +22,7 @@ isolation is a unit test. A test written as an Elle program belongs in the
 [language suite](../lang/overview.md) or the
 [implementation suite](../impl/overview.md).
 
-[The tests guide](../AGENTS.md) says how to register a file and how to pick a
+[The tests guide](../overview.md) says how to register a file and how to pick a
 case count.
 
 ## The files
@@ -84,7 +84,7 @@ helpers follow, then the `proptest!` blocks, grouped by invariant. A plain
 
 ## Running
 
-[The suite table](../README.md) holds the command that runs every property
+[The suite table](../overview.md) holds the command that runs every property
 test.
 
 | Command | What it does |

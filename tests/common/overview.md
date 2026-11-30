@@ -1,6 +1,6 @@
 # Shared test helpers
 
-<!-- audited: 2026-11-23 -->
+<!-- audited: 2026-11-30 -->
 
 One copy of each helper the Rust tests share, so that no test file keeps a
 variant of its own.
@@ -25,4 +25,4 @@ Each helper carries its own docstring, and each file opens with what it holds.
 [mod.rs](mod.rs) also holds the rule every one-shot eval follows: inspect a
 result inside the closure the eval hands it to, while its heap is alive. It
 re-exports every reader but those of [documents.rs](documents.rs).
-[The tests guide](../AGENTS.md) names the helpers a new test reaches for first.
+[The tests guide](../overview.md) names the helpers a new test reaches for first.

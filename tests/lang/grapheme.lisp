@@ -1,7 +1,6 @@
-(elle/epoch 13)
-# audited: 2026-09-28
+(elle/epoch 20)
+# audited: 2026-11-30
 ## Grapheme cluster canaries: the cluster counts the embedded Unicode segmentation tables produce.
-## tests/AGENTS.md
 ## docs/strings.md
 ##
 ## length, get, slice, and reverse count UAX #29 extended grapheme
@@ -17,8 +16,8 @@
 # CRLF (rule GB3: CR x LF never splits)
 # ============================================================================
 
-# lib/http/transport.lisp and lib/irc.lisp strip a line terminator by dropping one
-# trailing grapheme; that is sound only while CRLF is a single cluster.
+# lib/irc.lisp strips a line terminator by dropping one trailing grapheme; that
+# is sound only while CRLF is a single cluster.
 (assert (= (length "\r\n") 1) "CRLF is one grapheme cluster")
 (assert (= (length "a\r\nb") 3) "embedded CRLF counts as one cluster")
 (assert (= (get "a\r\nb" 1) "\r\n") "get returns the whole CRLF cluster")

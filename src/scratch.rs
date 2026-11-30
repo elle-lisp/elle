@@ -1,7 +1,7 @@
-// audited: 2026-11-17
+// audited: 2026-11-30
 //! A scratch directory for an inline test, unique under the platform temp root and removed when it drops.
 //!
-//! tests/AGENTS.md
+//! tests/overview.md
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};

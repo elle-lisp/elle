@@ -1,7 +1,7 @@
-// audited: 2026-10-04
+// audited: 2026-11-30
 // No `.rs` or `.lisp` file in the tree names a hardcoded /tmp path.
 //
-// tests/AGENTS.md
+// tests/overview.md
 //
 // Temp paths must derive from the platform temp root — std::env::temp_dir()
 // in Rust, file/mktempdir / with-temp-dir in Elle — never a hardcoded /tmp

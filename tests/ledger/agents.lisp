@@ -2,5 +2,5 @@
 # audited: 2026-11-30
 # The ledger of tests/ratchet/agents.lisp, the generated index: both counts over the files git tracks, pinned at what the tree reads.
 (producer "tests/ratchet/agents.lisp")
-["hand-written indexes" :files 4]
+["hand-written indexes" :files 3]
 ["rows naming a file in a hand-written index" :rows 40]

@@ -1,8 +1,8 @@
-// audited: 2026-11-18
+// audited: 2026-11-30
 // The file-as-letrec pipeline, and what `import/load-file` reports when the file
 // it loads fails.
 //
-// tests/AGENTS.md
+// docs/modules.md
 //
 use super::*;
 

@@ -1,8 +1,8 @@
-// audited: 2026-11-23
+// audited: 2026-11-30
 // The unit-test harness: one module per file in this directory, each pulled
 // into the shared test binary.
 //
-// tests/AGENTS.md
+// tests/overview.md
 mod symbol {
     include!("symbol.rs");
 }

@@ -1,8 +1,7 @@
-(elle/epoch 15)
-# audited: 2026-10-21
+(elle/epoch 20)
+# audited: 2026-11-30
 # lib/sync.lisp's primitives: futex, lock, semaphore, condvar, rwlock, barrier, latch, once, queue, monitor.
 #
-# tests/AGENTS.md
 # docs/concurrency.md
 #
 
@@ -58,8 +57,8 @@
   (defn critical [id n]
     (lock:acquire)
     (repeat n
-            (let [v (counter 0)]
-              (put counter 0 (inc v))))
+      (let [v (counter 0)]
+        (put counter 0 (inc v))))
     (push log id)
     (lock:release))
   (let [a (ev/spawn (fn [] (critical :a 100)))
@@ -356,8 +355,8 @@
   (let [fibers (map (fn [_]
                       (ev/spawn (fn []
                                   (repeat 50
-                                  (mon:with (fn []
-                                    (put counter 0 (inc (counter 0)))))))))
+                                    (mon:with
+                                      (fn [] (put counter 0 (inc (counter 0)))))))))
                     [1 2 3 4])]
     (ev/join fibers)
     (assert (= 200 (counter 0)) "10b: monitor ensures mutual exclusion")))
