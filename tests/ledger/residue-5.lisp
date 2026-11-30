@@ -1,4 +1,4 @@
-(elle/epoch 19)
+(elle/epoch 20)
 # audited: 2026-11-29
 # The runner's residue ledger, part 5 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
@@ -62,7 +62,7 @@
 ["tests/lang/abort-unwind-waits.lisp" :residue 0]
 ["tests/lang/abort-waits-for-operation.lisp" :residue 0]
 ["tests/lang/agents-index.lisp" :residue 0]
-["tests/lang/agents-links.lisp" :residue 81 :note
+["tests/lang/agents-links.lisp" :residue 82 :note
  "each generated index the tree tracks adds to the count"]
 ["tests/lang/agents-tree.lisp" :residue 0]
 ["tests/lang/agents-write.lisp" :residue 0]

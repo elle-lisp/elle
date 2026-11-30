@@ -1,4 +1,4 @@
-(elle/epoch 19)
+(elle/epoch 20)
 # audited: 2026-11-29
 # The runner's residue ledger, part 7 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
@@ -34,7 +34,7 @@
 ["tests/lang/h2-close-on-dead-peer.lisp" :residue 8531]
 ["tests/lang/h2-flow.lisp" :residue 1361]
 ["tests/lang/h2-headers-in-process.lisp" :residue 1710]
-["tests/lang/h2-hpack-strings.lisp" :residue 3]
+["tests/lang/h2-hpack-strings.lisp" :residue 0]
 ["tests/lang/h2-huffman.lisp" :residue 3]
 ["tests/lang/h2-load-bodies.lisp" :residue 1117]
 ["tests/lang/h2-load-churn.lisp" :residue 3499]
@@ -43,11 +43,11 @@
 ["tests/lang/h2-load-volume.lisp" :residue 1117]
 ["tests/lang/h2-load-width.lisp" :residue 1502]
 ["tests/lang/h2-max-frame-size.lisp" :residue 1252]
-["tests/lang/h2-modules.lisp" :residue 7]
+["tests/lang/h2-modules.lisp" :residue 0]
 ["tests/lang/h2-recycle-cleanup.lisp" :residue 1859]
 ["tests/lang/h2-rfc9113.lisp" :residue 1313]
 ["tests/lang/h2-send-closed.lisp" :residue 1121]
-["tests/lang/h2-server.lisp" :residue 2610]
+["tests/lang/h2-server.lisp" :residue 2606]
 ["tests/lang/h2-stream-fanout.lisp" :residue 1735]
 ["tests/lang/h2-stream-layers.lisp" :residue 1534]
 ["tests/lang/h2-stream-share.lisp" :residue 2004]
