@@ -1,6 +1,6 @@
 // audited: 2026-11-30
-//! The dynamic-parameter id counter: the one mint in the process, the
-//! watermark a hydrated image raises it past, and the mark the first boot left.
+//! The parameter id counter: the one mint in the process, the watermark an
+//! image raises it past, and the mark the first boot left.
 //!
 //! docs/impl/image/sealing.md
 //! docs/impl/send/bytes.md
