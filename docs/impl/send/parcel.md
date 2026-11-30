@@ -6,9 +6,7 @@ What a parcel holds, how a store detaches a sealed region into one, and how
 another store attaches it.
 
 [The send design](../send.md) owns the argument, and [the walk](walk.md) owns
-the sealed region a parcel starts from. Everything here is implemented but step
-3 of the seal, which lands with the channels milestone ([the plan](plan.md)).
-Until then a carried receiver's buffer stays where it is.
+the sealed region a parcel starts from. Everything here is implemented.
 
 ## What a parcel holds
 

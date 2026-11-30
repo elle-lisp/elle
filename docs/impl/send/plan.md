@@ -7,7 +7,7 @@ the risks still open.
 
 [The send design](../send.md) owns the argument, and
 [mutable stores in region pages](../mutable.md) owns the foundation. The first
-four milestones have landed, and nothing else here has.
+five milestones have landed, and nothing else here has.
 
 ## Landing order
 
@@ -170,8 +170,8 @@ guards a behavior its milestone must keep.
 ### channels
 
 - **The crash.** A worker sends a heap string on a channel and exits, and the
-  receiver reads the string after the join. Today the process faults with
-  SIGSEGV, in release and in debug.
+  receiver reads the string after the worker's heap is gone. Today the process
+  faults with SIGSEGV, in release and in debug.
 - **The buffer.** A worker enqueues two heap strings on a channel of its own,
   answers the receiver as its result, and exits. The joiner receives both, in
   order. Today it faults, because crossing does not seal the buffer.
@@ -181,19 +181,20 @@ guards a behavior its milestone must keep.
 - **Local channels share.** On a channel that never crossed, the received
   message is `%identical?` to the sent one. Sealing every send would break this
   pin.
-- **A refused crossing changes nothing.** A receiver whose buffer holds a file
-  port fails its spawn. The channel still shares: a later message is
-  `%identical?` on receipt, and the port is still received.
+- **A refused crossing changes nothing.** A receiver whose buffer holds a fiber
+  fails its spawn with `:send-error`. The channel still shares: the fiber is
+  still received, and a later message is `%identical?` on receipt.
 - **A refused send.** `chan/send` of a fiber on a crossed channel raises
   `:send-error` and enqueues nothing.
 - **Crossed channels copy.** A push into an `@array` after its send is
   invisible to a receiver on another thread, and an immediate arrives as
   itself.
 - **Carried halves.** A sender that rides inside a message on a crossed channel
-  delivers to its receiver on the first thread, and its own channel reads as
-  crossed.
-- **One store.** In a debug build, every heap message a receive answers lies in
-  the receiving store.
+  delivers to its receiver on the first thread. Its own channel has crossed, so
+  a message the first thread then sends on it arrives there as a copy.
+- **One store.** In a debug build, a receive that meets a heap message of
+  another store panics, and the panic says so. Today the receive answers the
+  message.
 
 ### bytes
 

@@ -306,12 +306,11 @@ or `[:disconnected]`, and a receive answers `[:ok msg]`, `[:empty]` or
 (chan/close-recv rx)                     # close receiver half
 ```
 
-A channel passes the value itself, never a copy. Across threads, a receiver
-of a heap value reads the sender's heap, so the message is valid only while
-the sending thread lives. Do not send a heap value from a worker that exits
-before the receive. The receiver then reads freed pages, and the process
-faults. Send an immediate, or return the value as the worker's result.
-[Sending a region](impl/send.md) designs the fix.
+A channel whose halves stay on one thread passes the value itself. Once a half
+crosses to another thread, `chan/send` copies a heap message as a spawn copies
+its closure, and a value the copy cannot carry raises a `:send-error`. A
+receiver that crosses takes its waiting messages as copies, so a message
+outlives the worker that sent it ([sending a region](impl/send.md)).
 
 ## See also
 

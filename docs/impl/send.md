@@ -17,8 +17,8 @@ carry the mechanism:
 | [the plan](send/plan.md) | the landing order, the pins and the open risks |
 
 [Mutable stores in region pages](mutable.md) owns the foundation this rests
-on. The foundation, the policy walk, the parcel and spawn are the parts
-implemented ([the plan](send/plan.md)). The copy is [the dumper's](image/dumping.md), and
+on. The foundation, the policy walk, the parcel, spawn and channels are the
+parts implemented ([the plan](send/plan.md)). The copy is [the dumper's](image/dumping.md), and
 the bytes are [an image](image.md).
 
 ## The problem
@@ -34,11 +34,11 @@ cross at all.
 The image dumper already walks the same graph into a sealed region, so every
 new heap variant is written into two walks.
 
-A channel uses neither. `chan/send` enqueues the value itself, so across
-threads the receiver reads the sender's heap without holding a count on it.
-When the sending worker exits, its heap tears down, and the receiver reads freed
-pages: a worker that sends a heap string and exits crashes the process that
-receives it, where an integer crosses fine.
+A channel that enqueues the value itself lets a receiver on another thread
+read the sender's heap without holding a count on it. When the sending worker
+exits, its heap tears down, and the receiver reads freed pages: a worker that
+sends a heap string and exits crashes the process that receives it, where an
+integer crosses fine.
 
 `SendValue` has no byte form, and a process boundary needs bytes
 ([fleet](fleet.md)).

@@ -6,9 +6,8 @@ How a channel passes a value on one thread and a parcel across threads, and
 seals its buffer when a receiver leaves.
 
 [The send design](../send.md) owns the argument, and [the parcel](parcel.md)
-owns seal and attach. [Threads](../../threads.md) states what a program sees,
-and it changes with the milestone that lands this. Nothing here is implemented
-yet.
+owns seal and attach. [Threads](../../threads.md) states what a program sees.
+Everything here is implemented.
 
 ## A message is a value or a parcel
 
@@ -19,18 +18,17 @@ pub(crate) enum Message {
 }
 ```
 
-`Message` takes the place of the wrapper around a bare `Value` in
-[chan.rs](../../../src/primitives/chan.rs). An immediate rides as a `Value` on
-every channel.
+The crossbeam buffer of every channel holds a `Message`. An immediate rides as
+a `Value` on every channel. A heap `Value` never leaves its home thread, which
+is the argument that makes `Message` `Send`.
 
 ## The shared record
 
-Every half of a channel shares one wake list today. That record grows into the
-channel's shared state, and every half holds it:
+Every half of a channel holds one `Shared` record:
 
 | Field | Holds |
 |-------|-------|
-| the wake list | the wake fds of parked selectors, as today |
+| the wake list | the wake fds of parked selectors, behind its own `Arc`, which a parked selector holds too |
 | the phase | local, crossed or sealed |
 | the prefix | messages a receiver reads before the crossbeam buffer |
 
@@ -49,10 +47,11 @@ with no walk, and it carries one integer.
 ## Send
 
 1. An immediate enqueues as a `Value` in every phase.
-2. On a local channel a heap value enqueues as a `Value`, with the retain it
-   takes today.
+2. On a local channel a heap value enqueues as a `Value`, and the send retains
+   its region for the buffer.
 3. On a crossed or sealed channel `chan/send` seals the heap value and
-   enqueues the parcel. A refusal raises `:send-error` and enqueues nothing.
+   enqueues the parcel. A refusal raises `:send-error` and enqueues nothing. A
+   parcel takes no retain, because its pages have left the sender's heap.
 
 A full bounded channel answers `[:full]` before step 3 seals anything. A race
 that fills the channel after the check drops the parcel.
@@ -65,11 +64,12 @@ receiver's prefix first, in index order, and then the crossbeam buffer.
 [select.rs](../../../src/primitives/chan/prims/select.rs) call it. A receiver
 is disconnected only when its prefix is empty and crossbeam says so.
 
-- A `Value` answers as it does today, and a heap value releases its retain
-  after the result holds it. In a debug build the receive asserts that the
-  value lies in the receiving store.
+- A `Value` answers as a local message does, and a heap value releases its
+  retain after the result holds it. In a debug build a heap value that lies in
+  another store panics, and the panic says so.
 - A `Sealed` message attaches. The result array takes its reference to the
-  root, and then the receive releases the reference the attach answered.
+  root, and then the receive releases the reference the attach answered. An
+  attach that refuses raises `:send-error`.
 
 ## A receiver's crossing seals the buffer
 
@@ -87,10 +87,13 @@ the walk succeeds, in two steps, so a refused send changes no channel.
 2. Seal each heap `Value` in the prefix into a parcel, into a staged list. A
    refusal fails the whole send and leaves the prefix as step 1 left it.
 
-A buffered message can carry a half of a channel this send is already staging.
-The inner seal records that half and stages nothing for it.
+A buffered message can carry halves of its own. Its seal settles them as the
+outer seal does, so a receiver of another unsealed channel stages that
+channel's buffer within the same send. A half of a channel the send is already
+staging stages nothing more.
 
-**Commit.** Nothing here can fail.
+**Commit.** Nothing here can fail. It covers every channel the whole send
+staged or carried.
 
 1. Put each staged parcel in the place of its value, and release the retain
    that value held.
@@ -104,7 +107,8 @@ is still at home.
 
 The walk runs on the home thread before the parcel exists, and the parcel's
 hand-off synchronizes the two threads. So no send on another thread precedes
-the phase it reads.
+the phase it reads. A receiver of an unsealed channel lives on that channel's
+home thread, so only that thread stages a prefix.
 
 A prefix message no longer counts against a bounded channel's capacity. A
 channel can therefore hold its capacity again while a prefix drains.
@@ -117,6 +121,8 @@ channel can therefore hold its capacity again while a prefix drains.
 - A fiber on the home thread that reads a crossed channel reads a copy.
 - `chan/send` on a crossed channel raises `:send-error` on a value the move
   policy refuses.
+- A spawn whose closure carries a receiver fails with `:send-error` when the
+  receiver's buffer holds a value the move policy refuses.
 - A channel that never leaves its thread behaves as it does today.
 
 ## Every route runs the walk
@@ -130,9 +136,11 @@ that finds a route added without one.
 
 | File | Change |
 |------|--------|
-| [chan.rs](../../../src/primitives/chan.rs) | `Message`, and the shared record on both halves |
-| [wake.rs](../../../src/primitives/chan/wake.rs) | the wake list as a field of the shared record |
-| [prims.rs](../../../src/primitives/chan/prims.rs) | the sealed send, the one receive function, and the guards that go |
+| [chan.rs](../../../src/primitives/chan.rs) | the shared record on both halves |
+| new, beside [chan.rs](../../../src/primitives/chan.rs) | `Message`, and `Shared` with its phase and prefix |
+| [prims.rs](../../../src/primitives/chan/prims.rs) | the sealed send, and the retain and release without their foreign-heap guards |
+| new, beside [prims.rs](../../../src/primitives/chan/prims.rs) | the one receive function, and the delivery of a value or a parcel |
 | [select.rs](../../../src/primitives/chan/prims/select.rs) | both select paths through that function |
 | [thread.rs](../../../src/value/heap/thread.rs) | the completion channel's shared record |
-| the parcel's module | stage and commit |
+| new, beside the parcel's module | stage and commit |
+| new, beside [ctx.rs](../../../src/primitives/ctx.rs) | seal and attach through a primitive's ctx, which spawn, join and the channel share |
