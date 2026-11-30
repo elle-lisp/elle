@@ -1,5 +1,5 @@
-(elle/epoch 18)
-# audited: 2026-11-24
+(elle/epoch 19)
+# audited: 2026-11-29
 # compile/primitives answers each Rust primitive's metadata, its declared signature included.
 # docs/spec/form.md
 
@@ -77,6 +77,8 @@
         "a fresh list borrows each element")
 (assert (declares? "array" [] :returned :fresh)
         "a fresh array borrows each element")
+(assert (declares? "struct" [] :returned :fresh)
+        "a fresh struct borrows each key and each value")
 (assert (declares? "@array" [] [:stored :result] :fresh)
         "a fresh @array takes each element")
 (assert (declares? "%push-array" [:returned [:stored :result]] nil :fresh)
@@ -102,8 +104,8 @@
 # for false fails on it too.
 (assert (= true (get (get (find-prim "@array") :spec) :mutable))
         "a fresh @array is declared mutable")
-(each name in ["array" "list" "%pair" "%push-array" "%push-array-mut" "insert"
-               "fiber/resume" "%freeze"]
+(each name in ["array" "list" "struct" "%pair" "%push-array" "%push-array-mut"
+               "insert" "fiber/resume" "%freeze"]
   (assert (= false (get (get (find-prim name) :spec) :mutable))
           "every other declaration says its result is not mutable"))
 

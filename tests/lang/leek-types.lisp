@@ -10,7 +10,8 @@
 # integer. A leek that counted the items of any region would answer 2 for the
 # ArrayMutLen of a pair, and one that took a mutable array alone would answer
 # 0 for an array. A leek that read a cell as a host value would answer a type
-# for it, and 0 for its ArrayMutLen.
+# for it, and 0 for its ArrayMutLen. A leek with no witness of a struct would
+# stop its TypeOf with :bad-operand.
 
 (include-file "leek/helpers.lisp")
 
@@ -24,7 +25,8 @@
    [:array-mut [(const-of 0 7) (array-of 5 [0 0])] true]
    [:array [(const-of 0 7) (native-of 1 "array") (call-of 5 1 [0 0])] true]
    [:pair [(const-of 0 7) (const-of 1 ()) (pair-of 5 0 1)] true]
-   [:closure [(closure-of 5 0 [])] true]])
+   [:closure [(closure-of 5 0 [])] true]
+   [:struct [(const-of 0 :k) (native-of 1 "struct") (call-of 5 1 [0 0])] true]])
 
 (def k (function [(make-block 0 [(const-of 0 nil)] (ret 0))] :id 0))
 
@@ -51,7 +53,8 @@
    :array-mut :@array
    :array :array
    :pair :list
-   :closure :closure})
+   :closure :closure
+   :struct :struct})
 
 # Each type check, and the samples it is true for.
 (def checks
@@ -66,7 +69,7 @@
    :is-array |:array|
    :is-array-mut |:array-mut|
    :is-closure |:closure|
-   :is-struct ||
+   :is-struct |:struct|
    :is-struct-mut ||
    :is-set ||
    :is-set-mut ||

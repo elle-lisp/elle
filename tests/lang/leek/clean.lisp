@@ -18,6 +18,7 @@
 (include-file "deep.lisp")
 (include-file "declared.lisp")
 (include-file "fibers.lisp")
+(include-file "structs.lisp")
 
 (def clean-units
   [["pair-reader :first" [(pair-reader :first)] []]
@@ -77,4 +78,5 @@
    ["first-param" first-param []] ["handed" handed []] ["tidy" tidy []]
    ["abandoned-twin" abandoned-twin []] ["parked" parked []] ["taken" taken []]
    ["released-inside" released-inside []] ["typed" (typed :type-of) []]
-   ["recovers" recovers []]])
+   ["recovers" recovers []] ["keyed :k" [(keyed :k)] []]
+   ["keyed :j" [(keyed :j)] []] ["boxed" [boxed] []]])

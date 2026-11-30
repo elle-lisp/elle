@@ -8,7 +8,8 @@
 # by its contents would take the slice for its argument, and would see no
 # item lost where an equal one replaced it. A check that took a copy for a new
 # value would pass the head of `a-pair` as a fresh result, and one that took
-# an immediate for one would pass `(list)`. A check that held an immediate to
+# an immediate for one would pass `(list)`. A check that read no item of a
+# struct would pass a struct that holds a borrowed array. A check that held an immediate to
 # the rows of a copy would stop a call of `fits`. A check whose walk stopped
 # at a freed region would not find x below the freed p. A leek that read a
 # crossing, a resumed parameter or a payload result as any other mode would
@@ -70,6 +71,8 @@
     (spec-of [] :fresh :rest :returned :mutable true) [] []]
    ["a fresh result that holds a borrowed argument" "array"
     (spec-of [] :fresh :rest :borrowed) [(array-of 0 [])] [0]]
+   ["a struct that holds a borrowed argument" "struct"
+    (spec-of [] :fresh :rest :borrowed) [(const-of 0 :k) (array-of 1 [])] [0 1]]
    ["an itself result that is another argument" "%push-array-mut"
     (spec-of [:returned [:stored [:param 0]]] [:itself 1])
     [(array-of 0 []) (array-of 1 [])] [0 1]]
