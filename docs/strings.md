@@ -1,6 +1,6 @@
 # Strings
 
-<!-- audited: 2026-10-20 -->
+<!-- audited: 2026-11-30 -->
 
 Strings are immutable sequences of grapheme clusters. All string operations
 use the `string/` prefix. `@"..."` creates a mutable string.
@@ -35,9 +35,77 @@ Grapheme count and byte count differ for multi-byte characters:
 
 # join a collection with a separator
 (string/join ["a" "b" "c"] ",")    # => "a,b,c"
+```
 
-# format with placeholders
-(string/format "{} + {} = {}" 1 2 3)  # => "1 + 2 = 3"
+## Formatting
+
+`string/format` fills the placeholders of a template. A template takes its
+arguments in order or by keyword, and one template cannot do both.
+
+```lisp
+(assert (= (string/format "{} + {} = {}" 1 2 3) "1 + 2 = 3")
+        "a positional template takes its arguments in order")
+(assert (= (string/format "{name} is {age}" :name "Alice" :age 30)
+           "Alice is 30")
+        "a named template takes a keyword and a value per name")
+(assert (= (string/format "literal {{braces}}") "literal {braces}")
+        "a doubled brace outside a placeholder stands for one brace")
+(assert (= (string/format "{} at {}" :io [:a 1]) "io at [a 1]")
+        "a value that is not a number or a string renders as string renders it")
+```
+
+A positional template takes one argument per placeholder. In a named
+template, every placeholder's name needs a key, and every key needs a
+placeholder. A template with no placeholder answers itself and reads no
+argument ([#1633](https://github.com/elle-lisp/elle/issues/1633)).
+
+A placeholder is `{name:spec}`, and either half may be absent. A spec is
+`[[fill]align][width][.precision][type]`:
+
+| Part | Meaning |
+|------|---------|
+| align | `<` left, `>` right, `^` center. A number aligns right by default, and any other value left |
+| fill | The character before the align character. The default is a space |
+| width | The least number of characters. A `0` before the width fills with zeros and aligns right |
+| precision | The decimal places of a number under `f` or `e`, or of a float with no type. The most characters of a value that is not a number |
+| type | `d` decimal, `x` and `X` hex, `o` octal, `b` binary, `f` fixed point, `e` scientific, `s` string |
+
+A float under `d`, `x`, `X`, `o` or `b` loses its fraction. A string, or any
+value that is not a number, takes no type but `s`, and a number takes every
+type but `s`. The zero fill goes in front of a minus sign as well
+([#1634](https://github.com/elle-lisp/elle/issues/1634)).
+
+```lisp
+(assert (= (string/format "{:.2f}" 3.14159) "3.14") "two decimal places")
+(assert (= (string/format "{:>4}|{:<4}|{:^6}|" "ab" 1 "ab") "  ab|1   |  ab  |")
+        "align right, left and center")
+(assert (= (string/format "{:*^10}" "hi") "****hi****") "a fill character")
+(assert (= (string/format "{:05d}" 42) "00042") "a zero fill")
+(assert (= (string/format "{:x} {:X} {:o} {:b}" 255 255 8 5) "ff FF 10 101")
+        "the integer bases")
+(assert (= (string/format "{:e} {:f} {:d}" 1234.5 3 3.7) "1.2345e3 3.0 3")
+        "a type converts between an integer and a float")
+(assert (= (string/format "{:.2}" "hello") "he") "a string's precision")
+```
+
+Every failure raises `format-error`, but for two `type-error`s: a template
+that is not a string, and a key that is not a keyword.
+
+```lisp
+(defn format-failure [& args]
+  (get (last (protect (string/format ;args))) :error))
+(assert (= (format-failure 1) :type-error) "the template is not a string")
+(assert (= (format-failure "{a}" "a" 1) :type-error) "a key is not a keyword")
+(assert (= (format-failure "{} {a}" 1 :a 2) :format-error)
+        "the template mixes the two kinds of placeholder")
+(assert (= (format-failure "{} {}" 1) :format-error)
+        "too few positional arguments")
+(assert (= (format-failure "{a}" :a 1 :b 2) :format-error)
+        "a key no placeholder names")
+(assert (= (format-failure "{" ) :format-error) "an unmatched brace")
+(assert (= (format-failure "{:*10}" 1) :format-error)
+        "a fill with no align character")
+(assert (= (format-failure "{:d}" "s") :format-error) "a string under d")
 ```
 
 ## Search and test

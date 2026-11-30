@@ -1,7 +1,7 @@
-// audited: 2026-11-20
+// audited: 2026-11-30
 //! The `string/format` primitive: it parses the template, then substitutes positional or named arguments.
 //!
-//! src/primitives/format/AGENTS.md
+//! src/primitives/format/overview.md
 
 use crate::primitives::def::RegionEffect;
 use crate::signals::Signal;

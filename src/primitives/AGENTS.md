@@ -10,6 +10,6 @@ Up: [..](../AGENTS.md)
 
 ## Directories
 
-- [format/](format/AGENTS.md) — (empty)
+- [format/](format/AGENTS.md) — How the `string/format` primitive divides its work: parse the template, check the arguments, render each value, splice the output.
 - [json/](json/AGENTS.md) — JSON Support
 - [subprocess/](subprocess/AGENTS.md) — (empty)
