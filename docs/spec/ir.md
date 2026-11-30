@@ -56,16 +56,19 @@ A call instruction also carries six fields of the count protocol: `moves`,
 
 ## Instances
 
-[The Sink rule](signature.md) lets a call site choose a parameter's mode, so
-one function runs as more than one instance.
+The Sink rule and the Call to a parameter rule ([signatures](signature.md))
+let a call site choose for a parameter, so one function runs as more than one
+instance.
 
 The lowering emits one body per function, in which each release and each
-onward call that depends on a parameter's mode is marked with that parameter.
-An instance is that body stamped for one choice of modes, built when a call
-site asks for it, and a Call names the instance it calls.
+onward call that depends on a parameter is marked with that parameter. An
+instance is that body stamped for one choice, built when a call site asks for
+it, and a Call names the instance it calls.
 
-- A choice of modes says which parameters are sunk, and which parameters
-  borrow from each sunk one.
+- A choice says which parameters are sunk, and which parameters borrow from
+  each sunk one.
+- A choice for a function polymorphic in a parameter also names the function
+  a call site passes there ([signatures](signature.md)).
 - An instance may take an argument the function does not declare, which
   exists to be released.
 - An instance holds plain releases and no mark. The verifier checks each
@@ -74,11 +77,13 @@ site asks for it, and a Call names the instance it calls.
   stores.
 
 A closure value is the instance that takes no parameter sunk and no extra
-argument. A call that names its callee by its code, as a closure constant or a
-closure id ([the callees](callees.md)), may name any instance of that code. A
-call through any other value runs the instance the value is, so no value needs
-an instance stamped after it was made. [Indirect](indirect.md) shows what such
-a call lends.
+argument. Its maker cannot name the function that a later call passes to a
+parameter, so a closure value of a function polymorphic in a parameter is
+refused, a target ([the judgment](judgment.md)). A call that names its callee
+by its code, as a closure constant or a closure id ([the callees](callees.md)),
+may name any instance of that code. A call through any other value runs the
+instance the value is, so no value needs an instance stamped after it was made.
+[Indirect](indirect.md) shows what such a call lends.
 
 ## A data form
 

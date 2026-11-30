@@ -118,16 +118,26 @@ that passes an environment.
 Every `module:field` call is such a call today
 ([#1232](https://github.com/elle-lisp/elle/issues/1232)).
 
-Each native declares its signature, as the next section says, and a call to a
+Each native declares its signature, as a later section says, and a call to a
 native with no declaration is refused. Every plugin primitive is refused until
 the plugin ABI carries a signature.
 
-One rule for a call to a parameter is a target
-([the judgment](judgment.md)): the call records a requirement on that
-argument's signature in the function's own signature. Each call site checks
-the requirement at compile time, and an argument that does not fit is refused.
-The call runs the instance its closure value is ([the region IR](ir.md)), so
-it sinks no argument and passes no owner.
+## A call to a parameter
+
+A function that calls a parameter, or passes one where its callee calls it, is
+polymorphic in that parameter. Its signature and its releases depend on the
+function that a call site passes there.
+
+| Rule | Statement |
+|------|-----------|
+| Call to a parameter | A call to a parameter reads the signature of the function that the call site passes there; where the call site passes its own parameter, its own call sites choose. |
+
+Each call site whose argument there is known names the instance stamped for
+that argument ([the region IR](ir.md)). An argument that does not fit draws
+the refusal the rules give that instance, and a call site that passes a value
+whose signature the compiler cannot read is refused. The call to the parameter
+runs the instance its closure value is, so it sinks no argument and passes no
+owner. [Indirect](indirect.md) writes the rule.
 
 ## A native's signature
 

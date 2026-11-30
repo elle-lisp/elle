@@ -1,18 +1,43 @@
-# A call through a value, in Datalog
+# A call to a parameter, in Datalog
 
 <!-- audited: 2026-11-30 -->
 
-How a call to a parameter lends each argument and passes no owner, as Datalog that runs on proof.
+How a call to a parameter reads the signature its call site passes, and lends each argument, as Datalog that runs on proof.
 
-[The region IR](ir.md) says which instance a closure value is.
-[Sink](sink.md) and [Owner not passed](owner.md) each read `lends(f, i)`,
-which holds only where `f` names a function whose parameters the rules read. A
-value names no function, so a call through one sinks nothing and passes no
-owner, and no clause of its own is needed. The caller then releases what it
-passes. A call to a parameter is a target ([signatures](signature.md)), so the
-facts here say only what the call lends. A call through a value that no
-parameter holds is refused ([refused](refused.md)), so each unit here calls a
-parameter.
+[Signatures](signature.md) holds the Call to a parameter rule in words, and
+[call](call.md) reads each signature fact by the callee's name.
+
+| Fact | Holds when |
+|------|------------|
+| `passes(x, f)` | the instance is stamped where a call site passes the function `f` as its parameter `x` |
+
+## The rules
+
+| Rule | Datalog |
+|------|---------|
+| Call to a parameter | `s(x, …) :- passes(x, f), s(f, …).` for each signature fact `s`: `stored`, `returned`, `itself`, `fresh`, `borrows` and `through` |
+| Call to a parameter | `passes(x, f) :- passes(h, f).` where the call site passes the caller's parameter `h` as `x`, and the caller's instance holds `passes(h, f)` |
+
+A call to `x` then reads the signature of `f` under the rules of
+[call](call.md), [return](return.md) and [borrows](borrows.md). A call site
+that passes no function there stamps no instance, and a call through a value
+that no parameter holds is refused ([refused](refused.md)).
+
+No clause derives `lends(x, i)`, which [Sink](sink.md) and
+[Owner not passed](owner.md) each read. The call runs the instance its closure
+value is ([the region IR](ir.md)), so it sinks nothing and passes no owner, and
+the caller releases what it passes.
+
+In `mp`, the shape of `map`, the call's result is stored into `acc`. Where a
+call site passes `sized`, whose result is fresh, the fiber holds `r` and the
+store moves it. Where a call site passes `head`, whose result is borrowed from
+its parameter, `r` is read out of `x`, and the store is refused under the Store
+inside a unit rule.
+
+In `apx`, a call site that passes `note` from [stored](stored.md) makes `apx`
+store `x` into `journal`. `outer` passes its own parameter `h` to `apx`, so
+where a call site passes `note` to `outer`, `outer` names the instance of
+`apx` that holds `passes(g, note)`, and stores `y` into `journal` too.
 
 In `ap`, the call at step 1 calls the parameter `g`, and it is the last use of
 `a`. `g` is the instance that takes no parameter sunk, so the call lends `a`,

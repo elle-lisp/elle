@@ -245,5 +245,8 @@ the fiber comes to hold:
   owners. They wait until [the data form](form.md) names the instance a call
   calls. A sink the verifier derives at a call is sound only where the call
   names the sunk instance.
+- The instance of a function polymorphic in a parameter, which reads the
+  claimed signature of the function a call site passes there
+  ([indirect](indirect.md)). It waits for the same naming.
 - The check of a function against its own claimed signature, and the One
   place target of [place](place.md) with it.

@@ -82,7 +82,7 @@ specification.
 | Target | Stated in |
 |--------|-----------|
 | The crossing of a fiber | [the ownership rules](ownership.md) and [crossing](crossing.md) |
-| A call to a parameter | [signatures](signature.md) |
+| A closure value of a function polymorphic in a parameter | [the region IR](ir.md) |
 | The five instructions that store or allocate by a run-time tag | [the region IR](ir.md) |
 | A value live after a join in two states | [release](release.md) and [states](states.md) |
 | A value made again while the value made before is live | [again](again.md) |
