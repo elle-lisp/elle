@@ -10,8 +10,8 @@
 //! binding. So the scan tracks two sets of names: the ones a read at this
 //! point finds, and the ones a read inside a function opened here finds.
 
-use super::{def_of, flat, special};
-use crate::epoch::placement::reads::{bound, names_read, without};
+use super::{flat, special, Def};
+use crate::epoch::names::{bound, names_read, without};
 use crate::syntax::{Span, Syntax, SyntaxKind};
 
 /// A read of a name the scan looks for.
@@ -36,8 +36,8 @@ pub(super) fn form_reads<'t>(
         lambda: false,
         calls: calls.to_vec(),
     };
-    match def_of(node) {
-        Some(def) => scan.node(&def.items[2], &live),
+    match Def::of(node) {
+        Some(def) => scan.node(def.value(), &live),
         None => scan.node(node, &live),
     }
     scan.reads
@@ -218,8 +218,8 @@ impl<'t> Scan<'t> {
         let forms = flat(forms);
         let all: Vec<&str> = forms
             .iter()
-            .filter_map(|f| def_of(f).and_then(|d| d.names().ok()))
-            .flatten()
+            .filter_map(|f| Def::of(f))
+            .flat_map(|d| d.names())
             .collect();
         let in_lambda = without(&live.in_lambda, &all);
         let mut calls = live.calls.clone();
@@ -232,10 +232,10 @@ impl<'t> Scan<'t> {
                 lambda: live.lambda,
                 calls: calls.clone(),
             };
-            match def_of(form) {
+            match Def::of(form) {
                 Some(def) => {
-                    self.node(&def.items[2], &here);
-                    seen.extend(def.names().unwrap_or_default());
+                    self.node(def.value(), &here);
+                    seen.extend(def.names());
                 }
                 None => self.node(form, &here),
             }

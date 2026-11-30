@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-11-30
 //! Epoch-based migration system.
 //!
 //! docs/epochs.md
@@ -37,7 +37,7 @@
 
 pub(crate) mod fold;
 pub(crate) mod forward;
-pub(crate) mod placement;
+mod names;
 pub mod rules;
 pub mod seconds;
 pub mod transform;

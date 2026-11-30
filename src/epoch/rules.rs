@@ -253,10 +253,6 @@ pub enum MigrationRule {
     /// table rules, and over a module alone; `crate::epoch::fold` reads the
     /// forms.
     FoldModule,
-    /// Move a def that stands outside a body into a let. Runs after every
-    /// rule but `DefsBeforeReads`; `crate::epoch::placement` reads where each
-    /// def goes.
-    DefIntoLet,
     /// Refuse a body across the epoch that binds a name from its def onward,
     /// where a function reads a name before the body's def of it. Changes no
     /// form. Runs last; `crate::epoch::forward` reads each body.

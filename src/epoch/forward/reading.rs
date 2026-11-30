@@ -4,7 +4,7 @@
 //! docs/epochs/bodies.md
 
 use super::scan::{form_reads, Read};
-use super::{def_of, flat};
+use super::{flat, Def};
 use crate::syntax::Syntax;
 
 /// The forward reads in the body whose forms are `forms`, form by form.
@@ -13,10 +13,7 @@ pub(super) fn forward(forms: &[Syntax]) -> Vec<Read<'_>> {
     // Where each name's first def stands.
     let mut first_def: Vec<(&str, usize)> = Vec::new();
     for (k, form) in forms.iter().enumerate() {
-        for name in def_of(form)
-            .and_then(|d| d.names().ok())
-            .unwrap_or_default()
-        {
+        for name in Def::of(form).map(|d| d.names()).unwrap_or_default() {
             if !first_def.iter().any(|(n, _)| *n == name) {
                 first_def.push((name, k));
             }

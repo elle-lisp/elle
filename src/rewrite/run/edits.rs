@@ -278,18 +278,15 @@ pub(super) fn skip_pipe_form(tokens: &[(Token<'_>, usize, usize)], start: usize)
     pos
 }
 
-mod assigns;
-mod defs;
 mod flatten;
 mod fold;
 mod forward;
 mod replace;
-pub(crate) use defs::{note_lines, place_defs};
 pub(crate) use flatten::{
     collect_bracket_edits, collect_flatten_clause_edits, collect_flatten_edits,
 };
 pub(crate) use fold::fold_module;
-pub(crate) use forward::forward_notes;
+pub(crate) use forward::{forward_notes, note_lines};
 pub(crate) use replace::collect_replace_edits;
 
 /// Collect the edits that rewrite each millisecond duration a call named in

@@ -151,8 +151,9 @@ static LATER: &[Migration] = &[
     },
     Migration {
         epoch: 17,
-        summary: "a def binds only in a body: one outside a body moves into a let",
-        rules: &[MigrationRule::DefIntoLet],
+        summary: "a def binds only directly in a body, a change no rule can carry: \
+                  the compiler refuses a def anywhere else",
+        rules: &[],
         lexical: &[],
     },
     Migration {

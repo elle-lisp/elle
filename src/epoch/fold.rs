@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-11-30
 //! The epoch 16 rule's reading of a module: whether its forms fold into its last fn form, and how.
 //!
 //! docs/epochs.md
@@ -8,7 +8,7 @@
 //! tree migration applies it through [`apply`], and `elle rewrite` turns the
 //! same plan into edits of the text, so the two cannot fold a module apart.
 
-use super::placement::reads::bound;
+use super::names::bound;
 use super::rules::{migrations_in_range, MigrationRule};
 use crate::syntax::{Syntax, SyntaxArena, SyntaxKind};
 

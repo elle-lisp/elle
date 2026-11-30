@@ -10,7 +10,7 @@
 //! names no special form, and no def of the body, may be a macro call, and they
 //! read no part of it.
 
-use super::placement::{is_begin, Def, Kind};
+use super::names::bound;
 use super::rules::{migrations_in_range, MigrationRule};
 use crate::hir::analyze::forms::registry::special_form;
 use crate::syntax::{Span, Syntax};
@@ -49,10 +49,41 @@ pub(crate) fn refusals(forms: &[Syntax]) -> Vec<Refusal> {
     out
 }
 
-/// `node` as a def the rule reads: a `def` or a `var`. A `defn` is a macro
-/// call.
-fn def_of(node: &Syntax) -> Option<Def<'_>> {
-    Def::of(node).filter(|def| def.kind != Kind::Defn)
+/// A `def` or `var` form. A `defn` is a macro call, which the rule reads no
+/// part of.
+#[derive(Clone, Copy)]
+struct Def<'t> {
+    /// The form's elements: the head, the name or pattern, then the value.
+    items: &'t [Syntax],
+}
+
+impl<'t> Def<'t> {
+    /// `node` as a def, or `None` when it is no `def` or `var` of two operands.
+    fn of(node: &'t Syntax) -> Option<Def<'t>> {
+        let items = node.as_list()?;
+        let head = items.first()?.as_symbol()?;
+        (matches!(head, "def" | "var") && items.len() == 3).then_some(Def { items })
+    }
+
+    /// The value the def binds.
+    fn value(&self) -> &'t Syntax {
+        &self.items[2]
+    }
+
+    /// The names the def binds, or none when a template fills one in.
+    fn names(&self) -> Vec<&'t str> {
+        bound(&self.items[1]).unwrap_or_default()
+    }
+}
+
+/// Whether `node` is a `begin` or `do`, which opens no scope.
+fn is_begin(node: &Syntax) -> bool {
+    matches!(
+        node.as_list()
+            .and_then(<[Syntax]>::first)
+            .and_then(Syntax::as_symbol),
+        Some("begin" | "do")
+    )
 }
 
 /// The name of the special form `items` makes, or `None` when its head names

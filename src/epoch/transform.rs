@@ -1,5 +1,5 @@
 // audited: 2026-11-30
-//! Syntax tree migration: every table rule in an epoch range in one walk, then a module's fold and the epoch 17 and 18 rules.
+//! Syntax tree migration: every table rule in an epoch range in one walk, then a module's fold and the epoch 18 rule.
 //!
 //! docs/epochs.md
 //!
@@ -7,10 +7,9 @@
 //! are O(1) per symbol node (hash lookup). Replacements match call forms by
 //! head symbol and arity, then restructure using a template. The tree is
 //! walked once regardless of how many epochs are being crossed. A module's
-//! forms then fold into its last `fn` form (`super::fold`). The epoch 17
-//! rule reads where each def stands, so it plans over the walked tree after
-//! (`super::placement`). The epoch 18 rule reads each body as the epoch 17
-//! rule left it, and changes nothing (`super::forward`).
+//! forms then fold into its last `fn` form (`super::fold`). The epoch 18
+//! rule reads each body of the folded tree, and changes nothing
+//! (`super::forward`).
 
 use crate::syntax::{Span, Syntax, SyntaxArena, SyntaxKind};
 use std::collections::HashMap;
@@ -83,8 +82,7 @@ impl Rules<'_> {
 
 /// Migrate syntax forms from `from_epoch` to `to_epoch`.
 ///
-/// Applies all renames and replacements in one pass, then moves each def
-/// outside a body into a let (`super::placement`). Last, it refuses a
+/// Applies all renames and replacements in one pass. Last, it refuses a
 /// function that reads a name before its body's def of it
 /// (`super::forward`). Returns the number of nodes rewritten. Returns `Err`
 /// if a removed form is encountered, or a forward read.
@@ -132,9 +130,6 @@ fn migrate_unit(
     }
     if unit == Unit::Module && super::fold::applies(from_epoch, to_epoch) {
         count += super::fold::apply(arena, forms);
-    }
-    if super::placement::applies(from_epoch, to_epoch) {
-        count += super::placement::tree::migrate(arena, forms);
     }
     if super::forward::applies(from_epoch, to_epoch) {
         if let Some(refusal) = super::forward::refusals(forms).first() {

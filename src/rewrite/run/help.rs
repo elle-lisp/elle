@@ -55,9 +55,6 @@ fn describe(rule: &MigrationRule) -> String {
         MigrationRule::FoldModule => {
             "fold-module: a module of several forms folds into its last fn form".to_string()
         }
-        MigrationRule::DefIntoLet => {
-            "def-into-let: a def outside a body moves into a let".to_string()
-        }
         MigrationRule::DefsBeforeReads => "defs-before-reads: a function that reads a name \
                                            before its body's def of it is refused"
             .to_string(),
