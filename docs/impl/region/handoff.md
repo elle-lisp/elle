@@ -1,6 +1,6 @@
 # What a call hands its callee
 
-<!-- audited: 2026-11-14 -->
+<!-- audited: 2026-11-29 -->
 
 The reference a call hands a closure callee for each argument, and how the frame learns what the call settled.
 
@@ -106,6 +106,45 @@ denied, a parameter or collection callee, and a call that raises before the
 frame is replaced. On each the frame owes no reference for the value, and a
 replayed fall-through finds nothing to release.
 
+## A collector parameter takes the moved reference over itself
+
+A tail call's move rests on the **callee's owned-param release**: the caller
+drops its release of a moved argument because the callee's release of that
+parameter consumes the reference ([relocate.md](relocate.md)). A `&`, `&keys`,
+or `&named` parameter is where that claim runs out. Its binding names the
+collected list or struct, not the argument. The collected value is built in a
+region of its own, with its own reference on each member (`alloc_obj`'s
+cross-region incref). So the callee's one release frees the collection and
+drops the collection's reference, never the caller's moved one. The move
+arrives and nothing consumes it: one region per collected argument per call,
+plus its cascade.
+
+The runtime closes it where the collection is built (`populate_env` in
+[src/vm/env.rs](../../../src/vm/env.rs)). On a **move**, the surplus reference
+is released once the collected value holds its own. The calls that move are a
+tail call and an FFI callback, which pass `ArgRefs::Move`. The release does
+not depend on the collector kind. The reference is surplus because the argument
+went into a collection rather than into an env slot, which is true of all three.
+
+A tail callee the JIT compiled builds its `&` list in its own prologue, which
+releases nothing, and the JIT compiles no `&keys`/`&named` collector. So the
+resolver resolves the surplus regions when it builds the pending call, and the
+trampoline releases them once the callee returns, whatever it returns. They
+cannot be resolved after the call: a page freed during it may be recycled into
+a fresh region, and an argument read through that page names the wrong one. A
+compiled self tail call's loop releases them once the list is built
+([jit.md](../jit.md)).
+
+Aliasing is what the release must not read past. One value in two argument
+positions arrives with a single moved reference, and a fixed slot or an earlier
+member may already consume it. A second release would free a value still in use.
+So a value is released only where it occurs exactly once across the whole
+argument list, which can leak and never mis-frees.
+
+An ordinary non-tail call moves nothing into a collector, since a rest position
+declines the offer (above). The caller keeps its reference and releases it at
+the argument's own last use, so releasing here would over-free.
+
 ## The discharge, on each tier
 
 A call reports the offers it settled: each move the callee took, and each late
@@ -130,4 +169,5 @@ tier counts no references, so it reads neither list.
 | [region-call-traffic.lisp](../../../tests/impl/region-call-traffic.lisp) | The counts and releases a call costs, on each tier ([traffic.md](traffic.md)) |
 | [region-call-move-uaf.lisp](../../../tests/impl/region-call-move-uaf.lisp) | The move, under guardfree |
 | [region-tail-late-mint-uaf.lisp](../../../tests/impl/region-tail-late-mint-uaf.lisp) | The late mint, under guardfree |
+| [region-collector-arg-move.lisp](../../../tests/impl/region-collector-arg-move.lisp) | The rate a collector parameter leaves, for each collector kind, against a positional-parameter control |
 | [handoff.rs](../../../src/lir/lower/tests/release/handoff.rs) | Which arguments the lowerer offers, and which it refuses |

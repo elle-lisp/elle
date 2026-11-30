@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 //! Closure environment building: captures, arguments, the rest collection and local cells, each in regions of its own.
 //!
 //! docs/impl/region/rules.md
@@ -260,7 +260,7 @@ impl VM {
                 // collected arg lands in `collected` — which took its own reference
                 // when it stored the value — rather than in an env slot. So the
                 // moved reference is surplus and is released here, whichever
-                // collector took the value over (docs/impl/region/relocate.md).
+                // collector took the value over (docs/impl/region/handoff.md).
                 // Released after `collected` is built, so the collection's own
                 // reference already stands.
                 if refs == ArgRefs::Move {
