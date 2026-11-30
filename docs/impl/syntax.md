@@ -1,6 +1,6 @@
 # Syntax — a region-native immutable tree
 
-<!-- audited: 2026-11-26 -->
+<!-- audited: 2026-11-30 -->
 
 The pre-analysis tree the reader produces, the expander rewrites, and the
 analyzer consumes. Every node, every child slice, and every string payload
@@ -58,8 +58,10 @@ elements whose head is the symbol `quote`, `quasiquote`, `unquote` or
 `UnquoteSplicing` node instead. [The reader](reader.md), `Syntax::from_value`
 and `syntax/rebuild` all build a list through that one rule, so a tree from
 text, from a value or from a transformer's walk holds the node, and no
-consumer checks for the list. `to_value` writes the node as the list again,
-because a value has no node.
+consumer checks for the list. A value has no node, so every conversion to
+data writes the node as the list again, headed by the symbol
+`SyntaxKind::quoting_name` answers: `syntax/->datum`, `syntax/e` and a quote's
+constant alike.
 
 The node's span covers the list the text wrote, and the formatter prints a
 node in the spelling its source text holds.
@@ -172,7 +174,7 @@ is the 64-bit FNV-1a hash of its source name and of the forms it expands, as
 read, folded to 32 bits. The hash reads each node's kind, atoms and spellings,
 and no span. So a unit mints the same ids in every process, and two units mint
 different ones. That matters where their trees meet, as a macro an earlier
-REPL line or `eval` defined meets the code a later one expands.
+`eval` defined meets the code a later one expands.
 
 A macro's transformer compiles once, in the first unit that expands the macro,
 and every later expansion calls the cached closure. So the transformer's
