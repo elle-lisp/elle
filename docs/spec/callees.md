@@ -1,6 +1,6 @@
 # The callees of the region IR
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-30 -->
 
 How a call of the region IR names its callee, and the facts a native callee's signature gives at the call.
 
@@ -110,18 +110,19 @@ each register to the node that writes it, and the unit's closure constants.
              (= want (->array (map (fn [r] (callee-of {:id 3} writer constants r)) [0 1 2 3 4 5 1]))))))
 
   (def call (fence 'call
-    :doc "A call names its callee and arguments, and a native's signature stores, makes, resumes, crosses and hands over its payload."
+    :doc "A call names its callee and arguments, and a native's signature makes, resumes, crosses, hands over its payload, and stores into an argument or its result."
     :facts [{:call [[4 "%push-array-mut" 4]] :arg [[3 0 4] [2 1 4]] :store [[2 3 4]]}
             {:call [[5 "array" 5]] :arg [[1 0 5] [2 1 5]] :alloc [[5 5]] :immutable [5]
              :operand [[1 5 5] [2 5 5]]}
             {:call [[6 "fiber/resume" 6]] :arg [[7 0 6] [8 1 6]] :resume [[7 6]] :cross [[8 6]]
              :payload [[6 7 6]]}
             {:call [[9 "@array" 7]] :arg [[1 0 7]] :alloc [[9 7]] :store [[1 9 7]]}
-            {:call [[10 [:closure 2] 8]] :arg [[1 0 8]]}]
+            {:call [[10 [:closure 2] 8]] :arg [[1 0 8]]}
+            {:call [[11 "%thaw" 9]] :arg [[1 0 9]] :alloc [[11 9]] :store [[1 11 9]]}]
     :check (fn [want]
              (def got [(call-facts "%push-array-mut" 4 [3 2] 4) (call-facts "array" 5 [1 2] 5)
                        (call-facts "fiber/resume" 6 [7 8] 6) (call-facts "@array" 9 [1] 7)
-                       (call-facts [:closure 2] 10 [1] 8)])
+                       (call-facts [:closure 2] 10 [1] 8) (call-facts "%thaw" 11 [1] 9)])
              (all? (fn [i] (same? (get want i) (get got i))) (range (length want))))))
 
   {:callee-of callee-of :call-facts call-facts :fences [names call]})

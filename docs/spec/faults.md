@@ -101,6 +101,14 @@ after the Emit hands it to the parent:
                           (ret 2))
                    {})))
 
+  ; x in 0 is the parameter; the copy d in 1 holds x from step 1; d used at 2 and released at 3.
+  (def thawed (fence 'thawed :doc "A mutable copy of a value the fiber does not own is refused."
+    :facts [{:unit [[0 1 1]]}]
+    :check (judges (alone [(step :param 0 :index 0) (step :thaw 1 :src 0) (step :length 2 :src 1)
+                           (release 1)]
+                          (ret 2))
+                   {})))
+
   ; x in 1 is nil, handed at 1, then h; each pass makes m in 2 at 2 and reads h in 3 out of it
   ; at 3; x used at 4; the Branch at 5 hands h to x; m released at 6, on the way out.
   (def again (fence 'again :doc "A container made again while a value read out of the last one is live is refused."
@@ -176,6 +184,6 @@ after the Emit hands it to the parent:
                                            :params [1])])]
                    {})))
 
-  {:fences [twice foreign stale early late inner removed stored again joined shared itself
-            outlives crossing]})
+  {:fences [twice foreign stale early late inner removed stored thawed again joined shared
+            itself outlives crossing]})
 ```
