@@ -11,7 +11,8 @@
 # `again-twin`, whose Release follows no read. One that planted at a Release
 # of an immediate would answer plants for `frees-nothing`. A law that ignored
 # its limit would name no plant under a limit of one step, and one that ran a
-# unit with a verdict of its own would answer for `leaks`.
+# unit with a verdict of its own would answer for `leaks`. A law that held
+# each deleted free to :unreached would name the deleted free of `handed`.
 
 (include-file "leek/helpers.lisp")
 (def {:plants plants :unmet unmet} ((import "../../src/leek/plant")))
@@ -60,6 +61,14 @@
 
 (assert (empty? (plants [frees-nothing] (leek [frees-nothing])))
         "a Release that freed nothing has no plant")
+
+# handed's child frees x, which its fiber owns, and the free of f would free
+# x where the child does not.
+(assert (any? (fn [p] (= {:verdict :unreached :region 2} (get p :expect)))
+              (plants handed (leek handed)))
+        "the child's Release in handed has a deleted free")
+(assert (empty? (unmet handed [] 10000))
+        "a deleted free whose region a later free frees meets the law")
 
 (def @faults @||)
 (each [name unit args] in clean-units
