@@ -20,6 +20,8 @@ use crate::value::Value;
 
 mod prims;
 mod shared;
+#[cfg(test)]
+mod tests;
 mod wake;
 use prims::*;
 pub(crate) use shared::{Message, Shared};
