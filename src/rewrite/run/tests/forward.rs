@@ -119,6 +119,13 @@ fn a_call_of_a_def_reads_its_operands() {
 }
 
 #[test]
+fn a_var_that_binds_a_pattern_defines_each_name() {
+    // The counter-factual read no name such a var binds, so the compiler
+    // reported an undefined variable rather than the forward read.
+    refused("(def f (fn [] a)) (var [a b] [1 2]) (f)", "a", 1, 15);
+}
+
+#[test]
 fn every_forward_read_is_named() {
     let notes = notes_left("(def f (fn [] [g h])) (println 1) (def g 1) (def h 2) 3");
     assert_eq!(notes.len(), 2, "{notes:?}");

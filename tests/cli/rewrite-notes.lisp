@@ -1,6 +1,6 @@
 (elle/epoch 20)
 ## audited: 2026-11-30
-## `elle rewrite` names each def the epoch 17 rule leaves, and each forward read the epoch 18 rule refuses.
+## `elle rewrite` names each forward read the epoch 18 rule refuses, and no def outside a body.
 ## tests/cli/overview.md
 ## docs/epochs/bodies.md
 
@@ -27,18 +27,10 @@
     (let [r (dry-run source files)]
       (assert (empty? r:err) (string what ": " r:err))))
 
-  # A read before the form reaches the def, so the rule neither moves it into
-  # a let nor assigns it.
-  (eprintln "scenario: a def the rule leaves is named by line and column")
-  (let [source "(elle/epoch 16)\n(defn f [c]\n  (g x)\n  (when c (def x 1)))\n"
-        r (dry-run source)]
-    (assert (string/contains? r:err (string r:path ":4:11"))
-            (string "the note names the def where it stands: " r:err))
-    (assert (= r:after source) "a dry run writes nothing"))
-
-  (eprintln "scenario: a def the rule moves is not named")
-  (silent "(elle/epoch 16)\n(defn f [c] (when c (def x 1) (g x)))\n"
-          "a moved def needs no note")
+  # The counter-factual named the def at 4:11, as one the epoch 17 rule left.
+  (eprintln "scenario: a def outside a body is not named")
+  (silent "(elle/epoch 16)\n(defn f [c]\n  (g x)\n  (when c (def x 1)))\n"
+          "epoch 17 carries no rule to name it")
 
   (eprintln "scenario: a forward read is named by line and column")
   (let [source "(elle/epoch 17)\n(def f (fn [] (g)))\n(def g (fn [] 1))\n(f)\n"
