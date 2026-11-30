@@ -36,24 +36,16 @@ way, and every join of one thread answers that one value.
 ```
 
 A value that cannot be copied (a fiber, an open file or socket port) makes the
-spawn raise a `:send-error`, before any thread starts. A result that cannot be
-copied ends the join with a `:thread-error` whose `:cause` is `:unsendable`,
-because the worker ran. A worker that raises ends the join with a
-`:thread-error` and no `:cause`:
+spawn raise a `:send-error` before any thread starts. A result that cannot be
+copied fails the join with a `:thread-error` whose `:cause` is `:unsendable`,
+and a worker that raises fails it with no `:cause`:
 
 ```lisp
 (def a-fiber (fiber/new (fn [] 1) 0))
 (let [[ok? err] (protect (sys/spawn (fn [] a-fiber)))]
-  (assert (not ok?) "a fiber cannot cross to another thread")
-  (assert (= (get err :error) :send-error) "the spawn refuses the send"))
-
+  (assert (= (get err :error) :send-error) "a fiber cannot cross"))
 (let [[ok? err] (protect (sys/join (sys/spawn-vm (fn [] (fiber/new (fn [] 1) 0)))))]
-  (assert (= (get err :error) :thread-error) "the worker ran")
-  (assert (= (get err :cause) :unsendable) "and its result could not cross"))
-
-(let [[ok? err] (protect (sys/join (sys/spawn-vm (fn [] (error {:error :boom})))))]
-  (assert (= (get err :error) :thread-error) "the worker raised")
-  (assert (nil? (get err :cause)) "and nothing refused a send"))
+  (assert (= (get err :cause) :unsendable) "nor come back"))
 ```
 
 The signal registry is not a value, and the threads share it. It belongs to
@@ -149,10 +141,8 @@ thread has. Without it the worker overflows mid-compile, and the result is a raw
 `SIGSEGV`: a stack overflow on a secondary thread blows past the guard page with
 no panic message.
 
-Rust's `std::thread::spawn` gives a new thread only a **2 MB** default stack,
-versus the main thread's `RLIMIT_STACK` (commonly 8 MB). Workers are therefore
-spawned with an explicit stack sized to the main thread's limit. Resolution
-order:
+A Rust thread gets a **2 MB** stack by default, and the main thread's
+`RLIMIT_STACK` is commonly 8 MB. So a worker's stack is the first of:
 
 1. `RUST_MIN_STACK`, if set — the same override `std` itself honors, so it works
    for workers too;
@@ -217,12 +207,9 @@ ends the wait at a `(clock/monotonic)` reading ([I/O deadlines](io/timeout.md)).
 
 `sys/join` (alias `os/join`) **cooperates with the scheduler**:
 it does not poll and it does not park the OS thread. While it waits, other
-fibers on the same scheduler continue to run. It is built on the same
-cross-thread wake path as `chan/select` — when the worker finishes it
-signals a completion channel, waking any parked joiner exactly once;
-`(doc sys/join)` describes the protocol.
+fibers on the same scheduler continue to run. `(doc sys/join)` describes the
+wake protocol.
 
-- With no bound, `sys/join` waits until the thread completes.
 - With a bound, if the thread has not finished when it passes, `sys/join`
   raises a typed timeout error — the struct `{:error :timeout :message ...}`
   — which `protect` catches as `[false {:error :timeout ...}]`. The worker
