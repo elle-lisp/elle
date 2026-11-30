@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! Allocation capabilities for native code: `Alloc` carries a call's region and heap, and `NativeCtx` adds the VM.
 //!
 //! docs/impl/region/ctx.md
@@ -19,8 +19,8 @@ use std::ops::{Deref, DerefMut};
 /// The pure allocation capability: the call's freshly minted result region plus
 /// heap access, and the `ctx.*` constructor surface — but **no VM**, so it cannot
 /// re-enter the interpreter. Built at allocation-only sites with no VM in scope
-/// (the reader, the io completion builders, `send` reconstruction, plugin ctors,
-/// FFI arg marshalling, test scaffolding). A native-call capability
+/// (the reader, the io completion builders, plugin ctors, FFI arg marshalling,
+/// test scaffolding). A native-call capability
 /// [`NativeCtx`] wraps it with a VM and `Deref`s to it (docs/impl/region/ctx.md).
 /// It cannot be stored (borrows the call) and cannot be forged (private fields).
 pub struct Alloc<'h> {
@@ -141,9 +141,9 @@ impl<'h> Alloc<'h> {
         crate::syntax::SyntaxArena::new(self.heap(), region)
     }
 
-    /// The call's region as a code arena, for a receiver that rebuilds a
-    /// closure's code object. The payload lands in the region the closure is
-    /// born in, so the header over it is a self-edge
+    /// The call's region as a code arena, for a host that writes a closure's
+    /// code object beside the closure. The payload lands in the region the
+    /// closure is born in, so the header over it is a self-edge
     /// (docs/impl/region/template.md).
     pub fn code_arena(&self) -> crate::value::CodeArena {
         let region = self.region;

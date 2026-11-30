@@ -84,19 +84,9 @@ pub(crate) fn clone_receiver(
     Some((rx, Arc::clone(&cr.1)))
 }
 
-/// Create a chan/sender Value from a raw crossbeam sender and its
-/// shared record, which must be the one that backs the matching
-/// receiver(s).
-pub(crate) fn sender_value(
-    tx: crossbeam_channel::Sender<Message>,
-    shared: Arc<Shared>,
-    ctx: &mut crate::primitives::ctx::Alloc,
-) -> Value {
-    ctx.external("chan/sender", ChanSender::new(tx, shared))
-}
-
 /// Create a chan/receiver Value from a raw crossbeam receiver and its
-/// shared record.
+/// shared record, which must be the one that backs the matching
+/// sender(s).
 pub(crate) fn receiver_value(
     rx: crossbeam_channel::Receiver<Message>,
     shared: Arc<Shared>,

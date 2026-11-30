@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-11-30
 //! An `@struct` key is interned into the container's region, and costs that region nothing.
 //!
 //! docs/impl/values.md
@@ -146,9 +146,8 @@ fn removing_a_constructor_interned_key_leaves_the_container_region_live() {
     let source = crate::value::build::string(heap, "name", source_region);
     let probe = TableKey::from_value(&source).expect("a string is a valid key");
 
-    // The constructor funnel — what `@{"name" 1}` and the receiving side of
-    // `send` both go through. It interns the key, and the alloc-time scan
-    // counts nothing for it.
+    // The constructor funnel `@{"name" 1}` goes through. It interns the key,
+    // and the alloc-time scan counts nothing for it.
     let heap = unsafe { &mut *heap_ptr };
     let container_region = heap.new_runtime_region();
     let container = crate::value::build::struct_mut_from(

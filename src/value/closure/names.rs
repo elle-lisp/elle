@@ -1,11 +1,12 @@
-// audited: 2026-11-24
+// audited: 2026-11-30
 //! The names a code payload holds outside its value slots, which a carrier spells for another instance.
 //!
 //! docs/impl/region/template.md
 //!
 //! A value walk spells every symbol and keyword it meets. A payload's fragment,
 //! its capture record and its LIR name symbols and keywords no value holds, so
-//! the image dumper and `send` ask the payload for them here.
+//! the dumper's walk asks the payload for them here, for an image and a parcel
+//! alike.
 
 use crate::hir::fragment::{FragmentName, LambdaFragment};
 use crate::lir::{ConstRef, InstrRef};

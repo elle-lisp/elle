@@ -1,4 +1,4 @@
-// audited: 2026-11-11
+// audited: 2026-11-30
 //! The process-global registry: the `prim_id` a native-fn immediate carries, and the def it names.
 //!
 //! docs/impl/values.md
@@ -21,7 +21,7 @@ type Slot = OnceLock<&'static PrimitiveDef>;
 /// The process-global registry owning the `prim_id` ↔ `&'static PrimitiveDef`
 /// correspondence. A native-fn is the IMMEDIATE `Value{TAG_NATIVE_FN, prim_id}`
 /// (no `HeapObject`, no region), so the id is its whole identity: dense (a
-/// switch key for tier-2 MLIR/GPU lowering) and portable across `send`/`spawn`.
+/// switch key for tier-2 MLIR/GPU lowering) and the same on every thread.
 ///
 /// Seeded with the canonical `ALL_TABLES`+ffi defs so the common primitives get
 /// small, deterministic ids; any other native-fn def (the trait-method handlers

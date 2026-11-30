@@ -1,4 +1,7 @@
-//! Unit tests (`super` is the parent impl module).
+// audited: 2026-11-30
+//! The display memo: identity is the name hash, and a spelling is what an instance has learned.
+//!
+//! docs/impl/symbol.md
 
 use super::*;
 use crate::value::SymbolId;
@@ -37,7 +40,7 @@ fn two_tables_built_in_opposite_orders_agree_on_every_name() {
     }
 }
 
-// What separates a display memo from a registry, and the reason `send`,
+// What separates a display memo from a registry, and the reason a parcel,
 // hydration and `ConstTemplate` decode all carry names: identity crosses on its
 // own, a spelling does not. An instance answers for the symbols it has met.
 //
