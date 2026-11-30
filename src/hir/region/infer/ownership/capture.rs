@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-11-30
 //! The capture edges the ownership forest reads, and the closure regions the co-owned group cut refuses.
 //!
 //! docs/impl/region/adopt.md
@@ -7,6 +7,12 @@
 
 use super::super::*;
 use rustc_hash::FxHashSet;
+
+/// The capture facts the ownership passes read, from one walk of the HIR.
+pub(in crate::hir::region::infer) struct CaptureEdges {
+    /// The containment edges `(lambda_id, captured_region, closure_region)`.
+    pub edges: Vec<(HirId, Region, Region)>,
+}
 
 /// Capture containment edges `(lambda_id, captured_region, closure_region)`: a
 /// closure's region contains what it captures (`closure ⊇ captured`, the
@@ -34,13 +40,8 @@ pub(in crate::hir::region::infer) fn capture_containment_edges(
     hir: &Hir,
     info: &RegionInfo,
     arena: &BindingArena,
-) -> Vec<(HirId, Region, Region)> {
-    fn walk(
-        h: &Hir,
-        info: &RegionInfo,
-        arena: &BindingArena,
-        out: &mut Vec<(HirId, Region, Region)>,
-    ) {
+) -> CaptureEdges {
+    fn walk(h: &Hir, info: &RegionInfo, arena: &BindingArena, out: &mut CaptureEdges) {
         if let HirKind::Lambda(lambda) = &h.kind {
             if let Some(&closure_r) = info.alloc_region.get(&h.id) {
                 for c in &lambda.captures {
@@ -58,7 +59,7 @@ pub(in crate::hir::region::infer) fn capture_containment_edges(
                         // names the same cell.
                         if let Some(cell_r) = info.single_cell_region_of(c.binding) {
                             if cell_r != closure_r && info.live_regions.contains(&cell_r) {
-                                out.push((h.id, cell_r, closure_r));
+                                out.edges.push((h.id, cell_r, closure_r));
                             }
                         }
                         continue;
@@ -69,7 +70,7 @@ pub(in crate::hir::region::infer) fn capture_containment_edges(
                     };
                     for &r in regions {
                         if r != closure_r && info.live_regions.contains(&r) {
-                            out.push((h.id, r, closure_r));
+                            out.edges.push((h.id, r, closure_r));
                         }
                     }
                 }
@@ -77,7 +78,7 @@ pub(in crate::hir::region::infer) fn capture_containment_edges(
         }
         h.for_each_child(|c| walk(c, info, arena, out));
     }
-    let mut out = Vec::new();
+    let mut out = CaptureEdges { edges: Vec::new() };
     walk(hir, info, arena, &mut out);
     out
 }

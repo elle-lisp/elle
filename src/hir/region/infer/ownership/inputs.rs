@@ -1,10 +1,10 @@
-// audited: 2026-11-13
+// audited: 2026-11-30
 //! The containment graph, the candidate set and the capture edges every ownership pass reads, built once per compile.
 //!
 //! docs/impl/region/ownership.md
 
 use super::super::*;
-use super::capture::capture_containment_edges;
+use super::capture::{capture_containment_edges, CaptureEdges};
 use super::seeds::compute_shared_seeds;
 use rustc_hash::{FxHashMap, FxHashSet};
 use scc::compute_sccs;
@@ -41,12 +41,9 @@ pub(in crate::hir::region::infer) struct OwnershipInputs {
     /// members. Re-scanning every edge in the compilation unit per candidate subtree
     /// costs O(subtrees × edges), quadratic on the whole-stdlib letrec.
     out_edges_by_src: FxHashMap<Region, Vec<Region>>,
-    /// The re-derived capture containment edges `(lambda_id, captured, closure)`
-    /// ([`capture_containment_edges`]). Held here so every ownership pass reads the ONE
-    /// re-derivation, because the HIR walk is not cheap on the whole-stdlib letrec. The
-    /// adopt, transfer and activation passes need the raw edge list (not just the
-    /// containment graph it feeds), so it is exposed via [`Self::capture_edges`].
-    capture_edges: Vec<(HirId, Region, Region)>,
+    /// The capture facts ([`capture_containment_edges`]), derived once for every pass,
+    /// because the HIR walk is not cheap on the whole-stdlib letrec.
+    captures: CaptureEdges,
     /// Strongly-connected components of the eligible containment graph (`children_of`,
     /// `parent → child`), computed ONCE by one Tarjan pass. `comp_id` maps each node to its
     /// component's index in `comp_members`. Both the co-owned-group walk
@@ -74,7 +71,7 @@ pub(in crate::hir::region::infer) fn ownership_inputs(
     escape: &crate::hir::EscapeInfo,
     arena: &BindingArena,
 ) -> OwnershipInputs {
-    let capture_edges = capture_containment_edges(hir, info, arena);
+    let captures = capture_containment_edges(hir, info, arena);
     let shared = compute_shared_seeds(info, escape);
     // Region → distinct holders (every binding but an ANF temp is a holder), the
     // shared sole-held index (`region::infer::holders`).
@@ -95,7 +92,7 @@ pub(in crate::hir::region::infer) fn ownership_inputs(
         children_of.entry(dst).or_default().push(src);
         contained.insert(src);
     }
-    for &(_lambda, src, dst) in &capture_edges {
+    for &(_lambda, src, dst) in &captures.edges {
         children_of.entry(dst).or_default().push(src);
         contained.insert(src);
     }
@@ -120,7 +117,7 @@ pub(in crate::hir::region::infer) fn ownership_inputs(
     for &(_site, src, dst) in &info.cross_region_refs {
         out_edges_by_src.entry(src).or_default().push(dst);
     }
-    for &(_lambda, src, dst) in &capture_edges {
+    for &(_lambda, src, dst) in &captures.edges {
         out_edges_by_src.entry(src).or_default().push(dst);
     }
     for &(_site, src, dst) in &info.containment_edges {
@@ -139,7 +136,7 @@ pub(in crate::hir::region::infer) fn ownership_inputs(
         region_holders,
         alloc_regions,
         out_edges_by_src,
-        capture_edges,
+        captures,
         comp_id,
         comp_members,
     }
@@ -149,7 +146,7 @@ impl OwnershipInputs {
     /// The re-derived capture containment edges (`closure ⊇ captured`) — the passes read
     /// this ONE derivation rather than re-walking the HIR (see the field doc).
     pub(super) fn capture_edges(&self) -> &[(HirId, Region, Region)] {
-        &self.capture_edges
+        &self.captures.edges
     }
 
     /// The Shared-seed set (frontier crossings). Exposed so the transfer cut reads the
