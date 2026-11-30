@@ -1,6 +1,6 @@
 # A native in leek
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 Leek runs a Call of a native on copies of its arguments, checks the call against the native's `:spec`, and keeps what the `:spec` says.
 
@@ -22,10 +22,11 @@ rules of the natives of a fiber below.
 Leek calls the native itself, on a copy of each argument that points to a
 region. A native may read inside its argument, so the copy of a region holds
 the copy of each region its items point to. The copy of a struct is a host
-struct over the copies of its keys and values. The copy of a leaf is the host
-value its region holds. One call makes one copy for each region, so two paths
-to a region reach one copy. Leek records the copy of a mutable array before it
-fills that copy, so a cycle ends. Leek copies a freed region as it stands,
+struct over the copies of its keys and values, and the copy of a mutable
+struct a host mutable struct over them. The copy of a leaf is the host value
+its region holds. One call makes one copy for each region, so two paths to a
+region reach one copy. Leek records the copy of a mutable array or a mutable
+struct before it fills that copy, so a cycle ends. Leek copies a freed region as it stands,
 because the read of the argument has drawn `:stale`.
 
 An argument stops leek with `:no-rule` where it is a closure, or where its
@@ -66,14 +67,14 @@ Leek keeps of a call that fits what its `:spec` says:
 | The `:spec` says | What leek does |
 |------------------|----------------|
 | a parameter stored into `[:param j]` | writes the copy of argument `j` back into its region, and moves nothing |
-| a fresh result | makes a region that holds the native's result, a pair, an array, a mutable array or a struct, and gives it to the fiber |
+| a fresh result | makes a region that holds the native's result, a pair, an array, a mutable array, a struct or a mutable struct, and gives it to the fiber |
 | `[:itself i]` | writes argument `i` |
 | an alias or an immediate result | writes the native's result |
 
 A fresh result of any other shape stops leek with `:no-rule`. So does a new
 value inside a fresh result, because a region holds one value: `(list 1 2)`
-makes two pairs, and `struct` copies a string key or an array key into its
-own value.
+makes two pairs, and `struct` and `@struct` each copy a string key or an array
+key into their own value.
 
 ## The natives of a fiber
 

@@ -160,6 +160,7 @@ pointer by the shape of its region:
 | `:array-mut` | `:@array` | IsArrayMut |
 | `:pair` | `:list` | IsPair |
 | `:struct` | `:struct` | IsStruct |
+| `:struct-mut` | `:@struct` | IsStructMut |
 | `:closure` | `:closure` | IsClosure |
 | `:fiber` | `:fiber` | IsFiber |
 | `:leaf` | the type of its host value | IsString for a string, IsBytes for bytes, and IsStruct for the error value of a raise |
@@ -167,13 +168,14 @@ pointer by the shape of its region:
 
 IsNil, IsEmpty, IsBool, IsInt, IsFloat, IsKeyword and IsSymbolCheck are each
 true for one kind of immediate, and IsEmpty for the empty list alone.
-IsStructMut, IsSet, IsSetMut and IsBox are false for every value leek holds.
+IsSet, IsSetMut and IsBox are false for every value leek holds.
 
 ## A Has
 
 A Has reads `:obj`, then `:key`, and hands them to `%has?` as an operation
 hands its operands to an intrinsic. So a Has of two strings answers whether
-the first holds the second, and a Has of a struct whether it holds the key.
+the first holds the second, and a Has of a struct, mutable or not, whether it
+holds the key.
 
 | The step holds | What leek does |
 |----------------|----------------|
@@ -183,10 +185,12 @@ the first holds the second, and a Has of a struct whether it holds the key.
 ## A struct's keys
 
 A StructGetOrNil, a StructGetDestructure, a StructHasKey and a StructRest
-read `:src` as a struct where it points to a region of shape `:struct`, or to
-a leaf whose host value is a struct, as the error value of a raise. A leaf's
-key or value that is a heap value has no region, so leek writes and keeps it
-nowhere. Any other value is no struct to these kinds, but for a cell.
+read `:src` as a struct where it points to a region of shape `:struct` or
+`:struct-mut`, or to a leaf whose host value is a struct, as the error value
+of a raise. A StructRest makes a struct, and never a mutable struct, as the VM
+does. A leaf's key or value that is a heap value has no region, so leek writes
+and keeps it nowhere. Any other value is no struct to these kinds, but for a
+cell.
 
 | The step holds | What leek does |
 |----------------|----------------|
