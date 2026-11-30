@@ -24,6 +24,13 @@ pub(crate) fn contains_syntax_literal(s: &Syntax) -> bool {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The nodes [`learn_keywords`] has visited on this thread, which a test
+    /// reads to count the walks an expansion makes.
+    pub(crate) static LEARN_VISITS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 /// Record every keyword spelling in `syntax` into the instance memo — the
 /// keyword analogue of interning identifiers. The expander calls it on each
 /// tree it enters, because macro arguments and quasiquote templates round-trip
@@ -31,6 +38,8 @@ pub(crate) fn contains_syntax_literal(s: &Syntax) -> bool {
 /// analyzer calls it as a pre-pass (docs/impl/symbol.md). Idempotent; the memo
 /// dedups.
 pub(crate) fn learn_keywords(syntax: &Syntax, symbols: &mut SymbolTable) {
+    #[cfg(test)]
+    LEARN_VISITS.with(|visits| visits.set(visits.get() + 1));
     match &syntax.kind {
         SyntaxKind::Keyword(name) => {
             symbols.keyword(name);

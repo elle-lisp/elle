@@ -13,6 +13,7 @@ use crate::vm::VM;
 mod collections;
 mod defmacro;
 mod expand;
+mod keywords;
 mod quasiquote;
 
 /// The four things every expander test needs: the expander, its symbol table,
