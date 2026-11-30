@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# audited: 2026-11-29
+# audited: 2026-11-30
 # Names the files whose stale documentation costs the most, and gates a commit
 # on the files it stages carrying today's stamp.
 # docs/impl/audit.md
@@ -202,20 +202,8 @@ policy_floor() {
     fi
 }
 
-# Whether FILE is a ledger whose staged change only opens rows: a re-pin's
-# edit, which is not a touch (docs/impl/audit.md). A new file is a touch.
-repinned() {
-    case "$1" in tests/ledger/*.lisp) ;; *) return 1 ;; esac
-    local line rows=0
-    while IFS= read -r line; do
-        case "$line" in
-            '+++ '* | '--- '*) ;;
-            [-+]\[*) rows=$((rows + 1)) ;;
-            [-+]*) return 1 ;;
-        esac
-    done < <(git -C "$root" diff --cached -U0 -- "$1" 2>/dev/null)
-    [ "$rows" -gt 0 ]
-}
+# The edits the gate takes with no stamp for today: `repinned` and `formatted`.
+. "$(dirname "$0")/touch"
 
 case "$mode" in
     --staged)
@@ -231,7 +219,8 @@ case "$mode" in
         for f in ${paths+"${paths[@]}"}; do
             eligible "$f" || continue
             [ -f "$f" ] || continue
-            header_has "$f" 8 "audited: $today" || repinned "$f" || stale+=("$f")
+            header_has "$f" 8 "audited: $today" || repinned "$f" || formatted "$f" ||
+                stale+=("$f")
         done
         if [ ${#stale[@]} -gt 0 ]; then
             echo "audit: these files changed today and carry no stamp for $today:" >&2
