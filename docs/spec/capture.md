@@ -66,20 +66,20 @@ the capture is late, and `a` dies with `acc`:
   (def {:fence fence} ((import "../spec.md")))
   (def {:ownership ownership :units units :refusals refusals :steps steps}
     ((import "./datalog.md")))
-  (def {:liveness liveness :operand operand :defined-in defined-in :live-as-of live-as-of}
+  (def {:liveness liveness :operand operand :defined-in defined-in :reached-of reached-of}
     ((import "./liveness.md")))
   (def {:releases releases :released-from released-from} ((import "./release.md")))
   (def {:removal removal} ((import "./removal.md")))
   (def {:handed-over handed-over} ((import "./handover.md")))
 
-  (defn captured [facts owned it live live-by live-at]
+  (defn captured [facts owned it live live-by live-at reach-by]
     "The clause for live under the Immutable capture rule, for liveness."
     (def immutable (proof:relation (map (fn [x] [x true]) (get facts :immutable []))))
     (def by-closure (proof:join (proof:relation (map (fn [[x k a]] [x k]) (get facts :capture [])))
                                 immutable (fn [x k _] [k x])))
     (fn []
-      ; live(x, p) :- capture(x, k, a), immutable(x), live-as(k, p).
-      (proof:from-join live live-by by-closure (fn [k p x] [p x]))))
+      ; live(x, p) :- capture(x, k, a), immutable(x), reached(k, p).
+      (proof:from-join live reach-by by-closure (fn [k p x] [p x]))))
 
   (defn live-all [facts & waits]
     "live(v, p) as a relation of [v p], from FACTS under every wait rule and WAITS."
@@ -123,8 +123,8 @@ the capture is late, and `a` dies with `acc`:
     (def mutable (proof:antijoin (proof:relation (map (fn [[x k a]] [x [k a]]) (get facts :capture [])))
                                  (proof:relation (get facts :immutable []))
                                  (fn [x [k a]] [k [x a]])))
-    ; late(x, k, a) :- capture(x, k, a), not immutable(x), gone(x, q), live-as(k, q).
-    (def k-live (proof:join mutable (live-as-of facts live-r) (fn [k [x a] q] [[x q] [k a]])))
+    ; late(x, k, a) :- capture(x, k, a), not immutable(x), gone(x, q), reached(k, q).
+    (def k-live (proof:join mutable (reached-of facts owned live-r) (fn [k [x a] q] [[x q] [k a]])))
     (def late (proof:join k-live gone (fn [[x q] [k a] _] [x k a])))
     (handed-over (put facts :store (concat (get facts :store []) (proof:elements late)))
                  removal operand captured ...waits))

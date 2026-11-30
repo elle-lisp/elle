@@ -123,7 +123,7 @@ owner passes it on to itself, so the recursion keeps its tail calls:
   (defn waits-on [owned-by]
     "The clause for live under the Owner not passed rule, with owner-of(j, k) for each j in
      JS, per [k js] in OWNED-BY."
-    (fn [facts owned it live live-by live-at]
+    (fn [facts owned it live live-by live-at reach-by]
       (def by-param (proof:join (proof:relation (map (fn [[z j]] [j z]) (get facts :param [])))
                                 (proof:relation (mapcat (fn [[k js]] (map (fn [j] [j [:owner k]]) js))
                                                         owned-by))

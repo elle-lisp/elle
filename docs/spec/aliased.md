@@ -112,7 +112,7 @@ The instance of `pair-read` that `a1` names releases `a` after the last use of
   (defn borrowers [pairs]
     "The clause for live under the Aliased arguments rule, with borrower(j, i) for each j in
      JS, per [i js] in PAIRS."
-    (fn [facts owned it live live-by live-at]
+    (fn [facts owned it live live-by live-at reach-by]
       (def params (proof:relation (map (fn [[x i]] [i x]) (get facts :param []))))
       (def by-j (proof:join params (proof:relation (mapcat (fn [[i js]] (map (fn [j] [j i]) js))
                                                            pairs))

@@ -54,7 +54,7 @@ In `kept`, `acc` holds `k`, which borrows `x` out of `m`, and `k` runs through
   (def proof ((import "std/proof")))
   (def {:fence fence :fence-from fence-from} ((import "../spec.md")))
   (def {:ownership ownership :steps steps} ((import "./datalog.md")))
-  (def {:live-as-of live-as-of} ((import "./liveness.md")))
+  (def {:reached-of reached-of} ((import "./liveness.md")))
   (def {:released-from released-from :two-states two-states} ((import "./release.md")))
   (def capture ((import "./capture.md")))
   (def {:with-captures with-captures :live-all live-all :gone-of gone-of} capture)
@@ -64,9 +64,9 @@ In `kept`, `acc` holds `k`, which borrows `x` out of `m`, and `k` runs through
      the final pass, the OWNED that ownership returns and the relation LIVE-R."
     (def gone (proof:relation (map (fn [xq] [xq true])
                                    (gone-of all owned (released-from all owned live-r)))))
-    ; capture(x, k, a), live-as(k, q), gone(x, q)
+    ; capture(x, k, a), reached(k, q), gone(x, q)
     (def by-closure (proof:relation (map (fn [[x k a]] [k x]) (get all :capture []))))
-    (def k-live (proof:join by-closure (live-as-of all live-r) (fn [k x q] [[x q] k])))
+    (def k-live (proof:join by-closure (reached-of all owned live-r) (fn [k x q] [[x q] k])))
     (proof:elements (proof:join k-live gone (fn [[x q] k _] [x k q]))))
 
   (defn borrow-refusals [facts & waits]

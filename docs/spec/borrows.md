@@ -100,24 +100,24 @@ wait for `r`, and the call would read `r` out of `x` instead:
 
   (defn lent [sigs]
     "The clauses for live under the Fresh result that borrows rule, for releases, from SIGS."
-    (fn [facts owned it live live-by live-at]
+    (fn [facts owned it live live-by live-at reach-by]
       (def by-call (proof:elements (proof:join (proof:relation (map (fn [[r f p]] [f [r p]])
                                                                     (get facts :call [])))
                                                (proof:relation (get sigs :borrows []))
                                                ; live(f, q) :- call(r, f, p), borrows(f, :closure),
-                                               ;               live-as(r, q).
+                                               ;               reached(r, q).
                                                (fn [f rp z] [rp (if (= z :closure) [:free f] z)]))))
-      ; live(y, q) :- call(r, f, p), arg(y, i, p), borrows(f, [:param i]), live-as(r, q).
+      ; live(y, q) :- call(r, f, p), arg(y, i, p), borrows(f, [:param i]), reached(r, q).
       (def from-arg (proof:join (proof:relation (map (fn [[[r p] z]] [[p z] r]) by-call))
                                 (proof:relation (map (fn [[y i p]] [[p [:param i]] y])
                                                      (get facts :arg [])))
                                 (fn [_ r y] [r y])))
-      ; live(n, q) :- call(r, f, p), borrows(f, [:free n]), live-as(r, q).
+      ; live(n, q) :- call(r, f, p), borrows(f, [:free n]), reached(r, q).
       (def from-free (map (fn [[[r p] [_ n]]] [r n])
                           (filter (fn [[_ z]] (tag? :free z)) by-call)))
       (def waits (proof:merge from-arg (proof:relation from-free)))
       (fn []
-        (proof:from-join live live-by waits (fn [r q y] [q y])))))
+        (proof:from-join live reach-by waits (fn [r q y] [q y])))))
 
   (defn after-calls [sigs]
     "A function from facts to the facts after results and calls under SIGS, with the lent wait."

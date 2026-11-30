@@ -1,6 +1,6 @@
 # Removal in Datalog
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-11-30 -->
 
 How the release of a value taken out of a container waits for each value and reference that may reach it, as Datalog that runs on proof.
 
@@ -55,7 +55,7 @@ operand rule. So `[:out 5]` waits for the use of `v` at step 7:
   (def {:operand operand} ((import "./liveness.md")))
   (def {:releases releases} ((import "./release.md")))
 
-  (defn removal [facts owned it live live-by live-at]
+  (defn removal [facts owned it live live-by live-at reach-by]
     "The clauses for live under the Removal and Internal reference rules, for releases."
     (def store (get (operands facts) 1))
     (def remove (get facts :remove []))

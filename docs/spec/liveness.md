@@ -102,9 +102,30 @@ agree there, and the two waits read `live-as`.
       (proof:from-join carries carries next-r (fn [p xy q] [q xy])))
     (proof:relation (map (fn [[p [x y]]] [[x p] y]) (proof:elements (proof:complete carries)))))
 
+  (defn holding [owned]
+    "owned(v, c, p) for each container c, as a relation of [[c p] v], from the OWNED that
+     ownership returns."
+    (proof:relation (map (fn [[p [v o]]] [[o p] v]) (filter (fn [[p [v o]]] (not= o :fiber)) owned))))
+
+  (defn reaching [it seed holds carrier]
+    "[reached reach-by round]: reached(v, p) in the iteration IT as [[v p] true] and as [v p],
+     under the Waits follow a store rule from SEED, live-as as [[v p] true], and a function
+     that runs the rule's clauses once. HOLDS is what holding returns, CARRIER what carried does."
+    (def reached (proof:variable it "reached"))
+    (def reach-by (proof:variable it "reach-by"))
+    [reached reach-by
+     (fn []
+       ; reached(v, p) :- live-as(v, p).
+       (proof:from-map reached seed (fn [vp] vp))
+       ; reached(v, p) :- owned(v, c, p), reached(c, p).
+       (proof:from-join reached reached holds (fn [[c p] _ v] [[v p] true]))
+       ; reached(y, p) :- carries(x, y, p), reached(x, p).
+       (proof:from-join reached reached carrier (fn [[x p] _ y] [[y p] true]))
+       (proof:from-map reach-by reached (fn [[[v p] _]] [v p])))])
+
   (defn liveness [facts owned & waits]
-    "live(v, p) as a relation of [v p], under the Unheld value, Container waits, Recur and
-     Waits follow a hand-over rules, and the rules each of WAITS adds."
+    "live(v, p) as a relation of [v p], under the Unheld value, Container waits, Recur, Waits
+     follow a hand-over and Waits follow a store rules, and the rules each of WAITS adds."
     (def [next use pass] (map (fn [k] (get facts k [])) [:next :use :pass]))
     (def by-target (proof:relation (map (fn [[p q]] [q p]) next)))
     (def defined (defined-in facts))
@@ -116,7 +137,8 @@ agree there, and the two waits read `live-as`.
     (def live-at (proof:variable it "live-at"))           ; live-as(v, p) as [[v p] true]
     (def live-before (proof:variable it "live-before"))   ; [[v p] true]
     (def live-by (proof:variable it "live-by"))           ; live-as(v, p) as [v p]
-    (def rounds (map (fn [w] (w facts owned it live live-by live-at)) waits))
+    (def [_ reach-by reach] (reaching it live-at (holding owned) carrier))
+    (def rounds (map (fn [w] (w facts owned it live live-by live-at reach-by)) waits))
     ; use(x, a) :- capture(x, k, a).  live(y, p) :- pass(y, x, p).
     (proof:extend live (map (fn [[v p]] [p v])
                             (concat use (map (fn [[x k a]] [x a]) (get facts :capture []))
@@ -131,6 +153,7 @@ agree there, and the two waits read `live-as`.
       ; live(c, p) :- live-as(v, p), owned(v, c, p).
       (proof:from-join live live-at held-by (fn [[v p] _ c] [p c]))
       (proof:from-map live-by live-at (fn [[[v p] _]] [v p]))
+      (reach)
       (each round in rounds (round)))
     (proof:relation (map (fn [[p v]] [v p]) (proof:elements (proof:complete live)))))
 
@@ -145,16 +168,26 @@ agree there, and the two waits read `live-as`.
       (proof:from-join as as carrier (fn [[x p] _ y] [[y p] true])))
     (proof:relation (map (fn [[vp _]] vp) (proof:elements (proof:complete as)))))
 
+  (defn reached-of [facts owned live-r]
+    "reached(v, p) as a relation of [v p], from the OWNED that ownership returns and the
+     relation LIVE-R that liveness returns."
+    (def it (proof:iteration))
+    (def seed (proof:variable it "seed"))   ; live-as(v, p) as [[v p] true]
+    (def [reached _ reach] (reaching it seed (holding owned) (carried facts)))
+    (proof:extend seed (map (fn [vp] [vp true]) (proof:elements (live-as-of facts live-r))))
+    (while (proof:changed? it) (reach))
+    (proof:relation (map (fn [[vp _]] vp) (proof:elements (proof:complete reached)))))
+
   (defn live-steps [live-r v]
     "The steps at which V is live in LIVE-R, the relation liveness returns."
     (sort (map (fn [[w p]] p) (filter (fn [[w p]] (= w v)) (proof:elements live-r)))))
 
-  (defn operand [facts owned it live live-by live-at]
+  (defn operand [facts owned it live live-by live-at reach-by]
     "The clause for live under the Allocation operand rule, for liveness."
     (def share-by (proof:relation (map (fn [[x v a]] [v x]) (get (operands facts) 0))))
     (fn []
-      ; live(x, p) :- share(x, v, a), live(v, p).
-      (proof:from-join live live-by share-by (fn [v p x] [p x]))))
+      ; live(x, p) :- share(x, v, a), reached(v, p).
+      (proof:from-join live reach-by share-by (fn [v p x] [p x]))))
 
   (def h (fence 'h :doc "A container stays live until the last use of a value it holds."
     :source "(defn h []
@@ -183,5 +216,5 @@ agree there, and the two waits read `live-as`.
     :check (fn [cu] (= [1] (live-steps (liveness cu (ownership cu)) :a)))))
 
   {:defined-in defined-in :carried carried :liveness liveness :live-as-of live-as-of
-   :live-steps live-steps :operand operand :fences [h cu]})
+   :reached-of reached-of :live-steps live-steps :operand operand :fences [h cu]})
 ```
