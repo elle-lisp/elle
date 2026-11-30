@@ -7,9 +7,8 @@ A design, not yet built: the shape of a struct, and each kind of a struct that l
 [The rules](rules.md) lists the kinds leek runs today, and says what a rule
 and its table are. [The facts](../../docs/spec/facts.md) gives a rule to each kind
 the verifier accepts, and leek has to run every one of those kinds: a unit the
-verifier accepts and leek cannot run proves nothing. [Fibers](fibers.md) holds
-the kinds and natives of a fiber. The kind test names each kind below as one
-that waits ([the overview](overview.md)).
+verifier accepts and leek cannot run proves nothing. The kind test names each
+kind below as one that waits ([the overview](overview.md)).
 
 ## Shapes
 
@@ -37,5 +36,5 @@ Each rule joins the module that the last column names
 | StructHasKey | writes whether the struct `:src` points to holds `:key`, and false for any other value | [plain](plain.lisp) |
 | Has of a struct | writes whether the struct `:obj` points to holds `:key` | [plain](plain.lisp) |
 
-A kind that raises does so as [fibers](fibers.md) says, and stops leek with
-`:bad-operand` until fibers are built.
+A kind that raises does so as [a raise](raise.md) says, and stops leek with
+`:bad-operand` until a raise is built.

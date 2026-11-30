@@ -13,7 +13,7 @@ shares no code with the compiler. `elle leek` waits for a lowering that emits
 
 | File | What it holds |
 |------|---------------|
-| [leek.lisp](leek.lisp) | `leek`: the stack of frames, the run from step to step, each effect, and the answer |
+| [leek.lisp](leek.lisp) | `leek`: the stack of frames of each fiber, the run from step to step, each effect, and the answer |
 | [frames.lisp](frames.lisp) | A frame: its function's blocks, its registers and its closure, the jump to a block, and the roots of a stack |
 | [heap.lisp](heap.lisp) | The regions: making, owning, a Move and a free |
 | [reach.lisp](reach.lisp) | What a value reaches, and the check of each invariant |
@@ -26,13 +26,14 @@ shares no code with the compiler. `elle leek` waits for a lowering that emits
 | [natives.lisp](natives.lisp) | A Call of a native: run on copies of its arguments, and read by its `:spec` |
 | [check.lisp](check.lisp) | Whether what a native answered and stored fits its `:spec` |
 | [copy.lisp](copy.lisp) | The copy of a value: the host value that a native or an operation reads in its place |
-| [flow.lisp](flow.lisp) | The rule of each terminator |
+| [fibers.lisp](fibers.lisp) | The rules of the natives of a fiber, and of an Emit |
+| [flow.lisp](flow.lisp) | The rule of each other terminator |
 | [plant.lisp](plant.lisp) | The faults a clean unit can hold, and the law over them ([planting](plant.md)) |
 
 [The rules](rules.md) says what a rule is, and what the rule of each kind
 does. [Natives](natives.md) says how leek runs a Call of a native, and checks
 it against the native's `:spec`. Two designs are not built: [the kinds leek does not run yet](kinds.md)
-and [fibers](fibers.md).
+and [a raise](raise.md).
 
 ## What it answers
 
@@ -49,6 +50,7 @@ run without `:fuel` has no limit. Leek answers a struct:
 | `:result` | the value the entry function returns |
 | `:verdicts` | each verdict, in the order the run met them |
 | `:regions` | one struct for each region the run made, in the order it made them: `:made` is the point that made the region, and `:freed` the point that freed it, or nil |
+| `:signal`, `:payload` | in the place of `:result`, for a run that an Emit of the first fiber ends: the Emit's `:signal`, and its value |
 
 A verdict is a struct. Its `:at` is the point where leek met it, and its
 `:region` the region it names. A point is `[f p]`: `f` is the function's `:id`,
@@ -75,14 +77,15 @@ error of a Call also names its native as `:native`.
 ## The model
 
 Each step that allocates makes one region, and that region holds the one value
-the step makes: an array, a mutable array, a pair, a closure, a cell or a
-leaf. A leaf is one host value that holds no heap value: a string or bytes. A
-pointer is `[:heap n]`, where `n` numbers the regions in the order the run
-makes them. No immediate is an array, so no pointer reads as an immediate.
+the step makes: an array, a mutable array, a pair, a closure, a cell, a fiber
+value or a leaf. A leaf is one host value that holds no heap value: a string or
+bytes. A pointer is `[:heap n]`, where `n` numbers the regions in the order
+the run makes them. No immediate is an array, so no pointer reads as an immediate.
 
-Each region has an owner: the fiber, the region of a container, or the outside
-([the memory model](../../docs/spec/memory.md)). A step that makes a value
-gives its region to the fiber. Only a Move changes an owner
+Each region has an owner: the first fiber, the region of a container or of a
+fiber value, or the outside ([the memory model](../../docs/spec/memory.md)).
+"The fiber" is the running fiber, as the fibers below say. A step that makes a
+value gives its region to the fiber. Only a Move changes an owner
 ([moves](../../docs/spec/moves.md)). A step that makes a container, or stores
 into one, writes a pointer to each value it puts there and moves nothing. A
 Move of a form that the moves document refuses stops leek with `:bad-operand`,
@@ -109,18 +112,22 @@ its captures. A freed region reaches no further.
 Leek checks the first invariant at each read of a register. A step that reads
 a register whose value reaches a freed region draws `:stale`, at that step. A
 Release and a jump's arguments give no use ([the points](../../docs/spec/points.md)),
-so neither draws one.
+so neither draws one. A read of a fiber value reaches its closure and its
+payload, and no frame of its fiber, because a register holds a released
+pointer for the whole life of its frame.
 
 For the second invariant, the roots are the registers of each frame on the
-stack, and the closure each frame runs. A region is reached when a root's value
-reaches it. Leek checks after each step that writes over a pointer in a
+first fiber's stack, and the closure each frame runs. A fiber value that is
+not freed adds the same roots of each frame on its fiber's stack, so a parked
+frame is reached through its fiber value. A region is reached when a root's
+value reaches it. Leek checks after each step that writes over a pointer in a
 register, or takes one out of a region's value. Each region that is neither
 freed nor reached draws `:unreached` once.
 
 Leek also checks where a frame ends: at a Return, and at a TailCall that enters
-a closure. A callee's Return has the result and the frames below it as the
-roots, and the entry function's Return has the result alone. A TailCall has
-the frames left on the stack.
+a closure. The entry function's Return has the result alone as its roots.
+Each other Return has the roots above once it has written its value, and a
+TailCall once its frame has ended.
 
 ## The closures
 
@@ -156,6 +163,43 @@ after that Call. The entry function's Return ends the run. A TailCall that
 enters a closure ends its own frame first, so the callee's Return writes where
 a Return of the TailCall's frame would have written. A TailCall to a native
 runs as a Call to it, and its frame runs on.
+
+## The fibers
+
+A run is a tree of fibers, and one fiber runs at a time. The first fiber runs
+the entry function. Each other fiber belongs to a fiber value: a region of
+shape `:fiber`, whose items are its closure and its payload. The region also
+holds the fiber's stack of frames, its mask and its status:
+
+| Status | Meaning |
+|--------|---------|
+| `:new` | made, and never resumed |
+| `:alive` | running, or waiting for a child it resumed |
+| `:paused` | parked at an Emit that its mask caught |
+| `:dead` | its body returned |
+
+The heap holds the running fiber as the number of its fiber value's region,
+or nil for the first fiber. The region of a fiber value owns each region its
+fiber owns, so a free of the fiber value frees them. A `move v into c` is
+refused unless the running fiber owns `v`. A `move v` of the payload that a
+fiber value holds writes nil over the payload, then gives `v` to the running
+fiber.
+
+[Natives](natives.md) says what `fiber/new`, `fiber/resume`, `fiber/value` and
+`fiber/status` do. A resume makes the child the running fiber. The child runs
+until it parks or its body returns. The Call that resumed it then writes the
+child's payload into its `:dst`, and the fiber of that Call runs on.
+
+An Emit reads its `:value`, writes it over the payload, and parks its fiber at
+the block `:resume-label`, with the status `:paused`. The next resume writes
+its value into that block's one parameter, or nowhere where the block has
+none. The mask catches the Emit where its `:signal` holds the mask's keyword.
+An Emit that the mask does not catch stops leek with `:no-rule`, because no
+rule says what holds a payload that passes a fiber ([a raise](raise.md)).
+
+A Return of the frame at the bottom of a child's stack writes its value over
+the payload, sets the status `:dead`, and sweeps as any Return does. An Emit of
+the first fiber ends the run, and leek does not sweep.
 
 ## Tests
 

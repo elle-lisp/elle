@@ -35,13 +35,15 @@ terminator it runs:
 | `:shaped` | reads as `:use` does; a value of no shape in the set it takes stops leek with `:bad-operand` |
 | `:stop` | stops leek at this step with a reason |
 
-Only [leek.lisp](leek.lisp) holds the stack. A rule answers nil, or an effect:
+Only [leek.lisp](leek.lisp) holds the stacks. A rule answers nil, or an effect:
 a struct that asks the run for a change to the stack.
 
 | `:effect` | Who answers it | What the run does |
 |-----------|----------------|-------------------|
 | `:enter` | a Call or a TailCall of a closure | pushes the callee's frame |
 | `:return` | a Return | ends the frame with the effect's `:value` |
+| `:resume` | a Call of `fiber/resume` | makes the child the running fiber, with the effect's `:value` |
+| `:emit` | an Emit | parks the fiber with the effect's `:value`, and runs its parent on, or ends the run for the first fiber |
 
 ## The kinds
 
@@ -67,7 +69,7 @@ for a Release's value and a jump's arguments.
 | FirstDestructure, RestDestructure, ArrayMutRefDestructure | writes as the OrNil kind of its name does where the value holds the element, and stops leek with `:bad-operand` where it holds none |
 | LoadCaptureCell | writes the value of the cell `:cell` points to into `:dst` |
 | SyntaxView | writes `:src` into `:dst`, because leek holds no syntax object and any other value is its own view |
-| MatchFail | reads `:src`, and stops leek with `:bad-operand`, because it raises ([fibers](fibers.md)) |
+| MatchFail | reads `:src`, and stops leek with `:bad-operand`, because it raises ([a raise](raise.md)) |
 | Length | writes the number of elements of the array or mutable array `:src` points to into `:dst` |
 | ArrayMutLen | writes as a Length does, and writes 0 for a value that is no array |
 | BinOp, Compare | writes what the operation of `:op` gives for `:lhs` and `:rhs` into `:dst` |
@@ -79,7 +81,7 @@ for a Release's value and a jump's arguments.
 | CheckSignalBound | reads `:src`, and checks nothing |
 | Pop | takes the last element out of the mutable array `:src` points to, and writes it into `:dst`; the element keeps its owner until a Move. An array with no element stops leek with `:bad-operand` |
 | StoreCaptureCell | writes `:value` over the value of the cell `:cell` points to; the old value keeps its owner until a Move |
-| Call | runs the native or the closure in `:func` on `:args`, and writes its result into `:dst` |
+| Call | runs the native or the closure in `:func` on `:args`, and writes its result into `:dst`; a native of a fiber runs by a rule of its own ([natives](natives.md)) |
 | TailCall | runs as a Call, but its frame ends where it enters a closure |
 | SuspendingCall | runs as a Call |
 | Eval | stops leek with `:no-rule`, because leek holds no compiler |
@@ -90,6 +92,7 @@ for a Release's value and a jump's arguments.
 | Jump | writes each of `:args` into the target block's parameter at its position, then runs that block |
 | Branch | runs `:then-label` with `:then-args` where `:cond` is neither nil nor false, and `:else-label` with `:else-args` otherwise, as a Jump does |
 | Return | ends the frame with `:value` |
+| Emit | reads `:value`, and parks its fiber at `:resume-label`, as [the overview](overview.md) says |
 | Unreachable | stops leek with `:bad-operand` |
 
 ## The templates
@@ -147,13 +150,13 @@ pointer by the shape of its region:
 | `:array-mut` | `:@array` | IsArrayMut |
 | `:pair` | `:list` | IsPair |
 | `:closure` | `:closure` | IsClosure |
+| `:fiber` | `:fiber` | IsFiber |
 | `:leaf` | the type of its host value | IsString for a string, and IsBytes for bytes |
 | `:cell` | none | none: each of the three kinds stops leek with `:bad-operand` at a cell |
 
 IsNil, IsEmpty, IsBool, IsInt, IsFloat, IsKeyword and IsSymbolCheck are each
 true for one kind of immediate, and IsEmpty for the empty list alone. IsStruct,
-IsStructMut, IsSet, IsSetMut, IsBox and IsFiber are false for every value leek
-holds. An OrNil or a Destructure read of a cell stops leek with `:bad-operand`
+IsStructMut, IsSet, IsSetMut and IsBox are false for every value leek holds. An OrNil or a Destructure read of a cell stops leek with `:bad-operand`
 too.
 
 ## A Has
