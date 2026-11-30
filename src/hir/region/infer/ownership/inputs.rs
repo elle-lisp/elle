@@ -166,9 +166,11 @@ impl OwnershipInputs {
     /// - a region holding a **fiber** (`fiber_result_regions`). A fiber acquires aliases
     ///   through runtime scheduler machinery no structural obligation can bound, so the
     ///   forest is rooted at fibers and never claims one as a member
-    ///   (docs/impl/region/adopt.md).
+    ///   (docs/impl/region/adopt.md);
+    /// - a region two captures of one closure name unequally (`CaptureEdges::unequal`).
     pub(super) fn not_ownable(&self, info: &RegionInfo, r: Region) -> bool {
         self.shared.contains(&r)
+            || self.captures.unequal.contains(&r)
             || (info.call_result_regions.contains(&r) && !info.fresh_result_regions.contains(&r))
             || info.cell_release_regions.contains(&r)
             || info.mutated_binding_value_regions.contains(&r)

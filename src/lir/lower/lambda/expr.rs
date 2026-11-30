@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-11-30
 //! Closure construction: capture collection, `MakeClosure`, the capture adopts, and the lambda's rest-list layout.
 //!
 //! src/lir/lower/overview.md
@@ -6,8 +6,8 @@
 //! docs/impl/region/restlist.md
 //!
 //! A captured value region that is an interior member of the new closure's
-//! Owned subtree is adopted into it; every other capture keeps the baseline
-//! incref.
+//! Owned subtree is adopted into it once; a capture of no such region keeps the
+//! baseline incref.
 
 use crate::hir::Lambda;
 use crate::lir::lower::*;
@@ -231,6 +231,23 @@ impl<'a> Lowerer<'a> {
                         .copied()
                         .filter(|r| adopt_edges.contains(&(*r, closure_region)))
                         .collect::<Vec<_>>();
+                    // An earlier capture that named the same regions adopted the
+                    // region this value lies in, and took no retain. The inference
+                    // refuses captures that name regions unequally
+                    // (docs/impl/region/capturealias.md).
+                    let earlier = matched
+                        .iter()
+                        .filter(|&r| adopted_members.contains(r))
+                        .count();
+                    if earlier > 0 && earlier == matched.len() {
+                        continue;
+                    }
+                    debug_assert!(
+                        earlier == 0,
+                        "closure region {} meets regions {matched:?} at two captures \
+                         that name them unequally",
+                        closure_region.0,
+                    );
                     if !matched.is_empty() {
                         let reload = match cap.kind {
                             crate::hir::CaptureKind::Local => {
