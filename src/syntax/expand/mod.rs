@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! Hygienic macro expansion: the macro table, the unit under expansion, and the
 //! walk that rewrites a form until no macro heads it.
 //!
@@ -318,26 +318,16 @@ impl Expander {
                         let args = &items[1..];
                         return self.expand_macro_call(&macro_def, args, &syntax, out, symbols, vm);
                     }
-                    self.expand_seq(items, &syntax, symbols, vm, SyntaxKind::list)
+                    self.expand_seq(&syntax, symbols, vm)
                 }
-                None => self.expand_seq(items, &syntax, symbols, vm, SyntaxKind::list),
+                None => self.expand_seq(&syntax, symbols, vm),
             },
-            SyntaxKind::Array(items) => {
-                self.expand_seq(items, &syntax, symbols, vm, SyntaxKind::Array)
-            }
-            SyntaxKind::ArrayMut(items) => {
-                self.expand_seq(items, &syntax, symbols, vm, SyntaxKind::ArrayMut)
-            }
-            SyntaxKind::Struct(items) => {
-                self.expand_seq(items, &syntax, symbols, vm, SyntaxKind::Struct)
-            }
-            SyntaxKind::StructMut(items) => {
-                self.expand_seq(items, &syntax, symbols, vm, SyntaxKind::StructMut)
-            }
-            SyntaxKind::Set(items) => self.expand_seq(items, &syntax, symbols, vm, SyntaxKind::Set),
-            SyntaxKind::SetMut(items) => {
-                self.expand_seq(items, &syntax, symbols, vm, SyntaxKind::SetMut)
-            }
+            SyntaxKind::Array(_)
+            | SyntaxKind::ArrayMut(_)
+            | SyntaxKind::Struct(_)
+            | SyntaxKind::StructMut(_)
+            | SyntaxKind::Set(_)
+            | SyntaxKind::SetMut(_) => self.expand_seq(&syntax, symbols, vm),
             SyntaxKind::Quote(_) => {
                 // Don't expand inside quote
                 Ok(syntax)

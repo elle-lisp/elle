@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! Expand the code of a `match` form or a binding form, and leave each pattern as written.
 //!
 //! docs/match.md
@@ -87,14 +87,5 @@ impl Expander {
             });
         }
         Ok(self.rebuilt(bindings, &out))
-    }
-
-    /// `node` again over `items`, with its span and its scopes.
-    fn rebuilt(&self, node: &Syntax, items: &[Syntax]) -> Syntax {
-        Syntax::with_scope_slice(
-            node.kind.rebuild(&self.arena, items),
-            node.span,
-            node.scope_slice(),
-        )
     }
 }
