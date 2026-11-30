@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-11-30
 //! Tests for the epoch 17 rule: a def that may not run, and that a read after its form reaches, becomes an assign.
 //!
 //! docs/epochs/bodies.md
@@ -122,10 +122,11 @@ fn a_def_the_assign_leaves_behind_moves_into_a_let() {
 }
 
 #[test]
-fn a_def_that_reads_the_assigned_name_becomes_a_let() {
+fn a_def_that_reads_the_assigned_name_is_left_to_the_compiler() {
+    // The counter-factual turned it into a let over the forms after it.
     moves(
         "(defn f [c] (when c (def x 1)) (def x (+ x 1)) x)",
-        "(defn f [c] (def @x nil) (when c (assign x 1)) (let [x (+ x 1)] x))",
+        "(defn f [c] (def @x nil) (when c (assign x 1)) (def x (+ x 1)) x)",
     );
 }
 

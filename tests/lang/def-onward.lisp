@@ -1,5 +1,5 @@
-(elle/epoch 18)
-# audited: 2026-11-18
+(elle/epoch 20)
+# audited: 2026-11-30
 # A def binds its name from its own form to the end of its body; a read before it resolves outside the body.
 # docs/bindings.md
 # docs/epochs.md
@@ -107,34 +107,40 @@
 
 # ── A file that declares an older epoch ───────────────────────────────
 
-(assert (= (run "(elle/epoch 17)\n(defn f [] (g))\n(defn g [] 1)\n(f)") 1)
-        "epoch 17 moves a function the file's function calls above it")
-(assert (= (run "(elle/epoch 17)\n(defn f [] (g))\n(def k 2)\n(defn g [] k)\n(f)")
-           2) "epoch 17 moves a literal def with the function that reads it")
-(refused "(elle/epoch 17)\n(defn f [] (g))\n(+ 1 2)\n(defn g [] 1)\n(f)"
-         "'g' is read before its def")
-(assert (= (run "(elle/epoch 17)
-(defn outer []
-  (defn ping [n] (if (= n 0) :done (pong (- n 1))))
-  (defn pong [n] (ping n))
-  (ping 4))
-(outer)")
-           :done) "epoch 17 reads a body's mutually recursive defs as a letrec")
-(assert (= (run "(elle/epoch 17)\n(def x 1)\n(def x (+ x 1))\nx") 2)
-        "epoch 17 reads a def whose value reads its own name as a let")
-(assert (= (run "(elle/epoch 17)\n(defn f [] (abs -1))\n(defn abs [x] :mine)\n(f)")
-           :mine)
-        "epoch 17 keeps a forward read of a primitive's name on the file's def")
-
-(let [message (compile-error "(elle/epoch 17)\n(defn f [] n)\n(println 1)\n(def n 1)\n(f)")]
+# The counter-factual moved each def a function reads above the function, or
+# bound the two in a letrec, so each refused subject here compiled.
+(let [message (compile-error "(elle/epoch 17)\n(def f (fn [] n))\n(println 1)\n(def n 1)\n(f)")]
   (assert (string/contains? message "'n' is read before its def")
-          (string "a def does not move past an expression, a letrec cannot "
-                  "hold the expression, and the read is refused: " message))
-  (assert (string/contains? message "<p>:2:12")
+          (string "a function that reads a later def is refused: " message))
+  (assert (string/contains? message "<p>:2:15")
           (string "the message names the read: " message)))
-(refused "(elle/epoch 17)\n(defn f [] (abs -1))\n(println 1)\n(defn abs [x] :mine)"
+(refused "(elle/epoch 17)\n(def f (fn [] (g)))\n(def g (fn [] 1))\n(f)"
+         "'g' is read before its def")
+(refused "(elle/epoch 17)
+(def outer (fn []
+  (def ping (fn [n] (if (= n 0) :done (pong (- n 1)))))
+  (def pong (fn [n] (ping n)))
+  (ping 4)))
+(outer)"
+         "'pong' is read before its def")
+(refused "(elle/epoch 17)\n(def f (fn [] (abs -1)))\n(def abs (fn [x] :mine))\n(f)"
          "'abs' is read before its def")
-# Above the def of `y`, `abs` would turn the primitive call into a call of
-# its own.
-(refused "(elle/epoch 17)\n(defn f [] (abs -1))\n(def y (abs -2))\n(defn abs [x] :mine)\n(f)"
-         "'abs' is read before its def")
+(refused "(elle/epoch 17)\n(def x 1)\n(def x (+ x 1))\nx"
+         "'x' referenced before its initialization")
+
+# Before expansion a macro call may put its forms anywhere, so the rule reads
+# no part of one. The read then means what epoch 18 makes it mean.
+(refused "(elle/epoch 17)\n(defn f [] (g))\n(defn g [] 1)\n(f)"
+         "undefined variable: g")
+(assert (= (run "(elle/epoch 17)\n(defn f [] (abs -1))\n(defn abs [x] :mine)\n(f)")
+           1) "a read inside defn finds the primitive, not the later def")
+(assert (= (run "(elle/epoch 17)
+(def g (fn []
+  (defn f []
+    (with-temp-dir dir
+      (def called 1)
+      (fn [] called)))
+  (def [a called] [1 2])
+  called))
+(g)")
+           2) "a def inside a macro call binds where the macro puts it")

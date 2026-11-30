@@ -1,13 +1,10 @@
-(elle/epoch 18)
-## audited: 2026-11-22
-## `elle rewrite` names each def the epoch 17 rule leaves, and each forward read the epoch 18 rule leaves, an included file's too.
+(elle/epoch 20)
+## audited: 2026-11-30
+## `elle rewrite` names each def the epoch 17 rule leaves, and each forward read the epoch 18 rule refuses.
 ## tests/cli/overview.md
 ## docs/epochs/bodies.md
 
 (include-file "../runner/lib/harness.lisp")
-
-# A file whose function reads `gun`.
-(def lib "(defn shoot [] (gun 1))\n")
 
 (with-temp-dir dir
   (def @n 0)
@@ -43,67 +40,20 @@
   (silent "(elle/epoch 16)\n(defn f [c] (when c (def x 1) (g x)))\n"
           "a moved def needs no note")
 
-  (eprintln "scenario: a forward read the rule leaves is named by line and column")
-  (let [source "(elle/epoch 17)\n(defn f [] (g))\n(println 1)\n(defn g [] 1)\n"
+  (eprintln "scenario: a forward read is named by line and column")
+  (let [source "(elle/epoch 17)\n(def f (fn [] (g)))\n(def g (fn [] 1))\n(f)\n"
         r (dry-run source)]
-    (assert (and (string/contains? r:err (string r:path ":2:13"))
+    (assert (and (string/contains? r:err (string r:path ":2:16"))
                  (string/contains? r:err "'g'"))
             (string "the note names the read where it stands: " r:err))
     (assert (= r:after source) "a dry run writes nothing"))
 
-  (eprintln "scenario: a forward read the rule carries is not named")
+  # The counter-factual named the read in the included file at the include.
+  (eprintln "scenario: a read inside a macro call or an include is not named")
   (silent "(elle/epoch 17)\n(defn f [] (g))\n(defn g [] 1)\n(f)\n"
-          "a carried read needs no note")
-
-  # The counter-factual named nothing, and the compiler then refused the read
-  # as an undefined variable inside the included file.
-  (eprintln "scenario: an included read of a later def is named at the include")
-  (let [source "(elle/epoch 17)\n(include-file \"lib.lisp\")\n(def gun (make-gun))\n(shoot)\n"
-        r (dry-run source [["lib.lisp" lib]])]
-    (assert (and (string/contains? r:err (string r:path ":2:1"))
-                 (string/contains? r:err "'gun'"))
-            (string "the note names the include and the name: " r:err))
-    (assert (string/contains? r:err "lib.lisp:1:17")
-            (string "the note names where the read stands: " r:err))
-    (assert (= r:after source) "a dry run writes nothing"))
-
-  (eprintln "scenario: an included read in a body is named at its include")
-  (let [r (dry-run (string "(elle/epoch 17)\n(defn outer []\n  (include-file \"lib.lisp\")\n"
-                           "  (def gun (make-gun))\n  (shoot))\n")
-                   [["lib.lisp" lib]])]
-    (assert (and (string/contains? r:err (string r:path ":3:3"))
-                 (string/contains? r:err "'gun'"))
-            (string "the note names the include in the body: " r:err)))
-
-  (eprintln "scenario: an included read of an earlier def is not named")
-  (silent "(elle/epoch 17)\n(def gun (make-gun))\n(include-file \"lib.lisp\")\n(shoot)\n"
-          "the read finds the def" [["lib.lisp" lib]])
-
-  (eprintln "scenario: a name the included file defines is not named")
-  (silent "(elle/epoch 17)\n(include-file \"lib.lisp\")\n(def gun (make-gun))\n(shoot)\n"
-          "the read finds the file's own def"
-          [["lib.lisp" "(def gun (fn [n] n))\n(defn shoot [] (gun 1))\n"]])
-
-  # The compile reports the missing file; the rewrite has nothing to read.
-  (eprintln "scenario: an include of a file that is not there is not named")
-  (silent "(elle/epoch 17)\n(include-file \"gone.lisp\")\n(def gun (make-gun))\n"
-          "a missing include needs no note")
-
-  (eprintln "scenario: a read in a file an included file includes is named at the outer include")
-  (let [r (dry-run "(elle/epoch 17)\n(include-file \"lib.lisp\")\n(def gun (make-gun))\n(shoot)\n"
-                   [["lib.lisp" "(include-file \"deep.lisp\")\n"]
-                    ["deep.lisp" lib]])]
-    (assert (and (string/contains? r:err (string r:path ":2:1"))
-                 (string/contains? r:err "deep.lisp:1:17"))
-            (string "the note names the outer include and the read: " r:err)))
-
-  # The counter-factual read the file again at each include of it, and never
-  # ended.
-  (eprintln "scenario: an included file that includes itself is read once")
-  (let [r (dry-run "(elle/epoch 17)\n(include-file \"lib.lisp\")\n(def gun (make-gun))\n(shoot)\n"
-                   [["lib.lisp"
-                     "(include-file \"lib.lisp\")\n(defn shoot [] (gun 1))\n"]])]
-    (assert (= (length (string/split r:err "lib.lisp:2:17")) 2)
-            (string "one note names the read: " r:err))))
+          "the rule reads no part of a macro call")
+  (silent "(elle/epoch 17)\n(include-file \"lib.lisp\")\n(def gun (fn [n] n))\n(shoot)\n"
+          "the rule reads no included file"
+          [["lib.lisp" "(def shoot (fn [] (gun 1)))\n"]]))
 
 (eprintln "all rewrite-notes scenarios passed")

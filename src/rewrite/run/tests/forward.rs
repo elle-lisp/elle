@@ -1,159 +1,185 @@
-// audited: 2026-11-20
-//! Tests for the epoch 18 rule: a def a forward read reaches moves above the read, in text and tree alike.
+// audited: 2026-11-30
+//! Tests for the epoch 18 rule: a function that reads a later def is refused, in text and tree alike, and a macro call is not read.
 //!
 //! docs/epochs/bodies.md
 //! docs/bindings.md
 //!
-//! Each case runs the rule twice, over source text and over the syntax tree,
-//! and holds both to one answer, as the epoch 17 rule's cases do. The letrec
-//! the moves leave is [`letrec`]'s subject, the layout of the text
-//! [`text`]'s, the forms the rule leaves [`stays`]'s, and a begin that
-//! splices first [`begins`]'s.
+//! Each case runs the rule twice, over source text and over the syntax tree.
+//! The rule changes no form, so the text keeps the body as written, and only
+//! the notes and the tree's error differ between a refused body and one that
+//! stays.
 
 use super::*;
 
-/// `body`, written at epoch `from`, becomes `expected` through the text
-/// rewrite and through the tree migration.
-fn carried_from(from: u64, body: &str, expected: &str) {
+/// The notes `elle rewrite` makes over `body`, written at epoch 17, after it
+/// checks that the text keeps `body` as written.
+fn notes_left(body: &str) -> Vec<String> {
+    let source = format!("(elle/epoch 17)\n{body}\n");
+    let rewritten = rewrite_file_with_notes(&source, "<test>").unwrap();
+    let (text, _) = rewritten.change.expect("the epoch tag changes");
     assert_eq!(
-        rewritten_from(from, &format!("{body}\n")),
-        format!("{expected}\n"),
+        text,
+        format!("(elle/epoch {CURRENT_EPOCH})\n{body}\n"),
         "the text rewrite"
     );
+    rewritten.notes
+}
+
+/// Whether a note names a read of `name` at `line` and `col` of `body`.
+fn noted(notes: &[String], name: &str, line: usize, col: usize) -> bool {
+    // The rewritten file holds the epoch tag above the body.
+    let at = format!("{}:{col}: ", line + 1);
+    let read = format!("'{name}' is read before its def");
+    notes
+        .iter()
+        .any(|n| n.starts_with(&at) && n.contains(&read))
+}
+
+/// The rule refuses `body`, written at epoch 17, at its forward read of
+/// `name` at `line` and `col` of `body`. `elle rewrite` names the read, and
+/// the tree migration refuses it there.
+fn refused(body: &str, name: &str, line: usize, col: usize) {
+    let notes = notes_left(body);
+    assert!(
+        noted(&notes, name, line, col),
+        "a note names the read at {line}:{col}: {notes:?}"
+    );
+    let err = migrated_from(17, body).unwrap_err();
+    let read = format!("'{name}' is read before its def");
+    assert!(err.contains(&read), "the compiler names the read: {err}");
+    assert!(
+        err.contains(&format!("<test>:{line}:{col}")),
+        "the compiler names where the read stands: {err}"
+    );
+}
+
+/// The rule sees no forward read in `body`, written at epoch 17, so it stays
+/// as written through both, with no note.
+fn stays(body: &str) {
+    assert!(notes_left(body).is_empty(), "no note for {body}");
     assert_eq!(
-        migrated_from(from, body).unwrap(),
-        printed(expected),
+        migrated_from(17, body).unwrap(),
+        migrated_from(CURRENT_EPOCH, body).unwrap(),
         "the tree migration"
     );
 }
 
-/// `source` as the tree migration prints it: one form to a line.
-fn printed(source: &str) -> String {
-    migrated_from(CURRENT_EPOCH, source).unwrap()
-}
+// --- a forward read, refused ---
 
-/// `body`, written at epoch 17, becomes `expected` through both.
-fn carries(body: &str, expected: &str) {
-    carried_from(17, body, expected);
+#[test]
+fn a_function_that_reads_a_later_def_is_refused() {
+    // The counter-factual moved `g` above `f`.
+    refused("(def f (fn [] (g))) (def g (fn [] 1)) (f)", "g", 1, 16);
 }
 
 #[test]
-fn a_def_a_function_reads_moves_above_the_function() {
-    carries(
-        "(defn f [] (g)) (defn g [] 1) (f)",
-        "(defn g [] 1) (defn f [] (g)) (f)",
-    );
-}
-
-#[test]
-fn a_function_body_and_a_let_body_carry_as_the_file_does() {
-    carries(
-        "(defn outer [] (defn f [] (g)) (defn g [] 1) (f))",
-        "(defn outer [] (defn g [] 1) (defn f [] (g)) (f))",
-    );
-    carries(
-        "(fn [] (defn f [] (g)) (defn g [] 1) (f))",
-        "(fn [] (defn g [] 1) (defn f [] (g)) (f))",
-    );
-    carries(
-        "(defn outer [] (let [b 1] (defn f [] (g)) (defn g [] b) (f)))",
-        "(defn outer [] (let [b 1] (defn g [] b) (defn f [] (g)) (f)))",
+fn functions_that_call_each_other_are_refused() {
+    // The counter-factual bound the two in one letrec.
+    refused(
+        "(def ev? (fn [n] (od? n))) (def od? (fn [n] (ev? n))) (ev? 1)",
+        "od?",
+        1,
+        19,
     );
 }
 
 #[test]
-fn a_def_whose_value_is_a_fn_form_moves() {
-    carries(
-        "(defn f [] (g)) (def g (fn [] 1)) (f)",
-        "(def g (fn [] 1)) (defn f [] (g)) (f)",
-    );
+fn a_read_past_code_that_runs_is_refused() {
+    refused("(def f (fn [] n)) (println 1) (def n 1) (f)", "n", 1, 15);
 }
 
 #[test]
-fn a_literal_def_a_moved_function_reads_moves_with_it() {
-    // A literal runs no code, so it may be made earlier.
-    carries(
-        "(defn f [] (g)) (def k 2) (defn g [] k) (f)",
-        "(def k 2) (defn g [] k) (defn f [] (g)) (f)",
+fn a_read_through_special_forms_is_seen() {
+    refused(
+        "(def f (let [k 1] (fn [] (if k n 0)))) (def n 1) (f)",
+        "n",
+        1,
+        32,
     );
+    refused("(fn [] (def f (fn [] n)) (def n 1) (f))", "n", 1, 22);
+    refused("(def f (fn [] (assign n 2))) (def @n 1) (f)", "n", 1, 23);
 }
 
 #[test]
-fn a_def_moves_past_a_macro_it_does_not_use() {
-    carries(
-        "(defn f [] (g)) (defmacro m [] 1) (defn g [] 1) (f)",
-        "(defn g [] 1) (defn f [] (g)) (defmacro m [] 1) (f)",
-    );
-}
-
-#[test]
-fn an_alias_moves_with_the_def_it_names() {
-    // Above `g`, the alias would read a binding outside the body.
-    carries(
-        "(defn f [] (h)) (defn g [] 1) (def h g) (f)",
-        "(defn g [] 1) (def h g) (defn f [] (h)) (f)",
-    );
-}
-
-#[test]
-fn the_forms_before_the_first_read_stay_where_they_are() {
-    carries(
-        "(def a 1) (defn f [] (g)) (defn g [] a) (f)",
-        "(def a 1) (defn g [] a) (defn f [] (g)) (f)",
-    );
-}
-
-#[test]
-fn a_def_lands_above_the_first_form_that_reads_it() {
-    carries(
-        "(defn f [] (g)) (defn h [] (g)) (defn g [] 1) (h)",
-        "(defn g [] 1) (defn f [] (g)) (defn h [] (g)) (h)",
-    );
-}
-
-#[test]
-fn a_def_a_moved_function_reads_moves_ahead_of_it() {
-    // Moved alone, `g` would read `h` before its def.
-    carries(
-        "(defn f [] (g)) (defn h [] 2) (defn g [] (h)) (f)",
-        "(defn h [] 2) (defn g [] (h)) (defn f [] (g)) (f)",
-    );
-}
-
-#[test]
-fn moved_defs_keep_the_order_they_were_written_in() {
-    carries(
-        "(defn f [] (h) (g)) (defn g [] 1) (defn h [] 2) (f)",
-        "(defn g [] 1) (defn h [] 2) (defn f [] (h) (g)) (f)",
-    );
-}
-
-#[test]
-fn a_read_in_a_lambda_nested_in_the_value_is_a_forward_read() {
-    carries(
-        "(defn f [xs] (map (fn [x] (g x)) xs)) (defn g [x] x) (f [1])",
-        "(defn g [x] x) (defn f [xs] (map (fn [x] (g x)) xs)) (f [1])",
-    );
-}
-
-#[test]
-fn a_def_the_epoch_17_rule_moves_reaches_the_rule() {
-    carried_from(
+fn a_begin_directly_in_a_body_passes_its_def_to_the_body() {
+    // The counter-factual spliced the begin and moved `g`.
+    refused(
+        "(def f (fn [] (g))) (begin (def g (fn [] 1))) (f)",
+        "g",
+        1,
         16,
-        "(defn f [c] (when c (def x 1) (g x))) (defn g [y] y) (f true)",
-        "(defn g [y] y) (defn f [c] (when c (let [x 1] (g x)))) (f true)",
     );
 }
 
 #[test]
-fn a_def_that_moves_and_a_def_that_reads_its_own_name_carry_together() {
-    carries(
-        "(defn f [] (g)) (defn g [] 1) (def n 1) (def n (+ n 1)) n",
-        "(defn g [] 1) (defn f [] (g)) (def n 1) (let [n (+ n 1)] n)",
+fn a_call_of_a_def_reads_its_operands() {
+    let body = "(def f (fn [] (h (g)))) (def h (fn [x] x)) (def g (fn [] 1)) (f)";
+    refused(body, "h", 1, 16);
+    assert!(noted(&notes_left(body), "g", 1, 19));
+}
+
+#[test]
+fn every_forward_read_is_named() {
+    let notes = notes_left("(def f (fn [] [g h])) (println 1) (def g 1) (def h 2) 3");
+    assert_eq!(notes.len(), 2, "{notes:?}");
+}
+
+// --- a read that is not forward ---
+
+#[test]
+fn a_read_after_the_def_stays() {
+    stays("(def g (fn [] 1)) (def f (fn [] (g)))");
+    stays("(def f (fn [n] (f n)))");
+}
+
+#[test]
+fn a_name_the_function_binds_again_is_not_a_forward_read() {
+    stays("(def f (fn [g] (g))) (def g (fn [] 1))");
+    stays("(def f (fn [] (let [g 1] g))) (def g 2)");
+    stays("(def f (fn [] (def g 1) g)) (def g 2)");
+}
+
+#[test]
+fn a_quoted_name_is_not_a_read() {
+    stays("(def f (fn [] 'g)) (def g 1)");
+}
+
+#[test]
+fn a_direct_read_before_the_def_is_not_a_forward_read() {
+    // It found the binding outside the body before epoch 18, and still does.
+    stays("(def f (fn [] (def a b) (def b 1) a))");
+}
+
+// --- a read the rule does not see ---
+
+#[test]
+fn the_rule_reads_no_part_of_a_macro_call() {
+    // The counter-factual read the operands of `with-temp-dir` as forms, so
+    // the read of `called` found the def after `f`, and the rule refused it.
+    stays(
+        "(def g (fn []
+           (defn f []
+             (with-temp-dir dir
+               (def called 1)
+               (fn [] called)))
+           (println \"running\")
+           (def [a called] [1 2])
+           called))
+         (println (g))",
     );
 }
 
-mod begins;
-mod letrec;
-mod stays;
-mod text;
+#[test]
+fn a_prelude_macro_and_a_user_macro_are_read_alike() {
+    // The counter-factual read `defn` as a def, moved `g` above `f`, and read
+    // `each` as a body.
+    stays("(defn f [] (g)) (defn g [] 1) (f)");
+    stays("(def f (fn [] (each x [1] (g x)))) (def g (fn [x] x)) (f)");
+    stays("(defmacro my [& b] `(begin ,;b)) (def f (fn [] (my g))) (def g 1) (f)");
+}
+
+#[test]
+fn a_call_of_a_name_the_body_does_not_define_is_not_read() {
+    // `map` may be a macro for all the rule can tell before expansion.
+    stays("(def f (fn [] (map (fn [x] (g x)) [1]))) (def g (fn [x] x)) (f)");
+}
