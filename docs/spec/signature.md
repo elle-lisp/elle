@@ -113,7 +113,8 @@ as the fences here:
 
 A call whose callee's signature the compiler cannot read is refused, whatever
 it passes. That covers a closure read from a mutable binding, from a
-container, or through `module:field`, and an eval that passes an environment.
+container, or through `module:field`, a closure that a call returns, and an eval
+that passes an environment.
 Every `module:field` call is such a call today
 ([#1232](https://github.com/elle-lisp/elle/issues/1232)).
 

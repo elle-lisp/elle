@@ -28,7 +28,10 @@ accepts more programs, and it stands for an owner, never for a reference.
 
 **Compile time decides every release.** No run-time tag, mask, count or check
 chooses where a value is released. An instruction whose effect depends on a
-run-time tag has no rule, and a call names the instance it runs.
+run-time tag has no rule, and a call names the instance it runs. A call through
+a closure value that no parameter holds is the first program that needs a
+run-time answer, because Elle lets any callable sit in a mutable binding or a
+container. The rules refuse that call ([signatures](signature.md)).
 
 **One state per name.** At each point a value has one state. Where paths join
 with a live value in two states, or a step makes a value again while the one it

@@ -21,6 +21,7 @@ records the refusal.
 | PushParamFrame, PopParamFrame | no rule says what a parameter frame holds |
 | Eval whose environment register no Const of nil writes | the code it evaluates is a callee whose signature the compiler cannot read ([the ownership rules](ownership.md)) |
 | Call to a native with no `:spec` | [signatures](signature.md) refuse it |
+| Call whose callee is a register that no Param writes | the callee is a value whose signature the compiler cannot read ([signatures](signature.md)) |
 | StoreCaptureCell, or a call at a resumed parameter, with no `:out` | the value it takes out has no register for a Release to name ([the region IR](ir.md)) |
 
 A refusal is `[what p]`: `what` is the kind, or the native's name for a call to
