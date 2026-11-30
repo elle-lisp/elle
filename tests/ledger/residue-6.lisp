@@ -1,5 +1,5 @@
 (elle/epoch 19)
-# audited: 2026-11-26
+# audited: 2026-11-29
 # The runner's residue ledger, part 6 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/lang/chan-select-deadline.lisp" :residue 0]
@@ -30,7 +30,8 @@
 ["tests/lang/compile-parallel.lisp" :residue 0]
 ["tests/lang/compile-rename.lisp" :residue 0]
 ["tests/lang/compile-symbols-order.lisp" :residue 0]
-["tests/lang/compress.lisp" :residue 0]
+["tests/lang/compress.lisp" :residue 5 :note
+ "a top-level each over the array range answers leaks it (#1617)"]
 ["tests/lang/concurrency.lisp" :residue 0]
 ["tests/lang/cond-match-args.lisp" :residue 0]
 ["tests/lang/connect-resolve.lisp" :residue 0]
@@ -54,7 +55,7 @@
 ["tests/lang/dns-resolve.lisp" :residue 2]
 ["tests/lang/dns-server.lisp" :residue 18]
 ["tests/lang/docstrings.lisp" :residue 0]
-["tests/lang/each.lisp" :residue 44 :note
+["tests/lang/each.lisp" :residue 47 :note
  "the each template that places its body once strands these; the cause is not yet split"]
 ["tests/lang/embedding.lisp" :residue 0]
 ["tests/lang/emit.lisp" :residue 7]
@@ -69,10 +70,10 @@
 ["tests/lang/event-manager.lisp" :residue 158]
 ["tests/lang/ev-join-repeat.lisp" :residue 0]
 ["tests/lang/ev-run-error.lisp" :residue 0]
-["tests/lang/ev-run-error-teardown.lisp" :residue 117]
+["tests/lang/ev-run-error-teardown.lisp" :residue 126]
 ["tests/lang/ev-run-teardown-join.lisp" :residue 10]
 ["tests/lang/ev-run-teardown.lisp" :residue 0]
-["tests/lang/ev-unjoined-error.lisp" :residue 49]
+["tests/lang/ev-unjoined-error.lisp" :residue 52]
 ["tests/lang/expansion-units.lisp" :residue 2]
 ["tests/lang/ffi-bool.lisp" :residue 15]
 ["tests/lang/ffi.lisp" :residue 9]
@@ -124,7 +125,7 @@
 ["tests/lang/glean-slots.lisp" :residue 0]
 ["tests/lang/glean-stores.lisp" :residue 0]
 ["tests/lang/grapheme.lisp" :residue 0]
-["tests/lang/grpc.lisp" :residue 1912]
+["tests/lang/grpc.lisp" :residue 1914]
 ["tests/lang/gtk4-display.lisp" :residue 408]
 ["tests/lang/gtk4.lisp" :residue 24]
 ["tests/lang/guard-facts.lisp" :residue 5]

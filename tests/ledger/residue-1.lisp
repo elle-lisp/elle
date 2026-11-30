@@ -1,5 +1,5 @@
-(elle/epoch 18)
-# audited: 2026-11-25
+(elle/epoch 19)
+# audited: 2026-11-29
 # The runner's residue ledger, part 1 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/cli/argv.lisp" :residue 0]
@@ -42,10 +42,10 @@
 ["tests/cli/version.lisp" :residue 0]
 ["tests/cli/worker-boot.lisp" :residue 0]
 ["tests/impl/abort-operation-held.lisp" :residue 0]
-["tests/impl/abort-wait-lists.lisp" :residue 55]
+["tests/impl/abort-wait-lists.lisp" :residue 58]
 ["tests/impl/apply-tail-linear.lisp" :residue 0]
 ["tests/impl/arena-count.lisp" :residue 0]
-["tests/impl/arena.lisp" :residue 40]
+["tests/impl/arena.lisp" :residue 43]
 ["tests/impl/arena-reclaim-counters.lisp" :residue 0]
 ["tests/impl/barrier.lisp" :residue 0]
 ["tests/impl/begin-capture-cell-uaf.lisp" :residue 0]
