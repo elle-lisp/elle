@@ -66,12 +66,17 @@
 # must free. The counter-factual freed no pin, so forty calls over a megabyte
 # raised the peak resident set by about forty megabytes: 52 MB for zstd and
 # 39 MB for gzip. The bound is a quarter of what the calls handed in.
+#
+# As many calls run before the window opens as inside it, so the JIT compiles
+# every function the calls reach before the first reading. A compile inside
+# the window raised the peak by its own memory: 9 MB for zstd on Linux, and
+# 20 MB for gzip on macOS under the default threshold.
 (let [big (bytes (string/repeat "a" 1000000))
       calls 40]
   (defn peak-kb []
     (get (sys/rusage) :max-rss-kb))
   (each [name compress] in [["zstd" z:zstd] ["gzip" z:gzip]]
-    (each _ in (range 3)
+    (each _ in (range calls)
       (compress big))
     (let [before (peak-kb)]
       (each _ in (range calls)
