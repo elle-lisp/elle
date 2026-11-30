@@ -1,4 +1,4 @@
-// audited: 2026-11-28
+// audited: 2026-11-29
 //! Expands one macro call by running its transformer closure on the VM and
 //! deep-copying the result back to owned `Syntax`.
 //!
@@ -6,7 +6,7 @@
 //! docs/impl/region/macroscope.md
 //! docs/impl/region/model.md
 //!
-//! On first invocation, the macro body `(fn (params...) template)` is compiled
+//! On first invocation, the macro body `(fn params template)` is compiled
 //! and stored in the definition's `TransformerCell`. Subsequent invocations
 //! skip the full analyze/lower/emit pipeline and call the cached closure
 //! directly via `VM::call_transformer`, passing arguments as `Value`s. Each
@@ -55,7 +55,7 @@ use crate::vm::expansion::CompileTimeFault;
 use crate::vm::VM;
 
 impl Expander {
-    /// Compile (once) and cache a macro's transformer closure `(fn (params)
+    /// Compile (once) and cache a macro's transformer closure `(fn params
     /// template)`, returning the closure `Value`.
     ///
     /// Cache hit: return the stored closure (cheap — `Value` is `Copy`). Cache
@@ -81,35 +81,16 @@ impl Expander {
             return Ok(v);
         }
 
-        // Build the fn parameter list: required, &opt optional, & rest.
-        // The wrapper is scratch for this compilation unit, so it is born in
-        // the working arena; only `template`, which came from the template
-        // arena, outlives it.
+        // Build `(fn params template)` over the parameter list as written. The
+        // wrapper is scratch for this compilation unit, so it is born in the
+        // working arena; the parameter list and the template, which came from
+        // the template arena, outlive it.
         let arena = self.arena();
-        let params = &macro_def.params;
-        let mut param_items: Vec<Syntax> = params
-            .required()
-            .iter()
-            .map(|p| Syntax::symbol(&arena, p, *span))
-            .collect();
-        if !params.optional().is_empty() {
-            param_items.push(Syntax::symbol(&arena, "&opt", *span));
-            for p in params.optional() {
-                param_items.push(Syntax::symbol(&arena, p, *span));
-            }
-        }
-        if let Some(rest_name) = params.rest() {
-            param_items.push(Syntax::symbol(&arena, "&", *span));
-            param_items.push(Syntax::symbol(&arena, rest_name, *span));
-        }
-        let params_list = Syntax::list(&arena, &param_items, *span);
-
-        // Build `(fn (params...) template)`.
         let fn_expr = Syntax::list(
             &arena,
             &[
                 Syntax::symbol(&arena, "fn", *span),
-                params_list,
+                macro_def.params.syntax(),
                 macro_def.template,
             ],
             *span,
@@ -137,37 +118,6 @@ impl Expander {
         symbols: &mut SymbolTable,
         vm: &mut VM,
     ) -> Result<(), String> {
-        // Check arity: required params must be present, optional and rest are flexible
-        let min_args = macro_def.params.required().len();
-        let max_args = min_args + macro_def.params.optional().len();
-        if macro_def.params.rest().is_some() {
-            if args.len() < min_args {
-                return Err(format!(
-                    "Macro '{}' expects at least {} arguments, got {}",
-                    macro_def.name,
-                    min_args,
-                    args.len()
-                ));
-            }
-        } else if args.len() < min_args || args.len() > max_args {
-            if min_args == max_args {
-                return Err(format!(
-                    "Macro '{}' expects {} arguments, got {}",
-                    macro_def.name,
-                    min_args,
-                    args.len()
-                ));
-            } else {
-                return Err(format!(
-                    "Macro '{}' expects {}-{} arguments, got {}",
-                    macro_def.name,
-                    min_args,
-                    max_args,
-                    args.len()
-                ));
-            }
-        }
-
         // Recursion guard
         self.expansion_depth += 1;
         if self.expansion_depth > MAX_MACRO_EXPANSION_DEPTH {
@@ -207,12 +157,13 @@ impl Expander {
         // `region_id`, are all captured by the mint scope opened below and
         // reclaimed together once `Syntax::from_value` has deep-copied the
         // result to owned Syntax (which builds owned Syntax, not Values).
-        if transformer.as_closure().is_none() {
+        let Some(closure) = transformer.as_closure() else {
             return Err(format!(
                 "Macro '{}': transformer is not a closure",
                 macro_def.name
             ));
-        }
+        };
+        check_arity(&macro_def.name, closure.template.arity(), args.len())?;
 
         // Hygiene (sets of scopes): mint this expansion's intro scope and
         // PRE-STAMP it on every argument before the transformer runs. After
@@ -310,4 +261,22 @@ impl Expander {
         // Continue expanding the result, which an include splices into `out`.
         self.expand_into(hygienized, out, symbols, vm)
     }
+}
+
+/// Refuse a call of `count` arguments that the compiled transformer's
+/// `arity` does not take, naming the macro `name`.
+fn check_arity(name: &str, arity: crate::value::Arity, count: usize) -> Result<(), String> {
+    use crate::value::Arity;
+    if arity.matches(count) {
+        return Ok(());
+    }
+    Err(match arity {
+        Arity::Exact(n) => format!("Macro '{name}' expects {n} arguments, got {count}"),
+        Arity::AtLeast(n) => {
+            format!("Macro '{name}' expects at least {n} arguments, got {count}")
+        }
+        Arity::Range(lo, hi) => {
+            format!("Macro '{name}' expects {lo}-{hi} arguments, got {count}")
+        }
+    })
 }

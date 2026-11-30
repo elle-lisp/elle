@@ -1,12 +1,20 @@
-// audited: 2026-10-07
-//! `defmacro`: parse a definition's name and parameter lists, and register it.
+// audited: 2026-11-29
+//! `defmacro`: check a definition's name and parameter list, and register it.
 //!
 //! docs/macros.md
 
 use super::*;
 
+/// The collectors a macro's parameter list may not name: each reads keyword
+/// arguments, and every argument of a macro call is a syntax object.
+const KEYWORD_COLLECTORS: [&str; 2] = ["&keys", "&named"];
+
 impl Expander {
     /// Handle `(defmacro name (params...) body)`, and its alias `define-macro`.
+    ///
+    /// The parameter list is kept as written, for the transformer's `fn` to
+    /// take, so `fn` refuses a list it cannot bind when the first call
+    /// compiles the transformer.
     pub(super) fn handle_defmacro(
         &mut self,
         items: &[Syntax],
@@ -42,52 +50,23 @@ impl Expander {
             }
         })?;
 
-        // Parse params: required* (&opt optional*)? (& rest)?
-        let mut fixed_params = Vec::new();
-        let mut optional_params = Vec::new();
-        let mut rest_param = None;
-        let mut in_optional = false;
-        let mut i = 0;
-        while i < params_syntax.len() {
-            let p = params_syntax[i]
-                .as_symbol()
-                .ok_or_else(|| format!("{}: macro parameter must be a symbol", span))?;
-            if p == "&opt" {
-                in_optional = true;
-                i += 1;
-                continue;
-            }
-            if crate::syntax::is_rest_marker(p) {
-                // Next symbol is the rest param
-                if i + 1 >= params_syntax.len() {
-                    return Err(format!("{}: expected parameter name after &", span));
-                }
-                if i + 2 < params_syntax.len() {
-                    return Err(format!("{}: only one parameter allowed after &", span));
-                }
-                let rest_name = params_syntax[i + 1]
-                    .as_symbol()
-                    .ok_or_else(|| format!("{}: macro parameter must be a symbol", span))?;
-                rest_param = Some(rest_name.to_string());
-                break;
-            }
-            if in_optional {
-                optional_params.push(p.to_string());
-            } else {
-                fixed_params.push(p.to_string());
-            }
-            i += 1;
+        let collector = params_syntax
+            .iter()
+            .filter_map(Syntax::as_symbol)
+            .find(|p| KEYWORD_COLLECTORS.contains(p));
+        if let Some(collector) = collector {
+            return Err(format!(
+                "{}: macro parameters take no {}, because each argument is a syntax object",
+                items[2].span, collector
+            ));
         }
 
-        // Copy the body template into the template arena: a `MacroDef`
-        // outlives the compilation unit that defined it, and the working
-        // arena this tree came from dies with that unit
-        // (docs/impl/syntax.md § "Where a node lives").
+        // Copy the parameter list and the body template into the template
+        // arena: a `MacroDef` outlives the compilation unit that defined it,
+        // and the working arena these trees came from dies with that unit
+        // (docs/impl/syntax.md).
+        let params = MacroParams::new(items[2].copy_into(&self.templates));
         let template = items[3].copy_into(&self.templates);
-
-        let params = MacroParams::fixed(fixed_params)
-            .with_optional(optional_params)
-            .with_rest(rest_param);
         self.define_macro(MacroDef::new(name, params, template));
 
         // Return nil - the macro definition itself doesn't produce code

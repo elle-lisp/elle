@@ -1,61 +1,49 @@
-// audited: 2026-11-24
-//! A macro definition: its name, its parameter lists, its template, and the
+// audited: 2026-11-29
+//! A macro definition: its name, its parameter list, its template, and the
 //! cell that caches its compiled transformer.
 //!
 //! src/syntax/expand/AGENTS.md
+//! docs/macros.md
 
-use super::Syntax;
+use super::{Span, Syntax, SyntaxArena};
 use crate::value::fiberheap::FiberHeap;
 use crate::value::Value;
 use std::cell::Cell;
 use std::rc::Rc;
 
-/// A macro's parameter lists: the required names, the `&opt` names after
-/// them, and the name after `&` that collects the rest.
+/// A macro's parameter list as written: the list or array node the
+/// transformer's `fn` takes as its own, so a parameter may be a pattern.
 ///
-/// The fields are private and each list has a builder step of its own, so a
-/// caller cannot put the optional names where the required ones go.
-#[derive(Debug, Clone, Default)]
-pub struct MacroParams {
-    required: Vec<String>,
-    optional: Vec<String>,
-    rest: Option<String>,
-}
+/// A newtype, because a definition holds two trees, and the template must not
+/// go where the parameter list does.
+#[derive(Debug, Clone, Copy)]
+pub struct MacroParams(Syntax);
 
 impl MacroParams {
-    /// Required parameters, and no others.
-    pub fn fixed(required: Vec<String>) -> Self {
-        MacroParams {
-            required,
-            ..MacroParams::default()
-        }
+    /// The parameter list `list`, a list or array node.
+    pub fn new(list: Syntax) -> Self {
+        MacroParams(list)
     }
 
-    /// These parameters, with `optional` after the required ones.
-    pub fn with_optional(mut self, optional: Vec<String>) -> Self {
-        self.optional = optional;
-        self
+    /// A list of the plain names `names`, born in `arena`, for a definition
+    /// built by hand.
+    pub fn symbols(arena: &SyntaxArena, names: &[&str], span: Span) -> Self {
+        let items: Vec<Syntax> = names
+            .iter()
+            .map(|name| Syntax::symbol(arena, name, span))
+            .collect();
+        MacroParams(Syntax::list(arena, &items, span))
     }
 
-    /// These parameters, with `rest` collecting every argument after them.
-    pub fn with_rest(mut self, rest: Option<String>) -> Self {
-        self.rest = rest;
-        self
+    /// The parameter list as written.
+    pub fn syntax(&self) -> Syntax {
+        self.0
     }
+}
 
-    /// The names a call must supply.
-    pub fn required(&self) -> &[String] {
-        &self.required
-    }
-
-    /// The names a call may supply after the required ones.
-    pub fn optional(&self) -> &[String] {
-        &self.optional
-    }
-
-    /// The name that collects the arguments after the optional ones.
-    pub fn rest(&self) -> Option<&str> {
-        self.rest.as_deref()
+impl std::fmt::Display for MacroParams {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
     }
 }
 

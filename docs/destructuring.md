@@ -1,134 +1,119 @@
 # Destructuring
 
-Destructuring unpacks collections into bindings. It works in `def`, `var`,
-`let`, `fn`, `defn`, and `match`.
+<!-- audited: 2026-11-29 -->
 
-Destructuring is strict — missing elements or keys signal an error.
-Extra elements are silently ignored.
+Destructuring unpacks collections into bindings. It works in `def`, `var`,
+`let`, `fn`, `defn`, `defmacro` and `match`.
+
+Destructuring is strict: a missing element or key signals an error. Extra
+elements are ignored. A pattern reads a syntax object through its view
+([syntax objects](macros/syntax.md)).
 
 ## List patterns
 
 ```lisp
 (def (a b c) (list 1 2 3))
-a     # => 1
-c     # => 3
+(assert (= [a c] [1 3]))
 
-# & rest collects remaining elements into a list
-# (&rest is a synonym for & in every rest-collector position)
+# & collects the remaining elements into a list.
+# &rest is a synonym for & in every rest-collector position.
 (def (head & tail) (list 1 2 3 4))
-head  # => 1
-tail  # => (2 3)
+(assert (= [head tail] [1 '(2 3 4)]))
 
-# all consumed: rest is empty list (not nil!)
-# see empty-list.md for why
-(def (p q & rest) (list 10 20))
-(empty? rest)    # => true
-(nil? rest)      # => false
+# A rest that collects nothing is the empty list, not nil (empty-list.md).
+(def (p q & none) (list 10 20))
+(assert (empty? none))
+(assert (not (nil? none)))
 ```
 
 ## Array patterns
 
 ```lisp
 (def [x y] [10 20])
-x     # => 10
-y     # => 20
+(assert (= [x y] [10 20]))
 
-# & rest collects into an array (not a list)
-(def [first & rest] [10 20 30])
-first            # => 10
-(array? rest)    # => true
-(get rest 0)     # => 20
+# & collects into an array, not a list.
+(def [lead & more] [10 20 30])
+(assert (= lead 10))
+(assert (= more [20 30]))
 ```
 
 ## Struct patterns
 
 ```lisp
-(def {:name n :age a} {:name "Alice" :age 30})
-n     # => "Alice"
-a     # => 30
+(def {:name n :age age} {:name "Alice" :age 30})
+(assert (= [n age] ["Alice" 30]))
 
-# & collects unmatched keys into a struct
-(def {:a va & more} {:a 1 :b 2 :c 3})
-va    # => 1
-more  # => {:b 2 :c 3}
+# & collects the keys the pattern does not name into a struct.
+(def {:a va & others} {:a 1 :b 2 :c 3})
+(assert (= va 1))
+(assert (= others {:b 2 :c 3}))
 ```
 
 ## Wildcard
 
-`_` discards the matched value — no binding is created.
+`_` discards the matched value, and binds no name.
 
 ```lisp
 (def (_ mid _) (list 10 20 30))
-mid   # => 20
+(assert (= mid 20))
 
 (def [_ second _ fourth] [100 200 300 400])
-second  # => 200
-fourth  # => 400
+(assert (= [second fourth] [200 400]))
 ```
 
 ## Nested patterns
 
-Patterns compose to any depth, mixing list, array, and struct patterns.
+Patterns compose to any depth, mixing list, array and struct patterns.
 
 ```lisp
-# list inside list
 (def ((inner-a inner-b) outer-c) (list (list 1 2) 3))
-inner-a   # => 1
-outer-c   # => 3
+(assert (= [inner-a inner-b outer-c] [1 2 3]))
 
-# struct inside struct
-(def {:config {:db {:host h}}}
-  {:config {:db {:host "localhost"}}})
-h         # => "localhost"
+(def {:config {:db {:host h}}} {:config {:db {:host "localhost"}}})
+(assert (= h "localhost"))
 
-# struct containing array
 (def {:point [_ target]} {:point [:skip :target]})
-target    # => :target
+(assert (= target :target))
 ```
 
 ## In function parameters
 
 ```lisp
-(defn magnitude [{:x x :y y}]
-  (+ x y))
-
-(magnitude {:x 3 :y 4})   # => 7
+(defn magnitude [{:x x :y y}] (+ x y))
+(assert (= (magnitude {:x 3 :y 4}) 7))
 ```
 
 ## In let
 
-```lisp
-(let [(a b) (list 10 20)]
-  (+ a b))                 # => 30
+`let` binds in order, so a later binding reads an earlier one.
 
-# let is sequential: second binding depends on first
-(let [(a b) (list 3 4)
-      total (+ a b)]
-  total)                    # => 7
+```lisp
+(assert (= (let [(a b) (list 10 20)] (+ a b)) 30))
+(assert (= (let [(a b) (list 3 4) total (+ a b)] total) 7))
 ```
 
 ## Mutable destructuring
 
-`var` + destructuring creates mutable bindings.
+`var` with a pattern makes every name it binds mutable.
 
 ```lisp
 (var [mx my] [10 20])
 (assign mx (+ mx my))
-mx    # => 30
+(assert (= mx 30))
 ```
 
 ## Error semantics
 
-Missing elements or keys signal an error. Use `match` for optional
-patterns, or `protect` to capture the error.
+A missing element or key signals an error. Use `match` for a pattern that may
+not fit, or `protect` to catch the error.
 
 ```lisp
-# (def (a b c) (list 1)) would error — not enough elements
-# (def {:missing x} {:other 1}) would error — key not found
+(assert (not (first (protect (let [(a b c) (list 1)] a)))) "too few elements")
+(assert (not (first (protect (let [{:missing m} {:other 1}] m)))) "no such key")
 
-# extra elements are silently ignored
-(def (p q) (list 1 2 3 4 5))
-q     # => 2
+(def (s t) (list 1 2 3 4 5))
+(assert (= t 2) "extra elements are ignored")
 ```
 
 ---

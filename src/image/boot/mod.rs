@@ -1,4 +1,4 @@
-// audited: 2026-11-26
+// audited: 2026-11-29
 //! The boot configuration: dump a booted instance's exports and macros as one
 //! image, and install one into a fresh instance.
 //!
@@ -42,8 +42,6 @@ mod key {
     pub(super) const STDLIB: &str = "stdlib";
     pub(super) const MACROS: &str = "macros";
     pub(super) const PARAMS: &str = "params";
-    pub(super) const OPTIONAL: &str = "optional";
-    pub(super) const REST: &str = "rest";
     pub(super) const TEMPLATE: &str = "template";
     pub(super) const TRANSFORMER: &str = "transformer";
 }

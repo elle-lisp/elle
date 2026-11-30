@@ -34,7 +34,7 @@ The part lands in five steps, each one usable before the next:
 | Reading a node | `syntax/kind`, `syntax/children`, `syntax/rebuild`, `syntax/span` and `syntax/error` |
 | A datum keeps its kind | `syntax/->datum` and `read` answer a struct for a struct literal and a set for a set literal |
 | Atom arguments | A transformer receives an atom argument as a syntax object |
-| Patterns over syntax | `match` destructures a syntax object |
+| Patterns over syntax | `match`, a binding pattern and a macro's parameter list destructure a syntax object |
 
 All five steps are built.
 

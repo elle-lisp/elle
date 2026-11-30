@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! defmacro registration, the macro? predicate, and a macro body that branches.
 //!
 //! docs/macros.md
@@ -62,7 +62,7 @@ fn test_macro_predicate_true() {
         // Define a macro
         expander.define_macro(MacroDef::new(
             "my-macro",
-            MacroParams::fixed(vec!["x".to_string()]),
+            MacroParams::symbols(&arena, &["x"], span),
             Syntax::symbol(&arena, "x", span),
         ));
 

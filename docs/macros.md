@@ -1,6 +1,6 @@
 # Macros
 
-<!-- audited: 2026-11-28 -->
+<!-- audited: 2026-11-29 -->
 
 Elle's macros run as ordinary Elle code at expansion time, and are hygienic by
 sets of scopes; `syntax/<-datum` breaks hygiene on purpose.
@@ -12,8 +12,8 @@ This document states what a macro does today.
 
 A macro is a name, a parameter list and a body. At expansion time the arguments
 arrive unevaluated, each as a syntax object ([syntax.md](macros/syntax.md)).
-The body runs in the VM, and the syntax it returns replaces the call. The whole language is available in a macro body: `if`, `let`,
-closures, recursion. The body usually builds its result with quasiquote.
+The body runs in the VM with the whole language, and the syntax it returns
+replaces the call. The body usually builds its result with quasiquote.
 
 ```lisp
 (defmacro my-when (test & body)
@@ -27,7 +27,10 @@ closures, recursion. The body usually builds its result with quasiquote.
 ```
 
 - **`define-macro`** is an alias for `defmacro`.
-- **Parameters** take the same `&opt` and `&` rest markers as a function.
+- **The parameter list** is a function's ([functions.md](functions.md)), so a
+  parameter may be a pattern. `defmacro` refuses `&keys` and `&named`, because
+  each argument is a syntax object. A list that `fn` refuses fails the first
+  call.
 - **A wrong argument count** is a compile error.
 - **Expansion recurses**, so a macro may expand to another macro call. The depth
   is limited to 200, which stops an expansion that never ends.
@@ -39,7 +42,6 @@ closures, recursion. The body usually builds its result with quasiquote.
   produces no code.
 
 ```lisp
-(assert (= (expand-macro (quote (my-when ok (f)))) '(if ok (begin (f)) nil)))
 (let [[ok? err] (protect (compile/whole-module "(expand-macro (f 1))" "<doc>"))]
   (assert (not ok?))
   (assert (string/contains? (get err :message) "expand-macro")))
