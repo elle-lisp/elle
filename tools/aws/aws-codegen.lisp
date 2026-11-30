@@ -1,5 +1,5 @@
-(elle/epoch 17)
-# audited: 2026-11-17
+(elle/epoch 20)
+# audited: 2026-11-30
 # Writes the Elle API module of one AWS service from its Smithy model.
 # docs/stdlib/aws/AGENTS.md
 #
@@ -214,22 +214,20 @@
   (push all-params "opts")
   (def param-list (string/join all-params " "))
   (indent 1 "(defn " fn-name " [" param-list "]")
-  (indent 2 "(let* [[opts (or opts {})]")
-
-  (indent 5 "[path " (build-path-expr (get parsed-uri :path) labels) "]")
+  (indent 2 "(def path " (build-path-expr (get parsed-uri :path) labels) ")")
 
   (def has-queries (not (empty? queries)))
   (def has-fixed-query (not (nil? (get parsed-uri :fixed-query))))
-  (when (or has-queries has-fixed-query) (indent 5 "[query-parts @[]]"))
+  (when (or has-queries has-fixed-query) (indent 2 "(def query-parts @[])"))
 
-  (indent 5 "[req-headers {}]")
-  (indent 5 "[body "
+  # A header binding reassigns req-headers, so it is mutable.
+  (indent 2 "(def @req-headers {})")
+  (indent 2 "(def body "
           (if payload (concat "(get opts :" (camel->kebab payload) ")") "nil")
-          "]")
-  (emit-line "             ]")
+          ")")
 
   (when has-fixed-query
-    (indent 3 "(push query-parts \"" (get parsed-uri :fixed-query) "\")"))
+    (indent 2 "(push query-parts \"" (get parsed-uri :fixed-query) "\")"))
 
   (each q in queries
     (def elle-name (camel->kebab q:name))
@@ -237,25 +235,25 @@
     (def var-ref
       (if is-positional elle-name (concat "(get opts :" elle-name ")")))
     (if is-positional
-      (indent 3 "(push query-parts (concat \"" q:query-key "=\" (string "
+      (indent 2 "(push query-parts (concat \"" q:query-key "=\" (string "
               var-ref ")))")
-      (indent 3 "(when " var-ref " (push query-parts (concat \"" q:query-key
+      (indent 2 "(when " var-ref " (push query-parts (concat \"" q:query-key
               "=\" (string " var-ref "))))")))
 
   (each h in headers
     (def elle-name (camel->kebab h:name))
-    (indent 3 "(when (get opts :" elle-name ")"
+    (indent 2 "(when (get opts :" elle-name ")"
             " (assign req-headers (merge req-headers" " {:"
             (string/lowercase h:header-name) " (string (get opts :" elle-name
             "))})))"))
 
   (when (or has-queries has-fixed-query)
-    (indent 3 "(def query-str (if (empty? query-parts) nil"
+    (indent 2 "(def query-str (if (empty? query-parts) nil"
             " (string/join query-parts \"&\")))"))
 
   (def query-ref (if (or has-queries has-fixed-query) "query-str" "nil"))
-  (indent 3 "(request \"" method "\" path" " (merge opts " open-brace ":query "
-          query-ref " :headers req-headers :body body" close-brace "))))"))
+  (indent 2 "(request \"" method "\" path" " (merge opts " open-brace ":query "
+          query-ref " :headers req-headers :body body" close-brace ")))"))
 
 # ── awsJson protocol emitter ─────────────────────────────────────────
 

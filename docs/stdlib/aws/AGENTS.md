@@ -1,6 +1,6 @@
 # AWS Module
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 The implementor's guide to the AWS client: its files, the generator that
 writes the service modules, and the invariants they keep. A caller reads
@@ -53,14 +53,14 @@ operation becomes one function,
 `(defn operation-name [required-arg1 required-arg2 &keys opts] ...)`, that
 calls `aws:request` with the service name. The required members are
 positional, in the order their names sort,
-because the generator walks the model's members through `pairs`. Every
-other member is a keyword argument. Every module exports `:api-version`,
-and its header comment names the same version.
+because the generator walks the model's members through `pairs`. A REST
+operation puts its URI labels first, then its required query parameters.
+Every other member is a keyword argument. Every module exports
+`:api-version`, and its header comment names the same version.
 
-The REST emitter writes `(let* [[opts (or opts {})] [path ...]] ...)`, a
-binding form that epoch 12 no longer reads. A restXml or restJson1 module
-therefore does not compile today; the awsJson and awsQuery emitters bind
-with `def` and do.
+The awsJson and awsQuery emitters open each operation with
+`(def opts (or opts {}))`, which reads the new `opts` inside its own
+initializer, so their modules do not compile today (#1622).
 
 ## Invariants
 

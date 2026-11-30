@@ -1,6 +1,6 @@
 # Elle AWS Client
 
-<!-- audited: 2026-11-12 -->
+<!-- audited: 2026-11-30 -->
 
 An AWS client in Elle: SigV4 signing, HTTPS over the tls plugin, and service modules generated from AWS Smithy models.
 
@@ -20,7 +20,7 @@ timestamp, and the `std/tls` module built from `(import "plugin/tls")`:
                       :tls ((import "std/tls") tls-plugin)))
 ```
 
-Importing `std/aws` reads the credentials from `AWS_ACCESS_KEY_ID`,
+A call of the module `std/aws` reads the credentials from `AWS_ACCESS_KEY_ID`,
 `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN`. The default region is
 `AWS_DEFAULT_REGION`, then `AWS_REGION`, then `us-east-1`.
 
@@ -59,8 +59,8 @@ elle tools/aws/aws-gen.lisp -- s3 dynamodb sts
 
 A generated function takes its required members positionally, sorted by
 member name, and every other member as a keyword argument. For a REST
-service, the required members are the URI labels and the required query
-parameters. `:region` and the other keys `aws:request` reads pass through
+service, the required members are the URI labels, then the required query
+parameters, each group sorted by name. `:region` and the other keys `aws:request` reads pass through
 as keyword arguments too. Every module exports `:api-version`:
 
 ```lisp
@@ -76,6 +76,6 @@ as keyword arguments too. Every module exports `:api-version`:
      s3:api-version]))
 ```
 
-The REST generator (restXml and restJson1, so S3 and Lambda) writes a
-`let*` binding form that epoch 12 no longer reads, so those generated
-modules do not compile today.
+The awsJson and awsQuery generators (so DynamoDB and STS) write a binding
+that reads `opts` before its initialization, so those generated modules do
+not compile today (#1622).
