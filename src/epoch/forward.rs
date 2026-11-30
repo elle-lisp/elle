@@ -76,16 +76,6 @@ impl<'t> Def<'t> {
     }
 }
 
-/// Whether `node` is a `begin` or `do`, which opens no scope.
-fn is_begin(node: &Syntax) -> bool {
-    matches!(
-        node.as_list()
-            .and_then(<[Syntax]>::first)
-            .and_then(Syntax::as_symbol),
-        Some("begin" | "do")
-    )
-}
-
 /// The name of the special form `items` makes, or `None` when its head names
 /// none.
 fn special(items: &[Syntax]) -> Option<&str> {
@@ -99,7 +89,7 @@ fn special(items: &[Syntax]) -> Option<&str> {
 fn flat(forms: &[Syntax]) -> Vec<&Syntax> {
     let mut out = Vec::new();
     for form in forms {
-        if is_begin(form) {
+        if form.is_begin() {
             out.extend(flat(&form.kind.children()[1..]));
         } else {
             out.push(form);
