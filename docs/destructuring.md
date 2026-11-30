@@ -3,7 +3,7 @@
 <!-- audited: 2026-11-29 -->
 
 Destructuring unpacks collections into bindings. It works in `def`, `var`,
-`let`, `fn`, `defn`, `defmacro` and `match`.
+`let`, `letrec`, `fn`, `defn`, `defmacro` and `match`.
 
 Destructuring is strict: a missing element or key signals an error. Extra
 elements are ignored. A pattern reads a syntax object through its view
@@ -101,6 +101,18 @@ Patterns compose to any depth, mixing list, array and struct patterns.
 (var [mx my] [10 20])
 (assign mx (+ mx my))
 (assert (= mx 30))
+```
+
+## A pattern is not expanded
+
+No macro expands inside a binding pattern or a parameter list, so a list
+pattern whose head names a macro binds that name, as in `match`
+([match.md](match.md)). Each value and each body expand as code.
+
+```lisp
+(assert (= (let [(when w) (list 1 2)] [when w]) [1 2]))
+(assert (= ((fn (unless u) [unless u]) 1 2) [1 2]))
+(assert (= (let [v (when true 5)] (unless false v)) 5))
 ```
 
 ## Error semantics
