@@ -1,9 +1,10 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 //! The ergonomic `ctx.*` allocation surface: one constructor per heap type,
 //! each born on the ctx's heap in the ctx's own region.
 //! docs/impl/region/ctx.md
 
 use super::Alloc;
+use crate::value::heap::HeapObject;
 use crate::value::Value;
 
 /// Generate the ergonomic `ctx.*` constructors, one spec line per heap type.
@@ -165,7 +166,6 @@ impl<'h> Alloc<'h> {
     /// Allocate a dynamic `parameter` with `default` into the call's region.
     #[inline]
     pub fn parameter(&self, default: Value) -> Value {
-        use crate::value::heap::HeapObject;
         self.alloc(HeapObject::Parameter {
             id: crate::value::parameter::mint(),
             default,
@@ -177,7 +177,6 @@ impl<'h> Alloc<'h> {
     #[inline]
     pub fn fiber(&self, f: crate::value::fiber::Fiber) -> Value {
         use crate::value::fiber::FiberHandle;
-        use crate::value::heap::HeapObject;
         self.alloc(HeapObject::Fiber {
             handle: FiberHandle::new(f),
             traits: Value::NIL,
@@ -187,7 +186,6 @@ impl<'h> Alloc<'h> {
     /// Allocate a `fiber` from an existing handle into the call's region.
     #[inline]
     pub fn fiber_from_handle(&self, handle: crate::value::fiber::FiberHandle) -> Value {
-        use crate::value::heap::HeapObject;
         self.alloc(HeapObject::Fiber {
             handle,
             traits: Value::NIL,
@@ -197,14 +195,13 @@ impl<'h> Alloc<'h> {
     /// Allocate an FFI compound type descriptor into the call's region.
     #[inline]
     pub fn ffi_type(&self, desc: crate::ffi::types::TypeDesc) -> Value {
-        use crate::value::heap::HeapObject;
         self.alloc(HeapObject::FFIType(desc))
     }
 
     /// Allocate an FFI signature into the call's region.
     #[inline]
     pub fn ffi_signature(&self, sig: crate::ffi::types::Signature) -> Value {
-        use crate::value::heap::{CifCache, HeapObject};
+        use crate::value::heap::CifCache;
         #[cfg(feature = "ffi")]
         let cache: CifCache = std::cell::RefCell::new(None);
         #[cfg(not(feature = "ffi"))]
@@ -215,7 +212,20 @@ impl<'h> Alloc<'h> {
     /// Allocate a library handle into the call's region.
     #[inline]
     pub fn lib_handle(&self, id: u32) -> Value {
-        use crate::value::heap::HeapObject;
         self.alloc(HeapObject::LibHandle(id))
+    }
+
+    /// Allocate a thread handle into the call's region, with an empty box
+    /// beside it for the joined result (docs/impl/send/spawn.md).
+    /// `handle` takes the box and answers the handle that holds it.
+    #[inline]
+    pub(crate) fn thread_handle(
+        &self,
+        handle: impl FnOnce(Value) -> crate::value::heap::ThreadHandle,
+    ) -> Value {
+        self.alloc(HeapObject::ThreadHandle {
+            handle: handle(self.lbox(Value::NIL)),
+            traits: Value::NIL,
+        })
     }
 }

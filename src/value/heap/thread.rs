@@ -2,15 +2,19 @@
 //! `ThreadHandle`: what a spawned thread's handle holds, and the `WorkerOutcome` it reports.
 //!
 //! docs/threads.md
+//! docs/impl/send/spawn.md
 
 use std::sync::{Arc, Mutex};
 
 /// How a spawned thread ended, as its handle reports it (docs/threads.md).
 pub enum WorkerOutcome {
-    /// The closure answered a value, serialized for the joiner's heap.
-    Ready(crate::value::send::SendBundle),
-    /// The closure raised, or the thread panicked: the message the join
-    /// raises as `:thread-error`.
+    /// The closure answered a value, sealed for the first join to attach.
+    Ready(crate::image::Parcel),
+    /// A join attached the result, and the handle's box holds it
+    /// (docs/impl/send/spawn.md).
+    Joined,
+    /// The closure raised, the thread panicked, or the result could not
+    /// cross: the message the join raises as `:thread-error`.
     Failed(String),
     /// The kill switch was pulled before the worker ended, and the join
     /// raises `:killed`.
@@ -24,9 +28,9 @@ pub type OutcomeSlot = Arc<Mutex<Option<WorkerOutcome>>>;
 /// Thread handle for concurrent execution.
 ///
 /// Holds the outcome of a spawned thread's execution, the kill switch that
-/// ends it, and a completion channel the joiner waits on. `Arc<Mutex<>>`
-/// shares the outcome across threads; the worker fills it before signalling
-/// completion.
+/// ends it, a completion channel the joiner waits on, and the box that holds
+/// the joined result. `Arc<Mutex<>>` shares the outcome across threads; the
+/// worker fills it before signalling completion.
 ///
 /// Completion is delivered via the channel wake protocol (`done_rx` /
 /// `done_wake`) rather than polling: after storing its outcome the worker
@@ -35,8 +39,8 @@ pub type OutcomeSlot = Arc<Mutex<Option<WorkerOutcome>>>;
 /// scheduler in the meantime. `sys/thread-state` peeks `result` first (a
 /// finished thread needs no wait) and otherwise hands back a fresh
 /// `chan/receiver` over `done_rx` for the caller to select on. These are
-/// plain `Send` fields (like `result`) — not heap `Value`s — so they carry
-/// no region edge.
+/// plain `Send` fields (like `result`), not heap `Value`s, so they carry no
+/// region edge. The box is the handle's one region edge.
 #[derive(Clone)]
 pub struct ThreadHandle {
     /// The outcome of the spawned thread's execution.
@@ -51,8 +55,11 @@ pub struct ThreadHandle {
     /// The spawner's end of the worker's kill switch, which `sys/kill` pulls
     /// (docs/threads.md).
     pub(crate) kill: crate::value::fiber::KillSwitch,
-    /// The box that holds the joined result (docs/impl/send/spawn.md).
-    pub joined: crate::value::Value,
+    /// The box that holds the joined result, nil until the first join. A
+    /// `with-traits` copy shares it, so every copy answers one value, and the
+    /// cross-reference scan reads it, so each copy keeps the box's region
+    /// alive (docs/impl/send/spawn.md).
+    pub(crate) joined: crate::value::Value,
 }
 
 impl ThreadHandle {

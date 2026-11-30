@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-11-29
 //! Thread primitives: `sys/spawn`, `sys/spawn-vm`, `sys/thread-id`, and
 //! `sys/unique`.
 //!
@@ -21,15 +21,12 @@ mod worker;
 /// Shared dispatch for the two spawn primitives. `load_stdlib` picks the
 /// worker environment (see `worker::spawn_closure_impl`).
 ///
-/// The closure must:
-/// 1. Capture only immutable values (no @structs, native functions, or FFI handles)
-/// 2. Take no arguments
-/// 3. Return a value
-///
-/// The spawned thread gets a fresh VM. The closure's bytecode is executed in it.
+/// The closure takes no arguments, and the spawned thread runs it in a fresh
+/// VM. Its graph crosses as a copy, so a value the copy cannot carry (a fiber,
+/// a file port, an FFI handle) refuses the spawn (docs/impl/send/spawn.md).
 fn spawn_dispatch(args: &[Value], load_stdlib: bool, ctx: &mut NativeCtx) -> (SignalBits, Value) {
-    if let Some(closure) = args[0].as_closure() {
-        match worker::spawn_closure_impl(closure, load_stdlib, ctx) {
+    if args[0].as_closure().is_some() {
+        match worker::spawn_closure_impl(args[0], load_stdlib, ctx) {
             Ok(val) => (SIG_OK, val),
             Err(e) => (SIG_ERROR, ctx.error("thread-error", e)),
         }

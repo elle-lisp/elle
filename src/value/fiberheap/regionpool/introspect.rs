@@ -1,70 +1,18 @@
-// audited: 2026-11-25
-//! What a region pool can say about itself: its live objects and pages, and the cross-region references it holds.
+// audited: 2026-11-29
+//! The cross-region references a region pool's objects hold, which the alloc funnel counts and the free cascade releases.
 //!
 //! docs/impl/region/model.md
 //! docs/impl/region/rules.md
+//! docs/impl/send/spawn.md
+//!
+//! pages.rs answers what the pool says about its own objects and pages.
 
 use super::*;
 
 mod fiber;
+mod pages;
 
 impl RegionPool {
-    #[allow(dead_code)]
-    pub fn obj_count(&self) -> usize {
-        self.obj_count
-    }
-    /// The `HeapTag` of every live object in this region, in allocation order.
-    /// Drives the `arena/dump` diagnostic. A region's object *kinds* are what
-    /// localise a leak (a stray `Fiber` or `Closure` region names the unfreed
-    /// value), which the bare counts of `region_info_vec` cannot.
-    pub fn debug_tags(&self) -> Vec<crate::value::heap::HeapTag> {
-        let mut out = Vec::new();
-        for &ptr in self.dtors.iter().chain(self.ref_objs.iter()) {
-            if !ptr.is_null() {
-                out.push(unsafe { (*ptr).tag() });
-            }
-        }
-        out
-    }
-    /// Every live object in this region, in allocation order. The free path's
-    /// fiber-discharge walk reads this to find parked `Fiber` objects whose
-    /// chain state must be released with the region (`teardown_set`).
-    pub(crate) fn live_objects(&self) -> impl Iterator<Item = &HeapObject> {
-        self.dtors
-            .iter()
-            .chain(self.ref_objs.iter())
-            .filter(|p| !p.is_null())
-            .map(|&p| unsafe { &*p })
-    }
-    /// Total committed bytes across all pages.
-    pub fn allocated_bytes(&self) -> usize {
-        self.pages.iter().map(|p| p.page.len()).sum()
-    }
-    /// (base, end) address range of every page this region owns.
-    /// Used by the free-log diagnostic to attribute UAF addresses.
-    pub fn page_ranges(&self) -> Vec<(usize, usize)> {
-        self.pages
-            .iter()
-            .map(|p| {
-                let base = p.page.as_ptr() as usize;
-                (base, base + p.page.len())
-            })
-            .collect()
-    }
-    /// Check if a pointer falls within any of this region's pages. A hydrated
-    /// image's pages answer with one range check, and only the pages claimed
-    /// after hydration are scanned.
-    pub fn owns(&self, ptr: *const ()) -> bool {
-        let claimed = self.image.as_ref().map_or(0, |s| s.pages);
-        self.image_contains(ptr as usize)
-            || self.pages[claimed..]
-                .iter()
-                .any(|p| p.contains(ptr as *const u8))
-    }
-    /// The number of pages this region owns.
-    pub fn page_count(&self) -> usize {
-        self.pages.len()
-    }
     /// Walk objects and push onto `refs` the region ID of each cross-region
     /// reference (the free-time cascade decrefs each).
     ///
@@ -278,10 +226,13 @@ impl RegionPool {
                     check(v);
                 }
             }
+            // The box that holds the joined result. The handle sys/spawn
+            // answers shares its region, a self-edge. A `with-traits` copy in
+            // another region keeps the box alive through this edge.
+            HeapObject::ThreadHandle { handle, .. } => check(&handle.joined),
             // An `External`'s payload is opaque to the scan
             // (docs/impl/region/rules.md Rule 5).
-            HeapObject::ThreadHandle { .. }
-            | HeapObject::Syntax { .. }
+            HeapObject::Syntax { .. }
             | HeapObject::FFISignature(_, _)
             | HeapObject::FFIType(_)
             | HeapObject::ManagedPointer { .. }
