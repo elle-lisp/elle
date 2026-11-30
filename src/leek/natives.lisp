@@ -30,6 +30,11 @@
     "The native that the table of natives lists under NAME."
     (get (first (filter (fn [e] (= name (get e :name))) natives)) :fn))
 
+  (defn embeds? [entry vals]
+    "Whether an argument of VALS that the native ENTRY embeds points to a
+     region, which a leaf of its result could lie over but holds no pointer to."
+    (any? (fn [i] (pointer? (get vals i))) (get entry :embeds [])))
+
   (defn call [s f vals]
     "Run the call of the step S, whose callee is the native F, on the values
      VALS of its arguments, and answer the value it writes. A native that
@@ -70,12 +75,6 @@
               true
                 (store heap v (items (get args j)))))
         _ nil))
-    (defn leaf [r]
-      "A region of the leaf R, unless R may lie over an argument the native
-       embeds, which a leaf holds no pointer to."
-      (when (any? (fn [i] (pointer? (get vals i))) (get entry :embeds []))
-        (stop :no-rule))
-      (alloc-leaf heap r at))
     (match (get spec :result)
       :fresh
         (cond
@@ -86,7 +85,8 @@
             (alloc heap (if (mutable? r) :struct-mut :struct) (items r) at)
           (set? r)
             (alloc heap (if (mutable? r) :set-mut :set) (items r) at)
-          (or (string? r) (bytes? r)) (leaf r)
+          (or (string? r) (bytes? r))
+            (if (embeds? entry vals) (stop :no-rule) (alloc-leaf heap r at))
           true (stop :no-rule))
       [:itself i] (get vals i)
       _ (back r)))
