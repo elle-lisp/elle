@@ -56,15 +56,17 @@ fn port_value(heap: &mut FiberHeap, port: Port) -> Value {
 }
 
 // A parameter's standard-stream default is rebuilt by whoever reads the
-// image; the same port anywhere else is refused.
+// image; the same port anywhere else is refused. The parameter is one a boot
+// made, because bytes refuse any other.
 #[test]
 fn a_stdio_port_is_rebuilt_as_a_default_and_refused_elsewhere() {
+    let boot_id = booted_mark() - 1;
     let mut heap = traited_heap();
     let region = heap.new_runtime_region();
     let stdout = port_value(&mut heap, Port::stdout());
     let param = heap.alloc_in_region(
         HeapObject::Parameter {
-            id: 3,
+            id: boot_id,
             default: stdout,
             traits: Value::NIL,
         },
