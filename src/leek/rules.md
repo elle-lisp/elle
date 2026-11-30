@@ -32,7 +32,8 @@ terminator it runs:
 | `:use` | reads the register a field of the node names, under the first invariant |
 | `:uses` | reads each register a field of the node lists, in order |
 | `:write` | writes the node's `:dst` |
-| `:shaped` | reads as `:use` does; a value of no shape in the set it takes stops leek with `:bad-operand` |
+| `:shaped` | reads as `:use` does; a value of no shape in the set it takes raises, and stops leek with `:bad-operand` where the value or the set is a cell |
+| `:raise` | raises at this step, with an error value where the host gave one |
 | `:stop` | stops leek at this step with a reason |
 
 Only [leek.lisp](leek.lisp) holds the stacks. A rule answers nil, or an effect:
@@ -45,10 +46,15 @@ a struct that asks the run for a change to the stack.
 | `:resume` | a Call of `fiber/resume` | makes the child the running fiber, with the effect's `:value` |
 | `:emit` | an Emit | parks the fiber with the effect's `:value`, and runs its parent on, or ends the run for the first fiber |
 
+A rule that raises leaves through `:raise`, and answers no effect. The run
+then makes the error value and emits it, as [fibers](fibers.md) says.
+
 ## The kinds
 
 Each register the kinds below read is a read under the first invariant, but
-for a Release's value and a jump's arguments.
+for a Release's value and a jump's arguments. Where a row names the shape of
+the value a kind reads, any other value raises. A cell there stops leek with
+`:bad-operand`, and so does any other value where the row names a cell.
 
 | Kind | What leek does |
 |------|----------------|
@@ -60,16 +66,16 @@ for a Release's value and a jump's arguments.
 | List | makes a region whose value is a pair of `:head` and `:tail`, and writes its pointer into `:dst` |
 | MakeClosure | makes a region whose value is a closure over `:captures`, and writes its pointer into `:dst` |
 | MakeCaptureCell | makes a region whose value is a cell that holds `:value`, and writes its pointer into `:dst` |
-| ArraySliceFrom | makes a region whose value is an array of the elements from `:index` on of the array `:src` points to, each pointer kept, and writes its pointer into `:dst`; a mutable array stops leek with `:bad-operand` |
+| ArraySliceFrom | makes a region whose value is an array of the elements from `:index` on of the array `:src` points to, each pointer kept, and writes its pointer into `:dst`; a mutable array raises |
 | LoadCaptureRaw | writes capture `:index` of the frame's closure into `:dst` |
 | LoadSelf | writes the pointer to the frame's closure into `:dst` |
 | First, Rest | writes the head or the tail of the pair `:pair` points to into `:dst` |
 | FirstOrNil, RestOrNil | writes the head or the tail of the pair `:src` points to into `:dst`; for a value that is no pair, a FirstOrNil writes nil and a RestOrNil the empty list |
 | ArrayMutRefOrNil | writes element `:index` of the array or mutable array `:src` points to into `:dst`, or nil for a value that is no array or that holds no such element |
-| FirstDestructure, RestDestructure, ArrayMutRefDestructure | writes as the OrNil kind of its name does where the value holds the element, and stops leek with `:bad-operand` where it holds none |
+| FirstDestructure, RestDestructure, ArrayMutRefDestructure | writes as the OrNil kind of its name does where the value holds the element, and raises where it holds none |
 | LoadCaptureCell | writes the value of the cell `:cell` points to into `:dst` |
 | SyntaxView | writes `:src` into `:dst`, because leek holds no syntax object and any other value is its own view |
-| MatchFail | reads `:src`, and stops leek with `:bad-operand`, because it raises ([a raise](raise.md)) |
+| MatchFail | reads `:src`, and raises |
 | Length | writes the number of elements of the array or mutable array `:src` points to into `:dst` |
 | ArrayMutLen | writes as a Length does, and writes 0 for a value that is no array |
 | BinOp, Compare | writes what the operation of `:op` gives for `:lhs` and `:rhs` into `:dst` |
@@ -79,7 +85,7 @@ for a Release's value and a jump's arguments.
 | a type check | writes whether `:src` is of the type the check names into `:dst` |
 | Has | writes what the host's `%has?` answers for `:obj` and `:key` into `:dst` |
 | CheckSignalBound | reads `:src`, and checks nothing |
-| Pop | takes the last element out of the mutable array `:src` points to, and writes it into `:dst`; the element keeps its owner until a Move. An array with no element stops leek with `:bad-operand` |
+| Pop | takes the last element out of the mutable array `:src` points to, and writes it into `:dst`; the element keeps its owner until a Move. An array with no element raises |
 | StoreCaptureCell | writes `:value` over the value of the cell `:cell` points to; the old value keeps its owner until a Move |
 | Call | runs the native or the closure in `:func` on `:args`, and writes its result into `:dst`; a native of a fiber runs by a rule of its own ([natives](natives.md)) |
 | TailCall | runs as a Call, but its frame ends where it enters a closure |
@@ -92,7 +98,7 @@ for a Release's value and a jump's arguments.
 | Jump | writes each of `:args` into the target block's parameter at its position, then runs that block |
 | Branch | runs `:then-label` with `:then-args` where `:cond` is neither nil nor false, and `:else-label` with `:else-args` otherwise, as a Jump does |
 | Return | ends the frame with `:value` |
-| Emit | reads `:value`, and parks its fiber at `:resume-label`, as [the overview](overview.md) says |
+| Emit | reads `:value`, and parks its fiber at `:resume-label`, as [fibers](fibers.md) says |
 | Unreachable | stops leek with `:bad-operand` |
 
 ## The templates
@@ -131,11 +137,11 @@ region, which leek makes as it does for the argument of a native
 ([natives](natives.md)). So an `:eq` of two regions answers whether they
 hold equal values, at any depth.
 
-| The step holds | Leek stops with |
-|----------------|-----------------|
-| an `:op` its kind does not take | `:bad-operand` |
-| an operand that has no copy, as a pointer to a closure | `:no-rule` |
-| operands the intrinsic raises an error for, as a division by zero or the sum of two arrays | `:bad-operand` |
+| The step holds | What leek does |
+|----------------|----------------|
+| an `:op` its kind does not take | stops with `:bad-operand` |
+| an operand that has no copy, as a pointer to a closure | stops with `:no-rule` |
+| operands the intrinsic raises an error for, as a division by zero or the sum of two arrays | raises the intrinsic's error |
 
 ## The types
 
@@ -151,13 +157,12 @@ pointer by the shape of its region:
 | `:pair` | `:list` | IsPair |
 | `:closure` | `:closure` | IsClosure |
 | `:fiber` | `:fiber` | IsFiber |
-| `:leaf` | the type of its host value | IsString for a string, and IsBytes for bytes |
+| `:leaf` | the type of its host value | IsString for a string, IsBytes for bytes, and IsStruct for the error value of a raise |
 | `:cell` | none | none: each of the three kinds stops leek with `:bad-operand` at a cell |
 
 IsNil, IsEmpty, IsBool, IsInt, IsFloat, IsKeyword and IsSymbolCheck are each
-true for one kind of immediate, and IsEmpty for the empty list alone. IsStruct,
-IsStructMut, IsSet, IsSetMut and IsBox are false for every value leek holds. An OrNil or a Destructure read of a cell stops leek with `:bad-operand`
-too.
+true for one kind of immediate, and IsEmpty for the empty list alone.
+IsStructMut, IsSet, IsSetMut and IsBox are false for every value leek holds.
 
 ## A Has
 
@@ -165,7 +170,7 @@ A Has reads `:obj`, then `:key`, and hands them to `%has?` as an operation
 hands its operands to an intrinsic. So a Has of two strings answers whether
 the first holds the second.
 
-| The step holds | Leek stops with |
-|----------------|-----------------|
-| an operand that has no copy, as a pointer to a closure | `:no-rule` |
-| operands `%has?` raises an error for, as an `:obj` that is an array or a key that is no string | `:bad-operand` |
+| The step holds | What leek does |
+|----------------|----------------|
+| an operand that has no copy, as a pointer to a closure | stops with `:no-rule` |
+| operands `%has?` raises an error for, as an `:obj` that is an array or a key that is no string | raises the error of `%has?` |

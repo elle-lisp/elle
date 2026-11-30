@@ -31,7 +31,8 @@ An argument stops leek with `:no-rule` where it is a closure, or where its
 copy would hold one at any depth. A closure here is a pointer to a closure's
 region, or a closure of the host, and the native would run it outside leek. A
 pointer to a cell or to a fiber value stops leek the same way, because no host
-value stands for either. A native that raises an error stops leek with `:bad-operand`.
+value stands for either. A native that raises an error raises it at the Call
+([fibers](fibers.md)).
 
 ## The check
 
@@ -76,25 +77,27 @@ holds one value: `(list 1 2)` makes two pairs.
 A host native would run a host fiber, so leek runs each native of a fiber by
 a rule of its own, which the native's name chooses. Leek reads no `:spec` for
 them. A fiber value is the one value each of them takes in place of a fiber,
-and any other value there stops leek with `:bad-operand`.
+and any other value there raises.
 
 | Native | What leek does |
 |--------|----------------|
 | `fiber/new` | makes a fiber value over its closure and its mask, with the status `:new`, and writes its pointer. The closure stays borrowed until a Move |
-| `fiber/resume` | resumes the fiber with its second argument, or nil where the call hands none. A fiber that is neither `:new` nor `:paused` stops leek with `:bad-operand` |
+| `fiber/resume` | resumes the fiber with its second argument, or nil where the call hands none. A fiber that is neither `:new` nor `:paused` raises |
 | `fiber/value` | writes the payload |
 | `fiber/status` | writes the status |
 
-A `fiber/new` stops leek with `:no-rule` at a closure of the host, a mask that
-is no keyword, or a third argument, which is a `:deny`
-([a raise](raise.md)). A first argument that is no closure stops leek with
-`:bad-operand`.
+A `fiber/new` takes a mask that is a keyword or an integer
+([fibers](fibers.md)). The host's `fiber/new` checks each mask that points to
+no region, and leek raises the host's error where it raises, as at nil or at
+a keyword that `(signals)` does not hold. It stops leek with `:no-rule` at a closure of the host, at a mask that points
+to a region, and at a third argument, which is a `:deny`. A first argument that
+is no closure raises.
 
 A resume of a `:new` fiber pushes the frame of its closure's function, on the
 resume's value where that function takes one parameter, and on none where it
 takes none. Any other number of parameters stops leek with `:bad-operand`. A
 resume of a `:paused` fiber writes its value where the fiber parked
-([the overview](overview.md)). A resume moves nothing, because the lowering
+([fibers](fibers.md)). A resume moves nothing, because the lowering
 writes `move v into f` before it ([moves](../../docs/spec/moves.md)).
 
 ## Tests

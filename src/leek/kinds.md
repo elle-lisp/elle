@@ -36,5 +36,4 @@ Each rule joins the module that the last column names
 | StructHasKey | writes whether the struct `:src` points to holds `:key`, and false for any other value | [plain](plain.lisp) |
 | Has of a struct | writes whether the struct `:obj` points to holds `:key` | [plain](plain.lisp) |
 
-A kind that raises does so as [a raise](raise.md) says, and stops leek with
-`:bad-operand` until a raise is built.
+A kind that raises does so as [fibers](fibers.md) says.
