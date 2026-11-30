@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-24
+(elle/epoch 20)
+# audited: 2026-11-30
 # read, read-all and syntax/->datum answer a literal as the value it writes, and syntax/<-datum builds a node of the same kind back.
 # docs/syntax.md
 # docs/macros/syntax.md
@@ -29,6 +29,14 @@
         "a mutable bytes literal reads as a call")
 (assert (= '{:a 1} '(struct :a 1)) "a quoted struct literal is a call")
 (assert (= '|1| '(set 1)) "a quoted set literal is a call")
+(assert (= [''x '`x ',x ',;x]
+           [(list 'quote 'x) (list 'quasiquote 'x) (list 'unquote 'x)
+            (list 'unquote-splicing 'x)])
+        "a quoted quoting form is the list its head names")
+(assert (= '(f ;x) (list 'f (list 'splice 'x)))
+        "a quoted splice is the list headed by splice")
+(assert (= (read-all "`x ,x ,;x 'x") (list '`x ',x ',;x ''x))
+        "read answers a quoting form as a quote does")
 
 (assert (= (eval (read "{:a (+ 1 2)}")) {:a 3})
         "eval runs a read struct as the literal runs")

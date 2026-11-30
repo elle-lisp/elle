@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! Tests for syntax nodes: construction, scopes, the printed form the reader
 //! reads back, and expansion.
 //!
@@ -7,6 +7,7 @@
 
 use super::*;
 
+mod convert;
 mod region;
 pub(crate) mod units;
 

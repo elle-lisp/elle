@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # syntax/e and syntax/->datum answer for syntax objects, and every macro argument is a syntax object, an atom included.
 # docs/macros/syntax.md
 
@@ -57,6 +57,29 @@
           "syntax-e: the list's head is the plain symbol quote")
   (assert (= (syntax/kind (get v 1)) :symbol)
           "syntax-e: the quoted form stays a syntax object"))
+
+(defn head-of [node]
+  (first (syntax/e node)))
+(assert (= (map (fn [src] (head-of (read-one src))) ["`x" ",x" ",;x"])
+           ['quasiquote 'unquote 'unquote-splicing])
+        "syntax-e: each quoting node answers the list its head names")
+(assert (= (head-of (get (syntax/e (read-one "(f ;x)")) 1)) 'splice)
+        "syntax-e: a splice node answers the list headed by splice")
+
+(let [v (syntax/e (read-one "b[1 2]"))]
+  (assert (= (first v) 'bytes) "syntax-e: a bytes node answers a call of bytes")
+  (assert (= (map type-of (rest v)) (list :syntax :syntax))
+          "syntax-e: each byte stays a syntax object"))
+(assert (= (head-of (read-one "@b[1]")) '@bytes)
+        "syntax-e: a mutable bytes node answers a call of @bytes")
+(assert (= (type-of (syntax/e (read-one "@|a b|"))) :@set)
+        "syntax-e: a mutable set node answers a mutable set")
+
+(assert (= (syntax/e (get (syntax/e (read-one "{:a 1 :a 2}")) :a)) 2)
+        "syntax-e: a repeated struct key keeps its last value")
+(let [[ok? err] (protect (syntax/e (read-one "{1.5 :x}")))]
+  (assert (and (not ok?) (= (get err :error) :type-error))
+          "syntax-e: a struct key no struct holds signals a type error"))
 
 # Error: non-syntax argument
 (let [[ok? _] (protect ((fn () (syntax/e 42))))]

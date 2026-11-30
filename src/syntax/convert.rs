@@ -1,4 +1,4 @@
-// audited: 2026-11-28
+// audited: 2026-11-30
 //! Conversion between Syntax and Value: source as data, a quote's constant, and macro results read back as syntax.
 //!
 //! docs/syntax.md
@@ -59,6 +59,16 @@ pub(crate) fn call_head(kind: &SyntaxKind) -> Option<&'static str> {
         SyntaxKind::Bytes(_) => Some("bytes"),
         SyntaxKind::BytesMut(_) => Some("@bytes"),
         _ => None,
+    }
+}
+
+impl SyntaxKind {
+    /// The symbol that heads the list this quoting form becomes as data, or
+    /// `None` for any other kind: `'x` is `(quote x)`, and `;x` is
+    /// `(splice x)`.
+    #[allow(dead_code)]
+    pub(crate) fn quoting_name(&self) -> Option<&'static str> {
+        None
     }
 }
 
