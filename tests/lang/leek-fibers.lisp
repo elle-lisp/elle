@@ -4,17 +4,16 @@
 # src/leek/overview.md
 # src/leek/natives.md
 #
-# The counter-factuals: a leek that answered the resume's value from a resume
-# would return 41 from `staged 1`, and one that dropped the value at a resume
-# block would return nil from `staged 2`. A leek that handed a new fiber no
-# value would return nil from `first-param`. A leek that gave a child's region
-# to the first fiber would see nothing in `payload-freed`, where the free of
-# f frees x. A leek that swept no child's Return would see nothing in
-# `leaky`. A leek whose free of a fiber value freed what its fiber had freed
-# would draw :twice in `handed`, `tidy` and `released-inside`. A leek whose
-# sweep read no parked frame would draw :unreached for x in `parked`, and one
-# whose read did would draw :stale in `released-inside`. A leek that kept the
-# payload a Move takes would answer [:heap 2] from `taken`.
+# The counter-factuals: a leek that dropped the value at a resume block would
+# return nil from `staged 2`. A leek that handed a new fiber no value would
+# return nil from `first-param`, and would see nothing in `lent`. A leek that
+# gave a child's region to the first fiber would see nothing in
+# `payload-freed`, where the free of f frees x. A leek that swept no child's
+# Return would see nothing in `leaky`. A leek whose free of a fiber value
+# freed what its fiber had freed would draw :twice in `handed`, `tidy`,
+# `parked` and `released-inside`. A leek whose sweep read no parked frame
+# would draw :unreached for x in `parked`. A leek that kept the payload a Move
+# takes would answer [:heap 2] from `taken`.
 
 (include-file "leek/helpers.lisp")
 
