@@ -39,15 +39,24 @@
       (assign i (+ i 1))))
   (string out))
 
+(defn query-pair [part]
+  "The source of the [key value] pair that the URI query part PART names; a
+   part with no `=` is a key with no value."
+  (let [eq (string/find part "=")]
+    (if eq
+      (concat "[\"" (slice part 0 eq) "\" \"" (slice part (+ eq 1)) "\"]")
+      (concat "[\"" part "\" nil]"))))
+
 (defn parse-uri [uri]
+  "URI's path, and the source of a [key value] pair for each part of its fixed
+   query but `x-id`."
   (def qidx (string/find uri "?"))
   (def path-part (if qidx (slice uri 0 qidx) uri))
-  (def raw-query (if qidx (slice uri (+ qidx 1)) nil))
+  (def raw-query (if qidx (slice uri (+ qidx 1)) ""))
   (def fixed-query
-    (when raw-query
-      (let [parts (filter (fn [p] (not (string/starts-with? p "x-id=")))
-                          (string/split raw-query "&"))]
-        (if (empty? parts) nil (string/join parts "&")))))
+    (map query-pair
+         (filter (fn [p] (not (or (empty? p) (string/starts-with? p "x-id="))))
+                 (string/split raw-query "&"))))
   {:path path-part :fixed-query fixed-query})
 
 (def open-brace (string (bytes 123)))
@@ -61,6 +70,13 @@
 (defn indent [n & parts]
   (print (string/join (map (fn [_] " ") (range 0 (* n 2))) ""))
   (apply emit-line parts))
+
+(defn emit-defn [fn-name names]
+  "Open the generated function FN-NAME, which takes the members NAMES
+   positionally and every other keyword as `opts`."
+  (emit-line)
+  (indent 1 "(defn " fn-name " ["
+          (string/join [;(map camel->kebab names) "&keys" "opts"] " ") "]"))
 
 (defn build-path-expr [path-template labels]
   (def parts @[])
@@ -200,24 +216,14 @@
   (def payload (get members :payload))
   (def required (get members :required))
 
-  (def positional @[])
-  (each l in labels
-    (push positional l))
-  (each q in queries
-    (when (contains? required q:name) (push positional q:name)))
-
-  (emit-line)
-  (def all-params @[])
-  (each p in positional
-    (push all-params (camel->kebab p)))
-  (push all-params "&keys")
-  (push all-params "opts")
-  (def param-list (string/join all-params " "))
-  (indent 1 "(defn " fn-name " [" param-list "]")
+  (emit-defn fn-name
+             [;labels
+              ;(map (fn [q] q:name)
+                    (filter (fn [q] (contains? required q:name)) queries))])
   (indent 2 "(def path " (build-path-expr (get parsed-uri :path) labels) ")")
 
   (def has-queries (not (empty? queries)))
-  (def has-fixed-query (not (nil? (get parsed-uri :fixed-query))))
+  (def has-fixed-query (not (empty? (get parsed-uri :fixed-query))))
   (when (or has-queries has-fixed-query) (indent 2 "(def query-parts @[])"))
 
   # A header binding reassigns req-headers, so it is mutable.
@@ -226,8 +232,8 @@
           (if payload (concat "(get opts :" (camel->kebab payload) ")") "nil")
           ")")
 
-  (when has-fixed-query
-    (indent 2 "(push query-parts \"" (get parsed-uri :fixed-query) "\")"))
+  (each pair in (get parsed-uri :fixed-query)
+    (indent 2 "(push query-parts " pair ")"))
 
   (each q in queries
     (def elle-name (camel->kebab q:name))
@@ -235,10 +241,9 @@
     (def var-ref
       (if is-positional elle-name (concat "(get opts :" elle-name ")")))
     (if is-positional
-      (indent 2 "(push query-parts (concat \"" q:query-key "=\" (string "
-              var-ref ")))")
-      (indent 2 "(when " var-ref " (push query-parts (concat \"" q:query-key
-              "=\" (string " var-ref "))))")))
+      (indent 2 "(push query-parts [\"" q:query-key "\" (string " var-ref ")])")
+      (indent 2 "(when " var-ref " (push query-parts [\"" q:query-key
+              "\" (string " var-ref ")]))")))
 
   (each h in headers
     (def elle-name (camel->kebab h:name))
@@ -247,11 +252,7 @@
             (string/lowercase h:header-name) " (string (get opts :" elle-name
             "))})))"))
 
-  (when (or has-queries has-fixed-query)
-    (indent 2 "(def query-str (if (empty? query-parts) nil"
-            " (string/join query-parts \"&\")))"))
-
-  (def query-ref (if (or has-queries has-fixed-query) "query-str" "nil"))
+  (def query-ref (if (or has-queries has-fixed-query) "query-parts" "nil"))
   (indent 2 "(request \"" method "\" path" " (merge opts " open-brace ":query "
           query-ref " :headers req-headers :body body" close-brace ")))"))
 
@@ -266,14 +267,7 @@
   (def positional (filter (fn [m] m:required) members))
   (def optional (filter (fn [m] (not m:required)) members))
 
-  (emit-line)
-  (def all-params @[])
-  (each m in positional
-    (push all-params (camel->kebab m:name)))
-  (push all-params "&keys")
-  (push all-params "opts")
-  (def param-list (string/join all-params " "))
-  (indent 1 "(defn " fn-name " [" param-list "]")
+  (emit-defn fn-name (map (fn [m] m:name) positional))
   (indent 2 "(def body @{})")
 
   (each m in positional
@@ -298,14 +292,7 @@
   (def positional (filter (fn [m] m:required) members))
   (def optional (filter (fn [m] (not m:required)) members))
 
-  (emit-line)
-  (def all-params @[])
-  (each m in positional
-    (push all-params (camel->kebab m:name)))
-  (push all-params "&keys")
-  (push all-params "opts")
-  (def param-list (string/join all-params " "))
-  (indent 1 "(defn " fn-name " [" param-list "]")
+  (emit-defn fn-name (map (fn [m] m:name) positional))
   (indent 2 "(def parts @[\"Action=" op-short "\" \"Version=" api-version "\"])")
 
   (each m in positional

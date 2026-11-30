@@ -20,9 +20,11 @@ timestamp, and the `std/tls` module built from `(import "plugin/tls")`:
                       :tls ((import "std/tls") tls-plugin)))
 ```
 
-A call of the module `std/aws` reads the credentials from `AWS_ACCESS_KEY_ID`,
-`AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN`. The default region is
-`AWS_DEFAULT_REGION`, then `AWS_REGION`, then `us-east-1`.
+The credentials are the `:creds` argument, a struct of `:access-key`,
+`:secret-key` and an optional `:session-token`. Without it, a call of the
+module reads them from `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and
+`AWS_SESSION_TOKEN`. The default region is `AWS_DEFAULT_REGION`, then
+`AWS_REGION`, then `us-east-1`.
 
 ## A request
 
@@ -34,6 +36,18 @@ name, a method, a path, and an optional struct of `:region`, `:query`,
 (defn list-buckets [aws]
   "S3's ListBuckets answer for us-east-1."
   (aws:request "s3" "GET" "/" {:region "us-east-1"}))
+```
+
+The path and `:query` go in unencoded, and the client encodes both as SigV4
+signs them. `:query` is a sequence of `[key value]` pairs, sent sorted, and a
+nil value sends the key alone. A query string is refused with a
+`:type-error`, because a value holding `&` or `=` cannot be split back out:
+
+```lisp
+(defn list-objects [aws bucket prefix]
+  "Up to two keys of BUCKET that start with PREFIX."
+  (aws:request "s3" "GET" (string "/" bucket)
+               {:query [["list-type" "2"] ["prefix" prefix] ["max-keys" "2"]]}))
 ```
 
 Each request opens its own TLS connection and closes it. The answer is

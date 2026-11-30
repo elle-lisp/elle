@@ -13,7 +13,7 @@ its generator divide.
 | File | Role |
 |------|------|
 | [aws.lisp](../../../lib/aws.lisp) | Core: one HTTPS request per call, the response reader, chunked decoding, SigV4 through `sigv4.lisp` |
-| [sigv4.lisp](../../../lib/aws/sigv4.lisp) | SigV4 signing: canonical request, string-to-sign, HMAC key derivation |
+| [sigv4.lisp](../../../lib/aws/sigv4.lisp) | SigV4 signing: the encoded path and query, canonical request, string-to-sign, HMAC key derivation |
 | `lib/aws/<service>.lisp` | Generated service modules, one per service, ignored by git |
 
 ## The generator
@@ -45,7 +45,8 @@ and `aws-gen.lisp` runs the generator on that same `elle`
 The generator reads the protocol off the model's service shape:
 
 - **restXml and restJson1**: the HTTP method and the URI template of each
-  operation, with its query and header bindings.
+  operation, with its header bindings, and its query as `[key value]` pairs:
+  the URI's fixed query but `x-id`, then each query member.
 - **awsJson1_0 and awsJson1_1**: `POST /` with an `X-Amz-Target` header and
   a JSON body.
 - **awsQuery and ec2Query**: `POST /` with an `Action=` and `Version=` form

@@ -57,8 +57,9 @@
   (assert (= r:method "PUT") (string "the method: " r:method))
   (assert (= r:path "/things/n/parts/k/1")
           (string "the labels fill the URI, sorted by name: " r:path))
-  (assert (= r:opts:query "flag&limit=10&version=v2")
-          (string "the fixed query, then each query parameter: " r:opts:query))
+  (assert (= r:opts:query [["flag" nil] ["limit" "10"] ["version" "v2"]])
+          (string "the fixed query, then each query parameter, as pairs: "
+                  r:opts:query))
   (assert (= r:opts:headers {:x-token "t"})
           (string "the header, by its lowercased name: " r:opts:headers))
   (assert (= r:opts:body "B") (string "the payload is the body: " r:opts:body)))

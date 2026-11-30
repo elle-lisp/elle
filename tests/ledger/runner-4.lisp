@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # The runner's charge ledger, part 4 of 4: the objects each file's second run in-process leaves live in the runner's heap.
 (producer "elle test")
 ["tests/lang/file-content.lisp" :objects 23]
@@ -38,6 +38,7 @@
 ["tests/lang/splice-merge.lisp" :objects 23]
 ["tests/lang/joint-signals.lisp" :objects 23]
 ["tests/lang/assigned-arity.lisp" :objects 23]
+["tests/lang/aws-sigv4.lisp" :objects 23]
 ["tests/lang/binding-views.lisp" :objects 23]
 ["tests/lang/import-request.lisp" :objects 23]
 ["tests/lang/module-purity.lisp" :objects 23]
