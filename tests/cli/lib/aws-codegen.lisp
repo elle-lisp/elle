@@ -2,7 +2,7 @@
 ## audited: 2026-11-30
 ## Small Smithy models, and the AWS generator run on one and its module loaded against a stand-in client.
 ## tests/cli/overview.md
-## docs/stdlib/aws/AGENTS.md
+## docs/stdlib/aws/overview.md
 ##
 ## Splice this after the runner's harness, whose elle-run it reads. The
 ## generator reads `aws-models/<service>.json` under its working directory and

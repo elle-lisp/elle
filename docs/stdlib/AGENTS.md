@@ -6,6 +6,7 @@ Up: [..](../AGENTS.md)
 
 ## Documents
 
+- [aws.md](aws.md) — **aws** An AWS client in Elle: SigV4 signing, HTTPS over the tls plugin, and service modules generated from AWS Smithy models.
 - [check.md](check.md) — **check** Property-based testing: generators, every small case up to a bound, random cases past it, and a shrunk counterexample.
 - [framing.md](framing.md) — **framing** A record cursor over any byte source, and a write queue that sends a message's parts in one gathered write.
 - [gun.md](gun.md) — **gun** A graph database in the shape of GUN: HAM merges on a memory or Redis store, WebSocket peers, signed user spaces and encryption.
@@ -21,7 +22,7 @@ Up: [..](../AGENTS.md)
 
 ## Directories
 
-- [aws/](aws/AGENTS.md) — Elle AWS Client
+- [aws/](aws/AGENTS.md) — The files behind [aws.lisp](../../lib/aws.lisp): SigV4 signing, and the generator that writes a service module from a Smithy model.
 - [check/](check/AGENTS.md) — The submodules behind [check.lisp](../../lib/check.lisp): bits, sources, the walk, generators, a case, the shrinker, and the runner.
 - [gun/](gun/AGENTS.md) — The submodules behind [gun.lisp](../../lib/gun.lisp): states, values, fields, HAM, the graph, stores, SEA, the core, chains and the mesh.
 - [http/](http/AGENTS.md) — The submodules behind [http.lisp](../../lib/http.lisp): URLs, transports, the wire format, chunked bodies and server-sent events.

@@ -1,11 +1,11 @@
-# Elle AWS Client
+# aws
 
 <!-- audited: 2026-11-30 -->
 
 An AWS client in Elle: SigV4 signing, HTTPS over the tls plugin, and service modules generated from AWS Smithy models.
 
-[AGENTS.md](AGENTS.md) holds the files, the generator and the invariants.
-This guide holds what a caller needs.
+[aws/overview.md](aws/overview.md) holds the files, the generator and the
+invariants. This guide holds what a caller needs.
 
 ## Loading
 

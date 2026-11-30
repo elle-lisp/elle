@@ -1,7 +1,7 @@
 (elle/epoch 20)
 # audited: 2026-11-30
 # Writes the Elle API module of one AWS service from its Smithy model.
-# docs/stdlib/aws/AGENTS.md
+# docs/stdlib/aws/overview.md
 #
 # Usage:
 #   elle tools/aws/aws-codegen.lisp -- s3          > lib/aws/s3.lisp

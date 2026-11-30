@@ -1,7 +1,7 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Fetches the AWS Smithy models a run names, and generates the Elle API module of each.
-# docs/stdlib/aws/README.md
+# docs/stdlib/aws.md
 #
 #   elle tools/aws/aws-gen.lisp -- s3 dynamodb sts
 #

@@ -1,6 +1,6 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # The ledger of tests/ratchet/agents.lisp, the generated index: both counts over the files git tracks, pinned at what the tree reads.
 (producer "tests/ratchet/agents.lisp")
-["hand-written indexes" :files 14]
-["rows naming a file in a hand-written index" :rows 81]
+["hand-written indexes" :files 13]
+["rows naming a file in a hand-written index" :rows 75]

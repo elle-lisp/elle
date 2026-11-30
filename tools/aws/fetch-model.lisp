@@ -1,7 +1,7 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Downloads the AWS Smithy models a run names, over HTTPS.
-# docs/stdlib/aws/README.md
+# docs/stdlib/aws.md
 #
 #   elle tools/aws/fetch-model.lisp -- s3 dynamodb lambda
 #

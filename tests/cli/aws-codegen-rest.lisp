@@ -2,7 +2,7 @@
 ## audited: 2026-11-30
 ## The AWS generator writes a restJson1 module that loads and whose operations call `aws:request` with the bound request.
 ## tests/cli/overview.md
-## docs/stdlib/aws/AGENTS.md
+## docs/stdlib/aws/overview.md
 ##
 ## Each scenario reads the module the generator wrote from one small model,
 ## loaded against a stand-in client that answers its own arguments

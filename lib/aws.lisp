@@ -1,8 +1,8 @@
-(elle/epoch 16)
-# audited: 2026-11-14
+(elle/epoch 20)
+# audited: 2026-11-30
 ## An AWS client in Elle: one SigV4-signed HTTPS request per call, with the response read and its body decoded.
-## docs/stdlib/aws/README.md
-## docs/stdlib/aws/AGENTS.md
+## docs/stdlib/aws.md
+## docs/stdlib/aws/overview.md
 ##
 ## Loaded via: (def crypto (import "plugin/crypto"))
 ##             (def jiff (import "plugin/jiff"))
