@@ -1,4 +1,7 @@
-//! Flatten, bracket, and clause-flatten edit collectors.
+// audited: 2026-11-30
+//! The flatten, bracket and clause-flatten collectors: binding vectors and clauses rewritten flat, by byte span.
+//!
+//! docs/epochs.md
 
 use super::*;
 
@@ -106,29 +109,24 @@ pub(super) fn try_match_flatten(
     // opening delimiter and leading whitespace before the closing delimiter.
     let mut edits = Vec::new();
     for &(open_idx, close_idx) in &pairs {
-        let open_byte = tokens[open_idx].1;
-        // Delete the opening delimiter. Also consume any whitespace between it and
-        // the first child form.
-        let next_byte = tokens[open_idx + 1].1;
-        edits.push(Edit {
-            byte_offset: open_byte,
-            byte_len: next_byte - open_byte,
-            replacement: String::new(),
-        });
-
-        // Delete the closing delimiter. Also consume whitespace before it.
-        let close_byte = tokens[close_idx].1;
-        let close_len = tokens[close_idx].2;
-        let prev_end_idx = close_idx - 1;
-        let prev_end = tokens[prev_end_idx].1 + tokens[prev_end_idx].2;
-        edits.push(Edit {
-            byte_offset: prev_end,
-            byte_len: close_byte + close_len - prev_end,
-            replacement: String::new(),
-        });
+        let prev = &tokens[close_idx - 1];
+        let close = &tokens[close_idx];
+        edits.extend(unwrap(
+            tokens[open_idx].1,
+            tokens[open_idx + 1].1,
+            prev.1 + prev.2,
+            close.1 + close.2,
+        ));
     }
 
     Some(edits)
+}
+
+/// The two edits that delete a form's delimiters with the space inside them:
+/// from the open at `open` up to `first`, where the first child starts, and
+/// from `last`, where the last child ends, up to `end`, just past the close.
+fn unwrap(open: usize, first: usize, last: usize, end: usize) -> [Edit; 2] {
+    [Edit::replace(open, first, ""), Edit::replace(last, end, "")]
 }
 
 /// Normalize paren-delimited binding vectors to brackets.
@@ -155,16 +153,8 @@ pub(crate) fn collect_bracket_edits(
                             let close_idx = close_next - 1;
                             let (_, close_byte, close_len) = tokens[close_idx];
                             // Replace `(` with `[` and `)` with `]`
-                            edits.push(Edit {
-                                byte_offset: *open_byte,
-                                byte_len: *open_len,
-                                replacement: "[".to_string(),
-                            });
-                            edits.push(Edit {
-                                byte_offset: close_byte,
-                                byte_len: close_len,
-                                replacement: "]".to_string(),
-                            });
+                            edits.push(Edit::replace(*open_byte, open_byte + open_len, "["));
+                            edits.push(Edit::replace(close_byte, close_byte + close_len, "]"));
                         }
                     }
                 }
@@ -267,28 +257,22 @@ pub(super) fn try_match_flatten_clauses(
                     continue;
                 }
 
+                let clause_start = tokens[clause_open].1;
+                let clause_end = tokens[clause_close].1 + tokens[clause_close].2;
+
                 // Check for (else body) in cond — replace with just body
                 let first_text = &source[children[0].0..children[0].1];
                 if first_text == "else" && children.len() >= 2 {
                     // Replace entire clause with just the body part(s)
-                    let clause_start = tokens[clause_open].1;
-                    let clause_end = tokens[clause_close].1 + tokens[clause_close].2;
                     if children.len() == 2 {
                         let body_text = &source[children[1].0..children[1].1];
-                        edits.push(Edit {
-                            byte_offset: clause_start,
-                            byte_len: clause_end - clause_start,
-                            replacement: body_text.to_string(),
-                        });
+                        edits.push(Edit::replace(clause_start, clause_end, body_text));
                     } else {
                         // Multi-body else: wrap in (begin ...)
                         let body_parts: Vec<&str> =
                             children[1..].iter().map(|(s, e)| &source[*s..*e]).collect();
-                        edits.push(Edit {
-                            byte_offset: clause_start,
-                            byte_len: clause_end - clause_start,
-                            replacement: format!("(begin {})", body_parts.join(" ")),
-                        });
+                        let body = format!("(begin {})", body_parts.join(" "));
+                        edits.push(Edit::replace(clause_start, clause_end, body));
                     }
                     any_clause = true;
                     pos = clause_close_next;
@@ -296,60 +280,29 @@ pub(super) fn try_match_flatten_clauses(
                 }
 
                 // Normal clause: delete delimiters
+                let delimiters = unwrap(
+                    clause_start,
+                    children[0].0,
+                    children[children.len() - 1].1,
+                    clause_end,
+                );
                 if children.len() == 2 {
                     // Simple 2-element clause: just remove the outer parens
-                    let open_byte = tokens[clause_open].1;
-                    let next_byte = children[0].0;
-                    edits.push(Edit {
-                        byte_offset: open_byte,
-                        byte_len: next_byte - open_byte,
-                        replacement: String::new(),
-                    });
-                    let close_byte = tokens[clause_close].1;
-                    let close_len = tokens[clause_close].2;
-                    let prev_end = children[children.len() - 1].1;
-                    edits.push(Edit {
-                        byte_offset: prev_end,
-                        byte_len: close_byte + close_len - prev_end,
-                        replacement: String::new(),
-                    });
+                    edits.extend(delimiters);
                     any_clause = true;
                 } else if children.len() >= 3 {
                     // Check for guard pattern: (pat when guard body...)
                     let second_text = &source[children[1].0..children[1].1];
                     if second_text == "when" && children.len() >= 4 {
                         // Guard: just remove outer parens (all elements stay flat)
-                        let open_byte = tokens[clause_open].1;
-                        let next_byte = children[0].0;
-                        edits.push(Edit {
-                            byte_offset: open_byte,
-                            byte_len: next_byte - open_byte,
-                            replacement: String::new(),
-                        });
-                        let close_byte = tokens[clause_close].1;
-                        let close_len = tokens[clause_close].2;
-                        let prev_end = children[children.len() - 1].1;
-                        edits.push(Edit {
-                            byte_offset: prev_end,
-                            byte_len: close_byte + close_len - prev_end,
-                            replacement: String::new(),
-                        });
+                        edits.extend(delimiters);
                     } else {
                         // Multi-body: pattern + (begin body...)
-                        let clause_start = tokens[clause_open].1;
-                        let clause_end = tokens[clause_close].1 + tokens[clause_close].2;
                         let pattern_text = &source[children[0].0..children[0].1];
                         let body_parts: Vec<&str> =
                             children[1..].iter().map(|(s, e)| &source[*s..*e]).collect();
-                        edits.push(Edit {
-                            byte_offset: clause_start,
-                            byte_len: clause_end - clause_start,
-                            replacement: format!(
-                                "{} (begin {})",
-                                pattern_text,
-                                body_parts.join(" ")
-                            ),
-                        });
+                        let clause = format!("{} (begin {})", pattern_text, body_parts.join(" "));
+                        edits.push(Edit::replace(clause_start, clause_end, clause));
                     }
                     any_clause = true;
                 } else {

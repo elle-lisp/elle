@@ -144,11 +144,7 @@ pub(super) fn try_match_unwrap<'a>(
 
     let body_text = source[body_start_byte..body_end_byte].trim();
 
-    Some(Edit {
-        byte_offset: form_start,
-        byte_len: form_end - form_start,
-        replacement: body_text.to_string(),
-    })
+    Some(Edit::replace(form_start, form_end, body_text))
 }
 
 /// Collect edits that spell every named reader shorthand out as its form:
@@ -211,16 +207,8 @@ pub(super) fn collect_desugar_edits(
 
         // From the prefix to the start of the form, so any whitespace the
         // author left between them is absorbed by the one space in `(form `.
-        edits.push(Edit {
-            byte_offset: *offset,
-            byte_len: form_start - offset,
-            replacement: format!("({} ", form),
-        });
-        edits.push(Edit {
-            byte_offset: form_end,
-            byte_len: 0,
-            replacement: ")".to_string(),
-        });
+        edits.push(Edit::replace(*offset, *form_start, format!("({} ", form)));
+        edits.push(Edit::insert(form_end, ")"));
     }
     Ok(edits)
 }
@@ -363,24 +351,16 @@ fn millis_call_edits(
     };
     // The edits that write `value` anew, with `keyword` before it.
     let write = |value: (usize, usize), written: Written, keyword: &str| match written {
-        Written::Literal(seconds) => vec![Edit {
-            byte_offset: start_of(value),
-            byte_len: end_of(value) - start_of(value),
-            replacement: format!("{keyword}{seconds}"),
-        }],
+        Written::Literal(seconds) => vec![Edit::replace(
+            start_of(value),
+            end_of(value),
+            format!("{keyword}{seconds}"),
+        )],
         Written::Wrap(template) => {
             let (before, after) = wrap_ends(template);
             vec![
-                Edit {
-                    byte_offset: start_of(value),
-                    byte_len: 0,
-                    replacement: format!("{keyword}{before}"),
-                },
-                Edit {
-                    byte_offset: end_of(value),
-                    byte_len: 0,
-                    replacement: after.to_string(),
-                },
+                Edit::insert(start_of(value), format!("{keyword}{before}")),
+                Edit::insert(end_of(value), after),
             ]
         }
     };
@@ -410,11 +390,7 @@ fn millis_call_edits(
                     // From the end of what precedes the argument — the head
                     // symbol for a call of one argument — to its own end.
                     let before = tokens[value.0 - 1].1 + tokens[value.0 - 1].2;
-                    vec![Edit {
-                        byte_offset: before,
-                        byte_len: end_of(value) - before,
-                        replacement: String::new(),
-                    }]
+                    vec![Edit::replace(before, end_of(value), "")]
                 }
                 Seconds::Write(written) => write(value, written, ":timeout "),
             }

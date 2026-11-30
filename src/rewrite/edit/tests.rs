@@ -1,15 +1,11 @@
-// audited: 2026-09-30
+// audited: 2026-11-30
 //! Tests for applying byte-span edits to source text.
 
 use super::*;
 
 /// The edit that replaces `len` bytes at `offset` with `text`.
 fn edit(offset: usize, len: usize, text: &str) -> Edit {
-    Edit {
-        byte_offset: offset,
-        byte_len: len,
-        replacement: text.to_string(),
-    }
+    Edit::replace(offset, offset + len, text)
 }
 
 #[test]

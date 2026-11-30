@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-11-30
 //! `compile/extract` and `compile/parallelize`, which read a named function's HIR to move code or to check it.
 //!
 //! docs/analysis/agent-reasoning.md
@@ -155,11 +155,11 @@ pub(crate) fn prim_compile_extract(
     };
 
     // Replace extracted range with the call.
-    let mut edits = vec![Edit {
-        byte_offset: start_byte,
-        byte_len: end_byte - start_byte,
-        replacement: format!("{}\n", replacement),
-    }];
+    let mut edits = vec![Edit::replace(
+        start_byte,
+        end_byte,
+        format!("{}\n", replacement),
+    )];
 
     let new_source = match apply_edits(&handle.source, &mut edits) {
         Ok(s) => s,

@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-11-30
 //! A byte-span edit to source text, and the one function that applies a set of them.
 //!
 //! docs/epochs.md
@@ -13,17 +13,26 @@ pub(crate) struct Edit {
 
 impl Edit {
     /// The edit that writes `replacement` over the bytes from `from` up to `to`.
-    pub(crate) fn replace(from: usize, to: usize, replacement: &str) -> Edit {
+    pub(crate) fn replace(from: usize, to: usize, replacement: impl Into<String>) -> Edit {
         Edit {
             byte_offset: from,
             byte_len: to - from,
-            replacement: replacement.to_string(),
+            replacement: replacement.into(),
         }
     }
 
     /// The edit that writes `text` at `at`.
-    pub(crate) fn insert(at: usize, text: &str) -> Edit {
+    pub(crate) fn insert(at: usize, text: impl Into<String>) -> Edit {
         Edit::replace(at, at, text)
+    }
+
+    /// The same edit, its offset counted from `start` rather than from the
+    /// start of the text.
+    pub(crate) fn rebased(self, start: usize) -> Edit {
+        Edit {
+            byte_offset: self.byte_offset - start,
+            ..self
+        }
     }
 }
 

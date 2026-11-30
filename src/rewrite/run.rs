@@ -44,7 +44,7 @@ pub(crate) fn collect_lexical_edits(
             .map_err(|e| format!("{}: {}", token.loc.position(), e))?;
         if let Some(replacement) = replacement {
             let end = token.byte_offset + token.len;
-            edits.push(Edit::replace(token.byte_offset, end, &replacement));
+            edits.push(Edit::replace(token.byte_offset, end, replacement));
         }
     }
 
@@ -367,7 +367,7 @@ fn rewrite_tables(
         // Insert current epoch as the first form, after the shebang if present.
         edits.push(Edit::insert(
             shebang_len(source),
-            &format!("(elle/epoch {})\n", CURRENT_EPOCH),
+            format!("(elle/epoch {})\n", CURRENT_EPOCH),
         ));
     }
 
