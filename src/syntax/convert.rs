@@ -1,4 +1,4 @@
-// audited: 2026-11-28
+// audited: 2026-11-30
 //! Conversion between Syntax and Value: source as data, a quote's constant, and macro results read back as syntax.
 //!
 //! docs/syntax.md
@@ -8,11 +8,10 @@
 //! `tests/lang/datum.lisp` and `tests/lang/syntax-roundtrip.lisp` pin the
 //! round trip.
 
-use std::collections::{BTreeMap, BTreeSet};
-
 use super::{Span, Syntax, SyntaxArena, SyntaxKind};
 use crate::primitives::ctx::NativeCtx;
 use crate::symbol::SymbolTable;
+use crate::value::region_slice::RegionSlice;
 use crate::value::{TableKey, Value};
 
 /// Check if a Syntax tree contains any SyntaxLiteral nodes. `from_value`
@@ -62,113 +61,58 @@ pub(crate) fn call_head(kind: &SyntaxKind) -> Option<&'static str> {
     }
 }
 
-/// Convert a TableKey back to a Syntax node born in `arena`.
-fn table_key_to_syntax(
+impl SyntaxKind {
+    /// The symbol that heads the list this quoting form becomes as data, or
+    /// `None` for any other kind: `'x` is `(quote x)`, and `;x` is
+    /// `(splice x)`.
+    pub(crate) fn quoting_name(&self) -> Option<&'static str> {
+        match self {
+            SyntaxKind::Quote(_) => Some("quote"),
+            SyntaxKind::Quasiquote(_) => Some("quasiquote"),
+            SyntaxKind::Unquote(_) => Some("unquote"),
+            SyntaxKind::UnquoteSplicing(_) => Some("unquote-splicing"),
+            SyntaxKind::Splice(_) => Some("splice"),
+            _ => None,
+        }
+    }
+}
+
+/// The nodes `values` convert to, born in `arena`.
+fn nodes_of<'v>(
     arena: &SyntaxArena,
-    key: &TableKey,
+    values: impl IntoIterator<Item = &'v Value>,
     symbols: &SymbolTable,
-    span: &Span,
-) -> Result<Syntax, String> {
-    let kind = match key {
-        TableKey::Nil => SyntaxKind::Nil,
-        TableKey::Bool(b) => SyntaxKind::Bool(*b),
-        TableKey::Int(n) => SyntaxKind::Int(*n),
-        TableKey::Symbol(id) => {
-            let name = symbols.name(*id).ok_or("Unknown symbol in table key")?;
-            SyntaxKind::Symbol(arena.text(name))
-        }
-        TableKey::String(v) => {
-            SyntaxKind::String(arena.text(v.as_str().expect("a string key holds a string")))
-        }
-        TableKey::Keyword(hash) => {
-            let name = crate::value::keyword::resolve_keyword_name(Some(symbols), *hash)
-                .ok_or_else(|| format!("Unknown keyword {:#x} in table key", hash))?;
-            SyntaxKind::Keyword(arena.text(name))
-        }
-        TableKey::EmptyList => SyntaxKind::List(arena.nodes(&[])),
-        TableKey::Array(v) => {
-            let elements: Result<Vec<_>, String> = v
-                .as_array()
-                .expect("an array key holds an array")
-                .iter()
-                .map(|elem| {
-                    let k = TableKey::from_value(elem).expect("from_value validated every element");
-                    table_key_to_syntax(arena, &k, symbols, span)
-                })
-                .collect();
-            return Ok(Syntax::array(arena, &elements?, *span));
-        }
-        // A list, set, struct or bytes key: the value it holds, which a
-        // struct literal may write as a key.
-        TableKey::Heap(v) => return Syntax::from_value(arena, v, symbols, *span),
-    };
-    Ok(Syntax::new(kind, *span))
+    span: Span,
+) -> Result<RegionSlice<Syntax>, String> {
+    let nodes: Vec<Syntax> = values
+        .into_iter()
+        .map(|v| Syntax::from_value(arena, v, symbols, span))
+        .collect::<Result<_, _>>()?;
+    Ok(arena.nodes(&nodes))
 }
 
-/// The values `items` convert to, each through `Syntax::to_value_in`.
-fn values_of(
-    items: &[Syntax],
-    symbols: &mut SymbolTable,
-    ctx: &mut NativeCtx,
-) -> Result<Vec<Value>, String> {
-    items
+/// A struct's entries as nodes, keys and values taking turns.
+fn entry_nodes<'v>(
+    arena: &SyntaxArena,
+    entries: impl IntoIterator<Item = (&'v TableKey, &'v Value)>,
+    symbols: &SymbolTable,
+    span: Span,
+) -> Result<RegionSlice<Syntax>, String> {
+    let mut nodes = Vec::new();
+    for (key, value) in entries {
+        nodes.push(Syntax::from_value(arena, &key.to_value(), symbols, span)?);
+        nodes.push(Syntax::from_value(arena, value, symbols, span)?);
+    }
+    Ok(arena.nodes(&nodes))
+}
+
+/// A bytes value's elements as int nodes.
+fn byte_nodes(arena: &SyntaxArena, bytes: &[u8], span: Span) -> RegionSlice<Syntax> {
+    let nodes: Vec<Syntax> = bytes
         .iter()
-        .map(|item| item.to_value_in(symbols, ctx))
-        .collect()
-}
-
-/// A quoting form or a bytes literal as data: the list `(name items…)`.
-fn call_of(
-    name: &str,
-    items: &[Syntax],
-    symbols: &mut SymbolTable,
-    ctx: &mut NativeCtx,
-) -> Result<Value, String> {
-    let mut values = vec![Value::symbol(symbols.intern(name))];
-    values.extend(values_of(items, symbols, ctx)?);
-    Ok(ctx.list(values))
-}
-
-/// The entries a struct literal's children write, keys and values taking
-/// turns. A repeated key keeps its last value, as the running struct does.
-fn struct_entries(
-    items: &[Syntax],
-    symbols: &mut SymbolTable,
-    ctx: &mut NativeCtx,
-) -> Result<BTreeMap<TableKey, Value>, String> {
-    if !items.len().is_multiple_of(2) {
-        return Err(format!(
-            "a struct literal holds {} forms, which is no set of key-value pairs",
-            items.len()
-        ));
-    }
-    let mut entries = BTreeMap::new();
-    for pair in items.chunks(2) {
-        let key = pair[0].to_value_in(symbols, ctx)?;
-        let key = TableKey::from_value(&key).ok_or_else(|| {
-            format!(
-                "a struct key must be an immutable value other than a float, got {}",
-                key.type_name()
-            )
-        })?;
-        entries.insert(key, pair[1].to_value_in(symbols, ctx)?);
-    }
-    Ok(entries)
-}
-
-/// The members a set literal's children write, each frozen as `set` freezes
-/// it. A repeated member is one member.
-fn set_members(
-    items: &[Syntax],
-    symbols: &mut SymbolTable,
-    ctx: &mut NativeCtx,
-) -> Result<BTreeSet<Value>, String> {
-    let mut members = BTreeSet::new();
-    for item in items {
-        let member = item.to_value_in(symbols, ctx)?;
-        members.insert(crate::primitives::sets::freeze_value(member, ctx));
-    }
-    Ok(members)
+        .map(|b| Syntax::new(SyntaxKind::Int(*b as i64), span))
+        .collect();
+    arena.nodes(&nodes)
 }
 
 impl Syntax {
@@ -178,7 +122,8 @@ impl Syntax {
     ///
     /// A literal answers the value it writes, a struct or set included. A
     /// bytes literal answers a call of `bytes`, because its elements are
-    /// expressions. A struct key that no struct holds is the error.
+    /// expressions. A struct key that no struct holds is the error. A
+    /// compound takes `Syntax::level` at every depth.
     ///
     /// `ctx` is the allocation capability (docs/impl/region/ctx.md). The whole
     /// tree lands in the ctx's region, reclaimed at the caller's
@@ -188,12 +133,6 @@ impl Syntax {
         symbols: &mut SymbolTable,
         ctx: &mut NativeCtx,
     ) -> Result<Value, String> {
-        self.to_value_in(symbols, ctx)
-    }
-
-    /// The recursive half of [`to_value`](Self::to_value). Immediates need no
-    /// region, and every heap leaf is born in the ctx's region.
-    fn to_value_in(self, symbols: &mut SymbolTable, ctx: &mut NativeCtx) -> Result<Value, String> {
         Ok(match &self.kind {
             SyntaxKind::Nil => Value::NIL,
             SyntaxKind::Bool(b) => Value::bool(*b),
@@ -208,49 +147,15 @@ impl Syntax {
             }
             SyntaxKind::String(s) => ctx.string(s),
             SyntaxKind::StringMut(s) => ctx.string_mut(s.as_bytes().to_vec()),
-            SyntaxKind::List(items) => {
-                let values = values_of(items, symbols, ctx)?;
-                ctx.list(values)
-            }
-            SyntaxKind::Array(items) => {
-                let values = values_of(items, symbols, ctx)?;
-                ctx.array(values)
-            }
-            SyntaxKind::ArrayMut(items) => {
-                let values = values_of(items, symbols, ctx)?;
-                ctx.array_mut(values)
-            }
-            SyntaxKind::Struct(items) => {
-                let entries = struct_entries(items, symbols, ctx)?;
-                ctx.struct_from(entries)
-            }
-            SyntaxKind::StructMut(items) => {
-                let entries = struct_entries(items, symbols, ctx)?;
-                ctx.struct_mut_from(entries)
-            }
-            SyntaxKind::Set(items) => {
-                let members = set_members(items, symbols, ctx)?;
-                ctx.set(members)
-            }
-            SyntaxKind::SetMut(items) => {
-                let members = set_members(items, symbols, ctx)?;
-                ctx.set_mut(members)
-            }
-            SyntaxKind::Bytes(items) => return call_of("bytes", items, symbols, ctx),
-            SyntaxKind::BytesMut(items) => return call_of("@bytes", items, symbols, ctx),
-            SyntaxKind::Quote(inner) => return call_of("quote", &[**inner], symbols, ctx),
-            SyntaxKind::Quasiquote(inner) => {
-                return call_of("quasiquote", &[**inner], symbols, ctx)
-            }
-            SyntaxKind::Unquote(inner) => return call_of("unquote", &[**inner], symbols, ctx),
-            SyntaxKind::UnquoteSplicing(inner) => {
-                return call_of("unquote-splicing", &[**inner], symbols, ctx)
-            }
-            SyntaxKind::Splice(inner) => return call_of("splice", &[**inner], symbols, ctx),
             // A hygiene-bearing template symbol. Materialize a fresh syntax object
             // (ordinary allocation into the ctx's region) wrapping the carried
             // `Syntax` — processed by from_value() after VM evaluation.
             SyntaxKind::SyntaxLiteral(s) => ctx.syntax(**s),
+            _ => {
+                return self.level(symbols, ctx, |node, symbols, ctx| {
+                    node.to_value(symbols, ctx)
+                })
+            }
         })
     }
 
@@ -270,18 +175,19 @@ impl Syntax {
     /// table when the template materializes. So this needs no `SymbolTable`.
     pub fn to_const_template(&self) -> crate::value::ConstTemplate {
         use crate::value::ConstTemplate as T;
-        // Build a cons-list template `(e1 e2 … en)` ending in the empty list —
-        // the desugaring `to_value` performs via `list_in`.
+        // A cons-list template `(e1 e2 … en)` ending in the empty list.
         fn list_template(items: Vec<T>) -> T {
             items.into_iter().rev().fold(T::EmptyList, |acc, item| {
                 T::Pair(Box::new(item), Box::new(acc))
             })
         }
-        // A struct, set or bytes literal: the list template of its call.
-        if let Some(head) = call_head(&self.kind) {
-            let mut vals = vec![T::Symbol(head.to_string())];
-            vals.extend(self.kind.children().iter().map(|c| c.to_const_template()));
-            return list_template(vals);
+        let children = || self.kind.children().iter().map(Syntax::to_const_template);
+        // A struct, set or bytes literal, or a quoting form: the list
+        // template of the call it writes.
+        if let Some(head) = call_head(&self.kind).or_else(|| self.kind.quoting_name()) {
+            let mut items = vec![T::Symbol(head.to_string())];
+            items.extend(children());
+            return list_template(items);
         }
         match &self.kind {
             SyntaxKind::Nil => T::Nil,
@@ -292,41 +198,9 @@ impl Syntax {
             SyntaxKind::Keyword(s) => T::Keyword(s.to_string()),
             SyntaxKind::String(s) => T::String(s.to_string()),
             SyntaxKind::StringMut(s) => T::StringMut(s.to_string()),
-            SyntaxKind::List(items) => {
-                list_template(items.iter().map(|i| i.to_const_template()).collect())
-            }
-            SyntaxKind::Array(items) => {
-                T::Array(items.iter().map(|i| i.to_const_template()).collect())
-            }
-            SyntaxKind::ArrayMut(items) => {
-                T::ArrayMut(items.iter().map(|i| i.to_const_template()).collect())
-            }
-            SyntaxKind::Bytes(_)
-            | SyntaxKind::BytesMut(_)
-            | SyntaxKind::Struct(_)
-            | SyntaxKind::StructMut(_)
-            | SyntaxKind::Set(_)
-            | SyntaxKind::SetMut(_) => unreachable!("a kind with a call head returned above"),
-            SyntaxKind::Quote(inner) => list_template(vec![
-                T::Symbol("quote".to_string()),
-                inner.to_const_template(),
-            ]),
-            SyntaxKind::Quasiquote(inner) => list_template(vec![
-                T::Symbol("quasiquote".to_string()),
-                inner.to_const_template(),
-            ]),
-            SyntaxKind::Unquote(inner) => list_template(vec![
-                T::Symbol("unquote".to_string()),
-                inner.to_const_template(),
-            ]),
-            SyntaxKind::UnquoteSplicing(inner) => list_template(vec![
-                T::Symbol("unquote-splicing".to_string()),
-                inner.to_const_template(),
-            ]),
-            SyntaxKind::Splice(inner) => list_template(vec![
-                T::Symbol("splice".to_string()),
-                inner.to_const_template(),
-            ]),
+            SyntaxKind::List(_) => list_template(children().collect()),
+            SyntaxKind::Array(_) => T::Array(children().collect()),
+            SyntaxKind::ArrayMut(_) => T::ArrayMut(children().collect()),
             // A hygiene-bearing macro-template symbol (always a `Symbol`,
             // produced by quasiquote): carry its scope set verbatim into a
             // `SyntaxSymbol` template so it materializes as an ordinary
@@ -345,6 +219,7 @@ impl Syntax {
                     )
                 }
             }
+            _ => unreachable!("a kind with a call head or a quoting name returned above"),
         }
     }
 
@@ -408,61 +283,24 @@ impl Syntax {
             SyntaxKind::List(arena.nodes(&[]))
         } else if value.as_pair().is_some() {
             let items = value.list_to_vec().map_err(|e| e.to_string())?;
-            let syntaxes: Result<Vec<Syntax>, String> = items
-                .iter()
-                .map(|v| Syntax::from_value(arena, v, symbols, span))
-                .collect();
-            SyntaxKind::list(arena.nodes(&syntaxes?))
+            SyntaxKind::list(nodes_of(arena, &items, symbols, span)?)
         } else if let Some(elems) = value.as_array() {
-            let syntaxes: Result<Vec<Syntax>, String> = elems
-                .iter()
-                .map(|v| Syntax::from_value(arena, v, symbols, span))
-                .collect();
-            SyntaxKind::Array(arena.nodes(&syntaxes?))
+            SyntaxKind::Array(nodes_of(arena, elems.iter(), symbols, span)?)
         } else if let Some(elems) = value.array_mut_read() {
-            let syntaxes: Result<Vec<Syntax>, String> = elems
-                .iter()
-                .map(|v| Syntax::from_value(arena, v, symbols, span))
-                .collect();
-            SyntaxKind::ArrayMut(arena.nodes(&syntaxes?))
+            SyntaxKind::ArrayMut(nodes_of(arena, elems.iter(), symbols, span)?)
         } else if let Some(data) = value.as_bytes() {
-            let syntaxes: Vec<Syntax> = data
-                .iter()
-                .map(|b| Syntax::new(SyntaxKind::Int(*b as i64), span))
-                .collect();
-            SyntaxKind::Bytes(arena.nodes(&syntaxes))
+            SyntaxKind::Bytes(byte_nodes(arena, data, span))
         } else if let Some(bytes) = value.bytes_mut_read() {
-            let syntaxes: Vec<Syntax> = bytes
-                .iter()
-                .map(|b| Syntax::new(SyntaxKind::Int(*b as i64), span))
-                .collect();
-            SyntaxKind::BytesMut(arena.nodes(&syntaxes))
+            SyntaxKind::BytesMut(byte_nodes(arena, &bytes, span))
         } else if let Some(elems) = value.as_set() {
-            let syntaxes: Result<Vec<Syntax>, String> = elems
-                .iter()
-                .map(|v| Syntax::from_value(arena, v, symbols, span))
-                .collect();
-            SyntaxKind::Set(arena.nodes(&syntaxes?))
+            SyntaxKind::Set(nodes_of(arena, elems.iter(), symbols, span)?)
         } else if let Some(items) = value.set_mut_read() {
-            let syntaxes: Result<Vec<Syntax>, String> = items
-                .iter()
-                .map(|v| Syntax::from_value(arena, v, symbols, span))
-                .collect();
-            SyntaxKind::SetMut(arena.nodes(&syntaxes?))
+            SyntaxKind::SetMut(nodes_of(arena, items.iter(), symbols, span)?)
         } else if let Some(struct_ref) = value.as_struct() {
-            let mut syntaxes = Vec::with_capacity(struct_ref.len() * 2);
-            for (k, v) in struct_ref.iter() {
-                syntaxes.push(table_key_to_syntax(arena, k, symbols, &span)?);
-                syntaxes.push(Syntax::from_value(arena, v, symbols, span)?);
-            }
-            SyntaxKind::Struct(arena.nodes(&syntaxes))
+            let entries = struct_ref.iter().map(|(k, v)| (k, v));
+            SyntaxKind::Struct(entry_nodes(arena, entries, symbols, span)?)
         } else if let Some(items) = value.struct_mut_read() {
-            let mut syntaxes = Vec::with_capacity(items.len() * 2);
-            for (k, v) in items.iter() {
-                syntaxes.push(table_key_to_syntax(arena, k, symbols, &span)?);
-                syntaxes.push(Syntax::from_value(arena, v, symbols, span)?);
-            }
-            SyntaxKind::StructMut(arena.nodes(&syntaxes))
+            SyntaxKind::StructMut(entry_nodes(arena, items.iter(), symbols, span)?)
         } else {
             return Err(format!("Cannot convert {:?} to Syntax", value));
         };
