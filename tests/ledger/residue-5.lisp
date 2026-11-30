@@ -62,7 +62,7 @@
 ["tests/lang/abort-unwind-waits.lisp" :residue 0]
 ["tests/lang/abort-waits-for-operation.lisp" :residue 0]
 ["tests/lang/agents-index.lisp" :residue 0]
-["tests/lang/agents-links.lisp" :residue 89 :note
+["tests/lang/agents-links.lisp" :residue 90 :note
  "each generated index the tree tracks adds to the count"]
 ["tests/lang/agents-tree.lisp" :residue 0]
 ["tests/lang/agents-write.lisp" :residue 0]

@@ -25,7 +25,7 @@ Up: [..](../AGENTS.md)
 - [rewrite/](rewrite/AGENTS.md) — Source Rewriting
 - [signals/](signals/AGENTS.md) — The compile-time `Signal` each function carries, the registry that names each signal bit, and the predicates every tier asks of a signal.
 - [symbols/](symbols/AGENTS.md) — Symbol index
-- [syntax/](syntax/AGENTS.md) — Syntax
+- [syntax/](syntax/AGENTS.md) — The syntax tree the reader builds, the expander rewrites and the analyzer reads: region data, with spans and hygiene scopes.
 - [value/](value/AGENTS.md) — (empty)
 - [vm/](vm/AGENTS.md) — The VM executes bytecode on a fiber's operand stack, with each local in a stack slot above the frame base.
 - [wasm/](wasm/AGENTS.md) — (empty)
