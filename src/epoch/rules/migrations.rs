@@ -182,6 +182,13 @@ static LATER: &[Migration] = &[
         ],
         lexical: &[],
     },
+    Migration {
+        epoch: 20,
+        summary: "a binding pattern and a parameter list are not expanded: a list pattern \
+                  whose head names a macro binds that name, a change no rule can carry",
+        rules: &[],
+        lexical: &[],
+    },
 ];
 
 /// The rule that renames `old` to `new`.

@@ -307,6 +307,9 @@ impl Expander {
                     self.handle_begin_for_syntax(items, &syntax.span, symbols, vm)
                 }
                 Some("match") => self.expand_match(items, &syntax, symbols, vm),
+                Some("let" | "letrec" | "def" | "var" | "fn") => {
+                    self.expand_binder(items, &syntax, symbols, vm)
+                }
                 Some(name) => {
                     if let Some(include) = crate::pipeline::IncludeName::of(&syntax) {
                         return self.splice_include(syntax, include, out, symbols, vm);

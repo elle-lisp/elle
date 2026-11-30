@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! Tests for `elle rewrite`: the edits each rule kind makes to real source text,
 //! and the epoch tag the tool leaves behind.
 //!
@@ -194,5 +194,6 @@ mod fold;
 mod forward;
 mod imports;
 mod millis;
+mod patterns;
 mod signals;
 mod syntax;
