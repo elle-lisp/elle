@@ -355,7 +355,7 @@ WASM_FULL_PROFILE := tests/impl/profiles/wasm-full.toml
 ELLE_SKIP_FFI := -e ffi.lisp -e prim-ffi.lisp -e compress.lisp -e sqlite.lisp \
                  -e zmq.lisp -e git.lisp -e http.lisp \
                  -e git-write.lisp -e semver-check.lisp \
-                 -e ffi-bool.lisp -e ffi-string-field.lisp
+                 -e ffi-bool.lisp -e ffi-string-field.lisp -e sdl3-pixfmt.lisp
 NOFFI_FILES = $(shell printf '%s\n' $(LANG_FILES) | grep -v $(ELLE_SKIP_FFI))
 
 # The no-features binary, beside the runner's build. That build cannot host the
