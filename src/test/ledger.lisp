@@ -1,5 +1,5 @@
-(elle/epoch 18)
-# audited: 2026-11-24
+(elle/epoch 19)
+# audited: 2026-11-29
 ## elle test — the readings a result printed, judged against the build's ledger
 ## rows and recorded, and the rows nobody read.
 ## docs/ratchet.md

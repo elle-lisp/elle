@@ -1,5 +1,5 @@
-(elle/epoch 18)
-# audited: 2026-11-24
+(elle/epoch 19)
+# audited: 2026-11-29
 ## elle test — the command line, the store it opens, and the run it drives.
 ## docs/test-cli.md
 ##

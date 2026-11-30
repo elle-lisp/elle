@@ -1,5 +1,5 @@
-(elle/epoch 18)
-# audited: 2026-11-28
+(elle/epoch 19)
+# audited: 2026-11-29
 ## elle test — a file's forms as data, and the label scavenged from the first
 ## assert message among them.
 ## docs/test-corpus.md
@@ -33,7 +33,7 @@
 # A form as data, or the syntax object itself when it has no datum: a struct
 # template that splices holds an odd count of forms.
 (defn form-of [stx]
-  (let [[ok? d] (protect (syntax->datum stx))]
+  (let [[ok? d] (protect (syntax/->datum stx))]
     (if ok? d stx)))
 
 (defn test-forms [src name]

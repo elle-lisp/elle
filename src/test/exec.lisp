@@ -1,5 +1,5 @@
-(elle/epoch 18)
-# audited: 2026-11-23
+(elle/epoch 19)
+# audited: 2026-11-29
 ## elle test — running one test: worker isolation, output capture and the
 ## per-form deadline. What a form that misses its deadline leaves is
 ## deadline.lisp's, and the tiers it runs on are tiers.lisp's.

@@ -1,5 +1,5 @@
-(elle/epoch 18)
-# audited: 2026-11-19
+(elle/epoch 19)
+# audited: 2026-11-29
 ## elle test — when two tiers' values agree, and how a `diverge` row renders them.
 ## docs/test-runner.md
 ## docs/types.md
