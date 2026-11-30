@@ -1,6 +1,6 @@
 # Owner not passed, in Datalog
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-11-30 -->
 
 How a call passes the owner of what it lends at that owner's last use, so the callee releases it, as Datalog that runs on proof.
 
@@ -28,10 +28,10 @@ instance is.
 | Owner not passed | `alloc([:owner k], :entry) :- owner(k).` |
 | Owner not passed | `live([:owner k], q) :- owner-of(j, k), param(z, j), live-as(z, q).` |
 
-An argument borrows from `x` where `x` would stay live if that argument alone
-were used after the call. The probe step `[:on j p]` adds that use, so every
-wait rule decides it: Container waits for a read, Immutable capture for a
-closure, and Fresh result that borrows for a fresh result.
+The probe step `[:on j p]` adds a use of the argument alone, and so decides
+what it borrows from ([the principles](principles.md)). A read borrows under
+Container waits, a closure under Immutable capture, and a fresh result under
+Fresh result that borrows.
 
 The pass ends the caller's hold, as a sink does, and nothing reads
 `[:owner x p]`. The call names its instance with `owner(k)` for each value it

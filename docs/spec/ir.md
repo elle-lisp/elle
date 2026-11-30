@@ -17,8 +17,7 @@ slot instruction, and the flip deletes them.
 So one IR type holds both lowerings until the flip. The present lowering emits
 what it emits today. The new lowering emits no count instruction and no slot
 instruction, and the specification's region IR is the part
-[the verifier](judgment.md) accepts. The two disciplines never mix in one
-program.
+[the verifier](judgment.md) accepts.
 
 The instruction set is LIR's, with three instructions and one field added. Each
 instruction kind has one rule, in a match with no wildcard, and that rule
@@ -71,7 +70,6 @@ site asks for it, and a Call names the instance it calls.
   exists to be released.
 - An instance holds plain releases and no mark. The verifier checks each
   instance as an ordinary function.
-- No run-time mask chooses a release.
 - A later unit stamps an instance from the body the callee's code object
   stores.
 

@@ -1,6 +1,6 @@
 # The judgment
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 How the language decides that a program is accepted: Datalog rules over the core forms, a verifier for the IR, and leek as the exact judge.
 
@@ -22,10 +22,8 @@ The core forms are the kernel that [HIR](../impl/hir.md) lists. Every other
 form is sugar over the kernel, and the specification states how each sugar
 form becomes kernel forms.
 
-The judgment is a mechanical decision procedure. Its rules are Datalog, and
-they run on [proof](../stdlib/proof.md). The compiler proposes a lowering, and
-the verifier decides whether to accept it. The compiler's own inference is not
-the judgment, because that would use the compiler to judge the compiler.
+The judgment is a mechanical decision procedure, and
+[the principles](principles.md) say who decides.
 
 The rules read facts from two sources:
 

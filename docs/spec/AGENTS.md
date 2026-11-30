@@ -27,7 +27,7 @@ Up: [..](../AGENTS.md)
 - [itself.md](itself.md) — **Returned itself, in Datalog** How a function's result is found to be one parameter itself on every path, as Datalog that runs on proof.
 - [judgment.md](judgment.md) — **The judgment** How the language decides that a program is accepted: Datalog rules over the core forms, a verifier for the IR, and leek as the exact judge.
 - [liveness.md](liveness.md) — **Liveness in Datalog** The rules that keep a value live until its last use, and the waits that keep it live longer, as Datalog that runs on proof.
-- [memory.md](memory.md) — **The memory model** What Elle promises a program about memory: the fiber is the programmer's tool, each value has one owner, and release comes at last use.
+- [memory.md](memory.md) — **The memory model** What Elle's memory model means by an owner, the states a heap value passes through, and which regions are counted.
 - [moves.md](moves.md) — **Moves in the region IR** A design, not yet built: a Move is the one instruction of the region IR that changes the owner of a value.
 - [mutual.md](mutual.md) — **Mutual groups, in Datalog** How two functions that call each other derive their stored facts in steps, worked through four groups, as Datalog that runs on proof.
 - [owner.md](owner.md) — **Owner not passed, in Datalog** How a call passes the owner of what it lends at that owner's last use, so the callee releases it, as Datalog that runs on proof.
@@ -35,6 +35,7 @@ Up: [..](../AGENTS.md)
 - [payload.md](payload.md) — **A fiber's payload, in Datalog** How the fiber value holds the payload a resume leaves, and where a read of it takes it out or borrows it, as Datalog on proof.
 - [place.md](place.md) — **The callee of a stored parameter, in Datalog** How the callee owns a stored parameter on entry, and how a parameter with two places is refused, as Datalog that runs on proof.
 - [points.md](points.md) — **The points of the region IR** Where each step of the region IR lies, which step follows it, what it reads, and what a jump hands to a block's parameters.
+- [principles.md](principles.md) — **The principles of the memory specification** The rules every part of the memory specification follows: who owns, when a value is released, and how a rule is decided.
 - [recur.md](recur.md) — **Recur, Break and Eval in Datalog** How a loop hands each new value to its parameter, a block its value to its consumer, and an eval its result, as Datalog that runs on proof.
 - [recursion.md](recursion.md) — **Recursion, in Datalog** How functions that call each other derive their signatures in rounds, starting from their base cases, as Datalog that runs on proof.
 - [refused.md](refused.md) — **What the verifier refuses** The instructions of the region IR that have no rule yet, and why the verifier refuses each one.

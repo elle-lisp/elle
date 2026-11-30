@@ -6,10 +6,10 @@ The instructions of the region IR that have no rule yet, and why the verifier re
 
 [The region IR](ir.md) refuses each count instruction, each slot instruction,
 and the five that store or allocate by a run-time tag. [The facts](facts.md)
-gives every other kind a rule, but for the kinds below. A kind whose result
-depends on a run-time tag has no rule, and neither has a kind whose facts the
-vocabulary cannot state yet. A refused kind gives `next` and `use` alone
-([the points](points.md)), and the function records the refusal.
+gives every other kind a rule, but for the kinds below, and
+[the principles](principles.md) refuse a kind with no rule. A refused kind
+gives `next` and `use` alone ([the points](points.md)), and the function
+records the refusal.
 
 | Kind | Why |
 |------|-----|

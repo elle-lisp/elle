@@ -74,8 +74,9 @@ verifier names the old payload that the Payload rule calls `[:out p]` by the
 
 A function is refused where the ownership rules refuse the facts the spec reads.
 
-The verdict is the spec's: each refusal below is the function its document
-defines, run on the facts, the owners and the liveness the four checks read.
+Each refusal below is the function its document defines, as
+[the principles](principles.md) require, run on the facts, the owners and the
+liveness the four checks read.
 
 | Key | Value | Rule | Document |
 |-----|-------|------|----------|

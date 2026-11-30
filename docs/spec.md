@@ -112,6 +112,7 @@ test of when memory is released lives in the implementation suite.
 
 | Part | Document |
 |---|---|
+| The principles every memory rule follows | [principles](spec/principles.md) |
 | The memory model | [memory](spec/memory.md) |
 | The ownership rules | [ownership](spec/ownership.md) |
 | Signatures and calls | [signature](spec/signature.md) |

@@ -1,6 +1,6 @@
 # Captures in Datalog
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-11-30 -->
 
 How a closure borrows or takes each value it captures, decided in one pass, as Datalog that runs on proof.
 
@@ -36,8 +36,8 @@ late is a borrow, and its owner does not wait for the closure.
 [Closure](closure.md) refuses a closure that outlives a value it borrows.
 
 A store changes `owned`, and `live` reads `owned`, so a choice read from the
-final pass would negate through recursion. The choice is made once. Iteration
-to a fixpoint waits for a program that needs it.
+final pass would negate through recursion. The choice is made once
+([the principles](principles.md)).
 
 A fiber made in a parameterize body captures each value the body binds, so
 the Parameter inheritance rule gives a `capture` fact for each, and adds no

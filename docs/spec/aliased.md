@@ -1,6 +1,6 @@
 # Aliased arguments, in Datalog
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-11-30 -->
 
 How a call sinks an argument that another argument borrows from, and the instance waits for each borrower, as Datalog that runs on proof.
 
@@ -34,11 +34,10 @@ The clause for `sinks` replaces the Sink clause. It keeps every condition but
 replace. Where no other argument borrows from `y`, neither holds, so the clause
 sinks what the Sink clause sinks.
 
-The argument `j` borrows from `y` where `y` would stay live if the argument `j`
-alone were used after the call. The probe step `[:on j p]` adds that use, so
-every wait rule decides it. An argument that is `y` itself borrows from it
-under the Read rule, so a call that passes `y` twice sinks it in its first
-position alone.
+The probe step `[:on j p]` adds a use of the argument `j` alone, and so decides
+what it borrows from ([the principles](principles.md)). An argument that is
+`y` itself borrows from it under the Read rule, so a call that passes `y`
+twice sinks it in its first position alone.
 
 A parameter that the callee stores or returns, or that a result borrows from,
 outlives the call. A sunk parameter that waits for it would have a release in

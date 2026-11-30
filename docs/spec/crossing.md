@@ -1,6 +1,6 @@
 # Crossing a fiber, in Datalog
 
-<!-- audited: 2026-11-23 -->
+<!-- audited: 2026-11-30 -->
 
 How an emit and a resume move a value to another fiber, and which crossings are refused, as Datalog that runs on proof.
 
@@ -27,19 +27,23 @@ an argument.
 | Crossing a fiber | `refused(y, p) :- cross(y, p), capture(x, y, a), not store(x, y, a).` |
 
 A step that passes a value to another fiber ends its fiber's hold. It is
-refused in four cases: its fiber does not own the value, the value is live
-after the step, the value borrows from a value that stays, or a capture of the
-value is not a store. An immediate needs no owner and crosses as a copy, so
-neither of the first two cases refuses it.
+refused in four cases:
+
+- its fiber does not own the value;
+- the value is live after the step;
+- the value borrows from a value that stays;
+- a capture of the value is not a store.
+
+An immediate needs no owner and crosses as a copy, so neither of the first two
+cases refuses it.
 
 The other fiber's hold is not nested inside this one's, so a crossing is a
 move. The pass ends the hold, as a sink does, and nothing reads `[:cross p]`,
-so this fiber holds no release for the value. A value borrows from `x` where
-`x` would stay live if the value alone were used after the step. The probe step
-`[:on p]` adds that use, so every wait rule decides it, as in
-[Owner not passed](owner.md). A closure that borrows a mutable capture adds no
-wait, so the last clause reads the captures. A late capture is a store, and
-moves with the closure.
+so this fiber holds no release for the value. The probe step `[:on p]` adds a
+use of the value alone, and so decides what it borrows from
+([the principles](principles.md)). A closure that borrows a mutable capture
+adds no wait, so the last clause reads the captures. A late capture is a
+store, and moves with the closure.
 
 An emit makes its result, as an eval does: the resume that answers it moved
 the value here, so `alloc(r, p)` holds for it. [Payload](payload.md) says what
@@ -50,10 +54,10 @@ In `drive`, the resume at step 1 moves `w` to the child, and the emit at step 3
 moves `a` to the parent. Neither has a release here, and `s`, which the parent
 resumes with, is released at once.
 
-Only a value's owner can move it, and a parameter carries no owner fact. So the
-lent instance of `produce` refuses its emit. A call at the last use of its
-argument sinks it, under the Sink rule, and names the sunk instance. That
-instance owns `x` from its entry, so its emit is accepted.
+A parameter carries no owner fact, so the lent instance of `produce` refuses
+its emit. A call at the last use of its argument sinks it, under the Sink
+rule, and names the sunk instance. That instance owns `x` from its entry, so
+its emit is accepted.
 
 In `ua`, `w` is used after the resume moves it, while the child may already
 have released it. In `sh`, the pair `v` borrows `x` out of `m`, which stays

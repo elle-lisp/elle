@@ -1,6 +1,6 @@
 # Signatures and calls
 
-<!-- audited: 2026-11-23 -->
+<!-- audited: 2026-11-30 -->
 
 What a function's signature says about each parameter and about its result, and how a call reads it.
 
@@ -9,7 +9,7 @@ What a function's signature says about each parameter and about its result, and 
 
 ## The signature
 
-Each function has an inferred signature, and the programmer writes none. A
+Each function has an inferred signature ([the principles](principles.md)). A
 call to a known binding reads the callee's signature.
 
 A parameter has one of four modes:
@@ -145,9 +145,9 @@ A crossing parameter moves its value to another fiber, as an emit does
 `fiber/resume` declares its fiber resumed, its value crossing, and its result
 the payload of its fiber, and `fiber/value` declares the same result.
 
-A declaration holds on every path the native takes. A native that dispatches
-on a type or a trait answers a different kind on each path, so `first`,
-`rest`, `length` and `get` declare nothing, and a call to one is refused.
+A native that dispatches on a type or a trait answers a different kind on each
+path, so `first`, `rest`, `length` and `get` declare nothing, and a call to one
+is refused.
 
 ## Not decided
 
