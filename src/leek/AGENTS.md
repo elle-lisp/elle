@@ -7,7 +7,7 @@ Up: [..](../AGENTS.md)
 ## Documents
 
 - [fibers.md](fibers.md) — **Fibers in leek** How leek runs a tree of fibers: a fiber value, its mask, a resume, an Emit, a raise, and the return of a fiber's body.
-- [kinds.md](kinds.md) — **The kinds leek does not run yet** A design, not yet built: the shape of a struct, and each kind of a struct that leek has no rule for.
+- [kinds.md](kinds.md) — **The kinds leek does not run yet** A design, not yet built: the shape of a mutable struct, and each kind of a struct that leek has no rule for.
 - [natives.md](natives.md) — **A native in leek** Leek runs a Call of a native on copies of its arguments, checks the call against the native's `:spec`, and keeps what the `:spec` says.
 - [overview.md](overview.md) — **Leek** Leek runs a unit of the region IR on regions it holds as data, and reports each step where the run breaks a memory invariant.
 - [plant.md](plant.md) — **Planting faults** Planting writes each fault a clean unit can hold, names the verdict leek has to give for it, and checks that leek gives that verdict.

@@ -155,6 +155,7 @@ pointer by the shape of its region:
 | `:array` | `:array` | IsArray |
 | `:array-mut` | `:@array` | IsArrayMut |
 | `:pair` | `:list` | IsPair |
+| `:struct` | `:struct` | IsStruct |
 | `:closure` | `:closure` | IsClosure |
 | `:fiber` | `:fiber` | IsFiber |
 | `:leaf` | the type of its host value | IsString for a string, IsBytes for bytes, and IsStruct for the error value of a raise |
@@ -168,7 +169,7 @@ IsStructMut, IsSet, IsSetMut and IsBox are false for every value leek holds.
 
 A Has reads `:obj`, then `:key`, and hands them to `%has?` as an operation
 hands its operands to an intrinsic. So a Has of two strings answers whether
-the first holds the second.
+the first holds the second, and a Has of a struct whether it holds the key.
 
 | The step holds | What leek does |
 |----------------|----------------|
