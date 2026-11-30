@@ -1,6 +1,6 @@
 # Landing order and test plan
 
-<!-- audited: 2026-10-23 -->
+<!-- audited: 2026-11-30 -->
 
 What lands in which order, and the pins each milestone must land with.
 
@@ -50,8 +50,8 @@ Then the image milestones:
 ## Test plan
 
 - Foundations: existing corpus plus targeted unit tests pinning the new
-  layouts, the no-clone `MakeClosure`, stable symbol ordering across two
-  tables, and syntax round-trips through `send`.
+  layouts, the no-clone `MakeClosure`, and stable symbol ordering across two
+  tables.
 - LIR: every corpus file and the standard library emit byte-identical
   bytecode through each step, which is the foundation's acceptance gate. A
   representation change that moves one instruction is a defect, and the golden

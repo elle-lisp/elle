@@ -1,6 +1,6 @@
 # Images — regions hydrated at load
 
-<!-- audited: 2026-10-22 -->
+<!-- audited: 2026-11-30 -->
 
 Design for image-style persistence: one mechanism, and the two configurations
 it serves.
@@ -120,8 +120,8 @@ requires them, because its two boot modes must compile user code identically.
 
 ## Rejected alternatives
 
-- **CAS cache over a serialized code object** (a byte codec on the `send`
-  types). Load re-allocates every object, re-interns every symbol, and
+- **CAS cache over a serialized code object** (a byte codec over every heap
+  variant). Load re-allocates every object, re-interns every symbol, and
   rebuilds every `Rc`: O(objects) allocator and decode work on every start.
   This design keeps the *keying* — the warm cache ([booting](image/boot.md)) —
   and decodes no value.

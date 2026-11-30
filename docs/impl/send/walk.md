@@ -105,9 +105,9 @@ runs in place on the copy's slice, which is scratch memory only the
 walk has seen. A filled store needs no sort, because each insertion compares
 the copies.
 
-The boot and environment columns keep the order the copy has, the answer the
-dumper gives today. `SendKey` refused every struct key that is a pair, bytes, a
-set or a struct. The walk copies those, because each ranks by content.
+The boot and environment columns keep the order the copy has. A struct key
+that is a pair, bytes, a set or a struct copies under every column, because
+each ranks by content.
 
 ## Code under the move column
 
@@ -117,14 +117,12 @@ set or a struct. The walk copies those, because each ranks by content.
 - A code payload that names a WASM dispatch index copies with the index
   cleared. A payload with a dispatch index and no bytecode refuses the send.
 - The defining span, the LIR, the fragment and the child table cross as body
-  data, as they do in an image. So `meta/origin` answers on the far side, where
-  a `SendBundle` dropped the span.
+  data, as they do in an image. So `meta/origin` answers on the far side.
 
 ## The object limit
 
-The walk allocates in the sender's heap, and `SendBundle` allocated outside it.
-A heap under an object limit would refuse an allocation in the middle of a
-copy. So `seal` lifts the limit for its own run and restores it, as the
+The walk allocates in the sender's heap. A heap under an object limit would
+refuse an allocation in the middle of a copy. So `seal` lifts the limit for its own run and restores it, as the
 interpreter does around its error path. The scratch region leaves the heap's
 object count when it detaches.
 

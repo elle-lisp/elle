@@ -1,6 +1,6 @@
 # Adding a New Heap Type
 
-<!-- audited: 2026-10-22 -->
+<!-- audited: 2026-11-30 -->
 
 A heap type is a new kind of runtime value stored behind a tagged-union
 pointer.
@@ -41,7 +41,6 @@ each one a decision, never a wildcard.
 | [introspect/tests.rs](../../src/value/fiberheap/regionpool/introspect/tests.rs) | the scan pin's exemplar for each tag |
 | [census.rs](../../src/value/fiberheap/census.rs) | the sealing class a dump gives each tag, and its `--trace=census` row |
 | [ord.rs](../../src/value/repr/traits/ord.rs) | the type rank `Value`'s order uses |
-| [ser.rs](../../src/value/send/ser.rs) | what `send` carries or refuses |
 | [serializer.rs](../../src/primitives/json/serializer.rs) | what JSON writes or refuses |
 | [traits.rs](../../src/primitives/traits.rs) | the `with-traits` copy |
 
@@ -60,8 +59,6 @@ each one a decision, never a wildcard.
   [eq.rs](../../src/value/repr/eq.rs) and hashing in
   [traits.rs](../../src/value/repr/traits.rs) end in a wildcard arm, so a new
   type compares and hashes as that arm says until it has an arm of its own.
-- The receiving side of `send` in [de.rs](../../src/value/send/de.rs), for a
-  type `send` carries.
 - Two lists of every tag: `tag_from_u64` in
   [format/mod.rs](../../src/image/format/mod.rs), and `ALL_TAGS` in the scan
   pin.

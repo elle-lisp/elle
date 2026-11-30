@@ -1,6 +1,6 @@
 # Foundations
 
-<!-- audited: 2026-10-23 -->
+<!-- audited: 2026-11-30 -->
 
 Six representation fixes the image rests on: each pays at runtime, and each
 deletes image machinery.
@@ -43,9 +43,8 @@ Rust heap memory: `String` owned a `String` and `Array` owned a
 `Vec<TableKey>`. The payload is now `RegionSlice<(TableKey, Value)>` and both
 key arms hold a `Value` pointing at a region-resident string or array, as
 arrays and strings already did. `TableKey` is `Copy` and sealed;
-[values.md](../values.md) owns the key model — a borrowed probe
-key, an interned stored key, and an owning `SendKey` for `send` and the disk
-cache. Payoff now: immutable structs allocate nothing on the Rust heap, and a
+[values.md](../values.md) owns the key model: a borrowed probe key
+and an interned stored key. Payoff now: immutable structs allocate nothing on the Rust heap, and a
 `get` probe builds its key without allocating. Payoff for images: structs are
 body data, and a struct's key bytes are self-edges of its own region.
 
@@ -108,8 +107,8 @@ A hygiene scope id names the unit that minted it and a count within that unit
 ## Region-native LIR — landed
 
 A code payload carries its function's LIR as region-native records, and the
-JIT, the other backends, `send`, introspection and the image all read it there
-([lir.md](../lir.md)). The emitter writes each payload into its compile unit's
+JIT, the other backends, introspection, the image and a parcel all read it
+there ([lir.md](../lir.md)). The emitter writes each payload into its compile unit's
 code region, so no compile-time blueprint holds a second copy. The lowerer
 builds the same records in a working region from the start, so no Rust-heap
 form of LIR is left.

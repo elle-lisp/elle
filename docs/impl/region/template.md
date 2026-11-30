@@ -1,6 +1,6 @@
 # Code objects — a payload, a header and a code unit
 
-<!-- audited: 2026-11-26 -->
+<!-- audited: 2026-11-30 -->
 
 A code object is a payload in a code region and a one-word header naming it, and a compile unit owns the region.
 
@@ -96,19 +96,6 @@ copy keeps every payload's sharing, rewrites each child table to the copied
 headers, and copies constant and LIR values as they stand. A constant that
 names a value on the compile heap stays a foreign reference, which the alloc
 scan's ownership test already skips.
-
-## A rebuilt closure's code lands in the closure's region
-
-`send` rebuilds a closure from its serialized form, and a closure rebuilt this
-way comes from no compile. Its code object is written into
-the region the closure itself is rebuilt in: its payload, the payloads of the
-lambdas its child table names, and their headers. Every edge among them is
-a self-edge.
-
-A code region of its own would close a cycle. The rebuilt constants are born in
-the closure's region, so a child header in a separate code region would hold a
-counted edge into the closure's region, and the closure's header would hold one
-back. Neither region could reach zero.
 
 ## One constructor builds a nested lambda's payload
 
@@ -231,7 +218,7 @@ payload's copy and a `LirCode`'s agree on order as well as content.
 The fragment is present on the payload of a nested lambda whose body closes
 ([graft.md](../graft.md)). It is the `LambdaFragment` the lowerer carried on
 the function's head, encoded with `bincode`, so on the payload it is bytes like
-the docstring. An image copies it whole, and a thread send carries it. Nothing decodes it until a compile grafts
+the docstring. An image and a parcel copy it whole. Nothing decodes it until a compile grafts
 the function, and that compile decodes it once. The encoding has a version,
 `FRAGMENT_ENCODING`, which the image fingerprint records, so an image written
 under another encoding falls back to a source boot rather than grafting a body
@@ -251,9 +238,9 @@ value walk meets them:
 | bytecode | each capture cell's name, as the raw operand of `MakeCapture`, which is the name the LIR's `MakeCaptureCell` holds |
 
 A carrier that moves a payload to another instance therefore records the
-spelling of each, beside the spellings its value walk records. The image
-dumper and `send` are the two carriers, and each reads a capture cell's name
-from the LIR.
+spelling of each, beside the spellings its value walk records. The dumper's
+walk is the one carrier, for an image and a parcel alike, and it reads a
+capture cell's name from the LIR.
 
 The constant pool holds every LIR constant as a value too, so a receiving
 instance learns the fragment's names and the cell names nowhere else. Without

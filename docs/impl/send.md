@@ -18,31 +18,21 @@ carry the mechanism:
 | [the plan](send/plan.md) | the landing order, the pins and the open risks |
 
 [Mutable stores in region pages](mutable.md) owns the foundation this rests
-on. The foundation, the policy walk, the parcel, spawn, channels and bytes are
-the parts implemented ([the plan](send/plan.md)). The copy is
-[the dumper's](image/dumping.md), and the bytes are [an image](image.md).
+on. The design is implemented, except the three later milestones
+[the plan](send/plan.md) lists. The copy is [the dumper's](image/dumping.md),
+and the bytes are [an image](image.md).
 
-## The problem
+## Why a region
 
-`SendValue` is a second encoding of every heap variant, on the Rust heap:
-`SendValue`, `SendableClosure`, `SendKey` and `SendSyntax`. A send through it
-walks the graph into boxes, vectors, strings and maps, and the receiver
-rebuilds every object through an allocation context. That is two copies and an
-allocation per object, and every change to a heap layout is paid in both
-encodings. A code object crosses as its fields, and its origin span does not
-cross at all.
+The image dumper already walks every heap variant into a sealed region. A send
+that encoded a value another way would need a second walk of every variant, a
+copy into that encoding and a rebuild of each object on the far side.
 
-The image dumper already walks the same graph into a sealed region, so every
-new heap variant is written into two walks.
-
-A channel that enqueues the value itself lets a receiver on another thread
+A channel that enqueued the value itself would let a receiver on another thread
 read the sender's heap without holding a count on it. When the sending worker
-exits, its heap tears down, and the receiver reads freed pages: a worker that
-sends a heap string and exits crashes the process that receives it, where an
-integer crosses fine.
+exits, its heap tears down, and the receiver reads freed pages.
 
-`SendValue` has no byte form, and a process boundary needs bytes
-([fleet](fleet.md)).
+A process boundary needs bytes ([fleet](fleet.md)), and an image is bytes.
 
 ## A message is a sealed region
 
@@ -129,16 +119,16 @@ A message is a copy. A mutable store sent is a new store on the far side, and a
 mutation on either side is invisible to the other, as it is today.
 
 Sharing inside one message crosses with it. Two references to one `@array`
-arrive as two references to one `@array`, where `SendValue` built two arrays. A
-closure that captures the container it is stored in arrives as that cycle.
+arrive as two references to one `@array`. A closure that captures the
+container it is stored in arrives as that cycle.
 
 A capture cell crosses as a cell under the move column, its origin unchanged.
 A snap is the image's answer for a boot whose bindings are settled, and a send
 can meet a cell its `letrec` has not filled yet.
 
-Repeated joins of one thread answer one value, where each join built a fresh
-copy ([spawn and join](send/spawn.md)). A mutation through the first answer
-shows through the second.
+Repeated joins of one thread answer one value
+([spawn and join](send/spawn.md)). A mutation through the first answer shows
+through the second.
 
 A channel is **local** until a half of it leaves its thread, and **crossed**
 after. A local channel passes the value itself, so fibers on one thread keep
@@ -157,18 +147,11 @@ The bytes are locked to the binary layout that wrote them, like every image
 ([the image file](image/format.md)). Data that must cross builds belongs in
 files or RDF; this design provides no portable value format.
 
-## What this deletes
-
-- `src/value/send`: `SendValue`, `SendBundle`, `SendableClosure`, `SendKey`
-  and `SendSyntax`.
-- The cross-store read a channel makes, and the guards in `chan/send` and
-  `chan/recv` that tolerate it.
-- With the mutable foundation, the environment image's side-stream.
-
 ## Rejected alternatives
 
-- **Keep `SendValue`, and deep-copy channel messages through it.** It fixes the
-  crash and keeps two walks, two copies and a second encoding of every variant.
+- **A second encoding of every heap variant, on the Rust heap.** A send pays
+  two walks, two copies and an allocation per object, and a change to a heap
+  layout is written twice.
 - **Share regions between threads.** Region RC would pay an atomic on every
   increment, and a region would belong to several stores at once.
 - **Encode every send as image bytes, in-process too.** Relocation and an

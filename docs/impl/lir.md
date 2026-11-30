@@ -1,6 +1,6 @@
 # LIR — Low-level IR
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 LIR is an SSA-form intermediate representation with virtual registers,
 basic blocks, and explicit control flow.
@@ -11,7 +11,7 @@ The lowerer builds a function in a **working form** it can grow and splice.
 Freezing copies the finished function into a **frozen form**: fixed-size plain
 records, every operand list in one pool, read through a borrowed view. Every
 reader of LIR reads the frozen form — the emitter, the JIT, the WASM, MLIR and
-SPIR-V backends, `send`, the dumps and the introspection primitives. Only the
+SPIR-V backends, the dumps and the introspection primitives. Only the
 lowerer and its own analyses read the working form.
 
 Both forms hold the same 48-byte node. They differ in where the nodes live and
@@ -205,8 +205,7 @@ Lowerer ──► LirBuilder: the working form, in a working region
               │
               ├─► JIT worker: a JitTask owns the view's to_owned copy
               ├─► WASM, MLIR, SPIR-V, introspection: the view itself
-              ├─► send: the records, plus the values through the value walk
-              └─► image: the body, copied with the rest of the payload
+              └─► image and parcel: the body, copied with the rest of the payload
 ```
 
 Freezing runs once per compiled function, as the lowerer finishes it, and

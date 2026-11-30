@@ -153,9 +153,8 @@ path recompiles.
 The boot graph is not fully pure: stdlib defines `*stdin*`/`*stdout*`/
 `*stderr*` as dynamic parameters. A `Parameter` heap object is itself sealed
 POD (`{id, default, traits}`), and it holds as its *default* an `External`
-wrapping the stdio port. `send` already made the semantic call for this case:
-a stdio port is reconstructed fresh on the receiving side, never carried.
-The image does the same via the **reconstruction stream**: (slot location,
+wrapping the stdio port. The image rebuilds that port fresh in the hydrating
+instance, through the **reconstruction stream**: (slot location,
 constructor tag) entries emitted by the dumper wherever it meets a
 reconstructible resource. Hydration runs each constructor, allocates the
 fresh value into a companion region, and writes the pointer into the listed
@@ -201,8 +200,7 @@ reconstruction entry tagged with the stream; every other default copies into
 the body. An `External` the walk meets anywhere else fails the dump, because
 no entry could name the slot to rebuild it into. A file or socket port fails
 the dump wherever it sits: the port owns a descriptor this process opened, and
-no other process can reopen it from the image. `send` refuses both cases
-already, and for the same reasons.
+no other process can reopen it from the image.
 
 A parameter's `id` crosses unchanged, because resolution is by id — a fiber's
 parameter frames name the parameter they rebind by that number, and so do the

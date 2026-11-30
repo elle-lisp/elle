@@ -7,7 +7,7 @@ the risks still open.
 
 [The send design](../send.md) owns the argument, and
 [mutable stores in region pages](../mutable.md) owns the foundation. The first
-six milestones have landed, and nothing else here has.
+seven milestones have landed, and nothing else here has.
 
 ## Landing order
 
@@ -60,12 +60,11 @@ A milestone changes the documents that state the behavior it changes.
 | spawn | [threads](../../threads.md), [traits](../../traits.md), [the test runner](../../test-runner.md), [the value module](../../../src/value/AGENTS.md), [merging](../region/merging.md) |
 | channels | [threads](../../threads.md), and the foreign-shell rule in [mutable stores](../mutable.md) |
 | bytes | [sealing](../image/sealing.md), which says a parameter's id crosses unchanged |
-| delete | [values](../values.md), [the syntax tree](../syntax.md), [foundations](../image/foundations.md) |
+| delete | [values](../values.md), [the syntax tree](../syntax.md), [foundations](../image/foundations.md), [symbols](../symbol.md), [LIR](../lir.md), [code objects](../region/template.md), [the heap-type recipe](../../cookbook/heap-types.md) |
 
 At the spawn milestone a user trait table crosses on every variant that
 carries one, a string, a closure, a syntax object and a channel half included.
-[Traits](../../traits.md) already says so, and `SendValue` drops the table on
-those four.
+[Traits](../../traits.md) already says so.
 
 ## Test plan
 
@@ -223,6 +222,12 @@ guards a behavior its milestone must keep.
   heap's region count flat once each answer is dropped.
 - **One mark.** A source boot and an image boot leave the parameter counter at
   one mark.
+
+### delete
+
+- **A received closure.** A closure sealed in one runtime and attached to a
+  second lies on the second runtime's heap, its code payload included, and on
+  none of the first runtime's pages.
 
 ## Open risks
 

@@ -209,11 +209,10 @@ rewrites each span's id as it hydrates
 
 ## Crossing a thread
 
-A region belongs to one `RegionStore`, so a tree cannot cross a thread as
-pointers. `send` carries a `SendSyntax` mirror instead. The sender owns the
-strings and children on the way out, and the receiver rebuilds them in its own
-arena on the way in, the same trade a string makes. Every kind crosses,
-`SyntaxLiteral` included.
+A syntax object owns its tree, so the tree crosses a thread inside the
+object's region. The dumper's walk copies the object into a sealed region, and
+the region's pages move to the receiving store
+([sending a region](send.md)). Every kind crosses, `SyntaxLiteral` included.
 
 ## Where a lambda's source location lives
 
@@ -230,5 +229,5 @@ compile-time arena for the life of every compiled closure.
 | [units.rs](../../src/syntax/tests/units.rs) | One unit mints the same scope ids in two instances and in two evals, whether or not its macros' transformers have compiled. A unit's tag ignores spans, two units with different forms or names take different tags, and an id keeps its tag, its intro bit and its count apart |
 | [span/tests.rs](../../src/syntax/span/tests.rs) | `Span` is 20-byte `Copy` POD, its file name interns, and serde carries the name rather than the id |
 | [files/tests.rs](../../src/syntax/files/tests.rs) | Interning is idempotent, and the empty name is the absent name |
-| [send/tests/mirror.rs](../../src/value/send/tests/mirror.rs) | A tree round-trips through the mirror with spans and scopes intact, `SyntaxLiteral` included |
+| [parcel/tests/syntax.rs](../../src/image/parcel/tests/syntax.rs) | A tree crosses a parcel with every kind, span and scope set intact, a `SyntaxLiteral`'s child included, after the sending heap is gone |
 | [syntax_regions.rs](../../tests/integration/syntax_regions.rs) | A compiled unit's syntax arena is released with the unit; leaving it live would leak one region per compile. A macro template outlives the unit that defined it, and a `SyntaxHeap` reads and reclaims with no runtime in reach |
