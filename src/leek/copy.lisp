@@ -1,4 +1,4 @@
-(elle/epoch 19)
+(elle/epoch 20)
 # audited: 2026-11-30
 # The copy of a value in leek: the host value that a native or an operation reads in its place, one for each region the value reaches.
 # src/leek/natives.md
@@ -19,8 +19,9 @@
       (put copies n c)
       c)
     (defn host [v]
-      "The host value that stands for V. The copy of a mutable array is
-       recorded before its items are copied, so a cycle ends."
+      "The host value that stands for V. The copy of a mutable array or a
+       mutable struct is recorded before its items are copied, so a cycle
+       ends."
       (def n (when (pointer? v) (get v 1)))
       (cond
         (closure? v) (stop :no-rule)
@@ -40,6 +41,12 @@
                 (let [c (keep n @[])]
                   (each x in items
                     (push c (host x)))
+                  c)
+              :struct-mut
+                (let [c (keep n @{})]
+                  (each i in (range (/ (length items) 2))
+                    (put c (host (get items (* 2 i)))
+                         (host (get items (+ 1 (* 2 i))))))
                   c)
               _ (stop :no-rule)))))
     host)

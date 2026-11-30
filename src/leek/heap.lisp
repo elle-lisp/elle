@@ -1,4 +1,4 @@
-(elle/epoch 19)
+(elle/epoch 20)
 # audited: 2026-11-30
 # Leek's regions: making one per allocation or constant, the Move that changes its owner, and freeing it with what it owns.
 # src/leek/overview.md
@@ -25,14 +25,14 @@
 
   (defn shape-of [heap v]
     "The shape of the value V points to, :array, :array-mut, :pair, :struct,
-     :closure, :cell, :fiber or :leaf, or nil for an immediate."
+     :struct-mut, :closure, :cell, :fiber or :leaf, or nil for an immediate."
     (when (pointer? v)
       (get (region-at heap (get v 1)) :shape)))
 
   (defn items-of [heap v]
     "The elements of the array, the head and the tail of the pair, each key
-     then its value of the struct, the captures of the closure, or the one
-     value of the cell, that V points to. A leaf has none."
+     then its value of the struct, mutable or not, the captures of the
+     closure, or the one value of the cell, that V points to. A leaf has none."
     (get (region-at heap (get v 1)) :items))
 
   (defn note [heap verdict]

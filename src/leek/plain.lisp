@@ -1,4 +1,4 @@
-(elle/epoch 19)
+(elle/epoch 20)
 # audited: 2026-11-30
 # Leek's rule of each kind whose result is an immediate: a constant, an operation, an identity, a type, a length and a Has.
 # src/leek/rules.md
@@ -67,6 +67,7 @@
      :array-mut @[]
      :pair (pair nil nil)
      :struct {}
+     :struct-mut @{}
      :closure (fn [] nil)
      :fiber (fiber/new (fn [] nil) :yield)})
 

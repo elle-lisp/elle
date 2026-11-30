@@ -23,7 +23,7 @@
     (def out @[])
     (match (shape-of s:heap v)
       :cell (s:stop :bad-operand)
-      :struct
+      (or :struct :struct-mut)
         (let [items (items-of s:heap v)]
           (each i in (range (/ (length items) 2))
             (push out
