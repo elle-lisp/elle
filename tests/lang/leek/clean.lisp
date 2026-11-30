@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Each clean unit of leek's tests by name, with its arguments: the units the law of planting reads.
 # src/leek/plant.md
 # tests/lang/overview.md
@@ -19,6 +19,7 @@
 (include-file "declared.lisp")
 (include-file "fibers.lisp")
 (include-file "structs.lisp")
+(include-file "entries.lisp")
 
 (def clean-units
   [["pair-reader :first" [(pair-reader :first)] []]
@@ -79,4 +80,24 @@
    ["abandoned-twin" abandoned-twin []] ["parked" parked []] ["taken" taken []]
    ["released-inside" released-inside []] ["typed" (typed :type-of) []]
    ["recovers" recovers []] ["keyed :k" [(keyed :k)] []]
-   ["keyed :j" [(keyed :j)] []] ["boxed" [boxed] []]])
+   ["keyed :j" [(keyed :j)] []] ["boxed" [boxed] []]
+   ["gets or-nil :k" [(gets :struct-get-or-nil :k)] []]
+   ["gets or-nil :j" [(gets :struct-get-or-nil :j)] []]
+   ["gets destructure :k" [(gets :struct-get-destructure :k)] []]
+   ["by-key" [by-key] []] ["rests" [rests] []]
+   ["rest-holds :k" [(rest-holds :k)] []] ["rest-holds :j" [(rest-holds :j)] []]
+   ["rests-nothing" [rests-nothing] []]
+   ["on-array or-nil"
+    [(on-array [(key-of :struct-get-or-nil 1 0 :k) (kind-of :is-nil 2 1)] 2)] []]
+   ["on-array has-key" [(on-array [(key-of :struct-has-key 1 0 :k)] 1)] []]
+   ["on-seven or-nil"
+    (on-seven [(key-of :struct-get-or-nil 1 0 :k) (kind-of :is-nil 2 1)] 2) []]
+   ["on-seven has-key" (on-seven [(key-of :struct-has-key 1 0 :k)] 1) []]
+   ["error-key :kind" (error-key :struct-get-or-nil :kind) []]
+   ["error-key :error" (error-key :struct-has-key :error) []]
+   ["error-key host" (error-key :struct-get-or-nil :error :over pushes-frozen)
+    []]
+   ["error-key :message"
+    (error-key :struct-has-key :message :over pushes-frozen) []]
+   ["error-rest :kind" (error-rest [:error] :kind) []]
+   ["error-rest host" (error-rest [:message] :error :over pushes-frozen) []]])

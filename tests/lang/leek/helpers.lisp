@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # What leek's test files share: leek itself, the builders of a hand-built unit, the check of an answer, and the clean units.
 # src/leek/overview.md
 # tests/lang/overview.md
@@ -123,6 +123,15 @@
 (defn has-of [dst obj key]
   "A Has of the register KEY in the register OBJ, into the register DST."
   {:kind :has :dst dst :obj obj :key key})
+
+(defn key-of [kind dst src key]
+  "An instruction of KIND that reads KEY of the register SRC into the register
+   DST."
+  {:kind kind :dst dst :src src :key key})
+
+(defn rest-of [dst src keys]
+  "A StructRest of the register SRC without KEYS into the register DST."
+  {:kind :struct-rest :dst dst :src src :exclude-keys keys})
 
 (defn bound-of [src]
   "A CheckSignalBound of the register SRC, which allows no signal."

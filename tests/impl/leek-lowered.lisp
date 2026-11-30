@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Each kind compile/kinds names has a rule of leek, is refused whatever its fields, or waits for a design to be built.
 # src/leek/overview.md
 # src/leek/rules.md
@@ -7,9 +7,9 @@
 #
 # A case of a leek test that expects :no-rule passes as well where the kind
 # has no rule, so no such test sees a kind the lowerer gains with no rule of
-# leek. The counter-factuals: a leek with no rule for Eval or for SyntaxView
-# fails here, naming that kind, and so does a struct kind that gains a rule
-# while it still waits.
+# leek. The counter-factuals: a leek with no rule for Eval, for SyntaxView or
+# for a kind of a struct fails here, naming that kind, and so does a kind that
+# gains a rule while it still waits.
 
 (def leek-kinds ((import "../../src/leek/kinds")))
 (def rules (get leek-kinds :rules))
@@ -21,10 +21,9 @@
 (assert (set? refused)
         "refused answers the kinds it refuses whatever their fields")
 
-# The kinds a design names that leek has no rule for yet: the kinds of a
-# struct (src/leek/kinds.md).
-(def waiting
-  |:struct-get-or-nil :struct-get-destructure :struct-has-key :struct-rest|)
+# The kinds a design names that leek has no rule for yet. No design names one
+# today.
+(def waiting ||)
 
 (def lowered (seq->set (compile/kinds)))
 (def ruled (seq->set (concat (keys (or rules {})) (keys (or ends {})))))
