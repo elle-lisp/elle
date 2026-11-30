@@ -99,9 +99,10 @@
         "a fresh immutable copy borrows what its mutable operand holds")
 (assert (declares? "set" [] :returned :fresh) "a fresh set borrows each element")
 # string decodes immutable bytes in place at its first argument, its one
-# embed, and copies out of each other argument.
-(assert (declares? "string" [:returned] :borrowed :fresh)
-        "a fresh string borrows its first argument alone")
+# embed. A native with no fixed parameter has one mode for each argument, so
+# string declares each of them returned.
+(assert (declares? "string" [] :returned :fresh)
+        "a fresh string borrows each argument")
 (assert (declares? "bytes" [] :borrowed :fresh)
         "fresh bytes borrow nothing, bytes handed to it included")
 # A fresh mutable result borrows nothing, and a mutable copy over an operand
