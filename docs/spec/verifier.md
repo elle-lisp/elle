@@ -2,7 +2,7 @@
 
 <!-- audited: 2026-11-30 -->
 
-How the verifier checks each release in a function of the region IR against the spec's releases, as Datalog that runs on proof.
+How the verifier checks each release in a function of the region IR against the spec, and refuses what the ownership rules refuse.
 
 [The judgment](judgment.md) names the verifier's three checks, and
 [the facts](facts.md) gives `release(v, p)` for each Release. [Release](release.md)
@@ -70,6 +70,21 @@ verifier names the old payload that the Payload rule calls `[:out p]` by the
 `:out` register `o` of the resume at `p`:
 `remove(o, c, p) :- remove([:out p], c, p), out(o, p).`
 
+## The ownership refusals
+
+A function is refused where the ownership rules refuse the facts the spec reads.
+
+The verdict is the spec's: each refusal below is the function its document
+defines, run on the facts, the owners and the liveness the four checks read.
+
+| Key | Value | Rule | Document |
+|-----|-------|------|----------|
+| `:unit` | `[v c p]` | Store inside a unit | [datalog](datalog.md) |
+| `:again` | `[v p]` | Made again while live | [again](again.md) |
+| `:join` | `[v p]` | Join, its clause for a container and its clause for a parameter itself | [release](release.md), [states](states.md) |
+| `:outlives` | `[x k q]` | Borrow before release, for a closure that outlives its capture | [closure](closure.md) |
+| `:crossing` | `[y p]` | Crossing a fiber | [crossing](crossing.md) |
+
 ## What it answers
 
 `verify` takes a unit in [the data form](form.md) and the callees' claimed
@@ -84,6 +99,7 @@ order:
 | `:stale` | `[v p]` for each use the No use after free rule refuses |
 | `:early` | `[v p]` for each release the Borrow before release rule refuses |
 | `:late` | `[v p q]` for each release the Prompt release rule finds missing |
+| `:unit`, `:again`, `:join`, `:outlives`, `:crossing` | each refusal of the ownership rules, as the table above gives it |
 
 The verifier accepts a function where each of these keys but `:id` and `:name`
 holds nothing.
@@ -208,5 +224,7 @@ the fiber comes to hold:
   names the sunk instance.
 - A function that makes a fiber: `fiber/new` declares no signature, so
   [refused](refused.md) refuses its call.
-- The check of a function against its own claimed signature.
-- The refusals of [the ownership rules](ownership.md) over a function's facts.
+- The check of a function against its own claimed signature, and the One
+  place target of [place](place.md) with it.
+- The refusal of two closures that must each own one mutable value, which
+  [the ownership rules](ownership.md) state in words alone.
