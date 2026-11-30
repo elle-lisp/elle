@@ -123,6 +123,7 @@ test of when memory is released lives in the implementation suite.
 | Moves in the IR | [moves](spec/moves.md) |
 | The callees of the IR | [callees](spec/callees.md) |
 | What the verifier refuses | [refused](spec/refused.md) |
+| The verifier's checks, in Datalog | [verifier](spec/verifier.md) |
 | The rules in Datalog | [datalog](spec/datalog.md) |
 | Liveness in Datalog | [liveness](spec/liveness.md) |
 | Release in Datalog | [release](spec/release.md) |

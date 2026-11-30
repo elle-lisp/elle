@@ -1,6 +1,6 @@
 # The facts of the region IR
 
-<!-- audited: 2026-11-28 -->
+<!-- audited: 2026-11-29 -->
 
 The facts each instruction of the region IR gives, beside its point, its uses and its call.
 
@@ -11,6 +11,7 @@ this document derives the same facts from a function of the IR.
 [The points](points.md) gives each step's point, its `next`, its `use` facts,
 and what a jump hands to a block's parameters. [The callees](callees.md) gives
 a call's facts, and [refused](refused.md) lists the kinds the verifier refuses.
+[The verifier's checks](verifier.md) read `release`.
 
 ## Values
 
@@ -236,4 +237,3 @@ facts it gives:
 
 - The facts of the error exit of an instruction that raises, such as
   FirstDestructure on a value that is not a pair.
-- The Datalog rules that read `release`, which the verifier runs.

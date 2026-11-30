@@ -47,3 +47,4 @@ Up: [..](../AGENTS.md)
 - [stored.md](stored.md) — **Stored parameters, in Datalog** How a function is found to store a parameter into a place, read from a probe of its body, as Datalog that runs on proof.
 - [through.md](through.md) — **Free-name borrows, in Datalog** How a caller reads a result borrowed through a callee's free name: from a definition it names, or from the callee, as Datalog on proof.
 - [unused.md](unused.md) — **An unused parameter, in Datalog** How a value handed to a block parameter that no later step uses is released after the jump, as Datalog that runs on proof.
+- [verifier.md](verifier.md) — **The verifier's checks, in Datalog** How the verifier checks each release in a function of the region IR against the spec's releases, as Datalog that runs on proof.

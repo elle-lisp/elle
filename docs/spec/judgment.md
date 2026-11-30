@@ -4,9 +4,10 @@
 
 How the language decides that a program is accepted: Datalog rules over the core forms, a verifier for the IR, and leek as the exact judge.
 
-The verifier and leek's generator are a design, and neither is built.
+Leek's generator is a design, and is not built.
 [Leek](../../src/leek/overview.md) runs a unit's functions and closures, over
-the kinds its document names. [The memory model](memory.md) is what the judgment enforces, and
+the kinds its document names. [The memory model](memory.md) is what the
+judgment enforces, and
 [the ownership rules](ownership.md) and [signatures](signature.md) are its
 rules in words.
 
@@ -43,6 +44,9 @@ the claimed signatures of its callees. It makes three checks:
 - Each region is freed once on every path.
 - No use is reachable after its free.
 - Each borrow ends before its owner does.
+
+[The verifier's checks](verifier.md) states them as Datalog, beside a fourth:
+each release lies where the spec places it.
 
 The verifier is written in Elle. It reads the IR as data, and it shares no
 code with the compiler.
