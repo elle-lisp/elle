@@ -1,12 +1,15 @@
-// audited: 2026-11-24
-//! One level of a syntax node as data: what `syntax/e` answers, and what `match` reads a node as.
+// audited: 2026-11-30
+//! One level of a syntax node as data: what `syntax/e` answers, what `match` reads a node as, and each step of `to_value`.
 //!
 //! docs/macros/syntax.md
+//! docs/impl/syntax.md
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::convert::call_head;
 use super::{Syntax, SyntaxKind};
 use crate::primitives::ctx::{Alloc, NativeCtx};
+use crate::primitives::sets::freeze_value;
 use crate::symbol::SymbolTable;
 use crate::value::{TableKey, Value};
 
@@ -15,75 +18,90 @@ use crate::value::{TableKey, Value};
 pub(crate) type WrapChild = fn(&Alloc<'_>, Syntax) -> Value;
 
 impl Syntax {
-    /// This node one level deep, as data. An atom answers its value, as
-    /// [`to_value`](Self::to_value) does. A compound answers the collection
-    /// `read` gives for it, holding each child as `wrap` makes it. A quoting
-    /// form or a bytes literal answers the list `(name child…)`. Every heap
-    /// value is born in the ctx's region.
+    /// This node one level deep, as data, holding each child as `wrap` makes
+    /// it: what [`level`](Self::level) answers.
     pub(crate) fn view(
         &self,
         symbols: &mut SymbolTable,
         ctx: &mut NativeCtx,
         wrap: WrapChild,
     ) -> Result<Value, String> {
-        let wrapped = |items: &[Syntax], ctx: &NativeCtx| -> Vec<Value> {
-            items.iter().map(|child| wrap(ctx, *child)).collect()
+        self.level(symbols, ctx, |node, _, ctx| Ok(wrap(ctx, node)))
+    }
+
+    /// This node one level deep, as data, each child the value `child` makes
+    /// of it. Every heap value is born in the ctx's region.
+    ///
+    /// An atom answers its value, as [`to_value`](Self::to_value) does. A
+    /// list, array, struct or set answers the collection `read` gives for it.
+    /// A bytes literal or a quoting form answers the list `(head child…)`.
+    /// A struct key is data, and a repeated key keeps its last value, as the
+    /// running struct does. A set member is frozen as `set` freezes it.
+    pub(super) fn level<'c, F>(
+        &self,
+        symbols: &mut SymbolTable,
+        ctx: &mut NativeCtx<'c>,
+        mut child: F,
+    ) -> Result<Value, String>
+    where
+        F: FnMut(Syntax, &mut SymbolTable, &mut NativeCtx<'c>) -> Result<Value, String>,
+    {
+        let kind = &self.kind;
+        let items = kind.children();
+        match kind {
+            SyntaxKind::Struct(_) => {
+                let entries = struct_entries(items, symbols, ctx, &mut child)?;
+                return Ok(ctx.struct_from(entries));
+            }
+            SyntaxKind::StructMut(_) => {
+                let entries = struct_entries(items, symbols, ctx, &mut child)?;
+                return Ok(ctx.struct_mut_from(entries));
+            }
+            _ if kind.fixed_children() == Some(0) => return self.to_value(symbols, ctx),
+            _ => {}
+        }
+        let head = match kind {
+            SyntaxKind::Bytes(_) | SyntaxKind::BytesMut(_) => call_head(kind),
+            _ => kind.quoting_name(),
         };
-        Ok(match &self.kind {
-            SyntaxKind::List(items) => {
-                let children = wrapped(items, ctx);
-                ctx.list(children)
+        let mut values = Vec::with_capacity(items.len() + 1);
+        values.extend(head.map(|name| Value::symbol(symbols.intern(name))));
+        for item in items {
+            values.push(child(*item, symbols, ctx)?);
+        }
+        Ok(match kind {
+            SyntaxKind::Array(_) => ctx.array(values),
+            SyntaxKind::ArrayMut(_) => ctx.array_mut(values),
+            SyntaxKind::Set(_) => {
+                let members = frozen(values, ctx);
+                ctx.set(members)
             }
-            SyntaxKind::Array(items) => ctx.array(wrapped(items, ctx)),
-            SyntaxKind::ArrayMut(items) => ctx.array_mut(wrapped(items, ctx)),
-            SyntaxKind::Struct(items) => {
-                let entries = view_entries(items, symbols, ctx, wrap)?;
-                ctx.struct_from(entries)
-            }
-            SyntaxKind::StructMut(items) => {
-                let entries = view_entries(items, symbols, ctx, wrap)?;
-                ctx.struct_mut_from(entries)
-            }
-            SyntaxKind::Set(items) => ctx.set(wrapped(items, ctx).into_iter().collect()),
-            SyntaxKind::SetMut(items) => {
-                let members: BTreeSet<Value> = wrapped(items, ctx).into_iter().collect();
+            SyntaxKind::SetMut(_) => {
+                let members = frozen(values, ctx);
                 ctx.set_mut(members)
             }
-            SyntaxKind::Bytes(items) => headed("bytes", items, symbols, ctx, wrap),
-            SyntaxKind::BytesMut(items) => headed("@bytes", items, symbols, ctx, wrap),
-            SyntaxKind::Quote(inner) => headed("quote", &[**inner], symbols, ctx, wrap),
-            SyntaxKind::Quasiquote(inner) => headed("quasiquote", &[**inner], symbols, ctx, wrap),
-            SyntaxKind::Unquote(inner) => headed("unquote", &[**inner], symbols, ctx, wrap),
-            SyntaxKind::UnquoteSplicing(inner) => {
-                headed("unquote-splicing", &[**inner], symbols, ctx, wrap)
-            }
-            SyntaxKind::Splice(inner) => headed("splice", &[**inner], symbols, ctx, wrap),
-            _ => return self.to_value(symbols, ctx),
+            // A list, or the call a bytes literal or a quoting form writes.
+            _ => ctx.list(values),
         })
     }
 }
 
-/// The list `(name child…)`, its head a plain symbol.
-fn headed(
-    name: &str,
-    items: &[Syntax],
-    symbols: &mut SymbolTable,
-    ctx: &NativeCtx,
-    wrap: WrapChild,
-) -> Value {
-    let mut values = vec![Value::symbol(symbols.intern(name))];
-    values.extend(items.iter().map(|child| wrap(ctx, *child)));
-    ctx.list(values)
+/// A set's members, each frozen as `set` freezes it.
+fn frozen(values: Vec<Value>, ctx: &mut Alloc) -> BTreeSet<Value> {
+    values.into_iter().map(|v| freeze_value(v, ctx)).collect()
 }
 
-/// A struct literal's entries: each key as data, each value as `wrap` holds
-/// it. A repeated key keeps its last value, as `syntax/->datum` does.
-fn view_entries(
+/// A struct literal's entries: each key as data, each value as `child` makes
+/// it.
+fn struct_entries<'c, F>(
     items: &[Syntax],
     symbols: &mut SymbolTable,
-    ctx: &mut NativeCtx,
-    wrap: WrapChild,
-) -> Result<BTreeMap<TableKey, Value>, String> {
+    ctx: &mut NativeCtx<'c>,
+    child: &mut F,
+) -> Result<BTreeMap<TableKey, Value>, String>
+where
+    F: FnMut(Syntax, &mut SymbolTable, &mut NativeCtx<'c>) -> Result<Value, String>,
+{
     if !items.len().is_multiple_of(2) {
         return Err(format!(
             "a struct literal holds {} forms, which is no set of key-value pairs",
@@ -99,7 +117,7 @@ fn view_entries(
                 key.type_name()
             )
         })?;
-        entries.insert(key, wrap(ctx, pair[1]));
+        entries.insert(key, child(pair[1], symbols, ctx)?);
     }
     Ok(entries)
 }
