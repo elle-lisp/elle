@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # The git half of tools/land: the checks on the clone, the replay of a pull request's commits, and the push.
 # tools/land/overview.md
 #
@@ -10,7 +10,9 @@
   (def rows ((import "./rows")))
 
   (defn run [words]
-    (subprocess/system "git" (concat ["-C" root] words)))
+    "Git WORDS in the clone, with git's automatic maintenance off."
+    (subprocess/system "git"
+                       (concat ["-C" root "-c" "maintenance.auto=false"] words)))
 
   (defn refuse [message]
     (error {:error :land-refusal :message message}))
