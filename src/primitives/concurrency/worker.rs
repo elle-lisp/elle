@@ -5,8 +5,8 @@
 //! docs/impl/send/spawn.md
 
 use crate::error::{LError, LResult};
-use crate::image::{Attached, ImageError, Parcel};
-use crate::primitives::chan::{SendableValue, WakeList};
+use crate::image::{Attached, Parcel};
+use crate::primitives::chan::{Message, Shared};
 use crate::primitives::ctx::NativeCtx;
 use crate::symbol::SymbolTable;
 use crate::value::fiber::{KillSwitch, SignalBits};
@@ -67,27 +67,11 @@ fn worker_stack_size() -> usize {
     resolve_worker_stack(env.as_deref(), main_thread_stack_limit())
 }
 
-/// The words a refusal names its value by: the policy's own text, or the
-/// whole error when the seal failed otherwise (docs/impl/send/walk.md).
-fn refusal(e: ImageError) -> String {
-    match e {
-        ImageError::Unsupported(what) => what,
-        other => other.to_string(),
-    }
-}
-
 /// Seal `closure` for a worker under the move policy. A refusal answers the
 /// message of the `:send-error` the spawn raises (docs/impl/send/walk.md).
 pub(super) fn seal_closure(closure: Value, ctx: &mut NativeCtx) -> Result<Parcel, String> {
-    // The spawning instance's memo spells the names the parcel carries, so
-    // the worker can print them. A VM that was never handed a memo spells
-    // none.
-    let empty = SymbolTable::new();
-    // SAFETY: a non-null `symbols_ptr` names the memo of the instance that
-    // runs this call, which outlives the call.
-    let memo = unsafe { ctx.vm().symbols_ptr.as_ref() }.unwrap_or(&empty);
-    Parcel::seal(ctx.heap_mut(), memo, closure)
-        .map_err(|e| format!("spawn: cannot send {}", refusal(e)))
+    ctx.seal_parcel(closure)
+        .map_err(|e| format!("spawn: cannot send {}", e.refusal()))
 }
 
 /// Spawn the closure `parcel` holds on a new thread, in a fresh VM, and answer
@@ -114,11 +98,11 @@ pub(super) fn spawn_closure_impl(
     // and finds the result already present (race-free) — a scheduler-cooperative
     // wait. The sentinel is an immediate integer (no heap) — trivially safe to
     // cross threads.
-    let (done_tx, done_rx) = crossbeam_channel::unbounded::<SendableValue>();
-    // The completion channel's wake list carries the spawning instance's trace
+    let (done_tx, done_rx) = crossbeam_channel::unbounded::<Message>();
+    // The completion channel's record carries the spawning instance's trace
     // cell, so a `chan_trace` on the joiner's wake path gates on that instance.
-    let done_wake = WakeList::new(ctx.heap_mut().trace_cell());
-    let worker_wake = Arc::clone(&done_wake);
+    let done = Shared::new(ctx.heap_mut().trace_cell());
+    let worker_done = Arc::clone(&done);
     // The worker inherits the spawning VM's Unicode generation: a program is
     // one set of string semantics, whichever VM computes a length.
     let unicode_generation = ctx.unicode_generation();
@@ -236,13 +220,12 @@ pub(super) fn spawn_closure_impl(
             // joiner's chan/try-select pick up a ready value; wake_all() pokes the
             // joiner's parked poll fd (cross-thread eventfd write). A joiner that
             // wakes on this signal is guaranteed to find the result present.
-            let _ = done_tx.try_send(SendableValue::new(Value::int(1)));
-            worker_wake.wake_all();
+            let _ = done_tx.try_send(Message::Value(Value::int(1)));
+            worker_done.wake_all();
         })
         .map_err(|e| LError::generic(format!("spawn: failed to start worker thread: {}", e)))?;
 
-    Ok(ctx
-        .thread_handle(|joined| ThreadHandle::new(result_holder, done_rx, done_wake, kill, joined)))
+    Ok(ctx.thread_handle(|joined| ThreadHandle::new(result_holder, done_rx, done, kill, joined)))
 }
 
 /// Attach the closure's parcel as this worker's receive region, run the
@@ -320,7 +303,7 @@ fn run_body(
     let outcome = match result {
         Ok(val) => match Parcel::seal(vm.heap(), symbols, val) {
             Ok(parcel) => WorkerOutcome::Ready(parcel),
-            Err(e) => WorkerOutcome::Unsendable(format!("cannot send the result: {}", refusal(e))),
+            Err(e) => WorkerOutcome::Unsendable(format!("cannot send the result: {}", e.refusal())),
         },
         Err(_) if vm.kill_switch().pulled() => WorkerOutcome::Killed,
         Err(e) => WorkerOutcome::Failed(e.to_string()),

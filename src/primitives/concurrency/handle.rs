@@ -9,7 +9,6 @@ use crate::primitives::chan::receiver_value;
 use crate::primitives::ctx::NativeCtx;
 use crate::primitives::def::RegionEffect;
 use crate::signals::Signal;
-use crate::symbol::SymbolTable;
 use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_OK};
 use crate::value::heap::WorkerOutcome;
 use crate::value::types::Arity;
@@ -73,7 +72,7 @@ pub(crate) fn prim_thread_state(ctx: &mut NativeCtx<'_>, args: &[Value]) -> (Sig
         }
         // Still running: hand back a fresh chan/receiver over the completion
         // channel so the caller can chan/select on it (yielding meanwhile).
-        let rx = receiver_value(handle.done_rx.clone(), Arc::clone(&handle.done_wake), ctx);
+        let rx = receiver_value(handle.done_rx.clone(), Arc::clone(&handle.done), ctx);
         (SIG_OK, ctx.array(vec![Value::keyword("pending"), rx]))
     } else {
         (
@@ -91,14 +90,10 @@ pub(crate) fn prim_thread_state(ctx: &mut NativeCtx<'_>, args: &[Value]) -> (Sig
 /// (docs/impl/send/spawn.md). The joiner's memo learns the names the parcel
 /// carries. A refusal answers the message a `Failed` outcome holds.
 fn attach_result(ctx: &mut NativeCtx<'_>, joined: Value, parcel: Parcel) -> Result<(), String> {
-    let mut empty = SymbolTable::new();
-    // SAFETY: a non-null `symbols_ptr` names the memo of the instance that
-    // runs this call, which outlives the call.
-    let memo = unsafe { ctx.vm().symbols_ptr.as_mut() }.unwrap_or(&mut empty);
-    let heap = ctx.heap_mut();
-    let Attached { root, region } = parcel
-        .attach(heap, memo)
+    let Attached { root, region } = ctx
+        .attach_parcel(parcel)
         .map_err(|e| format!("cannot attach the result: {e}"))?;
+    let heap = ctx.heap_mut();
     crate::value::arena::lbox_store_with_rebind(heap, joined, root);
     if let Some(region) = region {
         heap.decref_region(region);

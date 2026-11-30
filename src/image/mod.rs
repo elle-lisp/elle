@@ -110,6 +110,18 @@ impl std::fmt::Display for ImageError {
     }
 }
 
+impl ImageError {
+    /// The words a send's refusal names its value by: the policy's own text,
+    /// or the whole error when the seal failed otherwise
+    /// (docs/impl/send/walk.md).
+    pub fn refusal(self) -> String {
+        match self {
+            ImageError::Unsupported(what) => what,
+            other => other.to_string(),
+        }
+    }
+}
+
 impl std::error::Error for ImageError {}
 
 impl From<std::io::Error> for ImageError {

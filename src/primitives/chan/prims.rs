@@ -192,9 +192,9 @@ pub(super) fn prim_chan_new(
         crossbeam_channel::bounded(cap)
     };
 
-    let wake = WakeList::new(ctx.heap_mut().trace_cell());
-    let sender = ctx.external("chan/sender", ChanSender::new(tx, Arc::clone(&wake)));
-    let receiver = ctx.external("chan/receiver", ChanReceiver::new(rx, wake));
+    let shared = Shared::new(ctx.heap_mut().trace_cell());
+    let sender = ctx.external("chan/sender", ChanSender::new(tx, Arc::clone(&shared)));
+    let receiver = ctx.external("chan/receiver", ChanReceiver::new(rx, shared));
     (SIG_OK, ctx.array(vec![sender, receiver]))
 }
 
@@ -216,7 +216,7 @@ pub(super) fn prim_chan_send(
         None => return (SIG_OK, ctx.array(vec![Value::keyword("disconnected")])),
     };
 
-    let result = tx.try_send(SendableValue(args[1]));
+    let result = tx.try_send(Message::Value(args[1]));
     match result {
         Ok(()) => {
             retain_sent_message(ctx, args[1]);
@@ -249,7 +249,7 @@ pub(super) fn prim_chan_recv(
     };
 
     match rx.try_recv() {
-        Ok(SendableValue(v)) => {
+        Ok(Message::Value(v)) => {
             let result = ctx.array(vec![Value::keyword("ok"), v]);
             release_received_message(ctx, v);
             (SIG_OK, result)

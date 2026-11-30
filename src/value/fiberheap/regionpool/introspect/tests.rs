@@ -154,7 +154,7 @@ fn obj_with_value_in_every_channel(
                 handle: crate::value::heap::ThreadHandle::new(
                     std::sync::Arc::new(std::sync::Mutex::new(None)),
                     crossbeam_channel::unbounded().1,
-                    crate::primitives::chan::WakeList::new(std::sync::Arc::new(
+                    crate::primitives::chan::Shared::new(std::sync::Arc::new(
                         std::sync::atomic::AtomicU32::new(0),
                     )),
                     crate::value::fiber::KillSwitch::new(),

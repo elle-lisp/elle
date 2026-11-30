@@ -1,4 +1,4 @@
-// audited: 2026-09-30
+// audited: 2026-11-29
 //! The select primitives: poll a set of receivers, or park the fiber until one is ready.
 //!
 //! docs/threads.md
@@ -22,8 +22,7 @@ pub(in crate::primitives::chan) fn prim_chan_try_select(
     match with_receivers(&args[0], "chan/try-select", ctx, |recvs, ctx| {
         let borrows: Vec<_> = recvs.iter().map(|r| r.0.borrow()).collect();
         let mut sel = crossbeam_channel::Select::new();
-        let mut rxs: Vec<&crossbeam_channel::Receiver<SendableValue>> =
-            Vec::with_capacity(borrows.len());
+        let mut rxs: Vec<&crossbeam_channel::Receiver<Message>> = Vec::with_capacity(borrows.len());
         for (i, b) in borrows.iter().enumerate() {
             match b.as_ref() {
                 Some(rx) => {
@@ -47,7 +46,7 @@ pub(in crate::primitives::chan) fn prim_chan_try_select(
             Ok(oper) => {
                 let index = oper.index();
                 match oper.recv(rxs[index]) {
-                    Ok(SendableValue(v)) => {
+                    Ok(Message::Value(v)) => {
                         let result = ctx.array(vec![Value::int(index as i64), v]);
                         release_received_message(ctx, v);
                         (SIG_OK, result)
@@ -105,7 +104,7 @@ pub(in crate::primitives::chan) fn prim_chan_wait_ready(
         // The selecting instance's trace cell — carried into the wake fds and the
         // park guard so their `chan_trace` lines gate on this instance's trace.
         let trace = ctx.heap_mut().trace_cell();
-        let wake_lists: Vec<Arc<WakeList>> = recvs.iter().map(|r| Arc::clone(&r.1)).collect();
+        let wake_lists: Vec<Arc<WakeList>> = recvs.iter().map(|r| Arc::clone(&r.1.wake)).collect();
 
         let (poll_fd, wake_fd) = match make_wake_fd(&trace) {
             Ok(pair) => pair,
@@ -148,7 +147,7 @@ pub(in crate::primitives::chan) fn prim_chan_wait_ready(
         let recheck: Option<Value> = {
             let borrows: Vec<_> = recvs.iter().map(|r| r.0.borrow()).collect();
             let mut sel = crossbeam_channel::Select::new();
-            let mut rxs: Vec<&crossbeam_channel::Receiver<SendableValue>> =
+            let mut rxs: Vec<&crossbeam_channel::Receiver<Message>> =
                 Vec::with_capacity(borrows.len());
             let mut all_open = true;
             for b in borrows.iter() {
@@ -168,7 +167,7 @@ pub(in crate::primitives::chan) fn prim_chan_wait_ready(
                     Ok(oper) => {
                         let index = oper.index();
                         Some(match oper.recv(rxs[index]) {
-                            Ok(SendableValue(v)) => {
+                            Ok(Message::Value(v)) => {
                                 let result = ctx.array(vec![
                                     Value::keyword("ready"),
                                     Value::int(index as i64),

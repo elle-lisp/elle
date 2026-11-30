@@ -155,20 +155,20 @@ pub enum SendValue {
     /// `SendBundle`; a bare `Ref` without a bundle is invalid.
     Ref(usize),
 
-    /// Cloned crossbeam channel sender plus the shared `WakeList` so a
-    /// `chan/send` on the receiving thread can wake any `chan/select`
+    /// Cloned crossbeam channel sender plus the channel's shared record, so
+    /// a `chan/send` on the receiving thread can wake any `chan/select`
     /// parked on the original-thread receiver.
     #[allow(private_interfaces)]
     ChanSender(
-        crossbeam_channel::Sender<crate::primitives::chan::SendableValue>,
-        std::sync::Arc<crate::primitives::chan::WakeList>,
+        crossbeam_channel::Sender<crate::primitives::chan::Message>,
+        std::sync::Arc<crate::primitives::chan::Shared>,
     ),
 
-    /// Cloned crossbeam channel receiver plus the shared `WakeList`.
+    /// Cloned crossbeam channel receiver plus the channel's shared record.
     #[allow(private_interfaces)]
     ChanReceiver(
-        crossbeam_channel::Receiver<crate::primitives::chan::SendableValue>,
-        std::sync::Arc<crate::primitives::chan::WakeList>,
+        crossbeam_channel::Receiver<crate::primitives::chan::Message>,
+        std::sync::Arc<crate::primitives::chan::Shared>,
     ),
 
     /// Dynamic parameter (Racket-style). The global `id` is preserved across the

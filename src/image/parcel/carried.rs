@@ -13,7 +13,7 @@ use std::sync::Arc;
 use crate::ffi::types::TypeDesc;
 use crate::port::Port;
 use crate::primitives::chan::{
-    clone_receiver, clone_sender, ChanReceiver, ChanSender, SendableValue, WakeList,
+    clone_receiver, clone_sender, ChanReceiver, ChanSender, Message, Shared,
 };
 use crate::value::build::external_object;
 use crate::value::fiberheap::FiberHeap;
@@ -25,9 +25,9 @@ use super::super::format::Stdio;
 /// The Rust-side object of one carried value.
 enum Object {
     /// A clone of a channel's crossbeam sender, and its shared record.
-    Sender(crossbeam_channel::Sender<SendableValue>, Arc<WakeList>),
+    Sender(crossbeam_channel::Sender<Message>, Arc<Shared>),
     /// A clone of a channel's crossbeam receiver, and its shared record.
-    Receiver(crossbeam_channel::Receiver<SendableValue>, Arc<WakeList>),
+    Receiver(crossbeam_channel::Receiver<Message>, Arc<Shared>),
     /// Which standard stream a port is.
     Port(Stdio),
     /// A clone of an FFI type descriptor.
@@ -58,10 +58,10 @@ impl Carried {
             HeapObject::FFIType(desc) => Object::Type(desc.clone()),
             HeapObject::External { obj: external, .. } => match external.type_name {
                 "chan/sender" => clone_sender(&v)
-                    .map(|(tx, wake)| Object::Sender(tx, wake))
+                    .map(|(tx, shared)| Object::Sender(tx, shared))
                     .ok_or("a closed chan/sender has no channel to carry")?,
                 "chan/receiver" => clone_receiver(&v)
-                    .map(|(rx, wake)| Object::Receiver(rx, wake))
+                    .map(|(rx, shared)| Object::Receiver(rx, shared))
                     .ok_or("a closed chan/receiver has no channel to carry")?,
                 "port" => v
                     .as_external::<Port>()
@@ -92,11 +92,11 @@ impl Carried {
             Traits::Default(tag) => heap.default_traits_for(tag),
         };
         match self.object {
-            Object::Sender(tx, wake) => {
-                external_object("chan/sender", ChanSender::new(tx, wake), traits)
+            Object::Sender(tx, shared) => {
+                external_object("chan/sender", ChanSender::new(tx, shared), traits)
             }
-            Object::Receiver(rx, wake) => {
-                external_object("chan/receiver", ChanReceiver::new(rx, wake), traits)
+            Object::Receiver(rx, shared) => {
+                external_object("chan/receiver", ChanReceiver::new(rx, shared), traits)
             }
             Object::Port(stream) => external_object("port", stream.open(), traits),
             Object::Type(desc) => HeapObject::FFIType(desc),

@@ -1,3 +1,8 @@
+// audited: 2026-11-29
+//! The Shared-seed set: a region a value carries across a return or a fiber frontier is a seed, and a contained one is not.
+//!
+//! docs/impl/region/ownership.md
+
 use super::*;
 
 // ── ownership inference: the Shared-seed set ──────────────────────────
@@ -10,9 +15,9 @@ use super::*;
 // CONTAINER crosses a frontier (the scheduler's captured-yet-Owned cells are the
 // witness; see the module doc). These pins are written from that definition: the
 // positives mark a returned region; the negatives — a captured-but-not-returned
-// region and a purely-local one — are the load-bearing counterfactuals that a
-// containment-seeding projection would wrongly flag. The set is computed, not yet
-// consumed.
+// region and a purely-local one — are the counterfactuals that a
+// containment-seeding projection would wrongly flag. The ownership inputs read
+// the set.
 
 #[test]
 fn shared_seed_marks_returned_local_via_holder() {
@@ -124,8 +129,8 @@ fn shared_seed_marks_emitted_local_via_walk() {
 fn shared_seed_marks_sent_message() {
     // The **send** half of the fiber frontier, region-level. `(chan/send _ (%pair 1
     // 2))` hands the fresh pair to another fiber through the channel — by pointer, no
-    // deep copy under the single-threaded scheduler (`prim_chan_send` enqueues the raw
-    // `SendableValue`) — so the message crosses the fiber frontier and cannot be
+    // deep copy, while the channel stays on its thread (`prim_chan_send` enqueues the
+    // value itself) — so the message crosses the fiber frontier and cannot be
     // Owned. Escape resolves `chan/send` to its declared `Sends{[1]}` effect and
     // marks the message (its fiber facet); the seed projection unions it. `Sends`
     // (not `Stores`) is what distinguishes this fiber crossing from a containment

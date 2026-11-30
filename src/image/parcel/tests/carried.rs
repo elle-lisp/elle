@@ -5,7 +5,7 @@
 //! docs/impl/send/walk.md
 
 use super::*;
-use crate::primitives::chan::{clone_receiver, clone_sender, ChanSender, SendableValue};
+use crate::primitives::chan::{clone_receiver, clone_sender, ChanSender, Message};
 use crate::runtime::Runtime;
 use crossbeam_channel::TryRecvError;
 
@@ -53,7 +53,7 @@ fn a_carried_sender_delivers_after_the_attach() {
 
     let (sender, _) = clone_sender(&both[0]).expect("the attached sender is open");
     sender
-        .try_send(SendableValue::new(Value::int(7)))
+        .try_send(Message::Value(Value::int(7)))
         .expect("the attached sender sends");
     let (receiver, _) = clone_receiver(&rx).expect("the receiver is open");
     assert!(receiver.try_recv().is_ok(), "the message did not arrive");

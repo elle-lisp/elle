@@ -37,8 +37,8 @@ pub type OutcomeSlot = Arc<Mutex<Option<WorkerOutcome>>>;
 /// worker fills it before signalling completion.
 ///
 /// Completion is delivered via the channel wake protocol (`done_rx` /
-/// `done_wake`) rather than polling: after storing its outcome the worker
-/// sends a sentinel on `done_rx`'s channel and signals `done_wake`, so a
+/// `done`) rather than polling: after storing its outcome the worker
+/// sends a sentinel on `done_rx`'s channel and wakes `done`'s selectors, so a
 /// joiner parked in `chan/select` wakes exactly once and yields to the
 /// scheduler in the meantime. `sys/thread-state` peeks `result` first (a
 /// finished thread needs no wait) and otherwise hands back a fresh
@@ -51,11 +51,11 @@ pub struct ThreadHandle {
     pub result: OutcomeSlot,
     /// Receiver half of the worker's completion channel. Cloned into a
     /// fresh `chan/receiver` Value on demand (`sys/thread-state`).
-    /// `pub(crate)`: `SendableValue` is a crate-private type.
-    pub(crate) done_rx: crossbeam_channel::Receiver<crate::primitives::chan::SendableValue>,
-    /// Shared wake list for the completion channel — the worker signals
-    /// it so a parked `chan/select` over `done_rx` wakes.
-    pub(crate) done_wake: Arc<crate::primitives::chan::WakeList>,
+    /// `pub(crate)`: `Message` is a crate-private type.
+    pub(crate) done_rx: crossbeam_channel::Receiver<crate::primitives::chan::Message>,
+    /// The completion channel's shared record — the worker wakes its
+    /// selectors so a parked `chan/select` over `done_rx` wakes.
+    pub(crate) done: Arc<crate::primitives::chan::Shared>,
     /// The spawner's end of the worker's kill switch, which `sys/kill` pulls
     /// (docs/threads.md).
     pub(crate) kill: crate::value::fiber::KillSwitch,
@@ -67,21 +67,21 @@ pub struct ThreadHandle {
 }
 
 impl ThreadHandle {
-    /// Create a new thread handle with a shared outcome slot, the
-    /// receiver/wake-list halves of its completion channel, the spawner's end
+    /// Create a new thread handle with a shared outcome slot, the receiver
+    /// half and the shared record of its completion channel, the spawner's end
     /// of the worker's kill switch, and the box that holds the joined result.
-    /// `pub(crate)`: takes the crate-private `SendableValue` channel type.
+    /// `pub(crate)`: takes the crate-private `Message` channel type.
     pub(crate) fn new(
         result: OutcomeSlot,
-        done_rx: crossbeam_channel::Receiver<crate::primitives::chan::SendableValue>,
-        done_wake: Arc<crate::primitives::chan::WakeList>,
+        done_rx: crossbeam_channel::Receiver<crate::primitives::chan::Message>,
+        done: Arc<crate::primitives::chan::Shared>,
         kill: crate::value::fiber::KillSwitch,
         joined: crate::value::Value,
     ) -> Self {
         ThreadHandle {
             result,
             done_rx,
-            done_wake,
+            done,
             kill,
             joined,
         }
