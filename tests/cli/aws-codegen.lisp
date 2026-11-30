@@ -189,28 +189,31 @@
 (def aws-query
   (generate (rpc-model "aws.protocols#awsQuery") "2 operations (aws-query)"))
 
-(eprintln "scenario: an awsQuery operation posts its action and members as a form")
+# The counter-factual: a form of `Action=` and the members alone. The awsQuery
+# protocol also sends `Version=`, the model's service version, on every call.
+(eprintln "scenario: an awsQuery operation posts its action, version and members as a form")
 (let [r (aws-query:get-thing "n" :limit "5")]
   (assert (= r:method "POST") (string "the method: " r:method))
   (assert (= r:path "/") (string "the path: " r:path))
   (assert (= r:opts:headers {:content-type "application/x-www-form-urlencoded"})
           (string "the form's content type: " r:opts:headers))
-  (assert (= r:opts:body "Action=GetThing&Name=n&Limit=5")
-          (string "the action, then the required, then the optional member: "
+  (assert (= r:opts:body "Action=GetThing&Version=2026-01-01&Name=n&Limit=5")
+          (string "the action and version, then the required, then the optional member: "
                   r:opts:body)))
 
 (let [r (aws-query:get-thing "n")]
-  (assert (= r:opts:body "Action=GetThing&Name=n")
+  (assert (= r:opts:body "Action=GetThing&Version=2026-01-01&Name=n")
           (string "an absent keyword stays out of the form: " r:opts:body)))
 
 (eprintln "scenario: an awsQuery operation with no input posts its action alone")
 (let [r (aws-query:ping)]
-  (assert (= r:opts:body "Action=Ping") (string "the action: " r:opts:body)))
+  (assert (= r:opts:body "Action=Ping&Version=2026-01-01")
+          (string "the action: " r:opts:body)))
 
 (eprintln "scenario: an awsQuery call passes :region through to the request")
 (let [r (aws-query:get-thing "n" :region "eu-west-1")]
   (assert (= r:opts:region "eu-west-1") (string "the region: " r:opts))
-  (assert (= r:opts:body "Action=GetThing&Name=n")
+  (assert (= r:opts:body "Action=GetThing&Version=2026-01-01&Name=n")
           (string "the request's own keys win: " r:opts)))
 
 (eprintln "all aws-codegen scenarios passed")

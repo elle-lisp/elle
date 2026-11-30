@@ -306,7 +306,7 @@
   (push all-params "opts")
   (def param-list (string/join all-params " "))
   (indent 1 "(defn " fn-name " [" param-list "]")
-  (indent 2 "(def parts @[\"Action=" op-short "\"])")
+  (indent 2 "(def parts @[\"Action=" op-short "\" \"Version=" api-version "\"])")
 
   (each m in positional
     (indent 2 "(push parts (concat \"" m:name "=\" (string "
