@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! The lowerer's unit tests, and the helpers that lower a source and read back the frozen functions it answers.
 //!
 //! docs/impl/lir.md
@@ -214,6 +214,7 @@ fn builder_pair_slots(module: &FrozenModule) -> Vec<StaticRegion> {
 }
 
 // ── Themed test submodules ───────────────────────────────────────
+mod alias;
 mod basics;
 mod cells;
 mod coalesce;
