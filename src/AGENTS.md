@@ -12,7 +12,7 @@ Up: [..](../AGENTS.md)
 
 - [compiler/](compiler/AGENTS.md) — Compiler
 - [error/](error/AGENTS.md) — The crate's one Rust error type, `LError`, the source locations it carries, and the map from bytecode offset to location.
-- [ffi/](ffi/AGENTS.md) — (empty)
+- [ffi/](ffi/AGENTS.md) — The foreign function interface's internals: C type descriptors, marshalling both ways, libffi calls and callback trampolines.
 - [formatter/](formatter/AGENTS.md) — Formatter
 - [hir/](hir/AGENTS.md) — The analyzed program, with bindings resolved, captures computed and signals inferred, and the passes over it.
 - [jit/](jit/AGENTS.md) — Where each stage of the Cranelift JIT lives, how the translator lays out its variables, and the rules every runtime helper keeps.
