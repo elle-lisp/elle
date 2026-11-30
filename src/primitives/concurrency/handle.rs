@@ -26,8 +26,9 @@ use std::sync::Arc;
 ///     first call attaches the result's parcel to the caller's heap and
 ///     stores it in the handle's box, and every call answers what the box
 ///     holds (docs/impl/send/spawn.md).
-///   - `[:failed message]` — the thread finished by erroring (or panicked),
-///     or its result could not cross.
+///   - `[:failed message]` — the thread finished by erroring (or panicked).
+///   - `[:unsendable message]` — the thread answered a value the move
+///     policy refuses, so its result could not cross.
 ///   - `[:killed]` — the thread was killed (docs/threads.md).
 ///   - `[:pending receiver]` — the thread is still running; `receiver` is a
 ///     fresh `chan/receiver` over its completion channel, suitable for
@@ -127,7 +128,7 @@ primitive! {
     "sys/thread-state" => prim_thread_state {
         signal: Signal::errors(),
         arity: Arity::Exact(1),
-        doc: "Inspect a thread handle without blocking (a single check, never a loop): [:ready value], [:failed message], [:killed], or [:pending receiver]. Building block for sys/join (which adds the scheduler-cooperative wait + timeout).",
+        doc: "Inspect a thread handle without blocking (a single check, never a loop): [:ready value], [:failed message], [:unsendable message] (the result could not be copied to this thread), [:killed], or [:pending receiver]. Building block for sys/join (which adds the scheduler-cooperative wait + timeout).",
         params: &["thread-handle"],
         category: "sys",
         example: "(sys/thread-state thread-handle)",

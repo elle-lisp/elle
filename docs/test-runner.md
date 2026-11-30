@@ -123,9 +123,11 @@ every other path takes `--timeout` ([test-cli](test-cli.md)).
 test thunk across `os/spawn`, and hands the form's value back the same way
 through `os/join` ([sending a region](impl/send.md)). A value that *cannot* be
 copied — an FFI handle (a `db:open` connection), a compiler artifact from
-`compile/*`, a fiber, an open file/socket port — makes either crossing raise a
-`:thread-error` that says it cannot send: the spawn, when the thunk captures
-one, and the join, when the form's value is one. Rather than record a spurious
+`compile/*`, a fiber, an open file/socket port — makes either crossing refuse.
+The spawn raises a `:send-error` when the thunk captures one. The join raises a
+`:thread-error` whose `:cause` is `:unsendable` when the form's value is one
+([threads](threads.md)). The runner reads the error and the cause, never the
+message. Rather than record a spurious
 fail, the runner detects that error and **re-runs the same form in-process** in
 the main VM (still under `protect` and `compile/run-on TIER`, with
 `*stdout*`/`*stderr*` rebound for capture). The trade is deliberate: an in-process form gets **no fault isolation

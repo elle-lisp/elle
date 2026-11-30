@@ -133,16 +133,19 @@ object count when it detaches.
 
 A refusal is `ImageError::Unsupported`, and its text names the variant and the
 policy. A refused walk frees the scratch region, drops the carried entries and
-changes nothing else. Each route words its own message around the text:
+changes nothing else. Each route raises an error of its own, and words its
+message around the text:
 
-| Route | Message |
-|-------|---------|
-| `sys/spawn` | `spawn: cannot send <what>` |
-| a worker's result | `cannot send the result: <what>` |
-| `chan/send` on a crossed channel | `chan/send: cannot send <what>` |
+| Route | Error | Message |
+|-------|-------|---------|
+| `sys/spawn` | `:send-error` | `spawn: cannot send <what>` |
+| a worker's result | `:thread-error`, `:cause :unsendable` | `cannot send the result: <what>` |
+| `chan/send` on a crossed channel | `:send-error` | `chan/send: cannot send <what>` |
 
-The first two stay `:thread-error`, and each holds the word the test runner
-reads to choose its in-process path ([the test runner](../../test-runner.md)).
+A spawn and a send refuse before anything runs. A result's refusal comes after
+the worker ran, so it stays a thread's failure, and its cause says why. The
+test runner reads the error and the cause to choose its in-process path, and
+never the message ([the test runner](../../test-runner.md)).
 
 ## Where the code lands
 

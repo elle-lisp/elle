@@ -156,13 +156,16 @@ guards a behavior its milestone must keep.
   `with-traits` copy joins after the original handle's region is freed.
   Without the scan's thread-handle arm the box frees with that region, and the
   join faults.
-- **Refusals.** A closure that captures a file port fails its spawn with
-  `:thread-error`, and the message says it cannot send.
+- **Refusals.** A closure that captures a file port or a fiber fails its spawn
+  with `:send-error`. A worker whose result is a fiber fails its join with
+  `:thread-error` and `:cause :unsendable`, and a worker that raises fails its
+  join with no cause. No pin reads a refusal's message.
 - **Bounded memory.** [The worker heap pin](../../../tests/worker_heap.rs)
   holds: a program that spawns workers in sequence peaks at its largest worker.
   An unjoined handle that dies releases its parcel's pages.
 - **The runner's fallback.** A form whose value cannot cross still runs
-  in-process, so both runner fixtures for an unsendable value pass.
+  in-process, so both runner fixtures for an unsendable value pass. The runner
+  chooses that path by the error and its cause alone.
 
 ### channels
 
@@ -181,6 +184,8 @@ guards a behavior its milestone must keep.
 - **A refused crossing changes nothing.** A receiver whose buffer holds a file
   port fails its spawn. The channel still shares: a later message is
   `%identical?` on receipt, and the port is still received.
+- **A refused send.** `chan/send` of a fiber on a crossed channel raises
+  `:send-error` and enqueues nothing.
 - **Crossed channels copy.** A push into an `@array` after its send is
   invisible to a receiver on another thread, and an immediate arrives as
   itself.

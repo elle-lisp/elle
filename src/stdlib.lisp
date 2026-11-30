@@ -3136,11 +3136,14 @@
 
    sys/join is idempotent: once a thread has completed, repeated joins
    return the same result without waiting, whatever the bound.  A worker
-   that ended without producing a result (an unwinding panic) surfaces as
-   {:error :thread-error}.  Alias: os/join.
+   that raised, or ended without producing a result (an unwinding panic),
+   surfaces as {:error :thread-error}.  A result that cannot be copied to
+   this thread surfaces as {:error :thread-error :cause :unsendable}.
+   Alias: os/join.
 
    Implementation: thread-state peeks the result slot first ([:ready v] /
-   [:failed msg] / [:killed]) and otherwise returns [:pending rx] — a
+   [:failed msg] / [:unsendable msg] / [:killed]) and otherwise returns
+   [:pending rx] — a
    receiver over the worker's completion channel.  The worker stores its
    result BEFORE signalling that channel, so once chan/select wakes, a
    re-poll sees the result; a wake with no stored result means the worker

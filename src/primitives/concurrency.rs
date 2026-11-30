@@ -111,7 +111,7 @@ primitive! {
     "sys/spawn" => prim_spawn {
         signal: Signal::ambient_errors(),
         arity: Arity::Exact(1),
-        doc: "Spawn a thread running a deep-copied closure in a fresh VM with the standard library loaded (so eval/read in the worker resolve stdlib). The worker hydrates the spawning instance's boot image, or compiles the stdlib when that instance has none.",
+        doc: "Spawn a thread running a deep-copied closure in a fresh VM with the standard library loaded (so eval/read in the worker resolve stdlib). The worker hydrates the spawning instance's boot image, or compiles the stdlib when that instance has none. A closure that reaches a value the copy cannot carry (a fiber, a file port) raises :send-error before any thread starts.",
         params: &["closure"],
         category: "sys",
         example: "(sys/spawn (fn [] (+ 1 2)))",
@@ -121,7 +121,7 @@ primitive! {
     "sys/spawn-vm" => prim_spawn_vm {
         signal: Signal::ambient_errors(),
         arity: Arity::Exact(1),
-        doc: "Spawn a thread running a deep-copied closure in a fresh VM with primitives only (no stdlib). Eval in the worker resolves primitives and intrinsics but not stdlib.",
+        doc: "Spawn a thread running a deep-copied closure in a fresh VM with primitives only (no stdlib). Eval in the worker resolves primitives and intrinsics but not stdlib. A closure that reaches a value the copy cannot carry (a fiber, a file port) raises :send-error before any thread starts.",
         params: &["closure"],
         category: "sys",
         example: "(sys/spawn-vm (fn [] (+ 1 2)))",

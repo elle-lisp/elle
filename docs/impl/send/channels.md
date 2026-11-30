@@ -52,7 +52,7 @@ with no walk, and it carries one integer.
 2. On a local channel a heap value enqueues as a `Value`, with the retain it
    takes today.
 3. On a crossed or sealed channel `chan/send` seals the heap value and
-   enqueues the parcel. A refusal raises an error and enqueues nothing.
+   enqueues the parcel. A refusal raises `:send-error` and enqueues nothing.
 
 A full bounded channel answers `[:full]` before step 3 seals anything. A race
 that fills the channel after the check drops the parcel.
@@ -115,7 +115,8 @@ channel can therefore hold its capacity again while a prefix drains.
 - A push into an `@array` after its send on a crossed channel is invisible to
   the receiver.
 - A fiber on the home thread that reads a crossed channel reads a copy.
-- `chan/send` on a crossed channel raises on a value the move policy refuses.
+- `chan/send` on a crossed channel raises `:send-error` on a value the move
+  policy refuses.
 - A channel that never leaves its thread behaves as it does today.
 
 ## Every route runs the walk

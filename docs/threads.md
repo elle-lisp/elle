@@ -36,13 +36,24 @@ way, and every join of one thread answers that one value.
 ```
 
 A value that cannot be copied (a fiber, an open file or socket port) makes the
-spawn fail with a `:thread-error`, before any thread starts:
+spawn raise a `:send-error`, before any thread starts. A result that cannot be
+copied ends the join with a `:thread-error` whose `:cause` is `:unsendable`,
+because the worker ran. A worker that raises ends the join with a
+`:thread-error` and no `:cause`:
 
 ```lisp
 (def a-fiber (fiber/new (fn [] 1) 0))
 (let [[ok? err] (protect (sys/spawn (fn [] a-fiber)))]
   (assert (not ok?) "a fiber cannot cross to another thread")
-  (assert (= (get err :error) :thread-error) "the spawn says why"))
+  (assert (= (get err :error) :send-error) "the spawn refuses the send"))
+
+(let [[ok? err] (protect (sys/join (sys/spawn-vm (fn [] (fiber/new (fn [] 1) 0)))))]
+  (assert (= (get err :error) :thread-error) "the worker ran")
+  (assert (= (get err :cause) :unsendable) "and its result could not cross"))
+
+(let [[ok? err] (protect (sys/join (sys/spawn-vm (fn [] (error {:error :boom})))))]
+  (assert (= (get err :error) :thread-error) "the worker raised")
+  (assert (nil? (get err :cause)) "and nothing refused a send"))
 ```
 
 The signal registry is not a value, and the threads share it. It belongs to

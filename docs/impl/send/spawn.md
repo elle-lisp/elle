@@ -12,7 +12,7 @@ Everything here is implemented.
 ## The closure goes out
 
 `sys/spawn` seals the closure it was given. The value is already a heap value,
-so the spawn builds no second closure to send. A refusal raises `:thread-error`
+so the spawn builds no second closure to send. A refusal raises `:send-error`
 before any thread starts.
 
 The worker thread owns the parcel from its first instruction. It boots as it
@@ -36,10 +36,12 @@ the outcome before it signals completion, as it does today:
 |---------|-------|----------------|
 | `Ready` | the result's parcel | the value, after the first join attaches it |
 | `Joined` | nothing | the value in the handle's box |
+| `Unsendable` | a message | `:thread-error` with `:cause :unsendable` |
 | `Failed` | a message | `:thread-error` |
 | `Killed` | nothing | `:killed` |
 
-A result the move policy refuses is a `Failed` outcome. An unjoined handle that
+A result the move policy refuses is an `Unsendable` outcome, which
+`sys/thread-state` answers as `[:unsendable message]`. An unjoined handle that
 dies drops its outcome, and a `Ready` outcome unmaps its parcel's pages. The
 worker's heap tears down whole when its thread ends, and the parcel's pages
 are no longer part of it.
@@ -90,7 +92,8 @@ the call's region that names a value in a counted region, which is the shape
 - A struct keyed by a pair, bytes, a set or a struct crosses, where the spawn
   refused it.
 - A sent closure answers `meta/origin` in the worker.
-- A refusal's text changes ([the walk](walk.md)).
+- A spawn's refusal is a `:send-error`, and a result's refusal is a
+  `:thread-error` with `:cause :unsendable` ([the walk](walk.md)).
 
 ## The test runner
 
@@ -100,17 +103,20 @@ crosses in the closure's parcel with its spans and scopes. The mirror type that
 carried it has no caller left.
 
 A form whose value cannot cross runs in the runner's own process. The runner
-reads the word "send" in the `:thread-error` message to tell that refusal from
-a worker's own failure, and both routes above hold it.
+tells that refusal from a worker's own failure by the error alone: a
+`:send-error` from the spawn, or a `:thread-error` whose `:cause` is
+`:unsendable` from the join. It never reads the message.
 
 ## Where the code lands
 
 | File | Change |
 |------|--------|
-| [worker.rs](../../../src/primitives/concurrency/worker.rs) | seal the argument, attach in the worker, seal the result |
-| [concurrency.rs](../../../src/primitives/concurrency.rs) | hand the spawn its argument value |
-| [thread.rs](../../../src/value/heap/thread.rs) | the outcome holds a parcel, `Joined`, and the handle's box field |
+| [worker.rs](../../../src/primitives/concurrency/worker.rs) | attach in the worker, seal the result |
+| [concurrency.rs](../../../src/primitives/concurrency.rs) | seal the argument, and raise `:send-error` on a refusal |
+| [thread.rs](../../../src/value/heap/thread.rs) | the outcome holds a parcel, `Joined`, `Unsendable`, and the handle's box field |
+| [stdlib.lisp](../../../src/stdlib.lisp) | `sys/join` raises an unsendable result's `:thread-error` with its cause |
 | [build.rs](../../../src/primitives/ctx/build.rs) | the handle's constructor, which takes the box |
 | [handle.rs](../../../src/primitives/concurrency/handle.rs) | the first join attaches, and later joins read the box |
 | [introspect.rs](../../../src/value/fiberheap/regionpool/introspect.rs) | the thread-handle arm of the scan, which moves the pool's other questions to a file beside it |
-| [exec.lisp](../../../src/test/exec.lisp) | the in-process fallback reads "send" alone |
+| [exec.lisp](../../../src/test/exec.lisp) | the in-process fallback reads the error and its cause |
+| [vocabulary.rs](../../../src/value/keyword/vocabulary.rs) | `send-error`, `cause` and `unsendable` |
