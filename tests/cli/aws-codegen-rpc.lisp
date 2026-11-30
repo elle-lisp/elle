@@ -85,6 +85,14 @@
   (assert (= r:opts:body "Action=GetThing&Version=2026-01-01&Name=n")
           (string "an absent keyword stays out of the form: " r:opts:body)))
 
+# The counter-factual: an emitter that joins `Name=value` unencoded, so `&`
+# starts a parameter of its own and `+` decodes as a space.
+(eprintln "scenario: an awsQuery operation encodes each value of its form")
+(let [r (aws-query:get-thing "a&b=c d" :limit "5+1")]
+  (assert (= r:opts:body
+             "Action=GetThing&Version=2026-01-01&Name=a%26b%3Dc%20d&Limit=5%2B1")
+          (string "each member's value is percent-encoded: " r:opts:body)))
+
 (eprintln "scenario: an awsQuery operation with no input posts its action alone")
 (let [r (aws-query:ping)]
   (assert (= r:opts:body "Action=Ping&Version=2026-01-01")

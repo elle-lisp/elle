@@ -296,12 +296,12 @@
   (indent 2 "(def parts @[\"Action=" op-short "\" \"Version=" api-version "\"])")
 
   (each m in positional
-    (indent 2 "(push parts (concat \"" m:name "=\" (string "
-            (camel->kebab m:name) ")))"))
+    (indent 2 "(push parts (concat \"" m:name "=\" (uri-encode (string "
+            (camel->kebab m:name) "))))"))
   (each m in optional
     (def elle-name (camel->kebab m:name))
     (indent 2 "(when (get opts :" elle-name ")" " (push parts (concat \"" m:name
-            "=\" (string (get opts :" elle-name ")))))"))
+            "=\" (uri-encode (string (get opts :" elle-name "))))))"))
 
   (indent 2 "(request \"POST\" \"/\" (merge opts " open-brace ":headers "
           open-brace ":content-type \"application/x-www-form-urlencoded\""

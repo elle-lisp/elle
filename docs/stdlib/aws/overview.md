@@ -49,8 +49,8 @@ The generator reads the protocol off the model's service shape:
   the URI's fixed query but `x-id`, then each query member.
 - **awsJson1_0 and awsJson1_1**: `POST /` with an `X-Amz-Target` header and
   a JSON body.
-- **awsQuery and ec2Query**: `POST /` with an `Action=` and `Version=` form
-  body.
+- **awsQuery and ec2Query**: `POST /` with a form body of `Action=`,
+  `Version=`, then each member with its value percent-encoded.
 
 A module declares the epoch the generator's templates are written in, so a
 later epoch migrates the module when it loads. Raise `template-epoch` in
