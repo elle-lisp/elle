@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! Expands one macro call by running its transformer closure on the VM and
 //! deep-copying the result back to owned `Syntax`.
 //!
@@ -31,7 +31,7 @@
 //! Arena management: two phases. Phase 1 (closure compilation) runs outside any
 //! allocation scope, because the transformer must survive every call: the
 //! definition's transformer cell owns its region, and the last clone of the
-//! definition to drop releases it (src/syntax/expand/AGENTS.md).
+//! definition to drop releases it (src/syntax/expand/overview.md).
 //! Phase 2 (closure call + result conversion) is a CLOSED ALLOCATION SCOPE
 //! (docs/impl/region/macroscope.md). A per-call mint log records every region
 //! the transformer mints. After the result is deep-copied to owned Syntax, the

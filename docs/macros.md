@@ -1,6 +1,6 @@
 # Macros
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 Elle's macros run as ordinary Elle code at expansion time, and are hygienic by
 sets of scopes; `syntax/<-datum` breaks hygiene on purpose.
@@ -325,7 +325,6 @@ strips the scopes and returns the plain value.
 
 ## Implementation
 
-[src/syntax/expand/AGENTS.md](../src/syntax/expand/AGENTS.md) documents the
-expander: its dispatch order, argument wrapping, the transformer cache, and its
-invariants. [impl/syntax.md](impl/syntax.md) documents the syntax tree the
+[The expander's design](../src/syntax/expand/overview.md) documents its
+dispatch, argument wrapping, the transformer cache, and its invariants. [impl/syntax.md](impl/syntax.md) documents the syntax tree the
 expander rewrites.

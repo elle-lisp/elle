@@ -3,7 +3,7 @@
 //!
 //! docs/syntax.md
 //! docs/macros.md
-//! src/syntax/expand/AGENTS.md
+//! src/syntax/expand/overview.md
 
 use super::Expander;
 use crate::symbol::SymbolTable;

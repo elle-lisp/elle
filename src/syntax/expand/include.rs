@@ -3,7 +3,7 @@
 //!
 //! docs/include.md
 //! docs/impl/symbol.md
-//! src/syntax/expand/AGENTS.md
+//! src/syntax/expand/overview.md
 //!
 //! `Includes` (src/pipeline/compile/include.rs) joins an include's path,
 //! checks the chain of files being included, and reads the file. This file
