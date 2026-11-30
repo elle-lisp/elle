@@ -67,8 +67,8 @@ The verifier reads a function's facts after these rules, in this order:
 
 Each claimed signature names its callee as [the callees](callees.md) do. The
 verifier names the old payload that the Payload rule calls `[:out p]` by the
-resume's out register. So `remove(o, c, p) :- remove([:out p], c, p), out(o, p).`
-holds, where `o` is the `:out` register of the step at `p`.
+`:out` register `o` of the resume at `p`:
+`remove(o, c, p) :- remove([:out p], c, p), out(o, p).`
 
 ## What it answers
 
@@ -103,19 +103,27 @@ and [taken](taken.md) a unit for each value the fiber comes to hold:
   (def proof ((import "std/proof")))
   (def {:fence fence} ((import "../spec.md")))
   (def {:ownership ownership :fiber-held fiber-held} ((import "./datalog.md")))
-  (def {:function function :make-block make-block} ((import "./points.md")))
+  (def {:function function :make-block make-block :points points} ((import "./points.md")))
   (def {:facts-of facts-of} ((import "./facts.md")))
   (def {:live-all live-all :released-all released-all :gone-of gone-of}
     ((import "./capture.md")))
   (def {:crossing crossing} ((import "./crossing.md")))
   (def {:returning returning} ((import "./return.md")))
   (def {:after-calls after-calls :lent lent} ((import "./borrows.md")))
+  (def {:replaced replaced} ((import "./replace.md")))
 
   (def verdicts [:refused :twice :foreign :stale :early :late])
 
-  (defn judged-facts [facts sigs]
-    "FACTS after the calls under SIGS, the Return rule's use at each exit, and the crossing pass."
-    (crossing (returning ((after-calls sigs) facts)) (lent sigs)))
+  (defn outs [fun facts]
+    "FACTS with each [:out p] named by the :out register of FUN's step at p."
+    (def nodes (get (points fun) :nodes))
+    ; remove(o, c, p) :- remove([:out p], c, p), out(o, p).
+    (put facts :remove (map (fn [[v c p]] [(if (= v [:out p]) (get (get (get nodes p) :node) :out) v) c p])
+                            (get facts :remove []))))
+
+  (defn judged-facts [fun facts sigs]
+    "The FACTS of FUN after the rules the spec reads, in their order, under SIGS."
+    (crossing (outs fun (replaced (returning ((after-calls sigs) facts)))) (lent sigs)))
 
   (defn frees-of [facts]
     "frees(v, q) as a set of [v q], under the Prompt release rule."
@@ -136,9 +144,9 @@ and [taken](taken.md) a unit for each value the fiber comes to hold:
       (proof:from-join frees frees past (fn [r v q] [q v])))
     (set ...(map (fn [[q v]] [v q]) (proof:elements (proof:complete frees)))))
 
-  (defn checks [facts sigs]
-    "The verdicts of each check for the FACTS of one function, under SIGS."
-    (def all (judged-facts facts sigs))
+  (defn checks [fun facts sigs]
+    "The verdicts of each check for the FACTS of the function FUN, under SIGS."
+    (def all (judged-facts fun facts sigs))
     (def owned (ownership all))
     (def release (get facts :release []))
     ; release(v, p), next(p, q), as [v p q]
@@ -164,9 +172,12 @@ and [taken](taken.md) a unit for each value the fiber comes to hold:
   (defn verify [unit sigs]
     "One struct per function of UNIT: its :id, :name, :refused and each check's verdicts,
      under the callees' claimed signatures SIGS."
-    (->array (map (fn [f] (merge {:id (get f :id) :name (get f :name) :refused (get f :refused)}
-                                 (checks (get f :facts) sigs)))
-                  (facts-of unit))))
+    (def all (facts-of unit))
+    (->array (map (fn [i]
+                    (def f (get all i))
+                    (merge {:id (get f :id) :name (get f :name) :refused (get f :refused)}
+                           (checks (get unit i) (get f :facts) sigs)))
+                  (range (length unit)))))
 
   (defn judges [unit sigs]
     "A check that UNIT's functions draw its WANTS under SIGS, one struct per function, each

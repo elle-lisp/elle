@@ -120,7 +120,7 @@ facts it gives:
           (or :freeze :struct-rest :array-slice-from) (begin (add :alloc [d p]) (add :immutable d) (add :operand [s d p]))
           :make-capture-cell (begin (add :alloc [d p]) (add :operand [(g :value) d p]))
           :load-capture-cell (add :read [d c p])
-          :store-capture-cell (begin (add :store [(g :value) c p]) (add :remove [[:out p] c p]))
+          :store-capture-cell (begin (add :store [(g :value) c p]) (add :remove [(g :out) c p]))
           (or :first :rest) (add :read [d (g :pair) p])
           (or :first-or-nil :rest-or-nil :first-destructure :rest-destructure
               :array-mut-ref-destructure :array-mut-ref-or-nil :struct-get-or-nil

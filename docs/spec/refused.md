@@ -56,9 +56,17 @@ constants. `kinds` is the set of kinds it refuses whatever their fields:
       (has? kinds kind) kind
       (= kind :load-capture-raw) (when (>= (get node :index) (length (get fun :captures))) kind)
       (= kind :eval) (unless (and (= (get env :kind) :const) (nil? (get env :value))) kind)
+      (= kind :store-capture-cell) (unless (has? node :out) kind)
       (has? |:call :suspending-call :tail-call| kind)
-        (let [f (callee-of fun writer constants (get node :func))]
-          (when (and (string? f) (nil? (get (native f) :spec))) f))
+        (let [f (callee-of fun writer constants (get node :func))
+              spec (when (string? f) (get (native f) :spec))]
+          (cond
+            (and (string? f) (nil? spec)) f
+            ; A call at a resumed parameter takes the fiber value's old payload out.
+            (and spec (not (has? node :out))
+                 (any? (fn [m] (= m :resumed)) (concat (get spec :params) [(get spec :rest)])))
+              kind
+            true nil))
       true nil))
 
   (def refusals (fence 'refusals
