@@ -121,7 +121,7 @@ the fiber comes to hold:
   (def {:after-calls after-calls :lent lent} ((import "./borrows.md")))
   (def {:replaced replaced} ((import "./replace.md")))
 
-  (def verdicts [:refused :twice :foreign :stale :early :late])
+  (def verdicts [:refused :twice :foreign :stale :early :late :unit :again :join :outlives :crossing])
 
   (defn outs [fun facts]
     "FACTS with each [:out p] named by the :out register of FUN's step at p."
@@ -176,7 +176,8 @@ the fiber comes to hold:
      ; early(v, p) :- release(v, p), next(p, q), live(v, q).
      :early   (map (fn [[v p q]] [v p]) (filter (fn [[v p q]] (contains? live [v q])) after))
      ; late(v, p, q) :- released(v, p, q), not frees(v, q).
-     :late    (filter (fn [[v p q]] (not (contains? frees [v q]))) (released-all all (lent sigs)))})
+     :late    (filter (fn [[v p q]] (not (contains? frees [v q]))) (released-all all (lent sigs)))
+     :unit [] :again [] :join [] :outlives [] :crossing []})
 
   (defn verify [unit sigs]
     "One struct per function of UNIT: its :id, :name, :refused and each check's verdicts,

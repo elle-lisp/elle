@@ -1,8 +1,8 @@
 # Faults the verifier refuses
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
-A hand-built unit for each fault the verifier's checks refuse, and the verdicts each one draws.
+A hand-built unit for each fault the verifier refuses, and the verdicts each one draws.
 
 [The verifier's checks](verifier.md) states the rules, and its module holds
 `verify` and the helpers that build each unit below.
@@ -15,11 +15,23 @@ past the edge.
 
 In `inner`, `e` is read out of `c`, so its region ends with the release of
 `c`. In `removed`, `x` may be the `r` that the pop takes out of `c`, so its
-region ends with the release of `r`, and `r` waits for `x`:
+region ends with the release of `r`, and `r` waits for `x`.
+
+The ownership rules refuse the rest, and each unit places its releases where
+the spec does. In `stored`, the cell `c` takes the parameter `x`, which the
+fiber does not own. In `again`, each pass makes `m` while `x` still carries the
+`h` read out of the last `m`, so the last `m` is live. In `joined`, the `then`
+arm stores `b` into the cell `k`, and `b` is used after the join.
+
+In `itself`, the result `r` is fresh on one path and the parameter `a` itself
+on the other. In `outlives`, the capture of `x` is late, so `k` holds `x` and
+is live after the release of `y`, which `k` borrows. In `crossing`, `w` is used
+after the Emit hands it to the parent:
 
 ```lisp
 (fn []
   (def {:fence fence} ((import "../spec.md")))
+  (def {:function function :make-block make-block} ((import "./points.md")))
   (def {:judges judges :alone alone :step step :release release :ret ret :made made}
     ((import "./verifier.md")))
 
@@ -77,5 +89,78 @@ region ends with the release of `r`, and `r` waits for `x`:
                           (ret 5))
                    {})))
 
-  {:fences [twice foreign stale early late inner removed]})
+  ; x in 0 is the parameter; the cell c in 1 holds x from step 1; c used at 2 and released at 3.
+  (def stored (fence 'stored :doc "A store of a value the fiber does not own is refused."
+    :facts [{:unit [[0 1 1]]}]
+    :check (judges (alone [(step :param 0 :index 0) (step :make-capture-cell 1 :value 0)
+                           (step :length 2 :src 1) (release 1)]
+                          (ret 2))
+                   {})))
+
+  ; x in 1 is nil, handed at 1, then h; each pass makes m in 2 at 2 and reads h in 3 out of it
+  ; at 3; x used at 4; the Branch at 5 hands h to x; m released at 6, on the way out.
+  (def again (fence 'again :doc "A container made again while a value read out of the last one is live is refused."
+    :facts [{:again [[2 2]]}]
+    :check (judges [(function [(make-block 0 [(step :const 0 :value nil)] {:kind :jump :target 1 :args [0]})
+                               (make-block 1 [(made 2) (step :array-mut-ref-or-nil 3 :src 2)
+                                              (step :length 4 :src 1)]
+                                           {:kind :branch :cond 4 :then-label 1 :then-args [3]
+                                            :else-label 2}
+                                           :params [1])
+                               (make-block 2 [(release 2)] (ret 4))])]
+                   {})))
+
+  ; c in 0; the cell k in 2 holds nil in 1; b in 3. The then arm stores b into k at 5, which
+  ; takes nil out into o in 4, released at 6. After the join, b is used at 9 and released at 10,
+  ; and k used at 11 and released at 12.
+  (def joined (fence 'joined :doc "A value one arm stores and the other keeps is refused where it is live after the join."
+    :facts [{:join [[3 9]]}]
+    :check (judges [(function [(make-block 0 [(step :param 0 :index 0) (step :const 1 :value nil)
+                                              (step :make-capture-cell 2 :value 1) (made 3)]
+                                           {:kind :branch :cond 0 :then-label 1 :else-label 2})
+                               (make-block 1 [{:kind :store-capture-cell :cell 2 :value 3 :out 4} (release 4)]
+                                           {:kind :jump :target 3})
+                               (make-block 2 [] {:kind :jump :target 3})
+                               (make-block 3 [(step :length 5 :src 3) (release 3) (step :length 6 :src 2)
+                                              (release 2)]
+                                           (ret 6))] :params 1)]
+                   {})))
+
+  ; a in 0, c in 1; the then arm makes v in 2 and hands it to r in 3; the else arm hands a to r;
+  ; r returned at 6.
+  (def itself (fence 'itself :doc "A result fresh on one path and a parameter itself on the other is refused."
+    :facts [{:join [[3 6] [3 [:exit 6]]]}]
+    :check (judges [(function [(make-block 0 [(step :param 0 :index 0) (step :param 1 :index 1)]
+                                           {:kind :branch :cond 1 :then-label 1 :else-label 2})
+                               (make-block 1 [(made 2)] {:kind :jump :target 3 :args [2]})
+                               (make-block 2 [] {:kind :jump :target 3 :args [0]})
+                               (make-block 3 [] (ret 3) :params [3])] :params 2)]
+                   {})))
+
+  ; c in 0, x in 1, y in 2; k in 3 captures both. then: y used at 5 and released at 6, x used at
+  ; 7, k released at 8. else: k called at 10 and released at 11, y used at 12 and released at 13.
+  (def outlives (fence 'outlives :doc "A closure live after the release of a value it borrows is refused."
+    :facts [{:outlives [[2 3 6] [2 3 7]]}]
+    :check (judges [(function [(make-block 0 [(step :param 0 :index 0) (made 1) (made 2)
+                                              (step :make-closure 3 :closure-id 1 :captures [1 2])]
+                                           {:kind :branch :cond 0 :then-label 1 :else-label 2})
+                               (make-block 1 [(step :length 4 :src 2) (release 2) (step :length 5 :src 1)
+                                              (release 3)]
+                                           (ret 5))
+                               (make-block 2 [(step :call 6 :func 3 :args []) (release 3)
+                                              (step :length 7 :src 2) (release 2)]
+                                           (ret 7))] :params 1)]
+                   {})))
+
+  ; w in 0 crosses at the Emit at 1; the resume value in 1 is released at 2; w used at 3.
+  (def crossing (fence 'crossing :doc "A value used after it crosses is refused."
+    :facts [{:crossing [[0 1]]}]
+    :check (judges [(function [(make-block 0 [(made 0)]
+                                           {:kind :emit :signal |:yield| :value 0 :resume-label 1})
+                               (make-block 1 [(release 1) (step :length 2 :src 0)] (ret 2)
+                                           :params [1])])]
+                   {})))
+
+  {:fences [twice foreign stale early late inner removed stored again joined itself outlives
+            crossing]})
 ```
