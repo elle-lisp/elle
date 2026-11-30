@@ -1,6 +1,6 @@
 # What the verifier refuses
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 The instructions of the region IR that have no rule yet, and why the verifier refuses each one.
 
@@ -22,6 +22,7 @@ vocabulary cannot state yet. A refused kind gives `next` and `use` alone
 | PushParamFrame, PopParamFrame | no rule says what a parameter frame holds |
 | Eval whose environment register no Const of nil writes | [the ownership rules](ownership.md) do not decide an eval that passes an environment |
 | Call to a native with no `:spec` | [signatures](signature.md) refuse it |
+| StoreCaptureCell, or a call at a resumed parameter, with no `:out` | the value it takes out has no register for a Release to name ([the region IR](ir.md)) |
 
 A refusal is `[what p]`: `what` is the kind, or the native's name for a call to
 a native with no `:spec`.

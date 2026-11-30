@@ -1,6 +1,6 @@
 # The data form
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 How Elle code reads the IR as data: one struct per function of a unit, one per block, and one per instruction.
 
@@ -75,8 +75,9 @@ instruction kind of this implementation's LIR, then every terminator kind.
 
 ## The region IR's additions
 
-[The region IR](ir.md) adds three instructions and block parameters. A
-hand-built unit holds them, and `compile/lir` answers none of them yet.
+[The region IR](ir.md) adds three instructions, block parameters and the out
+register. A hand-built unit holds them, and `compile/lir` answers none of them
+yet.
 
 | Where | Key | Value |
 |-------|-----|-------|
@@ -86,6 +87,7 @@ hand-built unit holds them, and `compile/lir` answers none of them yet.
 | a Release | `:kind :release`, `:value` | the register of the value it releases |
 | a Param | `:kind :param`, `:dst`, `:index` | the register it writes, and the parameter's index |
 | a Move | `:kind :move`, `:value`, `:into` | the register of the value it moves, and the register of its container |
+| a StoreCaptureCell, a call at a resumed parameter | `:out` | the register of the value it takes out |
 
 A block without `:params` takes no parameter, and a Jump or a Branch without
 an arguments key hands none. A Move without `:into` gives its value to the

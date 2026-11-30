@@ -61,10 +61,14 @@ The verifier reads a function's facts after these rules, in this order:
 |-------|-------|----------|
 | 1 | the Call and Returned itself rules, and the Return rules that read a callee, under the callees' claimed signatures | [borrows](borrows.md) |
 | 2 | the Return rule's use at each exit | [return](return.md) |
-| 3 | the Crossing a fiber pass, after the first pass of captures | [crossing](crossing.md) |
-| 4 | every wait, and the Fresh result that borrows wait | [capture](capture.md) |
+| 3 | the Payload and Resume replaces rules | [payload](payload.md), [replace](replace.md) |
+| 4 | the Crossing a fiber pass, after the first pass of captures | [crossing](crossing.md) |
+| 5 | every wait, and the Fresh result that borrows wait | [capture](capture.md) |
 
-Each claimed signature names its callee as [the callees](callees.md) do.
+Each claimed signature names its callee as [the callees](callees.md) do. The
+verifier names the old payload that the Payload rule calls `[:out p]` by the
+resume's out register. So `remove(o, c, p) :- remove([:out p], c, p), out(o, p).`
+holds, where `o` is the `:out` register of the step at `p`.
 
 ## What it answers
 
@@ -243,6 +247,7 @@ and [taken](taken.md) a unit for each value the fiber comes to hold:
   owners. They wait until [the data form](form.md) names the instance a call
   calls. A sink the verifier derives at a call is sound only where the call
   names the sunk instance.
-- The Payload and Resume replaces rules.
+- A function that makes a fiber: `fiber/new` declares no signature, so
+  [refused](refused.md) refuses its call.
 - The check of a function against its own claimed signature.
 - The refusals of [the ownership rules](ownership.md) over a function's facts.

@@ -1,6 +1,6 @@
 # The facts of the region IR
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 The facts each instruction of the region IR gives, beside its point, its uses and its call.
 
@@ -15,9 +15,8 @@ a call's facts, and [refused](refused.md) lists the kinds the verifier refuses.
 
 ## Values
 
-A value is named by the register that holds it. A step that takes a value out
-of a container, where no register receives the value, names it `[:out p]`, as
-[datalog](datalog.md) says.
+A value is named by the register that holds it, and a value a step takes out
+of a container by the step's out register ([the region IR](ir.md)).
 
 ## The rules
 
@@ -40,7 +39,7 @@ scrutinee it reads, `c` a cell, and `i` an index.
 | Freeze, StructRest, ArraySliceFrom | `alloc(d, p)`, `immutable(d)` and `operand(s, d, p)`: a fresh immutable copy borrows what it holds from `s`, as `%freeze`'s signature says at a call |
 | MakeCaptureCell | `alloc(d, p)` and `operand(x, d, p)` for its value |
 | LoadCaptureCell | `read(d, c, p)` |
-| StoreCaptureCell | `store(x, c, p)` and `remove([:out p], c, p)` |
+| StoreCaptureCell | `store(x, c, p)` and `remove(o, c, p)`, `o` its out register |
 | First, Rest, FirstOrNil, RestOrNil, FirstDestructure, RestDestructure, ArrayMutRefDestructure, ArrayMutRefOrNil, StructGetOrNil, StructGetDestructure | `read(d, s, p)`, `s` the container |
 | SyntaxView | `read(d, s, p)`: the view of a syntax object lives in the object's region, and any other value is its own view |
 | Pop | `remove(d, s, p)` |

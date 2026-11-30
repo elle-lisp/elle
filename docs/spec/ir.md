@@ -1,6 +1,6 @@
 # The region IR
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 A design, not yet built: the region IR is LIR with release and move instructions and block parameters, and the verifier checks it.
 
@@ -10,9 +10,9 @@ The region IR is the code layer of [the specification](../spec.md).
 
 ## What it is
 
-The region IR is LIR with release and move instructions and block parameters
-added; the verifier refuses each count instruction and each slot instruction,
-and the flip deletes them.
+The region IR is LIR with release and move instructions, block parameters and
+an out register added; the verifier refuses each count instruction and each
+slot instruction, and the flip deletes them.
 
 So one IR type holds both lowerings until the flip. The present lowering emits
 what it emits today. The new lowering emits no count instruction and no slot
@@ -20,9 +20,9 @@ instruction, and the specification's region IR is the part
 [the verifier](judgment.md) accepts. The two disciplines never mix in one
 program.
 
-The instruction set is LIR's, with three instructions added. Each instruction
-kind has one rule, in a match with no wildcard, and that rule states the facts
-the instruction gives ([the facts](facts.md)).
+The instruction set is LIR's, with three instructions and one field added. Each
+instruction kind has one rule, in a match with no wildcard, and that rule
+states the facts the instruction gives ([the facts](facts.md)).
 
 ## What it adds
 
@@ -32,6 +32,7 @@ the instruction gives ([the facts](facts.md)).
 | Param | `param i` writes the function's parameter `i` into a register. |
 | Block parameters | A jump and a branch hand one argument to each parameter of the block they enter. An emit's resume block takes one parameter, the resume value. The region IR has no local slot. |
 | Move | `move v into c` makes the container `c` the owner of `v`, and `move v` gives `v` to the fiber. No other instruction changes an owner ([moves](moves.md)). |
+| Out register | A step that takes a value out of a container writes it into its `:out` register, so a Release names it as it names any other value. |
 
 A value therefore has one definition. The Join, Recur and Break rules apply to
 a jump as they are written ([the ownership rules](ownership.md)).
