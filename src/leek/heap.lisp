@@ -5,8 +5,10 @@
 
 (fn []
   (defn make-heap []
-    "An empty heap: no region yet, no verdict, and no pointer let go of."
-    @{:regions @[] :verdicts @[] :let-go false})
+    "An empty heap: no region yet, no verdict, no pointer let go of, and the
+     first fiber running. :running is the number of the running fiber's fiber
+     value, or nil for the first fiber."
+    @{:regions @[] :verdicts @[] :let-go false :running nil})
 
   (defn pointer? [v]
     "Whether V is a pointer, [:heap n], and not an immediate."
@@ -69,13 +71,13 @@
 
   (defn alloc [heap shape items at]
     "A pointer to a new region made at AT, holding the value of SHAPE over
-     ITEMS. The fiber owns the region, and the region owns nothing."
+     ITEMS. The running fiber owns the region, and the region owns nothing."
     (def regions (get heap :regions))
     (push regions
           @{:shape shape
             :items (freeze items)
             :made at
-            :owner nil
+            :owner (get heap :running)
             :freed nil
             :reported false})
     [:heap (- (length regions) 1)])
@@ -130,7 +132,7 @@
     (def r (when (pointer? v) (region-at heap (get v 1))))
     (cond
       (nil? r) true
-      (not (nil? (get r :owner))) false
+      (not (= (get heap :running) (get r :owner))) false
       (not (pointer? c)) false
       (owned-by? heap (get c 1) (get v 1)) false
       true
@@ -138,31 +140,59 @@
           (put r :owner (get c 1))
           true)))
 
+  (defn fiber? [heap o]
+    "Whether the owner O is a fiber: nil for the first, or a fiber value's region."
+    (or (nil? o) (and (number? o) (= :fiber (get (region-at heap o) :shape)))))
+
   (defn move-out [heap v]
-    "Run a Move of V to the fiber, and answer whether leek accepts it. A Move
-     of an immediate, or of a value the fiber owns, changes nothing. The fiber
-     takes no value from the outside."
+    "Run a Move of V to the running fiber, and answer whether leek accepts it.
+     A Move of an immediate, or of a value that fiber owns, changes nothing.
+     The fiber takes no value from the outside, and from another fiber only
+     the payload of its fiber value, which the Move writes nil over."
     (def r (when (pointer? v) (region-at heap (get v 1))))
     (def o (when r (get r :owner)))
+    (defn take []
+      (put r :owner (get heap :running))
+      true)
     (cond
-      (nil? o) true
+      (nil? r) true
+      (= (get heap :running) o) true
       (= :outside o) false
+      (fiber? heap o)
+        (when (and (not (nil? o)) (among? [(get (items-of heap [:heap o]) 1)] v))
+          (store heap [:heap o] [(get (items-of heap [:heap o]) 0) nil])
+          (take))
       (holds? heap o v) false
-      true
-        (begin
-          (put r :owner nil)
-          true)))
+      true (take)))
+
+  (defn doomed [heap n]
+    "The numbers of the region N and of each region its free frees: each region
+     N owns, but one that N's fiber has freed where N is a fiber value that is
+     not freed."
+    (def parent (region-at heap n))
+    (def regions (get heap :regions))
+    (defn passed? [region]
+      "Whether the free of N passes over REGION, which N's fiber freed."
+      (and (= :fiber (get parent :shape)) (not (get parent :freed))
+           (get region :freed)))
+    (reduce (fn [all r]
+              (let [region (region-at heap r)]
+                (if (or (not (= n (get region :owner))) (passed? region))
+                  all
+                  (concat all (doomed heap r))))) [n] (range (length regions))))
 
   (defn free [heap v at]
-    "Free at AT the region V points to, and every region it owns; :twice for one freed before."
+    "Free at AT the region V points to, and every region its free reaches;
+     :twice for one freed before."
     (when (pointer? v)
-      (each r in (filter (fn [r] (owned-by? heap r (get v 1)))
-                         (range (length (get heap :regions))))
-        (let [region (region-at heap r)]
-          (if (get region :freed)
-            (note heap
-                  {:verdict :twice :at at :region r :freed (get region :freed)})
-            (put region :freed at))))))
+      (let [all (seq->set (doomed heap (get v 1)))]
+        (each r in (filter (fn [r] (has? all r))
+                           (range (length (get heap :regions))))
+          (let [region (region-at heap r)]
+            (if (get region :freed)
+              (note heap
+                    {:verdict :twice :at at :region r :freed (get region :freed)})
+              (put region :freed at)))))))
 
   (defn regions-of [heap]
     "One struct for each region HEAP holds, in the order the run made them:

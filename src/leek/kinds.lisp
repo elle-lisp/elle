@@ -34,7 +34,7 @@
   (def instrs
     [((import "./make")) ((import "./read")) ((import "./own"))
      ((import "./plain")) ((import "./call") natives)])
-  (def terms [((import "./flow"))])
+  (def terms [((import "./flow")) (get ((import "./fibers") natives) :ends)])
 
   # A kind is an instruction or a terminator, so no kind has a rule in both.
   (join (concat instrs terms))

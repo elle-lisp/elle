@@ -72,9 +72,10 @@
     "The values the frames of STACK hold: each register, and each frame's closure."
     (mapcat (fn [f] [(get f :closure) ;(values (get f :regs))]) stack))
 
-  (defn settle [heap stack at]
-    "Sweep at AT, with the roots of STACK, where a step let go of a pointer."
-    (when (get heap :let-go) (sweep heap (roots stack) at)))
+  (defn settle [heap stack at held]
+    "Sweep at AT, with the roots of STACK and the stacks HELD answers, where a
+     step let go of a pointer."
+    (when (get heap :let-go) (sweep heap (roots stack) at held)))
 
   {:functions functions
    :layout layout

@@ -62,7 +62,11 @@
   # about the type of a region for the witness of the region's shape, and a
   # leaf is its own witness.
   (def witnesses
-    {:array [] :array-mut @[] :pair (pair nil nil) :closure (fn [] nil)})
+    {:array []
+     :array-mut @[]
+     :pair (pair nil nil)
+     :closure (fn [] nil)
+     :fiber (fiber/new (fn [] nil) :yield)})
 
   (defn witness [s v]
     "The host value that has the type of V at the step S: V itself where it is

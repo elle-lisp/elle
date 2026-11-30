@@ -7,9 +7,10 @@
   (def {:pointer? pointer? :region-at region-at :note note :outside? outside?}
     ((import "./heap")))
 
-  (defn reach [heap roots]
+  (defn reach [heap roots &opt held]
     "The regions ROOTS reach, in the order a walk meets them. A freed region
-     reaches no further."
+     reaches no further. Where HELD is given, a fiber value also reaches what
+     HELD answers for its number: the roots of its fiber's stack."
     (def seen @{})
     (def order @[])
     (def todo @[])
@@ -25,7 +26,10 @@
             (push order n)
             (unless (get (region-at heap n) :freed)
               (each item in (get (region-at heap n) :items)
-                (push todo item)))))))
+                (push todo item))
+              (when (and held (= :fiber (get (region-at heap n) :shape)))
+                (each item in (held n)
+                  (push todo item))))))))
     order)
 
   (defn stale [heap at reg n]
@@ -49,13 +53,14 @@
       (filter (fn [n] (get (region-at heap n) :freed)) (reach heap [v])))
     (unless (empty? freed) (stale heap at r (first freed))))
 
-  (defn sweep [heap roots at]
+  (defn sweep [heap roots at held]
     "Give :unreached at AT, once, for each region neither freed nor reached
-     from ROOTS, but for a region the outside owns. The sweep answers for each
-     pointer a step let go of before it."
+     from ROOTS, but for a region the outside owns. HELD answers the roots of
+     the stack of a fiber value's fiber, by its number. The sweep answers for
+     each pointer a step let go of before it."
     (put heap :let-go false)
     (def reached @{})
-    (each n in (reach heap roots)
+    (each n in (reach heap roots held)
       (put reached n true))
     (each n in (range (length (get heap :regions)))
       (let [region (region-at heap n)]

@@ -6,10 +6,12 @@
 (fn [&opt natives]
   (def {:shape-of shape-of :function-of function-of} ((import "./heap")))
   (def {:call call :native-named native-named} ((import "./natives") natives))
+  (def {:rule-of rule-of} ((import "./fibers") natives))
 
   (defn enter-or-call [s]
     "Run the call of the step S: the effect that enters the closure its callee
-     points to, or nil once the native it calls writes its result."
+     points to, the rule of a native of a fiber, or nil once any other native
+     it calls writes its result."
     (def f (s:use :func))
     (cond
       (= :closure (shape-of s:heap f))
@@ -22,7 +24,9 @@
            :closure f
            :tail (= s:kind :tail-call)})
       (native-fn? f)
-        (s:write (call s f (s:uses :args)))
+        (let [args (s:uses :args)
+              rule (rule-of f)]
+          (if (nil? rule) (s:write (call s f args)) (rule s args)))
       true (s:stop :no-rule)))
 
   (defn as-call [name fields]
