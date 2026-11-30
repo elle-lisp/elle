@@ -1,5 +1,5 @@
 (elle/epoch 19)
-# audited: 2026-11-29
+# audited: 2026-11-30
 # The copy of a value in leek: the host value that a native or an operation reads in its place, one for each region the value reaches.
 # src/leek/natives.md
 
@@ -34,6 +34,8 @@
                 (keep n (apply array (->array (map host items))))
               :pair
                 (keep n (pair (host (get items 0)) (host (get items 1))))
+              :struct
+                (keep n (apply struct (->array (map host items))))
               :array-mut
                 (let [c (keep n @[])]
                   (each x in items

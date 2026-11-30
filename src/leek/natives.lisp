@@ -1,5 +1,5 @@
 (elle/epoch 19)
-# audited: 2026-11-29
+# audited: 2026-11-30
 # A Call of a native in leek: run it on a deep copy of each argument, check the call against its :spec, and keep what the :spec says.
 # src/leek/natives.md
 
@@ -67,6 +67,7 @@
           (pair? r) (alloc heap :pair (items r) at)
           (array? r)
             (alloc heap (if (mutable? r) :array-mut :array) (items r) at)
+          (and (struct? r) (not (mutable? r))) (alloc heap :struct (items r) at)
           true (stop :no-rule))
       [:itself i] (get vals i)
       _ (back r)))

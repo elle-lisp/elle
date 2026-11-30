@@ -1,5 +1,5 @@
 (elle/epoch 19)
-# audited: 2026-11-29
+# audited: 2026-11-30
 # Reading back a native's call in leek: the region a host value is the copy of, and whether what the native answered and stored fits its :spec.
 # src/leek/natives.md
 
@@ -18,11 +18,14 @@
     (find (fn [n] (%identical? (get copies n) x)) (keys copies)))
 
   (defn parts [x]
-    "The host values that the pair or the array X holds, in order, as an
-     array of its own. Any other value holds none."
+    "The host values that the pair, the array or the struct X holds, in order,
+     as an array of its own. A struct holds each key, then that key's value.
+     Any other value holds none."
     (cond
       (pair? x) [(first x) (rest x)]
       (array? x) (->array x)
+      (struct? x)
+        (mapcat (fn [kv] kv) (->array (pairs x)))
       true []))
 
   (defn within [heap roots]

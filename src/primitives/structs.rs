@@ -1,10 +1,11 @@
-// audited: 2026-11-25
+// audited: 2026-11-30
 //! The struct primitives: the immutable constructor, freeze, deep-freeze and thaw, and pairs.
 //!
 //! docs/structs.md
 
 use crate::primitives::def::RegionEffect;
 use crate::primitives::def::RetType;
+use crate::primitives::spec::{Kind, Mode, Spec};
 use crate::signals::Signal;
 use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_OK};
 use crate::value::types::Arity;
@@ -21,6 +22,7 @@ primitive! {
         category: "struct",
         example: "(struct :a 1 :b 2)",
         effect: RegionEffect::Fresh,
+        spec: Some(Spec::rest(&[], Mode::Returned, Kind::Fresh)),
     }
     "freeze" => prim_freeze {
         signal: Signal::errors(),
