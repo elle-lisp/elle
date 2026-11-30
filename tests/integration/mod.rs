@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 // Registers every integration test file, which is what makes one run.
 //
 // tests/AGENTS.md
@@ -116,6 +116,9 @@ mod audit_counts {
 }
 mod audit_ledger {
     include!("audit_ledger.rs");
+}
+mod audit_format {
+    include!("audit_format.rs");
 }
 mod rise {
     include!("rise.rs");
