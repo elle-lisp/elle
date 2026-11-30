@@ -2,6 +2,11 @@
 # audited: 2026-11-29
 # The runner's residue ledger, part 9 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
+["tests/cli/land-failures.lisp" :residue 0]
+["tests/cli/land-ledger.lisp" :residue 0]
+["tests/cli/land-refusals.lisp" :residue 0]
+["tests/cli/land-replay.lisp" :residue 0]
+["tests/cli/land-watch.lisp" :residue 0]
 ["tests/lang/socket-options.lisp" :residue 0]
 ["tests/lang/sorted-struct.lisp" :residue 0]
 ["tests/lang/spawn-eval.lisp" :residue 0]

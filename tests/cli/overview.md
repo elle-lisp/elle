@@ -1,16 +1,22 @@
 # The command line's tests
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-29 -->
 
 Elle programs that run the `elle` binary as a subprocess and assert on what each start prints, exits with, and leaves behind.
 
 A flag, an exit code, the help text, a subcommand, or anything `main` decides
 before a program runs is a property of the binary, so a test of it starts the
 binary rather than calling the library. Such a test belongs here, in Elle. So
-does a test of a repository script that starts the binary, such as the commit
-hook or the bytecode parity check. Write it in Rust only when it needs a Rust type
-([testing](../../docs/analysis/testing.md)). A test that starts `elle test`
-belongs to [the runner's tests](../runner/overview.md) instead.
+does a test of a repository tool or script that starts the binary, such as the
+commit hook, the bytecode parity check, or [the landing
+tool](../../tools/land/overview.md). Write it in Rust only when it needs a Rust
+type ([testing](../../docs/analysis/testing.md)). A test that starts `elle
+test` belongs to [the runner's tests](../runner/overview.md) instead.
+
+The landing tool's tests land pull requests from a scratch clone onto a bare
+origin, through a stand-in GitHub client that answers from a state file. Each
+scenario makes its own origin and clone, so no scenario sees another's
+branches.
 
 Each file opens with a call-out that names its subject. The implementation
 suite runs every `.lisp` file at the top of this directory on the rig (`make
