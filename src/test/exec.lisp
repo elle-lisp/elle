@@ -142,14 +142,16 @@
                 :gauges readings)))))
 
 # A value that cannot be copied cannot cross between the main VM and a worker,
-# in either direction (docs/test-runner.md). Both crossings raise :thread-error:
-# the spawn, "spawn: cannot send …", when the thunk captures one, and the join,
-# "cannot send the result: …", when the form's value is one. The message test
-# keeps a worker panic out of the unisolated in-process path, so a panic stays
-# a fail rather than crashing the main VM.
+# in either direction (docs/test-runner.md). The spawn raises :send-error when
+# the thunk captures one, and the join raises :thread-error with :cause
+# :unsendable when the form's value is one. Any other :thread-error, a worker
+# panic among them, stays out of the unisolated in-process path, so it stays a
+# fail rather than crashing the main VM.
 (defn unsendable? [payload]
-  (and (= (get payload :error) :thread-error)
-       (string/contains? (string (get payload :message)) "send")))
+  (match (get payload :error)
+    :send-error true
+    :thread-error (= (get payload :cause) :unsendable)
+    _ false))
 
 (defn exec-thunk-capture [tier thunk out-path err-path]
   (let [outcome (protect (os/join (worker-spawn

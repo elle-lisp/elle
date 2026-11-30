@@ -23,10 +23,15 @@ mod worker;
 ///
 /// The closure takes no arguments, and the spawned thread runs it in a fresh
 /// VM. Its graph crosses as a copy, so a value the copy cannot carry (a fiber,
-/// a file port, an FFI handle) refuses the spawn (docs/impl/send/spawn.md).
+/// a file port, an FFI handle) raises `:send-error` before any thread starts
+/// (docs/impl/send/spawn.md). A thread that cannot start is a `:thread-error`.
 fn spawn_dispatch(args: &[Value], load_stdlib: bool, ctx: &mut NativeCtx) -> (SignalBits, Value) {
     if args[0].as_closure().is_some() {
-        match worker::spawn_closure_impl(args[0], load_stdlib, ctx) {
+        let parcel = match worker::seal_closure(args[0], ctx) {
+            Ok(parcel) => parcel,
+            Err(e) => return (SIG_ERROR, ctx.error("send-error", e)),
+        };
+        match worker::spawn_closure_impl(parcel, load_stdlib, ctx) {
             Ok(val) => (SIG_OK, val),
             Err(e) => (SIG_ERROR, ctx.error("thread-error", e)),
         }

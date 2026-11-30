@@ -63,6 +63,10 @@ pub(crate) fn prim_thread_state(ctx: &mut NativeCtx<'_>, args: &[Value]) -> (Sig
                         let msg = ctx.string(e.clone());
                         (SIG_OK, ctx.array(vec![Value::keyword("failed"), msg]))
                     }
+                    WorkerOutcome::Unsendable(e) => {
+                        let msg = ctx.string(e.clone());
+                        (SIG_OK, ctx.array(vec![Value::keyword("unsendable"), msg]))
+                    }
                     WorkerOutcome::Killed => (SIG_OK, ctx.array(vec![Value::keyword("killed")])),
                 };
             }

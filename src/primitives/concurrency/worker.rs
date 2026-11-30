@@ -76,19 +76,9 @@ fn refusal(e: ImageError) -> String {
     }
 }
 
-/// Spawn `closure` on a new thread, in a fresh VM, and answer its handle.
-///
-/// The closure crosses as a parcel, so a value the move policy refuses fails
-/// the spawn before any thread starts. `load_stdlib` selects the worker
-/// environment: `false` is the light `sys/spawn-vm` worker (primitives and
-/// intrinsics only); `true` is the heavy `sys/spawn` worker, which also holds
-/// the standard library. Either worker boots as its parent did
-/// (docs/impl/image/boot.md).
-pub(super) fn spawn_closure_impl(
-    closure: Value,
-    load_stdlib: bool,
-    ctx: &mut NativeCtx,
-) -> LResult<Value> {
+/// Seal `closure` for a worker under the move policy. A refusal answers the
+/// message of the `:send-error` the spawn raises (docs/impl/send/walk.md).
+pub(super) fn seal_closure(closure: Value, ctx: &mut NativeCtx) -> Result<Parcel, String> {
     // The spawning instance's memo spells the names the parcel carries, so
     // the worker can print them. A VM that was never handed a memo spells
     // none.
@@ -96,9 +86,22 @@ pub(super) fn spawn_closure_impl(
     // SAFETY: a non-null `symbols_ptr` names the memo of the instance that
     // runs this call, which outlives the call.
     let memo = unsafe { ctx.vm().symbols_ptr.as_ref() }.unwrap_or(&empty);
-    let parcel = Parcel::seal(ctx.heap_mut(), memo, closure)
-        .map_err(|e| LError::generic(format!("spawn: cannot send {}", refusal(e))))?;
+    Parcel::seal(ctx.heap_mut(), memo, closure)
+        .map_err(|e| format!("spawn: cannot send {}", refusal(e)))
+}
 
+/// Spawn the closure `parcel` holds on a new thread, in a fresh VM, and answer
+/// its handle.
+///
+/// `load_stdlib` selects the worker environment: `false` is the light
+/// `sys/spawn-vm` worker (primitives and intrinsics only); `true` is the heavy
+/// `sys/spawn` worker, which also holds the standard library. Either worker
+/// boots as its parent did (docs/impl/image/boot.md).
+pub(super) fn spawn_closure_impl(
+    parcel: Parcel,
+    load_stdlib: bool,
+    ctx: &mut NativeCtx,
+) -> LResult<Value> {
     let result_holder: OutcomeSlot = Arc::new(Mutex::new(None));
     let result_clone = result_holder.clone();
     // The kill switch: the handle keeps one end, the worker's VM reads the
@@ -317,7 +320,7 @@ fn run_body(
     let outcome = match result {
         Ok(val) => match Parcel::seal(vm.heap(), symbols, val) {
             Ok(parcel) => WorkerOutcome::Ready(parcel),
-            Err(e) => WorkerOutcome::Failed(format!("cannot send the result: {}", refusal(e))),
+            Err(e) => WorkerOutcome::Unsendable(format!("cannot send the result: {}", refusal(e))),
         },
         Err(_) if vm.kill_switch().pulled() => WorkerOutcome::Killed,
         Err(e) => WorkerOutcome::Failed(e.to_string()),

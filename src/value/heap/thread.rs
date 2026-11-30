@@ -13,9 +13,13 @@ pub enum WorkerOutcome {
     /// A join attached the result, and the handle's box holds it
     /// (docs/impl/send/spawn.md).
     Joined,
-    /// The closure raised, the thread panicked, or the result could not
-    /// cross: the message the join raises as `:thread-error`.
+    /// The closure raised or the thread panicked: the message the join raises
+    /// as `:thread-error`.
     Failed(String),
+    /// The closure answered a value the move policy refuses: the message the
+    /// join raises as `:thread-error` with `:cause :unsendable`
+    /// (docs/impl/send/spawn.md).
+    Unsendable(String),
     /// The kill switch was pulled before the worker ended, and the join
     /// raises `:killed`.
     Killed,

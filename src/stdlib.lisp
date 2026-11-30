@@ -3157,6 +3157,9 @@
                     :ready (get st 1)
                     :failed
                       (error (struct :error :thread-error :message (get st 1)))
+                    :unsendable
+                      (error (struct :error :thread-error :cause :unsendable
+                                     :message (get st 1)))
                     :killed
                       (error (struct :error :killed
                                      :message "join: the worker was killed"))
