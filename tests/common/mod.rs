@@ -1,15 +1,16 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 //! Shared test helpers: the evals, the cached evals property tests use, and scratch directories and their files.
 //!
 //! tests/AGENTS.md
 //!
-//! Five children hold the readers the repository's own tests share:
+//! Six children hold the readers the repository's own tests share:
 //!
 //! - `repo`: the Makefile, the two suites and the source tree
 //! - `makefile`: the Makefile's rules and the targets that record runs
 //! - `passes`: the suite passes a target runs
 //! - `workflows`: the CI workflow files
 //! - `documents`: the list of documents `make doctest` runs
+//! - `land`: a scratch landing for the tests of `tools/land`
 //!
 //! A one-shot eval drives a [`Runtime`], and a cached eval drives the
 //! [`RuntimeCore`] a `Runtime` wraps. Each instance owns its heap, `VM`,
@@ -22,11 +23,14 @@ use elle::runtime::{Runtime, RuntimeCore};
 use elle::{compile_file, eval_all, Value};
 
 pub mod documents;
+mod land;
 mod makefile;
 mod passes;
 mod repo;
 mod workflows;
 
+#[allow(unused_imports)]
+pub use land::*;
 #[allow(unused_imports)]
 pub use makefile::*;
 #[allow(unused_imports)]
