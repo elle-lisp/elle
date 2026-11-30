@@ -100,7 +100,10 @@ Move or a Release of a value whose region the outside owns stops leek with
 frees such a region, and the sweep gives no `:unreached` for one.
 
 A free frees the region it names, and every region whose chain of owners
-reaches that region. A Release frees the region its value's pointer names, and
+reaches that region. A free of a fiber value passes over each region its fiber
+owns and has freed, with what that region owns, because a fiber value frees
+only what its fiber still holds
+([the ownership rules](../../docs/spec/ownership.md)). A Release frees the region its value's pointer names, and
 a Release of an immediate frees nothing.
 
 A value reaches the region its pointer names. A region that is not freed
