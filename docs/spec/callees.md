@@ -59,7 +59,7 @@ each register to the node that writes it, and the unit's closure constants.
 
   (defn callee-of [fun writer constants r]
     "The callee in the register R of FUN, by the node WRITER names for it; CONSTANTS grows."
-    (def w (get writer r))
+    (def w (get writer r {}))
     (def v (get w :value))
     (match (get w :kind)
       :value-const (cond

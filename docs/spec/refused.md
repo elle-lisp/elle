@@ -65,6 +65,8 @@ constants. `kinds` is the set of kinds it refuses whatever their fields:
             (and spec (not (has? node :out))
                  (any? (fn [m] (= m :resumed)) (concat (get spec :params) [(get spec :rest)])))
               kind
+            ; A register that no Param writes holds a callee the compiler cannot read.
+            (not (or (string? f) (array? f) (= (get (get writer f {}) :kind) :param))) kind
             true nil))
       true nil))
 
