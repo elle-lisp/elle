@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-11-30
 //! Primitive definition type for declarative registration.
 //!
 //! docs/cookbook/primitives.md
@@ -288,8 +288,12 @@ pub struct PrimitiveDef {
     pub runs_no_elle: bool,
     /// The native's signature in the vocabulary of signatures
     /// (docs/spec/signature.md), which `compile/primitives` reports. None (the
-    /// default) for a native that declares none, so a call to it is unruled.
+    /// default) for a native that declares none or declares by type.
     pub spec: Option<crate::primitives::spec::Spec>,
+    /// One signature per type keyword of the first argument, for a native that
+    /// runs that type's default method; a call reads the one for the type
+    /// proven there (docs/spec/signature.md). Empty (the default) otherwise.
+    pub by_type: &'static [(&'static str, crate::primitives::spec::Spec)],
 }
 
 impl PrimitiveDef {
@@ -313,6 +317,7 @@ impl PrimitiveDef {
         bits_from_args: None,
         runs_no_elle: false,
         spec: None,
+        by_type: &[],
     };
 
     /// Every spelling that resolves to this primitive: its name, then its
@@ -367,7 +372,7 @@ const fn _default_prim(
 ///
 ///   ```ignore
 ///   primitive!(static SEQ_FIRST: PrimitiveDef = "trait:Sequence:first" => trait_seq_first {
-///       signal: Signal::errors(), arity: Arity::Exact(1), effect: RegionEffect::Mixed
+///       signal: Signal::errors(), arity: Arity::Exact(1), effect: RegionEffect::Funnel
 ///   });
 ///   ```
 macro_rules! primitive {

@@ -1,4 +1,4 @@
-// audited: 2026-11-23
+// audited: 2026-11-30
 //! The rules a native's declaration keeps, checked on hand-built declarations and on every registered one.
 //!
 //! docs/spec/signature.md
@@ -154,11 +154,51 @@ fn a_fresh_mutable_result_returns_no_parameter() {
     );
 }
 
+/// Whether `name` is a keyword `type-of` answers for some tag.
+fn a_type(name: &str) -> bool {
+    (0..64).any(|tag| crate::value::repr::tag_type_name(tag) == Some(name))
+}
+
+#[test]
+fn first_declares_the_method_each_type_runs() {
+    let first = crate::primitives::registration::def_by_name("first").expect("first");
+    let element = Spec::fixed(&[Returned], Alias);
+    let grapheme = Spec::fixed(&[Borrowed], Fresh);
+    let byte = Spec::fixed(&[Borrowed], Immediate);
+    assert_eq!(first.spec, None);
+    assert_eq!(
+        first.by_type,
+        &[
+            ("list", element),
+            ("array", element),
+            ("@array", element),
+            ("string", grapheme),
+            ("@string", grapheme),
+            ("bytes", byte),
+            ("@bytes", byte),
+        ][..]
+    );
+}
+
 #[test]
 fn every_registered_declaration_keeps_the_rules() {
     for def in crate::primitives::registration::canonical_defs() {
         if let Some(spec) = def.spec {
             assert_eq!(spec.check(def.arity), Ok(()), "{}", def.name);
+        }
+        assert!(
+            def.spec.is_none() || def.by_type.is_empty(),
+            "{} declares one signature and one per type",
+            def.name
+        );
+        for (i, (ty, spec)) in def.by_type.iter().enumerate() {
+            assert!(a_type(ty), "{}: {ty} is no type", def.name);
+            assert!(
+                def.by_type[..i].iter().all(|(t, _)| t != ty),
+                "{}: {ty} declared twice",
+                def.name
+            );
+            assert_eq!(spec.check(def.arity), Ok(()), "{} at {ty}", def.name);
         }
     }
 }

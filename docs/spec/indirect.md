@@ -62,6 +62,9 @@ releases `xs` on the edge after the call:
   (def {:stored-of stored-of} stored)
   (def {:sinks sinks :sunk-judged sunk-judged :lends lends} ((import "./sink.md")))
   (def {:extras extras :owner-judged owner-judged} ((import "./owner.md")))
+  (def {:releases releases} ((import "./release.md")))
+  (def {:removal removal} ((import "./removal.md")))
+  (def {:operand operand} ((import "./liveness.md")))
 
   (def ap (fence 'ap :doc "A call through g lends a, so ap releases a after the call."
     :source "(defn ap [g]
@@ -146,5 +149,23 @@ releases `xs` on the edge after the call:
              (def at-apx {:stored (stored-of :apx (calls apx:facts (passing at-outer :g :h)))})
              (= [[:outer 1 [:free :journal]]] (stored-of :outer (calls outer at-apx))))))
 
-  {:passing passing :fences [ap ap2 mp apx outer]})
+  (def fsigs {:returned [[[:typed :first :list] 0]]})
+
+  (def mf (fence 'mf :doc "Where a call site passes first, r is read out of the list x that mf makes."
+    :source "(defn mf [f]
+  (def x (list (array 1)))    ; 0  x is made
+  (def r (f x))               ; 1  x is lent to f, and r is its result
+  (length r))                 ; 2  r is used   3  the exit"
+    :facts {:next  (steps 3)
+            :param [[:f 0]]
+            :alloc [[:x 0]]
+            :call  [[:r [:typed :f :list] 1]]
+            :arg   [[:x 0 1]]
+            :use   [[:f 1] [:x 1] [:r 2]]}
+    :check (fn [mf]
+             (def after ((after-calls (passing fsigs :f :first)) mf))
+             (and (= [[:r :x 1]] (after :read))
+                  (= [[:x 2 3]] (releases after (ownership after) removal operand))))))
+
+  {:passing passing :fences [ap ap2 mp apx outer mf]})
 ```

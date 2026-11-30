@@ -116,17 +116,22 @@ the facts of a call to the callee `f`:
   (def one (fn [] 1))
   (def two (fn [] 2))
   (def names (fence 'names
-    :doc "A native, a closure constant, a closure id and the function itself each name a callee; another register names itself, as does one no instruction writes."
-    :facts ["%push-array-mut" [:constant 0] [:closure 4] [:closure 3] [:constant 1] 5 [:constant 0] 6]
+    :doc "A native, a closure constant, a closure id and the function itself each name a callee; another register names itself, as does one no instruction writes; a native that declares by type names the type proven of its first argument."
+    :facts ["%push-array-mut" [:constant 0] [:closure 4] [:closure 3] [:constant 1] 5 [:constant 0] 9
+            [:typed "first" :list] [:typed "first" :@array] [:typed "first" nil]]
     :check (fn [want]
              (def writer {0 {:kind :value-const :value push-fn} 1 {:kind :value-const :value one}
                           2 {:kind :make-closure :closure-id 4} 3 {:kind :load-self}
-                          4 {:kind :value-const :value two} 5 {:kind :param :index 0}})
+                          4 {:kind :value-const :value two} 5 {:kind :param :index 0}
+                          6 {:kind :value-const :value (get (native "first") :fn)}
+                          7 {:kind :list :dst 7 :head 5 :tail 5} 8 {:kind :make-array-mut :dst 8 :elements []}})
              (def constants @[])
-             (= want (->array (map (fn [r] (callee-of {:id 3} writer constants r)) [0 1 2 3 4 5 1 6]))))))
+             (def calls (concat (map (fn [r] {:kind :call :func r :args []}) [0 1 2 3 4 5 1 9])
+                                (map (fn [x] {:kind :call :func 6 :args [x]}) [7 8 5])))
+             (= want (->array (map (fn [node] (callee-of {:id 3} writer constants node)) calls))))))
 
   (def call (fence 'call
-    :doc "A call names its callee and arguments, and a native's signature makes, resumes, crosses, hands over its payload, and stores into an argument or its result."
+    :doc "A call names its callee and arguments, and a native's signature, or its signature for a proven type, makes, resumes, crosses, hands over its payload, and stores into an argument or its result."
     :facts [{:call [[4 "%push-array-mut" 4]] :arg [[3 0 4] [2 1 4]] :store [[2 3 4]]}
             {:call [[5 "array" 5]] :arg [[1 0 5] [2 1 5]] :alloc [[5 5]] :immutable [5]
              :operand [[1 5 5] [2 5 5]]}
@@ -136,12 +141,18 @@ the facts of a call to the callee `f`:
             {:call [[10 [:closure 2] 8]] :arg [[1 0 8]]}
             {:call [[11 "%thaw" 9]] :arg [[1 0 9]] :alloc [[11 9]] :store [[1 11 9]]}
             {:call [[12 "fiber/new" 10]] :arg [[1 0 10] [2 1 10]] :alloc [[12 10]]
-             :store [[1 12 10]]}]
+             :store [[1 12 10]]}
+            {:call [[13 [:typed "first" :string] 11]] :arg [[1 0 11]] :alloc [[13 11]] :immutable [13]}
+            {:call [[14 [:typed "first" :list] 12]] :arg [[1 0 12]]}
+            {:call [[15 [:typed "first" nil] 13]] :arg [[1 0 13]]}]
     :check (fn [want]
              (def got [(call-facts "%push-array-mut" 4 [3 2] 4) (call-facts "array" 5 [1 2] 5)
                        (call-facts "fiber/resume" 6 [7 8] 6) (call-facts "@array" 9 [1] 7)
                        (call-facts [:closure 2] 10 [1] 8) (call-facts "%thaw" 11 [1] 9)
-                       (call-facts "fiber/new" 12 [1 2] 10)])
+                       (call-facts "fiber/new" 12 [1 2] 10)
+                       (call-facts [:typed "first" :string] 13 [1] 11)
+                       (call-facts [:typed "first" :list] 14 [1] 12)
+                       (call-facts [:typed "first" nil] 15 [1] 13)])
              (all? (fn [i] (same? (get want i) (get got i))) (range (length want))))))
 
   {:callee-of callee-of :call-facts call-facts :fences [names call]})

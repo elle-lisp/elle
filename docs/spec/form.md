@@ -138,6 +138,11 @@ answers to a signature in the same layout. It is nil for any other native.
                             (= [:itself 0] (get ins :result)))))
             (example 'fiber/resume :doc "fiber/resume passes its value to the fiber."
               :check (fn [] (= :crosses (get (get (native "fiber/resume") :spec) :rest))))
-            (example 'first :doc "first declares no signature."
-              :check (fn [] (nil? (get (native "first") :spec))))]})
+            (example 'first :doc "first declares by type: a list's element is an alias, and a string's grapheme fresh."
+              :check (fn []
+                       (def by (get (native "first") :by-type))
+                       (and (nil? (get (native "first") :spec))
+                            (= [:returned] (get (get by :list) :params))
+                            (= :alias (get (get by :list) :result))
+                            (= :fresh (get (get by :string) :result)))))]})
 ```

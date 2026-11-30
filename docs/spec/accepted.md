@@ -15,11 +15,14 @@ that takes one, so the release of `a` lies at that block's first step.
 `returned` holds no release of the array it returns, and `crossed` none of the
 array its Emit hands to the parent. In `spawned`, `fiber/new` stores `k` into
 the fiber value `f`, and `k` borrows the immutable `x`, so `x` is released
-after the last use of `f`. A count instruction stays refused in `counted`:
+after the last use of `f`. In `typed`, a List makes `x`, so the call to `first`
+reads the declaration for a list, and `x` is released after the use of the
+element `r`. A count instruction stays refused in `counted`:
 
 ```lisp
 (fn []
   (def {:fence fence} ((import "../spec.md")))
+  (def {:native native} ((import "./form.md")))
   (def {:function function :make-block make-block} ((import "./points.md")))
   (def {:judges judges :alone alone :step step :release release :ret ret :made made :spawn spawn}
     ((import "./verifier.md")))
@@ -68,6 +71,15 @@ after the last use of `f`. A count instruction stays refused in `counted`:
     :facts [{}]
     :check (judges (alone (spawn [(step :length 5 :src 4) (release 4) (release 1)]) (ret 5)) {})))
 
+  ; x in 1 is a list; first in 2 is called on x at 3 into r in 3; r used at 4, x released at 5.
+  (def typed (fence 'typed :doc "A call to first on a proven list reads its result out of the list."
+    :facts [{}]
+    :check (judges (alone [(step :const 0 :value nil) (step :list 1 :head 0 :tail 0)
+                           (step :value-const 2 :value (get (native "first") :fn))
+                           (step :call 3 :func 2 :args [1]) (step :length 4 :src 3) (release 1)]
+                          (ret 4))
+                   {:returned [[[:typed "first" :list] 0]]})))
+
   (def counted (fence 'counted :doc "A count instruction stays refused."
     :facts [{:refused [[:decref-region 3]]}]
     :check (judges (alone [(made 0) (step :length 1 :src 0) (release 0)
@@ -75,5 +87,5 @@ after the last use of `f`. A count instruction stays refused in `counted`:
                           (ret 1))
                    {})))
 
-  {:fences [clean edge returned crossed spawned counted]})
+  {:fences [clean edge returned crossed spawned typed counted]})
 ```

@@ -71,16 +71,17 @@ constants. `kinds` is the set of kinds it refuses whatever their fields:
       true nil))
 
   (def refusals (fence 'refusals
-    :doc "Each refused kind, a slot read, an eval that passes an environment, an undeclared native, a value taken out with no out register and a callee no parameter holds are refused, and nothing else."
+    :doc "Each refused kind, a slot read, an eval that passes an environment, an undeclared native or one with no declaration for its argument's proven type, a value taken out with no out register and a callee no parameter holds are refused, and nothing else."
     :facts [:get nil :load-capture-raw nil :eval "first" nil :decref-region nil
-            :store-capture-cell nil :call nil nil :call :tail-call nil]
+            :store-capture-cell nil :call nil nil :call :tail-call nil nil "first"]
     :check (fn [want]
              (def writer {0 {:kind :const :value nil} 1 {:kind :param :index 0}
                           2 {:kind :value-const :value (get (native "first") :fn)}
                           3 {:kind :value-const :value (get (native "%push-array-mut") :fn)}
                           5 {:kind :value-const :value (get (native "fiber/resume") :fn)}
                           6 {:kind :call :dst 6 :func 3 :args [1 0]}
-                          8 {:kind :make-closure :dst 8 :closure-id 2}})
+                          8 {:kind :make-closure :dst 8 :closure-id 2}
+                          9 {:kind :list :dst 9 :head 0 :tail 0}})
              (def nodes [{:kind :get :dst 4 :obj 1 :key 0}
                          {:kind :load-capture-raw :dst 4 :index 0}
                          {:kind :load-capture-raw :dst 4 :index 1}
@@ -98,7 +99,10 @@ constants. `kinds` is the set of kinds it refuses whatever their fields:
                          {:kind :call :dst 4 :func 1 :args [0]}
                          {:kind :call :dst 4 :func 6 :args [1]}
                          {:kind :tail-call :dst 4 :func 7 :args [1]}
-                         {:kind :call :dst 4 :func 8 :args [1]}])
+                         {:kind :call :dst 4 :func 8 :args [1]}
+                         ; first on a list a List makes, and on a call's result, whose type no step proves.
+                         {:kind :call :dst 4 :func 2 :args [9]}
+                         {:kind :call :dst 4 :func 2 :args [6]}])
              (= want (->array (map (fn [n] (refusal {:captures ['a]} writer @[] n)) nodes))))))
 
   {:refusal refusal :kinds kinds :fences [refusals]})
