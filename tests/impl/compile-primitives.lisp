@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # compile/primitives answers each Rust primitive's metadata, its declared signature included.
 # docs/spec/form.md
 
@@ -81,6 +81,8 @@
         "a fresh struct borrows each key and each value")
 (assert (declares? "@array" [] [:stored :result] :fresh)
         "a fresh @array takes each element")
+(assert (declares? "@struct" [] [:stored :result] :fresh)
+        "a fresh @struct takes each key and each value")
 (assert (declares? "%push-array" [:returned [:stored :result]] nil :fresh)
         "a fresh array borrows the old elements and takes the new one")
 (assert (declares? "%push-array-mut" [:returned [:stored [:param 0]]] nil
@@ -100,10 +102,11 @@
 (assert (nil? (get (find-prim "%thaw") :spec)) "%thaw declares nothing")
 
 # A fresh result is immutable unless its native declares it mutable, and only
-# @array declares that. A :spec with no :mutable key answers nil, so the test
-# for false fails on it too.
-(assert (= true (get (get (find-prim "@array") :spec) :mutable))
-        "a fresh @array is declared mutable")
+# @array and @struct declare that. A :spec with no :mutable key answers nil,
+# so the test for false fails on it too.
+(each name in ["@array" "@struct"]
+  (assert (= true (get (get (find-prim name) :spec) :mutable))
+          (string "a fresh " name " is declared mutable")))
 (each name in ["array" "list" "struct" "%pair" "%push-array" "%push-array-mut"
                "insert" "fiber/resume" "%freeze"]
   (assert (= false (get (get (find-prim name) :spec) :mutable))

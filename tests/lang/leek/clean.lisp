@@ -100,4 +100,11 @@
    ["error-key :message"
     (error-key :struct-has-key :message :over pushes-frozen) []]
    ["error-rest :kind" (error-rest [:error] :kind) []]
-   ["error-rest host" (error-rest [:message] :error :over pushes-frozen) []]])
+   ["error-rest host" (error-rest [:message] :error :over pushes-frozen) []]
+   ["keyed :k @struct" [(keyed :k "@struct")] []]
+   ["keyed :j @struct" [(keyed :j "@struct")] []]
+   ["read-by or-nil" [(read-by :struct-get-or-nil)] []]
+   ["read-by destructure" [(read-by :struct-get-destructure)] []]
+   ["read-by has-key" [(read-by :struct-has-key)] []]
+   ["rested :j" [(rested (fn [r] (key-of :struct-get-or-nil 7 r :j)))] []]
+   ["rested type" [(rested (fn [r] (kind-of :type-of 7 r)))] []]])

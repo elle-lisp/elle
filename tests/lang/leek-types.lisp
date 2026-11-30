@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # Leek answers a TypeOf, each type check and an ArrayMutLen for an immediate as the host does, and for a pointer by its region's shape.
 # src/leek/rules.md
 #
@@ -11,7 +11,8 @@
 # ArrayMutLen of a pair, and one that took a mutable array alone would answer
 # 0 for an array. A leek that read a cell as a host value would answer a type
 # for it, and 0 for its ArrayMutLen. A leek with no witness of a struct would
-# stop its TypeOf with :bad-operand.
+# stop its TypeOf with :bad-operand, and one with no witness of a mutable
+# struct would stop each kind of the :struct-mut sample with :bad-operand.
 
 (include-file "leek/helpers.lisp")
 
@@ -26,19 +27,21 @@
    [:array [(const-of 0 7) (native-of 1 "array") (call-of 5 1 [0 0])] true]
    [:pair [(const-of 0 7) (const-of 1 ()) (pair-of 5 0 1)] true]
    [:closure [(closure-of 5 0 [])] true]
-   [:struct [(const-of 0 :k) (native-of 1 "struct") (call-of 5 1 [0 0])] true]])
+   [:struct [(const-of 0 :k) (native-of 1 "struct") (call-of 5 1 [0 0])] true]
+   [:struct-mut [(const-of 0 :k) (native-of 1 "@struct") (call-of 5 1 [0 0])]
+    true]])
 
 (def k (function [(make-block 0 [(const-of 0 nil)] (ret 0))] :id 0))
 
 (defn answer-of [kind sample]
-  "What leek returns for KIND of the value of SAMPLE, which has to draw no verdict."
+  "What leek returns for KIND of the value of SAMPLE, which has to draw no
+   verdict. A run that stops returns nil, and fails the assertion."
   (def [name instrs frees?] sample)
   (def after (if frees? [(release 5)] []))
   (def answer
-    (leek [(function [(make-block 0 (concat instrs [(kind-of kind 9 5)] after)
-                                  (ret 9))]) k]))
-  (assert (empty? (get answer :verdicts))
-          (string kind " of " name ": no verdict"))
+    (run-of [(function [(make-block 0 (concat instrs [(kind-of kind 9 5)] after)
+                                    (ret 9))]) k]))
+  (assert (= [] (get answer :verdicts)) (string kind " of " name ": no verdict"))
   (get answer :result))
 
 (def types
@@ -54,7 +57,8 @@
    :array :array
    :pair :list
    :closure :closure
-   :struct :struct})
+   :struct :struct
+   :struct-mut :@struct})
 
 # Each type check, and the samples it is true for.
 (def checks
@@ -70,7 +74,7 @@
    :is-array-mut |:array-mut|
    :is-closure |:closure|
    :is-struct |:struct|
-   :is-struct-mut ||
+   :is-struct-mut |:struct-mut|
    :is-set ||
    :is-set-mut ||
    :is-string ||
