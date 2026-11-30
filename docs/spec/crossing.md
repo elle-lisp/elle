@@ -155,6 +155,19 @@ and is returned after:
             :use   [[:f 1] [:w 1] [:w 2]]}
     :check (fn [ua] (= [[:w 1]] (cross-refusals ua)))))
 
+  (def uo (fence 'uo :doc "A value used after it crosses into a fiber value the function owns is refused."
+    :source "(defn uo [g]
+  (def f (fiber/new g |:yield|))   ; 0  f is made
+  (def w @[1])                    ; 1  w is made
+  (fiber/resume f w)              ; 2  w crosses, and f is resumed
+  (length w))                     ; 3  w is used   4  the exit"
+    :facts {:next   (steps 4)
+            :alloc  [[:f 0] [:w 1]]
+            :resume [[:f 2]]
+            :cross  [[:w 2]]
+            :use    [[:f 2] [:w 2] [:w 3]]}
+    :check (fn [uo] (= [[:w 2]] (cross-refusals uo)))))
+
   (def sh (fence 'sh :doc "A value that borrows from one that stays is refused."
     :source "(defn sh []
   (def m @[@[1]])             ; 0  m is made
@@ -210,7 +223,7 @@ and is returned after:
             :use       [[:x 0] [:n 1] [:n 2]]}
     :check (fn [yn] (empty? (cross-refusals yn)))))
 
-  {:crossing crossing :cross-refusals cross-refusals :fences [drive produce ua sh kc km yn]})
+  {:crossing crossing :cross-refusals cross-refusals :fences [drive produce ua uo sh kc km yn]})
 ```
 
 ## Not written yet
