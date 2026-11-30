@@ -1,6 +1,6 @@
 # Sending a region: the plan
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 The order the send design lands in, the pins each milestone lands with, and
 the risks still open.
@@ -209,24 +209,15 @@ guards a behavior its milestone must keep.
 
 ## Open risks
 
-1. **Small messages on a crossed channel.** A parcel holds whole pages, so a
-   one-integer struct sent across threads costs a page claim, a detach and an
-   attach. Measure message throughput on a crossed channel before the channels
-   milestone lands. A small-message path that copies into a page the channel
-   owns is the candidate answer.
-2. **Pages migrate between pools.** A worker that sends steadily moves its
-   pages into the receiver's pool, and `--page-pool-max` bounds what the
-   receiver caches. Measure a producer and a consumer at a steady rate for
-   unbounded growth in either pool.
-3. **Join identity is a change users see.** A program that mutated one join's
+1. **Join identity is a change users see.** A program that mutated one join's
    answer and expected the next join to be fresh reads the mutation. The
    corpus has no such program.
-4. **Fills by insertion.** A reserved `@set` or `@struct` fills one entry at a
+2. **Fills by insertion.** A reserved `@set` or `@struct` fills one entry at a
    time. Measure a 10⁵-entry `@struct` crossing a spawn against the bundle it
    replaces, before the spawn milestone lands.
-5. **A channel that holds its own half.** A parcel in a channel's prefix or
+3. **A channel that holds its own half.** A parcel in a channel's prefix or
    buffer can carry that channel's last receiver. The channel then owns the
    parcel that owns it, and the pages stay mapped until the process ends.
-6. **Boot keeps source order.** A boot graph that held a set or a struct
+4. **Boot keeps source order.** A boot graph that held a set or a struct
    whose order reads an address would hydrate out of order. No pin shows that
    the boot graph holds none.
