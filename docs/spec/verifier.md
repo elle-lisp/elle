@@ -1,6 +1,6 @@
 # The verifier's checks, in Datalog
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 How the verifier checks each release in a function of the region IR against the spec's releases, as Datalog that runs on proof.
 
@@ -91,9 +91,8 @@ that takes one, so the release of `a` lies at that block's first step.
 
 `returned` holds no release of the array it returns, and `crossed` none of the
 array its Emit hands to the parent. A count instruction stays refused in
-`counted`. In `claimed`, the callee's claim that its result is fresh makes the
-fiber hold `r`, and without the claim the release of `r` is not the fiber's.
-[Faults](faults.md) holds a unit for each fault the checks refuse:
+`counted`. [Faults](faults.md) holds a unit for each fault the checks refuse,
+and [taken](taken.md) a unit for each value the fiber comes to hold:
 
 ```lisp
 (fn []
@@ -234,19 +233,8 @@ fiber hold `r`, and without the claim the release of `r` is not the fiber's.
                           (ret 1))
                    {})))
 
-  ; k in 0 is called at 1 into r in 1; k released at 2; r used at 3 and released at 4.
-  (def claimed-unit
-    (alone [(step :make-closure 0 :closure-id 1 :captures []) (step :call 1 :func 0 :args [])
-            (release 0) (step :length 2 :src 1) (release 1)]
-           (ret 2)))
-  (def claimed (fence 'claimed :doc "A callee claimed fresh gives the fiber its result."
-    :facts [[{}] [{:foreign [[1 4]]}]]
-    :check (fn [[with without]]
-             (and ((judges claimed-unit {:fresh [[:closure 1]]}) with)
-                  ((judges claimed-unit {}) without)))))
-
   {:verify verify :judges judges :alone alone :step step :release release :ret ret :made made
-   :fences [clean edge returned crossed counted claimed]})
+   :fences [clean edge returned crossed counted]})
 ```
 
 ## Not written yet

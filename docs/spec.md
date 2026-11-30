@@ -1,6 +1,6 @@
 # The language specification
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 What the specification of Elle holds, what it leaves to an implementation, and
 how a test says which of the two it checks.
@@ -125,6 +125,7 @@ test of when memory is released lives in the implementation suite.
 | What the verifier refuses | [refused](spec/refused.md) |
 | The verifier's checks, in Datalog | [verifier](spec/verifier.md) |
 | Faults the verifier refuses | [faults](spec/faults.md) |
+| Values the fiber comes to hold, in the verifier | [taken](spec/taken.md) |
 | The rules in Datalog | [datalog](spec/datalog.md) |
 | Liveness in Datalog | [liveness](spec/liveness.md) |
 | Release in Datalog | [release](spec/release.md) |

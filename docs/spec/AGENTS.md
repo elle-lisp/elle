@@ -46,6 +46,7 @@ Up: [..](../AGENTS.md)
 - [states.md](states.md) — **A result in two states, in Datalog** How a value fresh on one path and a parameter or free name itself on another is refused after the join, as Datalog on proof.
 - [steps.md](steps.md) — **Group stores, in Datalog** How functions that call each other derive their stored facts in steps that only withdraw a fact, as Datalog that runs on proof.
 - [stored.md](stored.md) — **Stored parameters, in Datalog** How a function is found to store a parameter into a place, read from a probe of its body, as Datalog that runs on proof.
+- [taken.md](taken.md) — **Values the fiber comes to hold, in the verifier** Hand-built units in which the fiber comes to hold a value that no step of the function makes, and the verdicts each one draws.
 - [through.md](through.md) — **Free-name borrows, in Datalog** How a caller reads a result borrowed through a callee's free name: from a definition it names, or from the callee, as Datalog on proof.
 - [unused.md](unused.md) — **An unused parameter, in Datalog** How a value handed to a block parameter that no later step uses is released after the jump, as Datalog that runs on proof.
 - [verifier.md](verifier.md) — **The verifier's checks, in Datalog** How the verifier checks each release in a function of the region IR against the spec's releases, as Datalog that runs on proof.
