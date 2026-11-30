@@ -1,8 +1,11 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! The select primitives: poll a set of receivers, or park the fiber until one is ready.
 //!
 //! docs/threads.md
 //! docs/io/timeout.md
+//!
+//! Both read a receiver set through the one receive in receive.rs, which
+//! reads each prefix before the crossbeam buffers.
 
 use super::*;
 use crate::primitives::kwarg::extract_bound;
@@ -20,43 +23,20 @@ pub(in crate::primitives::chan) fn prim_chan_try_select(
     args: &[Value],
 ) -> (SignalBits, Value) {
     match with_receivers(&args[0], "chan/try-select", ctx, |recvs, ctx| {
-        let borrows: Vec<_> = recvs.iter().map(|r| r.0.borrow()).collect();
-        let mut sel = crossbeam_channel::Select::new();
-        let mut rxs: Vec<&crossbeam_channel::Receiver<Message>> = Vec::with_capacity(borrows.len());
-        for (i, b) in borrows.iter().enumerate() {
-            match b.as_ref() {
-                Some(rx) => {
-                    rxs.push(rx);
-                    sel.recv(rx);
-                }
-                None => {
-                    return (
-                        SIG_ERROR,
-                        ctx.error(
-                            "state-error",
-                            format!("chan/try-select: receiver at index {} is closed", i),
-                        ),
-                    );
-                }
-            }
+        match next(recvs) {
+            Ok(Next::Got(i, m)) => deliver(ctx, "chan/try-select", m, |ctx, v| {
+                ctx.array(vec![Value::int(i as i64), v])
+            }),
+            Ok(Next::Empty) => (SIG_OK, ctx.array(vec![Value::keyword("empty")])),
+            Ok(Next::Disconnected) => (SIG_OK, ctx.array(vec![Value::keyword("disconnected")])),
+            Err(i) => (
+                SIG_ERROR,
+                ctx.error(
+                    "state-error",
+                    format!("chan/try-select: receiver at index {} is closed", i),
+                ),
+            ),
         }
-        // Bind so the SelectedOperation temporary is dropped before
-        // `borrows` at the end of the closure scope.
-        let outcome = match sel.try_select() {
-            Ok(oper) => {
-                let index = oper.index();
-                match oper.recv(rxs[index]) {
-                    Ok(Message::Value(v)) => {
-                        let result = ctx.array(vec![Value::int(index as i64), v]);
-                        release_received_message(ctx, v);
-                        (SIG_OK, result)
-                    }
-                    Err(_) => (SIG_OK, ctx.array(vec![Value::keyword("disconnected")])),
-                }
-            }
-            Err(_) => (SIG_OK, ctx.array(vec![Value::keyword("empty")])),
-        };
-        outcome
     }) {
         Ok(v) => v,
         Err(e) => e,
@@ -70,8 +50,8 @@ pub(in crate::primitives::chan) fn prim_chan_try_select(
 /// (docs/io/timeout.md).  Three possible returns:
 ///
 /// - `[:ready index msg]` — fast path: after registering the wake fd in
-///   every receiver's `WakeList`, a final `try_select` saw a value
-///   already in the channel.  No yield happened; the caller can use
+///   every receiver's `WakeList`, a final receive found a message
+///   already waiting.  No yield happened; the caller can use
 ///   the returned `index`/`msg` directly without calling
 ///   `chan/try-select`.
 /// - `[:disconnected]` — same fast path, but the ready receiver was
@@ -140,50 +120,14 @@ pub(in crate::primitives::chan) fn prim_chan_wait_ready(
         // closed receiver here falls through to the yield path; the
         // wake from chan/close-recv will unblock us promptly and the
         // wrapper's chan/try-select reports the closure.
-        //
-        // Done inside an inner block so the borrows / Select / rxs all
-        // drop before we either build the guard early (fast return) or
-        // hand it to the yield IoRequest.
-        let recheck: Option<Value> = {
-            let borrows: Vec<_> = recvs.iter().map(|r| r.0.borrow()).collect();
-            let mut sel = crossbeam_channel::Select::new();
-            let mut rxs: Vec<&crossbeam_channel::Receiver<Message>> =
-                Vec::with_capacity(borrows.len());
-            let mut all_open = true;
-            for b in borrows.iter() {
-                match b.as_ref() {
-                    Some(rx) => {
-                        rxs.push(rx);
-                        sel.recv(rx);
-                    }
-                    None => {
-                        all_open = false;
-                        break;
-                    }
-                }
+        let recheck = match next(recvs) {
+            Ok(Next::Got(i, m)) => Some(deliver(ctx, "chan/wait-ready", m, |ctx, v| {
+                ctx.array(vec![Value::keyword("ready"), Value::int(i as i64), v])
+            })),
+            Ok(Next::Disconnected) => {
+                Some((SIG_OK, ctx.array(vec![Value::keyword("disconnected")])))
             }
-            if all_open {
-                match sel.try_select() {
-                    Ok(oper) => {
-                        let index = oper.index();
-                        Some(match oper.recv(rxs[index]) {
-                            Ok(Message::Value(v)) => {
-                                let result = ctx.array(vec![
-                                    Value::keyword("ready"),
-                                    Value::int(index as i64),
-                                    v,
-                                ]);
-                                release_received_message(ctx, v);
-                                result
-                            }
-                            Err(_) => ctx.array(vec![Value::keyword("disconnected")]),
-                        })
-                    }
-                    Err(_) => None,
-                }
-            } else {
-                None
-            }
+            Ok(Next::Empty) | Err(_) => None,
         };
 
         let guard = ChanSelectGuard::new(poll_fd, wake_fd, wake_lists, trace);
@@ -191,7 +135,7 @@ pub(in crate::primitives::chan) fn prim_chan_wait_ready(
             // Nothing parks, so the guard's drop deregisters the wake fd and
             // closes the pair now.
             drop(guard);
-            return (SIG_OK, result);
+            return result;
         }
 
         let cell = ChanSelectGuardCell::new(guard);

@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! Channel primitives — crossbeam-channel wrappers for inter-fiber messaging.
 //!
 //! docs/threads.md
@@ -19,12 +19,14 @@ use crate::value::types::Arity;
 use crate::value::Value;
 
 mod prims;
+mod receive;
 mod shared;
 #[cfg(test)]
 mod tests;
 mod wake;
 use prims::*;
-pub(crate) use shared::{Message, Shared};
+use receive::{deliver, next, Next};
+pub(crate) use shared::{Message, Phase, Shared};
 use wake::make_wake_fd;
 pub use wake::{ChanSelectGuard, ChanSelectGuardCell, WakeList};
 
@@ -117,12 +119,13 @@ primitive! {
     "chan/send" => prim_chan_send {
         signal: Signal::errors(),
         arity: Arity::Exact(2),
-        doc: "Non-blocking send. Returns [:ok], [:full], or [:disconnected].",
+        doc: "Non-blocking send. Returns [:ok], [:full], or [:disconnected]. Once a half of the channel has crossed to another thread, a heap message is copied, and one the copy cannot carry raises :send-error.",
         params: &["sender", "msg"],
         category: "chan",
         example: "(chan/send sender 42)",
         // `Sends`, not `Stores`: the message (arg 1) crosses to the receiving
-        // fiber (by pointer — `prim_chan_send` enqueues the value itself).
+        // fiber (by pointer on a channel that stays on its thread, as a parcel
+        // on one that does not; docs/impl/send/channels.md).
         // The store is seam-counted (`retain_sent_message` on a successful
         // enqueue, lowered by `release_received_message` at the receive), so the
         // solver records no edge; the fiber-frontier escape of the message is the

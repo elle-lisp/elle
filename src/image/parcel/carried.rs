@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! A carried value: the Rust-side object a parcel holds for a slot the sender reserved, and what its traits slot crosses as.
 //!
 //! docs/impl/send/walk.md
@@ -50,7 +50,23 @@ pub(crate) struct Carried {
     traits: Traits,
 }
 
+/// A carried channel half, which the channel step of a seal settles
+/// (docs/impl/send/channels.md).
+pub(crate) enum Half<'a> {
+    Sender(&'a Arc<Shared>),
+    Receiver(&'a crossbeam_channel::Receiver<Message>, &'a Arc<Shared>),
+}
+
 impl Carried {
+    /// The channel half this entry carries, if it carries one.
+    pub(crate) fn half(&self) -> Option<Half<'_>> {
+        match &self.object {
+            Object::Sender(_, shared) => Some(Half::Sender(shared)),
+            Object::Receiver(rx, shared) => Some(Half::Receiver(rx, shared)),
+            Object::Port(_) | Object::Type(_) => None,
+        }
+    }
+
     /// The entry for `v`, whose object is `obj`, with `traits`. A refusal
     /// answers what stops the carry, for the walk to word under its policy.
     pub(crate) fn take(v: Value, obj: &HeapObject, traits: Traits) -> Result<Carried, String> {

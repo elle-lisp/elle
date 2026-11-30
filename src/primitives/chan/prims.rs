@@ -1,8 +1,9 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! The channel primitives: make a channel, send, receive, clone and close; the select pair lives in `select`.
 //!
 //! docs/threads.md
 //! docs/impl/region/effects.md
+//! docs/impl/send/channels.md
 
 use super::*;
 use crate::primitives::ctx::NativeCtx;
@@ -26,20 +27,13 @@ use crate::primitives::ctx::NativeCtx;
 /// (tests/impl/region-chan-send-owned-param-uaf.lisp). Call this only after a
 /// successful enqueue; a `[:full]`/`[:disconnected]` send stores nothing.
 ///
-/// Guarded by `value_in_region_store`: a message minted on a foreign heap (a
-/// value that arrived over a cross-thread channel and is re-sent) is a borrow
-/// this store neither counts nor may free. An immediate message has no region
-/// and no-ops.
+/// Only a message that rides as the value itself takes it. A parcel's pages
+/// have left this heap (docs/impl/send/channels.md), and an immediate message
+/// has no region and no-ops.
 fn retain_sent_message(ctx: &mut NativeCtx, msg: Value) {
     let heap = ctx.heap_mut();
-    if heap.value_in_region_store(msg) {
-        let region = crate::value::arena::region_of(heap, msg);
-        crate::value::arena::incref_for_escape(
-            heap,
-            region,
-            crate::value::arena::EscapeSite::ChanSend,
-        );
-    }
+    let region = crate::value::arena::region_of(heap, msg);
+    crate::value::arena::incref_for_escape(heap, region, crate::value::arena::EscapeSite::ChanSend);
 }
 
 /// Lower the incoming count the send bumped, now that this message has left the
@@ -51,16 +45,13 @@ fn retain_sent_message(ctx: &mut NativeCtx, msg: Value) {
 /// built. That result's own reference then holds the message across the
 /// release; releasing first could free it under the read.
 ///
-/// Guarded by `value_in_region_store`. A cross-thread message (a `sys/spawn`
-/// worker sending by pointer) lives in the sending thread's heap: a foreign
-/// borrow this store neither counts nor may free. Its send-side incref lands on
-/// that heap and is balanced there, never here. An immediate message has no region and no-ops.
-fn release_received_message(ctx: &mut NativeCtx, msg: Value) {
+/// A message that rides as the value itself lies in this store, because it
+/// never leaves its home thread (docs/impl/send/channels.md). An immediate
+/// message has no region and no-ops.
+pub(super) fn release_received_message(ctx: &mut NativeCtx, msg: Value) {
     let heap = ctx.heap_mut();
-    if heap.value_in_region_store(msg) {
-        let region = crate::value::arena::region_of(heap, msg);
-        crate::value::arena::decref_region(heap, region);
-    }
+    let region = crate::value::arena::region_of(heap, msg);
+    crate::value::arena::decref_region(heap, region);
 }
 
 /// Helper: extract `&ChanSender` from a Value or return a type error.
@@ -200,7 +191,9 @@ pub(super) fn prim_chan_new(
 
 /// `(chan/send sender msg)` — non-blocking send.
 ///
-/// Returns `[:ok]`, `[:full]`, or `[:disconnected]`.
+/// Returns `[:ok]`, `[:full]`, or `[:disconnected]`. A heap message on a
+/// channel a half of which has left its thread crosses as a parcel, and one
+/// the move policy refuses raises `:send-error` (docs/impl/send/channels.md).
 pub(super) fn prim_chan_send(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
@@ -216,10 +209,30 @@ pub(super) fn prim_chan_send(
         None => return (SIG_OK, ctx.array(vec![Value::keyword("disconnected")])),
     };
 
-    let result = tx.try_send(Message::Value(args[1]));
-    match result {
+    let msg = args[1];
+    let sealed = msg.is_heap() && sender.1.phase() != Phase::Local;
+    let message = if sealed {
+        // A full channel answers before the seal copies anything.
+        if tx.is_full() {
+            return (SIG_OK, ctx.array(vec![Value::keyword("full")]));
+        }
+        match ctx.seal_parcel(msg) {
+            Ok(parcel) => Message::Sealed(parcel),
+            Err(e) => {
+                let text = format!("chan/send: cannot send {}", e.refusal());
+                return (SIG_ERROR, ctx.error("send-error", text));
+            }
+        }
+    } else {
+        Message::Value(msg)
+    };
+
+    // A race that fills the channel after the check drops the parcel.
+    match tx.try_send(message) {
         Ok(()) => {
-            retain_sent_message(ctx, args[1]);
+            if !sealed {
+                retain_sent_message(ctx, msg);
+            }
             sender.1.wake_all();
             (SIG_OK, ctx.array(vec![Value::keyword("ok")]))
         }
@@ -242,20 +255,12 @@ pub(super) fn prim_chan_recv(
         Err(e) => return e,
     };
 
-    let inner = receiver.0.borrow();
-    let rx = match inner.as_ref() {
-        Some(rx) => rx,
-        None => return (SIG_OK, ctx.array(vec![Value::keyword("disconnected")])),
-    };
-
-    match rx.try_recv() {
-        Ok(Message::Value(v)) => {
-            let result = ctx.array(vec![Value::keyword("ok"), v]);
-            release_received_message(ctx, v);
-            (SIG_OK, result)
-        }
-        Err(TryRecvError::Empty) => (SIG_OK, ctx.array(vec![Value::keyword("empty")])),
-        Err(TryRecvError::Disconnected) => {
+    match next(&[receiver]) {
+        Ok(Next::Got(_, m)) => deliver(ctx, "chan/recv", m, |ctx, v| {
+            ctx.array(vec![Value::keyword("ok"), v])
+        }),
+        Ok(Next::Empty) => (SIG_OK, ctx.array(vec![Value::keyword("empty")])),
+        Ok(Next::Disconnected) | Err(_) => {
             (SIG_OK, ctx.array(vec![Value::keyword("disconnected")]))
         }
     }

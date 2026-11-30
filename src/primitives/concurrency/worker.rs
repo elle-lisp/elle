@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! The `sys/spawn` worker: stack sizing, the fresh VM it stands up, the parcels it receives and answers, and its completion channel.
 //!
 //! docs/threads.md
@@ -96,12 +96,12 @@ pub(super) fn spawn_closure_impl(
     // Completion channel: the worker signals here AFTER storing its result,
     // so a joiner parked in `chan/select` over `done_rx` wakes exactly once
     // and finds the result already present (race-free) — a scheduler-cooperative
-    // wait. The sentinel is an immediate integer (no heap) — trivially safe to
-    // cross threads.
+    // wait. The sentinel is an immediate integer, so the channel is born
+    // sealed and its sender crosses with no walk (docs/impl/send/channels.md).
     let (done_tx, done_rx) = crossbeam_channel::unbounded::<Message>();
     // The completion channel's record carries the spawning instance's trace
     // cell, so a `chan_trace` on the joiner's wake path gates on that instance.
-    let done = Shared::new(ctx.heap_mut().trace_cell());
+    let done = Shared::sealed(ctx.heap_mut().trace_cell());
     let worker_done = Arc::clone(&done);
     // The worker inherits the spawning VM's Unicode generation: a program is
     // one set of string semantics, whichever VM computes a length.

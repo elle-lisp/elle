@@ -1,17 +1,17 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! A parcel: a sealed region detached from one store, for another store of this process to attach.
 //!
 //! docs/impl/send/parcel.md
 //! docs/impl/send/walk.md
 //!
-//! A seal runs the walk under the move policy and detaches the scratch region.
-//! An attach resolves every default traitset first, so a refusal leaves the
-//! receiver as it was, then takes the pages and fills the slots the sender
-//! left. carried.rs holds what a parcel carries for a reserved slot. The
-//! channel step of the seal waits for the channels milestone, so a carried
-//! receiver's buffer stays where it is.
+//! A seal runs the walk under the move policy, settles the channel halves it
+//! carries, and detaches the scratch region. An attach resolves every default
+//! traitset first, so a refusal leaves the receiver as it was, then takes the
+//! pages and fills the slots the sender left. carried.rs holds what a parcel
+//! carries for a reserved slot, and stage.rs the channel step of the seal.
 
 pub(super) mod carried;
+mod stage;
 
 use crate::hir::region::RuntimeRegion;
 use crate::symbol::SymbolTable;
@@ -20,6 +20,7 @@ use crate::value::heap::HeapTag;
 use crate::value::Value;
 
 use self::carried::Carried;
+use self::stage::Crossing;
 use super::dump::{seal_immediate, Sealed};
 use super::format::Ctor;
 use super::{ImageError, Policy};
@@ -53,12 +54,27 @@ pub struct Attached {
 }
 
 impl Parcel {
-    /// Seal `root`'s graph under the move policy and detach the copy. A
-    /// refusal frees the scratch region and changes nothing else.
+    /// Seal `root`'s graph under the move policy, settle every channel half
+    /// it carries, and detach the copy (docs/impl/send/channels.md). A
+    /// refusal frees the scratch region and changes no channel.
     pub fn seal(
         heap: &mut FiberHeap,
         memo: &SymbolTable,
         root: Value,
+    ) -> Result<Parcel, ImageError> {
+        let mut crossing = Crossing::default();
+        let parcel = Self::seal_within(heap, memo, root, &mut crossing)?;
+        crossing.commit(heap);
+        Ok(parcel)
+    }
+
+    /// Seal `root` as part of the send `crossing` settles, staging the buffer
+    /// of each receiver it carries there. The outermost seal commits.
+    fn seal_within(
+        heap: &mut FiberHeap,
+        memo: &SymbolTable,
+        root: Value,
+        crossing: &mut Crossing,
     ) -> Result<Parcel, ImageError> {
         if !root.is_heap() {
             return Ok(Parcel {
@@ -76,6 +92,10 @@ impl Parcel {
             reconstructions,
             carried,
         } = super::seal(heap, memo, root, Policy::Move)?;
+        if let Err(e) = crossing.stage(heap, memo, &carried) {
+            heap.decref_region_if_present(region);
+            return Err(e);
+        }
         let mut default_traits: Vec<(SlotAddr, HeapTag)> = reconstructions
             .into_iter()
             .map(|(field, ctor)| match ctor {
