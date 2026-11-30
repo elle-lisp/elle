@@ -1,7 +1,7 @@
 # Documentation policy
 
-<!-- audited: 2026-11-29 -->
-<!-- policy: 2026-11-12 -->
+<!-- audited: 2026-11-30 -->
+<!-- policy: 2026-11-30 -->
 
 Every document and every source file says what is true now, names the document
 that governs it, and carries the day it last met these rules.
@@ -361,7 +361,6 @@ no:   weather: the page sits between tours and world and states the sky …
 - Call the target. Composing the command from the `Makefile` source skips what
   the target does.
 
-
 ## This repository
 
 Everything above is the portable policy, and is identical in every repository
@@ -383,8 +382,6 @@ that carries this file. These rules belong to this one.
 - The excess is each row's bucket less its file's cap, summed over the files
   that are not tables, and it never rises over the base
   ([the ratchet](docs/ratchet.md)).
-- A re-pin's edit to a ledger row is not a touch
-  ([the audit queue](docs/impl/audit.md)).
 - [The prose checks](tests/prose.rs) hold every stamped file to the rules a
   machine decides here. Every link resolves, no document is named in a bare
   code span, and every call-out is present and under 140 characters.
@@ -392,7 +389,8 @@ that carries this file. These rules belong to this one.
   names. A file stamped with a deviation is exempt from all of them. The stamp
   claims sentence length and repeated sentences by hand.
 - [The audit queue](docs/impl/audit.md) owns `scripts/audit`: the queue, the
-  commit gate, the files exempt by name, and the counts.
+  commit gate, the files exempt by name, and the counts. Neither a re-pin's
+  edit nor an `elle fmt` edit is a touch.
 - A module under `lib/` keeps its documents under `docs/stdlib/`, at the path
   the module has under `lib/`. `elle` runs a `.md` file as a program, and a
   search of `lib/` finds code alone.
