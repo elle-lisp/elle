@@ -4,6 +4,7 @@
 (producer "elle test")
 ["tests/cli/aws-codegen-rest.lisp" :residue 0]
 ["tests/cli/aws-codegen-rpc.lisp" :residue 0]
+["tests/cli/image-bytes.lisp" :residue 0]
 ["tests/cli/land-failures.lisp" :residue 0]
 ["tests/cli/land-ledger.lisp" :residue 0]
 ["tests/cli/land-refusals.lisp" :residue 0]
@@ -151,6 +152,8 @@
 ["tests/runner/no-datum.lisp" :residue 0]
 ["tests/lang/prelude-shapes.lisp" :residue 0]
 ["tests/impl/compile-kinds.lisp" :residue 21]
+["tests/impl/image-bytes-signal.lisp" :residue 0]
+["tests/impl/image-bytes.lisp" :residue 0]
 ["tests/impl/region-rest-match.lisp" :residue 421]
 ["tests/lang/match-array-overlap.lisp" :residue 5]
 ["tests/lang/pattern-unexpanded.lisp" :residue 0]

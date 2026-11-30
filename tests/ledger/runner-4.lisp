@@ -67,6 +67,8 @@
 ["tests/impl/io-empty-answer.lisp" :objects 23]
 ["tests/lang/literal-macro.lisp" :objects 23]
 ["tests/impl/hoist-slot-limit.lisp" :objects 23]
+["tests/impl/image-bytes-signal.lisp" :objects 25]
+["tests/impl/image-bytes.lisp" :objects 25]
 ["tests/lang/capture-param-local.lisp" :objects 23]
 ["tests/lang/chan-cross.lisp" :objects 25]
 ["tests/lang/param-limit.lisp" :objects 23]
