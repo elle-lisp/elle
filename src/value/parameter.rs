@@ -11,8 +11,12 @@
 //! which is why every id in the process comes from here.
 
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::OnceLock;
 
 static NEXT_ID: AtomicU32 = AtomicU32::new(0);
+
+/// The counter where the process's first boot ended.
+static BOOT_MARK: OnceLock<u32> = OnceLock::new();
 
 /// The id for a parameter allocated now.
 pub(crate) fn mint() -> u32 {
@@ -27,10 +31,18 @@ pub(crate) fn peek() -> u32 {
 }
 
 /// Where the process's first boot left the counter, or `None` before any boot
-/// has ended.
-#[cfg(test)]
+/// has ended. An id below it names a parameter every boot of this binary
+/// makes, and an id at or past it one only this process means
+/// (docs/impl/send/bytes.md).
 pub(crate) fn boot_mark() -> Option<u32> {
-    None
+    BOOT_MARK.get().copied()
+}
+
+/// Record where a boot that has just ended left the counter. Only the
+/// process's first boot sets the mark, so a worker's boot, or a second
+/// instance's, moves nothing.
+pub(crate) fn mark_boot() {
+    BOOT_MARK.get_or_init(|| NEXT_ID.load(Ordering::Relaxed));
 }
 
 /// Raise the counter so that no later mint answers below `watermark`.

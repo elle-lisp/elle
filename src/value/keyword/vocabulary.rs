@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! The keyword vocabulary: every spelling the Rust runtime mints from a fixed
 //! string.
 //!
@@ -204,6 +204,7 @@ pub(crate) static VOCABULARY: &[&str] = &[
     "ffi-error",
     "fiber-error",
     "format-error",
+    "image-error",
     "internal-error",
     "io-error",
     "match-error",

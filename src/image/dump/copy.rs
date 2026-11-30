@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! The compacting copy: the value walk every seal runs, one arm per variant.
 //!
 //! docs/impl/send/walk.md
@@ -54,7 +54,9 @@ pub(super) fn copy_value(
     let traits = copy_traits(heap, region, obj.traits(), walk)?;
     let carried = traits.value();
     let default = match obj {
-        HeapObject::Parameter { default, .. } => copy_default(heap, region, *default, walk)?,
+        HeapObject::Parameter { id, default, .. } => {
+            copy_default(heap, region, (*id, *default), walk)?
+        }
         _ => Crossing::None,
     };
     let copy = match obj {

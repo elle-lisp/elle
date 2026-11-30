@@ -1,4 +1,4 @@
-// audited: 2026-11-22
+// audited: 2026-11-30
 //! The primitives module tree: every primitive table, the definition and
 //! registration types, and the shared argument and access helpers.
 //!
@@ -36,6 +36,7 @@ pub mod fibers;
 pub mod fileio;
 pub mod format;
 pub mod formatspec;
+pub mod image;
 pub mod intrinsics;
 pub mod introspection;
 pub mod io;

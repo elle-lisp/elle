@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! Image persistence: an image is the page bytes of one compacted region plus
 //! a relocation table, and hydration maps those pages privately.
 //!
@@ -15,9 +15,11 @@
 //! them. `boot` is the configuration that dumps a booted instance and hydrates
 //! one. The environment configuration image.md designs has no code yet.
 //! `parcel` moves a sealed region to another store of this process with no
-//! file at all (docs/impl/send/parcel.md).
+//! file at all (docs/impl/send/parcel.md), and `bytes` answers an image as
+//! bytes another process decodes (docs/impl/send/bytes.md).
 
 pub mod boot;
+mod bytes;
 mod dump;
 mod format;
 mod hydrate;
@@ -29,6 +31,7 @@ mod verify;
 #[cfg(test)]
 mod tests;
 
+pub use bytes::{decode, encode};
 pub use dump::{dump, seal, Policy, Sealed};
 pub use format::{fingerprint, sections, Sections};
 pub use hydrate::{hydrate, hydrate_path};

@@ -1,4 +1,4 @@
-// audited: 2026-11-26
+// audited: 2026-11-30
 //! Primitive registration: the canonical table list, the name and id indexes
 //! over it, and the startup pass that installs every def into a VM.
 //!
@@ -10,7 +10,7 @@ use crate::vm::VM;
 use super::def::{Doc, PrimitiveDef, PrimitiveMeta};
 use super::{
     allocator, arena, arithmetic, array, bitwise, bytes, chan, comparison, compile, concurrency,
-    config, convert, debug, disassembly, display, fiber_introspect, fibers, fileio, format,
+    config, convert, debug, disassembly, display, fiber_introspect, fibers, fileio, format, image,
     intrinsics, introspection, io, json, list, loading, logic, lstruct, math, memory, meta,
     modules, net, package, parameters, path, ports, posix, r#box, read, sets, signature, sort,
     stream, string, structs, subprocess, time, traits, types, unix, usage, watch,
@@ -47,6 +47,7 @@ pub(crate) static ALL_TABLES: &[&[PrimitiveDef]] = &[
     fibers::PRIMITIVES,
     fileio::PRIMITIVES,
     format::PRIMITIVES,
+    image::PRIMITIVES,
     intrinsics::PRIMITIVES,
     introspection::PRIMITIVES,
     #[cfg(feature = "mlir")]

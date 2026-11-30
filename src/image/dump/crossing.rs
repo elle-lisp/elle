@@ -1,13 +1,14 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! The two fields that may name a process-owned resource, and the three
 //! answers each one crosses as.
 //!
 //! A field holds program data, a reconstruction the receiving instance
 //! answers for itself, or a value that fails the seal. The policy decides
-//! which, row by row.
+//! which, row by row, and decides on a parameter's id beside its default.
 //!
 //! docs/impl/image/sealing.md
 //! docs/impl/send/walk.md
+//! docs/impl/send/bytes.md
 
 use crate::hir::region::RuntimeRegion;
 use crate::port::Port;
@@ -72,7 +73,8 @@ pub(super) fn copy_traits(
     Ok(Crossing::Body(copy_value(heap, region, traits, walk)?))
 }
 
-/// Decide what a `Parameter`'s `default` field crosses as.
+/// Decide what the `default` field of the `Parameter` of id `id` crosses as,
+/// once the column has admitted the id (docs/impl/send/bytes.md).
 ///
 /// An `External` is the one thing a default may hold that is not sealed data,
 /// and among externals only a standard stream travels: the receiving instance
@@ -81,9 +83,12 @@ pub(super) fn copy_traits(
 pub(super) fn copy_default(
     heap: &mut FiberHeap,
     region: RuntimeRegion,
-    default: Value,
+    (id, default): (u32, Value),
     walk: &mut Walk,
 ) -> Result<Crossing, ImageError> {
+    walk.unless_admitted(Class::LateParameter, || {
+        super::policy::portable_parameter(id)
+    })?;
     let Some(type_name) = default.external_type_name() else {
         return Ok(Crossing::Body(copy_value(heap, region, default, walk)?));
     };

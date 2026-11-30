@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! The message policy: four columns, the row of the policy table each value falls in, and the verdict a column gives a row.
 //!
 //! docs/impl/send.md
@@ -6,9 +6,9 @@
 //! docs/impl/image/sealing.md
 //!
 //! An arm of the walk asks for its row's verdict and never names a policy, so
-//! a new column is a new arm of `verdict` alone. The two checks of what only
-//! this process can read live here too, because a column decides whether
-//! either runs.
+//! a new column is a new arm of `verdict` alone. The three checks of what only
+//! this process can read live here too, because a column decides whether each
+//! runs.
 
 use std::fmt;
 
@@ -60,6 +60,8 @@ pub(super) enum Class {
     ChannelOrType,
     /// A declared signal bit, or a native-fn outside the canonical tables.
     ProcessLocal,
+    /// A parameter made after the process's first boot.
+    LateParameter,
     /// A closure a WASM module built.
     Wasm,
     /// A set or struct whose order reads an address.
@@ -92,20 +94,26 @@ impl Policy {
         use Policy::{Boot, Bytes, Environment, Move};
         use Verdict::{Body, Carry, Rebuild, Refuse, Snap, Sort};
         match class {
+            // No image writes a store or a cell yet, so bytes refuse both
+            // (docs/impl/send/bytes.md).
             Class::Mutable | Class::Cell => match self {
                 Boot
                 | Environment {
                     allow_mutable: false,
-                } => Refuse,
+                }
+                | Bytes => Refuse,
                 Environment {
                     allow_mutable: true,
                 }
-                | Move
-                | Bytes => Body,
+                | Move => Body,
             },
             Class::SettledCell => match self {
-                Boot | Environment { .. } => Snap,
-                Move | Bytes => Body,
+                Boot | Environment { .. } | Bytes => Snap,
+                Move => Body,
+            },
+            Class::LateParameter => match self {
+                Boot | Environment { .. } | Move => Body,
+                Bytes => Refuse,
             },
             Class::DefaultTraits => Rebuild,
             Class::StdioDefault => match self {
@@ -180,6 +188,18 @@ pub(super) fn portable_signals(
         Some(signal) => Err(ImageError::Unsupported(format!(
             "{what} names the declared signal :{signal}, whose bit is this \
              process's own and no image carries a signal table"
+        ))),
+    }
+}
+
+/// Refuse a parameter whose id is at or past the mark the process's first boot
+/// left, or any parameter before a boot has left one. Such an id means a
+/// parameter only this process made (docs/impl/send/bytes.md).
+pub(super) fn portable_parameter(id: u32) -> Result<(), ImageError> {
+    match crate::value::parameter::boot_mark() {
+        Some(mark) if id < mark => Ok(()),
+        _ => Err(ImageError::Unsupported(format!(
+            "parameter {id} was made after boot, so its id is this process's own"
         ))),
     }
 }
