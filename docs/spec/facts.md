@@ -184,7 +184,7 @@ facts it gives:
 
   (def resume-facts
     {:param [[0 0]] :alloc [[1 1] [6 4]] :operand [[0 1 1]] :read [[2 1 2]] :store [[2 1 3]]
-     :remove [[[:out 3] 1 3]] :cross [[2 4]] :return [[7 6]] :next (exits 6)
+     :remove [[3 1 3]] :cross [[2 4]] :return [[7 6]] :next (exits 6)
      :use [[0 1] [1 2] [1 3] [2 3] [2 4] [6 5] [0 5] [7 6]]})
   (def resume (fence 'resume
     :doc "A cell is a container of one value, an Emit's resume block makes its parameter, and a Get is refused."
@@ -192,7 +192,7 @@ facts it gives:
     :check (gives [(function [(make-block 0 [{:kind :param :dst 0 :index 0}
                                         {:kind :make-capture-cell :dst 1 :value 0}
                                         {:kind :load-capture-cell :dst 2 :cell 1}
-                                        {:kind :store-capture-cell :cell 1 :value 2}]
+                                        {:kind :store-capture-cell :cell 1 :value 2 :out 3}]
                                      {:kind :emit :signal |:yield| :value 2 :resume-label 1})
                               (make-block 1 [{:kind :get :dst 7 :obj 6 :key 0}]
                                      {:kind :return :value 7} :params [6])] :params 1)]

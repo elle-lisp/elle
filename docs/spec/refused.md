@@ -62,12 +62,14 @@ constants. `kinds` is the set of kinds it refuses whatever their fields:
       true nil))
 
   (def refusals (fence 'refusals
-    :doc "Each refused kind, a slot read, an eval that passes an environment and an undeclared native are refused, and nothing else."
-    :facts [:get nil :load-capture-raw nil :eval "first" nil :decref-region nil]
+    :doc "Each refused kind, a slot read, an eval that passes an environment, an undeclared native and a value taken out with no out register are refused, and nothing else."
+    :facts [:get nil :load-capture-raw nil :eval "first" nil :decref-region nil
+            :store-capture-cell nil :call nil]
     :check (fn [want]
              (def writer {0 {:kind :const :value nil} 1 {:kind :param :index 0}
                           2 {:kind :value-const :value (get (native "first") :fn)}
-                          3 {:kind :value-const :value (get (native "%push-array-mut") :fn)}})
+                          3 {:kind :value-const :value (get (native "%push-array-mut") :fn)}
+                          5 {:kind :value-const :value (get (native "fiber/resume") :fn)}})
              (def nodes [{:kind :get :dst 4 :obj 1 :key 0}
                          {:kind :load-capture-raw :dst 4 :index 0}
                          {:kind :load-capture-raw :dst 4 :index 1}
@@ -76,7 +78,11 @@ constants. `kinds` is the set of kinds it refuses whatever their fields:
                          {:kind :call :dst 4 :func 2 :args [1]}
                          {:kind :tail-call :dst 4 :func 3 :args [1 0]}
                          {:kind :decref-region :region-id 0}
-                         {:kind :list :dst 4 :head 0 :tail 1}])
+                         {:kind :list :dst 4 :head 0 :tail 1}
+                         {:kind :store-capture-cell :cell 1 :value 0}
+                         {:kind :store-capture-cell :cell 1 :value 0 :out 4}
+                         {:kind :call :dst 4 :func 5 :args [1]}
+                         {:kind :suspending-call :dst 4 :func 5 :args [1] :out 6}])
              (= want (->array (map (fn [n] (refusal {:captures ['a]} writer @[] n)) nodes))))))
 
   {:refusal refusal :kinds kinds :fences [refusals]})

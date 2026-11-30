@@ -31,7 +31,8 @@ Payload rule alone, `f` and `s` wait for `r`:
 ```lisp
 (fn []
   (def {:fence fence} ((import "../spec.md")))
-  (def {:judges judges :alone alone :step step :release release :ret ret}
+  (def {:native native} ((import "./form.md")))
+  (def {:judges judges :alone alone :step step :release release :ret ret :made made}
     ((import "./verifier.md")))
 
   ; k in 0 is called at 1 into r in 1; k released at 2; r used at 3 and released at 4.
@@ -45,5 +46,50 @@ Payload rule alone, `f` and `s` wait for `r`:
              (and ((judges claimed-unit {:fresh [[:closure 1]]}) with)
                   ((judges claimed-unit {}) without)))))
 
-  {:fences [claimed]})
+  ; x in 0 is the cell c's value at 1; y in 2 overwrites it at 3, which takes x out into o in 3;
+  ; o released at 4, c at 5.
+  (def cell (fence 'cell :doc "A cell's old value lies in the overwrite's out register."
+    :facts [{}]
+    :check (judges (alone [(made 0) (step :make-capture-cell 1 :value 0) (made 2)
+                           {:kind :store-capture-cell :cell 1 :value 2 :out 3} (release 3)
+                           (release 1) (step :const 4 :value nil)]
+                          (ret 4))
+                   {})))
+
+  (def resume-fn (get (native "fiber/resume") :fn))
+  (def fresh {:fresh [[:closure 1]]})
+  ; k in 0 is called at 1 into the fiber value f in 1, claimed fresh; k released at 2;
+  ; fiber/resume in 2 at 3.
+  (def opening [(step :make-closure 0 :closure-id 1 :captures []) (step :call 1 :func 0 :args [])
+                (release 0) (step :value-const 2 :value resume-fn)])
+
+  ; f resumed at 4 into r in 3, its old payload into o in 4; f released at 5, o at 6;
+  ; r used at 7 and released at 8.
+  (def taken (fence 'taken :doc "A payload nothing reads again is the fiber's, and so is the old one."
+    :facts [{}]
+    :check (judges (alone [...opening (step :call 3 :func 2 :args [1] :out 4) (release 1) (release 4)
+                           (step :length 5 :src 3) (release 3)]
+                          (ret 5))
+                   fresh)))
+
+  ; taken, with no release of o.
+  (def kept (fence 'kept :doc "An old payload no release names is late."
+    :facts [{:late [[4 4 5]]}]
+    :check (judges (alone [...opening (step :call 3 :func 2 :args [1] :out 4) (release 1)
+                           (step :length 5 :src 3) (release 3)]
+                          (ret 5))
+                   fresh)))
+
+  ; f resumed at 4 into r in 3, o1 in 4 released at 5; fiber/status in 5 called on f at 7;
+  ; f resumed at 8 into s in 7, o2 in 8; f released at 9, s at 10; r used at 11, o2 released at 12.
+  (def replaced (fence 'replaced :doc "A resume ends the fiber value's hold on the payload before it."
+    :facts [{}]
+    :check (judges (alone [...opening (step :call 3 :func 2 :args [1] :out 4) (release 4)
+                           (step :value-const 5 :value (get (native "fiber/status") :fn))
+                           (step :call 6 :func 5 :args [1]) (step :call 7 :func 2 :args [1] :out 8)
+                           (release 1) (release 7) (step :length 9 :src 3) (release 8)]
+                          (ret 9))
+                   fresh)))
+
+  {:fences [claimed cell taken kept replaced]})
 ```
