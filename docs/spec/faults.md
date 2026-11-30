@@ -37,7 +37,7 @@ after the Emit hands it to the parent:
 (fn []
   (def {:fence fence} ((import "../spec.md")))
   (def {:function function :make-block make-block} ((import "./points.md")))
-  (def {:judges judges :alone alone :step step :release release :ret ret :made made}
+  (def {:judges judges :alone alone :step step :release release :ret ret :made made :spawn spawn}
     ((import "./verifier.md")))
 
   ; a in 0: used at 1, released at 2 and again at 3.
@@ -66,6 +66,12 @@ after the Emit hands it to the parent:
                            (release 1) (step :call 3 :func 2 :args []) (release 2)]
                           (ret 3))
                    {})))
+
+  ; x in 1, borrowed by k, which fiber/new stores into f in 4 at 4; x released at 5; f used at 6
+  ; and released at 7.
+  (def child (fence 'child :doc "A release while a fiber's closure borrows the value is early."
+    :facts [{:early [[1 5]] :late [[1 6 7]]}]
+    :check (judges (alone (spawn [(release 1) (step :length 5 :src 4) (release 4)]) (ret 5)) {})))
 
   ; a in 0: used at 1, released at 3, past the Const at 2.
   (def late (fence 'late :doc "A release past the spec's edge is late."
@@ -185,6 +191,6 @@ after the Emit hands it to the parent:
                                            :params [1])])]
                    {})))
 
-  {:fences [twice foreign stale early late inner removed stored thawed again joined shared
+  {:fences [twice foreign stale early child late inner removed stored thawed again joined shared
             itself outlives crossing]})
 ```

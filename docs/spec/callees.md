@@ -118,11 +118,14 @@ each register to the node that writes it, and the unit's closure constants.
              :payload [[6 7 6]]}
             {:call [[9 "@array" 7]] :arg [[1 0 7]] :alloc [[9 7]] :store [[1 9 7]]}
             {:call [[10 [:closure 2] 8]] :arg [[1 0 8]]}
-            {:call [[11 "%thaw" 9]] :arg [[1 0 9]] :alloc [[11 9]] :store [[1 11 9]]}]
+            {:call [[11 "%thaw" 9]] :arg [[1 0 9]] :alloc [[11 9]] :store [[1 11 9]]}
+            {:call [[12 "fiber/new" 10]] :arg [[1 0 10] [2 1 10]] :alloc [[12 10]]
+             :store [[1 12 10]]}]
     :check (fn [want]
              (def got [(call-facts "%push-array-mut" 4 [3 2] 4) (call-facts "array" 5 [1 2] 5)
                        (call-facts "fiber/resume" 6 [7 8] 6) (call-facts "@array" 9 [1] 7)
-                       (call-facts [:closure 2] 10 [1] 8) (call-facts "%thaw" 11 [1] 9)])
+                       (call-facts [:closure 2] 10 [1] 8) (call-facts "%thaw" 11 [1] 9)
+                       (call-facts "fiber/new" 12 [1 2] 10)])
              (all? (fn [i] (same? (get want i) (get got i))) (range (length want))))))
 
   {:callee-of callee-of :call-facts call-facts :fences [names call]})

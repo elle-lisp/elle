@@ -21,7 +21,7 @@ after the last use of `f`. A count instruction stays refused in `counted`:
 (fn []
   (def {:fence fence} ((import "../spec.md")))
   (def {:function function :make-block make-block} ((import "./points.md")))
-  (def {:judges judges :alone alone :step step :release release :ret ret :made made}
+  (def {:judges judges :alone alone :step step :release release :ret ret :made made :spawn spawn}
     ((import "./verifier.md")))
 
   ; a in 1, b in 2; then: both used at 4, released at 5 and 6; else: a at 8, b used at 9.
@@ -62,6 +62,12 @@ after the last use of `f`. A count instruction stays refused in `counted`:
                                            :params [5])])]
                    {})))
 
+  ; x in 1 is a list; k in 2 captures x; fiber/new in 3 stores k into f in 4 at 4, with the
+  ; mask in 0; f used at 5 and released at 6, x released at 7.
+  (def spawned (fence 'spawned :doc "A value a fiber's closure borrows waits for the fiber value."
+    :facts [{}]
+    :check (judges (alone (spawn [(step :length 5 :src 4) (release 4) (release 1)]) (ret 5)) {})))
+
   (def counted (fence 'counted :doc "A count instruction stays refused."
     :facts [{:refused [[:decref-region 3]]}]
     :check (judges (alone [(made 0) (step :length 1 :src 0) (release 0)
@@ -69,5 +75,5 @@ after the last use of `f`. A count instruction stays refused in `counted`:
                           (ret 1))
                    {})))
 
-  {:fences [clean edge returned crossed counted]})
+  {:fences [clean edge returned crossed spawned counted]})
 ```
