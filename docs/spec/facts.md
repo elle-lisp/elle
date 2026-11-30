@@ -4,19 +4,15 @@
 
 The facts each instruction of the region IR gives, beside its point, its uses and its call.
 
-[The region IR](ir.md) says what the IR holds, and [the data form](form.md)
-how Elle code reads it. [Datalog](datalog.md) and the documents it names
+[The region IR](ir.md) says what the IR holds, [the data form](form.md) how
+Elle code reads it, and [the principles](principles.md) how a value is named.
+[Datalog](datalog.md) and the documents it names
 define each fact below. They write the facts of the kernel forms by hand, and
 this document derives the same facts from a function of the IR.
 [The points](points.md) gives each step's point, its `next`, its `use` facts,
 and what a jump hands to a block's parameters. [The callees](callees.md) gives
 a call's facts, and [refused](refused.md) lists the kinds the verifier refuses.
 [The verifier's checks](verifier.md) read `release`.
-
-## Values
-
-A value is named by the register that holds it, and a value a step takes out
-of a container by the step's out register ([the region IR](ir.md)).
 
 ## The rules
 
@@ -37,6 +33,7 @@ scrutinee it reads, `c` a cell, and `i` an index.
 | List | `alloc(d, p)`, `immutable(d)`, and `operand(x, d, p)` for its head and its tail |
 | MakeArrayMut | `alloc(d, p)`, and `operand(x, d, p)` for each element |
 | Freeze, StructRest, ArraySliceFrom | `alloc(d, p)`, `immutable(d)` and `operand(s, d, p)`: a fresh immutable copy borrows what it holds from `s`, as `%freeze`'s signature says at a call |
+| Thaw, ArrayMutSliceFrom | `alloc(d, p)` and `operand(s, d, p)`: a fresh mutable copy stores what it holds from `s`, as `%thaw`'s signature says at a call |
 | MakeCaptureCell | `alloc(d, p)` and `operand(x, d, p)` for its value |
 | LoadCaptureCell | `read(d, c, p)` |
 | StoreCaptureCell | `store(x, c, p)` and `remove(o, c, p)`, `o` its out register |
@@ -54,10 +51,8 @@ scrutinee it reads, `c` a cell, and `i` an index.
 | Emit | `cross(v, p)` |
 | Jump, Branch, Unreachable | no fact but those of [the points](points.md) |
 
-The type checks are IsNil, IsPair, IsArray, IsArrayMut, IsStruct, IsStructMut,
-IsSet, IsSetMut, IsEmpty, IsBool, IsInt, IsFloat, IsString, IsKeyword,
-IsSymbolCheck, IsBytes, IsBox, IsClosure and IsFiber. Each answers an
-immediate and allocates nothing, so its value has no owner fact.
+A type check is a kind whose name starts with Is. Each answers an immediate
+and allocates nothing, so its value has no owner fact.
 
 A cell is a container of one value, so an overwrite takes the old value out,
 as `put` does in [datalog](datalog.md). A kind [refused](refused.md) lists

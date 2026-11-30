@@ -93,8 +93,6 @@ value, Fiber body, Fiber result or Raise rule as Datalog yet.
 
 ## Not decided
 
-- What the allocation of a mutable value does with an operand its fiber does
-  not own, beyond "stored".
 - Whether a fiber's body may return a value its fiber does not own, as a
   borrow through its closure. The Fiber result rule refuses it.
 - What holds a payload that passes a fiber whose mask does not catch it.
