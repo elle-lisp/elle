@@ -21,16 +21,18 @@
   {"type" "service" "version" "2026-01-01" "traits" {protocol {}}})
 
 (defn operation [input & traits]
-  "An operation shape whose input is the shape INPUT."
-  {"type" "operation" "input" {"target" input} "traits" (struct ;traits)})
+  "An operation shape whose input is the shape INPUT, or that has none when
+   INPUT is nil."
+  (let [op {"type" "operation" "traits" (struct ;traits)}]
+    (if (nil? input) op (put op "input" {"target" input}))))
 
 (defn http [method uri]
   "The HTTP binding of a REST operation."
   {"method" method "uri" uri "code" 200})
 
-(defn structure [& members]
-  "An input shape holding MEMBERS, as name-shape pairs."
-  {"type" "structure" "members" (struct ;members)})
+(defn structure [members]
+  "An input shape holding MEMBERS, a struct of name to member shape."
+  {"type" "structure" "members" members})
 
 (defn member [& traits]
   "A string member, carrying TRAITS as name-value pairs."
@@ -69,35 +71,36 @@
 # PutThing binds two URI labels, one of them greedy, a required and an
 # optional query parameter, a header and a payload; its URI carries a fixed
 # query and the `x-id` the generator drops. DeleteThing binds one label and
-# nothing else.
+# nothing else, and ListThings has no input at all.
+(def put-thing-input
+  (structure {"Name" (member ;label ;required)
+              "Key" (member ;label ;required)
+              "Version" (member "smithy.api#httpQuery" "version" ;required)
+              "Limit" (member "smithy.api#httpQuery" "limit")
+              "Token" (member "smithy.api#httpHeader" "X-Token")
+              "Payload" (member "smithy.api#httpPayload" {})}))
+(def put-thing-uri "/things/{Name}/parts/{Key+}?x-id=PutThing&flag")
+
 (def rest-model
   {"shapes" {"com.example#Fixture" (service "aws.protocols#restJson1")
              "com.example#PutThing" (operation "com.example#PutThingInput"
                                       "smithy.api#http"
-                                      (http "PUT"
-                                        "/things/{Name}/parts/{Key+}?x-id=PutThing&flag"))
-             "com.example#PutThingInput" (structure "Name"
-                                           (member ;label ;required) "Key"
-                                           (member ;label ;required) "Version"
-                                           (member "smithy.api#httpQuery"
-                                             "version" ;required) "Limit"
-                                           (member "smithy.api#httpQuery"
-                                             "limit") "Token"
-                                           (member "smithy.api#httpHeader"
-                                             "X-Token") "Payload"
-                                           (member "smithy.api#httpPayload" {}))
+                                      (http "PUT" put-thing-uri))
+             "com.example#PutThingInput" put-thing-input
              "com.example#DeleteThing" (operation "com.example#DeleteThingInput"
                                          "smithy.api#http"
                                          (http "DELETE" "/things/{Name}"))
-             "com.example#DeleteThingInput" (structure "Name"
-                                              (member ;label ;required))}})
+             "com.example#DeleteThingInput" (structure
+                                              {"Name" (member ;label ;required)})
+             "com.example#ListThings" (operation nil "smithy.api#http"
+                                        (http "GET" "/things"))}})
 
 # The counter-factual: an emitter that binds with `let*` and bracketed pairs,
 # which epoch 7 stopped reading. The load then raises "let bindings must
 # have an even number of forms". A `(def opts (or opts {}))` in its place
 # fails too: the new `opts` is in scope inside its own initializer.
 (eprintln "scenario: the generator writes a restJson1 module that loads")
-(def rest (generate rest-model "2 operations (rest-json)"))
+(def rest (generate rest-model "3 operations (rest-json)"))
 
 (eprintln "scenario: a REST operation binds its labels, queries, header and payload")
 (let [r (rest:put-thing "k/1" "n" "v2" :limit 10 :token "t" :payload "B")]
@@ -119,22 +122,35 @@
   (assert (= r:opts:headers {}) (string "no header: " r:opts:headers))
   (assert (nil? r:opts:body) (string "no body: " r:opts:body)))
 
+# The counter-factual: an emitter that guards a missing input with
+# `(when (nil? input-ref) nil)`, which returns from nothing. It goes on to
+# `(get nil "target")`, and the generator stops with a type-error.
+(eprintln "scenario: a REST operation with no input takes keywords alone")
+(let [r (rest:list-things :region "eu-west-1")]
+  (assert (= r:method "GET") (string "the method: " r:method))
+  (assert (= r:path "/things") (string "the path: " r:path))
+  (assert (= r:opts:region "eu-west-1")
+          (string "a keyword passes through to the request: " r:opts))
+  (assert (nil? r:opts:body) (string "no body: " r:opts:body)))
+
 # ── awsJson1_1 and awsQuery ──────────────────────────────────────────
 
 # GetThing takes a required and an optional member, and has no HTTP binding:
-# both protocols post every operation to `/`.
+# both protocols post every operation to `/`. Ping has no input.
 (defn rpc-model [protocol]
   {"shapes" {"com.example#Fixture" (service protocol)
              "com.example#GetThing" (operation "com.example#GetThingInput")
-             "com.example#GetThingInput" (structure "Name" (member ;required)
-                                           "Limit" (member))}})
+             "com.example#GetThingInput" (structure
+                                           {"Name" (member ;required)
+                                            "Limit" (member)})
+             "com.example#Ping" (operation nil)}})
 
 # The counter-factual: the `(def opts (or opts {}))` both emitters opened an
 # operation with, and the awsJson emitter's `json/stringify`, which no
 # primitive answers. Each fails the load.
 (eprintln "scenario: the generator writes an awsJson1_1 module that loads")
 (def aws-json
-  (generate (rpc-model "aws.protocols#awsJson1_1") "1 operations (aws-json)"))
+  (generate (rpc-model "aws.protocols#awsJson1_1") "2 operations (aws-json)"))
 
 (eprintln "scenario: an awsJson operation posts its members as a JSON body")
 (let [r (aws-json:get-thing "n" :limit "5")
@@ -154,9 +170,16 @@
   (assert (and (= (length body) 1) (= (get body "Name") "n"))
           (string "an absent keyword stays out of the body: " body)))
 
+(eprintln "scenario: an awsJson operation with no input posts an empty object")
+(let [r (aws-json:ping)]
+  (assert (= r:opts:headers:x-amz-target "Fixture.Ping")
+          (string "the target: " r:opts:headers))
+  (assert (= (length (json/parse r:opts:body)) 0)
+          (string "an empty body: " r:opts:body)))
+
 (eprintln "scenario: the generator writes an awsQuery module that loads")
 (def aws-query
-  (generate (rpc-model "aws.protocols#awsQuery") "1 operations (aws-query)"))
+  (generate (rpc-model "aws.protocols#awsQuery") "2 operations (aws-query)"))
 
 (eprintln "scenario: an awsQuery operation posts its action and members as a form")
 (let [r (aws-query:get-thing "n" :limit "5")]
@@ -171,5 +194,9 @@
 (let [r (aws-query:get-thing "n")]
   (assert (= r:opts:body "Action=GetThing&Name=n")
           (string "an absent keyword stays out of the form: " r:opts:body)))
+
+(eprintln "scenario: an awsQuery operation with no input posts its action alone")
+(let [r (aws-query:ping)]
+  (assert (= r:opts:body "Action=Ping") (string "the action: " r:opts:body)))
 
 (eprintln "all aws-codegen scenarios passed")

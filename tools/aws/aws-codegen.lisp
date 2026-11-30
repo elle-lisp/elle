@@ -146,9 +146,14 @@
 
 # ── Member classifiers ───────────────────────────────────────────────
 
-(defn classify-members [input-shape-name]
-  (def shape (get shapes input-shape-name))
-  (def members (or (get shape "members") {}))
+(defn input-members [op-shape]
+  "The members of OP-SHAPE's input shape. An operation with no input, or whose
+   input names a shape outside the model such as `smithy.api#Unit`, has none."
+  (let [ref (get op-shape "input")
+        shape (when ref (get shapes (get ref "target")))]
+    (or (when shape (get shape "members")) {})))
+
+(defn classify-members [members]
   (def req-set @||)
   (def result
     @{:labels @[] :queries @[] :headers @[] :payload nil :required req-set})
@@ -167,9 +172,7 @@
       true nil))
   result)
 
-(defn collect-input-members [input-shape-name]
-  (def shape (get shapes input-shape-name))
-  (def members (or (get shape "members") {}))
+(defn collect-input-members [members]
   (def result @[])
   (each [name member] in (pairs members)
     (def traits (or (get member "traits") {}))
@@ -185,13 +188,10 @@
 (defn emit-rest-function [op-name op-shape]
   (def traits (get op-shape "traits"))
   (def http (get traits "smithy.api#http"))
-  (when (nil? http) nil)
   (def method (get http "method"))
   (def parsed-uri (parse-uri (get http "uri")))
 
-  (def input-ref (get op-shape "input"))
-  (when (nil? input-ref) nil)
-  (def members (classify-members (get input-ref "target")))
+  (def members (classify-members (input-members op-shape)))
 
   (def fn-name (camel->kebab (strip-ns op-name)))
   (def labels (get members :labels))
@@ -258,9 +258,7 @@
 # ── awsJson protocol emitter ─────────────────────────────────────────
 
 (defn emit-json-function [op-name op-shape]
-  (def input-ref (get op-shape "input"))
-  (when (nil? input-ref) nil)
-  (def members (collect-input-members (get input-ref "target")))
+  (def members (collect-input-members (input-members op-shape)))
   (def op-short (strip-ns op-name))
   (def fn-name (camel->kebab op-short))
   (def target-val (concat target-prefix "." op-short))
@@ -293,9 +291,7 @@
 # ── awsQuery protocol emitter ────────────────────────────────────────
 
 (defn emit-query-function [op-name op-shape]
-  (def input-ref (get op-shape "input"))
-  (when (nil? input-ref) nil)
-  (def members (collect-input-members (get input-ref "target")))
+  (def members (collect-input-members (input-members op-shape)))
   (def op-short (strip-ns op-name))
   (def fn-name (camel->kebab op-short))
 
