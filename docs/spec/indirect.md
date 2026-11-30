@@ -95,12 +95,22 @@ releases `xs` on the edge after the call:
     :check (fn [ap2] (and (empty? (extras ap2 lends)) (= [[:xs 2 3]] (owner-judged ap2 lends))))))
 
   (defn passing [sigs x f]
-    "SIGS with each signature fact of F read as a fact of the parameter X, under the Call to a
-     parameter rule."
-    (defn as-x [row] (if (array? row) [x ...(rest row)] x))
-    (defn of-f? [row] (= f (if (array? row) (first row) row)))
+    "SIGS with each signature fact of F, or of F at a type, read as a fact of the parameter X,
+     under the Call to a parameter rule."
+    (defn as-x [g]
+      (cond (= g f) x
+            (and (array? g) (= :typed (get g 0)) (= f (get g 1))) [:typed x (get g 2)]
+            true nil))
+    ; A :fresh row is a callee's name, and every other row starts with one.
+    (defn passed [k row]
+      (if (= k :fresh)
+        (as-x row)
+        (let [y (as-x (first row))] (when y [y ...(rest row)]))))
     ; s(x, ...) :- passes(x, f), s(f, ...).
-    (struct ...(mapcat (fn [k] [k (concat (get sigs k) (map as-x (filter of-f? (get sigs k))))])
+    ; s([:typed x t], ...) :- passes(x, f), s([:typed f t], ...).
+    (struct ...(mapcat (fn [k]
+                       (def rows (get sigs k))
+                       [k (concat rows (filter (fn [r] (not (nil? r))) (map (fn [row] (passed k row)) rows)))])
                      (->array (keys sigs)))))
 
   (defn refused-under [facts sigs]

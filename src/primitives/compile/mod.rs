@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-11-30
 //! Compiler-as-library primitives: analyze Elle source and query the results.
 //!
 //! docs/analysis/portrait.md
@@ -190,7 +190,7 @@ primitive! {
     "compile/primitives" => prim_compile_primitives {
         signal: Signal::silent(),
         arity: Arity::Exact(0),
-        doc: "Return metadata for all Rust-defined primitives as an array of structs. Beside its name and documentation, each struct holds the native as :fn, the region declaration this implementation reads for it: :effect, :effect-args, :embeds and :moves-out, and its declared signature as :spec, or nil (docs/spec/form.md).",
+        doc: "Return metadata for all Rust-defined primitives as an array of structs. Beside its name and documentation, each struct holds the native as :fn, the region declaration this implementation reads for it: :effect, :effect-args, :embeds and :moves-out, its declared signature as :spec, or nil, and one signature per type keyword of its first argument as :by-type, or nil (docs/spec/form.md).",
         params: &[],
         category: "compile",
         example: r#"(compile/primitives)"#,

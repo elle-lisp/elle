@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-30
 //! The primitives that query a `compile/analyze` handle, grouped by concern into submodules, and `compile/primitives`.
 //!
 //! docs/analysis/portrait.md
@@ -38,7 +38,7 @@ pub(super) use signals::{prim_compile_query_signal, prim_compile_signal};
 /// Return metadata for all Rust-defined primitives as an array of structs.
 ///
 /// Each struct: {:name :category :arity :signal :doc :params :aliases :fn
-/// :effect :effect-args :embeds :moves-out :spec}
+/// :effect :effect-args :embeds :moves-out :spec :by-type}
 pub(super) fn prim_compile_primitives(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
@@ -86,6 +86,19 @@ pub(super) fn prim_compile_primitives(
             // The native's declared signature, or nil (docs/spec/signature.md).
             let spec = def.spec.map_or(Value::NIL, |spec| spec_of(spec, ctx));
             fields.insert(kw("spec"), spec);
+            // One signature per type keyword, or nil for a native that
+            // declares none by type.
+            let by_type = if def.by_type.is_empty() {
+                Value::NIL
+            } else {
+                let types = def
+                    .by_type
+                    .iter()
+                    .map(|&(ty, spec)| (kw(ty), spec_of(spec, ctx)))
+                    .collect();
+                ctx.struct_from(types)
+            };
+            fields.insert(kw("by-type"), by_type);
 
             results.push(ctx.struct_from(fields));
         }

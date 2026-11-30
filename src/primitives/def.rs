@@ -290,9 +290,8 @@ pub struct PrimitiveDef {
     /// (docs/spec/signature.md), which `compile/primitives` reports. None (the
     /// default) for a native that declares none or declares by type.
     pub spec: Option<crate::primitives::spec::Spec>,
-    /// One signature per type keyword of the first argument, for a native that
-    /// runs that type's default method; a call reads the one for the type
-    /// proven there (docs/spec/signature.md). Empty (the default) otherwise.
+    /// One signature per type of the first argument, each for that type's
+    /// default method (docs/spec/signature.md). Empty (the default) otherwise.
     pub by_type: &'static [(&'static str, crate::primitives::spec::Spec)],
 }
 

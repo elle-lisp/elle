@@ -54,8 +54,8 @@ reads.
 
 `callee-of` names the callee of a call node, given the function, a struct from
 each register to the node that writes it, and the unit's closure constants.
-`declared` answers the signature of a native callee, or nil, and `call-facts`
-the facts of a call to the callee `f`:
+`native-name` answers the name of a native callee, `declared` its signature, or
+nil, and `call-facts` the facts of a call to the callee `f`:
 
 ```lisp
 (fn []
@@ -73,19 +73,44 @@ the facts of a call to the callee `f`:
     (when (= k (length constants)) (push constants v))
     k)
 
-  (defn callee-of [fun writer constants r]
-    "The callee in the register R of FUN, by the node WRITER names for it; CONSTANTS grows."
+  (defn proven [writer r]
+    "The type that the writer of the register R proves, or nil."
+    (match (get (get writer r {}) :kind)
+      :list :list
+      :make-array-mut :@array
+      _ nil))
+
+  (defn callee-of [fun writer constants node]
+    "The callee of the call NODE of FUN, by the node WRITER names for its register; CONSTANTS grows."
+    (def r (get node :func))
     (def w (get writer r {}))
     (def v (get w :value))
     (match (get w :kind)
       :value-const (cond
-                     (native-fn? v) (get (first (filter (fn [e] (identical? (get e :fn) v)) natives))
-                                         :name)
+                     (native-fn? v)
+                       (let [e (first (filter (fn [e] (identical? (get e :fn) v)) natives))]
+                         (if (nil? (get e :by-type))
+                           (get e :name)
+                           [:typed (get e :name) (proven writer (get (get node :args []) 0))]))
                      (closure? v) [:constant (constant constants v)]
                      true r)
       :make-closure [:closure (get w :closure-id)]
       :load-self [:closure (get fun :id)]
       _ r))
+
+  (defn native-name [f]
+    "The native's name in the callee F, a name or [:typed name t], or nil."
+    (cond (string? f) f
+          (and (array? f) (= :typed (get f 0))) (get f 1)
+          true nil))
+
+  (defn declared [f]
+    "The signature of the native callee F: its :spec, or for [:typed f t] its :by-type entry for t."
+    (def name (native-name f))
+    (def e (when name (first (filter (fn [e] (= (get e :name) name)) natives))))
+    (cond (nil? e) nil
+          (string? f) (get e :spec)
+          true (get (or (get e :by-type) {}) (get f 2))))
 
   (defn call-facts [f d args p]
     "The facts of the call at P to the callee F, with ARGS, whose result is D."
@@ -108,7 +133,7 @@ the facts of a call to the callee `f`:
       (when (= result :fresh) (add :alloc [d p]))
       (when immutable (add :immutable d))
       (match result [:payload i] (add :payload [d (get args i) p]) _ nil))
-    (def spec (when (string? f) (get (first (filter (fn [e] (= (get e :name) f)) natives)) :spec)))
+    (def spec (declared f))
     (unless (nil? spec) (signed spec))
     (from-pairs (map (fn [[k v]] [k (freeze v)]) (pairs facts))))
 
@@ -155,5 +180,6 @@ the facts of a call to the callee `f`:
                        (call-facts [:typed "first" nil] 15 [1] 13)])
              (all? (fn [i] (same? (get want i) (get got i))) (range (length want))))))
 
-  {:callee-of callee-of :call-facts call-facts :fences [names call]})
+  {:callee-of callee-of :native-name native-name :declared declared :call-facts call-facts
+   :fences [names call]})
 ```

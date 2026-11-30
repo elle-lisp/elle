@@ -123,8 +123,8 @@ facts it gives:
               :is-nil :is-pair :is-array :is-array-mut :is-struct :is-struct-mut :is-set :is-set-mut
               :is-empty :is-bool :is-int :is-float :is-string :is-keyword :is-symbol-check :is-bytes
               :is-box :is-closure :is-fiber :struct-has-key) (add :immediate d)
-          (or :call :suspending-call) (call d (callee-of fun writer constants (g :func)) (g :args) p)
-          :tail-call (begin (call d (callee-of fun writer constants (g :func)) (g :args) p)
+          (or :call :suspending-call) (call d (callee-of fun writer constants node) (g :args) p)
+          :tail-call (begin (call d (callee-of fun writer constants node) (g :args) p)
                             (add :return [d p]))
           :match-fail (begin (add :cross [s p]) (add :alloc [d p]))
           :eval (add :alloc [d p])

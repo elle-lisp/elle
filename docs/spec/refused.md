@@ -37,7 +37,7 @@ constants. `kinds` is the set of kinds it refuses whatever their fields:
 (fn []
   (def {:fence fence} ((import "../spec.md")))
   (def {:native native} ((import "./form.md")))
-  (def {:callee-of callee-of} ((import "./callees.md")))
+  (def {:callee-of callee-of :native-name native-name :declared declared} ((import "./callees.md")))
 
   ; The kinds the region IR refuses, and the kinds this document refuses whatever their fields.
   (def kinds
@@ -57,10 +57,11 @@ constants. `kinds` is the set of kinds it refuses whatever their fields:
       (= kind :eval) (unless (and (= (get env :kind) :const) (nil? (get env :value))) kind)
       (= kind :store-capture-cell) (unless (has? node :out) kind)
       (has? |:call :suspending-call :tail-call| kind)
-        (let [f (callee-of fun writer constants (get node :func))
-              spec (when (string? f) (get (native f) :spec))]
+        (let [f (callee-of fun writer constants node)
+              name (native-name f)
+              spec (declared f)]
           (cond
-            (and (string? f) (nil? spec)) f
+            (and name (nil? spec)) name
             ; A call at a resumed parameter takes the fiber value's old payload out.
             (and spec (not (has? node :out))
                  (any? (fn [m] (= m :resumed)) (concat (get spec :params) [(get spec :rest)])))
