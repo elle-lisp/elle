@@ -1,6 +1,6 @@
 # Sending a region
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 A design where a value crosses a thread as a sealed region whose pages move,
 and crosses a process as an image: one copy, and no decode.
@@ -14,12 +14,13 @@ carry the mechanism:
 | [the parcel](send/parcel.md) | detaching a region from one store and attaching it to another |
 | [spawn and join](send/spawn.md) | the worker's receive region, and the box that holds a joined result |
 | [channels](send/channels.md) | the crossed channel, the sealed send, and the buffer sealed at crossing |
+| [bytes](send/bytes.md) | `image/encode` and `image/decode`, and what the bytes column refuses for now |
 | [the plan](send/plan.md) | the landing order, the pins and the open risks |
 
 [Mutable stores in region pages](mutable.md) owns the foundation this rests
-on. The foundation, the policy walk, the parcel, spawn and channels are the
-parts implemented ([the plan](send/plan.md)). The copy is [the dumper's](image/dumping.md), and
-the bytes are [an image](image.md).
+on. The foundation, the policy walk, the parcel, spawn, channels and bytes are
+the parts implemented ([the plan](send/plan.md)). The copy is
+[the dumper's](image/dumping.md), and the bytes are [an image](image.md).
 
 ## The problem
 
@@ -84,10 +85,11 @@ environment are [the image's](image.md); move and bytes are the transports.
 
 | Value | Boot | Environment | Move | Bytes |
 |-------|------|-------------|------|-------|
-| immutable data, syntax, parameters, closures and their code | body | body | body | body |
-| a mutable store ([mutable](mutable.md)) | refused | opt-in | body | body |
-| a capture cell of a binding no code assigns | snapped | snapped | body | body |
-| any other capture cell | refused | opt-in | body | body |
+| immutable data, syntax, the parameters a boot made, closures and their code | body | body | body | body |
+| a parameter made after boot | body | body | body | refused |
+| a mutable store ([mutable](mutable.md)) | refused | opt-in | body | refused |
+| a capture cell of a binding no code assigns | snapped | snapped | body | snapped |
+| any other capture cell | refused | opt-in | body | refused |
 | a default traitset | rebuilt | rebuilt | rebuilt | rebuilt |
 | a standard-stream port that is a parameter's default | rebuilt | rebuilt | carried | rebuilt |
 | a standard-stream port anywhere else | refused | refused | carried | refused |
@@ -110,7 +112,9 @@ The move column admits what the bytes column refuses, because the signal
 registry, the primitive registry, the file interner, the parameter counter and
 the static-region counter are process-wide. A bit, an id or a file means the
 same thing in every store of one process. So the move transport writes no
-primitive or file stream, and raises no watermark.
+primitive or file stream, and raises no watermark. [Bytes](send/bytes.md) says
+why the bytes column refuses a store, an assigned cell and a parameter made
+after boot.
 
 A hygiene scope needs no column. Its id names the unit that minted it, in
 every instance ([the syntax tree](syntax.md)).
@@ -128,9 +132,9 @@ Sharing inside one message crosses with it. Two references to one `@array`
 arrive as two references to one `@array`, where `SendValue` built two arrays. A
 closure that captures the container it is stored in arrives as that cycle.
 
-A capture cell crosses as a cell under the move and bytes columns, its origin
-unchanged. A snap is the image's answer for a boot whose bindings are settled,
-and a send can meet a cell its `letrec` has not filled yet.
+A capture cell crosses as a cell under the move column, its origin unchanged.
+A snap is the image's answer for a boot whose bindings are settled, and a send
+can meet a cell its `letrec` has not filled yet.
 
 Repeated joins of one thread answer one value, where each join built a fresh
 copy ([spawn and join](send/spawn.md)). A mutation through the first answer
@@ -145,8 +149,9 @@ sharing a message. A crossed channel passes a parcel
 
 Two primitives carry a value across a process boundary under the bytes column:
 `image/encode` answers a value's image as bytes, and `image/decode` hydrates
-bytes into a value, through an anonymous file. Decoding is hydration, so it
-trusts its input as `dlopen` does ([hydration](image/hydration.md)).
+bytes into a value, through an anonymous file ([bytes](send/bytes.md)).
+Decoding is hydration, so it trusts its input as `dlopen` does
+([hydration](image/hydration.md)).
 
 The bytes are locked to the binary layout that wrote them, like every image
 ([the image file](image/format.md)). Data that must cross builds belongs in

@@ -7,7 +7,7 @@ the risks still open.
 
 [The send design](../send.md) owns the argument, and
 [mutable stores in region pages](../mutable.md) owns the foundation. The first
-five milestones have landed, and nothing else here has.
+six milestones have landed, and nothing else here has.
 
 ## Landing order
 
@@ -29,19 +29,25 @@ replaces in the same change.
 5. **channels**: the message type, the shared record, the sealed send and the
    staged buffer ([channels](channels.md)). The foreign-heap guards in
    `chan/send` and `chan/recv` go.
-6. **bytes**: `image/encode` and `image/decode`, over the bytes column.
-   [Fleet's store](../fleet/plan.md) waits on this milestone.
+6. **bytes**: `image/encode` and `image/decode`, over the bytes column
+   ([bytes](bytes.md)). [Fleet's store](../fleet/plan.md) waits on this
+   milestone. The `image` plugin's codec pair becomes `image/to-bytes` and
+   `image/from-bytes`, so no plugin doc shadows the two.
 7. **delete**: `src/value/send` goes, with `SendKey`, once nothing moves a
    `SendValue`.
 
-Two milestones come later, each with the copying send as its fallback:
+Three milestones come later:
 
-8. **layers**: a message stops copying what the boot image provides, and
+8. **stores**: the layout probe, the emit pass and the verifier learn the
+   mutable stores, the B-tree node and the capture cell, and the bytes column
+   admits them. The fingerprint changes once, and the environment
+   configuration's opt-in needs the same emit pass.
+9. **layers**: a message stops copying what the boot image provides, and
    writes a reference into the layer beneath, as an environment dump does
    ([image.md](../image.md)). A spawned closure that calls `map` then carries
-   no copy of `map`.
-9. **detach**: zero-copy detach of a value's own regions, where the graph is
-   reachable from nowhere else.
+   no copy of `map`. The copying send stays its fallback.
+10. **detach**: zero-copy detach of a value's own regions, where the graph is
+    reachable from nowhere else. The copying send stays its fallback.
 
 ## What each milestone sweeps
 
@@ -53,6 +59,7 @@ A milestone changes the documents that state the behavior it changes.
 | parcel | [diagnostics](../region/diagnostics.md) and [the runner's gauges](../../test-gauges.md), which list the reclaim counters |
 | spawn | [threads](../../threads.md), [traits](../../traits.md), [the test runner](../../test-runner.md), [the value module](../../../src/value/AGENTS.md), [merging](../region/merging.md) |
 | channels | [threads](../../threads.md), and the foreign-shell rule in [mutable stores](../mutable.md) |
+| bytes | [sealing](../image/sealing.md), which says a parameter's id crosses unchanged |
 | delete | [values](../values.md), [the syntax tree](../syntax.md), [foundations](../image/foundations.md) |
 
 At the spawn milestone a user trait table crosses on every variant that
@@ -199,13 +206,23 @@ guards a behavior its milestone must keep.
 ### bytes
 
 - **Round-trip.** Every row the bytes column admits encodes and decodes to an
-  equal value, in a fresh process as well as in the encoding one.
+  equal value, in a fresh process as well as in the encoding one: a list, a
+  string, bytes, an array, a set, a struct, a float, a symbol, a keyword, a
+  syntax object and a parameter the boot made. A closure that captures a cell
+  no code assigns answers in the decoding process what it answers in the
+  encoding one, and so does a closure that reads `*stdout*`.
 - **Determinism.** Two encodings of one graph are byte-identical.
-- **Refusals.** A channel half, a declared signal and a native-fn outside the
-  canonical tables each fail the encode by name.
-- **The lock.** Bytes with one fingerprint byte flipped refuse the decode by
-  name, before anything is mapped.
+- **Refusals.** A channel half, a closure that names a declared signal, a
+  mutable store, an assigned capture cell, a parameter made after boot, a set
+  of closures and a fiber each fail the encode with `:image-error` and
+  `:cause :unsendable`. No pin reads a refusal's message.
+- **The lock.** Bytes with one fingerprint byte flipped fail the decode with
+  `:cause :fingerprint`, and the heap's region count stays where it was.
 - **No residue.** A decode leaves no file in `TMPDIR`.
+- **Lifetime.** A loop of decodes, an immediate root's among them, holds the
+  heap's region count flat once each answer is dropped.
+- **One mark.** A source boot and an image boot leave the parameter counter at
+  one mark.
 
 ## Open risks
 

@@ -1,6 +1,6 @@
 # Sealing
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 What an image's body may hold, what the hydrating instance rebuilds for itself,
 and what fails the dump.
@@ -210,7 +210,9 @@ closures the body carries. A fresh instance mints ids from a counter of its
 own, so the image records a watermark and hydration raises that counter past
 it ([format.md](format.md) owns the rule). Without the raise, the first
 parameter a hydrated program builds carries `*stdin*`'s id, and `parameterize`
-over either one rebinds both.
+over either one rebinds both. The raise cannot help a process that made its own
+parameters before it hydrated, so the bytes column refuses a parameter made
+after boot ([bytes](../send/bytes.md)).
 
 ## Macros persist whole
 

@@ -6,6 +6,7 @@ Up: [..](../AGENTS.md)
 
 ## Documents
 
+- [bytes.md](bytes.md) — **Sending a region: bytes** How `image/encode` writes a value's image as bytes, how `image/decode` hydrates one, and what the bytes column refuses.
 - [channels.md](channels.md) — **Sending a region: channels** How a channel passes a value on one thread and a parcel across threads, and seals its buffer when a receiver leaves.
 - [parcel.md](parcel.md) — **Sending a region: the parcel** What a parcel holds, how a store detaches a sealed region into one, and how another store attaches it.
 - [plan.md](plan.md) — **Sending a region: the plan** The order the send design lands in, the pins each milestone lands with, and the risks still open.

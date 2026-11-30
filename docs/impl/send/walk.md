@@ -1,6 +1,6 @@
 # Sending a region: the walk
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 How the dumper's copying walk takes a policy, copies mutable and carried
 values, and settles each sorted container.
@@ -95,8 +95,7 @@ completed, so a container nested in another settles first.
 3. It asks the policy about each set and struct whose order reads an address.
    The move column sorts an immutable one again, because a closure, a
    parameter and a syntax object rank by address, and a copy has a new address.
-   The bytes column refuses one, mutable or not, because an image's pages land
-   at new offsets.
+   The bytes column refuses one, because an image's pages land at new offsets.
 
 A set's order reads an address when a member does, and a struct's when a key
 does. A value reads one when it ranks by address, or holds such a value through
