@@ -68,8 +68,12 @@ fn an_expansion_visits_each_node_once_to_learn_its_keywords() {
     // of the depth.
     crate::value::arena::with_test_region(|| {
         let (mut expander, mut symbols, mut vm, arena) = setup();
-        let def = read_syntax(arena, "(defmacro two () 2)", "<test>").unwrap();
-        expander.expand(def, &mut symbols, &mut vm).unwrap();
+        // The first call compiles the transformer, a tree of its own that the
+        // count must not hold, so the warm-up call makes that compile here.
+        for text in ["(defmacro two () 2)", "(two)"] {
+            let form = read_syntax(arena, text, "<test>").unwrap();
+            expander.expand(form, &mut symbols, &mut vm).unwrap();
+        }
         let depth = 30;
         let text = format!("{}:zz-deep{}", "(f (two) ".repeat(depth), ")".repeat(depth));
         let form = read_syntax(arena, &text, "<test>").unwrap();
