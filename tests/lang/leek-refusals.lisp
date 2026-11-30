@@ -3,8 +3,8 @@
 # Leek stops with an error, naming the native, at a call it cannot run.
 # src/leek/overview.md
 #
-# The counter-factuals: a leek that called `first` or `fiber/resume` here
-# would stop with :bad-operand, because neither takes no argument. A leek
+# The counter-factuals: a leek that called `first` here would stop with
+# :bad-operand, because `first` refuses a call of no argument. A leek
 # that kept the first pair of `(list 1 1)` alone would hold a pair whose tail
 # is no pointer and no immediate. A leek that copied every array as a mutable
 # one would let `%push-array-mut` grow the result of `array`. A leek that ran
@@ -14,10 +14,6 @@
 
 (expect-stop (stop-of [(native-of 0 "first") (call-of 1 0 [])] 1) :no-spec
              :call [nil 1] "first" "a native that declares no :spec")
-
-(expect-stop (stop-of [(native-of 0 "fiber/resume") (call-of 1 0 [])] 1)
-             :no-rule :call [nil 1] "fiber/resume"
-             "a native that resumes a fiber")
 
 (expect-stop (stop-of [(const-of 0 1) (native-of 1 "list") (call-of 2 1 [0 0])]
                       2) :no-rule :call [nil 2] "list"

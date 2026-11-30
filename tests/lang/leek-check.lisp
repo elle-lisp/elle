@@ -1,6 +1,6 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# Leek stops with :bad-spec at a call that does not fit its native's :spec: each row of the check, under a :spec that lies.
+# Leek stops at a call under a :spec that lies: :bad-spec at each row of the check, and :no-rule where the :spec names a fiber.
 # src/leek/natives.md
 #
 # The counter-factuals: a leek that trusted each :spec would stop at no call
@@ -10,7 +10,9 @@
 # value would pass the head of `a-pair` as a fresh result, and one that took
 # an immediate for one would pass `(list)`. A check that held an immediate to
 # the rows of a copy would stop a call of `fits`. A check whose walk stopped
-# at a freed region would not find x below the freed p.
+# at a freed region would not find x below the freed p. A leek that read a
+# crossing, a resumed parameter or a payload result as any other mode would
+# run `%first` under each of `fibered`, and stop none of them.
 
 (include-file "leek/helpers.lisp")
 
@@ -116,6 +118,18 @@
 (each [what name spec made args result] in fits
   (assert (= result (get ((lying name spec) (calling made name args)) :result))
           what))
+
+# A :spec that names a fiber, which leek runs by the natives of a fiber alone,
+# on a call that fits each other row: %first answers the immediate head.
+(def head-of [(const-of 0 7) (const-of 1 ()) (pair-of 2 0 1)])
+(def fibered
+  [["a crossing parameter" (spec-of [:crosses] :immediate)]
+   ["a resumed parameter" (spec-of [:resumed] :immediate)]
+   ["a payload result" (spec-of [:borrowed] [:payload 0])]])
+
+(each [what spec] in fibered
+  (expect-stop (stopped (lying "%first" spec) (calling head-of "%first" [2]))
+               :no-rule :call [nil 4] "%first" what))
 
 # list declares a fresh result, and answers the empty list for no argument.
 (expect-stop (stopped honest (calling [] "list" [])) :bad-spec :call [nil 1]
