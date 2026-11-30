@@ -1,4 +1,4 @@
-(elle/epoch 15)
+(elle/epoch 20)
 # audited: 2026-10-26
 # Declaring `fiber/child` and `import/load-plugin` `Opaque` frees no argument before its last reader.
 # docs/impl/region/effects.md
@@ -59,9 +59,10 @@
 # (d) the subject ESCAPES — it is returned, and the caller resumes it.
 (defn w-escaped (f t)
   (match t
-    :a (begin
-         (fiber/child f)
-         f)
+    :a
+      (begin
+        (fiber/child f)
+        f)
     :b f
     _ f))
 (defn w-escaped-outer (f t)
@@ -98,83 +99,84 @@
 # (g) the path is read after the branch that loaded with it. The load fails by
 # design — the loader copies the path out to a Rust String either way, which is
 # the claim under test — and the caught error is data.
-(defn w-path-after (s t)
-  (match t
-    :a (try
-         (import/load-plugin s)
-         (catch e 0))
-    :b (length s)
-    _ (length s))
-  (length (concat s "!")))
+(letrec [w-path-after (fn (s t)
+                        (match t
+                          :a
+                            (try
+                              (import/load-plugin s)
+                              (catch e 0))
+                          :b (length s)
+                          _ (length s))
+                        (length (concat s "!")))
 
-# (h) the path is stored into a container a later read reaches, so its release
-# must land behind that read.
-(def @paths @[])
-(defn w-path-stored (s t)
-  (match t
-    :a
-      (begin
-        (try
-          (import/load-plugin s)
-          (catch e 0))
-        (push paths s))
-    :b (push paths s)
-    _ 0)
-  (length (concat (get paths (%sub (length paths) 1)) "!")))
+         # (h) the path is stored into a container a later read reaches, so its release
+         # must land behind that read.
+         @paths @[]
+         w-path-stored (fn (s t)
+                         (match t
+                           :a
+                             (begin
+                               (try
+                                 (import/load-plugin s)
+                                 (catch e 0))
+                               (push paths s))
+                           :b (push paths s)
+                           _ 0)
+                         (length (concat (get paths (%sub (length paths) 1)) "!")))
 
-# ── controls: the same reads with no branch ──────────────────────────────────
-(defn c-plain (f)
-  (fiber/child f)
-  (length (fiber/resume f)))
+         # ── controls: the same reads with no branch ──────────────────────────────────
+         c-plain (fn (f)
+                   (fiber/child f)
+                   (length (fiber/resume f)))
 
-# ── drive: fresh subject each iteration; an over-early free faults on the read ─
-(defn fresh-fiber (n)
-  (fiber/new (fn ()
-               (yield (string "y" n))
-               0) |:yield|))
+         # ── drive: fresh subject each iteration; an over-early free faults on the read ─
+         fresh-fiber (fn (n)
+                       (fiber/new (fn ()
+                                    (yield (string "y" n))
+                                    0) |:yield|))
 
-(var i 0)
-(var a 0)
-(var b 0)
-(var c 0)
-(var d 0)
-(var e 0)
-(var g 0)
-(var h 0)
-(while (%lt i 1500)
-  (assign a (w-read-after (fresh-fiber i) :a))
-  (assign b (w-resumed-after (fresh-fiber i) :a))
-  (assign c (w-stored (fresh-fiber i) :a))
-  (assign d (w-escaped-outer (fresh-fiber i) :a))
-  (assign e (w-captured (fresh-fiber i) :a))
-  (assign g (w-frontier (fresh-fiber i) :a))
-  (assign h (c-plain (fresh-fiber i)))
-  # The sink is a module-level container by design (witness c stores into it);
-  # drain it so the driver's own retention stays flat.
-  (assign sink @[])
-  (assign i (%add i 1)))
+         @i 0
+         @a 0
+         @b 0
+         @c 0
+         @d 0
+         @e 0]
+  (var g 0)
+  (var h 0)
+  (while (%lt i 1500)
+    (assign a (w-read-after (fresh-fiber i) :a))
+    (assign b (w-resumed-after (fresh-fiber i) :a))
+    (assign c (w-stored (fresh-fiber i) :a))
+    (assign d (w-escaped-outer (fresh-fiber i) :a))
+    (assign e (w-captured (fresh-fiber i) :a))
+    (assign g (w-frontier (fresh-fiber i) :a))
+    (assign h (c-plain (fresh-fiber i)))
+    # The sink is a module-level container by design (witness c stores into it);
+    # drain it so the driver's own retention stays flat.
+    (assign sink @[])
+    (assign i (%add i 1)))
 
-(assert (%gt h 0) "control: single-arm read mis-read (harness broken)")
-(assert (> a 0) "fiber freed under a second read after the branch")
-(assert (%gt b 0) "fiber freed under a resume after the branch")
-(assert (> c 0) "stored fiber freed by a sibling arm's read")
-(assert (%gt d 0) "returned fiber freed under the caller's resume")
-(assert (> e 0) "fiber freed under a capture called after the branch")
-(assert (%gt g 0) "fiber freed under a read across the fiber frontier")
+  (assert (%gt h 0) "control: single-arm read mis-read (harness broken)")
+  (assert (> a 0) "fiber freed under a second read after the branch")
+  (assert (%gt b 0) "fiber freed under a resume after the branch")
+  (assert (> c 0) "stored fiber freed by a sibling arm's read")
+  (assert (%gt d 0) "returned fiber freed under the caller's resume")
+  (assert (> e 0) "fiber freed under a capture called after the branch")
+  (assert (%gt g 0) "fiber freed under a read across the fiber frontier")
 
-# The path witnesses run a shorter loop: every call asks the filesystem for the
-# file, which is orders of magnitude slower than the fiber reads above. A fresh
-# path per iteration still churns the region ids.
-(var j 0)
-(var p 0)
-(var q 0)
-(while (%lt j 300)
-  (assign p (w-path-after (string "nope/missing" j) :a))
-  (assign q (w-path-stored (string "nope/missing" j) :a))
-  (assign paths @[])
-  (assign j (%add j 1)))
+  # The path witnesses run a shorter loop: every call asks the filesystem for the
+  # file, which is orders of magnitude slower than the fiber reads above. A fresh
+  # path per iteration still churns the region ids.
+  (var j 0)
+  (var p 0)
+  (var q 0)
+  (while (%lt j 300)
+    (assign p (w-path-after (string "nope/missing" j) :a))
+    (assign q (w-path-stored (string "nope/missing" j) :a))
+    (assign paths @[])
+    (assign j (%add j 1)))
 
-(assert (%gt p 0) "path freed under a read after the branch")
-(assert (%gt q 0) "stored path freed under the read back out")
+  (assert (%gt p 0) "path freed under a read after the branch")
+  (assert (%gt q 0) "stored path freed under the read back out")
 
-(println "region-fiber-child-effect-uaf: ok")
+  (println "region-fiber-child-effect-uaf: ok"))

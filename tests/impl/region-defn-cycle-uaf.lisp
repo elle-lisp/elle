@@ -1,4 +1,4 @@
-(elle/epoch 12)
+(elle/epoch 20)
 # audited: 2026-09-29
 # A mutual-recursion cycle written as local defns keeps every member live and re-enterable past its arena's drop site.
 # docs/impl/region/letrec.md
@@ -36,46 +36,46 @@
 # foreign capture the arena's survival past its drop site rests on.
 (defn mk-module []
   (let [t @{}]
-    (defn even? [m]
-      (when (%not (%int? m)) (error :m))
-      (if (%lt m 1) t (odd? (%sub m 1))))
-    (defn odd? [m]
-      (when (%not (%int? m)) (error :m))
-      (put t m true)
-      (if (%lt m 1) t (even? (%sub m 1))))
-    (let [s {:even even? :odd odd? :table t}]
-      s)))
+    (letrec [even? (fn [m]
+                     (when (%not (%int? m)) (error :m))
+                     (if (%lt m 1) t (odd? (%sub m 1))))
+             odd? (fn [m]
+                    (when (%not (%int? m)) (error :m))
+                    (put t m true)
+                    (if (%lt m 1) t (even? (%sub m 1))))]
+      (let [s {:even even? :odd odd? :table t}]
+        s))))
 
 # The same run with nothing handed out: both members are called in place and the
 # factory returns a keyword. The arena's whole life is the one activation, so its drop
 # site is reached with no foreign hold at all — the case that must NOT pick up a later
 # release point.
 (defn run-in-place [n]
-  (defn ping [m]
-    (when (%not (%int? m)) (error :m))
-    (if (%lt m 1) :ping (pong (%sub m 1))))
-  (defn pong [m]
-    (when (%not (%int? m)) (error :m))
-    (if (%lt m 1) :pong (ping (%sub m 1))))
-  (let [a (ping n)
-        b (pong n)]
-    (assert (or (= a :ping) (= a :pong)) "run-in-place: ping result")
-    (assert (or (= b :ping) (= b :pong)) "run-in-place: pong result")
-    :ok))
+  (letrec [ping (fn [m]
+                  (when (%not (%int? m)) (error :m))
+                  (if (%lt m 1) :ping (pong (%sub m 1))))
+           pong (fn [m]
+                  (when (%not (%int? m)) (error :m))
+                  (if (%lt m 1) :pong (ping (%sub m 1))))]
+    (let [a (ping n)
+          b (pong n)]
+      (assert (or (= a :ping) (= a :pong)) "run-in-place: ping result")
+      (assert (or (= b :ping) (= b :pong)) "run-in-place: pong result")
+      :ok)))
 
 # A member reached through an OUTER closure that captures it. The outer closure is not
 # in the SCC — nothing in the cycle captures it back — so its hold on the member is a
 # counted edge into the arena, exactly as the struct's is, and the arena must outlive
 # the outer closure rather than its own binding scope.
 (defn mk-wrapped []
-  (defn walk [m]
-    (when (%not (%int? m)) (error :m))
-    (if (%lt m 1) :walk (step (%sub m 1))))
-  (defn step [m]
-    (when (%not (%int? m)) (error :m))
-    (if (%lt m 1) :step (walk (%sub m 1))))
-  (let [w (fn [k] (walk k))]
-    w))
+  (letrec [walk (fn [m]
+                  (when (%not (%int? m)) (error :m))
+                  (if (%lt m 1) :walk (step (%sub m 1))))
+           step (fn [m]
+                  (when (%not (%int? m)) (error :m))
+                  (if (%lt m 1) :step (walk (%sub m 1))))]
+    (let [w (fn [k] (walk k))]
+      w)))
 
 # Build a module, churn fresh heap, then re-enter its members. The churn between the
 # arena's drop site and the re-entry is what makes a premature free loud: the page is

@@ -1,4 +1,4 @@
-(elle/epoch 16)
+(elle/epoch 20)
 # audited: 2026-11-12
 # The process table of one scheduler: mailboxes, links, monitors, exits, timers.
 # docs/stdlib/process/overview.md
@@ -143,15 +143,6 @@
     "Whether an exit reason is normal: :normal, or [:normal value] from a return."
     (or (= reason :normal) (and (array? reason) (= (first reason) :normal))))
 
-  (defn notify-links [dead-pid reason]
-    (each linked-pid in (get (proc-get dead-pid) :links)
-      (when (alive? linked-pid)
-        (cond
-          (get (proc-get linked-pid) :trapping)
-            (deliver linked-pid [:EXIT dead-pid reason])
-          (not (normal? reason))
-            (process-exit linked-pid [:linked dead-pid reason])))))
-
   (defn notify-monitors [dead-pid reason]
     (let [monitored-by (get (proc-get dead-pid) :monitored-by)]
       (each ref in (keys monitored-by)
@@ -198,178 +189,191 @@
     "Whether an exit reason ends a process against its will: a raise, a link or a kill."
     (and (array? reason) (has? |:error :linked :killed| (first reason))))
 
-  (defn process-exit [pid reason]
-    (when (alive? pid)
-      (put (proc-get pid) :status :dead)
-      (when (imposed? reason)
-        (put (proc-get pid)
-             :exit-reason {:error :process-error
-                           :reason (string reason)
-                           :message (string "process " pid " exited: " reason)}))
-      (cancel-process-io pid)
-      (cancel-process-futex pid)
-      (unregister-name pid)
-      (notify-links pid reason)
-      (notify-monitors pid reason)))
+  (letrec [notify-links (fn [dead-pid reason]
+                          (each linked-pid in (get (proc-get dead-pid) :links)
+                            (when (alive? linked-pid)
+                              (cond
+                                (get (proc-get linked-pid) :trapping)
+                                  (deliver linked-pid [:EXIT dead-pid reason])
+                                (not (normal? reason))
+                                  (process-exit linked-pid
+                                    [:linked dead-pid reason])))))
 
-  (defn shutdown-idle []
-    "Exit every live process with :shutdown, when each is blocked for good."
-    (each p in (->list procs)
-      (process-exit (get p :pid) :shutdown))
-    (refill waiting []))
+           process-exit (fn [pid reason]
+                          (when (alive? pid)
+                            (put (proc-get pid) :status :dead)
+                            (when (imposed? reason)
+                              (put (proc-get pid)
+                                   :exit-reason {:error :process-error
+                                                 :reason (string reason)
+                                                 :message (string "process " pid
+                                                            " exited: " reason)}))
+                            (cancel-process-io pid)
+                            (cancel-process-futex pid)
+                            (unregister-name pid)
+                            (notify-links pid reason)
+                            (notify-monitors pid reason)))]
 
-  (defn flush-tagged [pid tag ref]
-    "Remove every [tag ref ...] message from the mailbox of pid."
-    (let [p (proc-get pid)
-          keep? (fn [m]
-                  (not (and (array? m) (= (get m 0) tag) (= (get m 1) ref))))]
-      (refill (get p :mbox) (filter keep? (->list (get p :mbox))))
-      (refill (get p :save-queue) (filter keep? (->list (get p :save-queue))))))
+    (defn shutdown-idle []
+      "Exit every live process with :shutdown, when each is blocked for good."
+      (each p in (->list procs)
+        (process-exit (get p :pid) :shutdown))
+      (refill waiting []))
 
-  # ---- aliases ----
+    (defn flush-tagged [pid tag ref]
+      "Remove every [tag ref ...] message from the mailbox of pid."
+      (let [p (proc-get pid)
+            keep? (fn [m]
+                    (not (and (array? m) (= (get m 0) tag) (= (get m 1) ref))))]
+        (refill (get p :mbox) (filter keep? (->list (get p :mbox))))
+        (refill (get p :save-queue) (filter keep? (->list (get p :save-queue))))))
 
-  (defn add-alias [pid]
-    "A fresh ref that reply delivers to pid until remove-alias turns it off."
-    (let [ref (fresh-ref)]
-      (put (get (proc-get pid) :aliases) ref)
-      ref))
+    # ---- aliases ----
 
-  (defn remove-alias [pid ref]
-    "Turn off the alias ref of pid, and drop a reply to it already delivered."
-    (del (get (proc-get pid) :aliases) ref)
-    (flush-tagged pid :$reply ref))
+    (defn add-alias [pid]
+      "A fresh ref that reply delivers to pid until remove-alias turns it off."
+      (let [ref (fresh-ref)]
+        (put (get (proc-get pid) :aliases) ref)
+        ref))
 
-  (defn reply [pid ref value]
-    "Deliver [:$reply ref value] to pid while ref is one of its aliases."
-    (when (and (alive? pid) (has? (get (proc-get pid) :aliases) ref))
-      (deliver pid [:$reply ref value])))
+    (defn remove-alias [pid ref]
+      "Turn off the alias ref of pid, and drop a reply to it already delivered."
+      (del (get (proc-get pid) :aliases) ref)
+      (flush-tagged pid :$reply ref))
 
-  # ---- timers ----
+    (defn reply [pid ref value]
+      "Deliver [:$reply ref value] to pid while ref is one of its aliases."
+      (when (and (alive? pid) (has? (get (proc-get pid) :aliases) ref))
+        (deliver pid [:$reply ref value])))
 
-  (defn now []
-    (unbox clock))
+    # ---- timers ----
 
-  (defn add-timer [ticks pid msg]
-    (let [ref (fresh-ref)]
-      (push timers @{:ref ref :fire-at (+ (now) ticks) :pid pid :msg msg})
-      ref))
+    (defn now []
+      (unbox clock))
 
-  (defn cancel-timer [ref]
-    "Remove the timer ref. Returns true when it was still pending."
-    (let [before (length timers)]
-      (refill timers
-              (filter (fn [t] (not (= (get t :ref) ref))) (->list timers)))
-      (< (length timers) before)))
+    (defn add-timer [ticks pid msg]
+      (let [ref (fresh-ref)]
+        (push timers @{:ref ref :fire-at (+ (now) ticks) :pid pid :msg msg})
+        ref))
 
-  (defn fire-timers []
-    (let [still @[]
-          due @[]]
+    (defn cancel-timer [ref]
+      "Remove the timer ref. Returns true when it was still pending."
+      (let [before (length timers)]
+        (refill timers
+                (filter (fn [t] (not (= (get t :ref) ref))) (->list timers)))
+        (< (length timers) before)))
+
+    (defn fire-timers []
+      (let [still @[]
+            due @[]]
+        (each timer in timers
+          (if (>= (now) (get timer :fire-at))
+            (push due timer)
+            (push still timer)))
+        (refill timers still)
+        (each timer in due
+          (if (= (get timer :msg) :timeout)
+            (let [p (proc-get (get timer :pid))]
+              (when (= (get p :timer-ref) (get timer :ref))
+                (put p :timer-ref nil)
+                (deliver (get timer :pid) :timeout)))
+            (deliver (get timer :pid) (get timer :msg))))))
+
+    (defn earliest-timer []
+      (def @min-fire (get (get timers 0) :fire-at))
       (each timer in timers
-        (if (>= (now) (get timer :fire-at)) (push due timer) (push still timer)))
-      (refill timers still)
-      (each timer in due
-        (if (= (get timer :msg) :timeout)
-          (let [p (proc-get (get timer :pid))]
-            (when (= (get p :timer-ref) (get timer :ref))
-              (put p :timer-ref nil)
-              (deliver (get timer :pid) :timeout)))
-          (deliver (get timer :pid) (get timer :msg))))))
+        (when (< (get timer :fire-at) min-fire)
+          (assign min-fire (get timer :fire-at))))
+      min-fire)
 
-  (defn earliest-timer []
-    (def @min-fire (get (get timers 0) :fire-at))
-    (each timer in timers
-      (when (< (get timer :fire-at) min-fire)
-        (assign min-fire (get timer :fire-at))))
-    min-fire)
+    # ---- receive ----
 
-  # ---- receive ----
-
-  (defn scan-mbox [pid pred]
-    "Take the first message matching pred, moving earlier ones to the save queue."
-    (let* [p (proc-get pid)
-           mbox (get p :mbox)
-           save (get p :save-queue)]
-      (def @found nil)
-      (while (and (nil? found) (> (length mbox) 0))
-        (let [msg (get mbox 0)]
-          (remove mbox 0)
-          (if (pred msg) (assign found msg) (push save msg))))
-      found))
-
-  (defn restore-save-queue [pid]
-    "Put the save queue back in front of the mailbox, in order."
-    (let* [p (proc-get pid)
-           save (get p :save-queue)
-           mbox (get p :mbox)]
-      (refill mbox (concat (->list save) (->list mbox)))
-      (refill save [])
-      (put p :recv-pred nil)))
-
-  (defn take-message [pid]
-    "The message a blocked receive of pid can take now, or nil."
-    (let* [p (proc-get pid)
-           mbox (get p :mbox)
-           pred (get p :recv-pred)]
-      (if (nil? pred)
-        (when (> (length mbox) 0)
+    (defn scan-mbox [pid pred]
+      "Take the first message matching pred, moving earlier ones to the save queue."
+      (let* [p (proc-get pid)
+             mbox (get p :mbox)
+             save (get p :save-queue)]
+        (def @found nil)
+        (while (and (nil? found) (> (length mbox) 0))
           (let [msg (get mbox 0)]
             (remove mbox 0)
-            msg))
-        (let [found (scan-mbox pid pred)]
-          (when (not (nil? found)) (restore-save-queue pid))
-          found))))
+            (if (pred msg) (assign found msg) (push save msg))))
+        found))
 
-  (defn wake-waiting []
-    (let [still @[]]
-      (each pid in waiting
-        (when (alive? pid)
-          (let [msg (take-message pid)]
-            (if (nil? msg)
-              (push still pid)
-              (begin
-                (put (proc-get pid) :timer-ref nil)
-                (resume pid msg))))))
-      (refill waiting still)))
+    (defn restore-save-queue [pid]
+      "Put the save queue back in front of the mailbox, in order."
+      (let* [p (proc-get pid)
+             save (get p :save-queue)
+             mbox (get p :mbox)]
+        (refill mbox (concat (->list save) (->list mbox)))
+        (refill save [])
+        (put p :recv-pred nil)))
 
-  {:bucket bucket
-   :refill refill
-   :sub-waiter sub-waiter
-   :owner owner
-   :procs procs
-   :ready ready
-   :waiting waiting
-   :names names
-   :timers timers
-   :io-pending io-pending
-   :futex-parked futex-parked
-   :quantum quantum
-   :fresh-ref fresh-ref
-   :spawn spawn
-   :proc-get proc-get
-   :alive? alive?
-   :deliver deliver
-   :resume resume
-   :any-alive? any-alive?
-   :add-link add-link
-   :link link
-   :remove-link remove-link
-   :shutdown-idle shutdown-idle
-   :flush-tagged flush-tagged
-   :add-alias add-alias
-   :remove-alias remove-alias
-   :reply reply
-   :add-monitor add-monitor
-   :remove-monitor remove-monitor
-   :process-exit process-exit
-   :cancel-io cancel-io
-   :cancel-io-where cancel-io-where
-   :now now
-   :tick (fn [] (rebox clock (+ (now) 1)))
-   :advance-to (fn [t] (rebox clock t))
-   :add-timer add-timer
-   :cancel-timer cancel-timer
-   :fire-timers fire-timers
-   :earliest-timer earliest-timer
-   :scan-mbox scan-mbox
-   :restore-save-queue restore-save-queue
-   :wake-waiting wake-waiting})
+    (defn take-message [pid]
+      "The message a blocked receive of pid can take now, or nil."
+      (let* [p (proc-get pid)
+             mbox (get p :mbox)
+             pred (get p :recv-pred)]
+        (if (nil? pred)
+          (when (> (length mbox) 0)
+            (let [msg (get mbox 0)]
+              (remove mbox 0)
+              msg))
+          (let [found (scan-mbox pid pred)]
+            (when (not (nil? found)) (restore-save-queue pid))
+            found))))
+
+    (defn wake-waiting []
+      (let [still @[]]
+        (each pid in waiting
+          (when (alive? pid)
+            (let [msg (take-message pid)]
+              (if (nil? msg)
+                (push still pid)
+                (begin
+                  (put (proc-get pid) :timer-ref nil)
+                  (resume pid msg))))))
+        (refill waiting still)))
+
+    {:bucket bucket
+     :refill refill
+     :sub-waiter sub-waiter
+     :owner owner
+     :procs procs
+     :ready ready
+     :waiting waiting
+     :names names
+     :timers timers
+     :io-pending io-pending
+     :futex-parked futex-parked
+     :quantum quantum
+     :fresh-ref fresh-ref
+     :spawn spawn
+     :proc-get proc-get
+     :alive? alive?
+     :deliver deliver
+     :resume resume
+     :any-alive? any-alive?
+     :add-link add-link
+     :link link
+     :remove-link remove-link
+     :shutdown-idle shutdown-idle
+     :flush-tagged flush-tagged
+     :add-alias add-alias
+     :remove-alias remove-alias
+     :reply reply
+     :add-monitor add-monitor
+     :remove-monitor remove-monitor
+     :process-exit process-exit
+     :cancel-io cancel-io
+     :cancel-io-where cancel-io-where
+     :now now
+     :tick (fn [] (rebox clock (+ (now) 1)))
+     :advance-to (fn [t] (rebox clock t))
+     :add-timer add-timer
+     :cancel-timer cancel-timer
+     :fire-timers fire-timers
+     :earliest-timer earliest-timer
+     :scan-mbox scan-mbox
+     :restore-save-queue restore-save-queue
+     :wake-waiting wake-waiting}))

@@ -1,4 +1,4 @@
-(elle/epoch 15)
+(elle/epoch 20)
 # audited: 2026-11-12
 ## HTTP/2 client and server, over TLS with ALPN or as cleartext h2c.
 ## docs/stdlib/http2.md
@@ -263,6 +263,25 @@
 
   ## ── Client: one-shot API ───────────────────────────────────────────────
 
+  (defn h2-close [sess &named grace]
+    "Close an HTTP/2 session gracefully. Returns in bounded time however
+     the peer behaves: the writer fiber gets `grace` seconds (5 by
+     default) to flush GOAWAY, and is aborted when that runs out."
+    (when (not sess:closed?)
+      (put sess :closed? true)  # Close all stream data-queues so reader unblocks from any full-queue wait
+      (each sid in (keys sess:streams)
+        (when-let [s (get sess:streams sid)] (protect (s:data-queue:close))))
+      (session:send-goaway sess sess:last-stream-id C:err-no-error)
+      (session:close-writer sess :grace grace)
+      # Abort reader before closing transport — the reader may have a pending
+      # read on the socket (started by fuel preemption or concurrent sub-fiber).
+      # Closing the fd while a read is in-flight causes partial-read errors.
+      (when sess:reader-fiber
+        (protect (ev/abort sess:reader-fiber))
+        (ev/join-protected sess:reader-fiber))
+      (protect (sess:transport:close)))
+    nil)
+
   (defn h2-request [method url &named body headers]
     "Send a one-shot HTTP/2 request. Opens and closes a session."
     (let [sess (h2-connect url)]
@@ -320,25 +339,6 @@
       (stream:transition s :send-end-stream)))
 
   ## ── Client: close ──────────────────────────────────────────────────────
-
-  (defn h2-close [sess &named grace]
-    "Close an HTTP/2 session gracefully. Returns in bounded time however
-     the peer behaves: the writer fiber gets `grace` seconds (5 by
-     default) to flush GOAWAY, and is aborted when that runs out."
-    (when (not sess:closed?)
-      (put sess :closed? true)  # Close all stream data-queues so reader unblocks from any full-queue wait
-      (each sid in (keys sess:streams)
-        (when-let [s (get sess:streams sid)] (protect (s:data-queue:close))))
-      (session:send-goaway sess sess:last-stream-id C:err-no-error)
-      (session:close-writer sess :grace grace)
-      # Abort reader before closing transport — the reader may have a pending
-      # read on the socket (started by fuel preemption or concurrent sub-fiber).
-      # Closing the fd while a read is in-flight causes partial-read errors.
-      (when sess:reader-fiber
-        (protect (ev/abort sess:reader-fiber))
-        (ev/join-protected sess:reader-fiber))
-      (protect (sess:transport:close)))
-    nil)
 
   ## ── Tests ──────────────────────────────────────────────────────────────
 

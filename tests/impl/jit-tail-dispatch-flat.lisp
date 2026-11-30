@@ -1,4 +1,4 @@
-(elle/epoch 15)
+(elle/epoch 20)
 # audited: 2026-11-11
 # Mutual tail recursion through compiled functions runs 200,000 steps deep on a flat stack and frees what each step allocates.
 # docs/impl/jit.md
@@ -25,47 +25,46 @@
 # The sidecar compiles on the VM thread at each function's first call, and
 # turns the graft off, so each tail call stays a call.
 
-(defn ping [p]
-  (let [n (first p)]
-    (if (= n 0)
-      :done
-      (pong (%pair (- n 1) nil)))))
+(letrec [ping (fn [p]
+                (let [n (first p)]
+                  (if (= n 0)
+                    :done
+                    (pong (%pair (- n 1) nil)))))
 
-(defn pong [p]
-  (ping (%pair (first p) nil)))
+         pong (fn [p] (ping (%pair (first p) nil)))]
 
-(defn ping-i [p &named unused]
-  (let [n (first p)]
-    (if (= n 0)
-      :done
-      (pong-i (%pair (- n 1) nil)))))
+  (letrec [ping-i (fn [p &named unused]
+                    (let [n (first p)]
+                      (if (= n 0)
+                        :done
+                        (pong-i (%pair (- n 1) nil)))))
 
-(defn pong-i [p]
-  (ping-i (%pair (first p) nil)))
+           pong-i (fn [p] (ping-i (%pair (first p) nil)))]
 
-(def depth 200000)
+    (def depth 200000)
 
-(defn measure [start]
-  "Run the recursion `start` begins, `depth` steps deep, after a warm-up, and
+    (defn measure [start]
+      "Run the recursion `start` begins, `depth` steps deep, after a warm-up, and
   answer how many objects it left behind."
-  (start 3)
-  (jit/rejections)
-  (def before (arena/count))
-  (assert (= :done (start depth)) "the recursion runs to its end")
-  (%sub (arena/count) before))
+      (start 3)
+      (jit/rejections)
+      (def before (arena/count))
+      (assert (= :done (start depth)) "the recursion runs to its end")
+      (%sub (arena/count) before))
 
-(defn bounded? [d label]
-  (assert (%lt d 60) (string label " leaks, delta=" d)))
+    (defn bounded? [d label]
+      (assert (%lt d 60) (string label " leaks, delta=" d)))
 
-(def d-compiled (measure (fn [n] (ping (%pair n nil)))))
-(def d-interp (measure (fn [n] (ping-i (%pair n nil)))))
+    (def d-compiled (measure (fn [n] (ping (%pair n nil)))))
+    (def d-interp (measure (fn [n] (ping-i (%pair n nil)))))
 
-(when (vm/config :jit)
-  (assert (and (jit? ping) (jit? pong)) "precondition: ping and pong compile")
-  (assert (not (jit? ping-i)) "precondition: ping-i stays interpreted")
-  (assert (jit? pong-i) "precondition: pong-i compiles"))
+    (when (vm/config :jit)
+      (assert (and (jit? ping) (jit? pong))
+              "precondition: ping and pong compile")
+      (assert (not (jit? ping-i)) "precondition: ping-i stays interpreted")
+      (assert (jit? pong-i) "precondition: pong-i compiles"))
 
-(bounded? d-compiled "compiled to compiled")
-(bounded? d-interp "interpreted to compiled")
+    (bounded? d-compiled "compiled to compiled")
+    (bounded? d-interp "interpreted to compiled")
 
-(println "jit-tail-dispatch-flat: ok")
+    (println "jit-tail-dispatch-flat: ok")))

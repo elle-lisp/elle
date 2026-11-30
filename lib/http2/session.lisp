@@ -1,4 +1,4 @@
-(elle/epoch 15)
+(elle/epoch 20)
 # audited: 2026-11-12
 ## The state of an h2 session, its writer fiber, and everything the session sends.
 ## docs/stdlib/http2/overview.md
@@ -90,6 +90,17 @@
 
   ## ── Writer fiber ───────────────────────────────────────────────────────
 
+  (defn notify-all-streams [session reason]
+    "Push an error into every live stream's data-queue so blocked
+     consumers wake up instead of hanging forever."
+    (each sid in (keys session:streams)
+      (when-let [s (get session:streams sid)]
+        (protect (s:data-queue:put {:type :error
+                                    :error {:error :h2-error
+                                            :reason reason
+                                            :message "session closed"}}))))
+    (put session :streams @{}))
+
   (defn writer-loop [session]
     "Drain write-queue and batch-write frames to transport.
      On write error: sets closed?, notifies all streams."
@@ -148,6 +159,11 @@
     "Enqueue a frame for the writer fiber."
     (session:write-queue:put [ftype flags sid payload]))
 
+  (defn send-goaway [session last-stream-id error-code &named debug-data]
+    (let [[ftype flags sid payload] (frame:make-goaway-frame last-stream-id
+                                      error-code :debug-data debug-data)]
+      (send-frame session ftype flags sid payload)))
+
   (defn send-settings [session settings]
     "Send SETTINGS and start a 30s timeout for the ACK."
     (let [[ftype flags sid payload] (frame:make-settings-frame settings)]
@@ -183,11 +199,6 @@
   (defn send-window-update [session stream-id increment]
     (let [[ftype flags sid payload] (frame:make-window-update-frame stream-id
                                       increment)]
-      (send-frame session ftype flags sid payload)))
-
-  (defn send-goaway [session last-stream-id error-code &named debug-data]
-    (let [[ftype flags sid payload] (frame:make-goaway-frame last-stream-id
-                                      error-code :debug-data debug-data)]
       (send-frame session ftype flags sid payload)))
 
   (defn send-rst-stream [session stream-id error-code]
@@ -320,17 +331,6 @@
         existing)))
 
   ## ── Notify all streams ─────────────────────────────────────────────────
-
-  (defn notify-all-streams [session reason]
-    "Push an error into every live stream's data-queue so blocked
-     consumers wake up instead of hanging forever."
-    (each sid in (keys session:streams)
-      (when-let [s (get session:streams sid)]
-        (protect (s:data-queue:put {:type :error
-                                    :error {:error :h2-error
-                                            :reason reason
-                                            :message "session closed"}}))))
-    (put session :streams @{}))
 
   ## ── Tests ──────────────────────────────────────────────────────────────
 

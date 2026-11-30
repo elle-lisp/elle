@@ -1,4 +1,4 @@
-(elle/epoch 15)
+(elle/epoch 20)
 # audited: 2026-11-14
 # An interpreted frame that an error abandons runs the releases it still owes.
 # docs/impl/region/unwind.md
@@ -43,30 +43,30 @@
   (protect (get (string "x" 1) (string "y" 2)))
   nil)
 
-# (c) a binding LIVE ACROSS the raising call — bound before it, released after.
-(defn live-binding []
-  (protect (live-across))
-  nil)
-
 (defn live-across []
   (let [a (string "a" 1)
         b (string "b" 2)]
     (get a b)))
+
+# (c) a binding LIVE ACROSS the raising call — bound before it, released after.
+(defn live-binding []
+  (protect (live-across))
+  nil)
 
 # (d) an ENCLOSING frame's pending value: the raising frame is the callee, and
 # the caller's own release is abandoned too.
 (defn raiser []
   (get 5 :k))
 
-(defn outer-frame []
-  (protect (outer-holder))
-  nil)
-
 (defn outer-holder []
   (let [o (string "o" 1)]
     (begin
       (raiser)
       o)))
+
+(defn outer-frame []
+  (protect (outer-holder))
+  nil)
 
 # controls ─────────────────────────────────────────────────────────────────────
 

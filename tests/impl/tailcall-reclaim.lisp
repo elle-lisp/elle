@@ -1,4 +1,4 @@
-(elle/epoch 12)
+(elle/epoch 20)
 # Tail-call memory reclamation via scope regions
 #
 # Verifies that tail-recursive loops don't accumulate slab allocations
@@ -63,96 +63,96 @@
 # DropSlot, which requires local refcounting to avoid use-after-free
 # on aliased child values. Gated for now.
 
-(defn even-loop (n)
-  (if (%le n 0)
-    (arena/count)
-    (let* [s (string "even-" n)]
-      (odd-loop (%sub n 1)))))
+(letrec [even-loop (fn (n)
+                     (if (%le n 0)
+                       (arena/count)
+                       (let* [s (string "even-" n)]
+                         (odd-loop (%sub n 1)))))
 
-(defn odd-loop (n)
-  (if (%le n 0)
-    (arena/count)
-    (let* [s (string "odd-" n)]
-      (even-loop (%sub n 1)))))
+         odd-loop (fn (n)
+                    (if (%le n 0)
+                      (arena/count)
+                      (let* [s (string "odd-" n)]
+                        (even-loop (%sub n 1)))))]
 
-(let* [c1 (even-loop 100)
-       c2 (even-loop 10000)]
-  (assert (%le c2 (%mul c1 100))
-          (concat "mutual tail-call reclamation: c1=" (number->string c1) " c2="
-                  (number->string c2))))
+  (let* [c1 (even-loop 100)
+         c2 (even-loop 10000)]
+    (assert (%le c2 (%mul c1 100))
+            (concat "mutual tail-call reclamation: c1=" (number->string c1)
+                    " c2=" (number->string c2))))
 
-# ── No-alloc tail recursion (baseline) ────────────────────────────────
+  # ── No-alloc tail recursion (baseline) ────────────────────────────────
 
-(defn count-loop (n)
-  (if (%le n 0) (arena/count) (count-loop (%sub n 1))))
+  (defn count-loop (n)
+    (if (%le n 0) (arena/count) (count-loop (%sub n 1))))
 
-(let* [c1 (count-loop 100)
-       c2 (count-loop 10000)]
-  (assert (%le c2 (%mul c1 10))
-          (concat "no-alloc tail-call: c1=" (number->string c1) " c2="
-                  (number->string c2))))
+  (let* [c1 (count-loop 100)
+         c2 (count-loop 10000)]
+    (assert (%le c2 (%mul c1 10))
+            (concat "no-alloc tail-call: c1=" (number->string c1) " c2="
+                    (number->string c2))))
 
-# ── Tail call returning heap value ────────────────────────────────────
-#
-# Tail-recursive loop that returns a heap-allocated value (string).
-# The returned string must survive rotation and not be corrupted.
+  # ── Tail call returning heap value ────────────────────────────────────
+  #
+  # Tail-recursive loop that returns a heap-allocated value (string).
+  # The returned string must survive rotation and not be corrupted.
 
-(defn build-result (n)
-  (if (%le n 0)
-    (string "result-" n)
-    (let* [s (string "iter-" n)]
-      (build-result (%sub n 1)))))
+  (defn build-result (n)
+    (if (%le n 0)
+      (string "result-" n)
+      (let* [s (string "iter-" n)]
+        (build-result (%sub n 1)))))
 
-(let* [r (build-result 100)]
-  (assert (= r "result-0") (concat "tail-call return value: " r)))
+  (let* [r (build-result 100)]
+    (assert (= r "result-0") (concat "tail-call return value: " r)))
 
-# ── Tail call with accumulator ─────────────────────────────────────
-#
-# Tail-recursive loop that threads a value through arguments.
-# The accumulator must not be corrupted by rotation.
+  # ── Tail call with accumulator ─────────────────────────────────────
+  #
+  # Tail-recursive loop that threads a value through arguments.
+  # The accumulator must not be corrupted by rotation.
 
-(defn sum-loop (n acc)
-  (if (%le n 0)
-    acc
-    (let* [s (string "work-" n)]
-      (sum-loop (%sub n 1) (%add acc n)))))
+  (defn sum-loop (n acc)
+    (if (%le n 0)
+      acc
+      (let* [s (string "work-" n)]
+        (sum-loop (%sub n 1) (%add acc n)))))
 
-(assert (= (sum-loop 100 0) 5050) "tail-call accumulator: sum 1..100")
+  (assert (= (sum-loop 100 0) 5050) "tail-call accumulator: sum 1..100")
 
-# ── Fiber with tail-call body ───────────────────────────────────────
-#
-# A fiber that yields values from a tail-recursive inner loop.
-# Yielded values must survive across resume boundaries.
+  # ── Fiber with tail-call body ───────────────────────────────────────
+  #
+  # A fiber that yields values from a tail-recursive inner loop.
+  # Yielded values must survive across resume boundaries.
 
-(defn coro-inner (n)
-  (if (%le n 0)
-    :done
-    (begin
-      (yield (string "item-" n))
-      (coro-inner (%sub n 1)))))
+  (defn coro-inner (n)
+    (if (%le n 0)
+      :done
+      (begin
+        (yield (string "item-" n))
+        (coro-inner (%sub n 1)))))
 
-(let* [co (fiber/new (fn () (coro-inner 5)) |:yield|)
-       v1 (fiber/resume co)
-       v2 (fiber/resume co)
-       v3 (fiber/resume co)]
-  (assert (= v1 "item-5") (concat "fiber yield 1: got " v1))
-  (assert (= v2 "item-4") (concat "fiber yield 2: got " v2))
-  (assert (= v3 "item-3") (concat "fiber yield 3: got " v3)))
+  (let* [co (fiber/new (fn () (coro-inner 5)) |:yield|)
+         v1 (fiber/resume co)
+         v2 (fiber/resume co)
+         v3 (fiber/resume co)]
+    (assert (= v1 "item-5") (concat "fiber yield 1: got " v1))
+    (assert (= v2 "item-4") (concat "fiber yield 2: got " v2))
+    (assert (= v3 "item-3") (concat "fiber yield 3: got " v3)))
 
-# ── Nested lets with tail call ──────────────────────────────────────
-#
-# With integer inits (no heap-allocating init expressions), both nested
-# lets scope-allocate and reclamation works.
+  # ── Nested lets with tail call ──────────────────────────────────────
+  #
+  # With integer inits (no heap-allocating init expressions), both nested
+  # lets scope-allocate and reclamation works.
 
-(defn nested-int-loop (n)
-  (if (%le n 0)
-    (arena/count)
-    (let [a (%add n 1)]
-      (let [b (%add n 2)]
-        (nested-int-loop (%sub n 1))))))
+  (defn nested-int-loop (n)
+    (if (%le n 0)
+      (arena/count)
+      (let [a (%add n 1)]
+        (let [b (%add n 2)]
+          (nested-int-loop (%sub n 1))))))
 
-(let* [c1 (nested-int-loop 100)
-       c2 (nested-int-loop 10000)]
-  (assert (%le c2 (%mul c1 10))
-          (concat "nested-int-let reclamation: c1=" (number->string c1) " c2="
-                  (number->string c2))))
+  (let* [c1 (nested-int-loop 100)
+         c2 (nested-int-loop 10000)]
+    (assert (%le c2 (%mul c1 10))
+            (concat "nested-int-let reclamation: c1=" (number->string c1) " c2="
+                    (number->string c2)))))
