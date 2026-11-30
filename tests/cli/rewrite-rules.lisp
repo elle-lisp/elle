@@ -1,5 +1,5 @@
-(elle/epoch 18)
-## audited: 2026-11-22
+(elle/epoch 19)
+## audited: 2026-11-29
 ## `elle rewrite --list-rules` prints every migration rule under the epoch that adds it and that epoch's summary.
 ## tests/cli/overview.md
 ## docs/epochs.md
@@ -58,5 +58,10 @@
 # function.
 (eprintln "scenario: the module fold stands under epoch 16")
 (between "fold-module: " "\nepoch 16: " "\nepoch 17: ")
+
+# Epoch 20 has no rule, so a listing that printed only rules would tell the
+# author of a pattern whose head names a macro nothing at all.
+(eprintln "scenario: epoch 20 names a change no rule carries")
+(between "binding pattern" "\nepoch 20: " nil)
 
 (eprintln "all rewrite-rules scenarios passed")
