@@ -1,4 +1,4 @@
-// audited: 2026-11-09
+// audited: 2026-11-30
 //! `get` — the polymorphic read, one arm per collection shape.
 //!
 //! docs/structs.md
@@ -302,7 +302,7 @@ pub(crate) fn prim_get(
     }
 
     // Subprocess — a closed key set, declared by the type rather than stored
-    // (src/primitives/subprocess/AGENTS.md). An unknown key takes the default,
+    // (docs/subprocess.md). An unknown key takes the default,
     // exactly as a struct's does.
     if let Some(handle) = args[0].as_external::<crate::io::request::ProcessHandle>() {
         return (
