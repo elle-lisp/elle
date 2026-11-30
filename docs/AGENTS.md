@@ -30,6 +30,7 @@ Up: [..](../AGENTS.md)
 - [include.md](include.md) — **Including a file** `include-file` splices a file's forms in place of the include, wherever the expander meets it.
 - [intrinsics.md](intrinsics.md) — **Intrinsics** Intrinsics are silent bytecode operations prefixed with `%`.
 - [io.md](io.md) — **I/O** All I/O in Elle is async: each call yields to the scheduler, and other fibers run until it completes.
+- [json.md](json.md) — **JSON** `json/parse` reads JSON text into an immutable Elle value, and `json/serialize` and `json/pretty` write a value as JSON text.
 - [libraries.md](libraries.md) — **Libraries** Elle ships with libraries in `lib/`.
 - [loops.md](loops.md) — **Loops** Elle's loop forms are `while`, `forever`, `repeat`, and `each`.
 - [macros.md](macros.md) — **Macros** Elle's macros run as ordinary Elle code at expansion time, and are hygienic by sets of scopes; `syntax/<-datum` breaks hygiene on purpose.
