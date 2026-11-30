@@ -7,7 +7,7 @@
 # from `firsts`, and one whose Rest answered the head would return 1 from
 # `rests`. A leek that ignored :cond would take the same arm for 7 and for
 # false. A leek that took a pointer for an immediate would answer Length on
-# an integer instead of stopping, and a leek that skipped a kind it does not
+# an integer instead of raising, and a leek that skipped a kind it does not
 # know would run past the Get. A leek with one table for both places would
 # return 1 from `early`, and would run `unended` forever. A leek with no rule
 # for an Unreachable would give `dead` the reason :no-rule. A join that kept the
@@ -15,7 +15,8 @@
 # first module alone would answer one kind for `apart`. A SyntaxView that made
 # a region would answer false for `viewed`, and one that read its register
 # around the first invariant would give `stale-view` no verdict. A leek with
-# no rule for a MatchFail would give `unmatched` the reason :no-rule. The case
+# no rule for a MatchFail, or one that stopped there, would answer no :signal
+# for the MatchFail of 7. The case
 # of an Eval passes where Eval has no rule, and tests/impl/leek-lowered.lisp
 # fails there.
 
@@ -31,14 +32,8 @@
 (expect-run (leek [frees-nothing]) nil []
             "a Release of an immediate frees nothing")
 
-(def bad
-  (refusal-of (fn []
-                (leek [(function [(make-block 0
-                                    [(const-of 0 1)  # 0
-                                     (length-of 1 0)]  # 1
-                                    (ret 1))])]))))
-(assert (= [:leek :bad-operand [nil 1]] [bad:error bad:reason bad:at])
-        "Length of an immediate stops leek")
+(expect-raise (returning [(const-of 0 1) (length-of 1 0)] 1) [nil 1]
+              "a Length of an immediate raises")
 
 (def unruled
   (refusal-of (fn []
@@ -72,16 +67,8 @@
 (expect-stop dead :bad-operand :unreachable [nil 1] nil
              "an Unreachable that the run meets")
 
-(defn ran [fun]
-  "Leek's answer for a unit of FUN alone, or an empty struct where leek raises."
-  (def [ok? answer] (protect (leek [fun])))
-  (if ok? answer {}))
-
-(expect-run (ran (function [(make-block 0
-                                        [(const-of 0 7)  # 0
-                                         (kind-of :syntax-view 1 0)]  # 1
-                                        (ret 1))])) 7 []
-            "a SyntaxView of an immediate writes it")
+(expect-run (run-of (returning [(const-of 0 7) (kind-of :syntax-view 1 0)] 1)) 7
+            [] "a SyntaxView of an immediate writes it")
 
 (def viewed
   (function [(make-block 0
@@ -90,7 +77,7 @@
                           (identical-of 2 0 1)  # 2
                           (release 0)]  # 3
                          (ret 2))]))  # 4
-(expect-run (ran viewed) true [] "a SyntaxView writes the pointer it reads")
+(expect-run (run-of [viewed]) true [] "a SyntaxView writes the pointer it reads")
 
 (def stale-view
   (function [(make-block 0
@@ -99,13 +86,12 @@
                           (kind-of :syntax-view 1 0)  # 2
                           (const-of 2 nil)]  # 3
                          (ret 2))]))  # 4
-(expect-run (ran stale-view) nil
+(expect-run (run-of [stale-view]) nil
             [{:verdict :stale :at [nil 2] :reg 0 :region 0 :freed [nil 1]}]
             "a SyntaxView reads its register")
 
-(def unmatched (stop-of [(const-of 0 7) (kind-of :match-fail 1 0)] 1))
-(expect-stop unmatched :bad-operand :match-fail [nil 1] nil
-             "a MatchFail stops leek, which raises nothing yet")
+(expect-raise (returning [(const-of 0 7) (kind-of :match-fail 1 0)] 1) [nil 1]
+              "a MatchFail raises")
 
 (def evaluated
   (stop-of [(const-of 0 1) (const-of 1 nil) {:kind :eval :dst 2 :expr 0 :env 1}]

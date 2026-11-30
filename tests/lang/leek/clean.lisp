@@ -76,4 +76,5 @@
    ["staged 2" (staged 2 nil) []] ["staged value" (staged 1 "fiber/value") []]
    ["first-param" first-param []] ["handed" handed []] ["tidy" tidy []]
    ["abandoned-twin" abandoned-twin []] ["parked" parked []] ["taken" taken []]
-   ["released-inside" released-inside []] ["typed" (typed :type-of) []]])
+   ["released-inside" released-inside []] ["typed" (typed :type-of) []]
+   ["recovers" recovers []]])

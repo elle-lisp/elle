@@ -156,8 +156,29 @@
   (assert (= [:leek reason kind at native]
              [e:error e:reason e:kind e:at e:native]) what))
 
+(defn returning [instrs r]
+  "A unit of one function, which runs INSTRS and returns the register R."
+  [(function [(make-block 0 instrs (ret r))])])
+
 (defn stop-of [instrs r]
   "The error leek raises on a function of INSTRS that returns the register R."
-  (refusal-of (fn [] (leek [(function [(make-block 0 instrs (ret r))])]))))
+  (refusal-of (fn [] (leek (returning instrs r)))))
+
+(defn run-of [unit]
+  "Leek's answer for UNIT, or an empty struct where leek raises an error."
+  (def [ok? answer] (protect (leek unit)))
+  (if ok? answer {}))
+
+(defn expect-raise [unit at what]
+  "Assert that the first fiber of UNIT raises at the point AT: the run ends
+   with the signal :error, its payload is the last region the run made, AT
+   made that region, and leek sweeps nothing. A leek that stops fails here."
+  (def told (run-of unit))
+  (def regions (get told :regions []))
+  (def n (- (length regions) 1))
+  (assert (= [|:error| [:heap n] at []]
+             [(get told :signal) (get told :payload)
+              (when (>= n 0) (get (get regions n) :made)) (get told :verdicts)])
+          what))
 
 (include-file "clean.lisp")

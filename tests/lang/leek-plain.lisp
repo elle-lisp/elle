@@ -8,6 +8,8 @@
 # answer -2. A leek whose Convert wrote its operand would answer the integer 3
 # for :int-to-float, and 2.7 for :float-to-int. A leek with one table of
 # operations for the four kinds would answer true for a BinOp of :eq. A leek
+# that stopped where the intrinsic raises would answer no :signal for a
+# division by zero. A leek
 # whose Identical ran :eq
 # would answer true for 7 and 7.0, one that compared two values would answer
 # true for `twins`, and one that ran `%identical?` on two pointers would answer
@@ -63,10 +65,9 @@
   "The error leek raises for KIND with OP over the immediates OPERANDS."
   (refusal-of (fn [] (leek (op-unit kind op operands)))))
 
-(expect-stop (op-stop :bin-op :div [7 0]) :bad-operand :bin-op [nil 2] nil
-             "a division by zero")
-(expect-stop (op-stop :bin-op :add [:a 1]) :bad-operand :bin-op [nil 2] nil
-             "an operand the operation refuses")
+(expect-raise (op-unit :bin-op :div [7 0]) [nil 2] "a division by zero")
+(expect-raise (op-unit :bin-op :add [:a 1]) [nil 2]
+              "an operand the operation refuses")
 (expect-stop (op-stop :bin-op :eq [7 7]) :bad-operand :bin-op [nil 2] nil
              "a BinOp of a Compare's :op")
 (expect-stop (op-stop :compare :add [7 7]) :bad-operand :compare [nil 2] nil

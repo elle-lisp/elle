@@ -11,9 +11,9 @@
 # A leek whose Release freed any region would run past the Release of a
 # constant. A leek that read every constant as a template would stop at the
 # closure of the host with :no-rule. A leek that handed a native the closure
-# of the host would stop at `%first` with :bad-operand, the reason of a native
-# that raises. One that read no items would answer 7, the head of the pair
-# that holds the closure.
+# of the host would raise at `%first`, as it does where a native raises. One
+# that read no items would answer 7, the head of the pair that holds the
+# closure.
 #
 # The trap: a native that keeps its argument tells nothing here. `@array` and
 # `%freeze` each answer a value that holds the closure, and leek stops with

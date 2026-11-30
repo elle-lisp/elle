@@ -1,7 +1,7 @@
 (elle/epoch 19)
 # audited: 2026-11-29
 # Leek runs a fiber on a stack of its own: a resume, an Emit and a return move the run between fibers, and a fiber value owns what its fiber owns.
-# src/leek/overview.md
+# src/leek/fibers.md
 # src/leek/natives.md
 #
 # The counter-factuals: a leek that dropped the value at a resume block would
@@ -13,7 +13,10 @@
 # freed what its fiber had freed would draw :twice in `handed`, `tidy`,
 # `parked` and `released-inside`. A leek whose sweep read no parked frame
 # would draw :unreached for x in `parked`. A leek that kept the payload a Move
-# takes would answer [:heap 2] from `taken`.
+# takes would answer [:heap 2] from `taken`. A leek that took a keyword mask
+# alone would stop at the mask 2, and one that read no bit of an integer mask
+# would let the mask 1 catch :yield. A leek that stopped where a native of a
+# fiber refuses a value would answer no :signal for a resume of a dead fiber.
 
 (include-file "leek/helpers.lisp")
 
@@ -34,8 +37,7 @@
 (expect-run (leek first-param) 5 []
             "a new fiber's body takes the resume's value as its parameter")
 
-(expect-stop (stopped (staged 3 nil)) :bad-operand :call [nil 9] "fiber/resume"
-             "a resume of a fiber that is dead")
+(expect-raise (staged 3 nil) [nil 9] "a resume of a fiber that is dead")
 (expect-stop (stopped [(spawning [(call-of 5 4 [3])] 5)
                        (body [(make-block 0 [(const-of 0 nil)] (ret 0))]
                              :params 2)]) :bad-operand :call [nil 6]
@@ -43,17 +45,35 @@
 (expect-stop (stopped [(spawning [(call-of 5 4 [3])] 5 :mask :error)
                        emits-then-returns]) :no-rule :emit [0 1] nil
              "an Emit that the mask does not catch")
-(expect-stop (stopped [(spawning [] 3 :mask 0) emits-then-returns]) :no-rule
-             :call [nil 3] "fiber/new" "a mask that is no keyword")
+(expect-stop (stopped [(spawning [(call-of 5 4 [3])] 5 :mask 1)
+                       emits-then-returns]) :no-rule :emit [0 1] nil
+             "an integer mask that sets no bit of the Emit's signal")
+(expect-run (run-of [(spawning [(call-of 5 4 [3]) (release 3)] 5 :mask 2)
+                     emits-then-returns]) 1 []
+            "an integer mask that sets the bit of :yield")
 
-(defn making [value]
-  "The instructions of a fiber/new of the instruction VALUE, into 3."
-  [value (const-of 1 :yield) (native-of 2 "fiber/new") (call-of 3 2 [0 1])])
+(defn making [value &named mask]
+  "The instructions of a fiber/new of the instruction VALUE, into 3, with the
+   mask :yield, or the instruction MASK into 1."
+  [value (if (nil? mask) (const-of 1 :yield) mask) (native-of 2 "fiber/new")
+   (call-of 3 2 [0 1])])
 
 (expect-stop (stop-of (making (value-of 0 (fn [] 1))) 3) :no-rule :call [nil 3]
              "fiber/new" "a fiber/new of a closure of the host")
-(expect-stop (stop-of (making (const-of 0 7)) 3) :bad-operand :call [nil 3]
-             "fiber/new" "a fiber/new of a value that is no closure")
+(expect-raise (returning (making (const-of 0 7)) 3) [nil 3]
+              "a fiber/new of a value that is no closure")
+
+(defn masked [mask]
+  "A unit whose fiber/new over closure 0 takes the mask the instruction MASK
+   writes into 1."
+  (concat (returning (making (closure-of 0 0 []) :mask mask) 3)
+          [emits-then-returns]))
+
+(expect-raise (masked (const-of 1 nil)) [nil 3] "a mask of nil")
+(expect-raise (masked (const-of 1 :nonsense)) [nil 3]
+              "a mask that the registry does not hold")
+(expect-stop (stopped (masked (array-of 1 []))) :no-rule :call [nil 3]
+             "fiber/new" "a mask that points to a region")
 (expect-stop (stopped [(function [(make-block 0
                                     [(closure-of 0 0 [])  # 0
                                      (const-of 1 :yield)  # 1
@@ -62,16 +82,10 @@
                                     (ret 3))]) emits-then-returns]) :no-rule
              :call [nil 3] "fiber/new" "a fiber/new with a :deny")
 
-(expect-stop (stop-of [(const-of 0 7)  # 0
-                       (native-of 1 "fiber/resume")  # 1
-                       (call-of 2 1 [0])] 2)  # 2
-             :bad-operand :call [nil 2] "fiber/resume"
-             "a resume of a value that is no fiber")
-(expect-stop (stop-of [(const-of 0 7)  # 0
-                       (native-of 1 "fiber/value")  # 1
-                       (call-of 2 1 [0])] 2)  # 2
-             :bad-operand :call [nil 2] "fiber/value"
-             "the payload of a value that is no fiber")
+(each name in ["fiber/resume" "fiber/value"]
+  (expect-raise (returning [(const-of 0 7) (native-of 1 name) (call-of 2 1 [0])]
+                           2) [nil 2]
+                (string name " of a value that is no fiber")))
 (expect-stop (stopped [(spawning [(native-of 5 "array")  # 6
                                   (call-of 6 5 [3])] 6)  # 7
                        emits-then-returns]) :no-rule :call [nil 7] "array"

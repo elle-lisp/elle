@@ -8,7 +8,9 @@
 # stop `popped` at that Move. A leek whose Move read neither register would
 # give `freed-first` the unreached m alone. A leek that ran every Move would
 # stop at none of the refusals, and one that refused a Move of an immediate,
-# or of a value the fiber owns to the fiber, would stop `immediates`.
+# or of a value the fiber owns to the fiber, would stop `immediates`. A leek
+# that stopped at a Pop of an empty array would answer no :signal there, and
+# one that swept at that raise would draw :unreached for the array.
 
 (include-file "leek/helpers.lisp")
 
@@ -51,9 +53,7 @@
 
 (defn move-stop [instrs at what]
   "Assert that leek stops a function of INSTRS with :bad-operand at the Move at AT."
-  (expect-stop (refusal-of (fn []
-                             (leek [(function [(make-block 0 instrs (ret 0))])])))
-               :bad-operand :move [nil at] nil what))
+  (expect-stop (stop-of instrs 0) :bad-operand :move [nil at] nil what))
 
 (move-stop [(array-of 0 [])  # 0  x
             (array-of 1 [0])  # 1  m1
@@ -88,12 +88,7 @@
            3  # 3
            "a Move to the fiber of a value its owner still holds")
 
-(expect-stop (refusal-of (fn []
-                           (leek [(function
-                                    [(make-block 0
-                                       [(array-of 0 [])  # 0
-                                        (pop-of 1 0)]  # 1
-                                       (ret 1))])]))) :bad-operand :pop [nil 1]
-             nil "a Pop of an empty array")
+(expect-raise (returning [(array-of 0 []) (pop-of 1 0)] 1) [nil 1]
+              "a Pop of an empty array")
 
 (println "leek-moves: ok")

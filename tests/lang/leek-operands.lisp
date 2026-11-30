@@ -7,9 +7,10 @@
 # false for the :eq of two leaves that hold abc, would stop at their :lt, and
 # would run past the :not of a closure and the :eq of a cell. A leek that
 # copied one level would answer false for `equal-inside`. A leek that stopped
-# at every pointer would stop at the :not of an array, and would give the sum
-# of an array the reason :no-rule. A leek that made the copy inside the guard
-# of the intrinsic would give the :not of a closure the reason :bad-operand.
+# at every pointer would stop at the :not of an array, and would stop with
+# :no-rule at the sum of an array, where the intrinsic raises. A leek that made
+# the copy inside the guard of the intrinsic would raise at the :not of a
+# closure.
 
 (include-file "leek/helpers.lisp")
 
@@ -35,8 +36,7 @@
 (each [instr what] in [[(op-of :bin-op 2 :add 0 1) "the sum of an array"]
                        [(op-of :convert 2 :int-to-float 0)
                         "the float of an array"]]
-  (expect-stop (refusal-of (fn [] (leek [(array-op instr)])))
-               :bad-operand (get instr :kind) [nil 2] nil what))
+  (expect-raise [(array-op instr)] [nil 2] what))
 
 # Function 0 answers 1.
 (def inner (function [(make-block 0 [(const-of 0 1)] (ret 0))] :id 0))

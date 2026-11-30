@@ -126,3 +126,38 @@
 (defn typed [kind]
   "A unit that applies the KIND of type to its fiber value."
   [(spawning [(kind-of kind 5 3) (release 3)] 5) emits-then-returns])
+
+# Pops x, region 2, which is empty, so the Pop raises and its error value is
+# region 3. Frees x once resumed, and returns what the resume handed the Pop.
+(def pops-empty
+  (body [(make-block 0 [(array-of 0 []) (pop-of 1 0) (release 0)] (ret 1))]))
+
+# Pushes onto a, region 2, which is not mutable, so %push-array-mut raises
+# with the host's error, region 3. Frees a once resumed.
+(def pushes-frozen
+  (body [(make-block 0
+                     [(native-of 0 "array")  # 0
+                      (call-of 1 0 [])  # 1  a
+                      (const-of 2 1)  # 2
+                      (native-of 3 "%push-array-mut")  # 3
+                      (call-of 4 3 [1 2])  # 4
+                      (release 1)]  # 5
+                     (ret 4))]))
+
+# Reads the payload of 7, which is no fiber value, so fiber/value raises.
+(def reads-no-fiber
+  (body [(make-block 0
+                     [(const-of 0 7) (native-of 1 "fiber/value")
+                      (call-of 2 1 [0])] (ret 2))]))
+
+(defn raising [instrs r &named mask over]
+  "A unit whose child runs the body OVER, or `pops-empty`, with the mask
+   :error, or MASK. The entry function resumes the child into 5, runs INSTRS
+   from step 7 on, frees f, and returns the register R."
+  [(spawning (concat [(call-of 5 4 [3])] instrs [(release 3)]) r
+             :mask (if (nil? mask) :error mask))
+   (if (nil? over) pops-empty over)])
+
+# The first resume parks the child at its raise, and the second hands the Pop
+# 9. The free of f frees the error value, which the child owns.
+(def recovers (raising [(const-of 6 9) (call-of 7 4 [3 6])] 7))

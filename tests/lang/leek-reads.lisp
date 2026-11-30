@@ -1,6 +1,6 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# Leek reads an element by an OrNil kind or its default, stops a Destructure where the value holds none, and asks the host a Has of a leaf.
+# Leek reads an element by an OrNil kind or its default, raises at a Destructure where the value holds none, and asks the host a Has of a leaf.
 # src/leek/rules.md
 #
 # The counter-factuals: a leek whose RestOrNil wrote nil for its default would
@@ -12,8 +12,9 @@
 # default would answer nil where each of the six kinds stops. A leek whose
 # OrNil read gave its element to the fiber would see nothing in `read-owned`.
 # A leek whose Has swapped its operands would answer false for "abc" and "b",
-# and one that handed the host a pointer would stop at both runs of
-# `text-holds`, where the host asks for a string.
+# and one that handed the host a pointer would raise at both runs of
+# `text-holds`, where the host asks for a string. A leek that stopped where
+# the host raises would answer no :signal for a Has of an immediate.
 
 (include-file "leek/helpers.lisp")
 
@@ -72,12 +73,10 @@
                                 "an ArrayMutRefDestructure past the end"]
                                [both (ref-of :array-mut-ref-destructure 1 0 0)
                                 "an ArrayMutRefDestructure of a pair"]]
-  (expect-stop (refusal-of (fn [] (leek [(template-reader template read)])))
-               :bad-operand (get read :kind) [nil 1] nil what))
+  (expect-raise [(template-reader template read)] [nil 1] what))
 
-(expect-stop (stop-of [(const-of 0 7) (kind-of :first-destructure 1 0)] 1)
-             :bad-operand :first-destructure [nil 1] nil
-             "a FirstDestructure of an immediate")
+(expect-raise (returning [(const-of 0 7) (kind-of :first-destructure 1 0)] 1)
+              [nil 1] "a FirstDestructure of an immediate")
 
 (each read in [(kind-of :first-or-nil 2 1) (kind-of :rest-or-nil 2 1)
                (ref-of :array-mut-ref-or-nil 2 1 0)
@@ -108,15 +107,15 @@
 (expect-run (leek [(text-holds "b")]) true [] "a string holds its substring")
 (expect-run (leek [(text-holds "z")]) false [] "a string holds no other string")
 
-(each [instrs reason what] in [[[(const-of 0 7) (const-of 1 :k)] :bad-operand
-                                "an :obj that is an immediate"]
-                               [[(array-of 0 []) (const-of 1 :k)] :bad-operand
-                                "an :obj that points to an array"]
-                               [[(template-of 0 "abc") (const-of 1 :k)]
-                                :bad-operand "a key the host refuses"]
-                               [[(template-of 0 "abc") (array-of 1 [])]
-                                :bad-operand "a :key that points to an array"]]
-  (expect-stop (stop-of (concat instrs [(has-of 2 0 1)]) 2) reason :has [nil 2]
-               nil (string "a Has of " what)))
+(each [instrs what] in [[[(const-of 0 7) (const-of 1 :k)]
+                         "an :obj that is an immediate"]
+                        [[(array-of 0 []) (const-of 1 :k)]
+                         "an :obj that points to an array"]
+                        [[(template-of 0 "abc") (const-of 1 :k)]
+                         "a key the host refuses"]
+                        [[(template-of 0 "abc") (array-of 1 [])]
+                         "a :key that points to an array"]]
+  (expect-raise (returning (concat instrs [(has-of 2 0 1)]) 2) [nil 2]
+                (string "a Has of " what)))
 
 (println "leek-reads: ok")

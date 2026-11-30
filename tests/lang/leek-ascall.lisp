@@ -9,7 +9,9 @@
 # for `pushes`. A leek that entered the closure of a SuspendingCall as a tail
 # call would skip the release after it, and report k unreached in `suspends`.
 # A leek whose ArraySliceFrom ignored :index would answer 3 for `sliced`, and
-# one that took a mutable array would run past the stop. A leek whose
+# one that took a mutable array would run past the raise. A leek that stopped
+# where a native raises would answer no :signal for a Freeze of an array. A
+# leek whose
 # ArraySliceFrom answered its operand would give `slice-twin` a :twice, and
 # would name a, not x, in `slice-borrows`.
 
@@ -34,15 +36,15 @@
             [{:verdict :stale :at [nil 5] :reg 2 :region 0 :freed [nil 4]}]
             "a frozen copy read after the owner of what it borrows")
 
-(expect-stop (stop-of [(template-of 0 [1 2]) (kind-of :freeze 1 0)] 1)
-             :bad-operand :freeze [nil 1] "%freeze" "a Freeze of an array")
-(expect-stop (stop-of [(const-of 0 7) (kind-of :freeze 1 0)] 1) :bad-operand
-             :freeze [nil 1] "%freeze" "a Freeze of an immediate")
+(expect-raise (returning [(template-of 0 [1 2]) (kind-of :freeze 1 0)] 1)
+              [nil 1] "a Freeze of an array")
+(expect-raise (returning [(const-of 0 7) (kind-of :freeze 1 0)] 1) [nil 1]
+              "a Freeze of an immediate")
 
 (expect-run (leek [pushes]) 1 [] "an ArrayMutPush stores into its array")
-(expect-stop (stop-of [(template-of 0 [1 2]) (const-of 1 7) (push-of 2 0 1)] 2)
-             :bad-operand :array-mut-push [nil 2] "%push-array-mut"
-             "an ArrayMutPush onto an array that is not mutable")
+(expect-raise (returning [(template-of 0 [1 2]) (const-of 1 7) (push-of 2 0 1)]
+                         2) [nil 2]
+              "an ArrayMutPush onto an array that is not mutable")
 
 (expect-run (leek [suspends gives]) 4 []
             "a SuspendingCall of a closure returns into its frame")
@@ -83,8 +85,7 @@
 (each [instrs what] in [[[(const-of 0 7) (array-of 1 [0])] "a mutable array"]
                         [[(const-of 0 7) (const-of 1 ()) (pair-of 1 0 1)]
                          "a pair"] [[(const-of 1 7)] "an immediate"]]
-  (expect-stop (stop-of (concat instrs [(ref-of :array-slice-from 2 1 0)]) 2)
-               :bad-operand :array-slice-from [nil (length instrs)] nil
-               (string "an ArraySliceFrom of " what)))
+  (expect-raise (returning (concat instrs [(ref-of :array-slice-from 2 1 0)]) 2)
+                [nil (length instrs)] (string "an ArraySliceFrom of " what)))
 
 (println "leek-ascall: ok")
