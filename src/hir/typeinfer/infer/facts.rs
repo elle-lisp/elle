@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-11-29
 //! The declared floor, and the guard facts in force: how a branching form applies them, and what ends them.
 //!
 //! docs/impl/typeinfer.md
@@ -101,6 +101,12 @@ pub(crate) struct Narrowed {
 }
 
 impl Infer<'_> {
+    /// The guard reader over this unit's bindings, what the innermost lambda
+    /// captures, and the lattice.
+    pub(super) fn guards(&self) -> super::super::guard::Guards<'_> {
+        super::super::guard::Guards::new(self.arena, &self.captured, &self.interner)
+    }
+
     /// How many facts are in force. A scope that applies facts hands this back
     /// to `end_facts` when it closes.
     pub(super) fn facts_in_force(&self) -> usize {

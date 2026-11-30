@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-11-29
 //! The walk that checks each call-position `%`-intrinsic in evaluation order, carrying nonzero-divisor facts.
 //!
 //! docs/intrinsics.md
@@ -64,8 +64,8 @@ pub(super) fn walk(
             env.end_shared(arena, captured);
             Ok(())
         }
-        // Statement sequences: a guard with one diverging branch leaves its
-        // fall-through facts standing for the rest of the sequence. A
+        // Statement sequences: a statement leaves the facts every arm that
+        // falls through it leaves, for the rest of the sequence. A
         // statement that diverges ends the check: only a resume of its raise
         // reaches what follows, over operands no type proves. The facts the
         // sequence added end with it, and the facts its writes ended stay
@@ -97,7 +97,7 @@ pub(super) fn walk(
             else_branch,
         } => {
             recurse!(cond, env)?;
-            let facts = guard::cond_facts(cond, arena);
+            let facts = guard::Guards::new(arena, captured, interner).cond_facts(cond);
             let mut then_env = env.clone();
             then_env.apply(&facts.when_true);
             recurse!(then_branch, &mut then_env)?;
@@ -123,7 +123,7 @@ pub(super) fn walk(
             let mut paths = Vec::new();
             for (test, body) in clauses {
                 recurse!(test, &mut running)?;
-                let facts = guard::cond_facts(test, arena);
+                let facts = guard::Guards::new(arena, captured, interner).cond_facts(test);
                 let mut body_env = running.clone();
                 body_env.apply(&facts.when_true);
                 recurse!(body, &mut body_env)?;
@@ -219,8 +219,8 @@ pub(super) fn walk(
     }
 }
 
-/// Walk a sequence's statements in order, applying the fall-through facts of
-/// each guard, and stop at the first that diverges.
+/// Walk a sequence's statements in order, applying the facts each one
+/// leaves, and stop at the first that diverges.
 fn walk_sequence(
     exprs: &[Hir],
     hir_types: &NodeTypes,
@@ -234,7 +234,7 @@ fn walk_sequence(
         if guard::diverges(e) {
             break;
         }
-        env.apply(&guard::facts_after_statement(e, arena));
+        env.apply(&guard::Guards::new(arena, captured, interner).after_statement(e));
     }
     Ok(())
 }
