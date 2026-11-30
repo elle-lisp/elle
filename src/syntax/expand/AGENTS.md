@@ -1,6 +1,6 @@
 # syntax/expand
 
-<!-- audited: 2026-11-28 -->
+<!-- audited: 2026-11-29 -->
 
 Hygienic macro expansion: macro definition, macro calls, quasiquote, and introspection.
 
@@ -27,7 +27,7 @@ Does NOT:
 |------|---------|
 | `Expander` | Main struct that expands macros |
 | `MacroDef` | Macro definition: name, parameters, template, transformer cell ([macrodef.rs](macrodef.rs)) |
-| `MacroParams` | The required, `&opt` and `&` rest parameter names, each set by a builder step of its own |
+| `MacroParams` | The parameter list as written: the syntax tree the transformer's `fn` takes |
 | `TransformerCell` | The compiled transformer of one definition, shared by every clone of it |
 
 ## Data flow
@@ -40,6 +40,7 @@ Expander
     ├─► load prelude macros (when, unless, try, protect, defer, with, etc.)
     ├─► check for macro calls
     ├─► compile the transformer once per definition via pipeline::eval_syntax()
+    ├─► check the argument count against the compiled transformer's arity
     ├─► call the transformer on the arguments via VM::call_transformer()
     ├─► count each compound argument's copies in the result Value (W006)
     ├─► convert result Value back to Syntax via from_value()
@@ -105,7 +106,7 @@ Both are handled by the Expander during expansion, not as runtime primitives.
 
 Special forms recognized before macro calls:
 
-- **`defmacro` / `define-macro`** — Define a macro. Stored in the macro registry.
+- **`defmacro` / `define-macro`** — Define a macro. Stored in the macro registry, with its parameter list as written. It refuses a `&keys` or `&named` parameter, because each argument is a syntax object.
 - **`macro?`** — Check if a name is a registered macro. Returns a literal boolean.
 - **`expand-macro`** — Expand a quoted form. Returns the expanded form wrapped in quote.
 - **`begin-for-syntax`** — Compile-time definitions. Evaluates `(def <symbol> <expr>)` forms via `eval_syntax` and stores the resulting values in `Expander.compile_time_env`. Returns nil. Processed in [compiletime.rs](compiletime.rs). Only plain-symbol `def` forms are supported; all others are rejected at expansion time.
@@ -157,11 +158,11 @@ The expander holds two. `arena` is the working arena of the unit under expansion
 
 3. **Quasiquote/unquote must be expanded.** If analysis sees raw `Quasiquote`, `Unquote`, or `UnquoteSplicing`, expansion failed.
 
-4. **Macro arity is checked.** Wrong argument count → error, not silent misbehavior.
+4. **Macro arity is checked.** The compiled transformer's arity decides, and a wrong argument count is an error that names the macro, not silent misbehavior.
 
 5. **macro? and expand-macro are compile-time.** Both are handled by the Expander during expansion, not as runtime primitives. `macro?` checks the macro registry and returns a literal `true` or `false`. `expand-macro` expands a quoted form and wraps the result in quote.
 
-6. **Macro bodies are VM-evaluated.** The first expansion of a definition compiles `(fn (params...) template)` via `pipeline::eval_syntax()`. Every expansion calls that closure on the VM, and `from_value()` converts the result back to Syntax.
+6. **Macro bodies are VM-evaluated.** The first expansion of a definition compiles `(fn params template)`, over the parameter list as written, via `pipeline::eval_syntax()`. Every expansion calls that closure on the VM, and `from_value()` converts the result back to Syntax.
 
 7. **A transformer cell owns its transformer's region.**
     A definition's `TransformerCell` holds the compiled closure after the first

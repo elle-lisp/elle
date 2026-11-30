@@ -37,8 +37,8 @@ can find a body that tests an atom argument.
 
 A syntax object is neither a collection nor a symbol. `first`, `rest`,
 `length`, `empty?`, `reverse` and `append` signal `:type-error` for one, and
-`pair?`, `list?` and `symbol?` answer false. A body reads a node through
-`match`, `syntax/e` or the operations below. A `&` parameter holds a list of
+`pair?`, `list?` and `symbol?` answer false. A body reads a node through a
+pattern, `syntax/e` or the operations below. A `&` parameter holds a list of
 syntax objects, so the list operations read that list.
 
 ```lisp
@@ -230,7 +230,7 @@ of a pattern.
 (assert (string/contains? (refusal "(syntax-case 1 (_ 1) (2 2))") "unreachable"))
 ```
 
-## Destructuring a node with `match`
+## Destructuring a node
 
 `(syntax/e stx)` answers one level of a node as data. An atom node answers its
 value. A compound node answers the collection `read` gives for it, holding each
@@ -242,10 +242,13 @@ child as a syntax object, and a quoting node answers a list such as `(quote x)`.
            [:list :array :struct :list]))
 ```
 
-`match` reads a syntax object as `syntax/e` answers it, wherever a pattern
-tests a value or steps into it. A variable binds what its place holds before
-that read, so a name bound to a node holds the node, with its span and scopes.
-Any other value matches as [match.md](../match.md) states.
+A pattern reads a syntax object as `syntax/e` answers it, wherever the pattern
+tests a value or steps into it. That holds for `match`, for the patterns of
+`let`, `var`, `def` and `fn`, and for a macro's parameter list. A variable binds
+what its place holds before that read, so a name bound to a node holds the
+node, with its span and scopes. Any other value matches as
+[match.md](../match.md) states, and destructures as
+[destructuring.md](../destructuring.md) states.
 
 ```lisp
 (defmacro swap-args (call)
@@ -257,11 +260,12 @@ Any other value matches as [match.md](../match.md) states.
 (defmacro is-zero (x) (match x 0 :zero _ :other))
 (assert (= [(is-zero 0) (is-zero 1) (is-zero (f))] [:zero :other :other]))
 
-(defmacro head-kind (form) (match form (h & _) (syntax/kind h)))
-(assert (= (head-kind ((f) 1)) :list))
-
-(defmacro radius (shape) (match shape {:r r} r))
+(defmacro radius (shape) (let [{:r r} shape] r))
 (assert (= (radius {:x 0 :r 5}) 5))
+
+(def one "(defmacro one [form] (let [[a] form] a)) (one (x))")
+(let [[_ err] (protect (compile/whole-module one "<doc>"))]
+  (assert (string/contains? (get err :message) "expected array, got list")))
 ```
 
 A `&` rest in a list pattern binds a list of the remaining children, each a
@@ -269,8 +273,8 @@ syntax object. The elements of a list a transformer already holds, such as a
 `&` parameter, read the same way.
 
 ```lisp
-(defmacro arg-count (form) (match form (_ & args) (length args)))
-(assert (= (arg-count (f 1 2 3)) 3))
+(defmacro arg-count ((_ & args)) (length args))
+(assert (= (arg-count (f 1 2 3)) 3) "a parameter destructures its argument")
 
 (defmacro first-name (& forms)
   (match forms
@@ -290,11 +294,11 @@ binding the name resolves to:
 (assert (not (an-if? (cond a b))))
 ```
 
-The decision tree takes a view step before each test and before each step into
-a child. The step answers `syntax/e` of a syntax object and any other value
-unchanged, so a match over data pays one tag test at each step. A view lives in
-the region of the node it reads. A name bound through a view therefore borrows
-the scrutinee, as a name bound to a list element does, and the view needs no
+A pattern takes a view step before each test and before each step into a
+child. The step answers `syntax/e` of a syntax object and any other value
+unchanged, so a pattern over data pays one tag test at each step. A view lives
+in the region of the node it reads. A name bound through a view therefore
+borrows the node, as a name bound to a list element does, and the view needs no
 release of its own.
 
 ## Rejected alternatives

@@ -1,6 +1,6 @@
 # Syntax
 
-<!-- audited: 2026-10-07 -->
+<!-- audited: 2026-11-29 -->
 
 The syntax tree the reader builds, the expander rewrites, and the analyzer consumes.
 
@@ -22,8 +22,8 @@ over the heap of the VM its transformers run on. A definition comes from a
 
 ```rust
 let mut expander = Expander::on_vm(&mut vm);
-let params = MacroParams::fixed(vec!["test".to_string()]).with_rest(Some("body".to_string()));
-expander.define_macro(MacroDef::new("my-when", params, template));
+// `params` is the syntax tree of `(test & body)`, and `template` the body's.
+expander.define_macro(MacroDef::new("my-when", MacroParams::new(params), template));
 let expanded = expander.expand(syntax, &mut symbols, &mut vm)?;
 ```
 

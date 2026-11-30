@@ -1,6 +1,6 @@
 # Booting from an image
 
-<!-- audited: 2026-11-26 -->
+<!-- audited: 2026-11-29 -->
 
 What the boot configuration carries, how `elle image dump-boot` writes it, and
 how a fresh instance starts from it.
@@ -40,9 +40,9 @@ are ordinary body data:
 | `:stdlib` | stdlib.lisp's export struct |
 | `:macros` | a struct of macro name to macro entry |
 
-A macro entry is a struct of its own: `:params`, `:optional` and `:rest` carry
-the parameter lists, `:template` carries the template tree, and `:transformer`
-carries the compiled transformer or nil. A transformer the boot never compiled
+A macro entry is a struct of its own: `:params` carries the parameter list as
+written, a syntax tree, `:template` carries the template tree, and
+`:transformer` carries the compiled transformer or nil. A transformer the boot never compiled
 hydrates absent and fills lazily, exactly as it does under a source boot
 ([sealing](sealing.md)).
 
@@ -265,8 +265,8 @@ boot that never happened.
 Last, the target runs the language suite with `--boot-image=off`, inside the
 runner as `smoke-lang` runs it. The runner's instance compiles core.lisp, the
 prelude and stdlib.lisp. Its workers hold no image to inherit, so each one
-compiles too (§ A worker boots as its parent did). So every corpus file runs against the macros and exports a source
-boot made.
+compiles too (§ A worker boots as its parent did). So every corpus file runs
+against the macros and exports a source boot made.
 
 ## What the default reads
 
