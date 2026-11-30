@@ -1,6 +1,6 @@
 # Results that borrow, in Datalog
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-11-30 -->
 
 How a result names each parameter or free name it borrows from, and how the caller's owner waits for it, as Datalog that runs on proof.
 
@@ -20,23 +20,23 @@ A place is written as in [call](call.md).
 |------|---------|
 | Fresh result that borrows | `borrows(f, [:param i]) :- return(v, p), next(p, q), live(w, q), is(w, x), param(x, i), not itself(f, i).` |
 | Fresh result that borrows | `borrows(f, [:free n]) :- return(v, p), next(p, q), live(w, q), is(w, n), free(n), not captured(n).` |
-| Fresh result that borrows | `live(y, q) :- call(r, f, p), arg(y, i, p), borrows(f, [:param i]), live-as(r, q).` |
-| Fresh result that borrows | `live(n, q) :- call(r, f, p), borrows(f, [:free n]), live-as(r, q).` |
+| Fresh result that borrows | `live(y, q) :- call(r, f, p), arg(y, i, p), borrows(f, [:param i]), reached(r, q).` |
+| Fresh result that borrows | `live(n, q) :- call(r, f, p), borrows(f, [:free n]), reached(r, q).` |
 
 The Return rule keeps the result live at the exit. Each wait rule then keeps
 live what the result waits on: Allocation operand, Container waits, Removal
 and Immutable capture. So a parameter or a free name live at the exit is one
 the result borrows from. At the caller, the argument or the free name waits
-for the result's last use, and Container waits carries that up to its owner.
-Where the free name is a capture, the closure waits instead
-([through](through.md)).
+while the result is reached ([liveness](liveness.md)), and Container waits
+carries that up to its owner. Where the free name is a capture, the closure
+waits instead ([through](through.md)).
 
 The rule speaks of a fresh result, and these clauses are generalized: they
 hold for every result. An alias result also names its parameter, as `head`
 does below. The read the Return rule gives already makes that argument wait,
 so the extra wait changes no release. A result that is a parameter itself
 borrows from nothing. A call at that argument's last use hands it to the
-result, under the Returned itself rule, and a wait on it would keep it live
+result, under the Returned itself rule. A wait on it would keep it live
 after the call, so no call could hand it over.
 
 The callee's facts run under every rule, with its late captures as stores.

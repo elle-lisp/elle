@@ -24,6 +24,7 @@ The rules that say who owns each heap value at each point of a program, and whic
 | Container waits | A container is released no earlier than the last use of any value borrowed from it. |
 | Borrow before release | A borrow ends before its owner releases the value, and a program where a borrow can outlive that release is refused. |
 | Allocation operand | An immutable value borrows each heap operand its fiber does not own from that operand's owner, and that owner's release waits for the value's last use; every other heap operand is stored. |
+| Waits follow a store | Where a container holds a value, each wait on what the value borrows holds while that container is live, or while a container that holds it is. |
 
 The Store inside a unit rule is what admits a cycle inside one owner. It
 refuses `(push acc item)` where `item` is `(get coll i)` and a heap value: the
@@ -92,8 +93,6 @@ value, Fiber body, Fiber result or Raise rule as Datalog yet.
 
 - What the allocation of a mutable value does with an operand its fiber does
   not own, beyond "stored".
-- Whether a borrow that an immutable value holds follows that value into a
-  container or a closure.
 - Whether a fiber's body may return a value its fiber does not own, as a
   borrow through its closure. The Fiber result rule refuses it.
 - What holds a payload that passes a fiber whose mask does not catch it.

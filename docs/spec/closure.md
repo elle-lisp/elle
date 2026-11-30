@@ -5,20 +5,20 @@
 How a closure a jump hands on stays live for the checks of its captures, and is refused where it outlives a borrow, as Datalog on proof.
 
 [Capture](capture.md) holds the Mutable capture clauses, which read
-`live-as(k, q)`, and the Borrow before release clause reads it here.
-[Liveness](liveness.md) derives `live-as` under the Waits follow a hand-over
-rule, and [the ownership rules](ownership.md) state the Closure handed over and
+`reached(k, q)`, and the Borrow before release clause reads it here.
+[Liveness](liveness.md) derives `reached` under the Waits follow a hand-over
+and Waits follow a store rules, and [the ownership rules](ownership.md) state the Closure handed over and
 Borrow before release rules in words.
 
 | Derived | Holds when |
 |---------|------------|
-| `refused(x, k, q)` | the closure `k` is live at step `q`, where the region of `x`, which it captures, has ended |
+| `refused(x, k, q)` | the closure `k` is reached at step `q`, where the region of `x`, which it captures, has ended |
 
 | Rule | Datalog |
 |------|---------|
-| Borrow before release | `refused(x, k, q) :- capture(x, k, a), gone(x, q), live-as(k, q).` |
+| Borrow before release | `refused(x, k, q) :- capture(x, k, a), gone(x, q), reached(k, q).` |
 
-The rule reads `gone` and `live-as` from the final pass of
+The rule reads `gone` and `reached` from the final pass of
 [captures](capture.md). A late capture moves a value into the closure, so the
 closure stays live while that value is used. In `bb`, the first pass judges the
 capture of `x` late, because `x` is released on entry to the `else` arm, where
@@ -30,8 +30,8 @@ its use at step 4, so the rule refuses the program. No closure of `c1`, `c2`,
 A jump hands a closure to a block parameter at the closure's last use, so
 `live(k, q)` ends at the jump. A call through the parameter then runs the
 closure where `live` no longer reaches it. So `late` and the Borrow before
-release refusal read `live-as(k, q)`, which holds while a parameter that
-carries `k` is live.
+release refusal read `reached(k, q)`, which holds while a parameter that
+carries `k`, or a container that holds it, is live.
 
 In `ck`, the `then` arm hands `k` to `r`, which runs after the last use of
 `x`. So the capture is late, and `x` moves into `k`. `x` is then used through

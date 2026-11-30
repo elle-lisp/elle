@@ -18,17 +18,17 @@ release, and [removal](removal.md) adds the waits a removal needs.
 
 | Rule | Datalog |
 |------|---------|
-| Immutable capture | `live(x, p) :- capture(x, k, a), immutable(x), live-as(k, p).` |
+| Immutable capture | `live(x, p) :- capture(x, k, a), immutable(x), reached(k, p).` |
 | Mutable capture | `gone(x, q) :- released(x, p, q).` |
 | Mutable capture | `gone(x, q) :- dies(x, w, p), released(w, p, q).` |
 | Mutable capture | `gone(x, q) :- remove(r, c, p0), owned(x, c, p0), released(r, p, q).` |
 | Mutable capture | `gone(x, q2) :- gone(x, q), next(q, q2), not defined(x, q).` where `defined` is `alloc`, `read`, `remove` or `pass` |
-| Mutable capture | `late(x, k, a) :- capture(x, k, a), not immutable(x), gone(x, q), live-as(k, q).` |
+| Mutable capture | `late(x, k, a) :- capture(x, k, a), not immutable(x), gone(x, q), reached(k, q).` |
 | Mutable capture | `store(x, k, a) :- late(x, k, a).` |
 
 The first pass runs every rule but these. `gone` reads its `released`, and
-`late` its `live-as(k, q)` from [liveness](liveness.md), under
-[the Closure handed over rule](closure.md). The program then runs again with
+`late` its `reached(k, q)` from [liveness](liveness.md), under
+[the Closure handed over rule](closure.md) and the Waits follow a store rule. The program then runs again with
 the stores that `late` adds and with the Immutable capture wait. Before that
 run, Hand-over at last use reads each jump whose value is live after it, in a
 pass of its own with those stores and waits. A mutable capture that is not

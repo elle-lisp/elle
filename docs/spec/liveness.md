@@ -13,6 +13,7 @@ and [the ownership rules](ownership.md) state each rule in words.
 | `live(v, p)` | a step from `p` on uses `v`, or a value that `v` holds |
 | `carries(x, y, p)` | at step `p`, the block parameter `x` holds the value a jump handed it as `y` |
 | `live-as(v, p)` | `v` is live at step `p`, or a value that carries `v` is |
+| `reached(v, p)` | `v` is live-as at step `p`, or a container that holds `v` or a value that carries `v` is reached |
 
 ## The rules
 
@@ -22,11 +23,14 @@ and [the ownership rules](ownership.md) state each rule in words.
 | Unheld value | `live(v, p) :- next(p, q), live(v, q), not defined(v, p).` where `defined` is `alloc`, `read`, `remove` or `pass` |
 | Recur | `live(y, p) :- pass(y, x, p).` |
 | Container waits | `live(c, p) :- live-as(v, p), owned(v, c, p).` where `c` is a container |
-| Allocation operand | `live(x, p) :- share(x, v, a), live-as(v, p).` |
+| Allocation operand | `live(x, p) :- share(x, v, a), reached(v, p).` |
 | Waits follow a hand-over | `carries(x, y, q) :- pass(y, x, p), next(p, q).` |
 | Waits follow a hand-over | `carries(x, y, q) :- carries(x, y, p), next(p, q).` |
 | Waits follow a hand-over | `live-as(v, p) :- live(v, p).` |
 | Waits follow a hand-over | `live-as(y, p) :- carries(x, y, p), live-as(x, p).` |
+| Waits follow a store | `reached(v, p) :- live-as(v, p).` |
+| Waits follow a store | `reached(v, p) :- owned(v, c, p), reached(c, p).` where `c` is a container |
+| Waits follow a store | `reached(y, p) :- carries(x, y, p), reached(x, p).` |
 
 A container stays live while a value it holds is live, up the chain of owners.
 
@@ -47,12 +51,30 @@ itself is dead after the jump, and a wait on it would end there. The parameter
 carries the value on: `carries` follows each path from the jump, and `live-as`
 holds the value while a parameter that carries it is live. The carry needs no
 stop where the parameter is made again, because every jump to the parameter
-enters its block at the same step, which follows the first jump too.
-`liveness` hands each wait `live-as` as `live-by` and `live-at`, so every wait
-reads `live-as` for the value it waits on, and `live-as-of` gives the same
-relation alone.
+enters its block at the same step, which follows the first jump too. The carry
+does not stop where the value's own name is made again.
 
-The carry does not stop where the value's own name is made again.
+A value that a live container holds can still be used through the container,
+so a wait on what the value borrows holds while the container is live.
+`reached` follows each container that holds a value, up the chain of owners,
+and each parameter that carries it. `liveness` hands each wait `live-as` as
+`live-by` and `live-at`, and `reached` as `reach-by`. `live-as-of` and
+`reached-of` give each relation alone.
+
+The waits of Allocation operand, Immutable capture and Mutable capture
+([capture](capture.md)), Borrow before release ([closure](closure.md)) and
+Fresh result that borrows ([borrows](borrows.md)) read `reached`. Container
+waits and Removal wait on a value's own uses, so they read `live-as`. Were
+Container waits to read `reached`, a container that a live container holds
+would stay live while it holds anything, and a loop that makes it again would
+be refused. A value that may be the one a removal takes out is no longer in
+the container if it is that value, so the container does not reach it.
+
+Aliased arguments ([aliased](aliased.md)) and Owner not passed
+([owner](owner.md)) wait on a lent parameter. Store inside a unit refuses each
+store of a lent parameter, so no container holds one, `reached` and `live-as`
+agree there, and the two waits read `live-as`.
+
 [Follow](follow.md) holds a unit for each wait that follows a value:
 
 ```lisp
