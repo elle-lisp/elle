@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! What a dump or a seal writes that only this crate can see: scope sets, a
 //! parameter, the policy, a watermark, and a raced path.
 //!
@@ -16,6 +16,7 @@ use crate::value::fiberheap::FiberHeap;
 use crate::value::heap::{deref, HeapObject};
 use crate::value::Value;
 
+mod mark;
 mod outside;
 mod parameter;
 mod seal;

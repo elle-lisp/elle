@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! The policy rows for data, mutable stores and capture cells, sealed under every column.
 //!
 //! docs/impl/send.md
@@ -26,9 +26,11 @@ fn boot_refuses_the_array_move_admits() {
     assert_eq!(copy, array, "the moved copy reads back different");
 }
 
-// Immutable data, a parameter and a closure are body in every column.
+// Immutable data, a parameter the boot made and a closure are body in every
+// column.
 #[test]
 fn immutable_data_crosses_every_column() {
+    let boot_id = booted_mark() - 1;
     let mut heap = traited_heap();
     let region = heap.new_runtime_region();
     let text = build::string(&mut heap, "two", region);
@@ -36,7 +38,7 @@ fn immutable_data_crosses_every_column() {
     let list = build::list(&mut heap, vec![Value::int(1), text, inner], region);
     let param = heap.alloc_in_region(
         HeapObject::Parameter {
-            id: 9,
+            id: boot_id,
             default: Value::int(4),
             traits: Value::NIL,
         },
@@ -50,7 +52,7 @@ fn immutable_data_crosses_every_column() {
         let HeapObject::Parameter { id, default, .. } = (unsafe { deref(got[1]) }) else {
             panic!("the {} copy of a parameter is not one", word(policy));
         };
-        assert_eq!((*id, *default), (9, Value::int(4)));
+        assert_eq!((*id, *default), (boot_id, Value::int(4)));
         let c = got[2].as_closure().expect("the copy of a closure is one");
         assert_eq!(c.template.name(), Some("data-closure"));
         assert_eq!(c.env.as_slice(), &[text], "the env differs");
@@ -80,16 +82,17 @@ fn every_store(heap: &mut FiberHeap) -> Vec<(Value, &'static str)> {
     ]
 }
 
-// A mutable store is refused by boot and by an environment without its
-// opt-in, and is body everywhere else: a new store of its own variant whose
-// contents read back equal.
+// A mutable store is refused by boot, by an environment without its opt-in,
+// and by bytes, whose image writes no store yet. It is body under the opt-in
+// and a move: a new store of its own variant whose contents read back equal.
 #[test]
 fn a_mutable_store_is_body_wherever_the_column_admits_it() {
     let mut heap = traited_heap();
     for (store, variant) in every_store(&mut heap) {
-        refuses(&mut heap, store, BOOT, variant);
-        refuses(&mut heap, store, ENV, variant);
-        for policy in [OPT_IN, MOVE, BYTES] {
+        for policy in [BOOT, ENV, BYTES] {
+            refuses(&mut heap, store, policy, variant);
+        }
+        for policy in [OPT_IN, MOVE] {
             let copy = admits(&mut heap, store, policy);
             assert_eq!(copy.tag, store.tag, "{variant} changed variant");
             assert_eq!(
@@ -120,34 +123,28 @@ fn cell_of(v: Value) -> (Value, CellOrigin) {
     (cell.get(), *origin)
 }
 
-// A cell no code assigns snaps where an image is written for boot or an
-// environment, and crosses as a cell where a send moves it or writes bytes:
-// a send can meet a cell its letrec has not filled yet.
+// A cell no code assigns snaps wherever an image is written, for boot, an
+// environment or bytes. It crosses as a cell where a send moves it: a move
+// can meet a cell its letrec has not filled yet.
 #[test]
-fn a_settled_cell_snaps_for_an_image_and_stays_a_cell_for_a_send() {
+fn a_settled_cell_snaps_for_an_image_and_stays_a_cell_for_a_move() {
     let mut heap = traited_heap();
     let region = heap.new_runtime_region();
     let text = build::string(&mut heap, "settled", region);
     let cell = compiled_cell(&mut heap, "settled", false, text);
-    for policy in [BOOT, ENV, OPT_IN] {
+    for policy in [BOOT, ENV, OPT_IN, BYTES] {
         let copy = admits(&mut heap, cell, policy);
         assert!(!copy.is_capture_cell(), "{} kept the cell", word(policy));
         assert_eq!(copy, text, "the {} snap is not the content", word(policy));
     }
-    for policy in [MOVE, BYTES] {
-        let (content, origin) = cell_of(admits(&mut heap, cell, policy));
-        assert_eq!(content, text, "the {} cell lost its content", word(policy));
-        assert_eq!(
-            origin,
-            cell_of(cell).1,
-            "the {} cell changed origin",
-            word(policy)
-        );
-    }
+    let (content, origin) = cell_of(admits(&mut heap, cell, MOVE));
+    assert_eq!(content, text, "the moved cell lost its content");
+    assert_eq!(origin, cell_of(cell).1, "the moved cell changed origin");
 }
 
-// Every other cell is mutable state: refused by boot and by an environment
-// without its opt-in, and a cell, origin unchanged, everywhere else.
+// Every other cell is mutable state: refused by boot, by an environment
+// without its opt-in and by bytes, and a cell, origin unchanged, under the
+// opt-in and a move.
 #[test]
 fn any_other_cell_is_a_cell_wherever_the_column_admits_it() {
     let mut heap = traited_heap();
@@ -158,9 +155,10 @@ fn any_other_cell_is_a_cell_wherever_the_column_admits_it() {
     let mut memo = SymbolTable::new();
     memo.intern("counter");
     for (cell, named) in [(runtime, "CaptureCell"), (assigned, "counter")] {
-        refuses_in(&mut heap, &memo, cell, BOOT, named);
-        refuses_in(&mut heap, &memo, cell, ENV, named);
-        for policy in [OPT_IN, MOVE, BYTES] {
+        for policy in [BOOT, ENV, BYTES] {
+            refuses_in(&mut heap, &memo, cell, policy, named);
+        }
+        for policy in [OPT_IN, MOVE] {
             let (content, origin) = cell_of(admits(&mut heap, cell, policy));
             assert_eq!(
                 (content, origin),

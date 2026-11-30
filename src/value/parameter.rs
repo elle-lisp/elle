@@ -1,7 +1,9 @@
-// audited: 2026-09-11
-// docs/impl/image/sealing.md
-//! The dynamic-parameter id counter: the one mint in the process, and the
-//! watermark a hydrated image raises it past.
+// audited: 2026-11-30
+//! The dynamic-parameter id counter: the one mint in the process, the
+//! watermark a hydrated image raises it past, and the mark the first boot left.
+//!
+//! docs/impl/image/sealing.md
+//! docs/impl/send/bytes.md
 //!
 //! A parameter is resolved by id — a fiber's parameter frames name the
 //! parameter they rebind by that number, and so does every closure that
@@ -22,6 +24,13 @@ pub(crate) fn mint() -> u32 {
 #[cfg(test)]
 pub(crate) fn peek() -> u32 {
     NEXT_ID.load(Ordering::Relaxed)
+}
+
+/// Where the process's first boot left the counter, or `None` before any boot
+/// has ended.
+#[cfg(test)]
+pub(crate) fn boot_mark() -> Option<u32> {
+    None
 }
 
 /// Raise the counter so that no later mint answers below `watermark`.

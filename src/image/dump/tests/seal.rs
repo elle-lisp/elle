@@ -1,8 +1,9 @@
-// audited: 2026-11-29
-//! What the policy pins share: the columns, a traited heap, and a seal read as admitted or refused.
+// audited: 2026-11-30
+//! What the policy pins share: the columns, the parameter mark, a traited heap, and a seal read as admitted or refused.
 //!
 //! docs/impl/send.md
 //! docs/impl/send/walk.md
+//! docs/impl/send/bytes.md
 
 use super::*;
 use crate::hir::region::RuntimeRegion;
@@ -34,6 +35,13 @@ pub(super) fn word(policy: Policy) -> &'static str {
         Policy::Move => "move",
         Policy::Bytes => "bytes",
     }
+}
+
+/// Boot a runtime, so the process has the parameter mark its first boot left,
+/// and answer the mark (docs/impl/send/bytes.md).
+pub(super) fn booted_mark() -> u32 {
+    let _booted = crate::runtime::Runtime::new();
+    crate::value::parameter::boot_mark().expect("a boot left no parameter mark")
 }
 
 /// A heap with its default trait tables built, as VM init leaves one.

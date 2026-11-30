@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! The policy rows for what the instance or the process owns, and for code only this process can run.
 //!
 //! docs/impl/send.md
@@ -27,7 +27,7 @@ fn a_default_traitset_is_rebuilt_in_every_column() {
     let region = heap.new_runtime_region();
     let text = build::string(&mut heap, "traited", region);
     let store = build::array_mut(&mut heap, [Value::int(1)], region);
-    for (value, policies) in [(text, &EVERY[..]), (store, &[OPT_IN, MOVE, BYTES][..])] {
+    for (value, policies) in [(text, &EVERY[..]), (store, &[OPT_IN, MOVE][..])] {
         for &policy in policies {
             let s = sealed(&mut heap, value, policy);
             let traits = unsafe { deref(s.root) }.traits();

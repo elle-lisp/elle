@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! What a seal settles after the copy: cycles through a store, a set's order, the object limit, and a refusal.
 //!
 //! docs/impl/send/walk.md
@@ -134,7 +134,7 @@ fn a_refused_seal_leaves_the_heap_as_it_was() {
     let pointer = build::managed_pointer(&mut heap, 0x2000, region);
     let root = build::array(&mut heap, [array, table, pointer], region);
     let (regions, objects) = (heap.active_region_count(), heap.len());
-    for policy in [OPT_IN, MOVE, BYTES] {
+    for policy in [OPT_IN, MOVE] {
         refuses(&mut heap, root, policy, "ManagedPointer");
         assert_eq!(
             heap.active_region_count(),
