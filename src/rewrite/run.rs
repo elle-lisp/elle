@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-11-30
 //! CLI entry point for `elle rewrite`.
 //!
 //! docs/epochs.md
@@ -12,9 +12,7 @@ use crate::epoch::rules::{
     flatten_rules_in_range, millis_rules_in_range, removals_in_range, replace_rules_in_range,
     unwrap_rules_in_range, Lexicon, CURRENT_EPOCH,
 };
-use crate::epoch::{
-    check_declared_lexicon, detect_epoch_in_source, fold, forward, placement, EpochInfo,
-};
+use crate::epoch::{check_declared_lexicon, detect_epoch_in_source, fold, forward, EpochInfo};
 use crate::reader::{shebang_len, Token};
 use std::collections::HashMap;
 
@@ -45,11 +43,8 @@ pub(crate) fn collect_lexical_edits(
             .respell(&token.token, lexeme, &target)
             .map_err(|e| format!("{}: {}", token.loc.position(), e))?;
         if let Some(replacement) = replacement {
-            edits.push(Edit {
-                byte_offset: token.byte_offset,
-                byte_len: token.len,
-                replacement,
-            });
+            let end = token.byte_offset + token.len;
+            edits.push(Edit::replace(token.byte_offset, end, replacement));
         }
     }
 
@@ -173,12 +168,11 @@ pub(crate) struct Rewritten {
 
 /// [`rewrite_file`], and the notes of every rule.
 ///
-/// The epoch 16 fold and the epoch 17 and 18 rules read a tree, so they run
-/// last, in that order, each over the text every rule before it has already
+/// The epoch 16 fold and the epoch 18 rule read a tree, so they run last, in
+/// that order, each over the text every rule before it has already
 /// rewritten. The fold cannot tell a module from a program, so it folds any
-/// file whose last form is a `fn` form (docs/epochs.md). The epoch 18 notes
-/// also name each read in an included file that the rule leaves, so they read
-/// each file an include names.
+/// file whose last form is a `fn` form (docs/epochs.md). The epoch 18 rule
+/// only makes notes.
 pub(crate) fn rewrite_file_with_notes(source: &str, file_path: &str) -> Result<Rewritten, String> {
     let epoch_info = detect_epoch_in_source(source)?;
     let from = epoch_info.as_ref().map(|info| info.epoch);
@@ -193,25 +187,19 @@ pub(crate) fn rewrite_file_with_notes(source: &str, file_path: &str) -> Result<R
         let (folded, folds) = fold_module(&text, file_path)?;
         (text, count) = (folded, count + folds);
     }
-    let mut notes = Vec::new();
-    if placement::applies(epoch, CURRENT_EPOCH) {
-        let (placed, moved, left) = place_defs(&text, file_path)?;
-        (text, count, notes) = (placed, count + moved, left);
-    }
-    if forward::applies(epoch, CURRENT_EPOCH) {
-        let (reordered, moved) = move_defs(&text, file_path, &mut notes)?;
-        let (bound, bound_count, left) = bind_forward(&reordered, file_path, &mut notes)?;
-        (text, count) = (bound, count + moved + bound_count);
-        notes.extend(left);
-        notes.extend(included_notes(&text, file_path)?);
-    }
+    let notes = if forward::applies(epoch, CURRENT_EPOCH) {
+        forward_notes(&text, file_path)?
+    } else {
+        Vec::new()
+    };
     Ok(Rewritten {
         notes: note_lines(&text, &notes),
         change: Some((text, count)),
     })
 }
 
-/// Every rule but the epoch 17 and 18 rules, over the source text.
+/// Every rule but the epoch 16 fold and the epoch 18 rule, over the source
+/// text.
 fn rewrite_tables(
     source: &str,
     file_path: &str,
@@ -374,18 +362,13 @@ fn rewrite_tables(
             if end < source.len() && source.as_bytes()[end] == b'\n' {
                 end += 1;
             }
-            edits.push(Edit {
-                byte_offset: info.byte_start,
-                byte_len: end - info.byte_start,
-                replacement: String::new(),
-            });
+            edits.push(Edit::replace(info.byte_start, end, ""));
         }
         // Insert current epoch as the first form, after the shebang if present.
-        edits.push(Edit {
-            byte_offset: shebang_len(source),
-            byte_len: 0,
-            replacement: format!("(elle/epoch {})\n", CURRENT_EPOCH),
-        });
+        edits.push(Edit::insert(
+            shebang_len(source),
+            format!("(elle/epoch {})\n", CURRENT_EPOCH),
+        ));
     }
 
     if edits.is_empty() {

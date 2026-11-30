@@ -1,4 +1,4 @@
-(elle/epoch 15)
+(elle/epoch 20)
 # audited: 2026-11-14
 # The return frontier is per-path: a sibling arm that does not return a value releases it.
 # docs/impl/region/compensate.md
@@ -59,112 +59,110 @@
 (defn walk-rest (i xs)
   (if (%eq i 0) xs (walk-rest (%sub i 1) (rest xs))))
 # Mutual recursion: the sibling arm's use is a call to the peer, not to self.
-(defn walk-b (i xs)
-  (if (%eq i 0) xs (walk-a (%sub i 1) xs)))
-(defn walk-a (i xs)
-  (if (%eq i 0) xs (walk-b (%sub i 1) xs)))
-# A LOCAL heap value (not a param) returned from one arm: the region is born in
-# this activation, so on the non-returning path there is no caller to inherit it
-# and no callee-side release either.
-(defn local-hold (i)
-  (let [xs (list i 2 3)]
-    (if (%eq i 0) xs 7)))
+(letrec [walk-b (fn (i xs) (if (%eq i 0) xs (walk-a (%sub i 1) xs)))
+         walk-a (fn (i xs) (if (%eq i 0) xs (walk-b (%sub i 1) xs)))]
+  # A LOCAL heap value (not a param) returned from one arm: the region is born in
+  # this activation, so on the non-returning path there is no caller to inherit it
+  # and no callee-side release either.
+  (defn local-hold (i)
+    (let [xs (list i 2 3)]
+      (if (%eq i 0) xs 7)))
 
-# ── controls: bounded already ─────────────────────────────────────
-(def c-used (measure (fn () (used-arm 1 (list 1 2 3))) 200 2000))
-(def c-plain (measure (fn () (plain-id (list 1 2 3))) 200 2000))
-(def c-carried (measure (fn () (pick-param 0 (list 1 2 3))) 200 2000))
-(assert (%lt c-used 200)
-        (concat "control: read-only sibling arm strands the arg, delta="
-                (number->string c-used)))
-(assert (%lt c-plain 200)
-        (concat "control: branchless pass-through strands the arg, delta="
-                (number->string c-plain)))
-(assert (%lt c-carried 200)
-        (concat "control: the arm that DOES return the value strands it, delta="
-                (number->string c-carried)))
+  # ── controls: bounded already ─────────────────────────────────────
+  (def c-used (measure (fn () (used-arm 1 (list 1 2 3))) 200 2000))
+  (def c-plain (measure (fn () (plain-id (list 1 2 3))) 200 2000))
+  (def c-carried (measure (fn () (pick-param 0 (list 1 2 3))) 200 2000))
+  (assert (%lt c-used 200)
+          (concat "control: read-only sibling arm strands the arg, delta="
+                  (number->string c-used)))
+  (assert (%lt c-plain 200)
+          (concat "control: branchless pass-through strands the arg, delta="
+                  (number->string c-plain)))
+  (assert (%lt c-carried 200)
+          (concat "control: the arm that DOES return the value strands it, delta="
+                  (number->string c-carried)))
 
-# ── leak face: the arm that does not carry the value out ──────────
-(def w-then (measure (fn () (pick-param 1 (list 1 2 3))) 200 2000))
-(def w-else (measure (fn () (pick-param-else 0 (list 1 2 3))) 200 2000))
-(def w-struct (measure (fn () (pick-param 1 {:a 1 :b 2})) 200 2000))
-(println "region-return-arm-escape-leak deltas over 2000 iters:")
-(println "  else-arm taken, list arg:   " w-then)
-(println "  then-arm taken, list arg:   " w-else)
-(println "  else-arm taken, struct arg: " w-struct)
-(assert (%lt w-then 200)
-        (concat "the non-returning arm strands the returned param's region, delta="
-                (number->string w-then)))
-(assert (%lt w-else 200)
-        (concat "the non-returning arm strands the returned param's region "
-                "(mirrored arms), delta=" (number->string w-else)))
-(assert (%lt w-struct 200)
-        (concat "the non-returning arm strands a struct arg's region, delta="
-                (number->string w-struct)))
+  # ── leak face: the arm that does not carry the value out ──────────
+  (def w-then (measure (fn () (pick-param 1 (list 1 2 3))) 200 2000))
+  (def w-else (measure (fn () (pick-param-else 0 (list 1 2 3))) 200 2000))
+  (def w-struct (measure (fn () (pick-param 1 {:a 1 :b 2})) 200 2000))
+  (println "region-return-arm-escape-leak deltas over 2000 iters:")
+  (println "  else-arm taken, list arg:   " w-then)
+  (println "  then-arm taken, list arg:   " w-else)
+  (println "  else-arm taken, struct arg: " w-struct)
+  (assert (%lt w-then 200)
+          (concat "the non-returning arm strands the returned param's region, delta="
+                  (number->string w-then)))
+  (assert (%lt w-else 200)
+          (concat "the non-returning arm strands the returned param's region "
+                  "(mirrored arms), delta=" (number->string w-else)))
+  (assert (%lt w-struct 200)
+          (concat "the non-returning arm strands a struct arg's region, delta="
+                  (number->string w-struct)))
 
-# ── leak face: the returning arm whose decref_point sits in its sibling ──
-(def w-hold (measure (fn () (walk-hold 1 (list 1 2 3))) 200 2000))
-(def w-rest (measure (fn () (walk-rest 1 (list 1 2 3))) 200 2000))
-(def w-mutual (measure (fn () (walk-a 1 (list 1 2 3))) 200 2000))
-(def w-local (measure (fn () (local-hold 1)) 200 2000))
-(println "  walk base case, arg threaded: " w-hold)
-(println "  walk base case, arg consumed: " w-rest)
-(println "  walk base case, mutual:       " w-mutual)
-(println "  non-returning arm, local value: " w-local)
-(assert (%lt w-hold 200)
-        (concat "the walk's base case strands its arg (decref_point in the "
-                "recursive arm), delta=" (number->string w-hold)))
-(assert (%lt w-rest 200)
-        (concat "the walk's base case strands its arg with the arg consumed by "
-                "the recursive call, delta=" (number->string w-rest)))
-(assert (%lt w-mutual 200)
-        (concat "the mutually-recursive walk's base case strands its arg, delta="
-                (number->string w-mutual)))
-(assert (%lt w-local 200)
-        (concat "a locally-allocated returned value strands on the arm that does "
-                "not return it, delta=" (number->string w-local)))
+  # ── leak face: the returning arm whose decref_point sits in its sibling ──
+  (def w-hold (measure (fn () (walk-hold 1 (list 1 2 3))) 200 2000))
+  (def w-rest (measure (fn () (walk-rest 1 (list 1 2 3))) 200 2000))
+  (def w-mutual (measure (fn () (walk-a 1 (list 1 2 3))) 200 2000))
+  (def w-local (measure (fn () (local-hold 1)) 200 2000))
+  (println "  walk base case, arg threaded: " w-hold)
+  (println "  walk base case, arg consumed: " w-rest)
+  (println "  walk base case, mutual:       " w-mutual)
+  (println "  non-returning arm, local value: " w-local)
+  (assert (%lt w-hold 200)
+          (concat "the walk's base case strands its arg (decref_point in the "
+                  "recursive arm), delta=" (number->string w-hold)))
+  (assert (%lt w-rest 200)
+          (concat "the walk's base case strands its arg with the arg consumed by "
+                  "the recursive call, delta=" (number->string w-rest)))
+  (assert (%lt w-mutual 200)
+          (concat "the mutually-recursive walk's base case strands its arg, delta="
+                  (number->string w-mutual)))
+  (assert (%lt w-local 200)
+          (concat "a locally-allocated returned value strands on the arm that does "
+                  "not return it, delta=" (number->string w-local)))
 
-# ── UAF face: the returned value must survive the hand-over ───────
-# Drives the returning path many times and READS the result each time. A
-# compensating release that fired on the wrong path frees the value under this
-# read; under `--trace=guardfree` the stale deref detonates, and the length check
-# catches a silent recycle on a run without the oracle.
-(var seen 0)
-(var k 0)
-(while (%lt k 2000)
-  (let [r (pick-param 0 (list 1 2 3))]
-    (assign seen (%add seen (length r))))
-  (assign k (%add k 1)))
-(assert (%eq seen 6000)
-        (concat "returned value did not survive the caller's use, sum="
-                (number->string seen)))
+  # ── UAF face: the returned value must survive the hand-over ───────
+  # Drives the returning path many times and READS the result each time. A
+  # compensating release that fired on the wrong path frees the value under this
+  # read; under `--trace=guardfree` the stale deref detonates, and the length check
+  # catches a silent recycle on a run without the oracle.
+  (var seen 0)
+  (var k 0)
+  (while (%lt k 2000)
+    (let [r (pick-param 0 (list 1 2 3))]
+      (assign seen (%add seen (length r))))
+    (assign k (%add k 1)))
+  (assert (%eq seen 6000)
+          (concat "returned value did not survive the caller's use, sum="
+                  (number->string seen)))
 
-(var seen2 0)
-(var m 0)
-(while (%lt m 2000)
-  (let [r (pick-param-else 1 (list 4 5))]
-    (assign seen2 (%add seen2 (length r))))
-  (assign m (%add m 1)))
-(assert (%eq seen2 4000)
-        (concat "returned value did not survive the caller's use (mirrored arms), "
-                "sum=" (number->string seen2)))
+  (var seen2 0)
+  (var m 0)
+  (while (%lt m 2000)
+    (let [r (pick-param-else 1 (list 4 5))]
+      (assign seen2 (%add seen2 (length r))))
+    (assign m (%add m 1)))
+  (assert (%eq seen2 4000)
+          (concat "returned value did not survive the caller's use (mirrored arms), "
+                  "sum=" (number->string seen2)))
 
-# The walk's base case, driven through BOTH arms alternately so a per-arm release
-# on the wrong path frees a value the other path still hands back. `walk-rest`
-# shortens the list on the way down, so the length also witnesses the arg the
-# recursive arm consumed.
-(var seen3 0)
-(var n 0)
-(while (%lt n 2000)
-  (let [r (walk-hold 0 (list 1 2 3))]
-    (assign seen3 (%add seen3 (length r))))
-  (let [r2 (walk-rest 1 (list 1 2 3))]
-    (assign seen3 (%add seen3 (length r2))))
-  (let [r3 (walk-a 2 (list 7))]
-    (assign seen3 (%add seen3 (length r3))))
-  (assign n (%add n 1)))
-(assert (%eq seen3 12000)
-        (concat "a walk's returned value did not survive the caller's use, sum="
-                (number->string seen3)))
+  # The walk's base case, driven through BOTH arms alternately so a per-arm release
+  # on the wrong path frees a value the other path still hands back. `walk-rest`
+  # shortens the list on the way down, so the length also witnesses the arg the
+  # recursive arm consumed.
+  (var seen3 0)
+  (var n 0)
+  (while (%lt n 2000)
+    (let [r (walk-hold 0 (list 1 2 3))]
+      (assign seen3 (%add seen3 (length r))))
+    (let [r2 (walk-rest 1 (list 1 2 3))]
+      (assign seen3 (%add seen3 (length r2))))
+    (let [r3 (walk-a 2 (list 7))]
+      (assign seen3 (%add seen3 (length r3))))
+    (assign n (%add n 1)))
+  (assert (%eq seen3 12000)
+          (concat "a walk's returned value did not survive the caller's use, sum="
+                  (number->string seen3)))
 
-(println "region-return-arm-escape-leak: ok")
+  (println "region-return-arm-escape-leak: ok"))

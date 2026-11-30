@@ -1,4 +1,4 @@
-(elle/epoch 15)
+(elle/epoch 20)
 # audited: 2026-10-21
 # A tail call that passes a nested pair leaves standing every pair the callee builds.
 #
@@ -51,12 +51,12 @@
 (assert (= (get long 399) 199) "the last pair the last activation built")
 
 # Two functions that call each other: each callee runs another body's slots.
-(defn ping [lst acc]
-  (if (%pair? lst)
-    (pong (%rest lst) (%pair (%first lst) (%pair 0 acc)))
-    acc))
-(defn pong [lst acc]
-  (if (%pair? lst)
-    (ping (%rest lst) (%pair (%first lst) (%pair 1 acc)))
-    acc))
-(assert (= (ping (list 1 2 3 4) ()) (list 4 1 3 0 2 1 1 0)) "mutual recursion")
+(letrec [ping (fn [lst acc]
+                (if (%pair? lst)
+                  (pong (%rest lst) (%pair (%first lst) (%pair 0 acc)))
+                  acc))
+         pong (fn [lst acc]
+                (if (%pair? lst)
+                  (ping (%rest lst) (%pair (%first lst) (%pair 1 acc)))
+                  acc))]
+  (assert (= (ping (list 1 2 3 4) ()) (list 4 1 3 0 2 1 1 0)) "mutual recursion"))

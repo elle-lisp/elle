@@ -1,4 +1,4 @@
-(elle/epoch 15)
+(elle/epoch 20)
 # audited: 2026-11-16
 # A unit whose functions read more distinct constants than a function has local slots fails to compile, with an error that names the limit.
 # docs/impl/hoist.md
@@ -20,12 +20,12 @@
   (var f 0)
   (while (< f fns)
     (push buf (string "(defn f" f " [g]"))
-    (var i 0)
-    (while (< i per)
-      (push buf (string " (g \"s" f "_" i "\")"))
-      (assign i (+ i 1)))
-    (push buf " nil)\n")
-    (assign f (+ f 1)))
+    (let [@i 0]
+      (while (< i per)
+        (push buf (string " (g \"s" f "_" i "\")"))
+        (assign i (+ i 1)))
+      (push buf " nil)\n")
+      (assign f (+ f 1))))
   (freeze buf))
 
 (defn compiled [src]

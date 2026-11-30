@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-11-30
 //! What `elle rewrite` prints about itself: its help, and every rule it applies (`--list-rules`).
 //!
 //! docs/epochs.md
@@ -55,12 +55,8 @@ fn describe(rule: &MigrationRule) -> String {
         MigrationRule::FoldModule => {
             "fold-module: a module of several forms folds into its last fn form".to_string()
         }
-        MigrationRule::DefIntoLet => {
-            "def-into-let: a def outside a body moves into a let".to_string()
-        }
-        MigrationRule::DefsBeforeReads => "defs-before-reads: a def a forward read reaches \
-                                           moves above the read, or binds with the reader \
-                                           in a letrec"
+        MigrationRule::DefsBeforeReads => "defs-before-reads: a function that reads a name \
+                                           before its body's def of it is refused"
             .to_string(),
     }
 }

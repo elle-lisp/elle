@@ -1,4 +1,7 @@
-//! Rewrite rule trait and built-in rules.
+// audited: 2026-11-30
+//! The rewrite rule trait, and the data-driven rename rule that `elle rewrite` builds from an epoch's renames.
+//!
+//! docs/epochs.md
 
 use super::edit::Edit;
 use crate::reader::{Token, TokenWithLoc};
@@ -38,11 +41,8 @@ impl RewriteRule for RenameSymbol {
     fn apply(&self, token: &TokenWithLoc) -> Option<Edit> {
         if let Token::Symbol(name) = &token.token {
             if let Some(new_name) = self.renames.get(*name) {
-                return Some(Edit {
-                    byte_offset: token.byte_offset,
-                    byte_len: token.len,
-                    replacement: new_name.clone(),
-                });
+                let end = token.byte_offset + token.len;
+                return Some(Edit::replace(token.byte_offset, end, new_name));
             }
         }
         None

@@ -1,4 +1,4 @@
-(elle/epoch 15)
+(elle/epoch 20)
 # audited: 2026-11-18
 # A compiled function that holds a celled local parks a frame whose env holds the cell, so the resumed body and its closure share it.
 # docs/impl/jit-closure.md
@@ -44,8 +44,7 @@
   (var acc 0)
   (let [bump (fn [] (assign acc (+ acc 1)))]
     (if (int? n)
-      (do
-        (var i 0)
+      (let [@i 0]
         (while (< i n)
           (bump)
           (assign i (+ i 1)))

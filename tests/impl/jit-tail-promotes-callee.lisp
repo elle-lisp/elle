@@ -1,4 +1,4 @@
-(elle/epoch 15)
+(elle/epoch 20)
 # audited: 2026-11-18
 # A function the interpreter reaches only in tail position still becomes hot and compiles.
 # docs/impl/jit.md
@@ -22,19 +22,17 @@
 # In a build without the JIT `(vm/config :jit)` reads nil and nothing compiles,
 # so the assertions need a JIT.
 
-(defn ping [n &named unused]
-  (if (= n 0) :done (pong (- n 1))))
+(letrec [ping (fn [n &named unused] (if (= n 0) :done (pong (- n 1))))
 
-(defn pong [n]
-  (ping n))
+         pong (fn [n] (ping n))]
 
-(assert (= :done (ping 60)) "the mutual recursion runs to its end")
-(jit/rejections)
+  (assert (= :done (ping 60)) "the mutual recursion runs to its end")
+  (jit/rejections)
 
-(when (vm/config :jit)
-  (assert (not (jit? ping))
-          "precondition: ping must stay interpreted, else its compiled tail calls count pong")
-  (assert (jit? pong)
-          "a function the interpreter reaches only in tail position must still be promoted"))
+  (when (vm/config :jit)
+    (assert (not (jit? ping))
+            "precondition: ping must stay interpreted, else its compiled tail calls count pong")
+    (assert (jit? pong)
+            "a function the interpreter reaches only in tail position must still be promoted"))
 
-(println "ok: an interpreted tail call promotes its callee")
+  (println "ok: an interpreted tail call promotes its callee"))

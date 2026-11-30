@@ -1,4 +1,4 @@
-(elle/epoch 12)
+(elle/epoch 20)
 # A `match`-destructured `rest` alias is a BORROWED subview of the scrutinee
 # (the `Rest` intrinsic loads the cdr pointer into the scrutinee's region pages,
 # but the region solver only registers a counted container read for *call-site*
@@ -31,6 +31,10 @@
 (defn consume [entry depth]
   (if (%lt depth 1) (get entry :name) (consume entry (%add depth -1))))
 
+# (c) Index: an immutable-array element `[a b]`.
+(defn consume2 [a depth]
+  (if (%lt depth 1) a (consume2 a (%add depth -1))))
+
 (defn w_rest [entries]
   (match entries
     () nil
@@ -43,10 +47,6 @@
     () nil
     (entry & rest) (consume entry 3)
     _ nil))
-
-# (c) Index: an immutable-array element `[a b]`.
-(defn consume2 [a depth]
-  (if (%lt depth 1) a (consume2 a (%add depth -1))))
 
 (defn w_index [arr]
   (match arr

@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! Tests for the epoch rule tables, the collectors that read them, and the
 //! lexical change each epoch whose lexicon moves declares.
 //!
@@ -16,6 +16,21 @@ fn the_table_holds_one_migration_per_epoch_in_order() {
         .map(|m| m.epoch)
         .collect();
     assert_eq!(epochs, (1..=CURRENT_EPOCH).collect::<Vec<_>>());
+}
+
+#[test]
+fn epoch_17_carries_no_rule_and_its_summary_names_the_def_change() {
+    // No rule can tell where a def stands before expansion. The
+    // counter-factual carried one, which moved each def it could read.
+    let found: Vec<&Migration> = migrations_in_range(16, 17).collect();
+    let [epoch_17] = found[..] else {
+        panic!("epoch 17 holds {} migrations", found.len());
+    };
+    assert!(epoch_17.rules.is_empty());
+    assert!(epoch_17.lexical.is_empty());
+    for words in ["directly in a body", "no rule"] {
+        assert!(epoch_17.summary.contains(words), "{}", epoch_17.summary);
+    }
 }
 
 #[test]

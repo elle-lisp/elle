@@ -1,4 +1,4 @@
-(elle/epoch 12)
+(elle/epoch 20)
 
 # N-Queens Problem Solver in Elle
 #
@@ -20,27 +20,27 @@
   "True when col doesn't conflict with any previously placed queen."
   (check-safe col queens 1))
 
-(defn try-col [n col queens row count]
-  "Try columns col..n-1 for the given row, returning updated count."
-  (if (= col n)
-    count
-    (try-col n (+ col 1) queens row
-             (if (safe? col queens)
-               (search n (+ row 1) (pair col queens) count)
-               count))))
+(letrec [try-col (fn [n col queens row count]
+                   "Try columns col..n-1 for the given row, returning updated count."
+                   (if (= col n)
+                     count
+                     (try-col n (+ col 1) queens row
+                              (if (safe? col queens)
+                                (search n (+ row 1) (pair col queens) count)
+                                count))))
 
-(defn search [n row queens count]
-  "Recursive backtracking from row, returning total solution count."
-  (if (= row n) (+ count 1) (try-col n 0 queens row count)))
+         search (fn [n row queens count]
+                  "Recursive backtracking from row, returning total solution count."
+                  (if (= row n) (+ count 1) (try-col n 0 queens row count)))]
 
-(defn solve [n]
-  "Count all N-Queens solutions for an n*n board."
-  (search n 0 (list) 0))
+  (defn solve [n]
+    "Count all N-Queens solutions for an n*n board."
+    (search n 0 (list) 0))
 
-(defn benchmark [n]
-  (println "Solving N-Queens for N=" n "... Found " (solve n) " solution(s)"))
+  (defn benchmark [n]
+    (println "Solving N-Queens for N=" n "... Found " (solve n) " solution(s)"))
 
-(println "=== N-Queens Solver (Elle) ===")
-(println)
-(benchmark 12)
-(println "=== Complete ===")
+  (println "=== N-Queens Solver (Elle) ===")
+  (println)
+  (benchmark 12)
+  (println "=== Complete ==="))

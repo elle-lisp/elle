@@ -1,6 +1,6 @@
 # The audit queue
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 Every file carries the day it last met the documentation policy, and the queue
 names what to read next by what a stale file costs.
@@ -45,6 +45,13 @@ line its staged change adds or removes opens a row, that is, starts with `[`.
 A change to a comment, the header or a note on a line of its own still needs
 the stamp, and so does a new ledger file. Two branches that each re-pin one
 ledger file then leave its stamp line alone, and their rows merge cleanly.
+
+An `elle fmt` edit is not a touch either. `elle fmt` formats a `.lisp` file
+and migrates one that declares an older epoch, as the pre-commit hook does to
+every staged `.lisp` file. The gate accepts a staged `.lisp` file with no stamp
+for today when `elle fmt` makes the same text of its staged content as of its
+committed content. The `elle` on PATH answers, as it does for the hook. A new
+file still needs the stamp.
 
 ## What the queue is for
 

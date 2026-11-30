@@ -1,4 +1,4 @@
-(elle/epoch 15)
+(elle/epoch 20)
 # audited: 2026-11-18
 ## A relation of sorted tuples, the merge of two, the gallop and binary search, and the joins, antijoin and map.
 ## docs/stdlib/proof/overview.md
@@ -58,16 +58,16 @@
     (let [n (length xs)
           @lo start]
       (when (and (< lo n) (holds? (get xs lo)))
-        (var step 1)
-        (while (and (< (+ lo step) n) (holds? (get xs (+ lo step))))
-          (assign lo (+ lo step))
-          (assign step (* step 2)))
-        (assign step (bit/shr step 1))
-        (while (> step 0)
-          (when (and (< (+ lo step) n) (holds? (get xs (+ lo step))))
-            (assign lo (+ lo step)))
-          (assign step (bit/shr step 1)))
-        (assign lo (+ lo 1)))
+        (let [@step 1]
+          (while (and (< (+ lo step) n) (holds? (get xs (+ lo step))))
+            (assign lo (+ lo step))
+            (assign step (* step 2)))
+          (assign step (bit/shr step 1))
+          (while (> step 0)
+            (when (and (< (+ lo step) n) (holds? (get xs (+ lo step))))
+              (assign lo (+ lo step)))
+            (assign step (bit/shr step 1)))
+          (assign lo (+ lo 1))))
       lo))
 
   (defn binary-search [xs holds?]

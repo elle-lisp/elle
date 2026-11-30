@@ -1,5 +1,5 @@
-(elle/epoch 16)
-# audited: 2026-11-12
+(elle/epoch 20)
+# audited: 2026-11-30
 # The process table of one scheduler: mailboxes, links, monitors, exits, timers.
 # docs/stdlib/process/overview.md
 # docs/processes.md
@@ -143,15 +143,6 @@
     "Whether an exit reason is normal: :normal, or [:normal value] from a return."
     (or (= reason :normal) (and (array? reason) (= (first reason) :normal))))
 
-  (defn notify-links [dead-pid reason]
-    (each linked-pid in (get (proc-get dead-pid) :links)
-      (when (alive? linked-pid)
-        (cond
-          (get (proc-get linked-pid) :trapping)
-            (deliver linked-pid [:EXIT dead-pid reason])
-          (not (normal? reason))
-            (process-exit linked-pid [:linked dead-pid reason])))))
-
   (defn notify-monitors [dead-pid reason]
     (let [monitored-by (get (proc-get dead-pid) :monitored-by)]
       (each ref in (keys monitored-by)
@@ -209,7 +200,13 @@
       (cancel-process-io pid)
       (cancel-process-futex pid)
       (unregister-name pid)
-      (notify-links pid reason)
+      (each linked-pid in (get (proc-get pid) :links)
+        (when (alive? linked-pid)
+          (cond
+            (get (proc-get linked-pid) :trapping)
+              (deliver linked-pid [:EXIT pid reason])
+            (not (normal? reason))
+              (process-exit linked-pid [:linked pid reason]))))
       (notify-monitors pid reason)))
 
   (defn shutdown-idle []

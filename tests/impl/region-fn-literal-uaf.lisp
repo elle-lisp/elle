@@ -1,4 +1,4 @@
-(elle/epoch 15)
+(elle/epoch 20)
 # audited: 2026-11-16
 # A constant a function reads keeps its value on every call, however the function returns, stores, reassigns or yields it.
 # docs/impl/hoist.md
@@ -79,53 +79,49 @@
 
 # ── read by mutually recursive functions ────────────────────────────
 
-(defn even-tag [n]
-  (if (= n 0) "even" (odd-tag (- n 1))))
-(defn odd-tag [n]
-  (if (= n 0) "odd" (even-tag (- n 1))))
+(letrec [even-tag (fn [n] (if (= n 0) "even" (odd-tag (- n 1))))
+         odd-tag (fn [n] (if (= n 0) "odd" (even-tag (- n 1))))]
 
-(assert (= (map even-tag [0 1 2 3]) ["even" "odd" "even" "odd"])
-        "a file's mutually recursive functions read their strings")
+  (assert (= (map even-tag [0 1 2 3]) ["even" "odd" "even" "odd"])
+          "a file's mutually recursive functions read their strings")
 
-(defn parity [n]
-  "even or odd, by two local functions that call each other."
-  (defn ev [k]
-    (if (= k 0) "even" (od (- k 1))))
-  (defn od [k]
-    (if (= k 0) "odd" (ev (- k 1))))
-  (ev n))
+  (defn parity [n]
+    "even or odd, by two local functions that call each other."
+    (letrec [ev (fn [k] (if (= k 0) "even" (od (- k 1))))
+             od (fn [k] (if (= k 0) "odd" (ev (- k 1))))]
+      (ev n)))
 
-(assert (= (map parity [0 1 2 3]) ["even" "odd" "even" "odd"])
-        "local mutually recursive functions read their strings")
+  (assert (= (map parity [0 1 2 3]) ["even" "odd" "even" "odd"])
+          "local mutually recursive functions read their strings")
 
-# ── yielded ─────────────────────────────────────────────────────────
+  # ── yielded ─────────────────────────────────────────────────────────
 
-(defn ticks [n]
-  "n resumes of a generator that yields one literal."
-  (def gen (fiber/new (fn [] (forever (yield "tick"))) |:yield|))
-  (def out @[])
-  (repeat n (push out (fiber/resume gen)))
-  (freeze out))
+  (defn ticks [n]
+    "n resumes of a generator that yields one literal."
+    (def gen (fiber/new (fn [] (forever (yield "tick"))) |:yield|))
+    (def out @[])
+    (repeat n (push out (fiber/resume gen)))
+    (freeze out))
 
-(assert (= (ticks 3) ["tick" "tick" "tick"])
-        "a yielded string outlives each resume")
-(assert (= (ticks 2) ["tick" "tick"]) "and a later generator's")
+  (assert (= (ticks 3) ["tick" "tick" "tick"])
+          "a yielded string outlives each resume")
+  (assert (= (ticks 2) ["tick" "tick"]) "and a later generator's")
 
-# ── read by a macro ─────────────────────────────────────────────────
+  # ── read by a macro ─────────────────────────────────────────────────
 
-(defmacro labeled (x)
-  `(string "label-" ,x))
+  (defmacro labeled (x)
+    `(string "label-" ,x))
 
-(defn labels []
-  "Two expansions of one macro, whose transformer reads one template."
-  [(labeled "a") (labeled "b")])
+  (defn labels []
+    "Two expansions of one macro, whose transformer reads one template."
+    [(labeled "a") (labeled "b")])
 
-(defn more-labels []
-  [(labeled "c")])
+  (defn more-labels []
+    [(labeled "c")])
 
-(assert (= (labels) ["label-a" "label-b"])
-        "each expansion builds from the template's constants")
-(assert (= (labels) ["label-a" "label-b"]) "and so does the next")
-(assert (= (more-labels) ["label-c"]) "and an expansion in another function")
+  (assert (= (labels) ["label-a" "label-b"])
+          "each expansion builds from the template's constants")
+  (assert (= (labels) ["label-a" "label-b"]) "and so does the next")
+  (assert (= (more-labels) ["label-c"]) "and an expansion in another function")
 
-(println "region-fn-literal-uaf: ok")
+  (println "region-fn-literal-uaf: ok"))

@@ -1,4 +1,4 @@
-(elle/epoch 15)
+(elle/epoch 20)
 # audited: 2026-11-17
 # A name bound to an element of a var, or to a pattern over it, keeps that element after the var's next assign.
 # docs/impl/region/reads.md
@@ -22,10 +22,10 @@
   (var c (array @[0]))
   (var i 0)
   (while (< i n)
-    (def t (%get c 0))
-    (assign c (array @[i]))
-    (push out (get t 0))
-    (assign i (+ i 1)))
+    (let [t (%get c 0)]
+      (assign c (array @[i]))
+      (push out (get t 0))
+      (assign i (+ i 1))))
   (freeze out))
 
 # (b) the %get sits in one arm of a branch.
@@ -34,10 +34,10 @@
   (var c (array @[0]))
   (var i 0)
   (while (< i n)
-    (def t (if (< i 0) nil (%get c 0)))
-    (assign c (array @[i]))
-    (push out (get t 0))
-    (assign i (+ i 1)))
+    (let [t (if (< i 0) nil (%get c 0))]
+      (assign c (array @[i]))
+      (push out (get t 0))
+      (assign i (+ i 1))))
   (freeze out))
 
 # (c) a %first cursor over a list a call returns.
@@ -47,9 +47,9 @@
   (def out @[])
   (var cur (c-list))
   (while (pair? cur)
-    (def x (%first cur))
-    (assign cur (%rest cur))
-    (push out (get x 0)))
+    (let [x (%first cur)]
+      (assign cur (%rest cur))
+      (push out (get x 0))))
   (freeze out))
 
 # (d) a def pattern over the loop's var.
@@ -58,10 +58,10 @@
   (var c (array @[0]))
   (var i 0)
   (while (< i n)
-    (def [t] c)
-    (assign c (array @[i]))
-    (push out (get t 0))
-    (assign i (+ i 1)))
+    (let [[t] c]
+      (assign c (array @[i]))
+      (push out (get t 0))
+      (assign i (+ i 1))))
   (freeze out))
 
 # (e) a match on the loop's var, the assign inside the arm.
@@ -130,10 +130,10 @@
   (var c (array @[0]))
   (var i 0)
   (while (< i n)
-    (def t (first c))
-    (assign c (array @[i]))
-    (push out (get t 0))
-    (assign i (+ i 1)))
+    (let [t (first c)]
+      (assign c (array @[i]))
+      (push out (get t 0))
+      (assign i (+ i 1))))
   (freeze out))
 
 (assert (= (a-run 4) [0 0 1 2]) "a %get reader keeps its element")

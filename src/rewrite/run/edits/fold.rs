@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-11-30
 //! The epoch 16 fold over source text: an old module's forms move into its last fn form, by edits that keep the layout and the comments.
 //!
 //! docs/epochs.md
@@ -28,11 +28,6 @@ pub(crate) fn fold_module(text: &str, name: &str) -> Result<(String, usize), Str
     // text whole.
     let shebang = shebang_len(text);
     let at = |offset: u32| offset as usize + shebang;
-    let insert = |byte_offset: usize, replacement: String| Edit {
-        byte_offset,
-        byte_len: 0,
-        replacement,
-    };
     let first = at(fold.lead[0].span.start);
     let start = at(fold.function.span.start);
     let mut edits = match &fold.shape {
@@ -44,18 +39,14 @@ pub(crate) fn fold_module(text: &str, name: &str) -> Result<(String, usize), Str
             }
             let body = at(fold.items[if fold.doc { 3 } else { 2 }].span.start);
             vec![
-                insert(first, format!("{head} ")),
-                Edit {
-                    byte_offset: start,
-                    byte_len: body - start,
-                    replacement: String::new(),
-                },
+                Edit::insert(first, format!("{head} ")),
+                Edit::replace(start, body, ""),
             ]
         }
         Shape::Apply { name } => vec![
-            insert(first, format!("(fn [& {name}] ")),
-            insert(start, "(apply ".to_string()),
-            insert(at(fold.function.span.end), format!(" {name}))")),
+            Edit::insert(first, format!("(fn [& {name}] ")),
+            Edit::insert(start, "(apply "),
+            Edit::insert(at(fold.function.span.end), format!(" {name}))")),
         ],
     };
     Ok((apply_edits(text, &mut edits)?, 1))

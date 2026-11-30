@@ -1,4 +1,4 @@
-(elle/epoch 12)
+(elle/epoch 20)
 
 # N-Queens Problem Solver — mutable array version
 #
@@ -20,33 +20,33 @@
   "Check if column col is safe given row queens already placed."
   (check-safe col queens 0 row))
 
-(defn try-cols [n col queens row]
-  "Try columns col..n for the given row."
-  (if (= col n)
-    (list)
-    (if (safe? col queens row)
-      (begin
-        (push queens col)
-        (let* [solutions (solve n (+ row 1) queens)]
-          (pop queens)
-          (concat solutions (try-cols n (+ col 1) queens row))))
-      (try-cols n (+ col 1) queens row))))
+(letrec [try-cols (fn [n col queens row]
+                    "Try columns col..n for the given row."
+                    (if (= col n)
+                      (list)
+                      (if (safe? col queens row)
+                        (begin
+                          (push queens col)
+                          (let* [solutions (solve n (+ row 1) queens)]
+                            (pop queens)
+                            (concat solutions (try-cols n (+ col 1) queens row))))
+                        (try-cols n (+ col 1) queens row))))
 
-(defn solve [n row queens]
-  "Recursive backtracking. row = number of queens placed so far."
-  (if (= row n)
-    (list (list ;queens))
-    (try-cols n 0 queens row)))
+         solve (fn [n row queens]
+                 "Recursive backtracking. row = number of queens placed so far."
+                 (if (= row n)
+                   (list (list ;queens))
+                   (try-cols n 0 queens row)))]
 
-(defn solve-nqueens [n]
-  (solve n 0 @[]))
+  (defn solve-nqueens [n]
+    (solve n 0 @[]))
 
-(defn benchmark [n]
-  (let* [solutions (solve-nqueens n)]
-    (println "Solving N-Queens for N=" n "... Found " (length solutions)
-             " solution(s)")))
+  (defn benchmark [n]
+    (let* [solutions (solve-nqueens n)]
+      (println "Solving N-Queens for N=" n "... Found " (length solutions)
+               " solution(s)")))
 
-(println "=== N-Queens Solver (Elle, array) ===")
-(println)
-(benchmark 12)
-(println "=== Complete ===")
+  (println "=== N-Queens Solver (Elle, array) ===")
+  (println)
+  (benchmark 12)
+  (println "=== Complete ==="))

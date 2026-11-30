@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-11-30
 //! Tests for the epoch 16 fold of the tree: a module of several forms folds into its last fn form.
 //!
 //! docs/epochs.md
@@ -120,9 +120,11 @@ fn the_folded_function_keeps_the_span_of_the_function() {
 #[test]
 fn the_epoch_18_rule_reads_the_folded_body() {
     // f reads g before g's def. Folded first, the two stand in one body, and
-    // the epoch 18 rule moves g above f there.
-    assert_eq!(
-        module_text("(defn f [] (g))\n(defn g [] 1)\n(fn [] {:f f})", 15, 18),
-        "(fn [] (defn g [] 1) (defn f [] (g)) {:f f})"
-    );
+    // the epoch 18 rule refuses the read there. The counter-factual moved g
+    // above f.
+    let arena = thread_arena();
+    let source = "(def f (fn [] (g)))\n(def g (fn [] 1))\n(fn [] {:f f})";
+    let mut forms = crate::reader::read_syntax_all(arena, source, "<test>").unwrap();
+    let err = migrate_module(&arena, &mut forms, 15, 18).unwrap_err();
+    assert!(err.contains("'g' is read before its def"), "{err}");
 }

@@ -1,55 +1,41 @@
-// audited: 2026-11-19
-//! Every body the epoch 18 rule reads in a file: the file's own forms, and each body a form holds.
+// audited: 2026-11-30
+//! Every body the epoch 18 rule reads in a file: the file's own forms, and each body a special form holds.
 //!
-//! docs/epochs.md
-//!
-//! The moves and the letrec read the same bodies, so one walk finds them for
-//! both. A body is named by the path to the form whose children hold it and
-//! the index of its first form among them.
+//! docs/epochs/bodies.md
 
-use crate::epoch::placement::reads::each_parts;
+use super::special;
 use crate::syntax::{Syntax, SyntaxKind};
 
-/// What [`each`] calls with each body.
-type Visit<'t, 'v> = dyn FnMut(&[usize], &'t [Syntax], usize) + 'v;
+/// What [`each`] calls with each body's forms.
+type Visit<'t, 'v> = dyn FnMut(&'t [Syntax]) + 'v;
 
-/// Call `visit` with each body in `forms`, an outer body before the bodies
-/// inside it. `visit` takes the path to the form that holds the body (empty
-/// for the file), that form's children (the file's forms), and the index of
-/// the body's first form among them.
+/// Call `visit` with the forms of each body in `forms`, the file's first, and
+/// an outer body before the bodies inside it.
 pub(super) fn each<'t>(forms: &'t [Syntax], visit: &mut Visit<'t, '_>) {
-    visit(&[], forms, 0);
-    let mut path = Vec::new();
-    for (i, form) in forms.iter().enumerate() {
-        path.push(i);
-        node(form, &mut path, visit);
-        path.pop();
+    visit(forms);
+    for form in forms {
+        node(form, visit);
     }
 }
 
-/// Visit each body in `node`, which stands at `path`.
-fn node<'t>(node: &'t Syntax, path: &mut Vec<usize>, visit: &mut Visit<'t, '_>) {
-    if matches!(node.kind, SyntaxKind::Quote(_)) {
-        return;
-    }
-    if let Some(items) = node.as_list() {
-        match items.first().and_then(Syntax::as_symbol) {
-            Some("quote") => return,
-            Some("fn") => visit(path, items, 2),
-            Some("defn" | "defmacro") => visit(path, items, 3),
-            Some("let" | "let*" | "letrec" | "parameterize") => visit(path, items, 2),
-            Some("block") => visit(path, items, 1),
-            Some("each") => {
-                if let Some((_, coll, _)) = each_parts(items) {
-                    visit(path, items, coll + 1);
+/// Visit each body in `node`. A list whose head names no special form may be
+/// a macro call, so the walk does not enter it.
+fn node<'t>(node: &'t Syntax, visit: &mut Visit<'t, '_>) {
+    match &node.kind {
+        SyntaxKind::Quote(_) => return,
+        SyntaxKind::List(items) if items.first().is_some_and(|h| h.as_symbol().is_some()) => {
+            match special(items) {
+                None | Some("quote") => return,
+                Some("fn" | "let" | "letrec" | "parameterize") => {
+                    visit(items.get(2..).unwrap_or_default())
                 }
+                Some("block") => visit(&items[1..]),
+                Some(_) => {}
             }
-            _ => {}
         }
+        _ => {}
     }
-    for (i, child) in node.kind.children().iter().enumerate() {
-        path.push(i);
-        self::node(child, path, visit);
-        path.pop();
+    for child in node.kind.children() {
+        self::node(child, visit);
     }
 }

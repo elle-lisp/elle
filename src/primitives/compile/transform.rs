@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-11-30
 //! The `compile/*` primitives that change a program or run one.
 //!
 //! docs/analysis/agent-reasoning.md
@@ -86,11 +86,7 @@ pub(super) fn prim_compile_rename(
 
     let mut edits: Vec<Edit> = name_spans
         .iter()
-        .map(|(offset, len)| Edit {
-            byte_offset: *offset,
-            byte_len: *len,
-            replacement: new_name.clone(),
-        })
+        .map(|&(offset, len)| Edit::replace(offset, offset + len, &new_name))
         .collect();
 
     let count = edits.len();
@@ -192,11 +188,7 @@ pub(super) fn prim_compile_add_handler(
             "io" => format!("(with-timeout 5000 {})", call_text),
             _ => format!("(protect {})", call_text),
         };
-        edits.push(Edit {
-            byte_offset,
-            byte_len: call_end - byte_offset,
-            replacement: wrapped,
-        });
+        edits.push(Edit::replace(byte_offset, call_end, wrapped));
     }
 
     let wrap_count = edits.len() as i64;

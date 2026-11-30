@@ -1,0 +1,32 @@
+# audited: 2026-11-30
+# The edits the audit gate takes with no stamp for today: a re-pin's, and one `elle fmt` makes.
+# docs/impl/audit.md
+#
+# scripts/audit sources this file, and its `root` names the repository. Each
+# edit is a tool's and changes no claim, so it is not a touch.
+
+# Whether FILE is a ledger whose staged change only opens rows: a re-pin's
+# edit. A new file is a touch.
+repinned() {
+    case "$1" in tests/ledger/*.lisp) ;; *) return 1 ;; esac
+    local line rows=0
+    while IFS= read -r line; do
+        case "$line" in
+            '+++ '* | '--- '*) ;;
+            [-+]\[*) rows=$((rows + 1)) ;;
+            [-+]*) return 1 ;;
+        esac
+    done < <(git -C "$root" diff --cached -U0 -- "$1" 2>/dev/null)
+    [ "$rows" -gt 0 ]
+}
+
+# Whether FILE is a .lisp file whose staged and committed content `elle fmt`
+# makes into one text: a layout or an epoch migration. A new file is a touch,
+# and a formatter that fails answers no.
+formatted() {
+    case "$1" in *.lisp) ;; *) return 1 ;; esac
+    local was now
+    was=$(git -C "$root" show "HEAD:$1" 2>/dev/null | elle fmt 2>/dev/null) || return 1
+    now=$(git -C "$root" show ":$1" | elle fmt 2>/dev/null) || return 1
+    [ "$was" = "$now" ]
+}

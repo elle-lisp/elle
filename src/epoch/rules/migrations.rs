@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! Every registered migration, ordered by epoch: the data one epoch bump adds.
 //!
 //! docs/epochs.md
@@ -151,14 +151,15 @@ static LATER: &[Migration] = &[
     },
     Migration {
         epoch: 17,
-        summary: "a def binds only in a body: one outside a body moves into a let",
-        rules: &[MigrationRule::DefIntoLet],
+        summary: "a def binds only directly in a body, a change no rule can carry: \
+                  the compiler refuses a def anywhere else",
+        rules: &[],
         lexical: &[],
     },
     Migration {
         epoch: 18,
-        summary: "a name exists from its def onward: a def a function reads before \
-                  it moves above the read, or binds with the function in a letrec",
+        summary: "a name exists from its def onward: a function that reads a name \
+                  before its body's def of it is refused",
         rules: &[MigrationRule::DefsBeforeReads],
         lexical: &[],
     },

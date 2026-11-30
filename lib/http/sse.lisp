@@ -1,4 +1,4 @@
-(elle/epoch 15)
+(elle/epoch 20)
 # audited: 2026-11-12
 ## Server-sent events: the client streams, the event parser, and the response builder.
 ## docs/stdlib/http/overview.md
@@ -47,14 +47,6 @@
               {:field (slice line 0 colon)
                :value (sse-strip-leading-space (slice line (inc colon)))}))))
 
-  (defn sse-for-each-body-line [t headers on-line]
-    "Call (on-line line) for every body line. Handles both
-     Transfer-Encoding: chunked and plain bodies. on-line receives lines
-     with trailing CRLF/LF already stripped."
-    (if (chunked? headers)
-      (sse-for-each-body-line-chunked t on-line)
-      (sse-for-each-body-line-plain t on-line)))
-
   (defn sse-for-each-body-line-plain [t on-line]
     (forever
       (let [line (t-read-line t)]
@@ -96,6 +88,14 @@
             (assign buf (string buf (string data))))
           (t-read-line t)  # consume trailing CRLF after chunk data
           (assign buf (sse-drain-buffered-lines buf on-line))))))
+
+  (defn sse-for-each-body-line [t headers on-line]
+    "Call (on-line line) for every body line. Handles both
+     Transfer-Encoding: chunked and plain bodies. on-line receives lines
+     with trailing CRLF/LF already stripped."
+    (if (chunked? headers)
+      (sse-for-each-body-line-chunked t on-line)
+      (sse-for-each-body-line-plain t on-line)))
 
   (defn sse-dispatch-event [state on-event]
     "If state has accumulated :data, emit an event via on-event and

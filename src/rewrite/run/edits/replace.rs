@@ -1,4 +1,4 @@
-// audited: 2026-10-05
+// audited: 2026-11-30
 //! The replace collector: a call form rewritten through a template, with the
 //! rewrite applied inside each argument it places.
 //!
@@ -105,11 +105,11 @@ fn try_match_replace(
         )?);
     }
 
-    Ok(Some(Edit {
-        byte_offset: form_start,
-        byte_len: form_end - form_start,
-        replacement: instantiate(template, &texts),
-    }))
+    Ok(Some(Edit::replace(
+        form_start,
+        form_end,
+        instantiate(template, &texts),
+    )))
 }
 
 /// The text of `tokens[first..past]` with the rewrite applied inside it: the
@@ -141,10 +141,7 @@ fn rewritten_text(
     let mut edits: Vec<Edit> = outside_nested
         .into_iter()
         .chain(nested)
-        .map(|e| Edit {
-            byte_offset: e.byte_offset - start,
-            ..e
-        })
+        .map(|e| e.rebased(start))
         .collect();
     apply_edits(&source[start..end], &mut edits)
 }

@@ -1,4 +1,4 @@
-(elle/epoch 15)
+(elle/epoch 20)
 # audited: 2026-11-18
 # A type test answers for the value the binding holds when the test runs: after a loop turn, a call, a yield, or a closure's later call.
 #
@@ -64,10 +64,10 @@
 (assert (= (let [@x nil
                  @hits 0]
              (when (nil? x)
-               (def count-nil (fn [] (when (nil? x) (assign hits (+ hits 1)))))
-               (count-nil)
-               (assign x 1)
-               (count-nil))
+               (let [count-nil (fn [] (when (nil? x) (assign hits (+ hits 1))))]
+                 (count-nil)
+                 (assign x 1)
+                 (count-nil)))
              hits) 1) "the second call runs after the write")
 
 (let [@x nil

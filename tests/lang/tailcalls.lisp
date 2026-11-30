@@ -1,4 +1,4 @@
-(elle/epoch 12)
+(elle/epoch 20)
 # Tests for tail call optimization
 #
 # Comprehensive tests for tail call optimization including:
@@ -194,37 +194,37 @@
 # ============================================================================
 
 # Mutual recursion with tail calls
-(defn is-even [n]
-  "Check if n is even using mutual recursion"
-  (if (= n 0) true (is-odd (- n 1))))
+(letrec [is-even (fn [n]
+                   "Check if n is even using mutual recursion"
+                   (if (= n 0) true (is-odd (- n 1))))
 
-(defn is-odd [n]
-  "Check if n is odd using mutual recursion"
-  (if (= n 0) false (is-even (- n 1))))
+         is-odd (fn [n]
+                  "Check if n is odd using mutual recursion"
+                  (if (= n 0) false (is-even (- n 1))))]
 
-(assert (= (is-even 0) true) "is-even 0")
-(assert (= (is-even 4) true) "is-even 4")
-(assert (= (is-odd 0) false) "is-odd 0")
-(assert (= (is-odd 5) true) "is-odd 5")
+  (assert (= (is-even 0) true) "is-even 0")
+  (assert (= (is-even 4) true) "is-even 4")
+  (assert (= (is-odd 0) false) "is-odd 0")
+  (assert (= (is-odd 5) true) "is-odd 5")
 
-# Mutual recursion with large n (proves TCO)
-(assert (= (is-even 10000) true) "is-even 10,000 (TCO required)")
-(assert (= (is-odd 10001) true) "is-odd 10,001 (TCO required)")
+  # Mutual recursion with large n (proves TCO)
+  (assert (= (is-even 10000) true) "is-even 10,000 (TCO required)")
+  (assert (= (is-odd 10001) true) "is-odd 10,001 (TCO required)")
 
-# Tail call in conditional branches
-(defn conditional-tail [n]
-  "Tail calls in both branches of conditional"
-  (if (< n 0) (countdown-large (- n)) (countdown-large n)))
+  # Tail call in conditional branches
+  (defn conditional-tail [n]
+    "Tail calls in both branches of conditional"
+    (if (< n 0) (countdown-large (- n)) (countdown-large n)))
 
-(assert (= (conditional-tail 100) :done) "conditional tail call positive")
-(assert (= (conditional-tail -100) :done) "conditional tail call negative")
+  (assert (= (conditional-tail 100) :done) "conditional tail call positive")
+  (assert (= (conditional-tail -100) :done) "conditional tail call negative")
 
-# Tail call in loop body (via while)
-(begin
-  (def @result 0)
-  (def @i 0)
-  (while (< i 10)
-    (begin
-      (assign result (+ result i))
-      (assign i (+ i 1))))
-  (assert (= result 45) "accumulation in while loop"))
+  # Tail call in loop body (via while)
+  (begin
+    (def @result 0)
+    (def @i 0)
+    (while (< i 10)
+      (begin
+        (assign result (+ result i))
+        (assign i (+ i 1))))
+    (assert (= result 45) "accumulation in while loop")))
