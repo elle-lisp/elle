@@ -108,7 +108,9 @@ is an element taken out of an argument.
 native that declares none. It is a struct: `:params` holds one mode per fixed
 parameter, `:rest` the mode of each argument past them or nil, and `:result`
 the kind. `:mutable` is true where the native declares its fresh result
-mutable, and false otherwise.
+mutable, and false otherwise. For a native that declares by type, `:spec` is
+nil, and `:by-type` holds a struct from each type keyword that `type-of`
+answers to a signature in the same layout. It is nil for any other native.
 
 | Mode | Written |
 |------|---------|

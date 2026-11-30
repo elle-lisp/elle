@@ -14,6 +14,7 @@ A call names its callee by what wrote the callee's register:
 | The register's writer | The callee |
 |-----------------------|------------|
 | a ValueConst of a native | the native's name in `compile/primitives` |
+| a ValueConst of a native that declares by type | `[:typed f t]`, `f` the native's name and `t` the type proven of the call's first argument, or nil |
 | a ValueConst of a closure | `[:constant k]`, the closure constant `k` of the unit, numbered in order of first sight and compared with `identical?` |
 | a MakeClosure of the closure id `c` | `[:closure c]` |
 | a LoadSelf in the function whose closure id is `c` | `[:closure c]` |
@@ -22,11 +23,25 @@ A call names its callee by what wrote the callee's register:
 The closure constants are numbered across the unit, so two functions that call
 one constant name it alike.
 
+## A proven type
+
+A register's type is proven where its writer makes the value, which carries the
+default traits of its type ([signatures](signature.md)):
+
+| The register's writer | The type |
+|-----------------------|----------|
+| a List | `:list` |
+| a MakeArrayMut | `:@array` |
+
+No other writer proves a type. A native or a closure may return a value that
+carries traits of its own.
+
 ## A call
 
 A call gives `call(d, f, p)`, `f` its callee, and `arg(y, i, p)` for each
 argument `y` at position `i`. A native callee also gives the facts of
-[its signature](signature.md), its `:spec`, read at the call. A resumed
+[its signature](signature.md), read at the call: its `:spec`, or for
+`[:typed f t]` the signature its `:by-type` holds for `t`. A resumed
 parameter gives `resume(y, p)`, a crossing parameter `cross(y, p)`, and a
 payload result `payload(d, y, p)`. A fresh result gives `alloc(d, p)`, and a
 fresh immutable result also gives `immutable(d)` and `operand(y, d, p)` for
@@ -37,9 +52,10 @@ reads.
 
 ## The module
 
-`callee-of` names the callee in a register, given the function, a struct from
+`callee-of` names the callee of a call node, given the function, a struct from
 each register to the node that writes it, and the unit's closure constants.
-`call-facts` answers the facts of a call to the callee `f`:
+`declared` answers the signature of a native callee, or nil, and `call-facts`
+the facts of a call to the callee `f`:
 
 ```lisp
 (fn []

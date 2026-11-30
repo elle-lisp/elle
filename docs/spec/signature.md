@@ -135,9 +135,13 @@ function that a call site passes there.
 Each call site whose argument there is known names the instance stamped for
 that argument ([the region IR](ir.md)). An argument that does not fit draws
 the refusal the rules give that instance, and a call site that passes a value
-whose signature the compiler cannot read is refused. The call to the parameter
-runs the instance its closure value is, so it sinks no argument and passes no
-owner. [Indirect](indirect.md) writes the rule.
+whose signature the compiler cannot read is refused. Where a call site passes a
+native that declares by type, the call to the parameter reads the declaration
+for the type proven of its argument there, as a call to the native does. So
+`(map first xs)` is refused unless the instance proves the element's type.
+
+The call to the parameter runs the instance its closure value is, so it sinks
+no argument and passes no owner. [Indirect](indirect.md) writes the rule.
 
 ## A native's signature
 
@@ -152,6 +156,7 @@ signature instead. A native holds no release, so no parameter of one is sunk.
 | Mutable result borrows nothing | A fresh mutable result borrows from no parameter, so its native returns none. |
 | Native places | A native stores a parameter into another parameter, `[:param j]`, or into its fresh result, `:result`; a native that stores into anything else has no declaration. |
 | Native rest | A declaration has a rest mode exactly when the native's arity has no fixed count, and lists one mode per fixed parameter; a unit test holds every declaration to its native's arity. |
+| Native by type | A native that dispatches on the type of its first argument declares a signature for each type it runs, and a call reads the one for the type proven of that argument. |
 
 A crossing parameter moves its value to another fiber, as an emit does
 ([crossing](crossing.md)), and a payload result is what the fiber value holds
@@ -159,9 +164,13 @@ A crossing parameter moves its value to another fiber, as an emit does
 `fiber/resume` declares its fiber resumed, its value crossing, and its result
 the payload of its fiber, and `fiber/value` declares the same result.
 
-A native that dispatches on a type or a trait answers a different kind on each
-path, so `first`, `rest`, `length` and `get` declare nothing, and a call to one
-is refused.
+A native that dispatches runs the method its argument's traits name, and a value
+with traits of its own may run a closure there. So only the step that makes a
+value proves its type: that value carries its type's default traits, whose
+method a declaration describes ([the callees](callees.md)). A call whose
+argument has no proven type has no declaration, and is refused. `first`
+declares by type, and `rest`, `length` and `get` declare nothing, so a call to
+one is refused.
 
 ## Not decided
 

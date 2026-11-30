@@ -17,11 +17,18 @@ How a call to a parameter reads the signature its call site passes, and lends ea
 |------|---------|
 | Call to a parameter | `s(x, …) :- passes(x, f), s(f, …).` for each signature fact `s`: `stored`, `returned`, `itself`, `fresh`, `borrows` and `through` |
 | Call to a parameter | `passes(x, f) :- passes(h, f).` where the call site passes the caller's parameter `h` as `x`, and the caller's instance holds `passes(h, f)` |
+| Call to a parameter | `s([:typed x t], …) :- passes(x, f), s([:typed f t], …).` where `f` is a native that declares by type |
 
 A call to `x` then reads the signature of `f` under the rules of
 [call](call.md), [return](return.md) and [borrows](borrows.md). A call site
 that passes no function there stamps no instance, and a call through a value
 that no parameter holds is refused ([refused](refused.md)).
+
+Where `f` declares by type, a call to `x` names `[:typed x t]`, as a call to
+`f` names `[:typed f t]` ([the callees](callees.md)), `t` the type proven of
+its first argument. In `mf`, `x` is a list that `mf` makes, so where a call
+site passes `first`, `r` is read out of `x`, and `x` is released after the use
+of `r`.
 
 No clause derives `lends(x, i)`, which [Sink](sink.md) and
 [Owner not passed](owner.md) each read. The call runs the instance its closure
