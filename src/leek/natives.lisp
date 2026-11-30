@@ -1,7 +1,7 @@
 (elle/epoch 19)
 # audited: 2026-11-29
 # A Call of a native in leek: run it on a deep copy of each argument, check the call against its :spec, and keep what the :spec says.
-# src/leek/overview.md
+# src/leek/natives.md
 
 (fn [&opt table]
   (def {:pointer? pointer? :immediate? immediate? :alloc alloc :store store}

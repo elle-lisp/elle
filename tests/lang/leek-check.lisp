@@ -1,7 +1,7 @@
 (elle/epoch 19)
 # audited: 2026-11-29
 # Leek stops with :bad-spec at a call that does not fit its native's :spec: each row of the check, under a :spec that lies.
-# src/leek/overview.md
+# src/leek/natives.md
 #
 # The counter-factuals: a leek that trusted each :spec would stop at no call
 # of `lies`, and would stop `(list)` with :no-rule. A check that knew a copy

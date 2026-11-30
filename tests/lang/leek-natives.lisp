@@ -1,7 +1,7 @@
 (elle/epoch 19)
 # audited: 2026-11-29
 # Leek runs a native on copies of its arguments; its :spec says which copy goes back and what the result is, and a Move who owns what.
-# src/leek/overview.md
+# src/leek/natives.md
 #
 # The counter-factuals: a leek that ignored a Move would see no stale read in
 # `stored`, `pushed` and `head`, and would report x unreached in

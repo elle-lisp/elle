@@ -20,8 +20,8 @@ that waits ([the overview](overview.md)).
 [The overview](overview.md) says what a leaf is, and a constant makes one
 today. A native's fresh result that is one heap value and no pair or array is
 a leaf too, and so is a set whose elements are each an immediate. A value
-with a second heap value inside it still stops leek with `:no-rule`, as the
-overview says of a native. A TypeOf and a type check read a struct by its
+with a second heap value inside it still stops leek with `:no-rule`, as
+[natives](natives.md) says of a native's fresh result. A TypeOf and a type check read a struct by its
 shape, as [the rules](rules.md) say of each shape leek holds today.
 
 ## The kinds

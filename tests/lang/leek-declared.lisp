@@ -1,7 +1,7 @@
 (elle/epoch 19)
 # audited: 2026-11-29
 # Leek runs each native that declares a :spec, but for the natives of a fiber, and finds that each of those calls fits.
-# src/leek/overview.md
+# src/leek/natives.md
 #
 # The counter-factuals: a check that let a fresh result hold a :returned
 # argument alone would stop `grown` and `appended`, and one that let it hold

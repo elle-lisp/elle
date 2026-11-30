@@ -1,7 +1,7 @@
 (elle/epoch 19)
 # audited: 2026-11-29
 # Reading back a native's call in leek: the region a host value is the copy of, and whether what the native answered and stored fits its :spec.
-# src/leek/overview.md
+# src/leek/natives.md
 
 (fn []
   (def {:pointer? pointer? :immediate? immediate? :items-of items-of}

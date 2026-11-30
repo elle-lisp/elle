@@ -74,7 +74,7 @@ the child parks or dies.
 
 Any other native that is handed a fiber value, alone or inside an argument,
 stops leek with `:no-rule`, as one handed a closure does
-([the overview](overview.md)).
+([natives](natives.md)).
 
 ## An emit, a return and a raise
 

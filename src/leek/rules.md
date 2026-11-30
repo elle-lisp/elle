@@ -5,7 +5,8 @@
 What a rule of leek is, the step it runs on, the effect it answers, and what the rule of each kind does.
 
 [Leek](overview.md) says what a run answers, and holds the model, the
-invariants, the closures and the natives that the rules below name.
+invariants and the closures that the rules below name.
+[Natives](natives.md) says how leek runs a Call of a native.
 [The kinds leek does not run yet](kinds.md) is the design of each rule that is
 not built.
 
@@ -124,7 +125,7 @@ Leek runs the host's intrinsic of the same name on the operands, as `%add` for
 
 The intrinsic reads an operand that points to a region as the copy of that
 region, which leek makes as it does for the argument of a native
-([the overview](overview.md)). So an `:eq` of two regions answers whether they
+([natives](natives.md)). So an `:eq` of two regions answers whether they
 hold equal values, at any depth.
 
 | The step holds | Leek stops with |
