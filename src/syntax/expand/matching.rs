@@ -1,7 +1,8 @@
-// audited: 2026-11-28
-//! Expand a `match` form's value, guards and bodies, and leave each pattern as written.
+// audited: 2026-11-29
+//! Expand the code of a `match` form or a binding form, and leave each pattern as written.
 //!
 //! docs/match.md
+//! docs/destructuring.md
 
 use super::*;
 
@@ -36,10 +37,64 @@ impl Expander {
             }
             i += 2;
         }
-        Ok(Syntax::with_scope_slice(
-            SyntaxKind::List(self.arena.nodes(&out)),
+        Ok(self.rebuilt(node, &out))
+    }
+
+    /// Expand `(let bindings body ...)`, `letrec` alike, `(def pattern
+    /// value)`, `var` alike, and `(fn params body ...)`. The second item binds,
+    /// so it stays as written, except that each value of a `let` or `letrec`
+    /// bindings list expands. Every later item expands as a body form does.
+    pub(super) fn expand_binder(
+        &mut self,
+        items: &[Syntax],
+        node: &Syntax,
+        symbols: &mut SymbolTable,
+        vm: &mut VM,
+    ) -> Result<Syntax, String> {
+        let Some((binder, body)) = items[1..].split_first() else {
+            return Ok(*node);
+        };
+        let mut out = Vec::with_capacity(items.len());
+        out.push(items[0]);
+        out.push(match items[0].as_symbol() {
+            Some("let" | "letrec") => self.expand_bindings(binder, symbols, vm)?,
+            _ => *binder,
+        });
+        for form in body {
+            self.expand_into(*form, &mut out, symbols, vm)?;
+        }
+        Ok(self.rebuilt(node, &out))
+    }
+
+    /// Expand each value of a bindings list, the item at each odd index, and
+    /// leave each pattern. A bindings list that is neither a list nor an array
+    /// reaches the analyzer as written, which refuses it.
+    fn expand_bindings(
+        &mut self,
+        bindings: &Syntax,
+        symbols: &mut SymbolTable,
+        vm: &mut VM,
+    ) -> Result<Syntax, String> {
+        let (SyntaxKind::List(items) | SyntaxKind::Array(items)) = &bindings.kind else {
+            return Ok(*bindings);
+        };
+        let mut out = Vec::with_capacity(items.len());
+        for (i, item) in items.iter().enumerate() {
+            out.push(if i % 2 == 1 {
+                self.expand(*item, symbols, vm)?
+            } else {
+                *item
+            });
+        }
+        Ok(self.rebuilt(bindings, &out))
+    }
+
+    /// `node` again over `items`, with its span and its scopes.
+    fn rebuilt(&self, node: &Syntax, items: &[Syntax]) -> Syntax {
+        Syntax::with_scope_slice(
+            node.kind.rebuild(&self.arena, items),
             node.span,
             node.scope_slice(),
-        ))
+        )
     }
 }
