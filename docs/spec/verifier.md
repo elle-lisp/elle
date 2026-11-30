@@ -239,5 +239,3 @@ the fiber comes to hold:
   [refused](refused.md) refuses its call.
 - The check of a function against its own claimed signature, and the One
   place target of [place](place.md) with it.
-- The refusal of two closures that must each own one mutable value, which
-  [the ownership rules](ownership.md) state in words alone.

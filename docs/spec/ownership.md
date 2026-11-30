@@ -44,7 +44,9 @@ element is borrowed from `coll`, so its region does not die with the region of
 Where an implementation dissolves a closure, its captures are reparented, not
 lost.
 
-Two closures that must each own one mutable value are refused. That is the
+Two closures that each capture one mutable value late are refused. The first
+capture moves the value into its closure, so the second stores a value its
+fiber does not own, and the Store inside a unit rule refuses it. That is the
 closure-as-module pattern over mutable state, and it waits for a counted
 class.
 

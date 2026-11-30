@@ -21,7 +21,10 @@ The ownership rules refuse the rest, and each unit places its releases where
 the spec does. In `stored`, the cell `c` takes the parameter `x`, which the
 fiber does not own. In `again`, each pass makes `m` while `x` still carries the
 `h` read out of the last `m`, so the last `m` is live. In `joined`, the `then`
-arm stores `b` into the cell `k`, and `b` is used after the join.
+arm stores `b` into the cell `k`, and `b` is used after the join. In `shared`,
+the closures `k1` and `k2` each capture the mutable `a` and are used after it,
+so `a` moves into `k1`, and the capture into `k2` stores a value the fiber
+does not own.
 
 In `itself`, the result `r` is fresh on one path and the parameter `a` itself
 on the other. In `outlives`, the capture of `x` is late, so `k` holds `x` and
