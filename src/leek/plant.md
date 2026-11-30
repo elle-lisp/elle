@@ -44,7 +44,10 @@ a region keeps its number.
 ## The law
 
 For each clean unit, and each plant of it, leek gives a verdict that holds
-every key of `:expect`.
+every key of `:expect`. A deleted free also meets the law where another step
+of the planted run frees its region, because the run leaves no region
+unfreed. The free of a fiber value is such a step: it frees what its fiber
+owns and has not freed ([leek](overview.md)).
 
 `(unmet unit args fuel)` runs `unit` on `args`, then each plant of it for at
 most `fuel` steps. It answers each plant that breaks the law: one whose run
