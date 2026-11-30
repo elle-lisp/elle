@@ -12,7 +12,12 @@
 # return 1 from `early`, and would run `unended` forever. A leek with no rule
 # for an Unreachable would give `dead` the reason :no-rule. A join that kept the
 # later of two rules would answer a table for `twice`, and one that kept the
-# first module alone would answer one kind for `apart`.
+# first module alone would answer one kind for `apart`. A SyntaxView that made
+# a region would answer false for `viewed`, and one that read its register
+# around the first invariant would give `stale-view` no verdict. A leek with
+# no rule for a MatchFail would give `unmatched` the reason :no-rule. The case
+# of an Eval passes where Eval has no rule, and tests/impl/leek-lowered.lisp
+# fails there.
 
 (include-file "leek/helpers.lisp")
 
@@ -66,6 +71,47 @@
                                     {:kind :unreachable})])]))))
 (expect-stop dead :bad-operand :unreachable [nil 1] nil
              "an Unreachable that the run meets")
+
+(defn ran [fun]
+  "Leek's answer for a unit of FUN alone, or an empty struct where leek raises."
+  (def [ok? answer] (protect (leek [fun])))
+  (if ok? answer {}))
+
+(expect-run (ran (function [(make-block 0
+                                        [(const-of 0 7)  # 0
+                                         (kind-of :syntax-view 1 0)]  # 1
+                                        (ret 1))])) 7 []
+            "a SyntaxView of an immediate writes it")
+
+(def viewed
+  (function [(make-block 0
+                         [(array-of 0 [])  # 0  region 0
+                          (kind-of :syntax-view 1 0)  # 1
+                          (identical-of 2 0 1)  # 2
+                          (release 0)]  # 3
+                         (ret 2))]))  # 4
+(expect-run (ran viewed) true [] "a SyntaxView writes the pointer it reads")
+
+(def stale-view
+  (function [(make-block 0
+                         [(array-of 0 [])  # 0  region 0
+                          (release 0)  # 1
+                          (kind-of :syntax-view 1 0)  # 2
+                          (const-of 2 nil)]  # 3
+                         (ret 2))]))  # 4
+(expect-run (ran stale-view) nil
+            [{:verdict :stale :at [nil 2] :reg 0 :region 0 :freed [nil 1]}]
+            "a SyntaxView reads its register")
+
+(def unmatched (stop-of [(const-of 0 7) (kind-of :match-fail 1 0)] 1))
+(expect-stop unmatched :bad-operand :match-fail [nil 1] nil
+             "a MatchFail stops leek, which raises nothing yet")
+
+(def evaluated
+  (stop-of [(const-of 0 1) (const-of 1 nil) {:kind :eval :dst 2 :expr 0 :env 1}]
+           2))
+(expect-stop evaluated :no-rule :eval [nil 2] nil
+             "an Eval stops leek, which holds no compiler")
 
 # Each module of rules is a struct from a kind to its rule, and `join` makes
 # one table of them.
