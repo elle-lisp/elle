@@ -20,6 +20,7 @@
 (include-file "fibers.lisp")
 (include-file "structs.lisp")
 (include-file "entries.lisp")
+(include-file "shapes.lisp")
 
 (def clean-units
   [["pair-reader :first" [(pair-reader :first)] []]
@@ -107,4 +108,7 @@
    ["read-by destructure" [(read-by :struct-get-destructure)] []]
    ["read-by has-key" [(read-by :struct-has-key)] []]
    ["rested :j" [(rested (fn [r] (key-of :struct-get-or-nil 7 r :j)))] []]
-   ["rested type" [(rested (fn [r] (kind-of :type-of 7 r)))] []]])
+   ["rested type" [(rested (fn [r] (kind-of :type-of 7 r)))] []]
+   ["set-made" [(set-made :type-of)] []] ["set-holds" [set-holds] []]
+   ["stringed" [stringed] []] ["string-borrows" [string-borrows] []]
+   ["byted" [byted] []]])

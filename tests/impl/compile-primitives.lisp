@@ -97,6 +97,13 @@
         "insert stores its value into its array, and answers the array itself")
 (assert (declares? "%freeze" [:returned] nil :fresh)
         "a fresh immutable copy borrows what its mutable operand holds")
+(assert (declares? "set" [] :returned :fresh) "a fresh set borrows each element")
+# string decodes immutable bytes in place at its first argument, its one
+# embed, and copies out of each other argument.
+(assert (declares? "string" [:returned] :borrowed :fresh)
+        "a fresh string borrows its first argument alone")
+(assert (declares? "bytes" [] :borrowed :fresh)
+        "fresh bytes borrow nothing, bytes handed to it included")
 # A fresh mutable result borrows nothing, and a mutable copy over an operand
 # the fiber does not own is undecided, so %thaw declares nothing yet.
 (assert (nil? (get (find-prim "%thaw") :spec)) "%thaw declares nothing")
@@ -108,7 +115,7 @@
   (assert (= true (get (get (find-prim name) :spec) :mutable))
           (string "a fresh " name " is declared mutable")))
 (each name in ["array" "list" "struct" "%pair" "%push-array" "%push-array-mut"
-               "insert" "fiber/resume" "%freeze"]
+               "insert" "fiber/resume" "%freeze" "set" "string" "bytes"]
   (assert (= false (get (get (find-prim name) :spec) :mutable))
           "every other declaration says its result is not mutable"))
 

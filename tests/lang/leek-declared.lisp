@@ -29,7 +29,8 @@
    ["%pair" [paired] 0] ["%first" [head-twin] 0] ["%push-array" [appended] 2]
    ["%push-array-mut" [cyclic] 2] ["%freeze" [frozen-twin] nil]
    ["list" [listed] 0] ["struct" [(keyed :k)] true]
-   ["@struct" [(keyed :k "@struct")] true]])
+   ["@struct" [(keyed :k "@struct")] true] ["set" [(set-made :type-of)] :set]
+   ["string" [stringed] true] ["bytes" [byted] true]])
 
 # Leek runs these by rules of their own, and reads no :spec for them
 # (src/leek/natives.md), so leek-fibers.lisp calls them.
