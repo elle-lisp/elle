@@ -1,6 +1,6 @@
 // audited: 2026-11-29
-//! A single `map` or `filter` over a mutable `@array` fuses to an unfrozen result
-//! whose walk reads the length on every pass; a `fold` or a composition declines.
+//! A lone `map` or `filter` over a mutable `@array` fuses unfrozen and reads the
+//! length each pass; a `fold` or a composition declines.
 //!
 //! docs/impl/dissolution.md
 
