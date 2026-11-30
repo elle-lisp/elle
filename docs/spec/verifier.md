@@ -93,7 +93,10 @@ that takes one, so the release of `a` lies at that block's first step.
 into `c`. `stale` releases `a` before its use, so the use is stale, the release
 is early, and no release lies after the use. In `early`, the closure `k`
 borrows the immutable `a`, so `a` waits for `k`. `late` releases `a` one step
-past the edge. A count instruction stays refused in `counted`. In `claimed`,
+past the edge. In `inner`, `e` is read out of `c`, so its region ends with the
+release of `c`. In `removed`, `x` may be the `r` that the pop takes out of `c`,
+so its region ends with the release of `r`, and `r` waits for `x`. A count
+instruction stays refused in `counted`. In `claimed`,
 the callee's claim that its result is fresh makes the fiber hold `r`, and
 without the claim the release of `r` is not the fiber's:
 
@@ -194,6 +197,26 @@ without the claim the release of `r` is not the fiber's:
                                            (ret 1))])]
                    {})))
 
+  ; c in 0, x in 1, pushed into c at 2; e in 3 is read out of c; c released at 4, e used at 5.
+  (def inner (fence 'inner :doc "A use of a value read out of a released container is stale."
+    :facts [{:stale [[3 5]] :early [[0 4]] :late [[0 5 6]]}]
+    :check (judges [(function [(make-block 0 [(made 0) (made 1) (step :array-mut-push 2 :array 0 :value 1)
+                                              (step :array-mut-ref-or-nil 3 :src 0) (release 0)
+                                              (step :length 4 :src 3)]
+                                           (ret 4))])]
+                   {})))
+
+  ; c in 0, y in 1 pushed at 2; x in 3 read out of c; r in 4 popped from c and released at 5;
+  ; x used at 6, c at 7.
+  (def removed (fence 'removed :doc "A use of a value that may be a released removal is stale."
+    :facts [{:stale [[3 6]] :early [[4 5]] :late [[4 6 7]]}]
+    :check (judges [(function [(make-block 0 [(made 0) (made 1) (step :array-mut-push 2 :array 0 :value 1)
+                                              (step :array-mut-ref-or-nil 3 :src 0) (step :pop 4 :src 0)
+                                              (release 4) (step :length 5 :src 3)
+                                              (step :length 6 :src 0) (release 0)]
+                                           (ret 5))])]
+                   {})))
+
   (def counted (fence 'counted :doc "A count instruction stays refused."
     :facts [{:refused [[:decref-region 3]]}]
     :check (judges [(function [(make-block 0 [(made 0) (step :length 1 :src 0) (release 0)
@@ -213,7 +236,8 @@ without the claim the release of `r` is not the fiber's:
              (and ((judges claimed-unit {:fresh [[:closure 1]]}) with)
                   ((judges claimed-unit {}) without)))))
 
-  {:verify verify :fences [clean edge twice foreign stale early late counted claimed]})
+  {:verify verify
+   :fences [clean edge twice foreign stale early late inner removed counted claimed]})
 ```
 
 ## Not written yet
