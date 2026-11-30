@@ -58,10 +58,6 @@ operation puts its URI labels first, then its required query parameters.
 Every other member is a keyword argument. Every module exports
 `:api-version`, and its header comment names the same version.
 
-The awsJson and awsQuery emitters open each operation with
-`(def opts (or opts {}))`, which reads the new `opts` inside its own
-initializer, so their modules do not compile today (#1622).
-
 ## Invariants
 
 1. A generated file is a derived artifact. Regenerate it; never edit it.

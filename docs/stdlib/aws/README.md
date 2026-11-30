@@ -75,7 +75,3 @@ as keyword arguments too. Every module exports `:api-version`:
                       :duration-seconds "3600")
      s3:api-version]))
 ```
-
-The awsJson and awsQuery generators (so DynamoDB and STS) write a binding
-that reads `opts` before its initialization, so those generated modules do
-not compile today (#1622).

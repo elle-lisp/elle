@@ -276,7 +276,6 @@
   (push all-params "opts")
   (def param-list (string/join all-params " "))
   (indent 1 "(defn " fn-name " [" param-list "]")
-  (indent 2 "(def opts (or opts {}))")
   (indent 2 "(def body @{})")
 
   (each m in positional
@@ -289,7 +288,7 @@
   (indent 2 "(request \"POST\" \"/\"" " " open-brace ":headers " open-brace
           ":x-amz-target \"" target-val "\""
           " :content-type \"application/x-amz-json-" (or json-version "1.0")
-          "\"" close-brace " :body (json/stringify body)" close-brace "))"))
+          "\"" close-brace " :body (json/serialize body)" close-brace "))"))
 
 # ── awsQuery protocol emitter ────────────────────────────────────────
 
@@ -311,7 +310,6 @@
   (push all-params "opts")
   (def param-list (string/join all-params " "))
   (indent 1 "(defn " fn-name " [" param-list "]")
-  (indent 2 "(def opts (or opts {}))")
   (indent 2 "(def parts @[\"Action=" op-short "\"])")
 
   (each m in positional
