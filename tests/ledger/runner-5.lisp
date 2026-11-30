@@ -14,6 +14,7 @@
 ["tests/lang/leek-frames.lisp" :objects 23]
 ["tests/lang/leek-moves.lisp" :objects 23]
 ["tests/lang/leek-run.lisp" :objects 23]
+["tests/lang/leek-shapes.lisp" :objects 23]
 ["tests/lang/cases.lisp" :objects 23]
 ["tests/lang/leek-plant.lisp" :objects 23]
 ["tests/lang/leek-raise.lisp" :objects 23]
