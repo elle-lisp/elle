@@ -1,0 +1,72 @@
+# Units the verifier accepts
+
+<!-- audited: 2026-11-30 -->
+
+Hand-built units whose releases each lie where the spec places them, so the verifier's checks refuse none of them.
+
+[The verifier's checks](verifier.md) states the rules, and its module holds
+`verify` and the helpers that build each unit below.
+
+In `clean`, each arm releases what it no longer uses on entry or after its
+last use, and the `then` arm releases two values in one run. In `edge`, the
+Branch hands `b` to each arm's parameter, and the `else` edge enters a block
+that takes one, so the release of `a` lies at that block's first step.
+
+`returned` holds no release of the array it returns, and `crossed` none of the
+array its Emit hands to the parent. A count instruction stays refused in
+`counted`:
+
+```lisp
+(fn []
+  (def {:fence fence} ((import "../spec.md")))
+  (def {:function function :make-block make-block} ((import "./points.md")))
+  (def {:judges judges :alone alone :step step :release release :ret ret :made made}
+    ((import "./verifier.md")))
+
+  ; a in 1, b in 2; then: both used at 4, released at 5 and 6; else: a at 8, b used at 9.
+  (def clean (fence 'clean :doc "Each release lies on the spec's edge, two in one run."
+    :facts [{}]
+    :check (judges [(function [(make-block 0 [(step :param 0 :index 0) (made 1) (made 2)]
+                                           {:kind :branch :cond 0 :then-label 1 :else-label 2})
+                               (make-block 1 [(step :identical 3 :lhs 1 :rhs 2) (release 1) (release 2)]
+                                           (ret 3))
+                               (make-block 2 [(release 1) (step :length 4 :src 2) (release 2)]
+                                           (ret 4))] :params 1)]
+                   {})))
+
+  ; a in 1 and b in 2; the Branch at 3 hands b to 5 and to 6; the else block starts at 9.
+  (def edge (fence 'edge :doc "A release on an edge point lies at the first step of its block."
+    :facts [{}]
+    :check (judges [(function [(make-block 0 [(step :param 0 :index 0) (made 1) (made 2)]
+                                           {:kind :branch :cond 0 :then-label 1 :then-args [2]
+                                            :else-label 2 :else-args [2]})
+                               (make-block 1 [(step :length 7 :src 1) (release 1)
+                                              (step :length 8 :src 5) (release 5)]
+                                           (ret 8) :params [5])
+                               (make-block 2 [(release 1) (step :length 9 :src 6) (release 6)]
+                                           (ret 9) :params [6])] :params 1)]
+                   {})))
+
+  ; a in 0: used at 1 and returned at 2.
+  (def returned (fence 'returned :doc "A returned value has no release."
+    :facts [{}]
+    :check (judges (alone [(made 0) (step :length 1 :src 0)] (ret 0)) {})))
+
+  ; a in 0 crosses at the Emit at 1; the resume value in 5 is released at 2.
+  (def crossed (fence 'crossed :doc "A value an Emit hands to the parent has no release."
+    :facts [{}]
+    :check (judges [(function [(make-block 0 [(made 0)]
+                                           {:kind :emit :signal |:yield| :value 0 :resume-label 1})
+                               (make-block 1 [(release 5) (step :const 6 :value nil)] (ret 6)
+                                           :params [5])])]
+                   {})))
+
+  (def counted (fence 'counted :doc "A count instruction stays refused."
+    :facts [{:refused [[:decref-region 3]]}]
+    :check (judges (alone [(made 0) (step :length 1 :src 0) (release 0)
+                           {:kind :decref-region :region-id 0}]
+                          (ret 1))
+                   {})))
+
+  {:fences [clean edge returned crossed counted]})
+```

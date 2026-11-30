@@ -6,6 +6,7 @@ Up: [..](../AGENTS.md)
 
 ## Documents
 
+- [accepted.md](accepted.md) — **Units the verifier accepts** Hand-built units whose releases each lie where the spec places them, so the verifier's checks refuse none of them.
 - [again.md](again.md) — **Made again while live, in Datalog** How a step that makes a value again while the value it made before is still live is refused, as Datalog that runs on proof.
 - [aliased.md](aliased.md) — **Aliased arguments, in Datalog** How a call sinks an argument that another argument borrows from, and the instance waits for each borrower, as Datalog that runs on proof.
 - [anew.md](anew.md) — **Made anew, in Datalog** How a step that makes a value ends each hold on the value made before under its name, as Datalog that runs on proof.

@@ -124,6 +124,7 @@ test of when memory is released lives in the implementation suite.
 | The callees of the IR | [callees](spec/callees.md) |
 | What the verifier refuses | [refused](spec/refused.md) |
 | The verifier's checks, in Datalog | [verifier](spec/verifier.md) |
+| Units the verifier accepts | [accepted](spec/accepted.md) |
 | Faults the verifier refuses | [faults](spec/faults.md) |
 | Values the fiber comes to hold, in the verifier | [taken](spec/taken.md) |
 | The rules in Datalog | [datalog](spec/datalog.md) |
