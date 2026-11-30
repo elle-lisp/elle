@@ -87,6 +87,11 @@ already owns the payload its fiber emits. A resume gives its value to the
 fiber value, and a read that takes the payload out gives the payload to the
 reader's fiber ([moves](moves.md)).
 
+`fiber/new` stores its closure into the fiber value it makes, as its signature
+says. So the child borrows each immutable value the closure captures, and the
+value waits while the fiber value is live, under the Immutable capture and
+Waits follow a store rules.
+
 [Payload](payload.md) writes the Payload rule as Datalog, and
 [replace](replace.md) the Resume replaces rule. No document writes the Fiber
 value, Fiber body, Fiber result or Raise rule as Datalog yet.

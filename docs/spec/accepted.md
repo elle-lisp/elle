@@ -13,8 +13,9 @@ Branch hands `b` to each arm's parameter, and the `else` edge enters a block
 that takes one, so the release of `a` lies at that block's first step.
 
 `returned` holds no release of the array it returns, and `crossed` none of the
-array its Emit hands to the parent. A count instruction stays refused in
-`counted`:
+array its Emit hands to the parent. In `spawned`, `fiber/new` stores `k` into
+the fiber value `f`, and `k` borrows the immutable `x`, so `x` is released
+after the last use of `f`. A count instruction stays refused in `counted`:
 
 ```lisp
 (fn []

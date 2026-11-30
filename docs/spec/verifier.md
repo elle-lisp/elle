@@ -235,7 +235,5 @@ the fiber comes to hold:
   owners. They wait until [the data form](form.md) names the instance a call
   calls. A sink the verifier derives at a call is sound only where the call
   names the sunk instance.
-- A function that makes a fiber: `fiber/new` declares no signature, so
-  [refused](refused.md) refuses its call.
 - The check of a function against its own claimed signature, and the One
   place target of [place](place.md) with it.

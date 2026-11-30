@@ -9,9 +9,8 @@ Hand-built units in which the fiber comes to hold a value that no step of the fu
 says where a step writes a value it takes out.
 
 In `claimed`, the callee's claim that its result is fresh makes the fiber hold
-`r`, and without the claim the release of `r` is not the fiber's. `fiber/new`
-declares no signature, so each unit below that resumes a fiber value gets it
-from a callee claimed fresh.
+`r`, and without the claim the release of `r` is not the fiber's. Each unit
+below that resumes a fiber value gets it from a callee claimed fresh.
 
 In `cell`, the overwrite at step 3 takes `x` out of the cell `c` into `o`. `o`
 has no use, so it is released at once, beside `c`.
