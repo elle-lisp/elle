@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! The constructor tests a decision-tree switch branches on, and the literal comparison patterns share.
 //!
 //! src/lir/lower/overview.md
@@ -125,7 +125,13 @@ impl<'a> Lowerer<'a> {
             PatternLiteral::String(_) => unreachable!("string handled above"),
         };
         let dst = self.fresh_reg();
-        self.emit(InstrRef::compare(dst, CmpOp::Eq, value_reg, lit_reg));
+        // The keyword is a constant this lowering emitted, so the comparison
+        // carries the keyword proof (docs/impl/lir.md).
+        self.emit(if let PatternLiteral::Keyword(_) = lit {
+            InstrRef::keyword_compare(dst, CmpOp::Eq, value_reg, lit_reg)
+        } else {
+            InstrRef::compare(dst, CmpOp::Eq, value_reg, lit_reg)
+        });
         Ok(dst)
     }
 

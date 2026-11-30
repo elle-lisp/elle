@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-11-29
 //! The type lattice inference proves over: interned type handles, their join, meet and subtype.
 //!
 //! docs/impl/typeinfer.md
@@ -145,6 +145,12 @@ impl TypeInterner {
             Self::PAIR => "pair",
             _ => "unknown",
         }
+    }
+
+    /// Whether a value of type `id` cannot be a syntax object. The lattice
+    /// holds no syntax type, so every type but Top excludes one.
+    pub fn excludes_syntax(id: TyId) -> bool {
+        id != Self::TOP
     }
 
     /// Least upper bound (join) of two types.

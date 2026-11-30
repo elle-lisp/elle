@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-11-29
 //! Lowering a `%`-intrinsic: arithmetic, comparison, conversion, pairs, bitwise, and the type predicates.
 //!
 //! docs/intrinsics.md
@@ -27,6 +27,34 @@ impl<'a> Lowerer<'a> {
             OperandProof::Int
         } else {
             OperandProof::Unproven
+        }
+    }
+
+    /// `%eq` or `%ne` over `regs`, lowered from `args`. Proven integers keep
+    /// their proof, and an argument whose compile-time value is a keyword gives
+    /// the keyword proof.
+    fn equality(
+        &self,
+        dst: Reg,
+        op: CmpOp,
+        args: &[Hir],
+        regs: &[Reg],
+        proof: OperandProof,
+    ) -> InstrRef<'static> {
+        // A celled binding's read arrives under `DerefCell`, and lowers to the
+        // binding's value all the same.
+        let keyword = args.iter().any(|arg| {
+            let read = match &arg.kind {
+                HirKind::DerefCell { cell } => cell,
+                _ => arg,
+            };
+            crate::hir::constant_value(read, |b| self.immutable_values.get(b).copied())
+                .is_some_and(|v| v.is_keyword())
+        });
+        if keyword && !proof.is_int() {
+            InstrRef::keyword_compare(dst, op, regs[0], regs[1])
+        } else {
+            InstrRef::compare_proved(dst, op, regs[0], regs[1], proof)
         }
     }
 
@@ -148,13 +176,7 @@ impl<'a> Lowerer<'a> {
             }
             // Comparisons
             IntrinsicOp::Eq => {
-                self.emit(InstrRef::compare_proved(
-                    dst,
-                    CmpOp::Eq,
-                    arg_regs[0],
-                    arg_regs[1],
-                    proof,
-                ));
+                self.emit(self.equality(dst, CmpOp::Eq, args, &arg_regs, proof));
             }
             IntrinsicOp::Lt => {
                 self.emit(InstrRef::compare_proved(
@@ -292,13 +314,7 @@ impl<'a> Lowerer<'a> {
             }
             // Not-equal comparison
             IntrinsicOp::Ne => {
-                self.emit(InstrRef::compare_proved(
-                    dst,
-                    CmpOp::Ne,
-                    arg_regs[0],
-                    arg_regs[1],
-                    proof,
-                ));
+                self.emit(self.equality(dst, CmpOp::Ne, args, &arg_regs, proof));
             }
             // Type predicates
             IntrinsicOp::IsNil => {

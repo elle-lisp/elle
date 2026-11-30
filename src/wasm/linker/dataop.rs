@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 //! The WASM host's data-operation dispatch: one opcode routed to the value
 //! constructors and intrinsic bodies it stands for.
 //!
@@ -271,7 +271,7 @@ pub fn dispatch_data_op(
                 )
             }
         }
-        x if x == DataOp::IntrTypeOf as i32 => (SIG_OK, Value::keyword(args[0].type_name())),
+        x if x == DataOp::IntrTypeOf as i32 => (SIG_OK, args[0].type_keyword()),
         // Intrinsic data ops — contract: caller provides correct types.
         // Wrong types → panic (not a signal).
         x if x == DataOp::IntrLength as i32 => {

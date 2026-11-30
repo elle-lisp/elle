@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-11-29
 //! The `type-of` primitive, and the type predicates that stay in Rust.
 //!
 //! docs/types.md
@@ -46,8 +46,7 @@ pub(crate) fn prim_type_of(
     _ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    let type_name = args[0].type_name();
-    (SIG_OK, Value::keyword(type_name))
+    (SIG_OK, args[0].type_keyword())
 }
 
 // ── Primitive table ─────────────────────────────────────────────────

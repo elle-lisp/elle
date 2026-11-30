@@ -1,4 +1,4 @@
-// audited: 2026-11-26
+// audited: 2026-11-29
 //! The LIR's scalar types: registers, labels, operators, terminators, and the site records emission produces.
 //!
 //! src/lir/overview.md
@@ -76,12 +76,21 @@ pub enum OperandProof {
     Unproven,
     /// Every operand is an integer on every path that reaches the operation.
     Int,
+    /// One operand of an `Eq` or `Ne` is a keyword constant. A keyword equals
+    /// only a value with its own tag and payload, so those two words decide
+    /// the comparison.
+    Keyword,
 }
 
 impl OperandProof {
     /// Are the operands proven integers?
     pub fn is_int(self) -> bool {
         matches!(self, OperandProof::Int)
+    }
+
+    /// Is one operand of an `Eq` or `Ne` a keyword constant?
+    pub fn is_keyword(self) -> bool {
+        matches!(self, OperandProof::Keyword)
     }
 }
 

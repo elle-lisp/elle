@@ -1,6 +1,6 @@
 # Macros: syntax as data
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 A transformer reads its arguments as syntax objects: each node's kind, children, span and binding, through the `syntax/` operations.
 
@@ -98,8 +98,7 @@ kind, and `syntax/rebuild` puts a walked tree back.
 A child that is not a syntax object converts as a transformer's result
 converts. It has no scopes, so the expansion marks it as the template's own,
 and no local binding at the call site captures it. A primitive or a standard
-library function is visible to it. `syntax/<-datum` would exempt it from
-hygiene instead.
+library function is visible to it.
 
 ```lisp
 (defmacro call-inc (form) (syntax/rebuild form ['inc form]))
@@ -296,10 +295,11 @@ binding the name resolves to:
 
 A pattern takes a view step before each test and before each step into a
 child. The step answers `syntax/e` of a syntax object and any other value
-unchanged, so a pattern over data pays one tag test at each step. A view lives
-in the region of the node it reads. A name bound through a view therefore
-borrows the node, as a name bound to a list element does, and the view needs no
-release of its own.
+unchanged, so a pattern over data pays one tag test at each step. A `match`
+scrutinee whose type inference proves takes none, as no proven type is a
+syntax object. A view lives in the region of the node it reads, so a name
+bound through it borrows the node, as a name bound to a list element does, and
+the view needs no release of its own.
 
 ## Rejected alternatives
 

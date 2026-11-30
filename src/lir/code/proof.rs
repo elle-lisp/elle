@@ -1,4 +1,4 @@
-// audited: 2026-10-06
+// audited: 2026-11-29
 //! The constructors that build an arithmetic, comparison or unary instruction, with or without an operand proof.
 //!
 //! docs/impl/lir.md
@@ -36,6 +36,16 @@ impl InstrRef<'_> {
     /// A unary operation over an operand proven to be an integer.
     pub fn int_unary(dst: Reg, op: UnaryOp, src: Reg) -> Self {
         Self::unary_proved(dst, op, src, OperandProof::Int)
+    }
+
+    /// An `Eq` or `Ne` one of whose operands is a keyword constant. Panics on
+    /// any other comparison: the proof decides equality alone.
+    pub fn keyword_compare(dst: Reg, op: CmpOp, lhs: Reg, rhs: Reg) -> Self {
+        assert!(
+            matches!(op, CmpOp::Eq | CmpOp::Ne),
+            "keyword_compare builds an Eq or a Ne, not {op:?}"
+        );
+        Self::compare_proved(dst, op, lhs, rhs, OperandProof::Keyword)
     }
 
     /// A binary operation carrying `proof`.

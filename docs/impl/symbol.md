@@ -1,6 +1,6 @@
 # Symbols and keywords — identity is the name hash
 
-<!-- audited: 2026-11-26 -->
+<!-- audited: 2026-11-29 -->
 
 A `SymbolId` is the 64-bit FNV-1a hash of the symbol's name. Nothing mints it
 and no table owns it: the same name yields the same id in every symbol table,
@@ -231,7 +231,9 @@ type name a plugin wraps its handle in is not a keyword when it is handed
 over, but `(type-of …)` mints one from it, and the string lives in the
 plugin's `.so`. A host external's name is a literal the vocabulary scan finds,
 and a plugin's is not. So the ctx records it where the external is built, and
-`type-of` needs no memo of its own.
+`type-of` needs no memo of its own. `type-of` reads the keyword of a built-in
+type from a table that the build fills, one entry per tag, and hashes only an
+external object's type name.
 
 ## Where the id appears
 

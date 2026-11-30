@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 //! Encoding an `InstrRef` into a node, and a terminator into a block record, against the function's own tables.
 //!
 //! docs/impl/lir.md
@@ -140,10 +140,10 @@ pub(super) struct Scratch {
 }
 
 fn proof_flag(proof: OperandProof) -> u8 {
-    if proof.is_int() {
-        flag::PROOF_INT
-    } else {
-        0
+    match proof {
+        OperandProof::Unproven => 0,
+        OperandProof::Int => flag::PROOF_INT,
+        OperandProof::Keyword => flag::PROOF_KEYWORD,
     }
 }
 

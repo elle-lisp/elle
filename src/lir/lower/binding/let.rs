@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! The recursive and scoped binding forms: `let` and `letrec`.
 //!
 //! docs/impl/region/cells.md
@@ -64,7 +64,7 @@ impl<'a> Lowerer<'a> {
                 self.record_region_slot(init.id, *binding, slot);
             }
             self.deferred_decref_points.insert(init.id);
-            let init_reg = self.lower_expr(init)?;
+            let init_reg = self.lower_bound_init(*binding, init)?;
             self.emit_counted_cell_read_retain(init.id, init_reg);
             self.emit_counted_cell_init_retain(init.id, init_reg);
             self.note_borrowed_alias(*binding, init);

@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 //! Value accessors for extracting typed data from Values.
 //!
 //! docs/impl/values.md
@@ -17,6 +17,9 @@ mod predicates;
 mod conversions;
 
 mod stores;
+
+mod typename;
+pub(crate) use typename::tag_type_name;
 
 impl Value {
     // =========================================================================
@@ -93,35 +96,6 @@ impl Value {
         match (self.keyword_hash(), other.keyword_hash()) {
             (Some(a), Some(b)) => Some(a.cmp(&b)),
             _ => None,
-        }
-    }
-
-    /// Get a human-readable type name.
-    pub fn type_name(&self) -> &'static str {
-        use crate::value::heap::deref;
-        if self.is_nil() {
-            "nil"
-        } else if self.is_empty_list() {
-            "list" // empty list is still a list
-        } else if self.is_bool() {
-            "boolean"
-        } else if self.is_int() {
-            "integer"
-        } else if self.is_float() {
-            "float"
-        } else if self.is_symbol() {
-            "symbol"
-        } else if self.is_keyword() {
-            "keyword"
-        } else if self.is_pointer() {
-            "ptr"
-        } else if self.is_native_fn() {
-            // Immediate (tag below the heap boundary) — never deref.
-            "native-fn"
-        } else if self.is_heap() {
-            unsafe { deref(*self).type_name() }
-        } else {
-            "unknown"
         }
     }
 

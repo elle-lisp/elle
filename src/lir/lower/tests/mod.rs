@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! The lowerer's unit tests, and the helpers that lower a source and read back the frozen functions it answers.
 //!
 //! docs/impl/lir.md
@@ -227,7 +227,9 @@ mod cells;
 mod coalesce;
 mod cycletail;
 mod heap;
+mod keyword;
 mod merge;
 mod regs;
 mod release;
 mod restlist;
+mod view;

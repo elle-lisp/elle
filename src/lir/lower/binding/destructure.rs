@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! Lowering a binding form's destructure: the extraction each pattern emits, the view it reads a node through, and each value's slot.
 //!
 //! src/lir/lower/overview.md
@@ -7,7 +7,7 @@
 
 use super::*;
 use crate::hir::types::TypeInterner;
-use crate::lir::lower::access::{excluded_keys, pattern_key_const};
+use crate::lir::lower::access::{excluded_keys, pattern_key_const, ViewStep};
 use crate::value::Mutability;
 
 /// A cursor over the collections one destructure's pattern builds, counting in
@@ -56,7 +56,7 @@ impl<'a> Lowerer<'a> {
                 Ok(())
             }
             HirPattern::List { elements, rest } => {
-                let mut current = self.emit_syntax_view(value_reg);
+                let mut current = self.emit_syntax_view(value_reg, ViewStep::Take);
                 let has_rest = rest.is_some();
 
                 // Allocate one temp slot for the entire list traversal
@@ -168,7 +168,7 @@ impl<'a> Lowerer<'a> {
                 Ok(())
             }
             HirPattern::Struct { entries, rest } | HirPattern::Table { entries, rest } => {
-                let view = self.emit_syntax_view(value_reg);
+                let view = self.emit_syntax_view(value_reg, ViewStep::Take);
                 let temp_slot = self.fresh_local();
                 self.emit(InstrRef::StoreLocal {
                     slot: temp_slot,
@@ -230,7 +230,7 @@ impl<'a> Lowerer<'a> {
         };
         let value_reg = match known {
             Some(_) => value_reg,
-            None => self.emit_syntax_view(value_reg),
+            None => self.emit_syntax_view(value_reg, ViewStep::Take),
         };
         // Allocate one temp slot for the array
         let temp_slot = self.fresh_local();

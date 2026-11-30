@@ -1,4 +1,4 @@
-// audited: 2026-11-23
+// audited: 2026-11-29
 // docs/impl/jit.md
 //! What only the rendered Cranelift IR settles: a load's flags, an operation's
 //! tag test, and a call's target.
@@ -54,7 +54,7 @@ fn make_arith_lir(op: BinOp, make_op: fn(Reg, BinOp, Reg, Reg) -> InstrRef<'stat
 }
 
 /// The `brif` lines of a rendered Cranelift function.
-fn branch_lines(clif: &[String]) -> Vec<&str> {
+pub(super) fn branch_lines(clif: &[String]) -> Vec<&str> {
     clif.iter()
         .map(|line| line.trim())
         .filter(|line| line.starts_with("brif "))

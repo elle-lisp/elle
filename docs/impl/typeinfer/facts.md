@@ -1,6 +1,6 @@
 # Type inference: what a guard's fact survives
 
-<!-- audited: 2026-11-20 -->
+<!-- audited: 2026-11-29 -->
 
 Where a guard's fact about a binding holds, and the write, loop turn, call or closure that ends it.
 
@@ -36,6 +36,69 @@ A fact holds only while the binding keeps the value the guard tested. A write
 in the branch is one way the value changes, and the pass sees it where it
 stands. The sections below are the ways the pass cannot see in walk order, and
 what the pass does at each one.
+
+## What a condition proves
+
+A condition proves one set of facts for a truthy result and one for a falsy
+result. `(%not P)` swaps the two sets. An `if` is a branch, and so are `and` and
+`or`: `(and a b)` gives `a`'s value when `a` is falsy, and `b`'s value when it
+is not. A branch proves a fact for one truth value of its result when every arm that can give that value proves it, and an arm that always signals an error gives no value.
+The stdlib `<` is such a branch once it is grafted. Its arm for operands that
+are not two numbers signals unless `i` is a number, so both arms that answer
+prove `i` a number:
+
+```lisp
+(defn compiles? [src]
+  "Whether src compiles through the file front end."
+  (first (protect (compile/whole-module src "<doc>"))))
+
+(assert (compiles? "(defn step [i n]
+                      (when (%not (%int? n)) (error :n))
+                      (if (< i n) (%add i 1) i))")
+        "both arms of the grafted < that answer prove i a number")
+(assert (compiles? "(defn low [x] (if (if (%int? x) true (error :x)) (%bit-and x 1) 0))")
+        "the arm that signals gives no value")
+```
+
+A guard statement leaves its facts for the statements after it. A branch statement leaves for the statements after it a fact every arm that falls through it leaves, and a sequence leaves what its statements leave.
+A sequence used as a condition proves what its statements leave and what its last form proves.
+
+```lisp
+(assert (compiles? "(defn low [x c]
+                      (if c
+                        (when (%not (%int? x)) (error :a))
+                        (when (%not (%int? x)) (error :b)))
+                      (%bit-and x 1))")
+        "both arms that fall through leave x an int")
+(assert (compiles? "(defn low [x]
+                      (begin (when (%not (%int? x)) (error :x)) nil)
+                      (%bit-and x 1))")
+        "the inner sequence leaves what its guard leaves")
+(assert (compiles? "(defn low [x]
+                      (if (begin (when (%not (%int? x)) (error :x)) true)
+                        (%bit-and x 1)
+                        0))")
+        "the condition proves what its guard statement leaves")
+```
+
+A fact one part of a condition proves ends at a later part of that condition that may change the binding: a write to it, or a call or an emit while the binding is shared.
+A shared binding is the kind § "A call and an emit" names:
+
+```lisp
+(assert (not (compiles? "(defn low [x]
+                           (var y x)
+                           (if (and (%int? y) (begin (assign y \"s\") true))
+                             (%bit-and y 1)
+                             0))
+                         (low 1)"))
+        "the second operand wrote y after the first tested it")
+(assert (not (compiles? "(defn low [x]
+                           (var y x)
+                           (def g (fn [] (assign y \"s\") true))
+                           (if (and (%int? y) (g)) (%bit-and y 1) 0))
+                         (low 1)"))
+        "the call ran the closure that writes y")
+```
 
 ## A loop's next turn
 
@@ -171,13 +234,15 @@ next pass, because each pass starts from the environment the last one left.
 The div family needs a divisor the walk proves nonzero, and the walk carries
 that proof as a fact under the same rules. A write ends it. A loop body starts
 with no fact about a binding the body writes. A lambda body starts with no
-fact. A call or an `emit` ends the fact about a shared binding:
+fact. A call or an `emit` ends the fact about a shared binding, and a later
+part of a condition ends a fact an earlier part proved:
 
 ```lisp
-(defn compiles? [src]
-  "Whether src compiles through the file front end."
-  (first (protect (compile/whole-module src "<doc>"))))
-
+(assert (not (compiles? "(defn q [x]
+                           (var d x)
+                           (if (and (%ne d 0) (begin (assign d 0) true)) (%div 10 d) 0))
+                         (q 2)"))
+        "the second operand set d to zero after the first tested it")
 (assert (not (compiles? "(var d 1)
                          (defn zero! [] (assign d 0))
                          (defn q [] (if (%ne d 0) (begin (zero!) (%div 10 d)) 0))
@@ -206,6 +271,12 @@ fact. A call or an `emit` ends the fact about a shared binding:
   a closure writes, an int loop counter, and a guard on a binding nothing
   writes. A call to a primitive declared to run no Elle code keeps a type fact
   and a nonzero fact, and a call to `length` still ends both.
+- `hir::typeinfer::tests::facts::condition::*` — what a condition proves. An
+  arm that cannot give a truth value or that signals adds nothing to it. A
+  branch statement and a sequence leave what their parts leave. A later part
+  of a condition that may change a binding ends an earlier part's fact.
+  The grafted `<` over an int bound proves a loop counter a number, so the
+  counter's `inc` keeps no number guard.
 - `primitives::registration::tests::the_primitives_that_run_no_elle_*` — the
   declarants are `type-of` and the type predicates, and no primitive that
   calls a closure or answers with a resume declares it.

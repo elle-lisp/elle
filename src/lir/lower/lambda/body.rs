@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-11-29
 //! Lambda body compilation: state save and restore, environment layout, and the body frozen as a function of its own.
 //!
 //! src/lir/lower/overview.md
@@ -80,6 +80,11 @@ impl<'a> Lowerer<'a> {
         // or index would match them otherwise.
         let saved_tail_exit_hoist = std::mem::take(&mut self.tail_exit_hoist);
         let saved_arm_exit_hoists = std::mem::take(&mut self.arm_exit_hoists);
+        // A bound operand and its arms' ends name blocks of this body alone
+        // (docs/impl/region/bound.md).
+        let bound = self.bound_operands_of(&lambda.body);
+        let saved_bound_operands = std::mem::replace(&mut self.bound_operands, bound);
+        let saved_operand_arm_ends = std::mem::take(&mut self.operand_arm_ends);
         // Reassigned-local slots are this function's local index space (per-
         // function, like `region_to_slot`), so reset for the new body.
         let saved_reassigned_local_slots = std::mem::take(&mut self.reassigned_local_slots);
@@ -300,6 +305,8 @@ impl<'a> Lowerer<'a> {
         self.current_self_binding = saved_self_binding;
         self.tail_exit_hoist = saved_tail_exit_hoist;
         self.arm_exit_hoists = saved_arm_exit_hoists;
+        self.bound_operands = saved_bound_operands;
+        self.operand_arm_ends = saved_operand_arm_ends;
 
         Ok(func)
     }

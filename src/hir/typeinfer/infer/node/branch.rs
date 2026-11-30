@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-11-29
 //! What a branch proves: the join over the arms a form can take, and the facts each arm knows.
 //!
 //! docs/impl/typeinfer.md
@@ -18,7 +18,7 @@ impl Infer<'_> {
         let cond_ty = self.infer(cond);
         self.hir_types.insert(cond.id, cond_ty);
 
-        let facts = guard::cond_facts(cond, self.arena);
+        let facts = self.guards().cond_facts(cond);
 
         let mark = self.facts_in_force();
         self.apply_facts(&facts.when_true);
@@ -93,7 +93,7 @@ impl Infer<'_> {
         for (test, body) in clauses {
             let test_ty = self.infer(test);
             self.hir_types.insert(test.id, test_ty);
-            let facts = guard::cond_facts(test, self.arena);
+            let facts = self.guards().cond_facts(test);
             let mark = self.facts_in_force();
             self.apply_facts(&facts.when_true);
             let body_ty = self.infer(body);
@@ -111,19 +111,19 @@ impl Infer<'_> {
         ty
     }
 
-    /// Begin/Block — the type is the last expression's. A one-armed guard
-    /// statement whose taken branch diverges, such as
-    /// `(when (%not (number? b)) (error …))`, proves its fall-through facts
-    /// for every statement after it. That is the stdlib wrapper shape: the
-    /// guard that raises is the fact that proves the op after it. The facts
-    /// end with the sequence.
+    /// Begin/Block — the type is the last expression's. A statement proves
+    /// the facts it leaves for every statement after it: a guard such as
+    /// `(when (%not (number? b)) (error …))` leaves the facts of the arm that
+    /// falls through. That is the stdlib wrapper shape: the guard that raises
+    /// is the fact that proves the op after it. The facts end with the
+    /// sequence, and the enclosing one reads again what this one leaves.
     pub(super) fn infer_sequence(&mut self, exprs: &[Hir]) -> TyId {
         let mut ty = TypeInterner::NIL;
         let mark = self.facts_in_force();
         for expr in exprs {
             ty = self.infer(expr);
             self.hir_types.insert(expr.id, ty);
-            let facts = guard::facts_after_statement(expr, self.arena);
+            let facts = self.guards().after_statement(expr);
             self.apply_facts(&facts);
         }
         self.end_facts(mark);

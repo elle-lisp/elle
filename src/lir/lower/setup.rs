@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! Building a `Lowerer`: the constructor and the `with_*` builders that hand
 //! it the front end's analysis products before `lower` runs.
 //!
@@ -58,6 +58,7 @@ impl<'a> Lowerer<'a> {
             arm_exit_hoists: Vec::new(),
             tail_operand_arms: rustc_hash::FxHashMap::default(),
             operand_arm_ends: Vec::new(),
+            bound_operands: rustc_hash::FxHashMap::default(),
             replicating_release: false,
             two_point_slots: HashMap::new(),
             hir_types: Default::default(),

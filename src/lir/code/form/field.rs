@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! The field each operand type is in the data form: an integer, a list of integers, a keyword, a constant, a value.
 //!
 //! docs/spec/form.md
@@ -75,5 +75,6 @@ operands! {
     OperandProof => |p| Field::Keyword(match p {
         OperandProof::Unproven => "unproven",
         OperandProof::Int => "int",
+        OperandProof::Keyword => "keyword",
     });
 }

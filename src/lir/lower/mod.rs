@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! HIR to LIR lowering: the `Lowerer` and the state one function's lowering
 //! carries. The passes themselves live in the sibling modules named below.
 //!
@@ -43,7 +43,7 @@ pub(crate) use naming::{raise_static_regions_to, static_region_counter};
 #[cfg(debug_assertions)]
 use order::assert_cells_outlive_their_readers;
 pub(crate) use relocate::{
-    BranchHoists, HoistBlock, OperandArmEnd, PointKind, TailExitHoist, TailOperandArm,
+    BoundOperand, BranchHoists, HoistBlock, OperandArmEnd, PointKind, TailExitHoist, TailOperandArm,
 };
 
 /// Tracks an active Loop during lowering so `Recur` can find its
@@ -358,6 +358,11 @@ pub struct Lowerer<'a> {
     /// own point, so no end outlives its call. Each end names its operand's
     /// HirId, so a call lowered inside an arm never claims an enclosing end.
     operand_arm_ends: Vec<OperandArmEnd>,
+    /// The binders of this function whose branch init one of its tail calls
+    /// reads whole, by binding (docs/impl/region/bound.md). Each init's arms
+    /// record their ends under the init's HirId. Saved and restored across
+    /// lambda boundaries with the ends.
+    bound_operands: rustc_hash::FxHashMap<Binding, BoundOperand>,
     /// Set while `with_tail_exit_hoist` emits a release it is about to REPLICATE
     /// ahead of a branch arm's `TailCall`. Such a release must name a VALUE, so
     /// that the copy a path reaches second loads the `nil` the first stamped and

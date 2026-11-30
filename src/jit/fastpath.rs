@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-11-29
 // docs/impl/jit.md
 //! Inline integer fast paths for arithmetic and comparison operations.
 //!
@@ -9,7 +9,8 @@
 //! An operation carrying `OperandProof::Int` emits the fast path alone. The tag
 //! check would decide what the front end already decided, and the slow path is
 //! then code no operand can reach. Division keeps its zero test either way:
-//! Cranelift's `sdiv` traps rather than returning a value.
+//! Cranelift's `sdiv` traps rather than returning a value. A comparison
+//! carrying `OperandProof::Keyword` compares both words and calls no helper.
 //!
 //! With the 16-byte tagged-union Value:
 //!   - TAG_INT = 0, so checking `tag == 0` is a single comparison
@@ -21,7 +22,7 @@
 
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::types::I64;
-use cranelift_codegen::ir::{BlockArg, InstBuilder};
+use cranelift_codegen::ir::{Block, BlockArg, InstBuilder};
 use cranelift_frontend::FunctionBuilder;
 use cranelift_jit::JITModule;
 use cranelift_module::{FuncId, Module};
@@ -31,6 +32,46 @@ use crate::value::repr::{TAG_FALSE, TAG_INT, TAG_TRUE};
 
 use super::JitError;
 
+/// One Elle value as compiled code holds it: the tag, then the payload.
+type Words = (cranelift_codegen::ir::Value, cranelift_codegen::ir::Value);
+
+/// A diamond's merge block, whose two parameters are the result's words.
+fn merge_block(builder: &mut FunctionBuilder) -> Block {
+    let merge = builder.create_block();
+    builder.append_block_param(merge, I64);
+    builder.append_block_param(merge, I64);
+    merge
+}
+
+/// Close a diamond whose fast block is open: jump to the merge with `fast`,
+/// call `slow_path` on `args` in the slow block, and answer the merge's words.
+fn close_diamond(
+    module: &mut JITModule,
+    builder: &mut FunctionBuilder,
+    fast: Words,
+    (slow, merge): (Block, Block),
+    slow_path: FuncId,
+    args: &[cranelift_codegen::ir::Value],
+) -> Words {
+    builder
+        .ins()
+        .jump(merge, &[BlockArg::Value(fast.0), BlockArg::Value(fast.1)]);
+    builder.switch_to_block(slow);
+    builder.seal_block(slow);
+    let func_ref = module.declare_func_in_func(slow_path, builder.func);
+    let call = builder.ins().call(func_ref, args);
+    let (tag, payload) = (builder.inst_results(call)[0], builder.inst_results(call)[1]);
+    builder
+        .ins()
+        .jump(merge, &[BlockArg::Value(tag), BlockArg::Value(payload)]);
+    builder.switch_to_block(merge);
+    builder.seal_block(merge);
+    (
+        builder.block_params(merge)[0],
+        builder.block_params(merge)[1],
+    )
+}
+
 /// Emit the native integer instruction for `op` over two raw i64 payloads.
 /// Returns (tag, payload); the tag is always `TAG_INT`.
 fn emit_int_arith(
@@ -38,7 +79,7 @@ fn emit_int_arith(
     op: BinOp,
     lhs_payload: cranelift_codegen::ir::Value,
     rhs_payload: cranelift_codegen::ir::Value,
-) -> (cranelift_codegen::ir::Value, cranelift_codegen::ir::Value) {
+) -> Words {
     let raw = match op {
         BinOp::Add => builder.ins().iadd(lhs_payload, rhs_payload),
         BinOp::Sub => builder.ins().isub(lhs_payload, rhs_payload),
@@ -76,7 +117,7 @@ pub(crate) fn emit_int_binop_fast_path(
     rhs_payload: cranelift_codegen::ir::Value,
     slow_path_func_id: FuncId,
     proof: OperandProof,
-) -> Result<(cranelift_codegen::ir::Value, cranelift_codegen::ir::Value), JitError> {
+) -> Result<Words, JitError> {
     let is_div_rem = matches!(op, BinOp::Div | BinOp::Rem);
 
     // Proven integers and no divisor to guard: the instruction is the whole
@@ -92,12 +133,7 @@ pub(crate) fn emit_int_binop_fast_path(
     };
     let fast_block = builder.create_block();
     let slow_block = builder.create_block();
-    let merge_block = builder.create_block();
-
-    // Merge block has two phi params: (tag, payload)
-    builder.append_block_param(merge_block, I64); // tag
-    builder.append_block_param(merge_block, I64); // payload
-
+    let merge_block = merge_block(builder);
     let zero = builder.ins().iconst(I64, 0);
 
     if proof.is_int() {
@@ -135,35 +171,15 @@ pub(crate) fn emit_int_binop_fast_path(
     // Fast block: operate directly on payloads (already i64, no masking)
     builder.switch_to_block(fast_block);
     builder.seal_block(fast_block);
-
-    let (fast_tag, fast_payload) = emit_int_arith(builder, op, lhs_payload, rhs_payload);
-    builder.ins().jump(
-        merge_block,
-        &[BlockArg::Value(fast_tag), BlockArg::Value(fast_payload)],
-    );
-
-    // Slow block: call runtime helper
-    builder.switch_to_block(slow_block);
-    builder.seal_block(slow_block);
-
-    let func_ref = module.declare_func_in_func(slow_path_func_id, builder.func);
-    let call = builder
-        .ins()
-        .call(func_ref, &[lhs_tag, lhs_payload, rhs_tag, rhs_payload]);
-    let slow_tag = builder.inst_results(call)[0];
-    let slow_payload = builder.inst_results(call)[1];
-    builder.ins().jump(
-        merge_block,
-        &[BlockArg::Value(slow_tag), BlockArg::Value(slow_payload)],
-    );
-
-    // Merge block
-    builder.switch_to_block(merge_block);
-    builder.seal_block(merge_block);
-
-    let result_tag = builder.block_params(merge_block)[0];
-    let result_payload = builder.block_params(merge_block)[1];
-    Ok((result_tag, result_payload))
+    let fast = emit_int_arith(builder, op, lhs_payload, rhs_payload);
+    Ok(close_diamond(
+        module,
+        builder,
+        fast,
+        (slow_block, merge_block),
+        slow_path_func_id,
+        &[lhs_tag, lhs_payload, rhs_tag, rhs_payload],
+    ))
 }
 
 /// Emit the native integer comparison for `op` over two raw i64 payloads.
@@ -173,7 +189,7 @@ fn emit_int_cmp(
     op: CmpOp,
     lhs_payload: cranelift_codegen::ir::Value,
     rhs_payload: cranelift_codegen::ir::Value,
-) -> (cranelift_codegen::ir::Value, cranelift_codegen::ir::Value) {
+) -> Words {
     let tag_true = builder.ins().iconst(I64, TAG_TRUE as i64);
     let tag_false = builder.ins().iconst(I64, TAG_FALSE as i64);
     let zero_payload = builder.ins().iconst(I64, 0);
@@ -193,10 +209,28 @@ fn emit_int_cmp(
     (tag, zero_payload)
 }
 
+/// Emit `op`, an `Eq` or `Ne` one of whose operands is a keyword, as a test of
+/// both words: a keyword equals only a value with its own tag and payload.
+fn emit_keyword_cmp(builder: &mut FunctionBuilder, op: CmpOp, lhs: Words, rhs: Words) -> Words {
+    let same_tag = builder.ins().icmp(IntCC::Equal, lhs.0, rhs.0);
+    let same_payload = builder.ins().icmp(IntCC::Equal, lhs.1, rhs.1);
+    let same = builder.ins().band(same_tag, same_payload);
+    let tag_true = builder.ins().iconst(I64, TAG_TRUE as i64);
+    let tag_false = builder.ins().iconst(I64, TAG_FALSE as i64);
+    let (yes, no) = match op {
+        CmpOp::Eq => (tag_true, tag_false),
+        CmpOp::Ne => (tag_false, tag_true),
+        other => unreachable!("a keyword proof on {other:?}"),
+    };
+    let tag = builder.ins().select(same, yes, no);
+    (tag, builder.ins().iconst(I64, 0))
+}
+
 /// Emit inline integer fast path for a comparison operation.
 ///
 /// Generates a diamond CFG: tag check → fast block / slow block → merge. With
-/// `proof` naming integers the comparison is emitted alone.
+/// `proof` naming integers the comparison is emitted alone, and with `proof`
+/// naming a keyword operand the test of both words is.
 ///
 /// All paths produce (tag, payload) where tag is TAG_TRUE or TAG_FALSE, payload is 0.
 #[allow(clippy::too_many_arguments)]
@@ -210,17 +244,22 @@ pub(crate) fn emit_int_cmpop_fast_path(
     rhs_payload: cranelift_codegen::ir::Value,
     slow_path_func_id: FuncId,
     proof: OperandProof,
-) -> Result<(cranelift_codegen::ir::Value, cranelift_codegen::ir::Value), JitError> {
+) -> Result<Words, JitError> {
     if proof.is_int() {
         return Ok(emit_int_cmp(builder, op, lhs_payload, rhs_payload));
+    }
+    if proof.is_keyword() {
+        return Ok(emit_keyword_cmp(
+            builder,
+            op,
+            (lhs_tag, lhs_payload),
+            (rhs_tag, rhs_payload),
+        ));
     }
 
     let fast_block = builder.create_block();
     let slow_block = builder.create_block();
-    let merge_block = builder.create_block();
-
-    builder.append_block_param(merge_block, I64); // tag
-    builder.append_block_param(merge_block, I64); // payload
+    let merge_block = merge_block(builder);
 
     // Tag check: both tags == 0 (TAG_INT)
     let zero = builder.ins().iconst(I64, 0);
@@ -234,34 +273,15 @@ pub(crate) fn emit_int_cmpop_fast_path(
     // Fast block: compare payloads directly (already i64)
     builder.switch_to_block(fast_block);
     builder.seal_block(fast_block);
-
-    let (fast_tag, zero_payload) = emit_int_cmp(builder, op, lhs_payload, rhs_payload);
-    builder.ins().jump(
-        merge_block,
-        &[BlockArg::Value(fast_tag), BlockArg::Value(zero_payload)],
-    );
-
-    // Slow block: call runtime helper
-    builder.switch_to_block(slow_block);
-    builder.seal_block(slow_block);
-
-    let func_ref = module.declare_func_in_func(slow_path_func_id, builder.func);
-    let call = builder
-        .ins()
-        .call(func_ref, &[lhs_tag, lhs_payload, rhs_tag, rhs_payload]);
-    let slow_tag = builder.inst_results(call)[0];
-    let slow_payload = builder.inst_results(call)[1];
-    builder.ins().jump(
-        merge_block,
-        &[BlockArg::Value(slow_tag), BlockArg::Value(slow_payload)],
-    );
-
-    builder.switch_to_block(merge_block);
-    builder.seal_block(merge_block);
-
-    let result_tag = builder.block_params(merge_block)[0];
-    let result_payload = builder.block_params(merge_block)[1];
-    Ok((result_tag, result_payload))
+    let fast = emit_int_cmp(builder, op, lhs_payload, rhs_payload);
+    Ok(close_diamond(
+        module,
+        builder,
+        fast,
+        (slow_block, merge_block),
+        slow_path_func_id,
+        &[lhs_tag, lhs_payload, rhs_tag, rhs_payload],
+    ))
 }
 
 /// Emit inline fast path for a unary operation.
@@ -281,7 +301,7 @@ pub(crate) fn emit_unary_fast_path(
     src_payload: cranelift_codegen::ir::Value,
     slow_path_func_id: FuncId,
     proof: OperandProof,
-) -> Result<(cranelift_codegen::ir::Value, cranelift_codegen::ir::Value), JitError> {
+) -> Result<Words, JitError> {
     if proof.is_int() {
         if let UnaryOp::Neg | UnaryOp::BitNot = op {
             let raw = match op {
@@ -314,10 +334,7 @@ pub(crate) fn emit_unary_fast_path(
         UnaryOp::Neg | UnaryOp::BitNot => {
             let fast_block = builder.create_block();
             let slow_block = builder.create_block();
-            let merge_block = builder.create_block();
-
-            builder.append_block_param(merge_block, I64); // tag
-            builder.append_block_param(merge_block, I64); // payload
+            let merge_block = merge_block(builder);
 
             // Tag check: src_tag == 0 (TAG_INT)
             let zero = builder.ins().iconst(I64, 0);
@@ -327,44 +344,21 @@ pub(crate) fn emit_unary_fast_path(
             builder.switch_to_block(fast_block);
             builder.seal_block(fast_block);
 
-            let (fast_tag, fast_payload) = match op {
-                UnaryOp::Neg => {
-                    // Negate the payload (raw i64) directly
-                    let negated = builder.ins().ineg(src_payload);
-                    let tag = builder.ins().iconst(I64, TAG_INT as i64);
-                    (tag, negated)
-                }
-                UnaryOp::BitNot => {
-                    // Bitwise NOT on the i64 payload
-                    let notted = builder.ins().bnot(src_payload);
-                    let tag = builder.ins().iconst(I64, TAG_INT as i64);
-                    (tag, notted)
-                }
+            // Negate or invert the payload (raw i64) directly
+            let raw = match op {
+                UnaryOp::Neg => builder.ins().ineg(src_payload),
+                UnaryOp::BitNot => builder.ins().bnot(src_payload),
                 UnaryOp::Not => unreachable!(),
             };
-            builder.ins().jump(
-                merge_block,
-                &[BlockArg::Value(fast_tag), BlockArg::Value(fast_payload)],
-            );
-
-            builder.switch_to_block(slow_block);
-            builder.seal_block(slow_block);
-
-            let func_ref = module.declare_func_in_func(slow_path_func_id, builder.func);
-            let call = builder.ins().call(func_ref, &[src_tag, src_payload]);
-            let slow_tag = builder.inst_results(call)[0];
-            let slow_payload = builder.inst_results(call)[1];
-            builder.ins().jump(
-                merge_block,
-                &[BlockArg::Value(slow_tag), BlockArg::Value(slow_payload)],
-            );
-
-            builder.switch_to_block(merge_block);
-            builder.seal_block(merge_block);
-
-            let result_tag = builder.block_params(merge_block)[0];
-            let result_payload = builder.block_params(merge_block)[1];
-            Ok((result_tag, result_payload))
+            let fast = (builder.ins().iconst(I64, TAG_INT as i64), raw);
+            Ok(close_diamond(
+                module,
+                builder,
+                fast,
+                (slow_block, merge_block),
+                slow_path_func_id,
+                &[src_tag, src_payload],
+            ))
         }
     }
 }

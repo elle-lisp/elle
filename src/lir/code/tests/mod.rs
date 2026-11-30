@@ -1,4 +1,4 @@
-// audited: 2026-11-27
+// audited: 2026-11-29
 //! What freezing keeps: every opcode field by field, the records' layout, the pool, the header, the sites.
 //!
 //! docs/impl/lir.md
@@ -18,6 +18,7 @@ mod form;
 mod gpu;
 mod header;
 mod live;
+mod proof;
 mod records;
 mod regs;
 mod roundtrip;

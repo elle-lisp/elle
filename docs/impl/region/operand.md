@@ -1,6 +1,6 @@
 # What a tail-call operand hands the call
 
-<!-- audited: 2026-11-23 -->
+<!-- audited: 2026-11-29 -->
 
 The regions of the value an operand produces, never the regions its evaluation used on the way.
 
@@ -178,7 +178,8 @@ on both paths, and only the `t` arm hands it to the call. So the `acc` arm
 releases it.
 
 The count argument is the frame-held admission ([held.md](held.md)), as for
-every replica.
+every replica. A name whose init is the branch opens the same points
+([the bound operand](bound.md)).
 
 A short-circuit `and` or `or` is a branch too. Its value is the operand it
 stopped at, so each operand is an arm. An operand but the last stops it on one

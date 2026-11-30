@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-11-29
 //! The per-variant answers of a heap object: its tag, its trait table, its value tag, its type name, and its debug form.
 //!
 //! docs/impl/values.md
@@ -120,34 +120,15 @@ impl HeapObject {
         }
     }
 
-    /// Get a human-readable type name.
+    /// The type name of this object: its value tag's entry in the one table
+    /// of type names, or an external object's own name.
     pub fn type_name(&self) -> &'static str {
         match self {
-            HeapObject::LString { .. } => "string",
-            HeapObject::Pair(_) => "list",
-            HeapObject::LArrayMut { .. } => "@array",
-            HeapObject::LStructMut { .. } => "@struct",
-            HeapObject::LStruct { .. } => "struct",
-            HeapObject::Closure { .. } => "closure",
-            HeapObject::LArray { .. } => "array",
-            HeapObject::LStringMut { .. } => "@string",
-            HeapObject::LBytes { .. } => "bytes",
-            HeapObject::LBytesMut { .. } => "@bytes",
-            HeapObject::LBox { .. } => "box",
-            HeapObject::CaptureCell { .. } => "capture-cell",
-            HeapObject::Float(_) => "float",
-            HeapObject::LibHandle(_) => "library-handle",
-            HeapObject::ThreadHandle { .. } => "thread-handle",
-            HeapObject::Fiber { .. } => "fiber",
-            HeapObject::Syntax { .. } => "syntax",
-            HeapObject::FFISignature(_, _) => "ffi-signature",
-            HeapObject::FFIType(_) => "ffi-type",
-            HeapObject::ManagedPointer { .. } => "ptr",
             HeapObject::External { obj, .. } => obj.type_name,
-            HeapObject::Parameter { .. } => "parameter",
-            HeapObject::LSet { .. } => "set",
-            HeapObject::LSetMut { .. } => "@set",
-            HeapObject::ClosureTemplate(_) => "closure-template",
+            // Never allocated, so it has no value tag to look up.
+            HeapObject::Float(_) => "float",
+            _ => crate::value::repr::tag_type_name(self.value_tag())
+                .expect("every heap value tag but an external's names its type"),
         }
     }
 }

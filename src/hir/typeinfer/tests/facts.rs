@@ -1,6 +1,6 @@
-// audited: 2026-11-22
+// audited: 2026-11-29
 //! What ends a guard's fact: a loop's next turn, a call or an emit, a closure
-//! body, and a written parameter.
+//! body, and a written parameter. `condition` holds what a condition proves.
 //!
 //! src/hir/overview.md
 //! docs/impl/typeinfer/facts.md
@@ -12,6 +12,7 @@
 use super::{compile_result, run_booted};
 use crate::value::Value;
 
+mod condition;
 mod declared;
 
 /// A fact from outside a loop governs its first turn alone. The first row is

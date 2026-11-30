@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 //! Compact human-readable display for LIR instructions and terminators.
 //!
 //! src/lir/overview.md
@@ -18,6 +18,7 @@ fn proof_mark(proof: OperandProof) -> &'static str {
     match proof {
         OperandProof::Unproven => "",
         OperandProof::Int => " :int",
+        OperandProof::Keyword => " :keyword",
     }
 }
 

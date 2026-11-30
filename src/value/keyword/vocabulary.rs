@@ -1,4 +1,4 @@
-// audited: 2026-11-23
+// audited: 2026-11-29
 //! The keyword vocabulary: every spelling the Rust runtime mints from a fixed
 //! string.
 //!
@@ -241,7 +241,7 @@ pub(crate) static VOCABULARY: &[&str] = &[
     "broken-proof",
     "use-after-free",
     "wasm-error",
-    // Type names (`type-of` and type errors mint `Value::keyword(type_name())`)
+    // Type names (`type-of` mints each one through `Value::type_keyword`)
     "boolean",
     "float",
     "integer",
