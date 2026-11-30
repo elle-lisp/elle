@@ -278,7 +278,8 @@ impl Expander {
     }
 
     /// Expand every macro in `syntax`, and push what it expands to onto `out`:
-    /// one form, or for an include, each form of the file it names.
+    /// one form, or for an include, each form of the file it names. The
+    /// keywords of `syntax` are learned already, as `expand_learned`'s are.
     fn expand_into(
         &mut self,
         syntax: Syntax,
@@ -292,10 +293,6 @@ impl Expander {
         // recursion; the table is reborrowed per transformer call, never touched
         // simultaneously (docs/impl/region/ctx.md).
         vm.set_symbols(symbols as *mut SymbolTable);
-        // Keyword spellings must be learned BEFORE expansion: a macro argument
-        // or quasiquote template round-trips a keyword as a bare hash, and the
-        // value → syntax conversion on the way back needs the spelling.
-        crate::syntax::convert::learn_keywords(&syntax, symbols);
         let expanded = match &syntax.kind {
             SyntaxKind::Symbol(_) => Ok(syntax),
             SyntaxKind::List(items) if !items.is_empty() => match items[0].as_symbol() {
@@ -337,7 +334,7 @@ impl Expander {
                 self.quasiquote_to_code(inner, 1, &syntax.span, symbols, vm)
             }
             SyntaxKind::Splice(inner) => {
-                let expanded = self.expand(**inner, symbols, vm)?;
+                let expanded = self.expand_learned(**inner, symbols, vm)?;
                 Ok(Syntax::with_scope_slice(
                     SyntaxKind::Splice(self.arena.node(expanded)),
                     syntax.span,

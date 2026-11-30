@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-30
 //! Macro introspection: `macro?` and `expand-macro`, answered at expansion.
 //!
 //! docs/macros.md
@@ -72,7 +72,7 @@ impl Expander {
         };
 
         // Expand the form (this will trigger macro expansion if it's a macro call)
-        let expanded = self.expand(form, symbols, vm)?;
+        let expanded = self.expand_learned(form, symbols, vm)?;
 
         // Wrap the result in a quote so it becomes data at runtime
         Ok(Syntax::quote(&self.arena(), expanded, *span))

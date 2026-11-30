@@ -32,9 +32,8 @@ thread_local! {
 }
 
 /// Record every keyword spelling in `syntax` into the instance memo — the
-/// keyword analogue of interning identifiers. The expander calls it on each
-/// tree it enters, because macro arguments and quasiquote templates round-trip
-/// keywords as bare hashes, so their spellings must be learned first. The
+/// keyword analogue of interning identifiers. The expander calls it once on
+/// each tree that enters it (src/syntax/expand/include.rs says why), and the
 /// analyzer calls it as a pre-pass (docs/impl/symbol.md). Idempotent; the memo
 /// dedups.
 pub(crate) fn learn_keywords(syntax: &Syntax, symbols: &mut SymbolTable) {

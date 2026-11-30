@@ -1,4 +1,4 @@
-// audited: 2026-11-28
+// audited: 2026-11-30
 //! Quasiquote lowering: a template becomes the code that builds its value.
 //!
 //! docs/syntax.md
@@ -23,7 +23,7 @@ impl Expander {
     ) -> Result<Syntax, String> {
         match &syntax.kind {
             // An unquote that reaches level zero is the expression itself.
-            SyntaxKind::Unquote(inner) if depth == 1 => self.expand(**inner, symbols, vm),
+            SyntaxKind::Unquote(inner) if depth == 1 => self.expand_learned(**inner, symbols, vm),
             SyntaxKind::Unquote(inner) => {
                 self.level_form("unquote", inner, depth - 1, span, symbols, vm)
             }
@@ -150,7 +150,7 @@ impl Expander {
         for item in items {
             call.push(match &item.kind {
                 SyntaxKind::UnquoteSplicing(inner) if depth == 1 => {
-                    let value = self.expand(**inner, symbols, vm)?;
+                    let value = self.expand_learned(**inner, symbols, vm)?;
                     let spread = self.spread_of(value, span);
                     Syntax::new(SyntaxKind::Splice(self.arena().node(spread)), *span)
                 }
