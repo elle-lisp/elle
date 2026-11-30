@@ -62,14 +62,11 @@ impl<'a> Lowerer<'a> {
         // (see `InstrRef::TailCall`); the interpreter leaves the result
         // on the stack and ignores it.
         let dst = self.fresh_reg();
-        // The values the call is about to consume, in the registers that
-        // hold them — what the relocation point below must not release.
+        // What the operands the call consumes hand the callee: the deferral
+        // and the relocation point below each read it.
         let operands: Vec<Reg> = arg_regs.iter().copied().chain([func_reg]).collect();
-        // A callee region an argument also moves is that argument's: the
-        // deferral must not take the same stranded release over again.
-        let loaded = self.loaded_from(|r| operands.contains(&r));
-        let moved = self.regions_moved_by(args, &loaded, borrowed.retained());
-        let defer_callee_release = self.tail_callee_defers_release(func, &moved);
+        let moves = self.tail_call_moves(args, &operands, borrowed.retained());
+        let defer_callee_release = self.tail_callee_defers_release(func, &moves);
         // A letrec body tail-calling a NON-member out of closure-cycle merged
         // arenas carries each arena's root slot: each binding-scope
         // `DecrefRegion` is dead past this frame-replacing `TailCall`, so a
@@ -116,7 +113,7 @@ impl<'a> Lowerer<'a> {
         // Open the relocation point that carries those releases back ahead
         // of the frame replacement (docs/impl/region/relocate.md).
         if let Some(call_id) = self.current_hir_id {
-            self.open_tail_exit_hoist(call_id, func, args, &operands, borrowed.retained());
+            self.open_tail_exit_hoist(call_id, func, args, moves);
         }
         // ReturnValue retain on the native-completion fall-through, the
         // tail-position mirror of `lower_return`'s `IncrefValueRegion`.

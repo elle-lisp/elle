@@ -7,6 +7,7 @@
 //! docs/impl/region/relocate.md
 
 use super::*;
+use crate::lir::lower::relocate::TailMoves;
 
 impl<'a> Lowerer<'a> {
     /// Does this tail call's callee CLOSURE die at the call node? That is, is it a
@@ -39,16 +40,12 @@ impl<'a> Lowerer<'a> {
     ///   must not be freed by the new activation. This reads the one escape
     ///   analysis every consumer reads, in place of the region-level
     ///   `suppressed_decref_regions` proxy.
-    /// - **the move**: no argument the call moves carries the region (`moved`,
-    ///   `regions_moved_by`). The frame holds one reference, and the release the
-    ///   call strands is it. A moved argument hands that reference to the new
-    ///   activation's parameter (Rule 5), so a deferral would spend it twice.
-    ///   `(self self …)` is the shape: a parameter passed as its own callee.
-    pub(super) fn tail_callee_defers_release(
-        &self,
-        func: &Hir,
-        moved: &rustc_hash::FxHashSet<crate::hir::region::Region>,
-    ) -> bool {
+    /// - **the move**: no argument the call moves carries the region (`moves`).
+    ///   The frame holds one reference, and the release the call strands is it.
+    ///   A moved argument hands that reference to the new activation's
+    ///   parameter (Rule 5), so a deferral would spend it twice. `(self self …)`
+    ///   is the shape: a parameter passed as its own callee.
+    pub(super) fn tail_callee_defers_release(&self, func: &Hir, moves: &TailMoves) -> bool {
         let Some(call_id) = self.current_hir_id else {
             return false;
         };
@@ -213,7 +210,7 @@ impl<'a> Lowerer<'a> {
         // a refusal can only over-keep.
         let moved_here = dying_here
             .iter()
-            .any(|r| moved.contains(&self.region_info.merged_root(**r)));
+            .any(|r| moves.carries(self.region_info.merged_root(**r)));
         let escapes = match &func.kind {
             HirKind::Var(b) => self.escape_info.binding_escapes_activation(*b),
             _ => self.escape_info.lambda_escapes_definition(func.id),
