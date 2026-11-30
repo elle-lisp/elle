@@ -103,6 +103,15 @@ after the Emit hands it to the parent:
                           (ret 5))
                    {})))
 
+  ; d in 0 and env in 1 are the parameters; the eval at 2 passes env as its environment, and its
+  ; result in 2 is returned at 3.
+  (def evaled (fence 'evaled :doc "An eval that passes an environment is refused."
+    :facts [{:refused [[:eval 2]]}]
+    :check (judges [(function [(make-block 0 [(step :param 0 :index 0) (step :param 1 :index 1)
+                                              (step :eval 2 :expr 0 :env 1)]
+                                           (ret 2))] :params 2)]
+                   {})))
+
   ; x in 0 is the parameter; the cell c in 1 holds x from step 1; c used at 2 and released at 3.
   (def stored (fence 'stored :doc "A store of a value the fiber does not own is refused."
     :facts [{:unit [[0 1 1]]}]
@@ -194,6 +203,6 @@ after the Emit hands it to the parent:
                                            :params [1])])]
                    {})))
 
-  {:fences [twice foreign stale early child late inner removed stored thawed again joined shared
-            itself outlives crossing]})
+  {:fences [twice foreign stale early child late inner removed evaled stored thawed again joined
+            shared itself outlives crossing]})
 ```
