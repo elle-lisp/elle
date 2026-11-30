@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! Hygienic macro expansion: the macro table, the unit under expansion, and the
 //! walk that rewrites a form until no macro heads it.
 //!
@@ -278,7 +278,8 @@ impl Expander {
     }
 
     /// Expand every macro in `syntax`, and push what it expands to onto `out`:
-    /// one form, or for an include, each form of the file it names.
+    /// one form, or for an include, each form of the file it names. The
+    /// keywords of `syntax` are learned already, as `expand_learned`'s are.
     fn expand_into(
         &mut self,
         syntax: Syntax,
@@ -292,10 +293,6 @@ impl Expander {
         // recursion; the table is reborrowed per transformer call, never touched
         // simultaneously (docs/impl/region/ctx.md).
         vm.set_symbols(symbols as *mut SymbolTable);
-        // Keyword spellings must be learned BEFORE expansion: a macro argument
-        // or quasiquote template round-trips a keyword as a bare hash, and the
-        // value → syntax conversion on the way back needs the spelling.
-        crate::syntax::convert::learn_keywords(&syntax, symbols);
         let expanded = match &syntax.kind {
             SyntaxKind::Symbol(_) => Ok(syntax),
             SyntaxKind::List(items) if !items.is_empty() => match items[0].as_symbol() {
@@ -318,26 +315,16 @@ impl Expander {
                         let args = &items[1..];
                         return self.expand_macro_call(&macro_def, args, &syntax, out, symbols, vm);
                     }
-                    self.expand_seq(items, &syntax, symbols, vm, SyntaxKind::list)
+                    self.expand_seq(&syntax, symbols, vm)
                 }
-                None => self.expand_seq(items, &syntax, symbols, vm, SyntaxKind::list),
+                None => self.expand_seq(&syntax, symbols, vm),
             },
-            SyntaxKind::Array(items) => {
-                self.expand_seq(items, &syntax, symbols, vm, SyntaxKind::Array)
-            }
-            SyntaxKind::ArrayMut(items) => {
-                self.expand_seq(items, &syntax, symbols, vm, SyntaxKind::ArrayMut)
-            }
-            SyntaxKind::Struct(items) => {
-                self.expand_seq(items, &syntax, symbols, vm, SyntaxKind::Struct)
-            }
-            SyntaxKind::StructMut(items) => {
-                self.expand_seq(items, &syntax, symbols, vm, SyntaxKind::StructMut)
-            }
-            SyntaxKind::Set(items) => self.expand_seq(items, &syntax, symbols, vm, SyntaxKind::Set),
-            SyntaxKind::SetMut(items) => {
-                self.expand_seq(items, &syntax, symbols, vm, SyntaxKind::SetMut)
-            }
+            SyntaxKind::Array(_)
+            | SyntaxKind::ArrayMut(_)
+            | SyntaxKind::Struct(_)
+            | SyntaxKind::StructMut(_)
+            | SyntaxKind::Set(_)
+            | SyntaxKind::SetMut(_) => self.expand_seq(&syntax, symbols, vm),
             SyntaxKind::Quote(_) => {
                 // Don't expand inside quote
                 Ok(syntax)
@@ -347,7 +334,7 @@ impl Expander {
                 self.quasiquote_to_code(inner, 1, &syntax.span, symbols, vm)
             }
             SyntaxKind::Splice(inner) => {
-                let expanded = self.expand(**inner, symbols, vm)?;
+                let expanded = self.expand_learned(**inner, symbols, vm)?;
                 Ok(Syntax::with_scope_slice(
                     SyntaxKind::Splice(self.arena.node(expanded)),
                     syntax.span,

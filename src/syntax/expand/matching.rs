@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! Expand the code of a `match` form or a binding form, and leave each pattern as written.
 //!
 //! docs/match.md
@@ -23,17 +23,17 @@ impl Expander {
         };
         let mut out = Vec::with_capacity(items.len());
         out.push(items[0]);
-        out.push(self.expand(*value, symbols, vm)?);
+        out.push(self.expand_learned(*value, symbols, vm)?);
         let mut i = 0;
         while i < arms.len() {
             out.push(arms[i]);
             if i + 3 < arms.len() && arms[i + 1].as_symbol() == Some("when") {
                 out.push(arms[i + 1]);
-                out.push(self.expand(arms[i + 2], symbols, vm)?);
+                out.push(self.expand_learned(arms[i + 2], symbols, vm)?);
                 i += 2;
             }
             if let Some(body) = arms.get(i + 1) {
-                out.push(self.expand(*body, symbols, vm)?);
+                out.push(self.expand_learned(*body, symbols, vm)?);
             }
             i += 2;
         }
@@ -81,20 +81,11 @@ impl Expander {
         let mut out = Vec::with_capacity(items.len());
         for (i, item) in items.iter().enumerate() {
             out.push(if i % 2 == 1 {
-                self.expand(*item, symbols, vm)?
+                self.expand_learned(*item, symbols, vm)?
             } else {
                 *item
             });
         }
         Ok(self.rebuilt(bindings, &out))
-    }
-
-    /// `node` again over `items`, with its span and its scopes.
-    fn rebuilt(&self, node: &Syntax, items: &[Syntax]) -> Syntax {
-        Syntax::with_scope_slice(
-            node.kind.rebuild(&self.arena, items),
-            node.span,
-            node.scope_slice(),
-        )
     }
 }

@@ -1,4 +1,4 @@
-// audited: 2026-10-07
+// audited: 2026-11-30
 //! Tests for macro expansion, over the expander, VM and arena `setup` builds.
 //!
 //! docs/macros.md
@@ -10,8 +10,10 @@ use crate::symbol::SymbolTable;
 use crate::syntax::{Span, Syntax, SyntaxArena, SyntaxKind};
 use crate::vm::VM;
 
+mod collections;
 mod defmacro;
 mod expand;
+mod keywords;
 mod quasiquote;
 
 /// The four things every expander test needs: the expander, its symbol table,
