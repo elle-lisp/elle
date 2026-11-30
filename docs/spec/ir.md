@@ -73,12 +73,15 @@ site asks for it, and a Call names the instance it calls.
 - A later unit stamps an instance from the body the callee's code object
   stores.
 
+A closure value is the instance that takes no parameter sunk and no extra
+argument. A call that names its callee by its code, as a closure constant or a
+closure id ([the callees](callees.md)), may name any instance of that code. A
+call through any other value runs the instance the value is, so no value needs
+an instance stamped after it was made. [Indirect](indirect.md) shows what such
+a call lends.
+
 ## A data form
 
 The verifier and leek are written in Elle and read the IR as data: one struct
 per function of a unit, children included. A test of either is hand-built IR
 in that form. [The data form](form.md) gives its layout.
-
-## Not written yet
-
-- How a closure value reaches an instance stamped after the closure was built.

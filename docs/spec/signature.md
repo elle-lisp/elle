@@ -125,6 +125,8 @@ One rule for a call to a parameter is a target
 ([the judgment](judgment.md)): the call records a requirement on that
 argument's signature in the function's own signature. Each call site checks
 the requirement at compile time, and an argument that does not fit is refused.
+The call runs the instance its closure value is ([the region IR](ir.md)), so
+it sinks no argument and passes no owner.
 
 ## A native's signature
 
@@ -152,5 +154,4 @@ is refused.
 
 ## Not decided
 
-- How a call to a parameter names an instance of its callee.
 - What a signature says of a native that removes an element from an argument.
