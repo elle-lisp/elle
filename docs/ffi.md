@@ -1,12 +1,12 @@
 # FFI
 
-<!-- audited: 2026-10-23 -->
+<!-- audited: 2026-11-30 -->
 
 Elle calls C functions through libffi, with keyword type descriptors, reified signatures and explicit marshalling.
 
-The design follows Janet's FFI. The implementation lives in
-[src/ffi](../src/ffi/AGENTS.md), which also documents the marshalling layer and
-its invariants. The primitives live in
+The design follows Janet's FFI. The implementation lives in src/ffi, and
+[its overview](../src/ffi/overview.md) documents the marshalling layer and its
+invariants. The primitives live in
 [src/primitives/loading.rs](../src/primitives/loading.rs) and
 [src/primitives/memory.rs](../src/primitives/memory.rs).
 
@@ -456,7 +456,16 @@ A C pointer is an immediate value that holds the raw address. A C NULL is nil:
 - `ffi/read` and `ffi/write` on nil are errors.
 
 `ptr/add`, `ptr/diff`, `ptr/to-int` and `ptr/from-int` do pointer arithmetic
-and conversion. `(ptr/from-int 0)` is nil.
+and conversion. `(ptr/from-int 0)` is nil. `ptr/add` never answers nil: an
+offset that reaches address 0 or below is an `argument-error`.
+
+```lisp
+(def cell (ffi/malloc 8))
+(def [moved? why] (protect (ptr/add cell (- (ptr/to-int cell)))))
+(assert (not moved?) "ptr/add refuses a NULL result")
+(assert (= (get why :error) :argument-error) "the refusal is an argument-error")
+(ffi/free cell)
+```
 
 
 ## Errors
@@ -467,7 +476,8 @@ Each FFI primitive signals its errors as error structs. The kinds:
 |------------|-------|
 | `arity-error` | A primitive got the wrong number of arguments, or a callback closure cannot take the signature's arguments |
 | `type-error` | An argument has the wrong type, for example an integer where a pointer belongs, or `ffi/call` got nil as the function |
-| `argument-error` | `ffi/read` or `ffi/write` got nil, `ffi/malloc` got a size that is not positive, `ffi/struct` or `ffi/array` got no fields, a void field or a count that is not positive, or the fixed-argument count of `ffi/signature` is out of range |
+| `argument-error` | `ffi/read` or `ffi/write` got nil, `ffi/malloc` got a size that is not positive, `ffi/struct` or `ffi/array` got no fields, a void field or a count that is not positive, the fixed-argument count of `ffi/signature` is out of range, or `ptr/add` or `ptr/from-int` would leave the address range |
+| `overflow-error` | The sum in `ptr/add` overflows a signed 64-bit integer |
 | `use-after-free` | A primitive got a pointer that `ffi/free` already freed, as the memory to read, write or offset |
 | `double-free` | `ffi/free` got a pointer that it already freed |
 | `ffi-error` | A type keyword is unknown, a library or symbol does not load, `ffi/malloc` failed, `ffi/call` or `ffi/write` cannot convert a value to its type, `ffi/call` got the wrong argument count, `ffi/read` or `ffi/write` got `:void`, `ffi/write` got a type that holds `:string`, `ffi/string` read data that is not UTF-8, `ffi/callback` got a variadic signature or a return type that holds `:string`, or `ffi/callback-free` found no callback |

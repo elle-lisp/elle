@@ -1,7 +1,6 @@
-(elle/epoch 13)
-# audited: 2026-09-28
+(elle/epoch 20)
+# audited: 2026-11-30
 ## An I/O request raises `|:io|` alone, so a `|:yield|` mask does not catch it.
-## tests/AGENTS.md
 ## docs/signals/protocol.md
 ##
 ## `:yield` means one thing: the cooperative suspension `(yield v)` raises. A

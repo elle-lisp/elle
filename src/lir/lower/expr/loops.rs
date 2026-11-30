@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! The forms that jump: `while`, `loop`/`recur`, `break`, and the `cond` chain, each level a two-armed branch.
 //!
 //! docs/impl/lir.md
@@ -8,19 +8,8 @@
 use super::*;
 
 impl<'a> Lowerer<'a> {
-    pub(super) fn lower_while(
-        &mut self,
-        cond: &Hir,
-        body: &Hir,
-        hir_id: HirId,
-    ) -> Result<Reg, String> {
+    pub(super) fn lower_while(&mut self, cond: &Hir, body: &Hir) -> Result<Reg, String> {
         let result_reg = self.fresh_reg();
-        let region_id = if self.region_scope_check(hir_id) {
-            self.scope_region_id(hir_id)
-        } else {
-            None
-        };
-
         let cond_label = self.fresh_label();
         let body_label = self.fresh_label();
         let done_label = self.fresh_label();
@@ -41,12 +30,9 @@ impl<'a> Lowerer<'a> {
 
         self.open_block(body_label);
 
+        // Each region's per-iteration release lands at its `decref_point`,
+        // inside the body, so the back edge releases nothing.
         let _body_reg = self.lower_expr(body)?;
-
-        // Per-iteration DecrefRegion is emitted by `lower_expr` at each
-        // region's `decref_point` HirId. No back-edge scope cleanup needed.
-        let _ = region_id;
-
         self.terminate(Terminator::Jump(cond_label));
         self.finish_block();
 
@@ -61,16 +47,8 @@ impl<'a> Lowerer<'a> {
         &mut self,
         bindings: &[(Binding, Hir)],
         body: &Hir,
-        hir_id: HirId,
     ) -> Result<Reg, String> {
         let result_reg = self.fresh_reg();
-        let scope_eligible = self.region_scope_check(hir_id);
-        let region_id = if scope_eligible {
-            self.scope_region_id(hir_id)
-        } else {
-            None
-        };
-
         let loop_label = self.fresh_label();
         let done_label = self.fresh_label();
 
@@ -89,11 +67,6 @@ impl<'a> Lowerer<'a> {
 
         // Loop body
         self.open_block(loop_label);
-
-        // Per-iteration DecrefRegion is emitted by `lower_expr` at each
-        // region's `decref_point` HirId. No back-edge scope cleanup needed.
-        let _ = region_id;
-
         self.loop_lower_contexts.push(LoopLowerContext {
             loop_label,
             binding_slots: binding_slots.clone(),

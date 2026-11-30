@@ -1,6 +1,6 @@
 # Values
 
-<!-- audited: 2026-11-25 -->
+<!-- audited: 2026-11-30 -->
 
 Every Elle value is a 16-byte tagged union: an 8-byte tag and an 8-byte
 payload.
@@ -281,16 +281,7 @@ mark a value at a different depth on each side of an equal pair.
 
 ## Files
 
-| File | Holds |
-|------|-------|
-| [repr/](../../src/value/repr/mod.rs) | The `Value` struct, tag constants, constructors, accessors |
-| [types.rs](../../src/value/types.rs) | `Arity`, `Mutability`, `SymbolId`, `NativeFn`, `TableKey` |
-| [heap.rs](../../src/value/heap.rs) | `HeapObject`, `HeapTag`, `Pair`, `ExternalObject` |
-| [closure.rs](../../src/value/closure.rs) | `Closure`, and the code object's payload, header and unit |
-| [fiberheap/](../../src/value/fiberheap/mod.rs) | `FiberHeap`, `RegionStore`, `PagePool`, routing |
-| [arena.rs](../../src/value/arena.rs) | alloc/deref, `region_of`, region RC operations |
-| [region_slice.rs](../../src/value/region_slice.rs) | `RegionSlice<T>` for inline region data |
-| [allocator.rs](../../src/value/allocator.rs) | The `ElleAllocator` trait, `AllocatorBox` |
+[The value module's overview](../../src/value/overview.md) maps each source.
 
 ---
 

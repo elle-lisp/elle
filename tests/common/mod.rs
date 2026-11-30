@@ -1,7 +1,7 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! Shared test helpers: the evals, the cached evals property tests use, and scratch directories and their files.
 //!
-//! tests/AGENTS.md
+//! tests/overview.md
 //!
 //! Five children hold the readers the repository's own tests share:
 //!

@@ -1,5 +1,5 @@
-(elle/epoch 15)
-# audited: 2026-11-12 (#1430)
+(elle/epoch 19)
+# audited: 2026-11-29
 ## The SDL3 constants the bindings pass to C: flags, key codes, modes and formats.
 ## docs/stdlib/overview.md
 ##
@@ -87,12 +87,16 @@
    :texture-streaming 1
    :texture-target 2
 
-   # Pixel formats; the 32 names are the little-endian aliases
+   # Pixel formats. SDL names a 32 format by its byte order in memory, so on
+   # a little-endian host, which every host Elle builds for is, RGBA32 is
+   # ABGR8888 and ARGB32 is BGRA8888.
    :pixfmt-unknown 0
    :pixfmt-rgba8888 0x16462004
    :pixfmt-argb8888 0x16362004
-   :pixfmt-rgba32 0x16462004
-   :pixfmt-argb32 0x16362004
+   :pixfmt-abgr8888 0x16762004
+   :pixfmt-bgra8888 0x16862004
+   :pixfmt-rgba32 0x16762004
+   :pixfmt-argb32 0x16862004
 
    # Scale modes
    :scalemode-nearest 0

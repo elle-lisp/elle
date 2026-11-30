@@ -1,5 +1,5 @@
-// audited: 2026-10-06
-// src/wasm/AGENTS.md
+// audited: 2026-11-30
+// src/wasm/overview.md
 //! What the WASM emitter does with an operand proof.
 //!
 //! An unproven arithmetic operation emits a float test and two arms; a proven

@@ -230,11 +230,20 @@ written.
 ```
 
 Every `def` of a name in one scope agrees on mutability. A `var` and a `def`
-with `@` are mutable, and a mix is a compile error.
+with `@` are mutable, and a mix is a compile error. A `def` cannot copy a
+parameter of its own name, because its value reads the new binding. Declare
+the parameter `@x`, or copy it into a `let`.
 
 ```lisp
 (assert (string/contains? (compile-error "((fn [] (def x 1) (def @x 2) x))")
                           "both mutable and immutable"))
+
+(assert (string/contains? (compile-error "(defn f [x] (def @x x) x)")
+                          "'x' referenced before its initialization"))
+(defn bump [@x] (assign x (+ x 1)) x)
+(assert (= (bump 1) 2) "a parameter declared @x takes assign")
+(defn bumped [x] (let [@y x] (assign y (+ y 1)) [x y]))
+(assert (= (bumped 1) [1 2]) "a let copies a parameter into a mutable binding")
 ```
 
 A REPL evaluates each form as a separate unit, so a later `(def x …)` there

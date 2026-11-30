@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! Lowering a tail call: the frame-replacing `TailCall`, the relocation point it opens, and what its native fall-through owes.
 //!
 //! docs/impl/region/relocate.md
@@ -50,9 +50,9 @@ impl<'a> Lowerer<'a> {
         // see that loop's comment for the stack-layout reasoning. A late
         // mint has none there: the runtime makes it at the `TailCall`.
 
-        // Emit pending RegionExits before TailCall — the scope's
-        // allocations must be freed before the frame is replaced.
-        //
+        // Release each enclosing binder's scope region, by its slot, before
+        // the frame is replaced. A `DecrefRegion` past the `TailCall` would
+        // never run.
         self.emit_pending_free_regions();
 
         // `dst` is the call's result register, also returned as this
@@ -62,7 +62,11 @@ impl<'a> Lowerer<'a> {
         // (see `InstrRef::TailCall`); the interpreter leaves the result
         // on the stack and ignores it.
         let dst = self.fresh_reg();
-        let defer_callee_release = self.tail_callee_defers_release(func);
+        // What the operands the call consumes hand the callee: the deferral
+        // and the relocation point below each read it.
+        let operands: Vec<Reg> = arg_regs.iter().copied().chain([func_reg]).collect();
+        let moves = self.tail_call_moves(args, &operands, borrowed.retained());
+        let defer_callee_release = self.tail_callee_defers_release(func, &moves);
         // A letrec body tail-calling a NON-member out of closure-cycle merged
         // arenas carries each arena's root slot: each binding-scope
         // `DecrefRegion` is dead past this frame-replacing `TailCall`, so a
@@ -80,9 +84,6 @@ impl<'a> Lowerer<'a> {
             .into_iter()
             .map(|root| self.static_slot(root).get())
             .collect();
-        // The values the call is about to consume, in the registers that
-        // hold them — what the relocation point below must not release.
-        let operands: Vec<Reg> = arg_regs.iter().copied().chain([func_reg]).collect();
         self.emit_alloc(|region| InstrRef::TailCall {
             region,
             dst,
@@ -112,7 +113,7 @@ impl<'a> Lowerer<'a> {
         // Open the relocation point that carries those releases back ahead
         // of the frame replacement (docs/impl/region/relocate.md).
         if let Some(call_id) = self.current_hir_id {
-            self.open_tail_exit_hoist(call_id, func, args, &operands, borrowed.retained());
+            self.open_tail_exit_hoist(call_id, func, args, moves);
         }
         // ReturnValue retain on the native-completion fall-through, the
         // tail-position mirror of `lower_return`'s `IncrefValueRegion`.

@@ -1,6 +1,6 @@
 # Symbol index
 
-<!-- audited: 2026-10-23 -->
+<!-- audited: 2026-11-29 -->
 
 The types of the symbol index: each binding's definition, its location and its
 uses, which the language server and `compile/*` read.
@@ -40,5 +40,5 @@ candidate is a definition with a location.
 
 | Reader | What it does with the index |
 |--------|-----------------------------|
-| [src/lsp](../lsp/README.md) | Hover, completion, go-to-definition, find-references, rename and the document symbols |
-| [compile/mod.rs](../primitives/compile/mod.rs) | The `compile/*` reflection API, which finds the binding that carries a name's data through `binding_for_name` |
+| [src/lsp](../lsp/overview.md) | Hover, completion, go-to-definition, find-references, rename and the document symbols |
+| [compile/mod.rs](../primitives/compile/mod.rs) | The `compile/*` reflection API, which finds the binding that carries a name's data through `binding_for_name` in [spans.rs](../primitives/compile/spans.rs) |

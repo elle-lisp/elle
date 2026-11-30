@@ -1,8 +1,8 @@
-(elle/epoch 16)
-# audited: 2026-11-14
+(elle/epoch 20)
+# audited: 2026-11-30
 ## An AWS client in Elle: one SigV4-signed HTTPS request per call, with the response read and its body decoded.
-## docs/stdlib/aws/README.md
-## docs/stdlib/aws/AGENTS.md
+## docs/stdlib/aws.md
+## docs/stdlib/aws/overview.md
 ##
 ## Loaded via: (def crypto (import "plugin/crypto"))
 ##             (def jiff (import "plugin/jiff"))
@@ -10,13 +10,14 @@
 ##             (def aws ((import "std/aws") :crypto crypto :jiff jiff :tls tls))
 ## Usage:      (aws:request "s3" "GET" "/" {:region "us-east-1"})
 
-(fn [&named crypto jiff tls]
+(fn [&named crypto jiff tls creds]
   (def @sigv4-mod nil)
 
-  (def creds
-    {:access-key (sys/env "AWS_ACCESS_KEY_ID")
-     :secret-key (sys/env "AWS_SECRET_ACCESS_KEY")
-     :session-token (sys/env "AWS_SESSION_TOKEN")})
+  (def credentials
+    (or creds
+        {:access-key (sys/env "AWS_ACCESS_KEY_ID")
+         :secret-key (sys/env "AWS_SECRET_ACCESS_KEY")
+         :session-token (sys/env "AWS_SESSION_TOKEN")}))
   (def default-region
     (or (sys/env "AWS_DEFAULT_REGION") (sys/env "AWS_REGION") "us-east-1"))
 
@@ -87,9 +88,13 @@
            host (concat (string service) "." region ".amazonaws.com")
            body (get opts :body)
            query (get opts :query)
-           req-path (if (nil? query) path (concat path "?" query))
-           signed (sigv4-mod:sign method path nil body host creds region
-                                  (string service))
+           sent-path (sigv4-mod:encode-path path)
+           query-str (sigv4-mod:query-string query)
+           req-path (if (empty? query-str)
+                      sent-path
+                      (concat sent-path "?" query-str))
+           signed (sigv4-mod:sign method sent-path query body host credentials
+                                  region (string service))
            headers (if (nil? (get opts :headers))
                      signed
                      (merge signed (get opts :headers)))

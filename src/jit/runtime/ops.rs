@@ -11,13 +11,6 @@ pub extern "C" fn elle_jit_is_nil(tag: u64, _payload: u64) -> JitValue {
     JitValue::bool_val(tag == TAG_NIL)
 }
 
-/// Check if value is truthy (not nil and not false)
-#[no_mangle]
-pub extern "C" fn elle_jit_is_truthy(tag: u64, payload: u64) -> JitValue {
-    let v = Value { tag, payload };
-    JitValue::bool_val(v.is_truthy())
-}
-
 /// Check if value is an integer
 #[no_mangle]
 pub extern "C" fn elle_jit_is_int(tag: u64, _payload: u64) -> JitValue {

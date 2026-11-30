@@ -1,20 +1,19 @@
 (elle/epoch 20)
-# Tail-call memory reclamation via scope regions
+# audited: 2026-11-30
+# A tail-recursive loop that allocates each pass keeps `arena/count` bounded, however many passes it makes.
+# docs/impl/region/relocate.md
 #
-# Verifies that tail-recursive loops don't accumulate slab allocations
-# indefinitely. Scope regions (RegionEnter/RegionExit) keep arena/count
-# bounded regardless of iteration count.
+# A tail call replaces the frame, so a release placed after it never runs.
+# The counter-factual: each pass's string then stays live, and the count
+# grows with the number of passes.
 #
-# Uses %-intrinsics for loop control to avoid rest-arg allocations
-# from variadic stdlib wrappers (+, -, <=, etc.).
+# Loop control uses %-intrinsics, because the variadic stdlib wrappers
+# (+, -, <=) allocate a rest list per call.
 
 
 # ── Self tail recursion ───────────────────────────────────────────────
 
 # A tail-recursive loop that allocates a fresh string each iteration.
-# The let-bound string is freed by DropSlot (dead local at tail-call
-# site). Uses (string ...) which formats directly without slab
-# intermediates.
 (defn tail-loop (n)
   (if (%le n 0)
     (arena/count)
@@ -30,14 +29,8 @@
           (concat "tail-call reclamation: count-100=" (number->string count-100)
                   " count-10000=" (number->string count-10000))))
 
-# Slab slot reclamation: root-live-count must be bounded.
-# 100 iterations vs 10000 — if slots are reclaimed, live count
-# should not grow proportionally.
-#
-# The base case returns an immediate (n) so that region inference
-# can assign Scope to the let binding. Returning (arena/stats)
-# inside the recursion would create heap allocations that widen
-# the scope region to Global, defeating scope allocation.
+# The same loop read from outside: the count before and after each run.
+# The base case returns an immediate, so the run leaves nothing live.
 (defn tail-alloc (n)
   (if (%le n 0)
     n
@@ -58,10 +51,7 @@
                 " delta-10k=" (number->string delta-10k)))
 
 # ── Mutual tail recursion ─────────────────────────────────────────────
-# DropSlot for dead locals currently only fires for self-tail-calls.
-# Mutual tail recursion (even→odd→even) needs non-self tail-call
-# DropSlot, which requires local refcounting to avoid use-after-free
-# on aliased child values. Gated for now.
+# Each pass tail-calls the other function, so no self-call releases.
 
 (letrec [even-loop (fn (n)
                      (if (%le n 0)
@@ -77,7 +67,7 @@
 
   (let* [c1 (even-loop 100)
          c2 (even-loop 10000)]
-    (assert (%le c2 (%mul c1 100))
+    (assert (%le c2 (%mul c1 10))
             (concat "mutual tail-call reclamation: c1=" (number->string c1)
                     " c2=" (number->string c2))))
 
@@ -95,7 +85,7 @@
   # ── Tail call returning heap value ────────────────────────────────────
   #
   # Tail-recursive loop that returns a heap-allocated value (string).
-  # The returned string must survive rotation and not be corrupted.
+  # The returned string must survive every pass's release.
 
   (defn build-result (n)
     (if (%le n 0)
@@ -109,7 +99,7 @@
   # ── Tail call with accumulator ─────────────────────────────────────
   #
   # Tail-recursive loop that threads a value through arguments.
-  # The accumulator must not be corrupted by rotation.
+  # The accumulator must survive every pass's release.
 
   (defn sum-loop (n acc)
     (if (%le n 0)
@@ -141,8 +131,8 @@
 
   # ── Nested lets with tail call ──────────────────────────────────────
   #
-  # With integer inits (no heap-allocating init expressions), both nested
-  # lets scope-allocate and reclamation works.
+  # Two nested lets with integer inits around the tail call: the loop
+  # allocates nothing, and the count stays bounded.
 
   (defn nested-int-loop (n)
     (if (%le n 0)

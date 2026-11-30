@@ -122,12 +122,12 @@ pub enum InstrRef<'a> {
         /// docs/impl/region/rules.md). The JIT binds `dst` to
         /// the native's result on that completion path so it can keep
         /// translating those releases instead of returning at the call. The
-        /// stack-based interpreter ignores `dst`: a normally-completing native
-        /// leaves its result on the operand stack, which `Return` pops (the
-        /// `Return(dst)` reg is untracked and falls through `ensure_on_top`'s
-        /// already-on-top case). For a closure callee the frame IS replaced
-        /// (the trampoline runs it) and `dst` is unused — the moved args are
-        /// released by the owned-param callee, not here.
+        /// stack-based interpreter leaves a normally-completing native's
+        /// result on the operand stack, and the emitter's simulation names that
+        /// cell `dst`, so the trailing `Return(dst)` finds it on top. For a
+        /// closure callee the frame IS replaced (the trampoline runs it) and
+        /// `dst` is unused — the moved args are released by the owned-param
+        /// callee, not here.
         dst: Reg,
         func: Reg,
         args: &'a [Reg],

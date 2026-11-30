@@ -1,10 +1,10 @@
 (elle/epoch 19)
-# audited: 2026-11-26
+# audited: 2026-11-29
 # The runner's residue ledger, part 8 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/lang/operators.lisp" :residue 0]
 ["tests/lang/ordering.lisp" :residue 0]
-["tests/lang/order-laws.lisp" :residue 47]
+["tests/lang/order-laws.lisp" :residue 50]
 ["tests/lang/order.lisp" :residue 19]
 ["tests/lang/page-claims.lisp" :residue 4]
 ["tests/lang/parameter-creation-capture.lisp" :residue 0]
@@ -32,7 +32,7 @@
 ["tests/lang/port-write-order.lisp" :residue 0]
 ["tests/lang/port-write-timeout.lisp" :residue 0]
 ["tests/lang/posix.lisp" :residue 0]
-["tests/lang/prelude.lisp" :residue 42 :note
+["tests/lang/prelude.lisp" :residue 45 :note
  "a reassigned binding in top-level code keeps its final value (#1571)"]
 ["tests/lang/prim-ffi.lisp" :residue 0]
 ["tests/lang/prim-fibers.lisp" :residue 0]
@@ -51,7 +51,7 @@
 ["tests/lang/process-accept-close.lisp" :residue 0]
 ["tests/lang/process-clock.lisp" :residue 0]
 ["tests/lang/process-futex.lisp" :residue 0]
-["tests/lang/process-io.lisp" :residue 2347]
+["tests/lang/process-io.lisp" :residue 2349]
 ["tests/lang/process-io-park.lisp" :residue 0]
 ["tests/lang/process-links.lisp" :residue 0]
 ["tests/lang/process.lisp" :residue 0]
@@ -59,7 +59,7 @@
 ["tests/lang/process-select.lisp" :residue 0]
 ["tests/lang/process-sibling-schedulers.lisp" :residue 0]
 ["tests/lang/process-smoke.lisp" :residue 0]
-["tests/lang/process-teardown.lisp" :residue 1238]
+["tests/lang/process-teardown.lisp" :residue 1240]
 ["tests/lang/process-timeouts.lisp" :residue 3]
 ["tests/lang/proof-leapjoin.lisp" :residue 33]
 ["tests/lang/proof-properties.lisp" :residue 69956]
@@ -70,7 +70,7 @@
 ["tests/lang/raise-inference.lisp" :residue 2]
 ["tests/lang/ratchet.lisp" :residue 8]
 ["tests/lang/raylib.lisp" :residue 201]
-["tests/lang/rc-http2-serve.lisp" :residue 1115]
+["tests/lang/rc-http2-serve.lisp" :residue 1117]
 ["tests/lang/rdf.lisp" :residue 0]
 ["tests/lang/read-after-readline.lisp" :residue 0]
 ["tests/lang/reader.lisp" :residue 0]
@@ -90,7 +90,7 @@
 ["tests/lang/regex.lisp" :residue 2]
 ["tests/lang/rest-synonym.lisp" :residue 0]
 ["tests/lang/roundtrip.lisp" :residue 0]
-["tests/lang/sched-abort-conformance.lisp" :residue 1653]
+["tests/lang/sched-abort-conformance.lisp" :residue 1655]
 ["tests/lang/scope-escape.lisp" :residue 0]
 ["tests/lang/scope-exit-values.lisp" :residue 0]
 ["tests/lang/sdl3-timeout.lisp" :residue 0]

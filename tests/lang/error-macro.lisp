@@ -1,7 +1,6 @@
-(elle/epoch 13)
-# audited: 2026-09-28
+(elle/epoch 20)
+# audited: 2026-11-30
 # `error` raises its argument, or nil when it has none, as the value protect returns.
-# tests/AGENTS.md
 # docs/errors.md
 
 (let [[ok? val] (protect (error))]

@@ -1,6 +1,6 @@
 # Adding a New Plugin
 
-<!-- audited: 2026-09-28 -->
+<!-- audited: 2026-11-30 -->
 
 A plugin is a Rust cdylib crate that depends on `elle-plugin` (not `elle`)
 and exports `elle_plugin_init`. Plugins use a stable ABI and can be
@@ -121,8 +121,8 @@ needs a GPU, a display or a heavy dependency stays out of `PORTABLE`, and only
 
 Add a gate around that import in the file you write: a checkout that never built
 the `plugins/` submodule has no library to load, and the test has to skip with a
-reason rather than fail. See [testing.md](../testing.md) § "Gating, not
-skip-lists" for the idiom. The version above is ungated because it is this
+reason rather than fail. [Testing](../testing.md) holds the idiom. The
+version above is ungated because it is this
 document's own test, and `make doctest` builds the crate this document walks
 through — a failed import here is a broken build, not a missing optional
 dependency, so the document has to go red for it.
@@ -192,5 +192,5 @@ The full list is the `elle_api!` block and the `impl Api` wrappers in
 
 - [Cookbook index](index.md)
 - [Plugin list](../plugins.md)
-- [elle-plugin/AGENTS.md](../../elle-plugin/AGENTS.md) — ABI types reference
+- [elle-plugin/overview.md](../../elle-plugin/overview.md) — ABI types reference
 - [plugins/AGENTS.md](https://github.com/elle-lisp/plugins/blob/main/AGENTS.md) — plugin system reference

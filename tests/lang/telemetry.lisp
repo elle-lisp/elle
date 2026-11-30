@@ -1,6 +1,6 @@
 #!/usr/bin/env elle
-(elle/epoch 14)
-# audited: 2026-10-06
+(elle/epoch 19)
+# audited: 2026-11-29
 # lib/telemetry.lisp builds OTLP JSON payloads, encodes attributes and aggregates metrics with no collector.
 # docs/libraries.md
 #
@@ -395,6 +395,22 @@
         "DELTA temporality code = 1")
 
 (println "  DELTA temporality: ok")
+
+
+(println "=== telemetry: a histogram's default unit ===")
+
+# The default boundaries and telemetry:time both measure seconds. The
+# counter-factual: a default of "ms" told a backend each value was a
+# thousand times smaller than it was.
+(def secs (telemetry:histogram empty-meter "secs"))
+(telemetry:record secs 0.2)
+(def secs-payload (telemetry:build-payload empty-meter))
+(def secs-rm (get (get secs-payload "resourceMetrics") 0))
+(def secs-metric (get (get (get (get secs-rm "scopeMetrics") 0) "metrics") 0))
+(assert (= (get secs-metric "name") "secs") "the histogram is the one metric")
+(assert (= (get secs-metric "unit") "s") "a histogram's unit defaults to s")
+
+(println "  default unit: ok")
 
 
 (println "")

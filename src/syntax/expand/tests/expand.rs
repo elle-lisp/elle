@@ -1,7 +1,7 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! The expand-macro form, and how a macro's transformer cache fills and is reused.
 //!
-//! src/syntax/expand/AGENTS.md
+//! src/syntax/expand/overview.md
 
 use super::*;
 
@@ -223,19 +223,19 @@ fn test_macro_arg_wrapping_does_not_leak() {
         let span = Span::new(0, 5, 1, 1);
 
         // (defmacro idmac (x) x) — an identity template, so each expansion's only
-        // per-call allocation is the `wrap_macro_arg_value` wrapper for the arg.
+        // per-call allocation is the syntax object that wraps the argument.
         expander.define_macro(MacroDef::new(
             "idmac",
             MacroParams::symbols(&arena, &["x"], span),
             Syntax::symbol(&arena, "x", span),
         ));
 
-        // A macro call with a COMPOUND arg `(foo)` — wrap_macro_arg_value takes the
-        // `_ => Value::syntax(...)` arm (an immediate arg would never allocate).
+        // A macro call with a compound argument `(foo)`, which the expansion
+        // wraps as a syntax object in its transient region.
         let make_call = || read_syntax(arena, "(idmac (foo))", "<test>").unwrap();
 
         // Warm up: the first expansion compiles + caches the transformer (one-time
-        // resident constants) so the measured window isolates wrap_macro_arg_value.
+        // resident constants) so the measured window isolates the wrapping.
         expander.expand(make_call(), &mut symbols, &mut vm).unwrap();
 
         // Macro expansion allocates into the VM's heap (it is threaded through

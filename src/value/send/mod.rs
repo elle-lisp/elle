@@ -1,4 +1,4 @@
-// audited: 2026-11-26
+// audited: 2026-11-29
 //! `SendValue` and `SendBundle`: a value deep-copied so it can cross to another thread.
 //!
 //! docs/threads.md
@@ -150,13 +150,9 @@ pub enum SendValue {
     // (Native fns are immediates — `Value{TAG_NATIVE_FN, prim_id}` — and ride
     // the `Immediate` arm. The prim_id is stable across the boundary via
     // deterministic registration, so no dedicated SendValue variant is needed.)
-    /// Deep copy of a closure (template + captured environment). Nothing builds
-    /// one: `SendBundle::closures` holds each closure as a `SendableClosure`,
-    /// and the root tree and closure envs reference it by `Ref(idx)`.
-    Closure(Box<SendableClosure>),
-
-    /// Back-reference into `SendBundle::closures` by index.
-    /// Meaningful only within a `SendBundle`; a bare `Ref` without a bundle is invalid.
+    /// A closure, as an index into `SendBundle::closures`, which holds each
+    /// closure once as a `SendableClosure`. Meaningful only within a
+    /// `SendBundle`; a bare `Ref` without a bundle is invalid.
     Ref(usize),
 
     /// Cloned crossbeam channel sender plus the shared `WakeList` so a

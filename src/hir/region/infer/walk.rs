@@ -1,4 +1,4 @@
-// audited: 2026-11-10
+// audited: 2026-11-29
 //! The region walk's dispatch: the source regions each HIR node yields, and its literal, lambda, scope and branch arms.
 //!
 //! docs/impl/region/model.md
@@ -401,5 +401,4 @@ mod classify;
 mod funnel;
 mod inline;
 mod intrinsic;
-mod tail;
 mod walkrest;

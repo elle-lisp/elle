@@ -1,7 +1,7 @@
-(elle/epoch 17)
-# audited: 2026-11-17
+(elle/epoch 20)
+# audited: 2026-11-30
 # Fetches the AWS Smithy models a run names, and generates the Elle API module of each.
-# docs/stdlib/aws/README.md
+# docs/stdlib/aws.md
 #
 #   elle tools/aws/aws-gen.lisp -- s3 dynamodb sts
 #
@@ -11,43 +11,8 @@
 # older than the model.
 # To force regeneration, delete the generated file first.
 
-(def tls-p (import "plugin/tls"))
-(def tls ((import "std/tls") tls-p))
-
-(defn https-get [host path]
-  (def conn (tls:connect host 443))
-  (defer
-    (tls:close conn)
-    (tls:write conn
-               (concat "GET " path " HTTP/1.1\r\n" "Host: " host "\r\n"
-                       "Connection: close\r\n\r\n"))
-    (def line (tls:read-line conn))
-    (def status (parse-int (get (string/split (string/trim line) " ") 1)))
-    (def headers @{})
-    (forever
-      (let [hline (tls:read-line conn)]
-        (when (or (nil? hline) (= (string/trim hline) "")) (break nil))
-        (def colon (string/find hline ":"))
-        (when (not (nil? colon))
-          (put headers (keyword (string/lowercase (slice hline 0 colon)))
-               (string/trim (slice hline (+ colon 1)))))))
-    (def te (get headers :transfer-encoding))
-    (def cl (get headers :content-length))
-    (def body
-      (cond
-        (and te (string-contains? (string/lowercase te) "chunked"))
-          (let [chunks @[]]
-            (forever
-              (let [sz (parse-int (string/trim (tls:read-line conn)) 16)]
-                (when (= sz 0)
-                  (tls:read-line conn)
-                  (break (if (empty? chunks) (bytes) (apply concat chunks))))
-                (def chunk (tls:read conn sz))
-                (push chunks chunk)
-                (tls:read-line conn))))
-        (not (nil? cl)) (tls:read conn (parse-int cl))
-        true (tls:read-all conn)))
-    {:status status :body body}))
+(def tls ((import "std/tls") (import "plugin/tls")))
+(def http ((import "std/http") :tls tls))
 
 (def services (drop 1 (sys/args)))
 (when (empty? services)
@@ -55,7 +20,12 @@
   (eprintln "       for example s3, dynamodb, lambda, ec2, sqs, sns, sts, iam")
   (error {:error :usage :message "missing service name"}))
 
-(def elle-bin (or (sys/env "ELLE_BIN") "./target/debug/elle"))
+# The generator runs on the elle that runs this tool, whatever its build.
+(def elle-bin (elle/executable))
+
+(defn stat-of [path]
+  "PATH's metadata, or nil when nothing is there; file/stat raises instead."
+  (when (path/exists? path) (file/stat path)))
 
 (each service in services
   (def model-path (concat "aws-models/" service ".json"))
@@ -63,23 +33,25 @@
 
   # ── Fetch model if missing ────────────────────────────────────────
 
-  (def @model-stat (file/stat model-path))
+  (def @model-stat (stat-of model-path))
   (when (nil? model-stat)
     (eprintln service ": fetching model...")
-    (let [path (concat "/awslabs/aws-sdk-rust/main/aws-models/" service ".json")
-          result (https-get "raw.githubusercontent.com" path)]
+    (let [url (concat "https://raw.githubusercontent.com/awslabs/aws-sdk-rust/main/aws-models/"
+                      service ".json")
+          result (http:get url)]
       (when (not (= result:status 200))
         (eprintln service ": fetch failed (HTTP " result:status ")")
         (break nil))
+      (file/mkdir-all "aws-models")
       (def p (port/open model-path :write))
       (port/write p result:body)
       (port/close p)
-      (eprintln "  → " model-path " (" (length result:body) " bytes)")
+      (eprintln "  → " model-path " (" (length (bytes result:body)) " bytes)")
       (assign model-stat (file/stat model-path))))
 
   # ── Generate if needed ────────────────────────────────────────────
 
-  (def output-stat (file/stat output-path))
+  (def output-stat (stat-of output-path))
   (def needs-gen
     (or (nil? output-stat) (> model-stat:modified output-stat:modified)))
 

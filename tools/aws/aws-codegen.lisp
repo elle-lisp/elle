@@ -1,7 +1,7 @@
-(elle/epoch 17)
-# audited: 2026-11-17
+(elle/epoch 20)
+# audited: 2026-11-30
 # Writes the Elle API module of one AWS service from its Smithy model.
-# docs/stdlib/aws/AGENTS.md
+# docs/stdlib/aws/overview.md
 #
 # Usage:
 #   elle tools/aws/aws-codegen.lisp -- s3          > lib/aws/s3.lisp
@@ -39,15 +39,24 @@
       (assign i (+ i 1))))
   (string out))
 
+(defn query-pair [part]
+  "The source of the [key value] pair that the URI query part PART names; a
+   part with no `=` is a key with no value."
+  (let [eq (string/find part "=")]
+    (if eq
+      (concat "[\"" (slice part 0 eq) "\" \"" (slice part (+ eq 1)) "\"]")
+      (concat "[\"" part "\" nil]"))))
+
 (defn parse-uri [uri]
+  "URI's path, and the source of a [key value] pair for each part of its fixed
+   query but `x-id`."
   (def qidx (string/find uri "?"))
   (def path-part (if qidx (slice uri 0 qidx) uri))
-  (def raw-query (if qidx (slice uri (+ qidx 1)) nil))
+  (def raw-query (if qidx (slice uri (+ qidx 1)) ""))
   (def fixed-query
-    (when raw-query
-      (let [parts (filter (fn [p] (not (string/starts-with? p "x-id=")))
-                          (string/split raw-query "&"))]
-        (if (empty? parts) nil (string/join parts "&")))))
+    (map query-pair
+         (filter (fn [p] (not (or (empty? p) (string/starts-with? p "x-id="))))
+                 (string/split raw-query "&"))))
   {:path path-part :fixed-query fixed-query})
 
 (def open-brace (string (bytes 123)))
@@ -61,6 +70,13 @@
 (defn indent [n & parts]
   (print (string/join (map (fn [_] " ") (range 0 (* n 2))) ""))
   (apply emit-line parts))
+
+(defn emit-defn [fn-name names]
+  "Open the generated function FN-NAME, which takes the members NAMES
+   positionally and every other keyword as `opts`."
+  (emit-line)
+  (indent 1 "(defn " fn-name " ["
+          (string/join [;(map camel->kebab names) "&keys" "opts"] " ") "]"))
 
 (defn build-path-expr [path-template labels]
   (def parts @[])
@@ -146,9 +162,14 @@
 
 # ── Member classifiers ───────────────────────────────────────────────
 
-(defn classify-members [input-shape-name]
-  (def shape (get shapes input-shape-name))
-  (def members (or (get shape "members") {}))
+(defn input-members [op-shape]
+  "The members of OP-SHAPE's input shape. An operation with no input, or whose
+   input names a shape outside the model such as `smithy.api#Unit`, has none."
+  (let [ref (get op-shape "input")
+        shape (when ref (get shapes (get ref "target")))]
+    (or (when shape (get shape "members")) {})))
+
+(defn classify-members [members]
   (def req-set @||)
   (def result
     @{:labels @[] :queries @[] :headers @[] :payload nil :required req-set})
@@ -167,9 +188,7 @@
       true nil))
   result)
 
-(defn collect-input-members [input-shape-name]
-  (def shape (get shapes input-shape-name))
-  (def members (or (get shape "members") {}))
+(defn collect-input-members [members]
   (def result @[])
   (each [name member] in (pairs members)
     (def traits (or (get member "traits") {}))
@@ -185,13 +204,10 @@
 (defn emit-rest-function [op-name op-shape]
   (def traits (get op-shape "traits"))
   (def http (get traits "smithy.api#http"))
-  (when (nil? http) nil)
   (def method (get http "method"))
   (def parsed-uri (parse-uri (get http "uri")))
 
-  (def input-ref (get op-shape "input"))
-  (when (nil? input-ref) nil)
-  (def members (classify-members (get input-ref "target")))
+  (def members (classify-members (input-members op-shape)))
 
   (def fn-name (camel->kebab (strip-ns op-name)))
   (def labels (get members :labels))
@@ -200,36 +216,24 @@
   (def payload (get members :payload))
   (def required (get members :required))
 
-  (def positional @[])
-  (each l in labels
-    (push positional l))
-  (each q in queries
-    (when (contains? required q:name) (push positional q:name)))
-
-  (emit-line)
-  (def all-params @[])
-  (each p in positional
-    (push all-params (camel->kebab p)))
-  (push all-params "&keys")
-  (push all-params "opts")
-  (def param-list (string/join all-params " "))
-  (indent 1 "(defn " fn-name " [" param-list "]")
-  (indent 2 "(let* [[opts (or opts {})]")
-
-  (indent 5 "[path " (build-path-expr (get parsed-uri :path) labels) "]")
+  (emit-defn fn-name
+             [;labels
+              ;(map (fn [q] q:name)
+                    (filter (fn [q] (contains? required q:name)) queries))])
+  (indent 2 "(def path " (build-path-expr (get parsed-uri :path) labels) ")")
 
   (def has-queries (not (empty? queries)))
-  (def has-fixed-query (not (nil? (get parsed-uri :fixed-query))))
-  (when (or has-queries has-fixed-query) (indent 5 "[query-parts @[]]"))
+  (def has-fixed-query (not (empty? (get parsed-uri :fixed-query))))
+  (when (or has-queries has-fixed-query) (indent 2 "(def query-parts @[])"))
 
-  (indent 5 "[req-headers {}]")
-  (indent 5 "[body "
+  # A header binding reassigns req-headers, so it is mutable.
+  (indent 2 "(def @req-headers {})")
+  (indent 2 "(def body "
           (if payload (concat "(get opts :" (camel->kebab payload) ")") "nil")
-          "]")
-  (emit-line "             ]")
+          ")")
 
-  (when has-fixed-query
-    (indent 3 "(push query-parts \"" (get parsed-uri :fixed-query) "\")"))
+  (each pair in (get parsed-uri :fixed-query)
+    (indent 2 "(push query-parts " pair ")"))
 
   (each q in queries
     (def elle-name (camel->kebab q:name))
@@ -237,32 +241,25 @@
     (def var-ref
       (if is-positional elle-name (concat "(get opts :" elle-name ")")))
     (if is-positional
-      (indent 3 "(push query-parts (concat \"" q:query-key "=\" (string "
-              var-ref ")))")
-      (indent 3 "(when " var-ref " (push query-parts (concat \"" q:query-key
-              "=\" (string " var-ref "))))")))
+      (indent 2 "(push query-parts [\"" q:query-key "\" (string " var-ref ")])")
+      (indent 2 "(when " var-ref " (push query-parts [\"" q:query-key
+              "\" (string " var-ref ")]))")))
 
   (each h in headers
     (def elle-name (camel->kebab h:name))
-    (indent 3 "(when (get opts :" elle-name ")"
+    (indent 2 "(when (get opts :" elle-name ")"
             " (assign req-headers (merge req-headers" " {:"
             (string/lowercase h:header-name) " (string (get opts :" elle-name
             "))})))"))
 
-  (when (or has-queries has-fixed-query)
-    (indent 3 "(def query-str (if (empty? query-parts) nil"
-            " (string/join query-parts \"&\")))"))
-
-  (def query-ref (if (or has-queries has-fixed-query) "query-str" "nil"))
-  (indent 3 "(request \"" method "\" path" " (merge opts " open-brace ":query "
-          query-ref " :headers req-headers :body body" close-brace "))))"))
+  (def query-ref (if (or has-queries has-fixed-query) "query-parts" "nil"))
+  (indent 2 "(request \"" method "\" path" " (merge opts " open-brace ":query "
+          query-ref " :headers req-headers :body body" close-brace ")))"))
 
 # ── awsJson protocol emitter ─────────────────────────────────────────
 
 (defn emit-json-function [op-name op-shape]
-  (def input-ref (get op-shape "input"))
-  (when (nil? input-ref) nil)
-  (def members (collect-input-members (get input-ref "target")))
+  (def members (collect-input-members (input-members op-shape)))
   (def op-short (strip-ns op-name))
   (def fn-name (camel->kebab op-short))
   (def target-val (concat target-prefix "." op-short))
@@ -270,15 +267,7 @@
   (def positional (filter (fn [m] m:required) members))
   (def optional (filter (fn [m] (not m:required)) members))
 
-  (emit-line)
-  (def all-params @[])
-  (each m in positional
-    (push all-params (camel->kebab m:name)))
-  (push all-params "&keys")
-  (push all-params "opts")
-  (def param-list (string/join all-params " "))
-  (indent 1 "(defn " fn-name " [" param-list "]")
-  (indent 2 "(def opts (or opts {}))")
+  (emit-defn fn-name (map (fn [m] m:name) positional))
   (indent 2 "(def body @{})")
 
   (each m in positional
@@ -288,47 +277,42 @@
     (indent 2 "(when (get opts :" elle-name ")" " (put body \"" m:json-name
             "\" (get opts :" elle-name ")))"))
 
-  (indent 2 "(request \"POST\" \"/\"" " " open-brace ":headers " open-brace
-          ":x-amz-target \"" target-val "\""
+  (indent 2 "(request \"POST\" \"/\" (merge opts " open-brace ":headers "
+          open-brace ":x-amz-target \"" target-val "\""
           " :content-type \"application/x-amz-json-" (or json-version "1.0")
-          "\"" close-brace " :body (json/stringify body)" close-brace "))"))
+          "\"" close-brace " :body (json/serialize body)" close-brace ")))"))
 
 # ── awsQuery protocol emitter ────────────────────────────────────────
 
 (defn emit-query-function [op-name op-shape]
-  (def input-ref (get op-shape "input"))
-  (when (nil? input-ref) nil)
-  (def members (collect-input-members (get input-ref "target")))
+  (def members (collect-input-members (input-members op-shape)))
   (def op-short (strip-ns op-name))
   (def fn-name (camel->kebab op-short))
 
   (def positional (filter (fn [m] m:required) members))
   (def optional (filter (fn [m] (not m:required)) members))
 
-  (emit-line)
-  (def all-params @[])
-  (each m in positional
-    (push all-params (camel->kebab m:name)))
-  (push all-params "&keys")
-  (push all-params "opts")
-  (def param-list (string/join all-params " "))
-  (indent 1 "(defn " fn-name " [" param-list "]")
-  (indent 2 "(def opts (or opts {}))")
-  (indent 2 "(def parts @[\"Action=" op-short "\"])")
+  (emit-defn fn-name (map (fn [m] m:name) positional))
+  (indent 2 "(def parts @[\"Action=" op-short "\" \"Version=" api-version "\"])")
 
   (each m in positional
-    (indent 2 "(push parts (concat \"" m:name "=\" (string "
-            (camel->kebab m:name) ")))"))
+    (indent 2 "(push parts (concat \"" m:name "=\" (uri-encode (string "
+            (camel->kebab m:name) "))))"))
   (each m in optional
     (def elle-name (camel->kebab m:name))
     (indent 2 "(when (get opts :" elle-name ")" " (push parts (concat \"" m:name
-            "=\" (string (get opts :" elle-name ")))))"))
+            "=\" (uri-encode (string (get opts :" elle-name "))))))"))
 
-  (indent 2 "(request \"POST\" \"/\"" " " open-brace ":headers " open-brace
-          ":content-type \"application/x-www-form-urlencoded\"" close-brace
-          " :body (string/join parts \"&\")" close-brace "))"))
+  (indent 2 "(request \"POST\" \"/\" (merge opts " open-brace ":headers "
+          open-brace ":content-type \"application/x-www-form-urlencoded\""
+          close-brace " :body (string/join parts \"&\")" close-brace ")))"))
 
 # ── Main: collect ops, emit module ───────────────────────────────────
+
+# The epoch the emitters' templates are written in. A generated module
+# declares it, so a later epoch migrates the module when it loads. Raise it
+# only together with templates rewritten in that epoch's forms.
+(def template-epoch 20)
 
 (def @ops @[])
 (each [name shape] in (pairs shapes)
@@ -356,6 +340,7 @@
 (emit-line "##   elle tools/aws/aws-codegen.lisp -- " service " > lib/aws/"
            service ".lisp")
 (emit-line)
+(emit-line "(elle/epoch " template-epoch ")")
 (emit-line "(fn [aws]")
 (emit-line "  (def request (partial aws:request :" service "))")
 

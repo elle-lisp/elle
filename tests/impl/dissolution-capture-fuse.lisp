@@ -1,5 +1,5 @@
-(elle/epoch 16)
-# audited: 2026-11-14
+(elle/epoch 19)
+# audited: 2026-11-29
 # A capturing lambda literal fuses at every op and computes the stdlib op's value,
 # and a chain of two or more capturing ops keeps the staged call order.
 #
@@ -85,15 +85,15 @@
         "a mutable capture accumulates across the fused walk")
 
 # ── a capture of the MUTABLE base itself ───────────────────────────────
-# A lone `map` over a mutable `@array` fuses, and its stdlib arm captures `len` once
-# and reads `coll` live. The fused loop does exactly that, so a body that mutates the
-# base through a capture of its own binding computes the same value: three elements
-# visited, each read before the push that follows it.
+# A lone `map` over a mutable `@array` fuses, and its stdlib arm reads `coll` and
+# its length live. The fused loop does exactly that, so a body that mutates the base
+# through a capture of its own binding computes the same value: each element the
+# body pushes is visited too, until the bound stops the pushes.
 (assert (= (->list (let [xs @[1 2 3]]
                      (map (fn [x]
-                            (push xs 9)
-                            x) xs))) (list 1 2 3))
-        "a capture of the mutable base reads it live against a `len` taken once")
+                            (when (< (length xs) 5) (push xs 9))
+                            x) xs))) (list 1 2 3 9 9))
+        "a capture of the mutable base reads it and its length live")
 
 # ── the composition gate: a capture keeps the staged order ─────────────
 # The two lambdas share `log`, so the ORDER of their calls is observable. The staged

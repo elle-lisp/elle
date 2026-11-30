@@ -10,8 +10,8 @@ under [tests/ledger](../ledger) names it, and it runs in-process under
 `elle-rig test`. What it checks is a tool's report, so neither suite directory
 holds it.
 
-The index and size producers read the tree alone, so `make tree-producers`
-runs them on the release rig, and `make qa` runs that target
+The index, citation and size producers read the tree alone, so `make
+tree-producers` runs them on the release rig, and `make qa` runs that target
 ([ci](../../docs/analysis/ci.md)). The valgrind producer runs in each build's
 producer pass beside the implementation suite.
 
@@ -21,6 +21,17 @@ producer pass beside the implementation suite.
 [the generated index](../../tools/agents/overview.md), which owns them: the
 hand-written indexes, and the rows in them that name a file. It imports the
 generator's own module, so it starts no process.
+
+## Section citations
+
+[citations.lisp](citations.lisp) counts the lines of source that cite a
+section of a document: a path ending `.md`, a space, then `§`. A citation in
+source names a file and nothing inside it ([the policy](../../DOCUMENTATION.md)),
+and the tree held these lines before the rule. A source is every file git
+tracks whose name does not end `.md`. The count is a pin, so a new citation
+fails as a regression. A citation removed reads as stale until `elle-rig test
+--repin tests/ratchet/citations.lisp` moves the row. The producer gates itself
+out on every build but the reference build, as the size producer does.
 
 ## valgrind
 

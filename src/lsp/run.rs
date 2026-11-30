@@ -1,3 +1,4 @@
+// audited: 2026-11-29
 //! LSP server main loop and JSON-RPC dispatch.
 
 use crate::lsp::{
@@ -195,7 +196,7 @@ fn handle_request(request: &Value, compiler_state: &mut CompilerState) -> (Value
                         "workspaceSymbolProvider": true,
                         "documentFormattingProvider": true,
                         "completionProvider": {
-                            "resolveProvider": true,
+                            "resolveProvider": false,
                             "triggerCharacters": ["("]
                         }
                     },
@@ -473,13 +474,13 @@ fn handle_request(request: &Value, compiler_state: &mut CompilerState) -> (Value
                 }),
             }
         }
-        _ => {
-            json!({
-                "jsonrpc": "2.0",
-                "id": id,
-                "result": null
-            })
-        }
+        // JSON-RPC's MethodNotFound. `run` sends no answer to a notification,
+        // so only a request ever reads this.
+        _ => json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "error": { "code": -32601, "message": format!("method not found: {method}") }
+        }),
     };
 
     (response, notifications)

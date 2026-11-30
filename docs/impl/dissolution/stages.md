@@ -1,6 +1,6 @@
 # Dissolution: the pipeline stages
 
-<!-- audited: 2026-10-26 -->
+<!-- audited: 2026-11-29 -->
 
 How each op other than `map` threads its elements through a fused loop, stage by
 stage.
@@ -174,7 +174,7 @@ they cannot collide. A `take-while` is a stage, so a search that shares the chai
 with one has a prefix by construction and takes its gate.
 
 As for a fold, a count or a search, a `take-while` does not fuse over a mutable
-`@array` base, whose length the array arm re-reads per iteration.
+`@array` base ([the mutable-array arm](../dissolution.md)).
 
 A lone `take-while` never reorders and needs no purity gate. In a chain it
 carries the composition gate like every other op. It saves what a lone count
@@ -238,7 +238,7 @@ reads the survivor count the pipeline carries, exactly as it does over a
 keeps a leading run, so every survivor keeps its position.
 
 As for a fold, a count, a search or a `take-while`, a `drop-while` does not fuse
-over a mutable `@array` base, whose length its array arm re-reads per iteration.
+over a mutable `@array` base ([the mutable-array arm](../dissolution.md)).
 
 A lone `drop-while` never reorders and needs no purity gate. In a chain it
 carries the composition gate like every other op. It saves more than a lone
@@ -280,8 +280,8 @@ is owed, where a `find-index` past a renumbering stage carries one
 
 `map-indexed` carries no early exit, so it never contends for the loop
 condition, and it renumbers nothing it passes on. As for every op but a single
-`map`, `filter` or `mapcat`, it does not fuse over a mutable `@array` base,
-whose array arm re-reads `(length coll)` per iteration.
+`map`, `filter` or `mapcat`, it does not fuse over a mutable `@array` base
+([the mutable-array arm](../dissolution.md)).
 
 A lone `map-indexed` never reorders and needs no purity gate. In a chain it
 carries the composition gate like every other op. It saves what a lone
@@ -353,9 +353,10 @@ closes in the unit that defines it, and the fragment records the answer
 (`LambdaFragment::returns_array`), so a same-unit and a cross-unit named function
 qualify alike ([inline](inline.md)).
 
-Like `each`, the fused inner walk captures `(length inner)` **once** per base
-element and reads `inner` live. So a function that returns a collection
-something else mutates diverges from the stdlib op nowhere.
+The fused inner walk reads `(length inner)` **once** per base element and reads
+`inner` live. The stdlib op's inner `each` reads a mutable result's length on
+every step, but its body only pushes onto the fresh result. So that length
+cannot change during the walk, and the two walks agree.
 
 ### What a mapcat decides for the chain around it
 

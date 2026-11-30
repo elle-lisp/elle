@@ -1,11 +1,11 @@
-// audited: 2026-10-20
+// audited: 2026-11-30
 // docs/impl/wasm.md
 //! Suspension that crosses the host: the scheduler, and `protect`/`defer`
 //! around a body that parks.
 //!
 //! A fiber whose body suspends is driven by the host resume chain, and the
 //! nested fiber `protect` and `defer` build must be re-driven when its own
-//! suspension propagates through the resumer (src/wasm/AGENTS.md). Each
+//! suspension propagates through the resumer (src/wasm/resume.rs). Each
 //! test below is a shape that returns a wrong value — not an error — when one
 //! of those handoffs is missing.
 

@@ -1,4 +1,4 @@
-// audited: 2026-11-17
+// audited: 2026-11-29
 //! Where a `def` may stand: directly in a body, or in a `begin` that stands directly in one.
 //!
 //! docs/bindings.md
@@ -39,7 +39,8 @@ impl<'a> Analyzer<'a> {
             next_in_body: false,
             in_body: outer.next_in_body,
             standing_in: outer.enclosing,
-            enclosing: if is_begin(syntax) {
+            // A `begin` passes a misplaced `def`'s blame to the form around it.
+            enclosing: if syntax.is_begin() {
                 outer.enclosing
             } else {
                 Some(*syntax)
@@ -95,16 +96,4 @@ impl<'a> Analyzer<'a> {
             span, form, place
         ))
     }
-}
-
-/// Whether `syntax` is a `begin`, which passes a misplaced `def`'s blame to
-/// the form around it.
-fn is_begin(syntax: &Syntax) -> bool {
-    matches!(
-        syntax
-            .as_list()
-            .and_then(<[Syntax]>::first)
-            .and_then(Syntax::as_symbol),
-        Some("begin" | "do")
-    )
 }

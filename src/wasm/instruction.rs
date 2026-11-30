@@ -1,5 +1,5 @@
-// audited: 2026-10-06
-// src/wasm/AGENTS.md
+// audited: 2026-11-30
+// src/wasm/overview.md
 //! LIR instruction → WASM instruction emission.
 //!
 //! Translates individual LIR instructions into WASM bytecode via

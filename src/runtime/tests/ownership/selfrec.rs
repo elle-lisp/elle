@@ -1,4 +1,4 @@
-// audited: 2026-10-06
+// audited: 2026-11-29
 //! A cell-free self-recursive closure's per-call region comes back, whatever tail its body ends in.
 //!
 //! docs/impl/selfrec.md
@@ -423,4 +423,5 @@ fn statement_bodied_letrec_strands_its_self_recursive_member() {
 
 mod cycle;
 mod define;
+mod selfarg;
 mod tailreturn;

@@ -1,6 +1,6 @@
 # Traits
 
-<!-- audited: 2026-11-12 -->
+<!-- audited: 2026-11-30 -->
 
 Every heap value but an FFI handle, signature or type carries a `traits`
 field — a pointer to a trait table (struct or @struct). Collection and
@@ -111,6 +111,9 @@ When a primitive like `first` is called on value `v`:
 2. Look up `:Sequence` in the trait table (linear scan, 2 keys)
 3. Look up `:first` in the method struct (linear scan, 5 keys)
 4. Call the method (NativeFn direct call or closure via VM context)
+
+Each scan compares the keyword's name hash with each entry's key, and builds
+no key.
 
 If the value has user-attached traits that lack the requested protocol,
 the dispatcher falls back to the default traitset from the registry.
@@ -262,10 +265,6 @@ When the fiber completes (status `:dead`), iteration is done.
 
 ## Sharing and mutability
 
-Default traitsets are **shared by reference**. All arrays point to the
-same immutable struct, as the first section shows, so a default protocol
-changes for no value.
-
 Per-instance override via `with-traits`:
 
 ```lisp
@@ -345,10 +344,21 @@ sending a value to another thread:
 
 - Default traits are skipped (sent as NIL). The receiving thread's
   constructors stamp its own registry defaults.
-- User-attached traits are deep-copied faithfully.
+- User-attached traits are deep-copied, except on a string, a closure, a
+  syntax object, a channel end or a stdio port. The wire form of those five
+  carries no table, so the value arrives with the receiving thread's default.
 
 Detection uses pointer identity against `default_traits_for(tag)`,
-not a type heuristic. User-attached @struct traits are preserved.
+not a type heuristic.
+
+```lisp
+(def tagged {:Tag {:name :mine}})
+(def arr (with-traits [1 2] tagged))
+(def text (with-traits "hi" tagged))
+(def back (sys/join (sys/spawn (fn [] [arr text]))))
+(assert (= (traits (get back 0)) tagged) "an array keeps its table")
+(assert (nil? (get (traits (get back 1)) :Tag)) "a string's table stays behind")
+```
 
 ## Allocation
 
@@ -370,17 +380,6 @@ traitable heap variant during region cross-ref accounting
 (`find_object_cross_refs`), so the alloc-time incref and the free-time
 decref balance symmetrically. User-attached traits (arena-allocated via
 `with-traits`) are traced this way.
-
-## Performance
-
-The hot path for builtin types:
-- Read `traits` field (pointer in the heap object)
-- Linear scan for protocol keyword (2 entries in the trait table)
-- Linear scan for method keyword (5 entries in the method struct)
-- Native function call
-
-`lookup_keyword` compares the keyword's name hash against each entry's key
-directly, so it builds no key at all.
 
 ---
 

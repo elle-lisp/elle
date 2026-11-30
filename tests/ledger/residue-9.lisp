@@ -1,7 +1,9 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # The runner's residue ledger, part 9 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
+["tests/cli/aws-codegen-rest.lisp" :residue 0]
+["tests/cli/aws-codegen-rpc.lisp" :residue 0]
 ["tests/cli/land-failures.lisp" :residue 0]
 ["tests/cli/land-ledger.lisp" :residue 0]
 ["tests/cli/land-refusals.lisp" :residue 0]
@@ -31,7 +33,7 @@
 ["tests/lang/struct-apply-orphan.lisp" :residue 0]
 ["tests/lang/struct-closure-reuse.lisp" :residue 0]
 ["tests/lang/struct-string-keys.lisp" :residue 0]
-["tests/lang/structured-concurrency.lisp" :residue 63]
+["tests/lang/structured-concurrency.lisp" :residue 66]
 ["tests/lang/structured-errors.lisp" :residue 0]
 ["tests/lang/subprocess-child.lisp" :residue 0]
 ["tests/lang/subprocess.lisp" :residue 0]
@@ -53,9 +55,9 @@
 ["tests/lang/table-keys.lisp" :residue 0]
 ["tests/lang/tailcalls.lisp" :residue 0]
 ["tests/lang/task.lisp" :residue 0]
-["tests/lang/telemetry-export.lisp" :residue 624]
-["tests/lang/telemetry-export-toplevel.lisp" :residue 568]
-["tests/lang/telemetry.lisp" :residue 141]
+["tests/lang/telemetry-export.lisp" :residue 627]
+["tests/lang/telemetry-export-toplevel.lisp" :residue 571]
+["tests/lang/telemetry.lisp" :residue 148]
 ["tests/lang/tempdir.lisp" :residue 0]
 ["tests/lang/threading.lisp" :residue 0]
 ["tests/lang/time-sleep.lisp" :residue 0]
@@ -73,7 +75,7 @@
 ["tests/lang/upvalue-u16.lisp" :residue 0]
 ["tests/lang/value-closure.lisp" :residue 0]
 ["tests/lang/value-repr.lisp" :residue 0]
-["tests/lang/wait-bounds.lisp" :residue 116]
+["tests/lang/wait-bounds.lisp" :residue 125]
 ["tests/lang/wasm-bytecode-closure-call.lisp" :residue 0]
 ["tests/lang/wasm-collection-call.lisp" :residue 0]
 ["tests/lang/wasm-multi-yield.lisp" :residue 0]
@@ -124,10 +126,15 @@
 ["tests/impl/region-tail-operand-bound-uaf.lisp" :residue 2701]
 ["tests/impl/region-tail-operand-bound.lisp" :residue 0]
 ["tests/impl/region-view-uaf.lisp" :residue 0]
+["tests/impl/sched-spawn-scaling.lisp" :residue 0]
+["tests/lang/aws-sigv4.lisp" :residue 2]
 ["tests/lang/binding-views.lisp" :residue 2]
 ["tests/impl/region-view-leak.lisp" :residue 0]
 ["tests/lang/iflet.lisp" :residue 3]
 ["tests/lang/quoting.lisp" :residue 3]
+["tests/lang/sdl3-pixfmt.lisp" :residue 27]
+["tests/lang/sdl3-text.lisp" :residue 27]
+["tests/lang/sdl3-wav.lisp" :residue 27]
 ["tests/lang/syntax-nodes.lisp" :residue 0]
 ["tests/lang/syntax-names.lisp" :residue 0]
 ["tests/lang/eachgrow.lisp" :residue 0]

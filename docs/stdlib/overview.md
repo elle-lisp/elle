@@ -1,6 +1,6 @@
 # stdlib
 
-<!-- audited: 2026-11-20 -->
+<!-- audited: 2026-11-30 -->
 
 Reusable Elle modules, one closure each: `(import "std/name")` gives you the closure, and calling it returns the struct of exports.
 
@@ -42,7 +42,8 @@ This table lists the modules with a guide here, and their neighbours.
 | [gun/](gun/AGENTS.md) | gun submodules: state, value, field, ham, graph, store, wire, sea, core, peer, wait, mesh, join, chain, write | [gun/overview.md](gun/overview.md) |
 | [dns.lisp](../../lib/dns.lisp) | DNS client (RFC 1035) | |
 | [dns/wire.lisp](../../lib/dns/wire.lisp) | The DNS wire codec: names, queries, responses | |
-| [aws.lisp](../../lib/aws.lisp) | AWS client: SigV4 signing, HTTPS, service dispatch | [aws/](aws/AGENTS.md) |
+| [aws.lisp](../../lib/aws.lisp) | AWS client: SigV4 signing, HTTPS, service dispatch | [aws.md](aws.md) |
+| [aws/](aws/AGENTS.md) | AWS submodules: sigv4, and the generated service modules | [aws/overview.md](aws/overview.md) |
 | [contract.lisp](../../lib/contract.lisp) | Compositional validation for function boundaries | |
 | [ratchet.lisp](../../lib/ratchet.lisp) | Measure a shape, print the reading, judge it against the ledger | [ratchet.md](ratchet.md) |
 | [check.lisp](../../lib/check.lisp) | Property-based testing: generators, enumeration to a bound, random cases, shrinking | [check.md](check.md) |

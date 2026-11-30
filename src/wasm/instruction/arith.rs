@@ -1,8 +1,12 @@
+// audited: 2026-11-29
 //! Inline arithmetic, comparison, and unary emission.
+//!
+//! docs/impl/wasm.md
 //!
 //! These emitters produce WASM inline (no runtime call) for the fast int/float
 //! numeric paths, branching on the operand tags to pick i64 vs f64 opcodes and
-//! folding the boolean result back into a tagged value.
+//! folding the boolean result back into a tagged value. An equality compare of
+//! two non-floats reads the tags as well as the payloads.
 
 use super::*;
 
@@ -157,9 +161,36 @@ impl WasmEmitter {
                 CmpOp::Gt => f.instruction(&Instruction::I64GtS),
                 CmpOp::Ge => f.instruction(&Instruction::I64GeS),
             };
+            // Equality reads the tags too: `false`, `true`, `nil` and the
+            // integer 0 all carry payload 0.
+            match op {
+                CmpOp::Eq => {
+                    self.emit_tags_compare(f, lhs, rhs, Instruction::I64Eq, Instruction::I32And)
+                }
+                CmpOp::Ne => {
+                    self.emit_tags_compare(f, lhs, rhs, Instruction::I64Ne, Instruction::I32Or)
+                }
+                _ => {}
+            }
         }
         f.instruction(&Instruction::End);
         self.emit_bool_from_i32(f, dst);
+    }
+
+    /// Compare the tags of `lhs` and `rhs` with `cmp`, and fold the answer into
+    /// the payload answer already on the stack with `fold`.
+    fn emit_tags_compare(
+        &self,
+        f: &mut Function,
+        lhs: Reg,
+        rhs: Reg,
+        cmp: Instruction<'_>,
+        fold: Instruction<'_>,
+    ) {
+        f.instruction(&Instruction::LocalGet(self.tag_local(lhs)));
+        f.instruction(&Instruction::LocalGet(self.tag_local(rhs)));
+        f.instruction(&cmp);
+        f.instruction(&fold);
     }
 
     pub(super) fn emit_unary(&self, f: &mut Function, dst: Reg, op: UnaryOp, src: Reg) {

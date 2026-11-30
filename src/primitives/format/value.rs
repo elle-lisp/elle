@@ -1,7 +1,7 @@
-// audited: 2026-11-20
+// audited: 2026-11-30
 //! Formatting a single value: type dispatch, then width/alignment padding.
 //!
-//! src/primitives/format/AGENTS.md
+//! src/primitives/format/overview.md
 
 use crate::primitives::ctx::NativeCtx;
 use crate::primitives::formatspec::{

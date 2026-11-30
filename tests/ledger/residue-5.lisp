@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-26
+(elle/epoch 20)
+# audited: 2026-11-30
 # The runner's residue ledger, part 5 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/impl/region-tail-merged-pair-uaf.lisp" :residue 4]
@@ -40,7 +40,7 @@
 ["tests/impl/region-withtraits-slice-uaf.lisp" :residue 0]
 ["tests/impl/region-yield-frame.lisp" :residue 0]
 ["tests/impl/rest-args-reclaim.lisp" :residue 0]
-["tests/impl/sched-completion-records.lisp" :residue 41]
+["tests/impl/sched-completion-records.lisp" :residue 44]
 ["tests/impl/sched-report.lisp" :residue 0]
 ["tests/impl/send-lir.lisp" :residue 0]
 ["tests/impl/size-count.lisp" :residue 0]
@@ -51,7 +51,7 @@
 ["tests/impl/string-push-value.lisp" :residue 11]
 ["tests/impl/sync-keys.lisp" :residue 0]
 ["tests/impl/tailcall-reclaim.lisp" :residue 0]
-["tests/impl/telemetry-jit-yield.lisp" :residue 572]
+["tests/impl/telemetry-jit-yield.lisp" :residue 575]
 ["tests/impl/tier.lisp" :residue 0]
 ["tests/impl/trace.lisp" :residue 0]
 ["tests/impl/typed-int-ops.lisp" :residue 0]
@@ -62,7 +62,7 @@
 ["tests/lang/abort-unwind-waits.lisp" :residue 0]
 ["tests/lang/abort-waits-for-operation.lisp" :residue 0]
 ["tests/lang/agents-index.lisp" :residue 0]
-["tests/lang/agents-links.lisp" :residue 80 :note
+["tests/lang/agents-links.lisp" :residue 96 :note
  "each generated index the tree tracks adds to the count"]
 ["tests/lang/agents-tree.lisp" :residue 0]
 ["tests/lang/agents-write.lisp" :residue 0]
@@ -90,7 +90,7 @@
 ["tests/lang/callable.lisp" :residue 0]
 ["tests/lang/callable-resume.lisp" :residue 0]
 ["tests/lang/call-immediate.lisp" :residue 0]
-["tests/lang/call-operands.lisp" :residue 48]
+["tests/lang/call-operands.lisp" :residue 51]
 ["tests/lang/call-u16.lisp" :residue 0]
 ["tests/lang/caps-ambient.lisp" :residue 0]
 ["tests/lang/caps-creator.lisp" :residue 0]

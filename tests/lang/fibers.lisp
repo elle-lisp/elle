@@ -1,7 +1,6 @@
-(elle/epoch 13)
-# audited: 2026-09-28
+(elle/epoch 20)
+# audited: 2026-11-30
 # Fiber yield and resume: value order, signal masks, nested resumes, and the parent and child chain.
-# tests/AGENTS.md
 # docs/signals/fibers.md
 
 ## ── Yield and resume order ──────────────────────────────────────────
@@ -126,7 +125,7 @@
 
 ## ── Signal masks ────────────────────────────────────────────────────
 
-# mask=2 catches SIG_YIELD (bit 2)
+# mask=2 catches SIG_YIELD, whose value is 2
 (let [f (fiber/new (fn [] (yield 42)) 2)]
   (assert (= (fiber/resume f) 42) "signal mask: yield caught by mask=2"))
 
@@ -137,7 +136,7 @@
     (assert (= (fiber/resume wrapper) 42)
             "signal mask: uncaught yield propagates to parent")))
 
-# mask=1 catches SIG_ERROR (bit 1)
+# mask=1 catches SIG_ERROR, whose value is 1
 (let [f (fiber/new (fn [] (emit :error 99)) 1)]
   (assert (= (fiber/resume f) 99) "signal mask: error caught by mask=1"))
 

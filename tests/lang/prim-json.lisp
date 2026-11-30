@@ -1,7 +1,7 @@
-(elle/epoch 12)
-# audited: 2026-09-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # JSON parsing, serialization, round trips and errors behave as documented.
-# src/primitives/json/README.md
+# docs/json.md
 #
 
 ## ── json/parse basics ──────────────────────────────────────────────

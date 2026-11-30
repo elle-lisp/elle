@@ -1,6 +1,6 @@
 # The mechanism
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-29 -->
 
 The RC-instruction machinery the [rules](rules.md) constrain: how each
 instruction names its region, and when a static slot may stand in. Two nets keep
@@ -221,7 +221,7 @@ still name them. The table names the document that holds each one now.
 | A compiled capture cell is frame-held exactly as its binding is | [relocate.md](relocate.md) |
 | A move that crosses a read through the cell it frees is declined | [relocate.md](relocate.md) |
 | What the exemption keeps, a channel must still run | [relocate.md](relocate.md) |
-| A collector parameter takes the moved reference over itself | [relocate.md](relocate.md) |
+| A collector parameter takes the moved reference over itself | [handoff.md](handoff.md) |
 | The relocation point outlives the block, and a branch merge inherits it | [replicate.md](replicate.md) |
 | Self-cancelling is a property of the ROUTE, not of the region's class | [replicate.md](replicate.md) |
 | What the fall-through owes, a signal exit owes too | [signalexit.md](signalexit.md) |

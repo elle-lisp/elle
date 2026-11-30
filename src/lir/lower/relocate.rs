@@ -12,7 +12,9 @@ use super::*;
 mod armpoint;
 mod arms;
 mod breakpoint;
+mod moved;
 pub(crate) use armpoint::{BoundOperand, OperandArmEnd, PointKind, TailOperandArm};
+pub(crate) use moved::TailMoves;
 
 /// A position some path leaves the release stream at, into which a release
 /// emitted later may be MOVED or REPLICATED.
@@ -203,9 +205,9 @@ impl<'a> Lowerer<'a> {
     ///
     /// `exempt` is read off the call itself: the regions the callee, the VALUE
     /// of an argument that takes the move, the call's result placeholder, or a
-    /// deferred channel name. An argument in `retained` moves none of the
-    /// frame's references, so it exempts nothing. The call then opens the
-    /// points of its operands' arms ([`Self::open_operand_arm_points`]).
+    /// deferred channel name. `moves` holds what the operands were loaded from
+    /// and the argument half ([`TailMoves`]). The call then opens the points of
+    /// its operands' arms ([`Self::open_operand_arm_points`]).
     ///
     /// docs/impl/region/relocate.md
     /// docs/impl/region/operand.md
@@ -214,15 +216,9 @@ impl<'a> Lowerer<'a> {
         call_id: HirId,
         func: &Hir,
         args: &[crate::hir::CallArg],
-        operands: &[Reg],
-        retained: &rustc_hash::FxHashSet<HirId>,
+        moves: TailMoves,
     ) {
-        // Which slots the operands now on the stack came from, read off the
-        // emitted instructions rather than the HIR. ANF may have bound an operand
-        // to a synthetic binding whose region the syntax walk below does not
-        // connect back to this call. The load that put it on the stack is right
-        // here either way.
-        let loaded = self.loaded_from(|r| operands.contains(&r));
+        let TailMoves { loaded, regions } = moves;
         let mut exempt = rustc_hash::FxHashSet::default();
         if let Some(&r) = self.region_info.alloc_region.get(&call_id) {
             exempt.insert(self.region_info.merged_root(r));
@@ -244,19 +240,7 @@ impl<'a> Lowerer<'a> {
         // The argument half is reconsidered per region before it joins `exempt`,
         // so a region the CALLEE or the call's own result already exempts keeps
         // that exemption whatever an argument names.
-        let moved: Vec<&crate::hir::CallArg> = args
-            .iter()
-            .filter(|a| !retained.contains(&a.expr.id))
-            .collect();
-        let mut by_args = rustc_hash::FxHashSet::default();
-        for a in &moved {
-            self.region_info
-                .operand_value_regions(&a.expr, &mut by_args);
-        }
-        for a in &moved {
-            self.drop_leaf_only_exemptions(&a.expr, &loaded, &mut by_args);
-        }
-        exempt.extend(by_args);
+        exempt.extend(regions);
         // This call dominates every position after it in the block, so it alone
         // covers them and every earlier point is dropped. Dropping a licence to
         // replicate can only over-keep.
@@ -270,68 +254,5 @@ impl<'a> Lowerer<'a> {
         let point = super::TailExitHoist::new(kind, block, at, loaded, exempt);
         self.tail_exit_hoist.push(point);
         self.open_operand_arm_points(call_id, func, args, &fixed);
-    }
-
-    /// The local slots and capture indices the open block's loads into
-    /// registers `wanted` selects read from — what an operand now on the stack
-    /// was loaded from, read off the emitted instructions.
-    fn loaded_from(&self, wanted: impl Fn(Reg) -> bool) -> LoadedFrom {
-        let mut loaded = LoadedFrom::default();
-        for i in self.built().open_instrs(0) {
-            match i {
-                InstrRef::LoadLocal { dst, slot } if wanted(dst) => {
-                    loaded.locals.insert(slot);
-                }
-                InstrRef::LoadCapture { dst, index } | InstrRef::LoadCaptureRaw { dst, index }
-                    if wanted(dst) =>
-                {
-                    loaded.captures.insert(index);
-                }
-                _ => {}
-            }
-        }
-        loaded
-    }
-
-    /// Take back the exemption of a region a destructured leaf argument only
-    /// NAMES, one region at a time.
-    ///
-    /// Every other binding that names a region names the whole value. A region
-    /// a leaf's rest name HOLDS keeps its exemption outright. Each remaining one
-    /// keeps it where the call passes the very slot that region's release route
-    /// loads. A region with no recorded slot releases by id and keeps it too,
-    /// there being no slot to compare.
-    ///
-    /// docs/impl/region/relocate.md
-    fn drop_leaf_only_exemptions(
-        &self,
-        h: &Hir,
-        loaded: &LoadedFrom,
-        exempt: &mut rustc_hash::FxHashSet<crate::hir::region::Region>,
-    ) {
-        let HirKind::Var(b) = &h.kind else { return };
-        if !self.region_info.destructure_leaf_bindings.contains(b) {
-            return;
-        }
-        for &r in self
-            .region_info
-            .binding_source_regions
-            .get(b)
-            .into_iter()
-            .flatten()
-        {
-            let root = self.region_info.merged_root(r);
-            if self.region_info.names_built_rest_collection(*b, root) {
-                continue;
-            }
-            let moved = match self.region_to_slot.get(&root) {
-                Some(super::ValueSlot::Local(s)) => loaded.locals.contains(s),
-                Some(super::ValueSlot::Env(i)) => loaded.captures.contains(i),
-                None => true,
-            };
-            if !moved {
-                exempt.remove(&root);
-            }
-        }
     }
 }

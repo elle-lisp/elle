@@ -310,8 +310,8 @@
 ## Ordering dispatch: a proven number/number pair takes the silent opcode; the
 ## other comparable families (strings and keywords, whose mutability mix the
 ## type lattice cannot pin) go through the ordering NativeFn called as a
-## VALUE — the documented dynamic form (docs/intrinsics.md § Intrinsics as
-## callable values), which validates at runtime exactly like the wrapper's
+## VALUE — the documented dynamic form (docs/intrinsics.md), which
+## validates at runtime exactly like the wrapper's
 ## own contract promises. check-comparable has already rejected everything
 ## the native would.
 
@@ -750,7 +750,7 @@
 ## The second drives :iter, and rebuilds through :Collection :empty/:conj when
 ## the operator answers with a collection of the same kind. A builtin family
 ## reaches neither: `trait/op` and `trait/iterable?` (src/primitives/traits.rs)
-## answer nil and false for one. docs/traits.md § Collection operators.
+## answer nil and false for one. docs/traits.md
 
 (defn map [f coll]
   "Apply f to each element of coll, returning a new collection of the same type. Type-preserving: lists return lists, arrays return arrays, sets return sets. A :map trait method, or :iter with :empty and :conj, carries a collection of any other kind."
@@ -760,10 +760,13 @@
       (trait/iterable? coll)
         (trait/rebuild coll (map f (trait/elements coll)))
       (or (array? coll) (string? coll) (bytes? coll))
+        # A mutable collection's length is read on every step, since f may push
+        # or pop; an immutable one's cannot change (docs/loops.md).
         (let* [len (length coll)
+               live (mutable? coll)
                acc @[]]
           (def @i 0)
-          (while (< i len)
+          (while (< i (if live (length coll) len))
             (push acc (f (get coll i)))
             (assign i (+ i 1)))
           (if (mutable? coll) acc (freeze acc)))
@@ -795,10 +798,12 @@
       (trait/iterable? coll)
         (trait/rebuild coll (filter p (trait/elements coll)))
       (or (array? coll) (string? coll) (bytes? coll))
+        # Read as map reads it: live for a mutable collection.
         (let* [len (length coll)
+               live (mutable? coll)
                acc @[]]
           (def @i 0)
-          (while (< i len)
+          (while (< i (if live (length coll) len))
             (let [item (get coll i)]
               (when (p item) (push acc item)))
             (assign i (+ i 1)))
@@ -858,7 +863,7 @@
         (if (empty? coll)
           true
           (if (pred (first coll)) (all? pred (rest coll)) false))
-      (or (array? coll) (array? coll))
+      (array? coll)
         (letrec [loop (fn (i)
                         (if (>= i (length coll))
                           true
@@ -881,7 +886,7 @@
         (if (empty? coll)
           false
           (if (pred (first coll)) true (any? pred (rest coll))))
-      (or (array? coll) (array? coll))
+      (array? coll)
         (letrec [loop (fn (i)
                         (if (>= i (length coll))
                           false
@@ -903,7 +908,7 @@
         (if (empty? coll)
           nil
           (if (pred (first coll)) (first coll) (find pred (rest coll))))
-      (or (array? coll) (array? coll))
+      (array? coll)
         (letrec [loop (fn (i)
                         (if (>= i (length coll))
                           nil
@@ -928,7 +933,7 @@
                         nil
                         (if (pred (first l)) i (go (+ i 1) (rest l)))))]
           (go 0 coll))
-      (or (array? coll) (array? coll))
+      (array? coll)
         (letrec [loop (fn (i)
                         (if (>= i (length coll))
                           nil
@@ -948,7 +953,7 @@
       (trait/iterable? coll) (count pred (trait/elements coll))
       (or (pair? coll) (empty? coll))
         (fold (fn (n x) (if (pred x) (+ n 1) n)) 0 coll)
-      (or (array? coll) (array? coll))
+      (array? coll)
         (letrec [loop (fn (i n)
                         (if (>= i (length coll))
                           n
@@ -2066,6 +2071,7 @@
    :shutdown — (fn [&named timeout deadline]) signal shutdown; pump-fn executes it."
   (let [backend (io/backend :async (*io-keepalive*))
         runnable @[]
+        queued @{}  # fiber → how many places it holds in runnable
         pending @{}  # id → fiber (I/O submissions)
         fiber-io @{}  # fiber → id (reverse lookup for io/cancel)
         fiber-park @{}  # fiber → park key (reverse lookup for queue eviction)
@@ -2105,6 +2111,20 @@
                  (or (= (get completed fiber) :ok) (contains? joined fiber)))
         (del completed fiber)
         (del joined fiber)))
+
+    (defn enqueue [fiber]
+      "Put `fiber` on the run queue, and count its place there."
+      (push runnable fiber)
+      (put queued fiber (+ (get queued fiber 0) 1)))
+
+    (defn dequeue []
+      "Take the next fiber off the run queue, and uncount its place. The
+       count is what lets `complete-fiber` skip the scan of a queue the
+       finished fiber is not in, so N completions cost O(N), not O(N²)."
+      (let* [fiber (pop runnable)
+             n (- (get queued fiber 1) 1)]
+        (if (zero? n) (del queued fiber) (put queued fiber n))
+        fiber))
 
     (defn leave-array [q fiber]
       "Take every occurrence of `fiber` out of the array `q`."
@@ -2178,8 +2198,11 @@
                               # left there it is resumed once more and completes a second time,
                               # writing a record for a failure whose mark `retire-fiber` already
                               # dropped, which the loop's tail then reads as a failure nobody
-                              # observed.
-                              (leave-array runnable fiber)
+                              # observed. A fiber that ran was taken off the queue first, so
+                              # only one still counted there costs a scan.
+                              (when (has? queued fiber)
+                                (leave-array runnable fiber)
+                                (del queued fiber))
                               # Give back the operation this fiber was waiting on. `pending` and
                               # `fiber-io` are the two halves of one pairing, so both go; the
                               # submission itself is cancelled because the only fiber that could
@@ -2464,9 +2487,9 @@
                                                  (let [lf (import/loader-fiber
                                                             fiber
                                                             (fiber/value fiber))]
-                                                   (push runnable lf)
+                                                   (enqueue lf)
                                                    (handle-join fiber lf))
-                                               true (push runnable fiber))))]
+                                               true (enqueue fiber))))]
 
       (defn process-completions [timeout deadline]
         "Wait for I/O completions and route fibers."
@@ -2522,7 +2545,7 @@
         (while (> (length runnable) 0)
           (when (> (length aborting) 0) (process-completions 0 nil))
           (when (> (length runnable) 0)
-            (let [fiber (pop runnable)]
+            (let [fiber (dequeue)]
               (let [status (fiber/status fiber)]
                 (cond
                   (= status :dead)
@@ -2576,7 +2599,7 @@
           (add scheduler-killed fiber)
           (protect (fiber/cancel fiber {:error :shutdown})))
         (while (> (length runnable) 0)
-          (let [fiber (pop runnable)]
+          (let [fiber (dequeue)]
             (add scheduler-killed fiber)
             (protect (fiber/cancel fiber {:error :shutdown})))))
 
@@ -2642,7 +2665,7 @@
           (del entry-fibers f))
         (each f in (->array scheduler-killed)
           (del scheduler-killed f))
-        (while (> (length runnable) 0) (pop runnable)))
+        (while (> (length runnable) 0) (dequeue)))
 
       (defn report []
         "What the loop is waiting for right now, and what it still
@@ -2666,7 +2689,7 @@
 
       {:spawn  # scheduler-fn: register fiber
          (fn (fiber)
-           (push runnable fiber)
+           (enqueue fiber)
            fiber)
        :step step
        :report report

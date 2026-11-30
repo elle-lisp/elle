@@ -1,7 +1,7 @@
 // audited: 2026-11-30
 //! How the expander walks a list, an array, a struct or a set literal, mutable or not.
 //!
-//! src/syntax/expand/AGENTS.md
+//! src/syntax/expand/overview.md
 
 use super::*;
 

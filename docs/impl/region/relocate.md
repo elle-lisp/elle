@@ -1,6 +1,6 @@
 # A release past a frame-replacing tail call
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-29 -->
 
 Every release the lowerer emits after a `TailCall` is dead on the closure path,
 and what it costs to move one ahead of that call.
@@ -374,6 +374,18 @@ covers every stranding tail path of an admitted cycle
 closure that captures the member completes its own activation before the
 enclosing letrec's later uses, so deferring there frees the region early.
 
+The demise reading excludes a release that an **argument** owns as well. A
+parameter can be its own callee: `(self self (- n 1))`, or a `let` alias
+`(s s …)` of it. The frame holds one reference to that closure's region, and the
+release the call strands is that reference. The Rule 5 move hands it to the new
+activation's parameter, so a deferral spends it a second time and frees the
+closure while the recursion still runs it. A callee region that a moved argument
+carries therefore does not defer, and the reading of moved arguments is the one
+the exemption above makes (`TailMoves`).
+`self_passing_tail_call_releases_the_callee_once`, in
+[runtime::tests::ownership::selfrec](../../../src/runtime/tests/ownership/selfrec/selfarg.rs),
+pins it.
+
 The sibling's forward **cell** is not the callee's own region. It relocates like
 any other holder, and its cascade drops the `cell ⊇ closure` edge ahead of the
 call. What the deferral drops afterwards is the frame's own slot reference, the
@@ -413,44 +425,3 @@ grows once per call.
 `runtime::tests::ownership::jit::region_ownership_module_member_call_under_jit`
 pins it. Its compiled-caller reading sits beside the interpreter's in
 `runtime::tests::ownership::selfrec::region_ownership_reclaims_module_factory_per_call`.
-
-### A collector parameter takes the moved reference over itself
-
-The exemption above is a claim about the **callee's owned-param release**: the
-caller drops its release of a moved argument because the callee's release of
-that parameter consumes the reference. A `&`, `&keys`, or `&named` parameter is
-where that claim runs out. Its binding names the collected list or struct, not
-the argument. The collected value is built in a region of its own, with its own
-reference on each member (`alloc_obj`'s cross-region incref). So the callee's one
-release frees the collection and drops the collection's reference, never the
-caller's moved one. The move arrives and nothing consumes it: one region per
-collected argument per call, plus its cascade.
-
-The runtime closes it where the collection is built (`populate_env` in
-[src/vm/env.rs](../../../src/vm/env.rs)). On a **move**, the surplus reference
-is released once the collected value holds its own. The calls that move are a
-tail call and an FFI callback, which pass `ArgRefs::Move`. The release does
-not depend on the collector kind. The reference is surplus because the argument
-went into a collection rather than into an env slot, which is true of all three.
-
-A tail callee the JIT compiled builds its `&` list in its own prologue, which
-releases nothing, and the JIT compiles no `&keys`/`&named` collector. So the
-resolver resolves the surplus regions when it builds the pending call, and the
-trampoline releases them once the callee returns, whatever it returns. They
-cannot be resolved after the call: a page freed during it may be recycled into
-a fresh region, and an argument read through that page names the wrong one. A
-compiled self tail call's loop releases them once the list is built
-([jit.md](../jit.md)).
-
-Aliasing is what the release must not read past. One value in two argument
-positions arrives with a single moved reference, and a fixed slot or an earlier
-member may already consume it. A second release would free a value still in use.
-So a value is released only where it occurs exactly once across the whole
-argument list, which can leak and never mis-frees.
-
-An ordinary non-tail call moves nothing into a collector
-([handoff.md](handoff.md)). The caller keeps its reference and releases it at
-the argument's own last use, so releasing here would over-free.
-
-[tests/impl/region-collector-arg-move.lisp](../../../tests/impl/region-collector-arg-move.lisp)
-pins the rate for each collector kind against a positional-parameter control.

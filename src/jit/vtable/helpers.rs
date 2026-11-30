@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 //! One Cranelift signature per `elle_jit_*` runtime helper, declared into the
 //! module before any function is translated.
 //!
@@ -122,8 +122,6 @@ pub(crate) fn declare_helpers(module: &mut JITModule) -> Result<RuntimeHelpers, 
     // jit_yield_through_call and fuel_pause:
     // (spilled_ptr, site_idx, vm, ctag, cpay) -> (tag, payload)
     let ytc_sig = make_sig(module, &[I64, I64, I64, I64, I64], &[I64, I64]);
-    // void -> (tag, payload)  (no arguments, returns NIL)
-    let void_to_value = make_sig(module, &[], &[I64, I64]);
     // vm -> void  (vm pointer, no return)
     let vm_to_void = make_sig(module, &[I64], &[]);
     // (I64, I64, I64) -> (): a Value and the vm, or a pointer, a count and the vm
@@ -197,7 +195,6 @@ pub(crate) fn declare_helpers(module: &mut JITModule) -> Result<RuntimeHelpers, 
         array_push: declare(module, "elle_jit_array_push", &value_binary_vm)?,
         array_extend: declare(module, "elle_jit_array_extend", &value_binary_vm)?,
         push_param_frame: declare(module, "elle_jit_push_param_frame", &push_param_sig)?,
-        is_truthy: declare(module, "elle_jit_is_truthy", &value_unary)?,
         make_capture: declare(module, "elle_jit_make_capture", &make_capture_sig)?,
         make_capture_owned: declare(module, "elle_jit_make_capture_owned", &value_unary_vm)?,
         // collect_rest_list and collect_moved_rest_list: (args_ptr, start: I32,
@@ -228,10 +225,6 @@ pub(crate) fn declare_helpers(module: &mut JITModule) -> Result<RuntimeHelpers, 
         fuel_pause: declare(module, "elle_jit_fuel_pause", &ytc_sig)?,
         kill: declare(module, "elle_jit_kill", &vm_only)?,
         has_signal: declare(module, "elle_jit_has_signal", &vm_only)?,
-        region_enter: declare(module, "elle_jit_region_enter", &void_to_value)?,
-        region_exit: declare(module, "elle_jit_region_exit", &void_to_value)?,
-        region_exit_call: declare(module, "elle_jit_region_exit_call", &void_to_value)?,
-        region_rotate: declare(module, "elle_jit_region_rotate", &void_to_value)?,
         incref_region: declare(module, "elle_jit_incref_region", &vm_region_to_void)?,
         decref_region: declare(module, "elle_jit_decref_region", &vm_region_to_void)?,
         decref_value_region: declare(module, "elle_jit_decref_value_region", &three_to_void)?,
@@ -267,9 +260,6 @@ pub(crate) fn declare_helpers(module: &mut JITModule) -> Result<RuntimeHelpers, 
             "elle_jit_resolve_alloc_region_merged",
             &resolve_alloc_region_sig,
         )?,
-        rotate_pools: declare(module, "elle_jit_rotate_pools", &vm_to_void)?,
-        incref: declare(module, "elle_jit_incref", &value_unary)?,
-        decref: declare(module, "elle_jit_decref", &value_unary)?,
         // Intrinsic helpers
         is_empty: declare(module, "elle_jit_is_empty", &value_unary)?,
         is_bool: declare(module, "elle_jit_is_bool", &value_unary)?,

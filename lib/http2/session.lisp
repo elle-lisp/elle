@@ -1,5 +1,5 @@
 (elle/epoch 20)
-# audited: 2026-11-12
+# audited: 2026-11-30
 ## The state of an h2 session, its writer fiber, and everything the session sends.
 ## docs/stdlib/http2/overview.md
 ##
@@ -285,15 +285,12 @@
                     new-val entry:value
                     delta (- new-val old-val)]
                 (put session:remote-settings :initial-window-size new-val)
+                # A negative delta may leave a window below zero, which the
+                # RFC allows; a sender then waits until updates lift it.
                 (when (not (= delta 0))
                   (each sid in (keys session:streams)
                     (when-let [s (get session:streams sid)]
-                      (if (> delta 0)
-                        (stream:apply-window-update s:flow delta)
-                        (let [lock s:flow:lock]
-                          (lock:acquire)
-                          (put s:flow :send-window (+ s:flow:send-window delta))
-                          (lock:release))))))))
+                      (stream:apply-window-update s:flow delta))))))
           (= entry:id C:settings-max-frame-size)
             (begin
               (when (or (< entry:value 16384) (> entry:value 16777215))
@@ -356,6 +353,18 @@
         (apply-remote-settings sess payload))
       (assert (= s1:flow:send-window 70000)
               (concat "settings: adjusted window " (string s1:flow:send-window))))
+
+    # A peer may lower the initial window while streams are open (RFC 9113
+    # §6.9.2), and each open stream's send window falls by the delta.
+    (let [mock-transport {:read nil :write nil :flush nil :close nil}
+          sess (make-session mock-transport "test" false)
+          s1 (get-stream sess 1)]
+      (let [payload (concat (frame:u16->bytes C:settings-initial-window-size)
+                            (frame:u32->bytes 60000))
+            [ok? err] (protect (apply-remote-settings sess payload))]
+        (assert ok? (string "settings: lowering the window applies: " err)))
+      (assert (= s1:flow:send-window 60000)
+              (concat "settings: lowered window " (string s1:flow:send-window))))
 
     # ── SETTINGS validation: ENABLE_PUSH ──
     (let [mock-transport {:read nil :write nil :flush nil :close nil}

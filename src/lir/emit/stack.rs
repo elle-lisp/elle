@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-11-30
 //! Stack simulation helpers for the LIR emitter.
 //!
 //! src/lir/emit/overview.md
@@ -53,15 +53,14 @@ impl super::Emitter {
     }
 
     /// Pop the trailing dead cells from the operand stack, but never below
-    /// `floor` entries. A dead cell is an orphan whose register is not live
-    /// into `target`, so no path from the edge's target reads it.
+    /// `floor` entries. A dead cell holds a register that is not live into
+    /// `target`, so no path from the edge's target reads it.
     ///
-    /// An orphan is a cell `reg_to_stack` does not name, left behind when
-    /// `ensure_on_top` uses DupN to copy a value to the top and the copy is
-    /// then consumed. The original can still hold a value a later block reads,
-    /// so `live_in` decides which orphans are dead. The trim stops at a cell the
-    /// map names, read or not: after a `TailCall` the simulation still names
-    /// the callee and its arguments, where a native callee left one result.
+    /// The cell may be an orphan, one `reg_to_stack` does not name, left behind
+    /// when `ensure_on_top` uses DupN to copy a value to the top and the copy
+    /// is then consumed. It may be a named cell no later instruction reads,
+    /// such as the value `UpdateCapture` pushes back. Either can still hold a
+    /// value a later block reads, so `live_in` alone decides which are dead.
     ///
     /// When control flow branches, one path may leave a dead cell another
     /// path does not, and the paths reach their merge at different depths.
@@ -85,19 +84,15 @@ impl super::Emitter {
     /// one that fixes it.
     pub(super) fn pop_trailing_dead_to(&mut self, floor: usize, target: Label) {
         while self.stack.len() > floor {
-            let top = self.stack.len() - 1;
-            let reg = self.stack[top];
-            let named = self.reg_to_stack.get(&reg) == Some(&top);
+            let reg = self.stack[self.stack.len() - 1];
             let read = self
                 .live_in
                 .get(&target)
                 .is_some_and(|live| live.contains(reg));
-            if named || read {
+            if read {
                 break;
             }
-            // An orphan owns no `reg_to_stack` entry, so only the cell goes.
-            self.bytecode.emit(Instruction::Pop);
-            self.stack.pop();
+            self.pop_cell();
         }
     }
 
@@ -114,14 +109,19 @@ impl super::Emitter {
     /// this block pushed and every surplus cell is dead.
     pub(super) fn pop_to(&mut self, floor: usize) {
         while self.stack.len() > floor {
-            self.bytecode.emit(Instruction::Pop);
-            let top = self.stack.len() - 1;
-            let reg = self.stack.pop().expect("len checked above");
-            // Only a canonical entry owns its `reg_to_stack` record; an orphan
-            // names a position some other cell holds, which must stay.
-            if self.reg_to_stack.get(&reg) == Some(&top) {
-                self.reg_to_stack.remove(&reg);
-            }
+            self.pop_cell();
+        }
+    }
+
+    /// Emit a `Pop` for the top cell, whatever it holds, and drop it from the
+    /// simulation. Only a canonical entry owns its `reg_to_stack` record; an
+    /// orphan's register names a position some other cell holds, which stays.
+    fn pop_cell(&mut self) {
+        self.bytecode.emit(Instruction::Pop);
+        let top = self.stack.len() - 1;
+        let reg = self.stack.pop().expect("pop_cell on an empty simulation");
+        if self.reg_to_stack.get(&reg) == Some(&top) {
+            self.reg_to_stack.remove(&reg);
         }
     }
 

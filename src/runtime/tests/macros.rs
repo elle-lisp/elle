@@ -1,7 +1,7 @@
-// audited: 2026-10-07
+// audited: 2026-11-30
 //! When a macro's compiled transformer is freed: with the last definition that holds it, on the heap it was compiled on.
 //!
-//! src/syntax/expand/AGENTS.md
+//! src/syntax/expand/overview.md
 
 use super::ownership::{mid_run_discriminator, mid_run_growth};
 use super::*;

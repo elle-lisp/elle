@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # The runner's charge ledger, part 4 of 4: the objects each file's second run in-process leaves live in the runner's heap.
 (producer "elle test")
 ["tests/lang/file-content.lisp" :objects 23]
@@ -32,9 +32,13 @@
 ["tests/lang/recur-nested.lisp" :objects 23]
 ["tests/lang/recur-mutual-reassign.lisp" :objects 23]
 ["tests/lang/recur-reassign.lisp" :objects 23]
+["tests/lang/sdl3-pixfmt.lisp" :objects 23]
+["tests/lang/sdl3-text.lisp" :objects 23]
+["tests/lang/sdl3-wav.lisp" :objects 23]
 ["tests/lang/splice-merge.lisp" :objects 23]
 ["tests/lang/joint-signals.lisp" :objects 23]
 ["tests/lang/assigned-arity.lisp" :objects 23]
+["tests/lang/aws-sigv4.lisp" :objects 23]
 ["tests/lang/binding-views.lisp" :objects 23]
 ["tests/lang/import-request.lisp" :objects 23]
 ["tests/lang/module-purity.lisp" :objects 23]
@@ -136,6 +140,7 @@
 ["tests/lang/views.lisp" :objects 23]
 ["tests/impl/place-once.lisp" :objects 23]
 ["tests/impl/region-view-leak.lisp" :objects 23]
+["tests/impl/sched-spawn-scaling.lisp" :objects 23]
 ["tests/lang/quoting.lisp" :objects 31]
 ["tests/lang/eachgrow.lisp" :objects 23]
 ["tests/lang/prelude-shapes.lisp" :objects 23]

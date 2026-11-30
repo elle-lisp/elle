@@ -1,6 +1,6 @@
-// audited: 2026-09-28
+// audited: 2026-11-29
 //! Unit tests for the LSP compiler state (`super` is the parent impl module).
-//! src/lsp/AGENTS.md
+//! src/lsp/overview.md
 //! docs/impl/reader.md
 
 use super::*;
@@ -73,6 +73,57 @@ fn macro_does_not_leak_across_documents() {
         assert!(
             !has_def(&state, b, "leaked"),
             "macro leaked from document A into document B"
+        );
+    });
+}
+
+/// The lint codes of the document's diagnostics.
+fn diagnostic_rules(state: &CompilerState, uri: &str) -> Vec<String> {
+    state
+        .get_document(uri)
+        .map(|d| d.diagnostics.iter().map(|x| x.rule.to_string()).collect())
+        .unwrap_or_default()
+}
+
+// A name no document defines is reported, as `elle lint` reports it.
+#[test]
+fn an_undefined_name_is_a_diagnostic() {
+    crate::value::arena::with_test_region(|| {
+        let mut state = CompilerState::new();
+        let uri = "file:///home/u/proj/lone.lisp";
+        state.on_document_open(uri.to_string(), "(+ defined-nowhere 1)\n".to_string());
+        state.compile_document(uri);
+        assert!(
+            diagnostic_rules(&state, uri)
+                .iter()
+                .any(|r| r == "undefined-variable"),
+            "an undefined name is a diagnostic; got {:?}",
+            diagnostic_rules(&state, uri)
+        );
+    });
+}
+
+// Isolation spec: a top-level `def` in document A is not in scope while
+// document B compiles. The counter-factual is a shared instance that keeps A's
+// global: B's use of the name then resolves, and B reports no undefined name.
+#[test]
+fn def_does_not_leak_across_documents() {
+    crate::value::arena::with_test_region(|| {
+        let mut state = CompilerState::new();
+        let a = "file:///home/u/proj/a.lisp";
+        let b = "file:///home/u/proj/b.lisp";
+        state.on_document_open(a.to_string(), "(def only-in-a 1)\n".to_string());
+        state.compile_document(a);
+        assert!(has_def(&state, a, "only-in-a"), "A defines only-in-a");
+
+        state.on_document_open(b.to_string(), "(+ only-in-a 1)\n".to_string());
+        state.compile_document(b);
+        assert!(
+            diagnostic_rules(&state, b)
+                .iter()
+                .any(|r| r == "undefined-variable"),
+            "B's use of A's def is undefined; got {:?}",
+            diagnostic_rules(&state, b)
         );
     });
 }

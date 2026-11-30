@@ -1,6 +1,6 @@
 # Dissolution: the scalar terminals
 
-<!-- audited: 2026-10-26 -->
+<!-- audited: 2026-11-29 -->
 
 How a fused loop ends in a scalar: `fold`, `count`, and the four searches.
 `reduce` is `fold` under a second name.
@@ -214,8 +214,8 @@ that count in place of the base index. A `map` prefix and a `take-while`
 preserve both the count and the order of the elements, so there the base index
 is already the answer.
 
-As for a fold or a count, a search does not fuse over a mutable `@array` base,
-whose length each array arm re-reads per iteration.
+As for a fold or a count, a search does not fuse over a mutable `@array` base
+([the mutable-array arm](../dissolution.md)).
 
 A lone search never reorders and needs no purity gate, exactly as a lone `count`
 needs none. Over a prefix it carries the composition gate like every other

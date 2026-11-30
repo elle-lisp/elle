@@ -1,7 +1,7 @@
-(elle/epoch 15)
-# audited: 2026-11-17
+(elle/epoch 19)
+# audited: 2026-11-29
 # A collector parameter takes over the reference a frame-replacing tail call moves into it.
-# docs/impl/region/relocate.md
+# docs/impl/region/handoff.md
 #
 # A tail call MOVES its arguments: the caller does not incref them, and the
 # release it never runs is the reference the callee's owned-param release

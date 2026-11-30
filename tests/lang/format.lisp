@@ -1,7 +1,7 @@
-(elle/epoch 18)
-# audited: 2026-11-20
+(elle/epoch 20)
+# audited: 2026-11-30
 # string/format: positional and named substitution, format specifications, how a value renders, and the errors.
-# src/primitives/format/AGENTS.md
+# docs/strings.md
 
 # ============================================================================
 # string/format — positional interpolation

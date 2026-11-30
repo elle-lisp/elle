@@ -1,8 +1,7 @@
-// audited: 2026-11-11
+// audited: 2026-11-30
 //! I/O a compiled module asks for at the top level, with no scheduler to take
 //! it: the backend it reaches and the answer it reads back.
 //!
-//! src/wasm/AGENTS.md
 //! docs/impl/io/overview.md
 //! docs/impl/io/inflight.md
 

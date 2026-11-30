@@ -1,8 +1,8 @@
-// audited: 2026-11-23
+// audited: 2026-11-30
 // The case count a property test names reaches proptest unchanged, and
 // proptest alone puts PROPTEST_CASES over it.
 //
-// tests/AGENTS.md
+// tests/overview.md
 
 /// The counter-factual: a helper that read `PROPTEST_CASES` answers the
 /// variable's count instead of the one the test named. It reads the same as

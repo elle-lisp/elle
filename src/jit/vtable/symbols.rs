@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 //! One `builder.symbol` line per `elle_jit_*` helper: the address the JIT
 //! linker resolves each name to.
 //!
@@ -42,10 +42,6 @@ pub(crate) fn register_symbols(builder: &mut JITBuilder) {
     builder.symbol("elle_jit_gt", runtime::elle_jit_gt as *const u8);
     builder.symbol("elle_jit_ge", runtime::elle_jit_ge as *const u8);
     builder.symbol("elle_jit_is_nil", runtime::elle_jit_is_nil as *const u8);
-    builder.symbol(
-        "elle_jit_is_truthy",
-        runtime::elle_jit_is_truthy as *const u8,
-    );
 
     // Data structure, lbox, call, and yield helpers
     builder.symbol("elle_jit_pair", dispatch::elle_jit_pair as *const u8);
@@ -229,22 +225,6 @@ pub(crate) fn register_symbols(builder: &mut JITBuilder) {
         dispatch::elle_jit_has_signal as *const u8,
     );
     builder.symbol(
-        "elle_jit_region_enter",
-        dispatch::elle_jit_region_enter as *const u8,
-    );
-    builder.symbol(
-        "elle_jit_region_exit",
-        dispatch::elle_jit_region_exit as *const u8,
-    );
-    builder.symbol(
-        "elle_jit_region_exit_call",
-        dispatch::elle_jit_region_exit_call as *const u8,
-    );
-    builder.symbol(
-        "elle_jit_region_rotate",
-        dispatch::elle_jit_region_rotate as *const u8,
-    );
-    builder.symbol(
         "elle_jit_incref_region",
         dispatch::elle_jit_incref_region as *const u8,
     );
@@ -304,12 +284,6 @@ pub(crate) fn register_symbols(builder: &mut JITBuilder) {
         "elle_jit_resolve_alloc_region_merged",
         dispatch::elle_jit_resolve_alloc_region_merged as *const u8,
     );
-    builder.symbol(
-        "elle_jit_rotate_pools",
-        dispatch::elle_jit_rotate_pools as *const u8,
-    );
-    builder.symbol("elle_jit_incref", dispatch::elle_jit_incref as *const u8);
-    builder.symbol("elle_jit_decref", dispatch::elle_jit_decref as *const u8);
     // Intrinsic helpers
     builder.symbol("elle_jit_is_empty", runtime::elle_jit_is_empty as *const u8);
     builder.symbol("elle_jit_is_bool", runtime::elle_jit_is_bool as *const u8);

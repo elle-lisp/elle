@@ -1,11 +1,11 @@
-# Elle AWS Client
+# aws
 
-<!-- audited: 2026-11-12 -->
+<!-- audited: 2026-11-30 -->
 
 An AWS client in Elle: SigV4 signing, HTTPS over the tls plugin, and service modules generated from AWS Smithy models.
 
-[AGENTS.md](AGENTS.md) holds the files, the generator and the invariants.
-This guide holds what a caller needs.
+[aws/overview.md](aws/overview.md) holds the files, the generator and the
+invariants. This guide holds what a caller needs.
 
 ## Loading
 
@@ -20,9 +20,11 @@ timestamp, and the `std/tls` module built from `(import "plugin/tls")`:
                       :tls ((import "std/tls") tls-plugin)))
 ```
 
-Importing `std/aws` reads the credentials from `AWS_ACCESS_KEY_ID`,
-`AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN`. The default region is
-`AWS_DEFAULT_REGION`, then `AWS_REGION`, then `us-east-1`.
+The credentials are the `:creds` argument, a struct of `:access-key`,
+`:secret-key` and an optional `:session-token`. Without it, a call of the
+module reads them from `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and
+`AWS_SESSION_TOKEN`. The default region is `AWS_DEFAULT_REGION`, then
+`AWS_REGION`, then `us-east-1`.
 
 ## A request
 
@@ -34,6 +36,18 @@ name, a method, a path, and an optional struct of `:region`, `:query`,
 (defn list-buckets [aws]
   "S3's ListBuckets answer for us-east-1."
   (aws:request "s3" "GET" "/" {:region "us-east-1"}))
+```
+
+The path and `:query` go in unencoded, and the client encodes both as SigV4
+signs them. `:query` is a sequence of `[key value]` pairs, sent sorted, and a
+nil value sends the key alone. A query string is refused with a
+`:type-error`, because a value holding `&` or `=` cannot be split back out:
+
+```lisp
+(defn list-objects [aws bucket prefix]
+  "Up to two keys of BUCKET that start with PREFIX."
+  (aws:request "s3" "GET" (string "/" bucket)
+               {:query [["list-type" "2"] ["prefix" prefix] ["max-keys" "2"]]}))
 ```
 
 Each request opens its own TLS connection and closes it. The answer is
@@ -59,8 +73,8 @@ elle tools/aws/aws-gen.lisp -- s3 dynamodb sts
 
 A generated function takes its required members positionally, sorted by
 member name, and every other member as a keyword argument. For a REST
-service, the required members are the URI labels and the required query
-parameters. `:region` and the other keys `aws:request` reads pass through
+service, the required members are the URI labels, then the required query
+parameters, each group sorted by name. `:region` and the other keys `aws:request` reads pass through
 as keyword arguments too. Every module exports `:api-version`:
 
 ```lisp
@@ -75,7 +89,3 @@ as keyword arguments too. Every module exports `:api-version`:
                       :duration-seconds "3600")
      s3:api-version]))
 ```
-
-The REST generator (restXml and restJson1, so S3 and Lambda) writes a
-`let*` binding form that epoch 12 no longer reads, so those generated
-modules do not compile today.

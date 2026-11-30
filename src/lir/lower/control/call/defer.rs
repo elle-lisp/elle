@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! Whether a tail call's callee closure dies at the call, so the new
 //! activation must take over the release the frame replacement strands.
 //!
@@ -7,6 +7,7 @@
 //! docs/impl/region/relocate.md
 
 use super::*;
+use crate::lir::lower::relocate::TailMoves;
 
 impl<'a> Lowerer<'a> {
     /// Does this tail call's callee CLOSURE die at the call node? That is, is it a
@@ -22,7 +23,7 @@ impl<'a> Lowerer<'a> {
     /// nothing about this node's own demises can answer for it. Each channel's arm
     /// below carries its own argument.
     ///
-    /// Every other callee is decided by two facts, from two sources:
+    /// Every other callee is decided by three facts:
     /// - **region-locality** (a region fact): the callee's region demises at this
     ///   call's `decref_point` (this node), or the branch-arm window anchored its
     ///   release past a branch this call leaves (`anchored_callee_calls`). AND its
@@ -39,7 +40,12 @@ impl<'a> Lowerer<'a> {
     ///   must not be freed by the new activation. This reads the one escape
     ///   analysis every consumer reads, in place of the region-level
     ///   `suppressed_decref_regions` proxy.
-    pub(super) fn tail_callee_defers_release(&self, func: &Hir) -> bool {
+    /// - **the move**: no argument the call moves carries the region (`moves`).
+    ///   The frame holds one reference, and the release the call strands is it.
+    ///   A moved argument hands that reference to the new activation's
+    ///   parameter (Rule 5), so a deferral would spend it twice. `(self self …)`
+    ///   is the shape: a parameter passed as its own callee.
+    pub(super) fn tail_callee_defers_release(&self, func: &Hir, moves: &TailMoves) -> bool {
         let Some(call_id) = self.current_hir_id else {
             return false;
         };
@@ -183,22 +189,32 @@ impl<'a> Lowerer<'a> {
         {
             return false;
         }
-        // Region-locality, then escape: the two facts the doc comment names. A
-        // release the branch-arm window anchored past a branch this call leaves
-        // is the call's to defer as well (docs/impl/region/window.md).
+        // Region-locality, the move, then escape: the three facts the doc
+        // comment names. A release the branch-arm window anchored past a branch
+        // this call leaves is the call's to defer as well
+        // (docs/impl/region/window.md).
         let dying = self.decrefs_by_decref_point.get(&call_id);
         let anchored = self.region_info.anchored_callee_calls.get(&call_id);
         if dying.is_none() && anchored.is_none() {
             return false;
         }
-        let dies_here = func_regions.iter().any(|r| {
-            (dying.is_some_and(|d| d.contains(r)) || anchored.is_some_and(|a| a.contains(r)))
-                && !self.region_info.suppressed_decref_regions.contains(r)
-        });
+        let dying_here: Vec<_> = func_regions
+            .iter()
+            .filter(|r| {
+                (dying.is_some_and(|d| d.contains(r)) || anchored.is_some_and(|a| a.contains(r)))
+                    && !self.region_info.suppressed_decref_regions.contains(r)
+            })
+            .collect();
+        // One dying region a moved argument carries refuses the whole deferral:
+        // the runtime defers the closure's region, whichever of these it is, and
+        // a refusal can only over-keep.
+        let moved_here = dying_here
+            .iter()
+            .any(|r| moves.carries(self.region_info.merged_root(**r)));
         let escapes = match &func.kind {
             HirKind::Var(b) => self.escape_info.binding_escapes_activation(*b),
             _ => self.escape_info.lambda_escapes_definition(func.id),
         };
-        dies_here && !escapes
+        !dying_here.is_empty() && !moved_here && !escapes
     }
 }

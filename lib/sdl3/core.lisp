@@ -1,5 +1,5 @@
-(elle/epoch 15)
-# audited: 2026-11-12
+(elle/epoch 19)
+# audited: 2026-11-29
 ## What every SDL3 submodule shares: the error checks on a C return, and the rectangle types.
 ## docs/stdlib/overview.md
 
@@ -11,7 +11,9 @@
   (def irect-type (ffi/struct @[:int :int :int :int]))
 
   (defn null? [ptr]
-    (= (ptr/to-int ptr) 0))
+    "Whether ptr is NULL. An FFI call answers nil for a NULL :ptr return,
+     and ptr/to-int raises on nil, so nil is tested first."
+    (or (nil? ptr) (= (ptr/to-int ptr) 0)))
 
   (defn error-string []
     "Return the current SDL error string."

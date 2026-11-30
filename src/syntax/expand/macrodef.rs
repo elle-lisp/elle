@@ -1,8 +1,8 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! A macro definition: its name, its parameter list, its template, and the
 //! cell that caches its compiled transformer.
 //!
-//! src/syntax/expand/AGENTS.md
+//! src/syntax/expand/overview.md
 //! docs/macros.md
 
 use super::{Span, Syntax, SyntaxArena};

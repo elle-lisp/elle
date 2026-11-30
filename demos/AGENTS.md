@@ -26,5 +26,4 @@ Up: [..](../AGENTS.md)
 - [nqueens/](nqueens/AGENTS.md) — N-Queens Problem Solver
 - [progress-bar/](progress-bar/AGENTS.md) — Progress Bar OSD
 - [raylib/](raylib/AGENTS.md) — Raylib
-- [scope-alloc/](scope-alloc/AGENTS.md) — Scope-Based Allocation Demo
 - [webserver/](webserver/AGENTS.md) — Web Server + Load Generator

@@ -1,8 +1,8 @@
-(elle/epoch 18)
-## audited: 2026-11-22
+(elle/epoch 19)
+## audited: 2026-11-29
 ## `elle lsp` speaks JSON-RPC on its standard streams: the lifecycle, diagnostics, hover, completion, and its version.
 ## tests/cli/overview.md
-## src/lsp/AGENTS.md
+## src/lsp/overview.md
 ##
 ## Each message is a `Content-Length` header, a blank line, then that many
 ## bytes of JSON. The server's stderr is discarded, so a chatty server cannot
@@ -151,6 +151,38 @@
     (assert (= (get r "id") 2) "completion answers its id")
     (assert (any? (fn [i] (= (get i "label") "+")) items)
             "completion includes +"))
+  (shutdown s))
+
+# The protocol answers a resolve with a CompletionItem. A client that reads
+# `resolveProvider` true sends each selected item back, and a null in its place
+# loses the item.
+(eprintln "scenario: a server that advertises resolve answers it with the item")
+(let [s (start)
+      caps (get (initialize s) "capabilities")
+      item {:label "+" :kind 3}]
+  (when (get (get caps "completionProvider") "resolveProvider")
+    (send s {:jsonrpc "2.0" :id 2 :method "completionItem/resolve" :params item})
+    (let [r (receive s)
+          result (get r "result")]
+      (assert (= (get r "id") 2) "resolve answers its id")
+      (assert (and (struct? result) (= (get result "label") "+"))
+              (string "resolve answers the item it was sent: " r))))
+  (shutdown s))
+
+# JSON-RPC answers a request for a method the server lacks with error -32601,
+# so a client can tell a missing method from an empty answer. A notification
+# takes no answer: the next message read answers the request.
+(eprintln "scenario: an unknown request answers MethodNotFound")
+(let [s (start)]
+  (initialize s)
+  (send s {:jsonrpc "2.0" :method "elle/noSuchNotification" :params {}})
+  (send s {:jsonrpc "2.0" :id 3 :method "elle/noSuchMethod" :params {}})
+  (let [r (receive s)
+        error (get r "error")]
+    (assert (= (get r "id") 3) (string "the request is answered, alone: " r))
+    (assert (and (struct? error) (= (get error "code") -32601))
+            (string "it answers MethodNotFound: " r))
+    (assert (not (has? r "result")) (string "it answers no result: " r)))
   (shutdown s))
 
 (eprintln "scenario: a change publishes new diagnostics")

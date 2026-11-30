@@ -10,6 +10,6 @@ Up: [..](../AGENTS.md)
 
 ## Directories
 
-- [format/](format/AGENTS.md) — (empty)
-- [json/](json/AGENTS.md) — JSON Support
-- [subprocess/](subprocess/AGENTS.md) — (empty)
+- [format/](format/AGENTS.md) — How the `string/format` primitive divides its work: parse the template, check the arguments, render each value, splice the output.
+- [json/](json/AGENTS.md) — The JSON primitives' parser and serializer, both hand-written, and the rules each keeps about regions, immutability and keywords.
+- [subprocess/](subprocess/AGENTS.md) — The primitives over this process and over a child: `sys/*`, and the `subprocess/*` surface over a `ProcessHandle`.

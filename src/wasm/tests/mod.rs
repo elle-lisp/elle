@@ -1,4 +1,4 @@
-// audited: 2026-10-20
+// audited: 2026-11-29
 //! The WASM backend's tests, one file per subject, over the LIR fixtures and
 //! evaluation helpers they share.
 //!
@@ -15,6 +15,7 @@ mod cache;
 mod caps;
 mod closure;
 mod collections;
+mod compare;
 mod emitsize;
 mod errors;
 mod fibers;

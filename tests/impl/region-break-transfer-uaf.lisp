@@ -1,8 +1,7 @@
-(elle/epoch 13)
-# audited: 2026-09-28
+(elle/epoch 20)
+# audited: 2026-11-30
 # Soundness complement of region-break-transfer.lisp: a value carried out of a
 # `block` by `break` must SURVIVE every later read of the block's result.
-# tests/AGENTS.md
 # docs/impl/region/anchors.md
 #
 # `break` transfers its value to the block (docs/impl/region/anchors.md). The

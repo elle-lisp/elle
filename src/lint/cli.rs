@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! The linter `elle lint` drives: its configuration, the diagnostics of each file it reads, and their output.
 //!
 //! src/lint/README.md
@@ -68,11 +68,12 @@ impl Linter {
         let mut found = Vec::new();
         match analyze_file(code, symbols, vm, cctx, source_name) {
             Ok(analysis) => {
-                // Convert accumulated analysis errors to diagnostics
-                for error in &analysis.errors {
-                    found.push(Self::lerror_to_diagnostic(error, source_name));
-                }
-
+                found.extend(
+                    analysis
+                        .errors
+                        .iter()
+                        .map(|e| Diagnostic::from_error(e, source_name)),
+                );
                 found.extend(crate::lint::lint_analysis(&analysis, rt.symbols()));
             }
             // A fatal analysis error is a diagnostic, not a failure to lint.
@@ -85,17 +86,6 @@ impl Linter {
                 diagnostic,
             }));
         Ok(())
-    }
-
-    /// Convert an LError to a Diagnostic
-    fn lerror_to_diagnostic(error: &crate::error::LError, file: &str) -> Diagnostic {
-        let crate::lint::diagnostics::LintCode { code, rule } =
-            crate::lint::diagnostics::LintCode::for_error_kind(&error.kind);
-        let loc = error
-            .location
-            .clone()
-            .unwrap_or_else(|| crate::reader::SourceLoc::new(file, 0, 0));
-        Diagnostic::new(Severity::Error, code, rule, error.description(), Some(loc))
     }
 
     fn error_to_diagnostic(error: &str, file: &str) -> Diagnostic {

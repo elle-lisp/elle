@@ -1,9 +1,10 @@
-(elle/epoch 12)
-# Region inference diagnostic tests
+(elle/epoch 19)
+# audited: 2026-11-29
+# A let's heap init is reclaimed in a function, a tail-recursive loop and a while, and survives a yield in a fiber.
+# docs/impl/region/model.md
 #
-# Progressively narrows down why the Tofte-Talpin region inference
-# fails to classify let bindings inside tail-recursive functions as
-# Scope regions.
+# Each case reads `arena/count` around the shape. A reclaimed shape adds
+# under two objects, or grows less than tenfold from 100 calls to 10,000.
 
 
 (defn bounded? [d100 d10k limit]
@@ -48,7 +49,7 @@
       d (%sub (arena/count) before)]
   (report "t4-let-tailcall-inline" (%lt d 2) (string "delta=" d)))
 
-# t5: Self tail recursion with string alloc (THE FAILING CASE)
+# t5: Self tail recursion with string alloc
 (defn t5-loop (n)
   (if (%le n 0)
     (arena/count)
@@ -88,7 +89,7 @@
        c2 (t7-loop 10000)]
   (report "t7-int-loop" (%lt c2 (%mul c1 10)) (string "c1=" c1 " c2=" c2)))
 
-# t8: While loop with string let (proven working path)
+# t8: While loop with string let
 (defn t8-while (n)
   (def before (arena/count))
   (def @i 0)
@@ -153,9 +154,9 @@
 
 (println "region-scope: done")
 
-# t13: Let with fiber yield inside (may suspend) — should NOT scope-allocate
-# If the region inference incorrectly allows scope allocation for suspending
-# code, RegionExit fires while fiber is suspended, freeing values still in use.
+# t13: Let whose body yields. The counter-factual: releasing the scope's
+# string when the fiber suspends leaves the second `length` reading freed
+# memory on the resume.
 (let [f (fiber/new (fn []
                      (let [s (string "hello")]
                        (yield (length s))

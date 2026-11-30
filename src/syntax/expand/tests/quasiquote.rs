@@ -1,7 +1,7 @@
-// audited: 2026-11-24
+// audited: 2026-11-30
 //! What a quasiquote lowers to outside a transformer, and keyword handling.
 //!
-//! src/syntax/expand/AGENTS.md
+//! src/syntax/expand/overview.md
 //!
 //! These expansions run outside any transformer's compile, so a template
 //! symbol is quoted data. The language suite pins the transformer side

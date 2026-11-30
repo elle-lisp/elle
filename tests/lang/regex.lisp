@@ -1,5 +1,5 @@
-(elle/epoch 14)
-# audited: 2026-10-06
+(elle/epoch 19)
+# audited: 2026-11-29
 # The regex plugin compiles a pattern, then matches, finds and captures with it.
 # docs/plugins.md
 #
@@ -24,6 +24,13 @@
 
 (let [[ok? _] (protect ((fn () (compile-fn "[invalid"))))]
   (assert (not ok?) "regex/compile invalid pattern"))
+
+# The kind of a plugin's error is a keyword the plugin names, which no source
+# token here spells, so only the plugin call can teach the instance its name.
+(let [[ok? e] (protect ((fn () (compile-fn "("))))]
+  (assert (not ok?) "regex/compile unbalanced paren")
+  (assert (= (string (get e :error)) "regex-error")
+          (string "a plugin error kind prints its name: " (get e :error))))
 
 (let [[ok? _] (protect ((fn () (compile-fn 42))))]
   (assert (not ok?) "regex/compile wrong type"))

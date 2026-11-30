@@ -1,9 +1,9 @@
-// audited: 2026-11-09
+// audited: 2026-11-29
 //! How an `LError` renders: its description, its location in front, its source context, and its conversions.
 //!
-//! src/error/AGENTS.md
+//! src/error/overview.md
 
-use super::{ErrorKind, LError, TraceSource};
+use super::{ErrorKind, LError};
 use std::error::Error as StdError;
 use std::fmt;
 
@@ -155,22 +155,6 @@ impl LError {
             }
         }
         out.push_str(&format!("✗ {}", self.description()));
-        match &self.trace {
-            TraceSource::None => {}
-            TraceSource::Vm(frames) | TraceSource::Cps(frames) => {
-                for frame in frames {
-                    out.push_str("\n    in ");
-                    if let Some(ref name) = frame.function_name {
-                        out.push_str(name);
-                    } else {
-                        out.push_str("<anonymous>");
-                    }
-                    if let Some(ref loc) = frame.location {
-                        out.push_str(&format!(" at {}", loc));
-                    }
-                }
-            }
-        }
         out
     }
 }
@@ -180,24 +164,7 @@ impl fmt::Display for LError {
         if let Some(ref loc) = self.location {
             writeln!(f, "  at {}", loc)?;
         }
-        write!(f, "✗ {}", self.description())?;
-        match &self.trace {
-            TraceSource::None => {}
-            TraceSource::Vm(frames) | TraceSource::Cps(frames) => {
-                for frame in frames {
-                    write!(f, "\n    in ")?;
-                    if let Some(ref name) = frame.function_name {
-                        write!(f, "{}", name)?;
-                    } else {
-                        write!(f, "<anonymous>")?;
-                    }
-                    if let Some(ref loc) = frame.location {
-                        write!(f, " at {}", loc)?;
-                    }
-                }
-            }
-        }
-        Ok(())
+        write!(f, "✗ {}", self.description())
     }
 }
 

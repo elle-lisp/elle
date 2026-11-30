@@ -1,7 +1,6 @@
-// audited: 2026-09-28
+// audited: 2026-11-30
 // Fails on an Elle comment that continues a trailing comment on the line above.
 // docs/fmt.md
-// tests/AGENTS.md
 
 use elle::epoch::prescan_epoch;
 use elle::epoch::rules::Lexicon;
@@ -98,8 +97,15 @@ fn the_check_finds_a_continuation_after_a_one_space_trailing_comment() {
     // The counter-factual: a scanner that recognizes a trailing comment only
     // by the two spaces `elle fmt` puts before it passes a hand-edited file
     // that joins the same two comments with one space.
-    let found = joined_comments("fixture.lisp", "(form) # describes the next form\n# in more detail\n");
-    assert_eq!(found.len(), 1, "a single space still makes a trailing comment");
+    let found = joined_comments(
+        "fixture.lisp",
+        "(form) # describes the next form\n# in more detail\n",
+    );
+    assert_eq!(
+        found.len(),
+        1,
+        "a single space still makes a trailing comment"
+    );
 }
 
 #[test]

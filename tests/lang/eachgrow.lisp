@@ -1,15 +1,88 @@
 (elle/epoch 19)
-# audited: 2026-11-25
-# each over an @array its body pushes onto visits the positions the array had at the start.
+# audited: 2026-11-29
+# A walk over a mutable collection its body changes reads the length on every step.
 # docs/loops.md
 
-## The trap: the scheduler pushes onto an @array it walks with each. The
-## counter-factual counts from minus the length, so a push shifts every later
-## read: this loop sees 1 3 9, skips 2, and the skipped work never ends.
+## each: a push in the body is visited.
 (let [queue @[1 2 3]
       seen @[]]
   (each x in queue
     (when (= x 1) (push queue 9))
     (push seen x))
-  (assert (= (freeze seen) [1 2 3])
-          "each: an @array's positions are the ones it had at the start"))
+  (assert (= (freeze seen) [1 2 3 9]) "each: a pushed element is visited"))
+
+## each: a shrink ends the walk, and no position past the end is read. The old
+## walk read the length once and saw 1 nil nil.
+(let [a @[1 2 3]
+      seen @[]]
+  (each x in a
+    (push seen x)
+    (when (= x 1)
+      (pop a)
+      (pop a)))
+  (assert (= (freeze seen) [1]) "each: a shrink ends the walk"))
+
+(let [s @"abc"
+      seen @[]]
+  (each g in s
+    (pop s)
+    (push seen g))
+  (assert (= (freeze seen) ["a" "b"]) "each: an @string the body pops"))
+
+(let [b (thaw (bytes 1 2 3))
+      seen @[]]
+  (each x in b
+    (pop b)
+    (push seen x))
+  (assert (= (freeze seen) [1 2]) "each: an @bytes the body pops"))
+
+## map, filter and mapcat read the length the same way. Each runs twice: over a
+## base the compiler proves an @array, and over a parameter it cannot prove, so
+## the fused loop and the stdlib call are held to one answer.
+(defn map-over [f xs]
+  (map f xs))
+(defn filter-over [p xs]
+  (filter p xs))
+(defn mapcat-over [f xs]
+  (mapcat f xs))
+
+(let [a @[1 2 3 4]]
+  (assert (= (freeze (map (fn [x]
+                            (pop a)
+                            x) a)) [1 2]) "map: a proven base"))
+(let [a @[1 2 3 4]]
+  (assert (= (freeze (map-over (fn [x]
+                                 (pop a)
+                                 x) a)) [1 2]) "map: a parameter"))
+(let [a @[1 2 3 4]]
+  (assert (= (freeze (filter (fn [x]
+                               (pop a)
+                               true) a)) [1 2]) "filter: a proven base"))
+(let [a @[1 2 3 4]]
+  (assert (= (freeze (filter-over (fn [x]
+                                    (pop a)
+                                    true) a)) [1 2]) "filter: a parameter"))
+(let [a @[1 2 3 4]]
+  (assert (= (freeze (mapcat (fn [x]
+                               (pop a)
+                               [x]) a)) [1 2]) "mapcat: a proven base"))
+(let [a @[1 2 3 4]]
+  (assert (= (freeze (mapcat-over (fn [x]
+                                    (pop a)
+                                    [x]) a)) [1 2]) "mapcat: a parameter"))
+
+(let [a @[1 2 3]]
+  (assert (= (freeze (map (fn [x]
+                            (when (< (length a) 5) (push a 0))
+                            x) a)) [1 2 3 0 0])
+          "map: a pushed element is visited"))
+(let [a @[1 2 3]]
+  (assert (= (freeze (map-over (fn [x]
+                                 (when (< (length a) 5) (push a 0))
+                                 x) a)) [1 2 3 0 0])
+          "map: a pushed element is visited through a parameter"))
+(let [s @"abc"]
+  (assert (= (freeze (map-over (fn [g]
+                                 (pop s)
+                                 g) s)) ["a" "b"])
+          "map: an @string the function pops"))

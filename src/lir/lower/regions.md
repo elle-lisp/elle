@@ -1,6 +1,6 @@
 # The region instructions
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-29 -->
 
 The retains and releases the lowerer emits where the region solver put them, and how it saves a release a tail call or a `break` strands.
 
@@ -66,13 +66,14 @@ file ([handoff.md](../../../docs/impl/region/handoff.md)).
 ## A tail call
 
 A frame-replacing `TailCall` leaves every instruction emitted after it in its
-block to the native fall-through alone. Five mechanisms decide who owns a
+block to the native fall-through alone. Six mechanisms decide who owns a
 reference across it, and each function's doc comment holds its rule:
 
 | Function | File | What it decides | Argument |
 |----------|------|-----------------|----------|
 | `tail_arg_is_borrowed` | [control.rs](control.rs) | Whether an argument is a reference the frame does not own, so the call mints the callee one | [rules.md](../../../docs/impl/region/rules.md) |
 | `tail_callee_defers_release` | [control/call/defer.rs](control/call/defer.rs) | Whether the new activation takes over the release of a callee closure the call strands | [selfrec.md](../../../docs/impl/selfrec.md), [cycletail.md](../../../docs/impl/region/cycletail.md) |
+| `tail_call_moves` | [relocate/moved.rs](relocate/moved.rs) | Which regions the arguments move, read once: the deferral refuses each, and the relocation keeps its release in place | [relocate.md](../../../docs/impl/region/relocate.md) |
 | `open_tail_exit_hoist` and `with_tail_exit_hoist` | [relocate.rs](relocate.rs), [splice.rs](splice.rs) | Which release past the call moves ahead of it | [relocate.md](../../../docs/impl/region/relocate.md) |
 | `begin_branch_arms`, `seal_arm_hoists`, `open_branch_merge` | [relocate.rs](relocate.rs) | Which release past a branch merge is copied ahead of each arm's tail call | [replicate.md](../../../docs/impl/region/replicate.md) |
 | `open_operand_arm_points` | [relocate/armpoint.rs](relocate/armpoint.rs) | Which release an arm of a branch operand owes for a region a sibling arm hands the call | [operand.md](../../../docs/impl/region/operand.md) |
@@ -81,7 +82,8 @@ reference across it, and each function's doc comment holds its rule:
 general reading. A stranded self-recursive callee defers and asks escape
 nothing. A closure-cycle member and a letrec member the body tail-calls each
 defer unless the binding escapes its fiber. Every other callee defers where its
-region dies at the call and does not escape.
+region dies at the call, no argument the call moves carries that region, and
+the callee does not escape.
 
 A release moves or takes a copy only where the frame holds its region alone
 (`RegionInfo::frame_held_regions`). A copy has to count once per path, so only

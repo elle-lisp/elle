@@ -1,7 +1,7 @@
-// audited: 2026-11-22
+// audited: 2026-11-30
 //! What the Makefile, the two Elle suites and the tree's source files say, read the way a pass reads them.
 //!
-//! tests/AGENTS.md
+//! tests/overview.md
 //! docs/testing.md
 //!
 //! Several test files ask the same questions of the two Elle suites, the

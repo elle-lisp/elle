@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-30
 // docs/impl/bytecode.md
 //! The emitter's instruction dispatch: what each frozen instruction writes into the
 //! bytecode, and what it does to the simulated operand stack.
@@ -189,10 +189,7 @@ impl Emitter {
                 deferred_release_slots,
                 borrowed_arg_slots,
                 late_mints,
-                // The stack-based VM leaves a normally-completing native's
-                // result on the operand stack for `Return` to pop; `dst` is a
-                // JIT-only binding (see `InstrRef::TailCall`).
-                dst: _,
+                dst,
             } => {
                 let total_values = args.len() + 1; // args + func
                 self.ensure_call_operands(args, *func);
@@ -237,15 +234,20 @@ impl Emitter {
                 }
                 self.emit_offers(late_mints);
                 // A callee that suspends parks this frame at the ip past the
-                // call, where the fall-through block starts. The simulation
-                // keeps func and args on the stack, so the site's operands are
-                // the prefix below them.
+                // call, where the fall-through block starts, over the operands
+                // below the callee and its arguments.
                 let below = self.stack.len() - total_values;
                 self.record_call_site(
                     self.bytecode.current_pos(),
                     self.stack[..below].to_vec(),
                     true,
                 );
+                // Only a native callee reaches the fall-through block, and it
+                // leaves its one result where the callee and arguments were.
+                for _ in 0..total_values {
+                    self.pop();
+                }
+                self.push_reg(*dst);
             }
 
             InstrRef::List {

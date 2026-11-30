@@ -1,7 +1,6 @@
-// audited: 2026-10-06
+// audited: 2026-11-30
 //! Closure construction, calls, tail calls, and result handling.
 //!
-//! src/wasm/AGENTS.md
 //! docs/impl/wasm.md
 //!
 //! These emitters marshal register values into linear memory at `ARGS_BASE`,

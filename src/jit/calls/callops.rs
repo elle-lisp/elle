@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! The helpers a compiled call site enters: dispatch by callee kind, and the
 //! tail-call and parameter-frame steps around it.
 //!
@@ -236,15 +236,6 @@ pub extern "C" fn elle_jit_call(
         JitValue::nil()
     }
 }
-
-/// No-op. A region frees when its count reaches zero, so a self-tail-call boundary has
-/// nothing to release here.
-///
-/// Retained only because the JIT vtable declares and exports the symbol
-/// (`vtable/helpers.rs`, `vtable/symbols.rs`); no emit site calls it, which is
-/// why its `FuncId` carries `#[allow(dead_code)]`.
-#[no_mangle]
-pub extern "C" fn elle_jit_rotate_pools(_vm: *mut ()) {}
 
 /// Pop one dynamic parameter frame from the fiber.
 /// Pairs with PushParamFrame. Returns NIL (ignored by caller).

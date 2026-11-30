@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # tools/land replays a pull request's own commits onto the main it lands on, then runs QA, pushes and queues it.
 # tests/cli/overview.md
 # tools/land/overview.md
@@ -104,6 +104,30 @@
     (landed (land l ["7"]))
     (origin-holds l "kid" "kid: one")
     (assert (string/contains? (gh-log l) "pr edit 7 --base main")
-            (string "the pull request is retargeted: " (gh-log l)))))
+            (string "the pull request is retargeted: " (gh-log l))))
+
+  # The trap: a commit starts git's automatic maintenance in the background,
+  # and its `rerere gc` holds the lock the next replayed commit takes. This
+  # clone runs a commit-graph task in the foreground at every maintenance run,
+  # so a run leaves a file behind. The counter-factual: a replay whose git
+  # commands ran maintenance wrote that file.
+  (eprintln "scenario: a replay starts no git maintenance")
+  (let [l (landing dir "maintenance")]
+    (clone-branch l "feat" "main")
+    (clone-commit l [["one.txt" "1\n"]] "feat: one")
+    (clone-commit l [["two.txt" "2\n"]] "feat: two")
+    (clone-push l "feat")
+    (clone-checkout l "main")
+    (each kv in [["maintenance.autoDetach" "false"]
+                 ["maintenance.commit-graph.enabled" "true"]
+                 ["maintenance.commit-graph.auto" "-1"]]
+      (clone-git l ["config" (get kv 0) (get kv 1)]))
+    (gh-prs l [(pr 7 "feat" "main" ["bugfix"])])
+    (landed (land l ["7"]))
+    (origin-holds l "feat" "feat: one\nfeat: two")
+    (let [info (path/join l:work ".git" "objects" "info")]
+      (each f in ["commit-graph" "commit-graphs"]
+        (assert (not (file-exists? (path/join info f)))
+                (string "no maintenance run wrote " f))))))
 
 (eprintln "all land replay scenarios passed")

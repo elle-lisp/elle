@@ -1,4 +1,4 @@
-// audited: 2026-11-26
+// audited: 2026-11-29
 //! Deserializing a `SendBundle`: every received value is rebuilt on the
 //! receiving heap, in the call's region.
 //!
@@ -319,11 +319,6 @@ pub(super) fn into_value_inner(sv: SendValue, ctx: &mut DeserContext<'_, '_>) ->
                 traits,
             })
         }
-
-        // Closure variant: only appears stored directly in SendBundle::closures.
-        // At the top-level call it means the bundle was constructed incorrectly.
-        // In practice root is always a Ref when the value is a closure.
-        SendValue::Closure(_box_val) => panic!("bug: bare Closure in SendValue tree; use Ref"),
 
         SendValue::Ref(idx) => {
             if let ReconState::Done(v) = ctx.states[idx] {

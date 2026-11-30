@@ -1,12 +1,12 @@
-// audited: 2026-11-18
-// Tail calls and the regions around them: scope allocation answers correctly,
-// and a tail-recursive frame is reused rather than grown.
+// audited: 2026-11-29
+// Tail calls and the regions around them: a let before a tail call answers
+// correctly, and a tail-recursive frame is reused rather than grown.
 //
 // docs/impl/region/relocate.md
 
 use super::*;
 
-// ── Correctness: tail-call scope allocation produces correct values ─
+// ── Lets around a tail call ─────────────────────────────────────────
 
 #[test]
 fn correct_tail_recursive_loop_with_let() {
@@ -40,7 +40,8 @@ fn correct_mutual_tail_recursion_with_let() {
 
 #[test]
 fn correct_tail_call_with_nested_lets() {
-    // Nested lets, both scope-allocated, tail call in innermost body.
+    // Nested lets, each binding a string, with the tail call in the
+    // innermost body.
     eval_source(
         "(defn loop (n)
                (if (<= n 0) :done
@@ -54,8 +55,8 @@ fn correct_tail_call_with_nested_lets() {
 
 #[test]
 fn correct_tail_call_if_both_branches() {
-    // Both if branches are tail calls. Scope allocation must work
-    // correctly regardless of which branch executes.
+    // Both if branches are tail calls, and the answer must not depend on
+    // which one runs.
     eval_source(
         "(defn base-case (n) (* n 2))
              (defn classify (n)
@@ -103,9 +104,8 @@ fn call_scoped_mutual_recursion_result_immediate() {
 
 #[test]
 fn correct_scope_callee_not_freed_before_tail_call() {
-    // When the tail-call callee is a scope binding, scope allocation must NOT
-    // happen (the callee would be freed). This pattern compiles and runs: the
-    // scope callee survives the call.
+    // The tail call's callee is the let's own binding, so the let's release
+    // before the tail call must not free the callee it is about to enter.
     eval_source(
         "(assert (= ((fn (&keys opts)
                  (let [f (fn () opts)]
@@ -115,11 +115,10 @@ fn correct_scope_callee_not_freed_before_tail_call() {
     ); // assert returns true on success
 }
 
-// Frame reuse for tail recursion is a consequence of region inference — a
-// recursive scope that does not escape mints no region — and no single field
-// records it. The three tests below therefore assert the user-visible
-// guarantee end to end. Each is counter-factually sharp: if frame reuse
-// regressed, the deep calls would overflow rather than return a value.
+// No field records frame reuse for tail recursion, so the three tests below
+// assert the user-visible guarantee end to end. Each is counter-factually
+// sharp: if frame reuse regressed, the deep calls would overflow rather than
+// return a value.
 
 #[test]
 fn rotation_safe_for_pure_recursive_functions() {
@@ -141,7 +140,7 @@ fn rotation_safe_for_pure_recursive_functions() {
 fn rotation_unsafe_for_push_in_body() {
     // Counterpart to the pure case: when the recursive body mutates a collection
     // that OUTLIVES the call (`acc`, bound outside the recursion), those
-    // allocations must NOT be scope-reclaimed across the tail call. End to end,
+    // allocations must not be reclaimed across the tail call. End to end,
     // every escaping push must survive, so 2000 deep iterations leave exactly
     // 2000 elements.
     eval_source(
@@ -150,7 +149,7 @@ fn rotation_unsafe_for_push_in_body() {
             assert_eq!(
                 r.unwrap(),
                 Value::int(2000),
-                "pushes into an escaping accumulator must survive the recursion (their scope must not be reclaimed)"
+                "pushes into an escaping accumulator must survive the recursion (their regions must not be reclaimed)"
             )
         },
     );

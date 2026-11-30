@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-29
 //! `compile/analyze`, which builds the analysis handle, and `compile/diagnostics` and `compile/symbols`, which read it.
 //!
 //! docs/analysis/portrait.md
@@ -59,22 +59,12 @@ pub(in crate::primitives::compile) fn prim_compile_analyze(
     let symbol_index = extract_symbols_from_hir(&result.hir, symbols, &result.arena);
     let mut diagnostics = crate::lint::lint_analysis(&result, symbols);
 
-    // Convert accumulated analysis errors to diagnostics
-    for err in &result.errors {
-        let crate::lint::diagnostics::LintCode { code, rule } =
-            crate::lint::diagnostics::LintCode::for_error_kind(&err.kind);
-        let loc = err
-            .location
-            .clone()
-            .unwrap_or_else(|| crate::reader::SourceLoc::new(&file_name, 0, 0));
-        diagnostics.push(crate::lint::diagnostics::Diagnostic::new(
-            crate::lint::diagnostics::Severity::Error,
-            code,
-            rule,
-            err.description(),
-            Some(loc),
-        ));
-    }
+    diagnostics.extend(
+        result
+            .errors
+            .iter()
+            .map(|e| crate::lint::diagnostics::Diagnostic::from_error(e, &file_name)),
+    );
 
     // Build signal map, call graph, and binding spans.
     let signal_map = build_signal_map(&result.hir, &result.arena, symbols);

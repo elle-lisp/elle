@@ -64,7 +64,7 @@ A memo learns a name where names already travel:
 | the qualified-symbol desugaring | each key a qualified symbol names: `a:b` becomes `(get a :b)`, whose keyword no source token spells |
 | primitive registration | the name and every alias of each primitive, and the struct keys of a plugin's exports |
 | primitives | every keyword a native mints through its `NativeCtx`, including the kind of an error it raises, and every symbol a native builds from a string, such as `gensym` |
-| the plugin ABI | every keyword a plugin mints through `make_keyword`'s call ctx |
+| the plugin ABI | through the call ctx, every keyword a plugin mints with `make_keyword`, every struct key `make_struct` names, and the kind `make_error` gives an error |
 | `make_external` | the type name a plugin wraps an external in; the string lives in the plugin's `.so`, so no vocabulary entry can carry it |
 | the signal registry | every signal name read back out of the process-global registry — by `(signals)`, `fiber/caps`, a compile query's `:bits` set, or a capability denial |
 | `send` | the bundle's name table — the spelling of every symbol and keyword the value holds, a code payload's own names included ([region/template.md](region/template.md)), resolved through the sender's memo and the vocabulary — replayed into the receiver's memo |
@@ -225,6 +225,10 @@ call belongs to, and `keyword_name`/`as_keyword_name` read back through the
 same ctx. `intern_keyword` is a pure hash: it records nothing and needs no
 ctx. `Value::keyword(&str)` in the host is equally pure — construction is
 identity only, and naming happens at the learning sites above.
+
+`make_error` learns its kind the same way. The kind becomes the keyword of the
+error's `:error` field, and a plugin's kind, such as the regex plugin's
+`regex-error`, is in no vocabulary.
 
 `make_external` is a learning site for the same reason, one step removed. The
 type name a plugin wraps its handle in is not a keyword when it is handed

@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # tools/land applies each ledger row a commit removes, rewrites or adds to the row as main holds it, and adds where repin adopts.
 # tests/cli/overview.md
 # tools/land/overview.md
@@ -49,6 +49,25 @@
   (eprintln "scenario: a bound the branch moves moves where the row stands")
   (lands-as (both-edit dir "move" [["a" 0] ["c" 0] ["d" 0]] [["a" 0] ["c" 5]])
             [["a" 0] ["c" 5] ["d" 0]])
+
+  # The clone recorded a resolution of the same conflict by hand, with `b`
+  # after `d`, and rerere stages a resolution it replays. The counter-factual:
+  # a replay whose git used that resolution found no conflict to apply the
+  # row rule to, and refused the commit as one that does not apply.
+  (eprintln "scenario: a resolution rerere recorded is not replayed")
+  (let [l (both-edit dir "rerere" [["a" 0] ["c" 0] ["d" 0]]
+                     [["a" 0] ["c" 0] ["b" 0]])]
+    (each kv in [["rerere.enabled" "true"] ["rerere.autoupdate" "true"]]
+      (clone-git l ["config" (get kv 0) (get kv 1)]))
+    (let [picked (subprocess/system "git" ["cherry-pick" "--no-commit" "feat"]
+                                    {:env land-env :cwd l:work})]
+      (assert (not (= picked:exit 0))
+              "the branch's ledger conflicts with main's"))
+    (file/write (path/join l:work ledger-file)
+                (ledger [["a" 0] ["c" 0] ["d" 0] ["b" 0]]))
+    (clone-git l ["rerere"])
+    (clone-git l ["reset" "-q" "--hard"])
+    (lands-as l [["a" 0] ["b" 0] ["c" 0] ["d" 0]]))
 
   # The counter-factual: the tool took the branch's bound over main's, and a
   # re-pin main needed was undone with no conflict to show it.

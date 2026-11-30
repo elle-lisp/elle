@@ -1,6 +1,6 @@
 # WASM Backend
 
-<!-- audited: 2026-11-25 -->
+<!-- audited: 2026-11-30 -->
 
 The WASM backend compiles Elle programs to WebAssembly and runs them under
 Wasmtime, over the same front end the bytecode VM uses.
@@ -490,7 +490,7 @@ misses and fails its writes, and the cache ignores both.
 
 ## See also
 
-- [src/wasm/AGENTS.md](../../src/wasm/AGENTS.md) — which file each part of the
+- [the module map](../../src/wasm/overview.md) — which file each part of the
   backend lives in
 - [impl/lir.md](lir.md) — LIR that the WASM emitter consumes
 - [impl/vm.md](vm.md) — bytecode VM (full-module WASM replaces it; tiered complements it)

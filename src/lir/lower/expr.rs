@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-11-29
 //! The `lower_expr` dispatch: one arm per `HirKind`, then the retains and releases the solver placed at the node.
 //!
 //! docs/impl/lir.md
@@ -77,8 +77,8 @@ impl<'a> Lowerer<'a> {
                 strict,
             } => self.lower_destructure_expr(pattern, value, *strict, &hir.span),
 
-            HirKind::While { cond, body } => self.lower_while(cond, body, hir.id),
-            HirKind::Loop { bindings, body } => self.lower_loop(bindings, body, hir.id),
+            HirKind::While { cond, body } => self.lower_while(cond, body),
+            HirKind::Loop { bindings, body } => self.lower_loop(bindings, body),
             HirKind::Recur { args } => self.lower_recur(args),
 
             HirKind::And(exprs) => self.lower_and(exprs),

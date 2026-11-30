@@ -1,6 +1,6 @@
 # Dissolution — HOF loop fusion
 
-<!-- audited: 2026-11-14 -->
+<!-- audited: 2026-11-29 -->
 
 The pass that turns a higher-order call over a proven array into a loop with the
 function's body spliced in.
@@ -31,7 +31,7 @@ loop splices](dissolution/inline.md) when the function is a named one.
 Take a call `(map f xs)` where `xs` is a statically proven immutable array and
 `f` is a single-parameter lambda written at the call site. The pass rewrites the
 call to the index-walk loop that `map`'s own array arm runs
-([src/stdlib.lisp](../../src/stdlib.lisp), the `(array? coll)` arm). The
+([src/stdlib.lisp](../../src/stdlib.lisp), the indexed arm). The
 difference is that **`f`'s body is spliced directly into the loop body**,
 instead of called through a closure value:
 
@@ -251,26 +251,22 @@ condition on the stages inner to it:
 
 A mutable base fuses under a **strictly tighter gate: a single `map`, `filter`
 or `mapcat` only**, with no terminal and no composition. The fused loop walks
-the base *live*: it reads `(get coll i)` each iteration against a `len`
-captured once. That matches the stdlib op **exactly** for those three. Each
-array arm captures `len` once (`mapcat`'s through the `each` macro's own indexed
-arm) and reads `coll` live.
+the base *live*: it reads `(get coll i)` and `(length coll)` on every pass.
+That matches the stdlib op **exactly** for those three. Each array arm reads a
+mutable collection's length on every step (`mapcat`'s through the `each`
+macro's own indexed arm), so an element the function pushes is visited and a
+pop ends the walk ([loops.md](../loops.md)). An immutable base keeps one read
+before the loop, since its length cannot change.
 
 So the value is preserved even when the lambda mutates the base through an
 alias, a global or a capture of the base's own binding. A
 `mapcat`'s inner walk reads its function's result the same way, so it matches
-there too. The three excluded shapes break the match:
+there too. Two excluded shapes break the match:
 
 - **`fold`** first snapshots its input: `trait/elements` converts it with
   `->array`, which copies a mutable array. It then walks the copy. A fused fold
   would walk the live base, so a mutating combinator would observe a
   divergence. A `fold` over a mutable base stays a plain call.
-- **`count`** re-reads `(length coll)` on every iteration, where the fused loop
-  captures `len` once. A predicate that pushes to or pops from the base would
-  observe a divergence, so a `count` over a mutable base stays a plain call.
-  Each **search** array arm re-reads it the same way, and so do the arms of
-  **`map-indexed`**, **`take-while`** and **`drop-while`**. All decline for the
-  same reason.
 - **A composition** (`(map g (filter p @xs))`, …) runs each stdlib op to
   completion over a *fresh* array before the next begins. A later op's lambda
   that mutates the original base can then no longer affect the result. The
@@ -279,6 +275,12 @@ there too. The three excluded shapes break the match:
   declines. The pre-order recursion still fuses its innermost single
   `map`/`filter`/`mapcat`, sound in isolation, and leaves the outer ops as plain
   calls over that fused loop.
+
+A `count`, each search, `map-indexed`, `take-while` and `drop-while` also stay
+plain calls over a mutable base. Their array arms re-read `(length coll)` on
+every step, as the fused loop now does, so the length no longer separates them
+from it. The gate is narrower than the length requires, and admitting one of
+them is a change of its own.
 
 For an **immutable** base none of the hazards exists, because the base cannot be
 mutated. The terminals and compositions fuse over it exactly as before.

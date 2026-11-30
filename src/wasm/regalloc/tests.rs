@@ -1,5 +1,5 @@
-// audited: 2026-10-06
-// src/wasm/AGENTS.md
+// audited: 2026-11-30
+// src/wasm/overview.md
 //! What the WASM register allocator gives a register: a shared slot inside one
 //! block, a dedicated slot across two.
 

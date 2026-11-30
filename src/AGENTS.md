@@ -11,21 +11,21 @@ Up: [..](../AGENTS.md)
 ## Directories
 
 - [compiler/](compiler/AGENTS.md) — Compiler
-- [error/](error/AGENTS.md) — Error Handling
-- [ffi/](ffi/AGENTS.md) — (empty)
+- [error/](error/AGENTS.md) — The crate's one Rust error type, `LError`, the source locations it carries, and the map from bytecode offset to location.
+- [ffi/](ffi/AGENTS.md) — The foreign function interface's internals: C type descriptors, marshalling both ways, libffi calls and callback trampolines.
 - [formatter/](formatter/AGENTS.md) — Formatter
 - [hir/](hir/AGENTS.md) — The analyzed program, with bindings resolved, captures computed and signals inferred, and the passes over it.
 - [jit/](jit/AGENTS.md) — Where each stage of the Cranelift JIT lives, how the translator lays out its variables, and the rules every runtime helper keeps.
 - [lint/](lint/AGENTS.md) — Lint
 - [lir/](lir/AGENTS.md) — The LIR module's types, how a reader walks a frozen function, and the rules every block and register keeps.
-- [lsp/](lsp/AGENTS.md) — Language Server Protocol (LSP)
+- [lsp/](lsp/AGENTS.md) — `elle lsp` serves editors over the Language Server Protocol: diagnostics, navigation, rename, completion and formatting.
 - [pipeline/](pipeline/AGENTS.md) — The compilation entry points, from source text to bytecode, LIR, HIR or a value, and the compile context they share.
 - [primitives/](primitives/AGENTS.md) — The built-in functions every instance registers at startup, each a Rust function behind a `PrimitiveDef`.
-- [reader/](reader/AGENTS.md) — Reader
+- [reader/](reader/AGENTS.md) — The reader's entry points: source text becomes `Syntax` trees for the compiler, or a `Value` tree for an embedder.
 - [rewrite/](rewrite/AGENTS.md) — Source Rewriting
 - [signals/](signals/AGENTS.md) — The compile-time `Signal` each function carries, the registry that names each signal bit, and the predicates every tier asks of a signal.
 - [symbols/](symbols/AGENTS.md) — Symbol index
-- [syntax/](syntax/AGENTS.md) — Syntax
-- [value/](value/AGENTS.md) — (empty)
+- [syntax/](syntax/AGENTS.md) — The syntax tree the reader builds, the expander rewrites and the analyzer reads: region data, with spans and hygiene scopes.
+- [value/](value/AGENTS.md) — The runtime value: the 16-byte tagged union, the heap objects it points at, and the closures, fibers and stores around them.
 - [vm/](vm/AGENTS.md) — The VM executes bytecode on a fiber's operand stack, with each local in a stack slot above the frame base.
-- [wasm/](wasm/AGENTS.md) — (empty)
+- [wasm/](wasm/AGENTS.md) — The WASM backend's modules: LIR becomes a WebAssembly module, and Wasmtime runs it against host functions that own every heap value.
