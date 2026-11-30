@@ -129,6 +129,17 @@ after the Emit hands it to the parent:
                                            (ret 6))] :params 1)]
                    {})))
 
+  ; a in 0; k1 in 1 and k2 in 2 each capture a; k2 called at 3 and released at 4, k1 called
+  ; at 5 and released at 6.
+  (def shared (fence 'shared :doc "A second closure that captures a mutable value late is refused."
+    :facts [{:unit [[0 2 2]]}]
+    :check (judges (alone [(made 0) (step :make-closure 1 :closure-id 1 :captures [0])
+                           (step :make-closure 2 :closure-id 2 :captures [0])
+                           (step :call 3 :func 2 :args []) (release 2)
+                           (step :call 4 :func 1 :args []) (release 1)]
+                          (ret 4))
+                   {})))
+
   ; a in 0, c in 1; the then arm makes v in 2 and hands it to r in 3; the else arm hands a to r;
   ; r returned at 6.
   (def itself (fence 'itself :doc "A result fresh on one path and a parameter itself on the other is refused."
@@ -164,6 +175,6 @@ after the Emit hands it to the parent:
                                            :params [1])])]
                    {})))
 
-  {:fences [twice foreign stale early late inner removed stored again joined itself outlives
-            crossing]})
+  {:fences [twice foreign stale early late inner removed stored again joined shared itself
+            outlives crossing]})
 ```
