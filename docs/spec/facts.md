@@ -109,6 +109,7 @@ facts it gives:
                        (add :operand [(g :head) d p]) (add :operand [(g :tail) d p]))
           :make-array-mut (begin (add :alloc [d p]) (each x in (g :elements) (add :operand [x d p])))
           (or :freeze :struct-rest :array-slice-from) (begin (add :alloc [d p]) (add :immutable d) (add :operand [s d p]))
+          (or :thaw :array-mut-slice-from) (begin (add :alloc [d p]) (add :operand [s d p]))
           :make-capture-cell (begin (add :alloc [d p]) (add :operand [(g :value) d p]))
           :load-capture-cell (add :read [d c p])
           :store-capture-cell (begin (add :store [(g :value) c p]) (add :remove [(g :out) c p]))
