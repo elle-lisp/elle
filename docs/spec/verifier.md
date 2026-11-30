@@ -97,17 +97,72 @@ fiber hold `r`, and without the claim the release of `r` is not the fiber's.
 
 ```lisp
 (fn []
+  (def proof ((import "std/proof")))
   (def {:fence fence} ((import "../spec.md")))
+  (def {:ownership ownership :fiber-held fiber-held} ((import "./datalog.md")))
   (def {:function function :make-block make-block} ((import "./points.md")))
   (def {:facts-of facts-of} ((import "./facts.md")))
+  (def {:live-all live-all :released-all released-all :gone-of gone-of}
+    ((import "./capture.md")))
+  (def {:crossing crossing} ((import "./crossing.md")))
+  (def {:returning returning} ((import "./return.md")))
+  (def {:after-calls after-calls :lent lent} ((import "./borrows.md")))
 
   (def verdicts [:refused :twice :foreign :stale :early :late])
+
+  (defn judged-facts [facts sigs]
+    "FACTS after the calls under SIGS, the Return rule's use at each exit, and the crossing pass."
+    (crossing (returning ((after-calls sigs) facts)) (lent sigs)))
+
+  (defn frees-of [facts]
+    "frees(v, q) as a set of [v q], under the Prompt release rule."
+    (def released-at (get facts :release []))
+    (def steps (set ...(map (fn [[v q]] q) released-at)))
+    ; next(q, r) as [r q], where q is a release step or an edge point.
+    (def past (proof:relation (map (fn [[q r]] [r q])
+                                   (filter (fn [[q r]] (or (contains? steps q)
+                                                           (and (array? q) (= (get q 0) :edge))))
+                                           (get facts :next)))))
+    (def it (proof:iteration))
+    (def frees (proof:variable it "frees"))   ; [q v]
+    ; frees(v, q) :- release(v, q).
+    (proof:extend frees (map (fn [[v q]] [q v]) released-at))
+    (while (proof:changed? it)
+      ; frees(v, q) :- release(w, q), next(q, r), frees(v, r).
+      ; frees(v, e) :- edge(e), next(e, r), frees(v, r).
+      (proof:from-join frees frees past (fn [r v q] [q v])))
+    (set ...(map (fn [[q v]] [v q]) (proof:elements (proof:complete frees)))))
+
+  (defn checks [facts sigs]
+    "The verdicts of each check for the FACTS of one function, under SIGS."
+    (def all (judged-facts facts sigs))
+    (def owned (ownership all))
+    (def release (get facts :release []))
+    ; release(v, p), next(p, q), as [v p q]
+    (def after (proof:elements (proof:join (proof:relation (map (fn [[v p]] [p v]) release))
+                                           (proof:relation (get facts :next))
+                                           (fn [p v q] [v p q]))))
+    ; ended(v, q): gone, read from the releases AFTER.
+    (def ended (set ...(gone-of all owned after)))
+    (def fiber (set ...(proof:elements (fiber-held owned))))
+    (def live (set ...(proof:elements (live-all all (lent sigs)))))
+    (def frees (frees-of facts))
+    ; twice(v, p) :- release(v, p), ended(v, p).
+    {:twice   (filter (fn [vp] (contains? ended vp)) release)
+     ; foreign(v, p) :- release(v, p), not owned(v, :fiber, p).
+     :foreign (filter (fn [vp] (not (contains? fiber vp))) release)
+     ; stale(v, p) :- use(v, p), ended(v, p).
+     :stale   (filter (fn [vp] (contains? ended vp)) (get all :use []))
+     ; early(v, p) :- release(v, p), next(p, q), live(v, q).
+     :early   (map (fn [[v p q]] [v p]) (filter (fn [[v p q]] (contains? live [v q])) after))
+     ; late(v, p, q) :- released(v, p, q), not frees(v, q).
+     :late    (filter (fn [[v p q]] (not (contains? frees [v q]))) (released-all all (lent sigs)))})
 
   (defn verify [unit sigs]
     "One struct per function of UNIT: its :id, :name, :refused and each check's verdicts,
      under the callees' claimed signatures SIGS."
-    (->array (map (fn [f] (merge {:id (get f :id) :name (get f :name)}
-                                 (from-pairs (map (fn [k] [k []]) verdicts))))
+    (->array (map (fn [f] (merge {:id (get f :id) :name (get f :name) :refused (get f :refused)}
+                                 (checks (get f :facts) sigs)))
                   (facts-of unit))))
 
   (defn judges [unit sigs]
