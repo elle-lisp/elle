@@ -28,4 +28,4 @@ Up: [..](../AGENTS.md)
 - [syntax/](syntax/AGENTS.md) — The syntax tree the reader builds, the expander rewrites and the analyzer reads: region data, with spans and hygiene scopes.
 - [value/](value/AGENTS.md) — The runtime value: the 16-byte tagged union, the heap objects it points at, and the closures, fibers and stores around them.
 - [vm/](vm/AGENTS.md) — The VM executes bytecode on a fiber's operand stack, with each local in a stack slot above the frame base.
-- [wasm/](wasm/AGENTS.md) — (empty)
+- [wasm/](wasm/AGENTS.md) — The WASM backend's modules: LIR becomes a WebAssembly module, and Wasmtime runs it against host functions that own every heap value.

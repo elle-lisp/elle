@@ -1,5 +1,5 @@
-// audited: 2026-11-14
-// src/wasm/AGENTS.md
+// audited: 2026-11-30
+// src/wasm/overview.md
 //! Emitting the intrinsic opcodes as WASM: type predicates, data access, and
 //! the collection operations that cross to the host.
 //!

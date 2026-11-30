@@ -1,5 +1,5 @@
-// audited: 2026-10-06
-// src/wasm/AGENTS.md
+// audited: 2026-11-30
+// src/wasm/overview.md
 //! Linear-memory marshalling and constant materialization helpers.
 //!
 //! Register-to-memory stores at `ARGS_BASE`, truthiness checks, and the const

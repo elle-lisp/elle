@@ -1,5 +1,5 @@
-// audited: 2026-10-06
-// src/wasm/AGENTS.md
+// audited: 2026-11-30
+// src/wasm/overview.md
 //! Data operations dispatched through the `rt_data_op` runtime helper.
 //!
 //! These emitters cover the 1-, 2-, and N-argument variants plus the

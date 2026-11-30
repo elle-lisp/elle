@@ -1,4 +1,4 @@
-// audited: 2026-11-14
+// audited: 2026-11-30
 //! LIR → WASM emission: the module's shape, the emitter's state, and what
 //! drives one function body after another.
 //!
@@ -132,8 +132,7 @@ pub fn emit_module(
 /// A standalone module runs through hosts whose suspension and tail-call
 /// imports are panic stubs (src/wasm/lazy/linker.rs) and whose funcref table has a
 /// single entry, so every shape whose execution would reach one of them is
-/// refused here rather than detonated at runtime
-/// (src/wasm/AGENTS.md):
+/// refused here rather than detonated at runtime:
 ///
 /// - a function that may signal — an emit, a suspending call, and an error a
 ///   call or host operation raises all park through `rt_yield`, so only a
