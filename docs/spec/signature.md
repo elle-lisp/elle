@@ -113,8 +113,9 @@ as the fences here:
 
 A call whose callee's signature the compiler cannot read is refused, whatever
 it passes. That covers a closure read from a mutable binding, from a
-container, or through `module:field`. Every `module:field` call is such a call
-today ([#1232](https://github.com/elle-lisp/elle/issues/1232)).
+container, or through `module:field`, and an eval that passes an environment.
+Every `module:field` call is such a call today
+([#1232](https://github.com/elle-lisp/elle/issues/1232)).
 
 Each native declares its signature, as the next section says, and a call to a
 native with no declaration is refused. Every plugin primitive is refused until

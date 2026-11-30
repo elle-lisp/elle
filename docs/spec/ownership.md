@@ -63,13 +63,18 @@ class.
 | Break | A break hands its value to the consumer of the block it leaves, as a return hands its value to the caller. |
 | Eval | An eval borrows its datum for the call and returns a fresh value. |
 
+An eval that passes an environment binds each entry to the caller's own value,
+so the code it evaluates can return that value, store into it, or capture it.
+That code is a callee whose signature the compiler cannot read, so
+[signatures](signature.md) refuse the eval.
+
 ## Crossing a fiber
 
 `try` and `protect` run their body in a new fiber, so an emitted error always
 crosses a fiber. No rule of its own covers an emit.
 
 One rule governs a crossing, and it is a target
-([the judgment](judgment.md)): a value passes to a holder whose hold is not
+([the judgment](judgment.md)). A value passes to a holder whose hold is not
 nested inside the giver's only by a move, and only its owner can move it. A
 resume moves its value.
 
@@ -101,6 +106,3 @@ value, Fiber body, Fiber result or Raise rule as Datalog yet.
 - Whether a fiber's body may return a value its fiber does not own, as a
   borrow through its closure. The Fiber result rule refuses it.
 - What holds a payload that passes a fiber whose mask does not catch it.
-- What an eval that passes an environment does. Each entry binds the caller's
-  own value, so the evaluated code can return it, store into it, or capture
-  it.

@@ -19,7 +19,7 @@ records the refusal.
 | LoadResumeValue | an Emit's resume block takes the resume value as its parameter |
 | CallArrayMut, TailCallArrayMut, ArrayMutExtend | a spliced call passes arguments at positions the IR does not hold |
 | PushParamFrame, PopParamFrame | no rule says what a parameter frame holds |
-| Eval whose environment register no Const of nil writes | [the ownership rules](ownership.md) do not decide an eval that passes an environment |
+| Eval whose environment register no Const of nil writes | the code it evaluates is a callee whose signature the compiler cannot read ([the ownership rules](ownership.md)) |
 | Call to a native with no `:spec` | [signatures](signature.md) refuse it |
 | StoreCaptureCell, or a call at a resumed parameter, with no `:out` | the value it takes out has no register for a Release to name ([the region IR](ir.md)) |
 

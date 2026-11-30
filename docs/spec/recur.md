@@ -1,6 +1,6 @@
 # Recur, Break and Eval in Datalog
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-11-30 -->
 
 How a loop hands each new value to its parameter, a block its value to its consumer, and an eval its result, as Datalog that runs on proof.
 
@@ -16,7 +16,7 @@ A loop's `@` binding names one value on each pass, as a block parameter does.
 The `assign` at the back edge hands the new value over, so the new value has no
 release of its own, and the old value's hold ends there. The old value is
 released at its last use in its pass, or later where a new value lies inside
-it. Each loop below has one state at its head.
+it. `l1`, `l2` and `l3` each have one state at their head.
 
 `l1` walks a list it made. Each new `xs` is read out of the old one, so it
 keeps the old one's owner, and the old one waits for it. `xs` is released once,
@@ -41,7 +41,7 @@ has two states, and the Join rule's target refuses it.
 An eval borrows its datum for the call and makes its result, so it gives
 `use(d, p)` for its datum `d` and `alloc(v, p)` for its result `v`. In `ev`,
 `d` is released on the edge after the eval, and `v` after its use. An eval that
-passes an environment is not decided ([the ownership rules](ownership.md)):
+passes an environment is refused ([the ownership rules](ownership.md)):
 
 ```lisp
 (fn []

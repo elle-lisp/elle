@@ -18,6 +18,9 @@ In `inner`, `e` is read out of `c`, so its region ends with the release of
 `c`. In `removed`, `x` may be the `r` that the pop takes out of `c`, so its
 region ends with the release of `r`, and `r` waits for `x`.
 
+In `evaled`, an eval passes the parameter `env` as its environment, so
+[refused](refused.md) refuses the eval, and no check finds a fault.
+
 The ownership rules refuse the rest, and each unit places its releases where
 the spec does. In `stored`, the cell `c` takes the parameter `x`, which the
 fiber does not own, and in `thawed` the mutable copy `d` stores `x` the same
