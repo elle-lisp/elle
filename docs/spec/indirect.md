@@ -87,7 +87,11 @@ releases `xs` on the edge after the call:
   (defn passing [sigs x f]
     "SIGS with each signature fact of F read as a fact of the parameter X, under the Call to a
      parameter rule."
-    sigs)
+    (defn as-x [row] (if (array? row) [x ...(rest row)] x))
+    (defn of-f? [row] (= f (if (array? row) (first row) row)))
+    ; s(x, ...) :- passes(x, f), s(f, ...).
+    (struct ...(mapcat (fn [k] [k (concat (get sigs k) (map as-x (filter of-f? (get sigs k))))])
+                     (->array (keys sigs)))))
 
   (defn refused-under [facts sigs]
     "The stores the Store inside a unit rule refuses in FACTS, after calls under SIGS."
