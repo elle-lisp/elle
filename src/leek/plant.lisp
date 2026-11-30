@@ -107,9 +107,19 @@
     "Whether VERDICT holds every key of EXPECT."
     (all? (fn [k] (= (get verdict k) (get expect k))) (keys expect)))
 
+  (defn met? [plant got]
+    "Whether GOT, the answer of the run of PLANT's unit, meets the law: a
+     verdict holds every key of its :expect, or another step frees the region
+     of a deleted free."
+    (def expect (get plant :expect))
+    (or (any? (fn [v] (fits? v expect)) (get got :verdicts))
+        (and (= :deleted (get plant :fault))
+             (not (nil? (get (get (get got :regions) (get expect :region))
+                             :freed))))))
+
   (defn unmet [unit args fuel]
     "Each plant of UNIT, clean on ARGS, whose run of at most FUEL steps breaks
-     the law: it draws no verdict that holds every key of the plant's :expect."
+     the law, as `met?` says."
     (def answer (leek unit args))
     (unless (empty? (get answer :verdicts))
       (error {:error :leek
@@ -119,10 +129,7 @@
                                (def [ok? got]
                                  (protect
                                    (leek (get plant :unit) args :fuel fuel)))
-                               (not (and ok?
-                                      (any?
-                                        (fn [v] (fits? v (get plant :expect)))
-                                        (get got :verdicts)))))
+                               (not (and ok? (met? plant got))))
                              (plants unit answer)))))
 
   {:plants plants :unmet unmet})
