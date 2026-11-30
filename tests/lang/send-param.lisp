@@ -1,6 +1,6 @@
 (elle/epoch 19)
 # audited: 2026-11-29
-# A parameter and the standard streams cross a spawn, and a file port refuses the spawn, saying it cannot send.
+# A parameter and the standard streams cross a spawn, and a file port refuses the spawn with a :send-error.
 # docs/threads.md
 # docs/test-runner.md
 #
@@ -35,15 +35,14 @@
           (string "*stdout* must cross as a parameter holding a port, got " r)))
 
 # 4) A file or socket port does not cross: its fd is owned and meaningless in
-#    another VM. The spawn fails with a :thread-error that says it cannot send,
-#    the word the test runner's in-process fallback reads (docs/test-runner.md).
+#    another VM. The spawn raises a :send-error, the error the test runner's
+#    in-process fallback reads (docs/test-runner.md).
 (def scratch (file/mktempdir))
 (def neg-file (path/join scratch "send-param-neg.out"))
 (def fp (port/open neg-file :write))
 (let [[ok? err] (protect (os/spawn-vm (fn [] (port? fp))))]
   (assert (not ok?) "spawning a closure capturing a file port must fail")
-  (assert (= (get err :error) :thread-error) "the refusal is a :thread-error")
-  (assert (string/contains? (get err :message) "cannot send")
-          (string "the refusal says it cannot send, got " err)))
+  (assert (= (get err :error) :send-error)
+          (string "the refusal is a :send-error, got " err)))
 (port/close fp)
 (file/delete-dir-all scratch)
