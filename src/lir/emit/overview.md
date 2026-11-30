@@ -1,6 +1,6 @@
 # The emitter
 
-<!-- audited: 2026-11-21 -->
+<!-- audited: 2026-11-30 -->
 
 How the emitter turns frozen LIR into stack bytecode, the sites it records for the JIT, and the operand depth each edge leaves.
 
@@ -132,20 +132,29 @@ mandatory:
 
 Every edge trims to meet the rule: a `Jump`, and each of the two edges of a
 `Branch`. A forward edge pops its trailing dead cells with
-`pop_trailing_dead_to`. A dead cell is an orphan whose register is not live
-into the target, so no path from the target reads it. Popping a dead cell is
-free.
+`pop_trailing_dead_to`. A dead cell holds a register that is not live into the
+target, so no path from the target reads it. Popping a dead cell is free.
 
-An orphan is a cell the simulation's register map does not name: the residue
-`ensure_on_top` leaves when it copies a value up with `DupN` and the copy is
-then consumed. An orphan is not always dead. It can be the only cell that
-holds a value a later block reads, such as the limit of a loop. So the emitter
-finds the registers live into each block (`live_in`), and the trim pops an
-orphan only when the target does not read it.
+Two kinds of cell can be dead. An orphan is a cell the simulation's register
+map does not name: the residue `ensure_on_top` leaves when it copies a value up
+with `DupN` and the copy is then consumed. A named cell is dead when no later
+instruction reads its register, such as the value `UpdateCapture` pushes back
+for an `assign` whose result nobody uses. Neither kind is always dead. An
+orphan can be the only cell that holds a value a later block reads, such as the
+limit of a loop. So the emitter finds the registers live into each block
+(`live_in`), and the trim pops a cell only when the target does not read it.
 
-The trim stops at a cell the map names, read or not, because the simulation can
-name a cell the real stack does not hold. After a `TailCall` it keeps the
-callee and the arguments, where a native callee leaves its one result.
+An arm that ends in such an `assign` shows why the trim must reach a named
+cell. The arm reaches the merge with an orphan and the pushed-back value on
+top, and the other arm reaches it with neither. If the trim stopped at the
+named cell, the `assign` arm would fix the merge two cells deeper than the other
+arm leaves it, and every later trim would pop two cells the other path never
+pushed.
+
+The simulation holds only cells the real stack holds. After a `TailCall` that
+is the cells below the call and the call's `dst`: a native callee that
+completes leaves its one result there, and a closure callee never returns to
+the block.
 
 A `Branch` trims each edge on that edge's own path. The fall-through edge pops
 after `JumpIfFalse`. When the taken edge has a cell to pop, `JumpIfFalse` lands

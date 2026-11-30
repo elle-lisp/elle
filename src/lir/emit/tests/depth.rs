@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-11-30
 //! The operand depth an edge leaves: what a jump into a merge owes, and what a
 //! jump back into a loop header owes.
 //!
@@ -7,13 +7,15 @@
 //! A block inherits its stack simulation from a predecessor, so the first
 //! predecessor fixes the block's operand depth and every later edge must arrive
 //! at the same depth. Every edge trims, and the two
-//! directions need different trims: a forward edge may drop trailing dead
-//! orphans alone, while a back edge drops every surplus cell. `branch` holds
-//! what each edge of a `Branch` owes.
+//! directions need different trims: a forward edge drops the trailing cells its
+//! target never reads, while a back edge drops every surplus cell. `branch`
+//! holds what each edge of a `Branch` owes, and `merge` what an arm's jump into
+//! a merge owes.
 
 use super::*;
 
 mod branch;
+mod merge;
 
 /// Load the integer `n` into `dst`.
 fn konst(dst: Reg, n: i64) -> InstrRef<'static> {
@@ -115,79 +117,8 @@ fn merge_predecessors_leave_equal_operand_depth() {
     );
 }
 
-/// A branch whose `then` arm tail calls a native and jumps to the merge. The
-/// simulation keeps the callee and its arguments after the `TailCall`, but the
-/// native leaves only its result, which the arm stores into slot 0. The cells
-/// the simulation still names are on no real stack, and no block reads them.
-///
-/// Slot 2 holds the sentinel the function returns, the first casualty of a pop
-/// below the frame's reserved region.
-fn tail_call_arm_func() -> LirOwned {
-    let tail_call = InstrRef::tail_call(
-        Reg(5),
-        Reg(4),
-        &[Reg(2), Reg(3)],
-        false,
-        crate::hir::region::StaticRegion::new(1).expect("nonzero"),
-    );
-    let noop = InstrRef::ValueConst {
-        dst: Reg(4),
-        value: crate::value::Value::native_fn(&crate::primitives::def::NOOP_PRIM),
-    };
-    LirFixture::new(Arity::Exact(0))
-        .num_locals(3)
-        .block(
-            0,
-            &[
-                konst(Reg(0), 42),
-                store(2, Reg(0)),
-                InstrRef::Const {
-                    dst: Reg(1),
-                    value: ConstRef::Bool(true),
-                },
-            ],
-            Terminator::Branch {
-                cond: Reg(1),
-                then_label: Label(1),
-                else_label: Label(2),
-            },
-        )
-        .block(
-            1,
-            &[
-                konst(Reg(2), 1),
-                konst(Reg(3), 2),
-                noop,
-                tail_call,
-                store(0, Reg(5)),
-            ],
-            Terminator::Jump(Label(3)),
-        )
-        .block(
-            2,
-            &[konst(Reg(6), 0), store(0, Reg(6))],
-            Terminator::Jump(Label(3)),
-        )
-        .block(3, &[load(Reg(7), 2)], Terminator::Return(Reg(7)))
-        .build()
-}
-
-#[test]
-fn a_forward_edge_pops_no_cell_the_simulation_names() {
-    // Counter-factual: with the trim popping every cell no block reads, the
-    // arm's jump pops the two argument cells off a stack that holds neither.
-    // The pops fall through the reserved region, the sentinel's slot goes, and
-    // the run does not return 42.
-    assert_eq!(
-        run_int(&tail_call_arm_func()),
-        Some(42),
-        "a jump after a native tail call must pop only cells the real stack holds",
-    );
-}
-
-/// A counted loop whose body leaves one orphan UNDER a live value, so the
-/// forward trim cannot reach it: `pop_trailing_dead_to` stops at the first
-/// cell the map names.
+/// A counted loop whose body leaves one orphan UNDER a value the map names, so
+/// a trim that stops at the first named cell cannot reach it.
 ///
 /// The body builds the orphan with `orphan_under` and leaves the old value
 /// standing instead of consuming it. The counter's own load, add and store run
@@ -241,7 +172,7 @@ fn orphan_in_loop_func(iterations: i64) -> LirOwned {
 #[test]
 fn a_back_edge_leaves_the_operand_depth_its_target_was_fixed_at() {
     // Counter-factual: with the back edge trimming only trailing orphans, the
-    // live value the body leaves standing blocks the trim, and each pass leaves
+    // named value the body leaves standing blocks the trim, and each pass leaves
     // two cells on the stack, for as long as the loop runs. The exit then
     // returns the top cell, the 9 of the last pass, in place of the sentinel.
     // The VM empties the stack when the frame returns, so the depth after the
