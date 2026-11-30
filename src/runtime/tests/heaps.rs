@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-30
 //! Which heap compiles a unit and which heap runs it, on every path a compiled unit reaches a VM.
 //!
 //! docs/impl/region/template.md
@@ -105,24 +105,28 @@ fn the_scheduled_entry_runs_on_the_instance_heap() {
 }
 
 #[test]
-fn a_received_closure_is_rebuilt_on_the_receiving_heap() {
-    // `send` carries a closure to another instance's heap, which rebuilds its
-    // code there.
+fn a_closure_received_in_a_parcel_lies_on_the_receiving_heap() {
+    // A parcel carries a closure to another instance's heap: the sealed copy's
+    // pages, its code payload among them, leave the sender's store and join
+    // the receiver's. Counter-factual: a parcel that left a page behind would
+    // leave the payload on the sender's heap, and the second assertion fails.
     let mut sender = Runtime::without_stdlib();
-    let value = {
+    let parcel = {
         let (vm, symbols, cctx) = sender.parts();
         let unit = compile_file(LAMBDA, symbols, cctx, "<heaps>").expect("compiles");
-        vm.execute(&unit).expect("runs")
+        let value = vm.execute(&unit).expect("runs");
+        let parcel = crate::image::Parcel::seal(vm.heap(), symbols, value).expect("sendable");
+        crate::value::arena::release_program_value(vm.heap(), value);
+        parcel
     };
-    let bundle =
-        crate::value::send::SendBundle::from_value(value, sender.heap(), None).expect("sendable");
-    crate::value::arena::release_program_value(sender.heap(), value);
 
     let mut receiver = Runtime::without_stdlib();
-    let received = {
-        let mut alloc = crate::primitives::ctx::Alloc::new(receiver.heap());
-        bundle.into_value(&mut alloc, None)
+    let got = {
+        let (vm, symbols, _) = receiver.parts();
+        parcel.attach(vm.heap(), symbols).expect("attaches")
     };
-    assert!(payload_on(receiver.heap(), received));
-    assert!(!payload_on(sender.heap(), received));
+    assert!(payload_on(receiver.heap(), got.root));
+    assert!(!payload_on(sender.heap(), got.root));
+    let region = got.region.expect("a closure arrives with its region");
+    receiver.heap().decref_region_if_present(region);
 }

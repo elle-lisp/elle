@@ -1,3 +1,8 @@
+// audited: 2026-11-30
+// A struct key: the values `TableKey::from_value` takes, and the value `to_value` gives back.
+//
+// docs/impl/values.md
+
 use elle::value::types::TableKey;
 use elle::Value;
 
@@ -28,9 +33,7 @@ fn test_from_value_int() {
 fn test_from_value_keyword() {
     let val = Value::keyword("foo");
     let key = TableKey::from_value(&val).unwrap();
-    assert!(
-        matches!(key, TableKey::Keyword(h) if h == elle::value::keyword::keyword_hash("foo"))
-    );
+    assert!(matches!(key, TableKey::Keyword(h) if h == elle::value::keyword::keyword_hash("foo")));
     // to_value produces an equivalent keyword
     assert!(key.to_value().is_keyword_named("foo"));
 }
@@ -51,11 +54,6 @@ fn test_from_value_empty_list() {
     let key = TableKey::from_value(&Value::EMPTY_LIST).unwrap();
     assert_eq!(key, TableKey::EmptyList);
     assert_eq!(key.to_value(), Value::EMPTY_LIST);
-}
-
-#[test]
-fn test_empty_list_is_sendable() {
-    assert!(TableKey::EmptyList.is_sendable());
 }
 
 // ── Heap keys ───────────────────────────────────────────────
@@ -113,42 +111,4 @@ fn test_from_value_table_rejected() {
     let h = elle::primitives::ctx::TestHeap::new();
     let val = h.ctx().struct_mut();
     assert!(TableKey::from_value(&val).is_none());
-}
-
-// ── is_sendable ─────────────────────────────────────────────────
-
-#[test]
-fn test_is_sendable_value_keys() {
-    let h = elle::primitives::ctx::TestHeap::new();
-    let text = TableKey::from_value(&h.ctx().string("hello")).unwrap();
-    assert!(TableKey::Nil.is_sendable());
-    assert!(TableKey::Bool(true).is_sendable());
-    assert!(TableKey::Int(42).is_sendable());
-    assert!(text.is_sendable());
-    assert!(TableKey::keyword("foo").is_sendable());
-    assert!(TableKey::EmptyList.is_sendable());
-}
-
-// An array key travels only if every element does, because `SendKey::Array`
-// carries element keys and has no arm for an identity key.
-#[test]
-fn test_is_sendable_array_key_follows_its_elements() {
-    let h = elle::primitives::ctx::TestHeap::new();
-    let plain = h.ctx().array(vec![Value::int(1), h.ctx().string("x")]);
-    assert!(TableKey::from_value(&plain).unwrap().is_sendable());
-
-    let ext = h.ctx().external("test-type", 42u32);
-    let with_identity = h.ctx().array(vec![Value::int(1), ext]);
-    assert!(
-        !TableKey::from_value(&with_identity).unwrap().is_sendable(),
-        "an array key holding an identity element must not be sendable"
-    );
-}
-
-#[test]
-fn test_is_sendable_heap_key() {
-    let h = elle::primitives::ctx::TestHeap::new();
-    let ext = h.ctx().external("test-type", 42u32);
-    let key = TableKey::from_value(&ext).unwrap();
-    assert!(!key.is_sendable(), "heap keys must not be sendable");
 }
