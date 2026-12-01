@@ -6,6 +6,7 @@
 ["tests/lang/leek-stale.lisp" :objects 0]
 ["tests/lang/leek-structs.lisp" :objects 0]
 ["tests/lang/leek-unreached.lisp" :objects 0]
+["tests/lang/pass-capture.lisp" :objects 0]
 ["tests/lang/leek-twice.lisp" :objects 0]
 ["tests/lang/leek-kinds.lisp" :objects 0]
 ["tests/lang/leek-natives.lisp" :objects 0]
