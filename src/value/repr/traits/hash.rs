@@ -108,8 +108,7 @@ fn hash_node<H: Hasher>(v: &Value, state: &mut H, queue: &mut VecDeque<Value>, r
             }
 
             // A closure, a managed pointer, a parameter, a syntax object and a
-            // macro
-            // wrap no shared handle, so the slot is the identity.
+            // macro wrap no shared handle, so the slot is the identity.
             _ => v.payload.hash(state),
         },
     }

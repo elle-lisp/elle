@@ -6,6 +6,7 @@
 use super::*;
 use crate::hir::region::RuntimeRegion;
 use crate::value::Value;
+use std::hash::{Hash, Hasher};
 
 /// Expand `src` on `expander`, answering the printed result.
 fn expand(
@@ -75,6 +76,77 @@ fn a_macro_equals_itself_and_no_other_definition() {
         expand(&mut expander, &mut symbols, &mut vm, arena, src);
         let second = value_of(&expander, "m");
         assert_ne!(first, second, "two definitions of one text are two macros");
+    });
+}
+// A macro orders by identity, as a closure does. The counter-factual is an
+// order over the name: two definitions of one name would sort as one key.
+#[test]
+fn two_definitions_of_one_text_order_apart() {
+    crate::value::arena::with_test_region(|| {
+        let (mut expander, mut symbols, mut vm, arena) = setup();
+        let src = "(defmacro m (x) x)";
+        expand(&mut expander, &mut symbols, &mut vm, arena, src);
+        // The redefinition below would free the first macro, so a handle
+        // keeps it alive for the comparison.
+        let held = expander.lookup_macro("m").expect("defined").clone();
+        expand(&mut expander, &mut symbols, &mut vm, arena, src);
+        let second = value_of(&expander, "m");
+        assert_ne!(held.value().cmp(&second), std::cmp::Ordering::Equal);
+    });
+}
+
+/// The hash a set or a table reads for `value`.
+fn hash_of(value: Value) -> u64 {
+    let mut state = std::collections::hash_map::DefaultHasher::new();
+    value.hash(&mut state);
+    state.finish()
+}
+
+// A macro hashes by identity, so the first expansion, which fills its slot,
+// moves no key. The counter-factual is a hash over the fields: a set or a
+// table keyed by a macro would lose it at the macro's first expansion.
+#[test]
+fn a_macros_hash_holds_across_its_slot_fill() {
+    crate::value::arena::with_test_region(|| {
+        let (mut expander, mut symbols, mut vm, arena) = defined(DOUBLE);
+        let mac = value_of(&expander, "double");
+        let before = hash_of(mac);
+        expand(&mut expander, &mut symbols, &mut vm, arena, "(double 1)");
+        assert!(
+            expander
+                .lookup_macro("double")
+                .unwrap()
+                .transformer()
+                .is_some(),
+            "the expansion filled no slot, so this test exercises nothing"
+        );
+        assert_eq!(hash_of(mac), before);
+    });
+}
+
+// A macro equals only itself, so `with-traits` refuses one rather than build
+// a second macro. The counter-factual is a clone that copies the macro: the
+// copy is a macro equal to no definition.
+#[test]
+fn with_traits_refuses_a_macro() {
+    crate::value::arena::with_test_region(|| {
+        let (expander, _symbols, mut vm, _arena) = defined(DOUBLE);
+        let mac = value_of(&expander, "double");
+        let vm_ptr: *mut VM = &mut vm;
+        let heap_ptr = vm.heap_ptr;
+        let region = unsafe { (*heap_ptr).new_runtime_region() };
+        let mut ctx = crate::primitives::ctx::NativeCtx::with_region_vm(
+            region,
+            unsafe { &mut *heap_ptr },
+            vm_ptr,
+        );
+        let table = ctx.struct_from(std::collections::BTreeMap::new());
+        let (bits, _) = crate::primitives::traits::prim_with_traits(&mut ctx, &[mac, table]);
+        assert_eq!(
+            bits,
+            crate::value::fiber::SIG_ERROR,
+            "with-traits copied a macro"
+        );
     });
 }
 
