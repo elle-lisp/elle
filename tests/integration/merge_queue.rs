@@ -140,7 +140,7 @@ fn no_queue_job_waits_for_another() {
 // Branch protection requires "All Checks Passed" alone, so the gate's list is
 // what blocks a merge. The counter-factual: a job missing from `needs` runs and
 // reports beside a merge it cannot block, and a gate that fails on `failure`
-// alone passes a job that a cancel or a timeout stopped.
+// alone passes a job that a cancel stopped.
 #[test]
 fn the_queue_gate_waits_for_every_job_and_fails_on_a_cancelled_one() {
     let defined: BTreeSet<String> = queue_jobs().into_iter().map(|(name, _)| name).collect();
