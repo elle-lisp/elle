@@ -35,10 +35,12 @@ fn test_multiple_comments() {
 }
 
 #[test]
-fn test_doc_comment() {
-    let map = CommentMap::collect(";; doc text", "<test>").unwrap();
-    assert_eq!(map.comments().len(), 1);
-    assert!(map.comments()[0].text.starts_with(";;"));
+fn a_doc_comment_of_any_run_is_one_comment_kept_whole() {
+    for text in [";; doc text", ";;;;;;;; doc text"] {
+        let map = CommentMap::collect(text, "<test>").unwrap();
+        assert_eq!(map.comments().len(), 1, "{text}");
+        assert_eq!(map.comments()[0].text, text);
+    }
 }
 
 #[test]

@@ -217,12 +217,15 @@ fn a_deviation_stamp_claims_none_of_the_checkable_rules() {
 
 #[test]
 fn a_header_names_its_documents_in_each_comment_style() {
-    // A `.lisp` file's header moves from `##` to `;;` when it is migrated to
-    // epoch 22. A reader that knows only `//` and `#` finds no path there,
-    // and the dangling-path check passes having read nothing.
+    // Epoch 22 comments with `;`, so a `.lisp` header written with `#` moves to
+    // `;` and one written with `##` moves to `;;`. A reader that knows only `//`
+    // and `#`, or that takes `;;` for the comment, misses a path there, and the
+    // dangling-path check passes having read nothing.
     for line in [
         "// docs/epochs.md",
+        "# docs/epochs.md",
         "## docs/epochs.md",
+        "; docs/epochs.md",
         ";; docs/epochs.md",
     ] {
         assert_eq!(header_doc_paths(line), vec!["docs/epochs.md"], "{line}");

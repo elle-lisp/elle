@@ -71,6 +71,20 @@ fn epoch_21_comments_with_a_hash_and_epoch_22_with_a_semicolon() {
 }
 
 #[test]
+fn a_run_of_semicolons_of_any_length_is_one_comment() {
+    // The counter-factual: a lexer that read `;;` as the comment and a lone
+    // `;` as something else would split the run, or refuse the odd lengths.
+    for run in [";", ";;", ";;;", ";;;;;;;;"] {
+        let src = format!("{run} c\n42");
+        assert_eq!(
+            tokens_at(22, &src),
+            vec![Token::Comment(format!("{run} c\n")), Token::Integer(42)],
+            "{run}"
+        );
+    }
+}
+
+#[test]
 fn three_dots_that_start_a_token_splice_from_epoch_21() {
     for epoch in [21, 22] {
         assert_eq!(
