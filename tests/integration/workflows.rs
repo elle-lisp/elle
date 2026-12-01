@@ -45,11 +45,6 @@ fn gate_body(text: &str) -> String {
         .unwrap_or_else(|| panic!("{} defines no `{GATE}` job", workflow_path().display()))
 }
 
-/// The jobs `all-checks` waits for.
-fn declared_needs(gate: &str) -> BTreeSet<String> {
-    job_needs(gate).into_iter().collect()
-}
-
 // A job outside `all-checks`'s `needs` burns runner minutes and reports a status
 // nothing reads: the required context is "All Checks Passed", which never waited
 // for it. The counter-factual: add a job that runs `exit 1`, leave the `needs`
@@ -72,7 +67,7 @@ fn all_checks_waits_for_every_job() {
         workflow_path().display()
     );
 
-    let needs = declared_needs(&gate_body(&text));
+    let needs: BTreeSet<String> = job_needs(&gate_body(&text)).into_iter().collect();
     let ungated: Vec<_> = defined.difference(&needs).collect();
     assert!(
         ungated.is_empty(),
