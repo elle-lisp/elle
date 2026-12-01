@@ -1,4 +1,4 @@
-// audited: 2026-11-10
+// audited: 2026-12-01
 //! One graft: the arm a call's operand count selects, its operands bound in order, the body in the call's place.
 //!
 //! docs/impl/graft.md
@@ -120,11 +120,8 @@ impl<'a> Grafter<'a> {
                 other => other,
             };
             let function = own.expect("contributions are recorded for this unit's functions");
-            self.record.push(Contribution {
-                function: function.binding,
-                param: def_param,
-                operand,
-            });
+            self.record
+                .push(Contribution::new(function.binding, def_param, operand));
         }
 
         // What the body calls grafts too, this function excluded.

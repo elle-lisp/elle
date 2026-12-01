@@ -1,4 +1,4 @@
-// audited: 2026-11-23
+// audited: 2026-12-01
 // src/hir/overview.md
 // docs/impl/typeinfer.md
 //! The inference pass's unit tests, and the helpers they compile through and
@@ -17,7 +17,8 @@
 //! operands a graft writes in place, `live` for which lambdas the graft
 //! reaches, `capture` for the captures a graft adds to a lambda, `fold` for
 //! what the recorded types then delete, `record` for what a grafted call gives
-//! its definition across the fold's rounds.
+//! its definition across the fold's rounds, `peel` for which loops run their
+//! first turn ahead of the loop.
 
 use super::TypeInfo;
 use crate::hir::types::TyId;
@@ -37,6 +38,7 @@ mod live;
 mod mutation;
 mod narrow;
 mod operand;
+mod peel;
 mod prune;
 mod record;
 mod recursion;

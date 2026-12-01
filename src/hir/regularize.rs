@@ -1,4 +1,4 @@
-// audited: 2026-11-23
+// audited: 2026-12-01
 //! The post-analysis HIR regularization sequence, in the one order every compile entry runs it.
 //!
 //! docs/impl/graft.md
@@ -70,7 +70,7 @@ pub(crate) fn regularize(
     let moved = crate::hir::functionalize::functionalize_tracking(hir, arena, &tracked);
     record.remap(&moved);
     lift(hir, arena);
-    infer_and_rewrite(hir, arena, &record)
+    infer_and_rewrite(hir, arena, &mut record)
 }
 
 /// Hoist constants, bind each container-reading pattern value and callee to a

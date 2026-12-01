@@ -1,4 +1,4 @@
-// audited: 2026-10-28
+// audited: 2026-12-01
 //! The fold: after inference, delete the branches and dispatch arms the inferred types decide.
 //!
 //! A decided `if` becomes its taken branch. A `(match (type-of x) …)` whose
@@ -9,6 +9,7 @@
 //! declined. No statement after a raise goes: a resume reaches it.
 //!
 //! docs/impl/graft.md
+//! docs/impl/typeinfer/peel.md
 
 use crate::hir::arena::BindingArena;
 use crate::hir::binding::Binding;
@@ -32,6 +33,25 @@ pub(super) fn fold(hir: &mut Hir, types: &NodeTypes, arena: &BindingArena) -> bo
     };
     folder.walk(hir);
     folder.changed
+}
+
+/// How many tests in `hir` the types decide: a branch's condition, a `cond`
+/// clause's test, an `and` or `or` operand, a `(type-of x)` dispatch. The peel
+/// compares the count under two type maps of one tree.
+pub(super) fn decided(hir: &Hir, types: &NodeTypes, arena: &BindingArena) -> usize {
+    fn walk(h: &Hir, d: &Decider<'_>) -> usize {
+        let settles = |c: &Hir| matches!(d.condition(c), Decided::True | Decided::False);
+        let mut n = match &h.kind {
+            HirKind::If { cond, .. } => usize::from(settles(cond)),
+            HirKind::Cond { clauses, .. } => clauses.iter().filter(|(t, _)| settles(t)).count(),
+            HirKind::And(xs) | HirKind::Or(xs) => xs.iter().filter(|x| settles(x)).count(),
+            HirKind::Match { value, arms } => usize::from(d.match_arm(value, arms).is_some()),
+            _ => 0,
+        };
+        h.for_each_child(|c| n += walk(c, d));
+        n
+    }
+    walk(hir, &Decider::new(types, arena))
 }
 
 struct Folder<'a> {
@@ -225,7 +245,7 @@ fn is_immediate(h: &Hir) -> bool {
 }
 
 /// Count every read of a binding: a `Var`, a write's target, a capture.
-fn count_reads(h: &Hir, out: &mut FxHashMap<Binding, u32>) {
+pub(super) fn count_reads(h: &Hir, out: &mut FxHashMap<Binding, u32>) {
     match &h.kind {
         HirKind::Var(b) | HirKind::Assign { target: b, .. } => *out.entry(*b).or_default() += 1,
         HirKind::Lambda(lambda) => {
