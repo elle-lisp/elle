@@ -2,7 +2,7 @@
 
 <!-- audited: 2026-12-01 -->
 
-How a call to a parameter reads the signature its call site passes, and lends each argument, as Datalog that runs on proof.
+How a call to a parameter reads the signature its call site passes, as Datalog that runs on proof.
 
 [Signatures](signature.md) holds the Call to a parameter rule in words, and
 [call](call.md) reads each signature fact by the callee's name.
@@ -31,10 +31,10 @@ its first argument. In `mf`, `x` is a list that `mf` makes, so where a call
 site passes `first`, `r` is read out of `x`, and `x` is released after the use
 of `r`.
 
-No clause derives `lends(x, i)`, which [Sink](sink.md) and
-[Owner not passed](owner.md) each read. The call runs the instance its closure
-value is ([the region IR](ir.md)), so it sinks nothing and passes no owner, and
-the caller releases what it passes.
+The call names an instance of the code of `f`, under the Closure called rule
+([signatures](signature.md)). So `lends(x, i)` holds where `lends(f, i)` does,
+and [Sink](sink.md) and [Owner not passed](owner.md) read it as they read the
+`lends` of a callee the call names by its code ([the region IR](ir.md)).
 
 In `mp`, the shape of `map`, the call's result is stored into `acc`. Where a
 call site passes `sized`, whose result is fresh, the fiber holds `r` and the
@@ -52,10 +52,14 @@ where a call site passes `note` to `outer`, `outer` names the instance of
 `apx` that holds `passes(g, note)`, and stores `y` into `journal` too.
 
 In `ap`, the call at step 1 calls the parameter `g`, and it is the last use of
-`a`. `g` is the instance that takes no parameter sunk, so the call lends `a`,
-and `ap` releases `a` on the edge after the call. In `ap2`, the call lends `h`,
-read out of `xs`, at the last use of `xs`. The call passes no owner, so `ap2`
-releases `xs` on the edge after the call:
+`a`. Where a call site passes `count-up` of [sink](sink.md), which lends its
+parameter, the call sinks `a`, and `ap` holds no release for it. Where a call
+site passes `keep-first`, which lends nothing, the call lends `a`, and `ap`
+releases `a` on the edge after the call.
+
+In `ap2`, the call lends `h`, read out of `xs`, at the last use of `xs`. Where
+a call site passes `count-up`, the call passes `xs` as the owner of `h`, and
+`ap2` holds no release for it:
 
 ```lisp
 (fn []

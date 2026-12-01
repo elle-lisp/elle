@@ -228,8 +228,9 @@ the fiber comes to hold:
 
 ## Not written yet
 
-- The Sink and Owner not passed rules, and an instance's sunk parameters and
-  owners. They wait until [the data form](form.md) names the instance a call
+- The Sink, Aliased arguments, Owner not passed and Closure called rules of
+  [signatures](signature.md), and an instance's sunk parameters, owners and
+  closure. They wait until [the data form](form.md) names the instance a call
   calls. A sink the verifier derives at a call is sound only where the call
   names the sunk instance.
 - The instance of a function polymorphic in a parameter, which reads the

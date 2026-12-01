@@ -14,14 +14,14 @@ The region IR is LIR with release and move instructions, block parameters and
 an out register added; the verifier refuses each count instruction and each
 slot instruction, and the flip deletes them.
 
-So one IR type holds both lowerings until the flip. The present lowering emits
-what it emits today. The new lowering emits no count instruction and no slot
-instruction, and the specification's region IR is the part
-[the verifier](judgment.md) accepts.
+So one IR type holds the present lowering and the new one until the flip. The
+present lowering emits what it emits today. The new lowering emits no count
+instruction and no slot instruction, and the specification's region IR is the
+part [the verifier](judgment.md) accepts.
 
-The instruction set is LIR's, with three instructions and one field added. Each
-instruction kind has one rule, in a match with no wildcard, and that rule
-states the facts the instruction gives ([the facts](facts.md)).
+The instruction set is LIR's, with the additions below. Each instruction kind
+has one rule, in a match with no wildcard, and that rule states the facts the
+instruction gives ([the facts](facts.md)).
 
 ## What it adds
 
@@ -44,13 +44,14 @@ a jump as they are written ([the ownership rules](ownership.md)).
 | `LoadLocal`, `StoreLocal` | each reads or writes a local slot |
 | `Put`, `Del`, `IntrPush`, `IntrStringPush`, `IntrBytesPush` | each stores or allocates by a run-time tag |
 
-The third row is a target ([the judgment](judgment.md)): the verifier refuses
-these five as it refuses a count instruction. The new lowering reaches those
-operations only through a call to a native with a declared signature.
+The row of instructions that store or allocate by a run-time tag is a target
+([the judgment](judgment.md)): the verifier refuses each as it refuses a count
+instruction. The new lowering reaches those operations only through a call to
+a native with a declared signature.
 [Refused](refused.md) names the other kinds the verifier refuses, each a kind
 that has no rule yet.
 
-A call instruction also carries six fields of the count protocol: `moves`,
+A call instruction also carries fields of the count protocol: `moves`,
 `defer_callee_release`, `deferred_release_slots`, `borrowed_arg_slots`,
 `late_mints` and `args_region`. The new lowering leaves each empty.
 
@@ -67,6 +68,8 @@ it, and a Call names the instance it calls.
 
 - A choice says which parameters are sunk, and which parameters borrow from
   each sunk one.
+- A choice says whether the instance holds the release of the closure it
+  runs, under the Closure called rule ([signatures](signature.md)).
 - A choice for a function polymorphic in a parameter also names the function
   a call site passes there ([signatures](signature.md)).
 - A choice for a function that calls through an immutable binding names the
@@ -78,14 +81,13 @@ it, and a Call names the instance it calls.
 - A later unit stamps an instance from the body the callee's code object
   stores.
 
-A closure value is the instance that takes no parameter sunk and no extra
-argument. Its maker cannot name the function that a later call passes to a
-parameter, so a closure value of a function polymorphic in a parameter is
-refused, a target ([the judgment](judgment.md)). A call that names its callee
-by its code, as a closure constant or a closure id ([the callees](callees.md)),
-may name any instance of that code. A call through any other value runs the
-instance the value is, so no value needs an instance stamped after it was made.
-[Indirect](indirect.md) shows what such a call lends.
+A closure value is its code and its captures, and it is no instance. A call
+through a closure value names an instance of that value's code, as a call does
+that names its callee by its code ([the callees](callees.md)). The rules read
+the code of each callee they accept, so each call site knows the code whose
+instance it names. No rule says yet how that call names the function it passes
+to a parameter, so a closure value of a function polymorphic in a parameter is
+refused, a target ([the judgment](judgment.md)).
 
 ## A data form
 

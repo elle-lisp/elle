@@ -62,6 +62,7 @@ the result borrows from the closure itself.
 | Sink | A parameter the callee neither stores nor returns is lent or sunk, by the call site's choice: a call sinks a value its fiber owns where the call is that value's last use, and the callee's code then releases it at its last use. |
 | Aliased arguments | A call sinks an argument at its last use even where another argument of the same call borrows from it; the instance the call names says which parameters borrow from the sunk one, and the callee's code releases the sunk parameter at the last use of it and of each of them. |
 | Owner not passed | Where a call passes borrows of a value and not the value, and the call is that value's last use, the call sinks the value as an extra argument of the instance it names, and the callee's code releases it at the last use of the parameters that borrow from it. |
+| Closure called | A call through a closure value names an instance of its code, as a call by name does. Sink, Aliased arguments and Owner not passed cover the closure being called as they cover an argument. |
 | Borrowing result | A function's result is borrowing where it returns a borrowing container, and a call to it then gives a borrowing container. |
 | Owning parameter | A parameter is owning where the callee removes from it, crosses it, takes it where a borrowing container is refused, or stores into it a value it made; a call refuses a borrowing container there. |
 | Removing call | Where a callee removes a value out of a parameter, a capture or a definition, the call removes it out of the argument, the callee or that definition, and holds no release for it. A value that may be the removed one and is live after the call is refused. |
@@ -81,7 +82,8 @@ rule, where a parameter that a result borrows from counts as returned.
 [Aliased arguments](aliased.md) writes the Aliased arguments rule, and
 [Owner not passed](owner.md) the Owner not passed rule. [Owning](owning.md)
 writes the Borrowing result and Owning parameter rules, and
-[removing](removing.md) the Removing call rule.
+[removing](removing.md) the Removing call rule. No document writes the Nothing
+stranded rule or the Closure called rule as Datalog yet.
 
 A fresh result that borrows is what `keep-first` returns. The pair is new, and
 its head is borrowed from the owner of `xs`, so that owner waits for `r`. A
@@ -92,6 +94,13 @@ read borrows, so the result cannot hold `xs`.
 A sunk argument is what `count-up` receives. The array's last use is inside
 the callee, so the callee's code releases it there and the caller holds no
 release.
+
+Under the Closure called rule, the instance that takes its own closure sunk
+holds that closure's release, and places it after the last use of what the
+instance reads out of its captures. So `(k (pair a b))` in tail position leaves
+no release after the call where the code of `k` lends its parameter. A call in
+tail position to a closure the function made leaves none where the closure's
+code returns no borrow through its captures.
 
 In `(g x (first x))` the second argument borrows from the first, and in
 `(reduce f (first xs) (rest xs))` the call passes two borrows of `xs` and not
@@ -161,8 +170,9 @@ native that declares by type, the call to the parameter reads the declaration
 for the type proven of its argument there, as a call to the native does. So
 `(map first xs)` is refused unless the instance proves the element's type.
 
-The call to the parameter runs the instance its closure value is, so it sinks
-no argument and passes no owner. [Indirect](indirect.md) writes the rule.
+The call to the parameter names an instance of the code its call site passes,
+under the Closure called rule. [Indirect](indirect.md) writes the Call to a
+parameter rule.
 
 ## A native's signature
 

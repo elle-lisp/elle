@@ -33,8 +33,8 @@ to it names the instance stamped for its links, so its callers link it in turn.
 Each release lies in an instance stamped before the instance runs, so no
 release reads a tag ([the principles](principles.md)).
 
-A linked call runs the instance its closure value is, as a call to a parameter
-does, so it sinks nothing and passes no owner ([indirect](indirect.md)).
+A linked call names an instance of the code of `g`, as a call to a parameter
+does ([indirect](indirect.md)).
 
 No link names a mutable binding, whose cell a step may change, or a field of a
 mutable container. Nor does one name a value that a call returns where no
