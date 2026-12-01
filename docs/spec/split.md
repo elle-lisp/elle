@@ -75,14 +75,14 @@ leaves in two states at a join is refused ([the verifier](verifier.md)).
   (def {:ownership ownership} ((import "./datalog.md")))
   (def {:liveness liveness} ((import "./liveness.md")))
   (def {:two-states two-states} ((import "./release.md")))
-  (def {:itself-from itself-from} ((import "./states.md")))
+  (def {:itself-from itself-from :same-of same-of} ((import "./states.md")))
   (def proof ((import "std/proof")))
 
   (def unpointed |:param :immutable :immediate :free :captured :passes|)
   (def pointed |:alloc :read :store :remove :capture :pass :operand :use :return :call :arg
                 :built :borrow :cross :payload :resume :moved|)
 
-  (defn at [q s] "The copy of step Q for the state S, a sorted array of owners." [:split q s])
+  (defn at [q s] "The copy of step Q for the state S, a sorted array." [:split q s])
 
   (defn region-of [next v refused live-r]
     "region(v, q) as a set of q, from REFUSED, the Join clause's [v p], and LIVE-R."
@@ -107,12 +107,17 @@ leaves in two states at a join is refused ([the verifier](verifier.md)).
                                                       [[e q]]))
                                         (get facts :next))))
     (def owned (ownership edged))
-    (map (fn [[e q]] [[e q] (sort (map (fn [[p [w o]]] o)
-                                       (filter (fn [[p [w o]]] (and (= w v) (= p [:into e q])))
-                                               owned)))])
+    ; same(v, x, [:into e q]), as the set of those steps.
+    (def itself (set ...(map (fn [[[w p] x]] p)
+                           (filter (fn [[[w p] x]] (= w v)) (proof:elements (same-of edged))))))
+    (map (fn [[e q]]
+           (def on [:into e q])
+           [[e q] (sort (concat (map (fn [[p [w o]]] o)
+                                     (filter (fn [[p [w o]]] (and (= w v) (= p on))) owned))
+                                (if (contains? itself on) [:itself] [])))])
          entering))
 
-  (defn two? [s] "two(s): whether the owners S hold the fiber and a container."
+  (defn two? [s] "two(s): whether the state S holds the fiber beside a container or :itself."
     (and (> (length s) 1) (any? (fn [o] (= o :fiber)) s)))
 
   (defn copied [facts in? state routes entries]

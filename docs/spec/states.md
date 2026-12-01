@@ -148,6 +148,6 @@ one state. In `rp`, the parameter `a` itself is made again at step 2, and in
     :facts {:next [[0 1] [1 0]] :param [[:a 0]] :use [[:a 1]]}
     :check (fn [ring] (not (get (protect (itself-refusals ring)) 0)))))
 
-  {:itself-from itself-from :itself-refusals itself-refusals
+  {:same-of same-of :itself-from itself-from :itself-refusals itself-refusals
    :fences [fresh-or ra rp ring ...(map one-state ['either 'fill 'id])]})
 ```
