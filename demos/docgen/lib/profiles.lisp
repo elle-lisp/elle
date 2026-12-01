@@ -44,9 +44,15 @@
 
   (defn doc-comment [line]
     "The text of a doc comment line, or nil for any other line. A file at epoch
-     22 or later writes one as ;; and a space, and an older file as ##."
-    (when (or (string/starts-with? line "## ") (string/starts-with? line ";; "))
-      (slice line 3 (length line))))
+     22 or later writes one as a run of ; of any length and a space, and an
+     older file as ## and a space."
+    (def n (length line))
+    (def @run 0)
+    (while (and (< run n) (= (get line run) ";")) (assign run (+ run 1)))
+    (cond
+      (string/starts-with? line "## ") (slice line 3 n)
+      (and (> run 0) (< run n) (= (get line run) " ")) (slice line (+ run 1) n)
+      true nil))
 
   (defn extract-section-name [line]
     "Extract section name from a ── Name ── doc comment line."
