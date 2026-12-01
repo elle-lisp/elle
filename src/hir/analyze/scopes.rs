@@ -8,7 +8,6 @@
 //! records.
 
 use super::*;
-use crate::error::LResult;
 
 /// Duplicate-definition guard for an explicit `letrec`. Duplicates are judged
 /// by *binding identity* — the interned name plus the hygiene scope set the
@@ -22,7 +21,7 @@ pub(super) struct DuplicateGuard {
 impl DuplicateGuard {
     /// Record one definition; `Err` on a previously-seen identity. The
     /// scope set is sorted into the key so stamp order cannot defeat
-    /// identity. The message format matches the letrec error.
+    /// identity.
     pub(super) fn check(
         &mut self,
         sym: SymbolId,
