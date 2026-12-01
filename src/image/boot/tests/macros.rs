@@ -6,10 +6,12 @@
 
 use std::collections::BTreeSet;
 
+use crate::pipeline::eval_all;
 use crate::runtime::Runtime;
 use crate::symbol::SymbolTable;
 use crate::value::arena::region_of;
 use crate::value::fiberheap::FiberHeap;
+use crate::value::SymbolId;
 
 use super::{boot_scratch, image, BootSource};
 
@@ -118,4 +120,41 @@ fn a_hydrated_macro_shares_the_image_region_with_its_transformer() {
             region_of(rt.heap(), transformer)
         );
     }
+}
+
+// docs/macros/values.md: teardown empties each macro's slot before it drops
+// the handles. `try` crosses the image with its slot empty, so the program
+// below compiles its transformer, and that closure calls code in the hydrated
+// region that holds `try`.
+//
+// The counter-factual is a teardown that drops the handles alone. The slot's
+// edge and the transformer's reference into the hydrated region form a cycle,
+// and the sweep leaves the hydrated region, the root region and the
+// transformer's region alive.
+#[test]
+fn a_slot_filled_after_an_image_boot_frees_at_teardown() {
+    let scratch = boot_scratch("macro-teardown");
+    drop(Runtime::with_boot_image(image(&scratch)));
+    let mut rt = Runtime::with_boot_image(image(&scratch));
+    assert_eq!(rt.boot_source(), BootSource::Image);
+    let try_id = SymbolId::of("try");
+    assert!(
+        rt.compile().macros()[&try_id].transformer().is_none(),
+        "the image carries try filled, so this test exercises nothing"
+    );
+    {
+        let (vm, symbols, cctx) = rt.parts();
+        eval_all("(try (error 1) (catch e 2))", symbols, vm, cctx, "<macros>").expect("runs");
+    }
+    assert!(
+        rt.compile().macros()[&try_id].transformer().is_some(),
+        "the program filled no slot, so this test exercises nothing"
+    );
+    let over_frees = rt.heap().over_frees();
+    assert_eq!(
+        rt.teardown().live_regions,
+        0,
+        "a transformer filled after an image boot outlived teardown"
+    );
+    assert_eq!(rt.heap().over_frees(), over_frees, "a release ran twice");
 }
