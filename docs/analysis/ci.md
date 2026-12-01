@@ -1,6 +1,6 @@
 # CI and Triage
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 CI structure and failure diagnosis.
 
@@ -55,6 +55,11 @@ step fails. A change that fails QA holds the matrix's runners for QA's minutes,
 not for the matrix's hour. A gate that held the matrix until QA passed would add
 QA's length to every run that passes.
 
+The cancel stops every job that has not finished, QA included, and each such
+job reports `cancelled` rather than `failure`. So `All Checks Passed` fails
+when a job it waits for failed or was cancelled. A job that a `source` gate
+skipped reports `skipped`, and the gate passes it.
+
 The prose checks run first inside QA. [prose.rs](../../tests/prose.rs) holds
 every stamped file to the parts of [the policy](../../DOCUMENTATION.md) a
 machine can decide, so an over-long call-out fails in minutes rather than
@@ -82,7 +87,8 @@ QA runs on every pull request, with no `source` gate. A Markdown-only change
 can break a call-out or a link, and those are what the prose checks read.
 [qa_gate.rs](../../tests/integration/qa_gate.rs) is the standing check that QA
 runs always, that no job but the gate waits for it, and that a failed QA
-cancels the run.
+cancels the run. [workflows.rs](../../tests/integration/workflows.rs) is the
+standing check that the gate fails on a cancelled job.
 
 ### Each build is an implementation
 
@@ -326,11 +332,12 @@ standing check that every job recording a run uploads its store.
 `All Checks Passed` is the only status check branch protection requires
 ([BRANCH_PROTECTION.md](../../.github/BRANCH_PROTECTION.md)). A new job that
 is missing from that job's `needs` list runs, reports, and cannot block a
-merge. Add the job to `needs` and give it a check step. Leave `qa` out of the
-new job's own `needs`: the job starts with QA, and a failed QA cancels it.
-[workflows.rs](../../tests/integration/workflows.rs) fails when either of the
-first two is missing, and [qa_gate.rs](../../tests/integration/qa_gate.rs) when
-the job waits for QA.
+merge. Add the job to `needs`. The gate's one check step reads the result of
+every job in `needs`, so the new job needs no step of its own there. Leave `qa`
+out of the new job's own `needs`: the job starts with QA, and a failed QA
+cancels it. [workflows.rs](../../tests/integration/workflows.rs) fails when the
+job is missing from `needs`, and
+[qa_gate.rs](../../tests/integration/qa_gate.rs) when the job waits for QA.
 
 
 ## Failure triage
