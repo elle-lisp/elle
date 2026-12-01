@@ -19,9 +19,11 @@ after the last use of `f`. In `typed`, a List makes `x`, so the call to `first`
 reads the declaration for a list, and `x` is released after the use of the
 element `r`. In `celled`, the cell `c` borrows the parameter `x`, and in
 `thawed` the mutable copy `d` borrows `x` the same way
-([borrowing](borrowing.md)). In `filtered`, each pass reads `x` out of the
-parameter `xs` and pushes it into `out`, which borrows it, and no pass makes
-`xs` again ([made again](again.md)):
+([borrowing](borrowing.md)). In `mixed`, `a` borrows an element of the
+parameter and then `y`, which a later step makes, so `y` waits for `a` from
+the push on and is not live where it is made. In `filtered`, each pass reads
+`x` out of the parameter `xs` and pushes it into `out`, which borrows it, and
+no pass makes `xs` again ([made again](again.md)):
 
 ```lisp
 (fn []
@@ -100,6 +102,17 @@ parameter `xs` and pushes it into `out`, which borrows it, and no pass makes
                           (ret 2))
                    {})))
 
+  ; coll in 0 is the parameter, a in 1; x in 2 is read out of coll and pushed into a at 3; y in 4
+  ; is made at 4 and pushed at 5; a used at 6 and released at 7, y released at 8.
+  (def mixed (fence 'mixed :doc "A value a borrowing container borrows later is not live where it is made."
+    :facts [{}]
+    :check (judges (alone [(step :param 0 :index 0) (made 1) (step :array-mut-ref-or-nil 2 :src 0)
+                           (step :array-mut-push 3 :array 1 :value 2) (made 4)
+                           (step :array-mut-push 5 :array 1 :value 4) (step :length 6 :src 1)
+                           (release 1) (release 4)]
+                          (ret 6))
+                   {})))
+
   ; xs in 0 and c in 1 are the parameters, out in 2; block 1 tests c; each pass reads x in 3 out
   ; of xs at 5 and pushes it into out at 6; out is returned at 7.
   (def filtered (fence 'filtered :doc "A loop that keeps each element of a parameter borrowed is accepted."
@@ -113,5 +126,5 @@ parameter `xs` and pushes it into `out`, which borrows it, and no pass makes
                                (make-block 3 [] (ret 2))] :params 2)]
                    {})))
 
-  {:fences [clean edge returned crossed spawned typed celled thawed filtered]})
+  {:fences [clean edge returned crossed spawned typed celled thawed mixed filtered]})
 ```
