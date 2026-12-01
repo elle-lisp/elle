@@ -1,6 +1,6 @@
 # Threads
 
-<!-- audited: 2026-11-26 -->
+<!-- audited: 2026-11-29 -->
 
 OS threads for CPU-bound work. For I/O-bound concurrency, prefer
 `ev/spawn` / `ev/join` (see [concurrency.md](concurrency.md)).
@@ -13,18 +13,39 @@ OS threads for CPU-bound work. For I/O-bound concurrency, prefer
 (assert (integer? (sys/thread-id)) "the current OS thread ID")
 ```
 
-`sys/spawn` **deep-copies** the closure and all captured values into the
-new thread as a `SendBundle`, so a mutation on one side is invisible to the
-other. A value that cannot be serialized (a fiber,
-an open file or socket port) makes the spawn fail with a `:thread-error`. The
-thread's result comes back the same way: it is serialized into a shared slot
-and reconstructed in the joining thread's heap.
+`sys/spawn` **copies** the closure and every value it reaches into the new
+thread, so a mutation on one side is invisible to the other. The copy keeps
+the sharing inside it: two closures over one `@array` arrive over one `@array`
+([sending a region](impl/send.md)). The thread's result comes back the same
+way, and every join of one thread answers that one value.
+
+```lisp
+(def journal @[])
+(assert (= (sys/join (sys/spawn (fn [] (push journal :worker) journal))) @[:worker]))
+(assert (= journal @[]) "the worker pushed onto a copy")
+
+(let [shared @[]
+      add (fn [x] (push shared x))
+      size (fn [] (length shared))]
+  (assert (= 1 (sys/join (sys/spawn (fn [] (add :x) (size)))))
+          "two closures over one @array share it in the worker"))
+
+(def twice (sys/spawn (fn [] @[1 2])))
+(push (sys/join twice) 3)
+(assert (= (sys/join twice) @[1 2 3]) "both joins answer one @array")
+```
+
+A value that cannot be copied (a fiber, an open file or socket port) makes the
+spawn raise a `:send-error` before any thread starts. A result that cannot be
+copied fails the join with a `:thread-error` whose `:cause` is `:unsendable`,
+and a worker that raises fails it with no `:cause`:
 
 ```lisp
 (def a-fiber (fiber/new (fn [] 1) 0))
 (let [[ok? err] (protect (sys/spawn (fn [] a-fiber)))]
-  (assert (not ok?) "a fiber cannot cross to another thread")
-  (assert (= (get err :error) :thread-error) "the spawn says why"))
+  (assert (= (get err :error) :send-error) "a fiber cannot cross"))
+(let [[ok? err] (protect (sys/join (sys/spawn-vm (fn [] (fiber/new (fn [] 1) 0)))))]
+  (assert (= (get err :cause) :unsendable) "nor come back"))
 ```
 
 The signal registry is not a value, and the threads share it. It belongs to
@@ -53,12 +74,12 @@ the fourth a worker could call that primitive and could not name it in an
 
 ### Two worker environments: `sys/spawn` vs `sys/spawn-vm`
 
-Both run a deep-copied closure on a fresh OS thread with its own VM. They
-differ in how much of the language is *materialized* in that worker. That
-matters for **runtime reflection** (`eval`, `read`, `meta`): code the worker
-compiles on the fly resolves names against the worker's own symbol table and
-globals. The shipped closure itself does not need them, because its references
-are baked in at compile time and ride along in the bundle.
+Both run a copied closure on a fresh OS thread with its own VM. They differ in
+how much of the language is *materialized* in that worker. That matters for
+**runtime reflection** (`eval`, `read`, `meta`): code the worker compiles on
+the fly resolves names against the worker's own symbol table and globals. The
+shipped closure itself does not need them, because its references are baked in
+at compile time and cross with it.
 
 | Primitive | Worker has | `eval` can resolve |
 |-----------|-----------|--------------------|
@@ -94,29 +115,21 @@ heavy worker of that instance compiles the standard library at every spawn.
 
 #### Quoted symbols cross the boundary unchanged
 
-A deep-copied value (a closure, a quoted datum, a join result) crosses threads
-inside a `SendBundle`. A symbol id is the FNV-1a hash of its name
-([impl/symbol.md](impl/symbol.md)), so it means the same thing on both sides and
-copies verbatim — as an immediate, with no name and no re-interning. This is what
-lets `(eval '(begin …))` work in a worker: `begin`'s id in the worker is
-`begin`'s id everywhere. The same holds for symbols baked into compiled
-*bytecode*, which needs no name table to travel.
+A symbol id is the FNV-1a hash of its name ([impl/symbol.md](impl/symbol.md)),
+so a symbol crosses as itself, in a quoted datum and in compiled bytecode
+alike. That is what lets `(eval '(begin …))` work in a worker: `begin`'s id in
+the worker is `begin`'s id everywhere.
 
 Aliases: `sys/spawn` = `os/spawn` (heavy); `sys/spawn-vm` = `os/spawn-vm` (light).
-There is no bare `spawn` — it would collide with the
-`(ev/scope (fn [spawn] …))` nursery param, so it is not a primitive alias;
-top-level code uses `sys/spawn`/`sys/spawn-vm`.
+There is no bare `spawn`, because it would collide with the
+`(ev/scope (fn [spawn] …))` nursery parameter.
 
-#### A closure crosses with its compiled LIR
+#### A closure crosses with its whole code object
 
-A closure carries its LIR across the boundary, so the worker's JIT can compile
-it as the sending thread's could. The LIR crosses as data: its frozen records
-copy verbatim, and the values its `ValueConst` instructions load cross through
-the same value walk as the closure's constants. A stdlib closure that such a
-value names interns into the bundle once, like any closure the graph reaches
-twice. Nothing in the LIR is rewritten on the way out or patched on the way in
-([impl/lir.md](impl/lir.md)). The body fragment a graft reads crosses beside
-it, as the bytes the payload holds ([impl/graft.md](impl/graft.md)).
+A closure crosses with its LIR, the body fragment a graft reads and its
+defining span. So the worker's JIT compiles it as the sending thread's could,
+a later compile grafts it ([impl/graft.md](impl/graft.md)), and `meta/origin`
+answers in the worker.
 
 #### Worker stack size matches the main thread
 
@@ -128,28 +141,24 @@ thread has. Without it the worker overflows mid-compile, and the result is a raw
 `SIGSEGV`: a stack overflow on a secondary thread blows past the guard page with
 no panic message.
 
-Rust's `std::thread::spawn` gives a new thread only a **2 MB** default stack,
-versus the main thread's `RLIMIT_STACK` (commonly 8 MB). Workers are therefore
-spawned with an explicit stack sized to the main thread's limit. Resolution
-order:
+A Rust thread gets a **2 MB** stack by default, and the main thread's
+`RLIMIT_STACK` is commonly 8 MB. So a worker's stack is the first of:
 
 1. `RUST_MIN_STACK`, if set — the same override `std` itself honors, so it works
    for workers too;
 2. otherwise the main thread's `RLIMIT_STACK` soft limit;
 3. otherwise an 8 MB fallback (when the limit is unbounded or unreadable),
 
-clamped to a `[2 MB, 64 MB]` range. The deepest corpus file needs about 3–4 MB
-of worker stack in a debug build, so matching the main thread leaves ample
-headroom without reserving an absurd per-worker stack.
+clamped to a `[2 MB, 64 MB]` range, so no worker reserves an absurd stack.
 
 #### A worker owns its heap and gives it back
 
 A worker builds a whole instance of its own: a VM, a symbol table, a compile
 context, and the region heap all its values live in. The result crosses back to
-the joiner as a serialized bundle — a deep copy — so nothing the worker
+the joiner as a copy whose pages leave the worker's heap, so nothing the worker
 allocated is reachable once the thread ends. The worker therefore **owns** its
 heap: the thread's exit tears every region down and returns the pages to the
-OS.
+OS. A handle that dies unjoined releases its result's pages too.
 
 This is what bounds a program that runs many workers in sequence. The test
 runner is the extreme case: it ships each corpus file to its own worker, twice
@@ -198,12 +207,9 @@ ends the wait at a `(clock/monotonic)` reading ([I/O deadlines](io/timeout.md)).
 
 `sys/join` (alias `os/join`) **cooperates with the scheduler**:
 it does not poll and it does not park the OS thread. While it waits, other
-fibers on the same scheduler continue to run. It is built on the same
-cross-thread wake path as `chan/select` — when the worker finishes it
-signals a completion channel, waking any parked joiner exactly once;
-`(doc sys/join)` describes the protocol.
+fibers on the same scheduler continue to run. `(doc sys/join)` describes the
+wake protocol.
 
-- With no bound, `sys/join` waits until the thread completes.
 - With a bound, if the thread has not finished when it passes, `sys/join`
   raises a typed timeout error — the struct `{:error :timeout :message ...}`
   — which `protect` catches as `[false {:error :timeout ...}]`. The worker
@@ -300,12 +306,11 @@ or `[:disconnected]`, and a receive answers `[:ok msg]`, `[:empty]` or
 (chan/close-recv rx)                     # close receiver half
 ```
 
-A channel passes the value itself, never a copy. Across threads, a receiver
-of a heap value reads the sender's heap, so the message is valid only while
-the sending thread lives. Do not send a heap value from a worker that exits
-before the receive. The receiver then reads freed pages, and the process
-faults. Send an immediate, or return the value as the worker's result.
-[Sending a region](impl/send.md) designs the fix.
+A channel whose halves stay on one thread passes the value itself. Once a half
+crosses to another thread, `chan/send` copies a heap message as a spawn copies
+its closure, and a value the copy cannot carry raises a `:send-error`. A
+receiver that crosses takes its waiting messages as copies, so a message
+outlives the worker that sent it ([sending a region](impl/send.md)).
 
 ## See also
 

@@ -1,4 +1,4 @@
-// audited: 2026-11-26
+// audited: 2026-11-30
 //! `ClosureTemplate` — the region-resident header of a code object: one slice naming its payload.
 //!
 //! docs/impl/region/template.md
@@ -239,11 +239,9 @@ impl ClosureTemplate {
 
     // ── owned re-forms ─────────────────────────────────────────────────
     //
-    // The boundaries that rebuild a code object somewhere else — the
-    // cross-thread `send` encoder, a copy onto another heap — want the
-    // compile-time shapes back. Each allocates, so they are
-    // for those boundaries and not for the running VM, which reads the
-    // payload's own form.
+    // A copy of a code object onto another heap wants the compile-time shapes
+    // back. Each allocates, so they are for that boundary and not for the
+    // running VM, which reads the payload's own form.
 
     /// The vararg kind in its owned compile-time form. The payload keeps the
     /// tag and the `&named` key set apart; this reassembles them.

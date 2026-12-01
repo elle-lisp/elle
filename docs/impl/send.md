@@ -1,50 +1,49 @@
 # Sending a region
 
-<!-- audited: 2026-11-26 -->
+<!-- audited: 2026-11-30 -->
 
 A design where a value crosses a thread as a sealed region whose pages move,
 and crosses a process as an image: one copy, and no decode.
 
-This document owns the design argument. [The plan](send/plan.md) owns the
-landing order, the pins and the open risks, and
-[mutable stores in region pages](mutable.md) owns the foundation it rests on.
-The copy is [the dumper's](image/dumping.md), and the bytes are
-[an image](image.md). Nothing here is implemented yet.
+This document owns the design argument and the message policy. The companions
+carry the mechanism:
 
-## The problem
+| Document | Owns |
+|----------|------|
+| [the walk](send/walk.md) | how the copying walk applies the policy, and what fails a send |
+| [the parcel](send/parcel.md) | detaching a region from one store and attaching it to another |
+| [spawn and join](send/spawn.md) | the worker's receive region, and the box that holds a joined result |
+| [channels](send/channels.md) | the crossed channel, the sealed send, and the buffer sealed at crossing |
+| [bytes](send/bytes.md) | `image/encode` and `image/decode`, and what the bytes column refuses for now |
+| [the plan](send/plan.md) | the landing order, the pins and the open risks |
 
-`sys/spawn` moves a closure and its result as a `SendBundle`
-([threads](../threads.md)). `SendValue` is a second encoding of every heap
-variant, on the Rust heap: `SendValue`, `SendableClosure`, `SendKey` and
-`SendSyntax`. The sender walks the graph into boxes,
-vectors, strings and maps; the receiver rebuilds every object through an
-allocation context. That is two copies and an allocation per object, and every
-change to a heap layout is paid in both encodings. A code object crosses as its
-fields, and its origin span does not cross at all.
+[Mutable stores in region pages](mutable.md) owns the foundation this rests
+on. The design is implemented, except the three later milestones
+[the plan](send/plan.md) lists. The copy is [the dumper's](image/dumping.md),
+and the bytes are [an image](image.md).
 
-The image dumper already walks the same graph into a sealed region, so every
-new heap variant is written into two walks.
+## Why a region
 
-A channel uses neither. `chan/send` enqueues the value itself, so across
-threads the receiver reads the sender's heap without holding a count on it.
-When the sending worker exits, its heap tears down, and the receiver reads freed
-pages: a worker that sends a heap string and exits crashes the process that
-receives it, where an integer crosses fine.
+The image dumper already walks every heap variant into a sealed region. A send
+that encoded a value another way would need a second walk of every variant, a
+copy into that encoding and a rebuild of each object on the far side.
 
-`SendValue` has no byte form, and a process boundary needs bytes
-([fleet](fleet.md)).
+A channel that enqueued the value itself would let a receiver on another thread
+read the sender's heap without holding a count on it. When the sending worker
+exits, its heap tears down, and the receiver reads freed pages.
+
+A process boundary needs bytes ([fleet](fleet.md)), and an image is bytes.
 
 ## A message is a sealed region
 
 A send copies its root's graph once, with the dumper's walk, into a fresh
 scratch region of the sender's heap. That region is **sealed**: every internal
-reference is a self-edge, and every value the receiving instance must supply
-for itself is a reconstruction entry ([sealing](image/sealing.md)). Then the two
-transports part:
+reference is a self-edge, and no object in it owns memory outside its pages
+([sealing](image/sealing.md)). Then the two transports part:
 
 | Transport | Crosses to | After the copy | The receiver |
 |-----------|------------|----------------|--------------|
-| **move** | another store in this process: a worker, a joiner, a crossed channel | detach the region into a parcel | adopt the parcel's pages |
+| **move** | another store in this process: a worker, a joiner, a crossed channel | detach the region into a parcel | attach the parcel's pages |
 | **bytes** | another process, a file, Redis, a socket | write the image sections | hydrate from an anonymous file |
 
 The bytes transport is an image exactly: a data image whose root is the message
@@ -52,37 +51,22 @@ The bytes transport is an image exactly: a data image whose root is the message
 
 ## A parcel moves pages
 
-A **parcel** is a sealed region between two stores: its pages with their
-cursors, its object lists, its reconstruction entries, its name table, its
-scope watermark, and the resources it carries. A parcel is `Send`, and it owns
-its pages.
-
-1. **Detach.** The sender's store takes the scratch region out of its table
-   without releasing its pages, and recycles the id. The parcel takes the pages.
-2. **Adopt.** The receiving store mints a region and adopts the parcel's pages
-   as its own. It stamps each page header with the new region id and its own
-   store, installs the object lists, and replays the name table into its display
-   memo. It builds each reconstruction entry's value into a companion region and
-   records the edge, as hydration does ([hydration](image/hydration.md)). The
-   region is `Counted` at rc 1, held by the caller.
+A **parcel** is a sealed region between two stores. It owns its pages, it is
+`Send`, and Rust's move makes a second owner unrepresentable
+([the parcel](send/parcel.md)).
 
 No pointer is rewritten. Within one process a page keeps its address, so every
-internal pointer of the sealed region stays valid. The sender pays one copy, and
-the receiver pays O(pages + objects + reconstructions), with no allocation per
-object and no decode.
+internal pointer of the sealed region stays valid. The sender pays one copy.
+The receiver stamps each page and fills the slots the sender left for it, with
+no allocation per object and no decode.
 
-A region still belongs to one store at a time. Between the two stores the
-parcel owns the pages, and Rust's move makes a second owner unrepresentable. A
-parcel nobody adopts unmaps its pages and drops what it carries.
+A region still belongs to one store at a time. A page pool is a per-thread
+cache of process memory, so a moved page that frees goes to the receiver's
+pool. A parcel nobody attaches unmaps its pages.
 
-A page pool is a per-thread cache of process memory. A parcel's pages came from
-the sender's pool, and when the adopted region frees they go to the receiver's.
-The `mapped_bytes` gauge counts every thread's pages, so a moved page is
-counted once throughout.
-
-The policy below admits no variant that owns Rust-heap memory, and a carried
-resource is rebuilt in the companion region. So freeing an adopted region frees
-nothing outside its pages.
+This document says **attach** for a store taking a parcel's pages. In the
+region system, adopt names the ownership forest's link
+([ownership adopts](region/adopt.md)), which is another operation.
 
 ## The message policy
 
@@ -91,95 +75,98 @@ environment are [the image's](image.md); move and bytes are the transports.
 
 | Value | Boot | Environment | Move | Bytes |
 |-------|------|-------------|------|-------|
-| immutable data, syntax, parameters, closures and their code | body | body | body | body |
-| a mutable store ([mutable](mutable.md)) | refused | opt-in | body | body |
-| a capture cell minted at run time | refused | opt-in | body | body |
-| a default traitset, a standard-stream port | rebuilt | rebuilt | rebuilt | rebuilt |
+| immutable data, syntax, the parameters a boot made, closures and their code | body | body | body | body |
+| a parameter made after boot | body | body | body | refused |
+| a mutable store ([mutable](mutable.md)) | refused | opt-in | body | refused |
+| a capture cell of a binding no code assigns | snapped | snapped | body | snapped |
+| any other capture cell | refused | opt-in | body | refused |
+| a default traitset | rebuilt | rebuilt | rebuilt | rebuilt |
+| a standard-stream port that is a parameter's default | rebuilt | rebuilt | carried | rebuilt |
+| a standard-stream port anywhere else | refused | refused | carried | refused |
 | a channel half, an FFI type descriptor | refused | refused | carried | refused |
 | a declared signal bit, a native-fn outside the canonical tables | refused | refused | body | refused |
-| a fiber, a thread handle, a file or socket port, an FFI handle, a managed pointer, any other external, a WASM closure | refused | refused | refused | refused |
+| a closure a WASM module built | refused | refused | body, less its dispatch index | refused |
+| a set or struct whose order reads an address | source order | source order | sorted again | refused |
+| a fiber, a thread handle, a file or socket port, an FFI handle or signature, a managed pointer, any other external | refused | refused | refused | refused |
 
-**Rebuilt** is a reconstruction entry. **Carried** means the parcel holds the
-Rust-side object, a channel half with its wake list or a type descriptor, and
-the receiver builds a fresh value around it in the companion region. The move
-column admits what the bytes column refuses, because the signal registry, the
-primitive registry, the file interner and the parameter counter are
-process-wide. A bit, an id or a file means the same thing in every store of one
-process, so the move transport writes no primitive or file stream at all.
+- **Body** is a copy in the sealed region.
+- **Snapped** is the cell's content with no cell between
+  ([sealing](image/sealing.md)).
+- **Rebuilt** is a reconstruction entry: the receiving instance answers the
+  slot with a value of its own.
+- **Carried** means the parcel holds the Rust-side object, and the attaching
+  store builds the value around it in a slot the sender reserved
+  ([the walk](send/walk.md)).
+
+The move column admits what the bytes column refuses, because the signal
+registry, the primitive registry, the file interner, the parameter counter and
+the static-region counter are process-wide. A bit, an id or a file means the
+same thing in every store of one process. So the move transport writes no
+primitive or file stream, and raises no watermark. [Bytes](send/bytes.md) says
+why the bytes column refuses a store, an assigned cell and a parameter made
+after boot.
+
+A hygiene scope needs no column. Its id names the unit that minted it, in
+every instance ([the syntax tree](syntax.md)).
+
+A closure a WASM module built carries bytecode beside its WASM body
+([the WASM backend](wasm.md)). The move column copies it without the dispatch
+index, and the worker runs the bytecode, as it does today.
+
+## What a receiver sees
 
 A message is a copy. A mutable store sent is a new store on the far side, and a
 mutation on either side is invisible to the other, as it is today.
 
-Syntax carries hygiene scopes, and an expander mints them per instance. So the
-parcel carries the scope watermark, and adoption raises the receiving
-instance's expander past it, as a boot image does ([booting](image/boot.md)).
+Sharing inside one message crosses with it. Two references to one `@array`
+arrive as two references to one `@array`. A closure that captures the
+container it is stored in arrives as that cycle.
 
-## Spawn and join
+A capture cell crosses as a cell under the move column, its origin unchanged.
+A snap is the image's answer for a boot whose bindings are settled, and a send
+can meet a cell its `letrec` has not filled yet.
 
-`sys/spawn` seals its closure into a parcel, and the worker adopts it into its
-own store. The adopted region is the worker's receive region, which it releases
-once the result is sealed. The worker seals its result into a parcel before its
-heap tears down, and the thread handle's result slot holds the parcel.
+Repeated joins of one thread answer one value
+([spawn and join](send/spawn.md)). A mutation through the first answer shows
+through the second.
 
-The first `sys/thread-state` that finds the parcel adopts it into the joiner's
-store. It records an edge from the handle's region to the adopted region and
-releases the mint's reference, so the handle keeps the result. Every later join
-answers that same value. Today each join rebuilds a fresh copy, so two joins
-answer equal values. Under this design they answer one value, and a mutation
-through the first answer shows through the second. A handle that dies unjoined
-drops its parcel.
-
-## Channels
-
-A channel is **local** until either half crosses to another thread: in a spawn
-closure's captures, in a join result, or inside a message on a crossed channel.
-The walk that carries a half marks the channel **crossed**, in a flag both
-halves share.
-
-- On a local channel, `chan/send` enqueues the value itself, with the
-  retain-and-release seam it has today. Fibers on one thread keep sharing a
-  message.
-- On a crossed channel, `chan/send` seals a heap message into a parcel, and an
-  immediate rides as itself. A receive adopts the parcel and answers its root.
-- **Crossing seals the buffer.** Before a half leaves, the walk drains every
-  message already enqueued and enqueues each one again, sealed, in order. The
-  channel was local, so every one of them was sent on this thread, and nothing
-  races the drain.
-
-The walk sets the flag on the sending thread, before the parcel that carries
-the half reaches the other thread, and the handoff synchronizes the two. So no
-send on the other thread precedes the flag. A receiver never meets another
-store's page through a channel, and the guards that tolerate one today go.
+A channel is **local** until a half of it leaves its thread, and **crossed**
+after. A local channel passes the value itself, so fibers on one thread keep
+sharing a message. A crossed channel passes a parcel
+([channels](send/channels.md)).
 
 ## Bytes
 
 Two primitives carry a value across a process boundary under the bytes column:
 `image/encode` answers a value's image as bytes, and `image/decode` hydrates
-bytes into a value, through an anonymous file. Decoding is hydration, so it
-trusts its input as `dlopen` does ([hydration](image/hydration.md)).
+bytes into a value, through an anonymous file ([bytes](send/bytes.md)).
+Decoding is hydration, so it trusts its input as `dlopen` does
+([hydration](image/hydration.md)).
 
 The bytes are locked to the binary layout that wrote them, like every image
 ([the image file](image/format.md)). Data that must cross builds belongs in
 files or RDF; this design provides no portable value format.
 
-## What this deletes
-
-- `src/value/send`: `SendValue`, `SendBundle`, `SendableClosure`, `SendKey`
-  and `SendSyntax`.
-- The cross-store read a channel makes, and the guards in `chan/send` and
-  `chan/recv` that tolerate it.
-- With the mutable foundation, the environment image's side-stream.
-
 ## Rejected alternatives
 
-- **Keep `SendValue`, and deep-copy channel messages through it.** It fixes the
-  crash and keeps two walks, two copies and a second encoding of every variant.
+- **A second encoding of every heap variant, on the Rust heap.** A send pays
+  two walks, two copies and an allocation per object, and a change to a heap
+  layout is written twice.
 - **Share regions between threads.** Region RC would pay an atomic on every
   increment, and a region would belong to several stores at once.
 - **Encode every send as image bytes, in-process too.** Relocation and an
   anonymous file buy nothing where every address stays valid.
 - **Copy the pages at the receiver.** A second copy of memory both threads can
   already address.
+- **Build a carried value in a companion region.** Every slot that names the
+  value needs a patch, and the walk cannot name a slot before it allocates the
+  container. A reserved slot is an address that every reference already holds.
+- **Let the sender build a carried value in the parcel's pages.** An external
+  holds an `Rc`, which would be made on one thread and dropped on another.
+- **Seal every channel send.** A fiber could no longer pass a port, a fiber or
+  a shared `@array` to another fiber of its thread.
+- **Refuse a receiver whose buffer holds heap messages.** A program that fills
+  a queue and then spawns its consumers is the common shape.
 - **Detach the value's own regions, with no copy at all.** It needs every region
   the graph reaches to be referenced from nowhere else, and it must rewrite each
   pointer into the sender's boot image. [The plan](send/plan.md) orders it after

@@ -1,6 +1,6 @@
 # The test runner's heap gauges
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-30 -->
 
 What each file of an `elle test` run cost the runner's own heap, and the heaps its test code ran on.
 
@@ -39,6 +39,8 @@ in this order:
 | `rescue-survivors` | `arena/rescue-survivors` |
 | `extracts` | `arena/extracts` |
 | `reparents` | `arena/reparents` |
+| `detaches` | `arena/detaches` |
+| `attaches` | `arena/attaches` |
 
 The first three say how much a heap holds. The rest are the reclamation
 counters, which say how its regions end; [diagnostics](impl/region/diagnostics.md)
@@ -134,7 +136,7 @@ name appears on two lines, the runner takes the last.
 
 Each count is the child's total over its whole life: its boot and its stdlib
 load, its program, and the teardown sweep that ends it. The report holds
-19 of the gauges and no `objects`, `regions` or `pages` line, so a `child` row
+21 of the gauges and no `objects`, `regions` or `pages` line, so a `child` row
 of those three kinds never exists. The regions the teardown left alive are a
 `result` column ([test-cost](test-cost.md)).
 
@@ -149,6 +151,12 @@ runner heap around the second run alone, from the moment that run starts until
 its results are recorded. Each file then has one reading for the producer
 `elle test`, with the path as the subject: the `objects` the run left live
 ([ratchet](ratchet.md)). The `gauge` rows still chain over both runs.
+
+The window opens and closes on one call to `arena/count`, which allocates
+nothing. No table holds either reading, so the window holds no cost of its own,
+and a run that leaves nothing live reads 0. A table of every gauge at each end
+would charge each file what the tables hold, and that charge would grow with
+every gauge the list gains.
 
 The second run is the reading because a window over a file's first run holds
 work that is not the file's own, and its size follows what ran before:

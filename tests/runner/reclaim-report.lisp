@@ -1,5 +1,5 @@
-(elle/epoch 18)
-## audited: 2026-11-22
+(elle/epoch 19)
+## audited: 2026-11-29
 ## Under --dump=stats a process reports every reclamation counter, summed over every heap it ran.
 ## tests/runner/overview.md
 ## docs/impl/region/diagnostics.md
@@ -18,7 +18,7 @@
    "one-object-frees" "few-object-frees" "many-object-frees" "adopts"
    "adopts-into-empty" "owned-frees" "owned-free-pages" "owned-free-objects"
    "owned-one-page-frees" "rescues" "rescue-survivors" "extracts" "reparents"
-   "owned"])
+   "detaches" "attaches" "owned"])
 
 # A function whose push adopts the pushed array into the container, and whose
 # return frees both: one adoption per call, ended by an owned free.

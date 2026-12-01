@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-30
 //! Source location tracking: where a form came from, in bytes a region can
 //! hold.
 //!
@@ -16,7 +16,7 @@ use super::files::{self, FileId};
 /// A span in source code (byte offsets plus line/column for errors).
 ///
 /// `Copy` POD, 20 bytes, no Rust heap allocation: a span rides inside a
-/// region-resident [`Syntax`](super::Syntax) node, inside serialized LIR, and
+/// region-resident [`Syntax`](super::Syntax) node, inside a body fragment, and
 /// inside a closure template's `origin`, so it must be plain bytes
 /// (docs/impl/syntax.md). The file name lives in the process-wide
 /// interner and the span carries its [`FileId`].
@@ -172,9 +172,9 @@ impl fmt::Display for Span {
 
 // ── serde: the name travels, never the id ────────────────────────────────
 //
-// A `Span` crosses a process boundary inside serialized LIR — the stdlib disk
-// cache and `send`'s bundles — where a `FileId` names nothing. Both impls are
-// written by hand for that one reason: `Serialize` writes the spelling, and
+// A `Span` crosses a process boundary inside a body fragment's bytes, which an
+// image carries, where a `FileId` names nothing. Both impls are written by
+// hand for that one reason: `Serialize` writes the spelling, and
 // `Deserialize` re-interns it into the receiving process's table.
 
 #[derive(serde::Serialize, serde::Deserialize)]

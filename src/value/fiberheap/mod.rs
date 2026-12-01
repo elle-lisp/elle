@@ -1,11 +1,13 @@
-// audited: 2026-10-21
+// audited: 2026-11-29
 //! Per-instance heap ownership.
 //!
 //! docs/impl/region/model.md
 //!
 //! `FiberHeap` uses `RegionStore` — a physical region allocator where
 //! each region owns its pages exclusively. `FreeRegion(ρ)` tears down
-//! the region's pages (with cascade decref for cross-region refs).
+//! the region's pages (with cascade decref for cross-region refs). A sealed
+//! region can also leave the heap whole, into a parcel, and a parcel's pages
+//! can join it as a region (`parcel`).
 
 use std::rc::Rc;
 
@@ -26,9 +28,12 @@ pub mod census;
 // method-call or path resolution unchanged. See each module's own docs.
 mod custom;
 mod dropsafety;
+mod parcel;
 mod region;
 
-pub(crate) use dropsafety::{holds_value_refs, needs_drop};
+pub(crate) use dropsafety::{holds_value_refs, needs_drop, owns_outside_pages};
+pub(crate) use parcel::SlotAddr;
+pub(crate) use regionpool::Detached;
 
 use regionstore::RegionStore;
 

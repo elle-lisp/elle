@@ -1,4 +1,4 @@
-// audited: 2026-11-13
+// audited: 2026-11-29
 //! How a heap's regions end and how often their counts move: the counters the `arena/*` gauges read.
 //!
 //! docs/impl/region/diagnostics.md
@@ -57,6 +57,10 @@ pub(crate) struct ReclaimCounters {
     pub extracts: u64,
     /// Owned regions handed from one owner to another.
     pub reparents: u64,
+    /// Sealed regions moved out of the store into a parcel.
+    pub detaches: u64,
+    /// Regions built from a parcel's pages.
+    pub attaches: u64,
 }
 
 impl ReclaimCounters {
@@ -117,6 +121,16 @@ impl ReclaimCounters {
         self.count(|c| c.reparents += n);
     }
 
+    /// Count one sealed region moved out into a parcel.
+    pub(super) fn count_detach(&mut self) {
+        self.count(|c| c.detaches += 1);
+    }
+
+    /// Count one region built from a parcel's pages.
+    pub(super) fn count_attach(&mut self) {
+        self.count(|c| c.attaches += 1);
+    }
+
     /// Count one drop's rescue: `rescued` regions returned to counted, and the
     /// `survivors` that outlived the drop with them.
     pub(super) fn count_rescue(&mut self, rescued: u64, survivors: u64) {
@@ -128,7 +142,7 @@ impl ReclaimCounters {
 
     /// Every counter under its gauge name, in the order diagnostics.md's table
     /// gives, then `owned`: the adoptions that have not ended.
-    fn report(&self) -> [(&'static str, i128); 19] {
+    fn report(&self) -> [(&'static str, i128); 21] {
         let ended = self.owned_frees + self.rescues + self.extracts;
         [
             ("region-frees", self.region_frees.into()),
@@ -149,6 +163,8 @@ impl ReclaimCounters {
             ("rescue-survivors", self.rescue_survivors.into()),
             ("extracts", self.extracts.into()),
             ("reparents", self.reparents.into()),
+            ("detaches", self.detaches.into()),
+            ("attaches", self.attaches.into()),
             ("owned", i128::from(self.adopts) - i128::from(ended)),
         ]
     }

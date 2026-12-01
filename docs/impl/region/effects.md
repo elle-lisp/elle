@@ -1,6 +1,6 @@
 # Native region effects: declared, not guessed
 
-<!-- audited: 2026-11-09 -->
+<!-- audited: 2026-11-29 -->
 
 How each primitive declares its region behavior, and what each `RegionEffect`
 variant claims.
@@ -67,7 +67,9 @@ Every primitive declares its region behavior in its `PrimitiveDef` as a
   for the ownership forest.
 - **`Sends { args }`** — the listed arguments cross a **fiber boundary**:
   they are handed to another fiber (`chan/send`'s message rides the channel
-  to the receiving fiber, by pointer under the single-threaded scheduler).
+  to the receiving fiber: by pointer while every half of the channel stays on
+  its thread, and as a parcel once one has left
+  ([channels](../send/channels.md))).
   The store is **seam-counted**: the send body increfs the message's region
   at runtime after a successful enqueue (`EscapeSite::ChanSend` in
   `prim_chan_send`), so the solver records **no edge** — exactly as for
@@ -83,9 +85,9 @@ Every primitive declares its region behavior in its `PrimitiveDef` as a
   [ownership.md](ownership.md) prescribes how its incoming count is kept. The
   send bumps it (the seam retain), and the **receive lowers it**: `chan/recv`,
   `chan/try-select` and `chan/wait-ready` each decref the message's region as
-  it leaves the buffer (`release_received_message`). `value_in_region_store`
-  guards that release, so a cross-thread message on a foreign heap is left to
-  that heap's accounting.
+  it leaves the buffer (`release_received_message`). A parcel takes neither:
+  its pages have left the sender's heap, and the attach's reference is the one
+  the receive releases.
   Without the receive-side release the send-site incref never balances — one
   leaked region per send/recv cycle ([region-chan-send-recv.lisp](../../../tests/impl/region-chan-send-recv.lisp),
   and the `chan-send-recv` probe in [oracle.lisp](../../../tests/impl/oracle.lisp)). The

@@ -1,6 +1,6 @@
 # What the experiments measured
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-11-30 -->
 
 Eight questions the image design turned on, each answered by an experiment,
 with the numbers it produced.
@@ -120,7 +120,7 @@ and [plan.md](plan.md) the order everything lands in.
    `LirConst::Symbol` inside the live `LirFunction` verbatim, so worker-side
    JIT re-emission pooled sender-space ids; and `TableKey::Symbol` keys inside
    sent structs cross untranslated. The symbol milestone landed a regression
-   test for each ([the send tests](../../../src/value/send/tests/symbols.rs)).
+   test for each, and both left with `SendValue`, the encoding they guarded.
 5. **Expander mutation parity — dispatched, parity exceeded.** A throwaway
    prototype node ran the expander's hot operations head to head against
    the Rust-heap tree, allocating through the real region store

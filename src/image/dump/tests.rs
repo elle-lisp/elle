@@ -1,6 +1,6 @@
-// audited: 2026-10-26
-//! What a dump writes that only this crate can see: scope sets, a parameter,
-//! the static-region watermark, and a raced path.
+// audited: 2026-11-30
+//! What a dump or a seal writes that only this crate can see: scope sets, a
+//! parameter, the policy, a watermark, and a raced path.
 //!
 //! docs/impl/image/sealing.md
 //! docs/impl/image/format.md
@@ -16,7 +16,12 @@ use crate::value::fiberheap::FiberHeap;
 use crate::value::heap::{deref, HeapObject};
 use crate::value::Value;
 
+mod mark;
+mod outside;
 mod parameter;
+mod seal;
+mod settle;
+mod stores;
 
 /// The one image file a test dumps to, in a scratch directory of its own that
 /// goes when this does.

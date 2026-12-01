@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! The keyword vocabulary: every spelling the Rust runtime mints from a fixed
 //! string.
 //!
@@ -34,6 +34,7 @@ pub(crate) static VOCABULARY: &[&str] = &[
     "blocks",
     "calls",
     "category",
+    "cause",
     "code",
     "col",
     "constructor",
@@ -169,6 +170,7 @@ pub(crate) static VOCABULARY: &[&str] = &[
     "ready",
     "recursive",
     "gated",
+    "unsendable",
     // Capability / feature gating
     "capability-denied",
     "feature-disabled",
@@ -202,6 +204,7 @@ pub(crate) static VOCABULARY: &[&str] = &[
     "ffi-error",
     "fiber-error",
     "format-error",
+    "image-error",
     "internal-error",
     "io-error",
     "match-error",
@@ -212,6 +215,7 @@ pub(crate) static VOCABULARY: &[&str] = &[
     "read-error",
     "rewrite-error",
     "runtime-error",
+    "send-error",
     "serde-error",
     "state-error",
     "task-error",

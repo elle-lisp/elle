@@ -1,4 +1,4 @@
-// audited: 2026-11-10
+// audited: 2026-11-30
 //! Region-ownership test helpers: compile a shape and re-run one ownership walk on its `RegionInfo`.
 //!
 //! docs/impl/region/adopt.md
@@ -200,7 +200,7 @@ pub(super) fn capture_edges(
     let pc = crate::lir::intrinsics::PrimitiveClassification::new(&meta);
     let cc = pc.call_classification;
     let info = analyze_regions_with(&hir, &arena, cc.clone());
-    let edges = super::ownership::capture_containment_edges(&hir, &info, &arena);
+    let edges = super::ownership::capture_containment_edges(&hir, &info, &arena).edges;
     (hir, arena, info, edges)
 }
 

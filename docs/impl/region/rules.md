@@ -1,6 +1,6 @@
 # Region rules — the implementor's correctness obligations
 
-<!-- audited: 2026-11-19 -->
+<!-- audited: 2026-11-29 -->
 
 The exhaustive correctness contract the compiler and runtime must uphold for
 regions.
@@ -254,8 +254,10 @@ is a correctness defect, not a tuning knob.
      `activation_region_map`. These are RC roots, increfed at suspend. They are
      released at resume-consume **and** at squelch/abort discard (an unbalanced
      discard underflows);
-   - *sent channel message* — `chan/send` increfs the message's region after a
-     successful enqueue (`EscapeSite::ChanSend`). The channel buffer is
+   - *sent channel message* — `chan/send` on a channel no half of which has
+     left its thread increfs the message's region after a successful enqueue
+     (`EscapeSite::ChanSend`). Any other send copies the message out of the
+     heap ([channels](../send/channels.md)). The channel buffer is
      external to the region system, so this retain is the message's only
      reference while it rides the buffer. Each receive
      (`chan/recv`/`chan/try-select`/`chan/wait-ready`) decrefs it as the

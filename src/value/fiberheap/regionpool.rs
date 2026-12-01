@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 //! Per-region storage with dual-ended page layout.
 //!
 //! docs/impl/region/model.md
@@ -22,7 +22,8 @@
 //! The 16-byte page header — the region id, the `(generation, store)` stamp,
 //! and the self-validating size tag — lives in `header.rs` beside the masked
 //! walk that reads it from a pointer. `image.rs` adopts a hydrated image's pages
-//! and reports the layouts a dump copies.
+//! and reports the layouts a dump copies, and `parcel.rs` hands a sealed
+//! region's pages over and takes them.
 //!
 //! No per-slot free list — regions are freed in bulk only.
 
@@ -37,11 +38,13 @@ use crate::value::Value;
 
 mod header;
 mod image;
+mod parcel;
 
 #[cfg(test)]
 pub(crate) use header::header_if_valid;
 pub(crate) use header::{header_of_page_ptr, region_of_page_ptr, PageStamp, HEADER_SIZE};
 pub(crate) use image::PageLayout;
+pub(crate) use parcel::Detached;
 
 /// Upper bound on a region's geometrically-growing page size.
 ///
@@ -65,14 +68,15 @@ struct RegionPage {
 }
 
 impl RegionPage {
-    fn new(mut page: MmapPage, region_id: u32, stamp: PageStamp) -> Self {
-        let len = page.len();
-        unsafe { header::write(page.as_mut_ptr(), region_id, stamp, len) };
-        RegionPage {
+    fn new(page: MmapPage, region_id: u32, stamp: PageStamp) -> Self {
+        let data_cursor = page.len();
+        let mut rp = RegionPage {
             page,
             obj_cursor: HEADER_SIZE,
-            data_cursor: len,
-        }
+            data_cursor,
+        };
+        rp.stamp_for(region_id, stamp);
+        rp
     }
 
     #[inline]
@@ -240,7 +244,6 @@ impl RegionPool {
     pub fn alloc_obj(&mut self, obj: HeapObject, pool: &mut PagePool) -> Value {
         let value_tag = obj.value_tag();
         let tag = obj.tag();
-        let drop = needs_drop(tag);
         let ptr = self.alloc_obj_raw(obj, pool);
         // Verify the page header's region_id matches this pool's region.
         debug_assert_eq!(
@@ -252,11 +255,7 @@ impl RegionPool {
             self.pages.len(),
             self.allocated_bytes(),
         );
-        if drop {
-            self.dtors.push(ptr);
-        } else if holds_value_refs(tag) {
-            self.ref_objs.push(ptr);
-        }
+        self.list(ptr, tag);
         self.obj_count += 1;
         Value::from_heap_ptr(ptr as *const (), value_tag)
     }

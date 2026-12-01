@@ -1,6 +1,6 @@
 # Adoption and subtree drop (the ownership forest)
 
-<!-- audited: 2026-11-25 -->
+<!-- audited: 2026-11-29 -->
 
 Adoption links regions into a parent→child tree, so a whole subtree frees as a
 unit when its root frees.
@@ -159,8 +159,7 @@ page header) counts only when a live region of THIS store genuinely owns the poi
 address (`RegionPool::owns`). A pointer the store does not manage reads whatever
 bytes sit at the masked base, which can spell a local id. Such a pointer is a
 foreign-heap value or a shared/Rc allocation. A compile-time-env constant in a
-template's constant pool lives on the CompileCtx VM's heap, and a worker can
-read a parent-heap value. Bare liveness is time-dependent
+template's constant pool lives on the CompileCtx VM's heap. Bare liveness is time-dependent
 (dead at record time, live at scan time splits the two sides); ownership is time-invariant
 for a foreign pointer, so record and scan agree by construction
 (`regionstore::tests::edges::foreign_store_value_records_no_edge_and_frees_clean`).

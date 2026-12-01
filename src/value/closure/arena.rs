@@ -1,4 +1,4 @@
-// audited: 2026-11-19
+// audited: 2026-11-30
 //! `CodeArena` and `PayloadParts`: one compile unit's code region, and the fields a payload is written into it from.
 //!
 //! docs/impl/region/template.md
@@ -347,8 +347,8 @@ impl PayloadParts {
         let captures = heap.alloc_region_slice_in_region::<CaptureFact>(&self.captures, region);
 
         // The frozen function lands beside the rest of the payload, so every
-        // reader of the code object — the JIT, an image, `send` — reads it here
-        // (docs/impl/lir.md).
+        // reader of the code object — the JIT, an image, a parcel — reads it
+        // here (docs/impl/lir.md).
         let lir = match &self.lir {
             Some(lir) => crate::lir::LirBody::build(heap, &lir.view(), region),
             None => crate::lir::LirBody::empty(),

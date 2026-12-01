@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-30
 //! Value representation: the 16-byte tagged union, the heap objects it points at, and the types around them.
 //!
 //! docs/impl/values.md
@@ -22,7 +22,6 @@ pub mod keyword;
 pub(crate) mod parameter;
 pub mod region_slice;
 pub mod repr;
-pub mod send;
 pub mod store;
 pub mod template;
 pub mod types;
@@ -38,10 +37,6 @@ pub use heap::{HeapObject, HeapTag, Pair};
 
 // Export error value construction
 pub use error::{error_val_extra_in, error_val_in, format_error, match_fail_error_in};
-
-// Export SendValue and SendBundle for thread-safe value transmission
-pub use send::SendBundle;
-pub use send::SendValue;
 
 // Export core types
 pub use types::{

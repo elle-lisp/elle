@@ -1,6 +1,6 @@
 # Agent-First Test Runner
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-29 -->
 
 How a run executes: each file compiled, isolated, gated, run on every tier its
 build carries, and recorded honestly.
@@ -119,14 +119,16 @@ instead of wedging the run. The deadline is a property of the path the form came
 from, not of the run — a path the caller named wide takes the wider budget, and
 every other path takes `--timeout` ([test-cli](test-cli.md)).
 
-**Unsendable values fall back to in-process.** A worker receives the test
-thunk by deep-copying it across `os/spawn` (`SendBundle`), and hands the form's
-value back the same way through `os/join`. A value that *cannot* serialize — an
-FFI handle (a `db:open` connection), a compiler artifact from `compile/*`, an
-arena value, a fiber, an open file/socket port — makes either crossing raise a
-serialization `:thread-error`: the spawn, when the thunk captures one, and the
-join, when the form's value is one. Rather than record a spurious fail, the
-runner detects that specific error and **re-runs the same form in-process** in
+**Unsendable values fall back to in-process.** A worker receives a copy of the
+test thunk across `os/spawn`, and hands the form's value back the same way
+through `os/join` ([sending a region](impl/send.md)). A value that *cannot* be
+copied — an FFI handle (a `db:open` connection), a compiler artifact from
+`compile/*`, a fiber, an open file/socket port — makes either crossing refuse.
+The spawn raises a `:send-error` when the thunk captures one. The join raises a
+`:thread-error` whose `:cause` is `:unsendable` when the form's value is one
+([threads](threads.md)). The runner reads the error and the cause, never the
+message. Rather than record a spurious
+fail, the runner detects that error and **re-runs the same form in-process** in
 the main VM (still under `protect` and `compile/run-on TIER`, with
 `*stdout*`/`*stderr*` rebound for capture). The trade is deliberate: an in-process form gets **no fault isolation
 and no timeout** (a crash or hang there takes the runner with it), but these
@@ -396,13 +398,13 @@ swap in `cas-put` once a sha256 primitive is in the core binary (the
 `elle-hash` plugin is not loaded by default).
 
 - **stdout/stderr (implemented).** Captured per result. Two facts shaped
-  the mechanism: an `os/spawn` worker gets a fresh VM and serializes the *whole*
-  closure into the bundle, and it has **no scheduler** — so it can do no async
+  the mechanism: an `os/spawn` worker gets a fresh VM and a copy of the *whole*
+  closure graph, and it has **no scheduler** — so it can do no async
   I/O (a stream write, even `port/open`, yields into the void). Both are solved
   without any per-spawn `init_stdlib`: the worker closure references stdlib's
-  `ev/run`, so the serializer drags `ev/run`'s entire closure graph into the
-  bundle. Sendable parameters (below) are what buy that: `*stdout*`,
-  `*stderr*`, and everything `ev/run` closes over now cross the boundary. The
+  `ev/run`, so the copy carries `ev/run`'s entire closure graph. Parameters
+  that cross (below) are what buy that: `*stdout*`, `*stderr*`, and everything
+  `ev/run` closes over cross the boundary. The
   worker runs the call under that `ev/run` (a real scheduler), with
   `*stdout*`/`*stderr*` rebound by `parameterize` to temp files; it slurps and
   deletes them and marshals `[result stdout stderr]` back through `os/join`.
@@ -431,12 +433,11 @@ swap in `cas-put` once a sha256 primitive is in the core binary (the
   the reason, and the cleanup.
 
   **Parameters cross to the worker.** A test thunk that calls `println`
-  closes over the `*stdout*` **parameter**. The serializer
-  ([src/value/send](../src/value/send/mod.rs)) sends a `Parameter` when its
-  default and traits are sendable, keeping its global id, since resolution is
-  by id. The `Stdout`/`Stderr`/`Stdin` ports are rebuilt fresh in the worker,
-  and file and socket ports stay unsendable. This is a snapshot-send,
-  consistent with the per-fiber parameter snapshot.
+  closes over the `*stdout*` **parameter**. A parameter crosses with its global
+  id, since resolution is by id, and the worker builds its own standard stream
+  where the default held one ([sending a region](impl/send.md)). A file or
+  socket port does not cross. This is a snapshot-send, consistent with the
+  per-fiber parameter snapshot.
 
 ### `assert` is a macro that carries its predicate
 

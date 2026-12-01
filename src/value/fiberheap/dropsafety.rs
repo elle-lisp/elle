@@ -1,11 +1,13 @@
-// audited: 2026-10-23
-//! Per-tag drop/cascade classification: which variants need `Drop`, and which hold region references.
+// audited: 2026-11-29
+//! Per-tag drop/cascade classification: which variants need `Drop`, which hold region references, and which own memory outside their pages.
 //!
 //! docs/impl/region/model.md
+//! docs/impl/send/parcel.md
 //!
-//! These two exhaustive predicates drive region teardown: which HeapObject
+//! The first two exhaustive predicates drive region teardown: which HeapObject
 //! variants own inner allocations that must run Drop, and which non-dtor
-//! variants still hold Value references that need cascade decref. Kept apart
+//! variants still hold Value references that need cascade decref. The third
+//! is what a detach asks before a region leaves its store. Kept apart
 //! from the `FiberHeap` machinery because they are pure tag → bool tables with
 //! no wildcard arm — a new variant forces a decision here (compile error).
 
@@ -81,6 +83,39 @@ pub(crate) fn holds_value_refs(tag: HeapTag) -> bool {
         | HeapTag::FFIType
         | HeapTag::External
         | HeapTag::LSet => false,
+    }
+}
+
+/// Does this variant own memory outside its region's pages? A detach refuses
+/// a region that lists one (docs/impl/send/parcel.md). No wildcard arm, and
+/// `needs_drop` is no answer: a string needs a drop and owns nothing outside.
+pub(crate) fn owns_outside_pages(tag: HeapTag) -> bool {
+    match tag {
+        HeapTag::External
+        | HeapTag::Fiber
+        | HeapTag::ThreadHandle
+        | HeapTag::FFISignature
+        | HeapTag::FFIType => true,
+        HeapTag::Pair
+        | HeapTag::LBox
+        | HeapTag::CaptureCell
+        | HeapTag::Float
+        | HeapTag::LibHandle
+        | HeapTag::ManagedPointer
+        | HeapTag::LString
+        | HeapTag::LStruct
+        | HeapTag::Closure
+        | HeapTag::LArray
+        | HeapTag::LArrayMut
+        | HeapTag::LStringMut
+        | HeapTag::LBytes
+        | HeapTag::LBytesMut
+        | HeapTag::LSetMut
+        | HeapTag::LStructMut
+        | HeapTag::Syntax
+        | HeapTag::Parameter
+        | HeapTag::LSet
+        | HeapTag::ClosureTemplate => false,
     }
 }
 

@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-29
 //! The mutable-container constructors: each builds a container's store in its region, then its shell.
 //!
 //! docs/impl/mutable.md
@@ -76,10 +76,20 @@ pub(crate) fn struct_mut_with_traits(
 /// Allocate a user box (`LBox`) into `region` on `heap`.
 #[inline]
 pub(crate) fn lbox(heap: &mut FiberHeap, value: Value, region: RuntimeRegion) -> Value {
+    lbox_with_traits(heap, value, Value::NIL, region)
+}
+
+/// Allocate a user box carrying `traits` into `region` on `heap`.
+pub(crate) fn lbox_with_traits(
+    heap: &mut FiberHeap,
+    value: Value,
+    traits: Value,
+    region: RuntimeRegion,
+) -> Value {
     heap.alloc_in_region(
         HeapObject::LBox {
             cell: CellStore::new(value),
-            traits: Value::NIL,
+            traits,
         },
         region,
     )
@@ -93,11 +103,23 @@ pub(crate) fn capture_cell(
     origin: crate::value::heap::CellOrigin,
     region: RuntimeRegion,
 ) -> Value {
+    capture_cell_with_traits(heap, value, origin, Value::NIL, region)
+}
+
+/// Allocate a compiler capture cell carrying `traits` into `region` on
+/// `heap`.
+pub(crate) fn capture_cell_with_traits(
+    heap: &mut FiberHeap,
+    value: Value,
+    origin: crate::value::heap::CellOrigin,
+    traits: Value,
+    region: RuntimeRegion,
+) -> Value {
     heap.alloc_in_region(
         HeapObject::CaptureCell {
             cell: CellStore::new(value),
             origin,
-            traits: Value::NIL,
+            traits,
         },
         region,
     )

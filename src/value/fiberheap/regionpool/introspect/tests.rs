@@ -1,4 +1,4 @@
-// audited: 2026-10-23
+// audited: 2026-11-29
 //! The cross-region scan reports every channel each heap variant holds a value in.
 //!
 //! docs/impl/region/diagnostics.md
@@ -146,20 +146,23 @@ fn obj_with_value_in_every_channel(
         HeapTag::Float => return None,
         HeapTag::LibHandle => return None,
         HeapTag::ThreadHandle => (
-            // Result/channel traffic crosses threads as deep-copied
-            // SendBundles, never as region Values; traits only.
+            // The box that holds the joined result is the content channel. A
+            // `with-traits` copy in another region counts its reference to
+            // the box's region through it (docs/impl/send/spawn.md). The
+            // outcome itself crosses threads as a parcel, never as a value.
             HeapObject::ThreadHandle {
                 handle: crate::value::heap::ThreadHandle::new(
                     std::sync::Arc::new(std::sync::Mutex::new(None)),
                     crossbeam_channel::unbounded().1,
-                    crate::primitives::chan::WakeList::new(std::sync::Arc::new(
+                    crate::primitives::chan::Shared::new(std::sync::Arc::new(
                         std::sync::atomic::AtomicU32::new(0),
                     )),
                     crate::value::fiber::KillSwitch::new(),
+                    v2,
                 ),
                 traits: vt,
             },
-            traits_only,
+            both,
         ),
         HeapTag::Fiber => {
             // A parked fiber's channels: its closure's env contents (and

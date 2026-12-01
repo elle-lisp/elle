@@ -1,20 +1,21 @@
-(elle/epoch 12)
-# A captured heap value handed to an os/spawn worker must survive the worker's
-# own region churn and come back intact across the join.
+(elle/epoch 19)
+# audited: 2026-11-29
+# A captured heap value handed to a worker survives the worker's own region churn and comes back intact across the join.
+# docs/impl/send/spawn.md
 #
-# Mechanism (src/primitives/concurrency.rs): a spawn worker reconstructs the
-# closure + captures into a single `recv_region` on its own heap, runs the body,
-# serializes the result into a SendBundle, then `decref_region(recv_region)` to
-# free everything before exiting. If the body's allocation churn frees+recycles
-# a region a still-live capture points into — or the result still references
-# recv_region after the copy-out — the region-generation guard faults on the
-# worker thread (caught by catch_unwind → the join returns [:failed ...], so the
-# equality assert below goes RED). Companion to spawn-config-region.lisp, which
-# pins the SIG_QUERY-ambient facet; this pins the plain-allocation-churn facet.
+# A worker attaches the closure and its captures as one receive region of its
+# own heap, runs the body, seals the result into a parcel, then releases the
+# receive region before it exits. If the body's allocation churn frees and
+# recycles a region a still-live capture points into, or the result still
+# references the receive region after the seal, the region-generation guard
+# faults on the worker thread. catch_unwind turns the fault into a [:failed
+# ...] join, so the equality assert below fails. Companion to
+# spawn-config-region.lisp, which pins the SIG_QUERY-ambient facet; this pins
+# the plain-allocation-churn facet.
 #
 # Light worker (sys/spawn-vm, primitives only) for most iterations so the churn
 # is the cost, not init_stdlib; one heavy (sys/spawn) iteration covers the
-# stdlib-loaded recv_region as well.
+# stdlib-loaded receive region as well.
 
 (var ok 0)
 
@@ -35,7 +36,7 @@
     (assign ok (+ ok 1)))
   (assign i (+ i 1)))
 
-# Heavy worker: same property with the stdlib-loaded recv_region.
+# Heavy worker: same property with the stdlib-loaded receive region.
 (let [cap {:a [1 2 3] :b "held"}
       h (sys/spawn (fn []
                      (var acc @[])

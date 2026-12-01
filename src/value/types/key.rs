@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-11-30
 //! Struct keys: the form a key takes, and how keys compare, hash, and print.
 //!
 //! docs/impl/values.md
@@ -234,13 +234,6 @@ impl TableKey {
             TableKey::Heap(_) => TableKey::Heap(v),
             _ => *self,
         }
-    }
-
-    /// Whether this key can cross a thread boundary. The answer is whether
-    /// [`SendKey`](crate::value::send::SendKey) has a form for it, and it is
-    /// asked there so the two cannot drift.
-    pub fn is_sendable(&self) -> bool {
-        crate::value::send::SendKey::from_key(self).is_some()
     }
 }
 

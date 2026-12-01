@@ -1,5 +1,5 @@
-(elle/epoch 18)
-# audited: 2026-11-23
+(elle/epoch 19)
+# audited: 2026-11-29
 ## elle test — running one test: worker isolation, output capture and the
 ## per-form deadline. What a form that misses its deadline leaves is
 ## deadline.lisp's, and the tiers it runs on are tiers.lisp's.
@@ -107,10 +107,10 @@
 # A spawned worker has only primitives — no scheduler — so any async I/O the test
 # does (println, port/open, sockets) would yield into the void. We give the worker
 # a real runtime the cheap way: the closure we ship references `ev/run` (stdlib),
-# so the serializer drags `ev/run`'s whole closure graph into the bundle. The
-# worker runs the tiered call under that ev/run, with `*stdout*`/`*stderr*`
-# rebound to temp files; it slurps and deletes them and marshals [result stdout
-# stderr] back through os/join.
+# so the copy carries `ev/run`'s whole closure graph. The worker runs the
+# tiered call under that ev/run, with `*stdout*`/`*stderr*` rebound to temp
+# files; it slurps and deletes them and marshals [result stdout stderr] back
+# through os/join.
 #
 # Run the tiered call with *stdout*/*stderr* rebound to temp files, returning
 # {:result [ok? payload] :stdout S :stderr S :cpu-us N :jit J :gauges READINGS}.
@@ -141,16 +141,17 @@
         (struct :result v :stdout so :stderr se :cpu-us cpu :jit jit
                 :gauges readings)))))
 
-# A value that cannot serialize cannot cross between the main VM and a worker,
-# in either direction (docs/test-runner.md). Both crossings raise :thread-error:
-# the spawn, "spawn: Cannot send …", when the thunk captures one, and the join,
-# "Failed to serialize result: …", when the form's value is one. The message
-# test keeps a worker panic out of the unisolated in-process path, so a panic
-# stays a fail rather than crashing the main VM.
-(defn serialization-error? [payload]
-  (and (= (get payload :error) :thread-error)
-       (let [m (string (get payload :message))]
-         (or (string/contains? m "send") (string/contains? m "serialize")))))
+# A value that cannot be copied cannot cross between the main VM and a worker,
+# in either direction (docs/test-runner.md). The spawn raises :send-error when
+# the thunk captures one, and the join raises :thread-error with :cause
+# :unsendable when the form's value is one. Any other :thread-error, a worker
+# panic among them, stays out of the unisolated in-process path, so it stays a
+# fail rather than crashing the main VM.
+(defn unsendable? [payload]
+  (match (get payload :error)
+    :send-error true
+    :thread-error (= (get payload :cause) :unsendable)
+    _ false))
 
 (defn exec-thunk-capture [tier thunk out-path err-path]
   (let [outcome (protect (os/join (worker-spawn
@@ -168,7 +169,7 @@
       # going out, or the form's value coming back — run the form IN-PROCESS:
       # no isolation, no timeout, but it runs (docs/test-runner.md). Any other
       # thread-error (for example a worker panic) stays a recorded fail.
-      (if (serialization-error? (get outcome 1))
+      (if (unsendable? (get outcome 1))
         # In-process runs share the MAIN VM, so a form that sets :trace (for
         # example to |:call|) and never clears it — an assert aborts first —
         # would leave the runner's own machinery traced.
@@ -288,7 +289,7 @@
       # runner's own ev/run + *stdout*/*stderr* (all main-consistent). The main
       # VM's JIT policy is set for the run and restored after (it is shared,
       # not fresh).
-      (if (serialization-error? (get outcome 1))
+      (if (unsendable? (get outcome 1))
         (let [saved (jit-setting (vm/config :jit))
               saved-trace (vm/config :trace)
               [thunk cost] (compile-whole-file forms name)]

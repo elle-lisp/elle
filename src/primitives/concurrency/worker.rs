@@ -1,15 +1,18 @@
-// audited: 2026-11-26
-//! The `sys/spawn` worker: stack sizing, the fresh VM it stands up, the kill
-//! switch it reads, and the completion channel it answers on.
+// audited: 2026-11-30
+//! The `sys/spawn` worker: stack sizing, the fresh VM it stands up, the parcels it receives and answers, and its completion channel.
 //!
 //! docs/threads.md
+//! docs/impl/send/spawn.md
 
 use crate::error::{LError, LResult};
-use crate::primitives::chan::{SendableValue, WakeList};
+use crate::image::{Attached, Parcel};
+use crate::primitives::chan::{Message, Shared};
 use crate::primitives::ctx::NativeCtx;
-use crate::value::fiber::KillSwitch;
-use crate::value::heap::{OutcomeSlot, WorkerOutcome};
-use crate::value::{SendBundle, Value};
+use crate::symbol::SymbolTable;
+use crate::value::fiber::{KillSwitch, SignalBits};
+use crate::value::heap::{OutcomeSlot, ThreadHandle, WorkerOutcome};
+use crate::value::Value;
+use crate::vm::VM;
 use std::sync::{Arc, Mutex};
 
 /// Never give a worker less than this — below Rust's own default invites
@@ -21,17 +24,8 @@ const WORKER_STACK_FALLBACK: usize = 8 * 1024 * 1024;
 /// thread's limit is enormous). 64 MiB dwarfs any real compile depth.
 const WORKER_STACK_CAP: usize = 64 * 1024 * 1024;
 
-/// Pure policy for the worker stack size, factored out for testing.
-///
-/// A worker must compile and run anything the main thread can. The test runner
-/// ships a file's *syntax* to a worker, which compiles it with its own stdlib,
-/// and the frontend's HIR passes (notably `functionalize`) recurse depth-first.
-/// Rust's `std::thread::spawn` defaults to a 2 MB stack, far less than the main
-/// thread's `RLIMIT_STACK` (commonly 8 MB), so a deep file overflows the worker
-/// mid-compile. Resolution order, clamped to `[FLOOR, CAP]`:
-///   1. `RUST_MIN_STACK` if set (the same override `std` honors), else
-///   2. the main thread's stack limit, else
-///   3. a fixed fallback (unbounded/unreadable limit).
+/// Pure policy for the worker stack size, factored out for testing: the
+/// resolution order docs/threads.md states, clamped to `[FLOOR, CAP]`.
 fn resolve_worker_stack(env_min_stack: Option<&str>, main_stack: Option<u64>) -> usize {
     if let Some(n) = env_min_stack.and_then(|s| s.trim().parse::<usize>().ok()) {
         return n.clamp(WORKER_STACK_FLOOR, WORKER_STACK_CAP);
@@ -73,33 +67,25 @@ fn worker_stack_size() -> usize {
     resolve_worker_stack(env.as_deref(), main_thread_stack_limit())
 }
 
-/// Helper function to spawn a closure in a new thread.
-/// Serializes the closure (validates sendability recursively) and executes it
-/// in a fresh VM on a new thread.
+/// Seal `closure` for a worker under the move policy. A refusal answers the
+/// message of the `:send-error` the spawn raises (docs/impl/send/walk.md).
+pub(super) fn seal_closure(closure: Value, ctx: &mut NativeCtx) -> Result<Parcel, String> {
+    ctx.seal_parcel(closure)
+        .map_err(|e| format!("spawn: cannot send {}", e.refusal()))
+}
+
+/// Spawn the closure `parcel` holds on a new thread, in a fresh VM, and answer
+/// its handle.
 ///
 /// `load_stdlib` selects the worker environment: `false` is the light
-/// `sys/spawn-vm` worker (primitives + intrinsics only); `true` is the heavy
-/// `sys/spawn` worker, which also holds the standard library. Runtime
-/// reflection (`eval`/`read`) in a heavy worker resolves the stdlib vocabulary.
-/// Either worker boots as its parent did (docs/impl/image/boot.md).
+/// `sys/spawn-vm` worker (primitives and intrinsics only); `true` is the heavy
+/// `sys/spawn` worker, which also holds the standard library. Either worker
+/// boots as its parent did (docs/impl/image/boot.md).
 pub(super) fn spawn_closure_impl(
-    closure: &crate::value::Closure,
+    parcel: Parcel,
     load_stdlib: bool,
     ctx: &mut NativeCtx,
 ) -> LResult<Value> {
-    use crate::value::heap::{HeapObject, ThreadHandle};
-
-    // Serialize the closure (validates sendability recursively). The temporary
-    // closure Value is born in the caller's region; `from_value` deep-copies it
-    // and the temporary is dropped. The spawning instance's memo names the
-    // symbols in the bundle so the worker can print them.
-    let closure_val = ctx.closure(closure.clone());
-    let sender_symbols = ctx.vm().symbols_ptr;
-    let bundle = SendBundle::from_value(closure_val, ctx.heap_mut(), unsafe {
-        sender_symbols.as_ref()
-    })
-    .map_err(|e| LError::generic(format!("spawn: {}", e)))?;
-
     let result_holder: OutcomeSlot = Arc::new(Mutex::new(None));
     let result_clone = result_holder.clone();
     // The kill switch: the handle keeps one end, the worker's VM reads the
@@ -110,13 +96,13 @@ pub(super) fn spawn_closure_impl(
     // Completion channel: the worker signals here AFTER storing its result,
     // so a joiner parked in `chan/select` over `done_rx` wakes exactly once
     // and finds the result already present (race-free) — a scheduler-cooperative
-    // wait. The sentinel is an immediate integer (no heap) — trivially safe to
-    // cross threads.
-    let (done_tx, done_rx) = crossbeam_channel::unbounded::<SendableValue>();
-    // The completion channel's wake list carries the spawning instance's trace
+    // wait. The sentinel is an immediate integer, so the channel is born
+    // sealed and its sender crosses with no walk (docs/impl/send/channels.md).
+    let (done_tx, done_rx) = crossbeam_channel::unbounded::<Message>();
+    // The completion channel's record carries the spawning instance's trace
     // cell, so a `chan_trace` on the joiner's wake path gates on that instance.
-    let done_wake = WakeList::new(ctx.heap_mut().trace_cell());
-    let worker_wake = Arc::clone(&done_wake);
+    let done = Shared::sealed(ctx.heap_mut().trace_cell());
+    let worker_done = Arc::clone(&done);
     // The worker inherits the spawning VM's Unicode generation: a program is
     // one set of string semantics, whichever VM computes a length.
     let unicode_generation = ctx.unicode_generation();
@@ -132,9 +118,8 @@ pub(super) fn spawn_closure_impl(
     // so code it compiles names what code compiled here names (docs/threads.md).
     let host_primitives = ctx.vm().host_primitives().to_vec();
 
-    // Size the worker's stack to the main thread's (see `worker_stack_size`):
-    // the worker compiles arbitrary Elle, and the frontend recurses deep — the
-    // 2 MB stack `std::thread::spawn` gives by default overflows on large files.
+    // Size the worker's stack to the main thread's: the worker compiles
+    // arbitrary Elle, and the frontend recurses deep (docs/threads.md).
     let _handle = std::thread::Builder::new()
         .name("elle-os-spawn".into())
         .stack_size(worker_stack_size())
@@ -159,15 +144,12 @@ pub(super) fn spawn_closure_impl(
             let unwind = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 // This worker's own instance: its VM, symbol table, compile
                 // context and region heap, owned here rather than leaked. The
-                // result crosses back as a SendBundle (a deep copy), so nothing
-                // on this heap is reachable after the join. A leaked heap makes
-                // a program that runs workers in sequence pay for every worker
-                // it ever ran (docs/threads.md). The core drops its heap
-                // last, so the heap is live while the rest drops against it.
-                //
-                // The heavy worker (`sys/spawn`) holds the standard library, so
-                // runtime reflection resolves stdlib names; the light worker
-                // (`sys/spawn-vm`) holds core and the prelude alone.
+                // result leaves as a parcel whose pages are no longer part of
+                // this heap, so nothing on it is reachable after the join. A
+                // leaked heap makes a program that runs workers in sequence
+                // pay for every worker it ever ran (docs/threads.md). The core
+                // drops its heap last, so the heap is live while the rest drops
+                // against it.
                 let mut core = crate::runtime::RuntimeCore::boot(
                     unicode_generation,
                     load_stdlib,
@@ -190,128 +172,24 @@ pub(super) fn spawn_closure_impl(
                 // as the set of threads that armed it. A heavy worker armed as its
                 // stdlib exports installed, after its benign init-time frees. The
                 // light worker installs none and would otherwise leave its own
-                // store unguarded, so a use-after-free on its recv_region recycle
-                // path could never be observed. Arm here, for both worker kinds,
-                // before recv_region is minted, so every store the runtime stands
-                // up is covered (re-arming the heavy worker is a no-op).
+                // store unguarded. Arm here, for both worker kinds, before the
+                // receive region attaches, so every store the runtime stands up
+                // is covered (re-arming the heavy worker is a no-op).
                 crate::value::fiberheap::freelog::arm_guard();
 
                 // Coverage pin: when guardfree is requested, this worker's store
-                // must be armed, or its recv_region recycle path's use-after-frees
-                // are invisible to the oracle. The light worker `sys/spawn-vm`
-                // installs no stdlib exports, so without the arm above
-                // `GUARD_ARMED` stays false on this thread. Trivially true when
-                // guardfree is off. The body's catch_unwind catches it, so a
-                // missing arm surfaces as a `[:failed ...]` join, not a crash.
+                // must be armed, or the use-after-frees of its receive region are
+                // invisible to the oracle. The body's catch_unwind catches it, so
+                // a missing arm surfaces as a `[:failed ...]` join, not a crash.
                 debug_assert!(
                     !crate::config::get().has_trace("guardfree")
                         || crate::value::fiberheap::freelog::guard_armed(),
                     "os/spawn worker did not arm the guardfree oracle for its own \
-                     store — recv_region recycle-path use-after-frees would be \
-                     invisible to --trace=guardfree on this thread",
+                     store — receive-region use-after-frees would be invisible to \
+                     --trace=guardfree on this thread",
                 );
 
-                // The spawned thread starts with no active alloc region —
-                // into_value's heap reconstructions and the closure's execution
-                // both need a routing target. Mint a real runtime region from the
-                // thread's heap (recycled on free) for the reconstructed closure
-                // and its captures. Decref it once the result is serialized back
-                // into the SendBundle, which clones values out of this region into
-                // its own representation. The region's RC=1 from alloc then
-                // reaches 0, and the region is freed before the thread exits.
-                // Using a runtime region (not a `new_static_region()` slot used as
-                // a physical id) respects the `RuntimeRegion` newtype's
-                // static/runtime split and avoids leaking the static-slot counter.
-                let recv_region = vm.heap().new_runtime_region();
-
-                // Reconstruct closure from bundle through a ctx over recv_region
-                // on this thread's heap, so the whole message tree (the closure and
-                // its captured upvalues) is born in recv_region (region coherence
-                // across the thread boundary). The captured-LOCAL cells the env
-                // construction below adds are the one exception — each gets its own
-                // fresh region (see that loop's comment).
-                let closure_val = {
-                    let mut recv_ctx =
-                        crate::primitives::ctx::Alloc::with_region(recv_region, vm.heap());
-                    bundle.into_value(&mut recv_ctx, Some(&mut *symbols))
-                };
-                let closure = closure_val
-                    .as_closure()
-                    .expect("bug: SendBundle root was not a closure")
-                    .clone();
-
-                // Location map is carried on the closure template, not the VM.
-
-                // Build execution environment: captured values + NIL slots for locals.
-                // Use num_params directly (not derived from arity.min()) — they differ for
-                // AtLeast/Range closures.
-                let mut env_values: Vec<Value> = closure.env.to_vec();
-                let num_locally_defined = closure
-                    .template
-                    .num_locals()
-                    .saturating_sub(closure.template.num_params());
-                for i in 0..num_locally_defined {
-                    if closure.template.capture_locals_mask().is_set(i) {
-                        // Each captured-local cell gets its OWN fresh region, never
-                        // recv_region. The spawned closure's body owns these cells
-                        // and frees them with `DecrefCellRegion` at scope exit —
-                        // which is value-resolved to the cell's actual region — just
-                        // as a normal (non-spawned) call pairs `MakeCapture` with
-                        // `DecrefCellRegion`. Minting them in recv_region instead
-                        // would aim that `DecrefCellRegion` at recv_region, driving
-                        // its RC to 0 mid-body so the worker's cleanup
-                        // `decref_region(recv_region)` double-frees a phantom region.
-                        // Pinned by tests/impl/region-spawn-capture-mutate.lisp.
-                        let cell_region = vm.heap().new_runtime_region();
-                        env_values.push(crate::value::build::capture_cell(
-                            vm.heap(),
-                            Value::NIL,
-                            crate::value::heap::CellOrigin::Runtime,
-                            cell_region,
-                        ));
-                    } else {
-                        env_values.push(Value::NIL);
-                    }
-                }
-
-                let env_rc = std::rc::Rc::new(env_values);
-                // Bytecode execution allocates into explicit regions (allocating
-                // opcodes resolve their static region slots). The body being run
-                // IS a closure's, so hand it its executing-closure register via
-                // the one-shot. Enter through `execute_code` with the template's
-                // own `Code`, sharing its bytecode `Rc`, which the dispatch-entry
-                // invariant compares by identity. A self-recursive spawned closure
-                // then resolves its self-reference to the reconstructed value.
-                vm.pending_entry_closure = closure_val;
-                // Install the inherited denial for the spawned closure only. The
-                // setup above, the boot and the bundle's reconstruction, is the
-                // VM standing itself up, not the sandboxed body. A worker whose
-                // `:error` is withheld could not stand up at all. The worker has no parent to suspend
-                // into, so a denial here ends the thread and `sys/join` reports
-                // it rather than offering the mediation a fiber gets.
-                vm.fiber.withheld = withheld;
-                let result = vm.execute_code(closure.template.code(), Some(&env_rc));
-
-                // A body that ended on an error after the switch was pulled was
-                // killed: the kill lands at a charge site, and a raise at the
-                // same instant answers the same way.
-                let outcome = match result {
-                    Ok(val) => match SendBundle::from_value(val, vm.heap(), Some(&*symbols)) {
-                        Ok(bundle) => WorkerOutcome::Ready(bundle),
-                        Err(e) => {
-                            WorkerOutcome::Failed(format!("Failed to serialize result: {}", e))
-                        }
-                    },
-                    Err(_) if vm.kill_switch().pulled() => WorkerOutcome::Killed,
-                    Err(e) => WorkerOutcome::Failed(e.to_string()),
-                };
-
-                // SendBundle::from_value cloned the result out of recv_region into
-                // its own representation; the env, closure value, and captures are
-                // no longer reachable. Decref recv_region to free everything in it
-                // before the thread exits.
-                vm.heap().decref_region(recv_region);
-
+                let outcome = run_body(vm, symbols, parcel, withheld);
                 if let Ok(mut holder) = result_clone.lock() {
                     *holder = Some(outcome);
                 }
@@ -342,15 +220,96 @@ pub(super) fn spawn_closure_impl(
             // joiner's chan/try-select pick up a ready value; wake_all() pokes the
             // joiner's parked poll fd (cross-thread eventfd write). A joiner that
             // wakes on this signal is guaranteed to find the result present.
-            let _ = done_tx.try_send(SendableValue::new(Value::int(1)));
-            worker_wake.wake_all();
+            let _ = done_tx.try_send(Message::Value(Value::int(1)));
+            worker_done.wake_all();
         })
         .map_err(|e| LError::generic(format!("spawn: failed to start worker thread: {}", e)))?;
 
-    Ok(ctx.alloc(HeapObject::ThreadHandle {
-        handle: ThreadHandle::new(result_holder, done_rx, done_wake, kill),
-        traits: Value::NIL,
-    }))
+    Ok(ctx.thread_handle(|joined| ThreadHandle::new(result_holder, done_rx, done, kill, joined)))
+}
+
+/// Attach the closure's parcel as this worker's receive region, run the
+/// closure, and seal what it answers (docs/impl/send/spawn.md). The seal copies
+/// whatever the result shares with the receive region, so releasing that
+/// region leaves the result's parcel whole.
+fn run_body(
+    vm: &mut VM,
+    symbols: &mut SymbolTable,
+    parcel: Parcel,
+    withheld: SignalBits,
+) -> WorkerOutcome {
+    let Attached { root, region } = match parcel.attach(vm.heap(), symbols) {
+        Ok(attached) => attached,
+        Err(e) => return WorkerOutcome::Failed(format!("the worker cannot attach: {e}")),
+    };
+    let recv_region = region.expect("a closure is a heap value, so its parcel holds a region");
+    let closure = root
+        .as_closure()
+        .expect("the spawn sealed a closure")
+        .clone();
+
+    // Build execution environment: captured values + NIL slots for locals.
+    // Use num_params directly (not derived from arity.min()) — they differ for
+    // AtLeast/Range closures.
+    let mut env_values: Vec<Value> = closure.env.to_vec();
+    let num_locally_defined = closure
+        .template
+        .num_locals()
+        .saturating_sub(closure.template.num_params());
+    for i in 0..num_locally_defined {
+        if closure.template.capture_locals_mask().is_set(i) {
+            // Each captured-local cell gets its OWN fresh region, never the
+            // receive region. The spawned closure's body owns these cells and
+            // frees them with `DecrefCellRegion` at scope exit — which is
+            // value-resolved to the cell's actual region — just as a normal
+            // (non-spawned) call pairs `MakeCapture` with `DecrefCellRegion`.
+            // A cell in the receive region would aim that `DecrefCellRegion` at
+            // it, driving its RC to 0 mid-body, so the release below would
+            // double-free a phantom region.
+            // Pinned by tests/impl/region-spawn-capture-mutate.lisp.
+            let cell_region = vm.heap().new_runtime_region();
+            env_values.push(crate::value::build::capture_cell(
+                vm.heap(),
+                Value::NIL,
+                crate::value::heap::CellOrigin::Runtime,
+                cell_region,
+            ));
+        } else {
+            env_values.push(Value::NIL);
+        }
+    }
+
+    let env_rc = std::rc::Rc::new(env_values);
+    // Bytecode execution allocates into explicit regions (allocating
+    // opcodes resolve their static region slots). The body being run
+    // IS a closure's, so hand it its executing-closure register via
+    // the one-shot. Enter through `execute_code` with the template's
+    // own `Code`, sharing its bytecode `Rc`, which the dispatch-entry
+    // invariant compares by identity. A self-recursive spawned closure
+    // then resolves its self-reference to the attached value.
+    vm.pending_entry_closure = root;
+    // Install the inherited denial for the spawned closure only. The setup
+    // above, the boot and the attach, is the VM standing itself up, not the
+    // sandboxed body. A worker whose `:error` is withheld could not stand up at
+    // all. The worker has no parent to suspend into, so a denial here ends the
+    // thread and `sys/join` reports it rather than offering the mediation a
+    // fiber gets.
+    vm.fiber.withheld = withheld;
+    let result = vm.execute_code(closure.template.code(), Some(&env_rc));
+
+    // A body that ended on an error after the switch was pulled was
+    // killed: the kill lands at a charge site, and a raise at the
+    // same instant answers the same way.
+    let outcome = match result {
+        Ok(val) => match Parcel::seal(vm.heap(), symbols, val) {
+            Ok(parcel) => WorkerOutcome::Ready(parcel),
+            Err(e) => WorkerOutcome::Unsendable(format!("cannot send the result: {}", e.refusal())),
+        },
+        Err(_) if vm.kill_switch().pulled() => WorkerOutcome::Killed,
+        Err(e) => WorkerOutcome::Failed(e.to_string()),
+    };
+    vm.heap().decref_region(recv_region);
+    outcome
 }
 
 #[cfg(test)]

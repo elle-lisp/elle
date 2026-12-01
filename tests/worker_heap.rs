@@ -1,15 +1,16 @@
-// audited: 2026-11-25
-//! A worker thread's heap dies with the thread.
+// audited: 2026-11-29
+//! A worker thread's heap dies with the thread, and an unjoined result's pages die with its handle.
 //!
 //! docs/threads.md
+//! docs/impl/send/spawn.md
 //!
 //! Its own binary: `mapped_bytes` is one process-wide counter, and the window
 //! measured below is a minute and a half wide (docs/analysis/testing.md).
 //
 // `os/spawn` stands a whole instance up on the worker: a VM, a symbol table, a
 // compile context, and the region heap every value it builds lives in. The
-// result crosses back as a serialized bundle — a deep copy — so nothing the
-// worker allocated is reachable after the join. If the worker's heap outlives
+// result crosses back as a copy whose pages leave the worker's heap, so
+// nothing the worker allocated is reachable after the join. If the worker's heap outlives
 // its thread, a program that runs workers in sequence pays for every one of
 // them at once, and it pays whatever each worker left live. The `elle test`
 // runner ships each corpus file to its own worker (twice, once per JIT policy),
@@ -123,5 +124,58 @@ fn an_image_booted_workers_mapping_goes_with_it_at_join() {
         after_seven < after_one + 4 * 1024 * 1024,
         "a hydrated worker's mapping outlives its thread: 1 worker left \
          {after_one} bytes mapped, 7 left {after_seven}",
+    );
+}
+
+/// The program that spawns `n` light workers one after another, each
+/// answering an array of 2·10⁵ integers, and drops each handle unjoined once
+/// its worker has finished. Each worker waits for a go first, so the handle
+/// reads `:pending` and hands over the completion channel, which the program
+/// waits on without the join that would take the result.
+fn unjoined_program(n: usize) -> String {
+    format!(
+        r#"(let [ended @[]]
+             (each i in (range 0 {n})
+               (let [[tx rx] (chan)
+                     h (sys/spawn-vm (fn []
+                                       (while (= :empty (get (chan/recv rx) 0)) nil)
+                                       (range 0 200000)))
+                     [state done] (sys/thread-state h)]
+                 (chan/send tx :go)
+                 (chan/select @[done])
+                 (push ended state)))
+             (length (filter (fn [s] (= s :pending)) ended)))"#
+    )
+}
+
+/// Run `n` unjoined workers from a fresh runtime, and check that every handle
+/// read `:pending` before its worker ended.
+fn run_unjoined(n: usize) {
+    eval_source(&unjoined_program(n), |r| {
+        let v = r.expect("the workers ran and ended");
+        assert_eq!(v.as_int(), Some(n as i64), "a handle was joined");
+    });
+}
+
+// A finished worker's result waits in its handle's outcome slot until the
+// first join. A handle that dies unjoined must take that result's pages with
+// it, or a program that drops handles pays for every result it never read.
+// The counter-factual is an outcome whose pages nothing unmaps: each worker
+// then leaves a result of megabytes mapped.
+#[test]
+fn an_unjoined_handle_releases_its_results_pages() {
+    let _gauge = GAUGE.lock().unwrap_or_else(|e| e.into_inner());
+    run_unjoined(1);
+
+    let base = mapped_bytes();
+    run_unjoined(1);
+    let after_one = mapped_bytes().saturating_sub(base);
+    run_unjoined(6);
+    let after_seven = mapped_bytes().saturating_sub(base);
+
+    assert!(
+        after_seven < after_one + 4 * 1024 * 1024,
+        "an unjoined result outlives its handle: 1 worker left {after_one} \
+         bytes mapped, 7 left {after_seven}",
     );
 }

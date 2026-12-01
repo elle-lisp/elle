@@ -13,6 +13,7 @@ Up: [..](../AGENTS.md)
 - [bound.md](bound.md) — **A tail-call operand bound by a branch** The release each arm of a binding's branch init owes, where a tail call later reads the binding whole.
 - [breakloop.md](breakloop.md) — **A value a loop makes and a break carries out** A region a loop makes and a `break` carries out takes two releases: one on each pass that loops on, one where the block's value dies.
 - [breakpoint.md](breakpoint.md) — **The relocation point a break opens** A `break` leaves its block early, so its path pays its releases at the break and past the block's exit label.
+- [capturealias.md](capturealias.md) — **Two captures of one value** A closure adopts a captured region once, however many of its captures hold a value in that region.
 - [cells.md](cells.md) — **Capture cells** How a captured binding's cell is realized, what a read through one borrows, and where the cell's own release lands.
 - [clique.md](clique.md) — **What a region-effect declaration buys** What the solver derives from a declared `RegionEffect`.
 - [compensate.md](compensate.md) — **Per-arm compensation** The releases a branch adds one per arm, each funded by a retain on its own node.

@@ -1,4 +1,4 @@
-// audited: 2026-11-26
+// audited: 2026-11-30
 //! Where an instance boots from, and the boot that fills its core: a boot image it hydrates, or the three sources.
 //!
 //! docs/impl/image/boot.md
@@ -110,6 +110,11 @@ impl RuntimeCore {
             }
             None => (BootSource::Compiled, None),
         };
+        // A boot without stdlib makes no parameter stdlib makes, so only a
+        // full boot can leave the mark (docs/impl/send/bytes.md).
+        if stdlib {
+            crate::value::parameter::mark_boot();
+        }
         core.vm().set_worker_boot(WorkerBoot { image: kept });
         Booted { core, boot_source }
     }

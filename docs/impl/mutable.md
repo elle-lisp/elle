@@ -1,6 +1,6 @@
 # Mutable stores in region pages
 
-<!-- audited: 2026-11-11 -->
+<!-- audited: 2026-11-29 -->
 
 A design to keep each mutable container's contents in its own region's pages,
 so a mutable value is sealed data an image or a send can copy.
@@ -46,9 +46,10 @@ capacity.
 
 A growth resolves the container's region through the store funnel: the region
 of the funnel's heap whose pages hold the shell. A shell that no region of that
-heap holds belongs to another thread's heap, and a channel delivers one today
-([sending a region](send.md)). The funnel panics rather than grow it. A write
-that fits the capacity claims nothing, so it resolves no region.
+heap holds belongs to another thread's heap, and the funnel panics rather than
+grow it. No route delivers one, because a value crosses a thread only as a copy
+([sending a region](send.md)). A write that fits the capacity claims nothing,
+so it resolves no region.
 
 A one-slot container needs no extent: a read copies the `Value` out, and a
 store goes through the funnel. No read holds the slot, so it needs no borrow
@@ -194,9 +195,6 @@ the bytes of the node extent.
 - **Shell size.** Pointer, length, capacity, borrow count and `traits` must fit
   within the `HeapObject` size the `Syntax` variant already sets, and the layout
   probes pin every variant ([the image file](image/format.md)).
-- **Foreign shells.** Until a crossed channel copies its messages, a store that
-  arrived from another thread can be read and edited within its capacity, and
-  its growth panics.
 
 ## Landing
 

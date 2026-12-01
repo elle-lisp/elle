@@ -1,4 +1,4 @@
-// audited: 2026-11-19
+// audited: 2026-11-30
 //! Pins adopt-edge emission: which Owned-subtree member each owner adopts, and where a
 //! subtree is refused to Shared.
 //!
@@ -30,6 +30,7 @@
 //! - `captures` — what a closure may adopt: the suppress ⊆ adopt contract, the
 //!   capture-cell clique, and the re-storable-cell gate.
 //! - `siblings` — sibling closures over one captured value, rooted at the outer one.
+//! - `alias` — two captures of one closure that name one region.
 //! - `cuts` — the activation-owner cut, where a capture-back-edge cycle stops.
 //! - `transfer` — the transferred-returned-subtree cut, where a returned cycle
 //!   stops.
@@ -39,6 +40,7 @@
 // one level down (see the note in the parent `tests` module).
 use super::*;
 
+mod alias;
 mod armdrop;
 mod captures;
 mod cellroute;

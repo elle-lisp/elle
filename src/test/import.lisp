@@ -1,5 +1,5 @@
-(elle/epoch 18)
-# audited: 2026-11-23
+(elle/epoch 19)
+# audited: 2026-11-29
 ## elle test — merging another store's runs into this one: the run key, the
 ## rows that follow a run, and the CAS bytes.
 ## docs/test-store.md

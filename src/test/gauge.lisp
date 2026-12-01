@@ -1,5 +1,5 @@
-(elle/epoch 18)
-# audited: 2026-11-24
+(elle/epoch 19)
+# audited: 2026-11-29
 ## elle test — the heap gauges: the list, a worker's readings around its run,
 ## and the rows each file boundary writes.
 ## docs/test-gauges.md
@@ -36,7 +36,8 @@
    ["owned-one-page-frees" (fn [] (arena/owned-one-page-frees))]
    ["rescues" (fn [] (arena/rescues))]
    ["rescue-survivors" (fn [] (arena/rescue-survivors))]
-   ["extracts" (fn [] (arena/extracts))] ["reparents" (fn [] (arena/reparents))]])
+   ["extracts" (fn [] (arena/extracts))] ["reparents" (fn [] (arena/reparents))]
+   ["detaches" (fn [] (arena/detaches))] ["attaches" (fn [] (arena/attaches))]])
 
 # The gauge names alone, in the order a reading and a rendering both take them.
 (defn gauge-kinds []

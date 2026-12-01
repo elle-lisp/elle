@@ -1,4 +1,4 @@
-// audited: 2026-10-26
+// audited: 2026-11-29
 // The meta and runtime primitives: gensym, the package query, the module loader, threads, tracing, the clocks and memory usage.
 //
 // docs/stdlib.md
@@ -141,8 +141,8 @@ fn test_spawn_primitive() {
         squelch_mask: SignalBits::EMPTY,
     });
 
-    // spawn serializes the closure via SendBundle, which resolves symbol ids
-    // through the sender's table — thread the test's table into the ctx VM.
+    // spawn seals the closure into a parcel, which spells each symbol from the
+    // sender's table — thread the test's table into the ctx VM.
     let result = call_primitive_with_symbols(&spawn, &[closure], &mut symbols);
     let result = result.unwrap_or_else(|e| panic!("spawn should return a thread handle: {e}"));
     match result {

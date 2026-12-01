@@ -1,5 +1,5 @@
-(elle/epoch 15)
-# audited: 2026-11-17
+(elle/epoch 19)
+# audited: 2026-11-29
 # The reclamation counters a program reads: each moves at its event, reading them allocates nothing, and the forest counters close.
 # docs/impl/region/diagnostics.md
 #
@@ -12,7 +12,7 @@
    arena/many-object-frees arena/adopts arena/adopts-into-empty
    arena/owned-frees arena/owned-free-pages arena/owned-free-objects
    arena/owned-one-page-frees arena/rescues arena/rescue-survivors
-   arena/extracts arena/reparents arena/owned])
+   arena/extracts arena/reparents arena/detaches arena/attaches arena/owned])
 
 (defn forest-closes? []
   (let [ended (+ (arena/owned-frees) (arena/rescues) (arena/extracts))]

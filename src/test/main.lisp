@@ -1,5 +1,5 @@
-(elle/epoch 18)
-# audited: 2026-11-24
+(elle/epoch 20)
+# audited: 2026-11-30
 ## elle test — the command line, the store it opens, and the run it drives.
 ## docs/test-cli.md
 ##
@@ -316,16 +316,15 @@
 # closes once the second run's are, so it holds the second run alone. A run
 # that skipped on every tier records nothing (docs/test-gauges.md). Its
 # statuses are read down to a boolean before the window closes, so the list
-# is not live at the reading.
+# is not live at the reading. Each end reads `arena/count` alone: a table of
+# every gauge would charge the file its entries.
 (defn charge-file [conn run-id file]
-  (let [before (gauge-baseline)
+  (let [before (arena/count)
         skipped (charge-skipped-every-tier?
                   (parameterize ((*form-budget-ms* (budget-for file)))
                     (process-file conn run-id file)))
-        after (gauge-baseline)]
-    (unless skipped
-      (record-charge conn run-id file
-                     (- (get after "objects") (get before "objects"))))))
+        after (arena/count)]
+    (unless skipped (record-charge conn run-id file (- after before)))))
 
 # Run every file/eval for its side effect: each writes its result rows to the DB.
 # We do NOT aggregate the returned status lists in memory — for a large corpus

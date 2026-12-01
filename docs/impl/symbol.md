@@ -67,7 +67,7 @@ A memo learns a name where names already travel:
 | the plugin ABI | through the call ctx, every keyword a plugin mints with `make_keyword`, every struct key `make_struct` names, and the kind `make_error` gives an error |
 | `make_external` | the type name a plugin wraps an external in; the string lives in the plugin's `.so`, so no vocabulary entry can carry it |
 | the signal registry | every signal name read back out of the process-global registry — by `(signals)`, `fiber/caps`, a compile query's `:bits` set, or a capability denial |
-| `send` | the bundle's name table — the spelling of every symbol and keyword the value holds, a code payload's own names included ([region/template.md](region/template.md)), resolved through the sender's memo and the vocabulary — replayed into the receiver's memo |
+| a parcel's attach | the parcel's name list — the spelling of every symbol and keyword the value holds, a code payload's own names included ([region/template.md](region/template.md)), resolved through the sender's memo and the vocabulary — replayed into the receiver's memo ([the parcel](send/parcel.md)) |
 | hydration and the boot image | the image's name table, recorded as the image is built, a code payload's own names included, and replayed into the hydrating instance |
 | `ConstTemplate` decode | symbols and keywords encoded by name in the constant pool |
 

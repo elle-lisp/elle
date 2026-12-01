@@ -1,4 +1,4 @@
-// audited: 2026-10-23
+// audited: 2026-11-29
 //! Each heap tag's answer to whether its free runs a destructor or a cascade scan.
 //!
 //! docs/impl/mutable.md
@@ -42,4 +42,40 @@ fn each_tag_decides_drop_and_cascade() {
     assert!(needs_drop(HeapTag::FFIType));
     assert!(needs_drop(HeapTag::External));
     assert!(needs_drop(HeapTag::LSet));
+}
+
+// A parcel runs no destructor, so a detach asks which variants own memory
+// outside the pages. `needs_drop` cannot answer: a string needs a drop and owns
+// nothing outside its pages.
+#[test]
+fn five_tags_own_memory_outside_their_pages() {
+    let outside = [
+        HeapTag::External,
+        HeapTag::Fiber,
+        HeapTag::ThreadHandle,
+        HeapTag::FFISignature,
+        HeapTag::FFIType,
+    ];
+    for tag in outside {
+        assert!(owns_outside_pages(tag), "{tag:?} owns nothing outside");
+    }
+    let inside = [
+        HeapTag::Pair,
+        HeapTag::LString,
+        HeapTag::LStruct,
+        HeapTag::Closure,
+        HeapTag::LArray,
+        HeapTag::LBytes,
+        HeapTag::LSet,
+        HeapTag::Syntax,
+        HeapTag::Parameter,
+        HeapTag::ClosureTemplate,
+        HeapTag::LArrayMut,
+        HeapTag::LSetMut,
+        HeapTag::LBox,
+        HeapTag::CaptureCell,
+    ];
+    for tag in inside {
+        assert!(!owns_outside_pages(tag), "{tag:?} owns something outside");
+    }
 }

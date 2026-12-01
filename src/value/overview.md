@@ -27,7 +27,6 @@ definition share.
 | [code.rs](code.rs) | `Code`: the execution context a template yields |
 | [capturemask.rs](capturemask.rs) | `CaptureMask`: which slots need a capture cell |
 | [fiber.rs](fiber.rs) | `Fiber`, `FiberHandle`, `SuspendedFrame` and `FiberStatus`, and the `SIG_*` re-exports |
-| [send/](send/mod.rs) | `SendValue`, `SendBundle` and `SendKey`: a value deep-copied to cross a thread ([threads](../../docs/threads.md)) |
 | [types.rs](types.rs) | `Arity`, `Mutability`, `SymbolId`, `NativeFn` and `TableKey` |
 | [keyword.rs](keyword.rs) | Keyword identity and the static keyword vocabulary |
 | [display.rs](display.rs) | `Display` and `Debug` for values |

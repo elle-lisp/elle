@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-30
 //! Test seams that hand out a capability over a throwaway VM, so test code
 //! calls a primitive and builds values the way production natives do.
 //! docs/impl/region/ctx.md
@@ -116,9 +116,9 @@ impl TestHeap {
         &mut self.vm
     }
 
-    /// This builder's heap — for serialization paths (`SendBundle::from_value`)
-    /// that need the heap a value it built lives on. Same per-allocation reborrow
-    /// contract as [`NativeCtx::vm`]; the heap is a disjoint allocation.
+    /// This builder's heap, for a test that needs the heap a value it built
+    /// lives on. Same per-allocation reborrow contract as [`NativeCtx::vm`];
+    /// the heap is a disjoint allocation.
     #[allow(clippy::mut_from_ref)]
     pub fn heap(&self) -> &mut crate::value::fiberheap::FiberHeap {
         unsafe { &mut *self.vm.heap_ptr }

@@ -1,6 +1,6 @@
 # Dumping
 
-<!-- audited: 2026-10-22 -->
+<!-- audited: 2026-11-29 -->
 
 How the dumper turns a value graph into an image: the compacting copy, the
 determinism it guarantees, and the policy for mutable bindings.
@@ -16,7 +16,10 @@ visited map keyed on payload address, so cycles and sharing are preserved. The
 walk builds sealed forms through the ordinary arena API: cells snapped, strings
 and file names interned. Every internal reference is a self-edge by
 construction. A value the policy refuses fails the dump with an error naming the
-binding or the variant, before any byte is written.
+binding or the variant, and the policy, before any byte is written. The walk
+and its finish pass are one entry point, `seal`, which
+[the walk](../send/walk.md) owns, and a dump is `seal` under the boot policy
+followed by the emit pass.
 
 The emit pass then walks the scratch region's live objects once. It assembles
 each page's bytes into a zeroed buffer, and records an entry in the right stream
@@ -67,6 +70,7 @@ environment policy defaults to the same refusal with a `deep-freeze`
 suggestion. `&allow-mutable` opts in, and the binding's store copies into the
 body like any other value, because a mutable store lives in region pages
 ([mutable stores](../mutable.md)). The manifest's per-binding kind field makes
-the opt-in additive. Neither the opt-in nor the region-native store is written
-yet ([the plan](plan.md)), and [sending a region](../send.md) holds the policy
-table every configuration reads.
+the opt-in additive. The walk copies a store under the opt-in, and the emit
+pass writes no mutable variant yet, so no dump selects the environment policy
+([the plan](plan.md)). [Sending a region](../send.md) holds the policy table
+every configuration reads.

@@ -1,0 +1,3 @@
+# The box a copied handle reads must outlive the original handle, which only
+# guardfree turns from a silent read of freed pages into a fault.
+trace = ["guardfree"]

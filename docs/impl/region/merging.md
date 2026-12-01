@@ -1,6 +1,6 @@
 # Merging
 
-<!-- audited: 2026-11-13 -->
+<!-- audited: 2026-11-29 -->
 
 Merging puts two solver regions in one physical region, freed by one `DecrefRegion`, when the two values share a lifetime.
 
@@ -129,8 +129,8 @@ note anticipates:
   in `R`, and the single `DecrefRegion` at the root's `decref_point` frees both.
   All three tiers honor it. The interpreter alloc handlers do. The JIT alloc
   helper routes a merged slot to `elle_jit_resolve_alloc_region_merged`, selected
-  at compile time from the frozen function's `merged_slots`. A cross-thread-sent
-  closure carries its `merged_slots` in the `SendableClosure`.
+  at compile time from the frozen function's `merged_slots`. A closure sent to
+  another thread carries its `merged_slots` in its code payload.
 
 Per-iteration uniqueness in loops is preserved because that single `DecrefRegion`
 clears the slot (`take_runtime_region_for_drop_slot`) each iteration, so the next

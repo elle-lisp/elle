@@ -1,4 +1,4 @@
-// audited: 2026-11-11
+// audited: 2026-11-29
 //! A region pool's image side: the pages a hydrated image maps, adopted with their cursors, and the layouts a dump copies.
 //!
 //! docs/impl/image/hydration.md
@@ -6,9 +6,7 @@
 
 use std::ops::Range;
 
-use super::{
-    holds_value_refs, needs_drop, ImageSpan, MmapPage, RegionPage, RegionPool, HEADER_SIZE,
-};
+use super::{ImageSpan, MmapPage, RegionPage, RegionPool, HEADER_SIZE};
 use crate::value::heap::HeapObject;
 
 /// One page's byte layout, as [`RegionPool::page_layouts`] reports it.
@@ -104,11 +102,7 @@ impl RegionPool {
         objects: &[(*mut HeapObject, crate::value::heap::HeapTag)],
     ) {
         for &(ptr, tag) in objects {
-            if needs_drop(tag) {
-                self.dtors.push(ptr);
-            } else if holds_value_refs(tag) {
-                self.ref_objs.push(ptr);
-            }
+            self.list(ptr, tag);
         }
         self.obj_count += objects.len();
     }

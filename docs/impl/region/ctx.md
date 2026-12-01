@@ -1,6 +1,6 @@
 # NativeCtx — explicit allocation: every value names its region and heap
 
-<!-- audited: 2026-11-26 -->
+<!-- audited: 2026-11-30 -->
 
 A native allocates only through a capability it is handed, which names its region.
 
@@ -50,9 +50,8 @@ The capability comes in two layers, because two different callers need it:
 - **`Alloc<'h>`** — region + heap + the `ctx.*` constructor surface, and nothing
   else. A *pure allocation context*: it structurally cannot re-enter the
   interpreter. Built at the sites that allocate Elle values with **no VM in
-  scope**: the reader (`read_str`, run by the formatter/LSP), `send`
-  reconstruction, the plugin `make_*` ctors, FFI argument marshalling, and test
-  scaffolding. The async-IO completion payload builders build one too
+  scope**: the reader (`read_str`, run by the formatter/LSP), the plugin
+  `make_*` ctors, FFI argument marshalling, and test scaffolding. The async-IO completion payload builders build one too
   (`io::Birthplace`): their error and result values are born off the reaping
   call and handed to the resumed fiber.
 - **`NativeCtx<'h>`** = `Alloc` + a **non-null** `*mut VM`. `Deref<Target =
@@ -336,7 +335,7 @@ SymbolTable, &mut CompileCtx)`. The pipeline entry points
 explicitly. `register_stdlib_exports`, the host-binding and REPL-binding
 registrations, and `on_behalf_of` are `CompileCtx` methods. Two owners
 construct a `RuntimeCore`: `Runtime` (the `elle foo.lisp` / REPL / embedding
-path) and the `os/spawn` worker
+path) and the `sys/spawn` worker
 ([worker.rs](../../../src/primitives/concurrency/worker.rs)), so a spawned thread compiles against
 its own instance, never a shared cache.
 

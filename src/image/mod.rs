@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-11-30
 //! Image persistence: an image is the page bytes of one compacted region plus
 //! a relocation table, and hydration maps those pages privately.
 //!
@@ -14,21 +14,28 @@
 //! carries the portable immediates, symbols, keywords and native-fns among
 //! them. `boot` is the configuration that dumps a booted instance and hydrates
 //! one. The environment configuration image.md designs has no code yet.
+//! `parcel` moves a sealed region to another store of this process with no
+//! file at all (docs/impl/send/parcel.md), and `bytes` answers an image as
+//! bytes another process decodes (docs/impl/send/bytes.md).
 
 pub mod boot;
+mod bytes;
 mod dump;
 mod format;
 mod hydrate;
 pub(crate) mod layout;
+mod parcel;
 mod source;
 mod verify;
 
 #[cfg(test)]
 mod tests;
 
-pub use dump::dump;
+pub use bytes::{decode, encode};
+pub use dump::{dump, seal, Policy, Sealed};
 pub use format::{fingerprint, sections, Sections};
 pub use hydrate::{hydrate, hydrate_path};
+pub use parcel::{Attached, Parcel};
 pub use source::ImageSource;
 
 use crate::hir::region::RuntimeRegion;
@@ -102,6 +109,18 @@ impl std::fmt::Display for ImageError {
             ),
             ImageError::Unsupported(what) => write!(f, "image refuses: {what}"),
             ImageError::Corrupt(what) => write!(f, "corrupt image: {what}"),
+        }
+    }
+}
+
+impl ImageError {
+    /// The words a send's refusal names its value by: the policy's own text,
+    /// or the whole error when the seal failed otherwise
+    /// (docs/impl/send/walk.md).
+    pub fn refusal(self) -> String {
+        match self {
+            ImageError::Unsupported(what) => what,
+            other => other.to_string(),
         }
     }
 }

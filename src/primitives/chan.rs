@@ -1,4 +1,4 @@
-// audited: 2026-09-30
+// audited: 2026-11-30
 //! Channel primitives — crossbeam-channel wrappers for inter-fiber messaging.
 //!
 //! docs/threads.md
@@ -19,94 +19,80 @@ use crate::value::types::Arity;
 use crate::value::Value;
 
 mod prims;
+mod receive;
+mod shared;
+#[cfg(test)]
+mod tests;
 mod wake;
 use prims::*;
+use receive::{deliver, next, Next};
+pub(crate) use shared::{Message, Phase, Shared};
 use wake::make_wake_fd;
 pub use wake::{ChanSelectGuard, ChanSelectGuardCell, WakeList};
-
-/// Newtype wrapper to satisfy crossbeam's `Send` requirement.
-///
-/// `Value` contains `Rc` (not `Send`). For single-threaded schedulers
-/// (the common case) this is trivially safe. For cross-thread use the
-/// scheduler is responsible for only sending immutable data.
-pub(crate) struct SendableValue(Value);
-
-impl SendableValue {
-    /// Wrap a Value for cross-thread channel transport. Callers must
-    /// honor the `Send` contract below — `sys/spawn`'s completion
-    /// sentinel is an immediate integer (no heap), which is trivially
-    /// safe to move across threads.
-    pub(crate) fn new(v: Value) -> Self {
-        SendableValue(v)
-    }
-}
-
-// SAFETY: The scheduler contract guarantees that values sent through
-// channels are either immutable or will not be accessed from the
-// sending side after the send.
-unsafe impl Send for SendableValue {}
 
 /// Sender half of a channel, wrapped for `Value::external`.
 ///
 /// Field 0 is the crossbeam sender (Optional so `chan/close` can drop
-/// it without dropping the whole external).  Field 1 is the shared
-/// `WakeList` — the same Arc lives in this channel's receiver half so
+/// it without dropping the whole external).  Field 1 is the channel's
+/// shared record — the same Arc lives in this channel's receiver half so
 /// `chan/send` can wake any parked `chan/select`.
 pub(crate) struct ChanSender(
-    pub(crate) RefCell<Option<crossbeam_channel::Sender<SendableValue>>>,
-    pub(crate) Arc<WakeList>,
+    pub(crate) RefCell<Option<crossbeam_channel::Sender<Message>>>,
+    pub(crate) Arc<Shared>,
 );
+
+impl ChanSender {
+    /// An open sender half over `tx`, sharing `shared` with its channel.
+    pub(crate) fn new(tx: crossbeam_channel::Sender<Message>, shared: Arc<Shared>) -> Self {
+        ChanSender(RefCell::new(Some(tx)), shared)
+    }
+}
 
 /// Receiver half of a channel, wrapped for `Value::external`.
 ///
-/// Field 1 is the same shared `WakeList` carried by every matching
+/// Field 1 is the same shared record carried by every matching
 /// sender — see `ChanSender`.
 pub(crate) struct ChanReceiver(
-    pub(crate) RefCell<Option<crossbeam_channel::Receiver<SendableValue>>>,
-    pub(crate) Arc<WakeList>,
+    pub(crate) RefCell<Option<crossbeam_channel::Receiver<Message>>>,
+    pub(crate) Arc<Shared>,
 );
 
-/// Clone the crossbeam sender and the shared `WakeList` from a sender
+impl ChanReceiver {
+    /// An open receiver half over `rx`, sharing `shared` with its channel.
+    pub(crate) fn new(rx: crossbeam_channel::Receiver<Message>, shared: Arc<Shared>) -> Self {
+        ChanReceiver(RefCell::new(Some(rx)), shared)
+    }
+}
+
+/// Clone the crossbeam sender and the shared record from a sender
 /// Value.  Returns None if the value is not a `chan/sender` or its
 /// crossbeam half is already closed.
-pub(crate) fn clone_sender(
-    v: &Value,
-) -> Option<(crossbeam_channel::Sender<SendableValue>, Arc<WakeList>)> {
+pub(crate) fn clone_sender(v: &Value) -> Option<(crossbeam_channel::Sender<Message>, Arc<Shared>)> {
     let cs = v.as_external::<ChanSender>()?;
     let tx = cs.0.borrow().as_ref().cloned()?;
     Some((tx, Arc::clone(&cs.1)))
 }
 
-/// Clone the crossbeam receiver and the shared `WakeList` from a
+/// Clone the crossbeam receiver and the shared record from a
 /// receiver Value.  Returns None if the value is not a `chan/receiver`
 /// or its crossbeam half is already closed.
 pub(crate) fn clone_receiver(
     v: &Value,
-) -> Option<(crossbeam_channel::Receiver<SendableValue>, Arc<WakeList>)> {
+) -> Option<(crossbeam_channel::Receiver<Message>, Arc<Shared>)> {
     let cr = v.as_external::<ChanReceiver>()?;
     let rx = cr.0.borrow().as_ref().cloned()?;
     Some((rx, Arc::clone(&cr.1)))
 }
 
-/// Create a chan/sender Value from a raw crossbeam sender and its
-/// shared `WakeList`.  The `WakeList` must be the same Arc that backs
-/// the matching receiver(s).
-pub(crate) fn sender_value(
-    tx: crossbeam_channel::Sender<SendableValue>,
-    wake: Arc<WakeList>,
-    ctx: &mut crate::primitives::ctx::Alloc,
-) -> Value {
-    ctx.external("chan/sender", ChanSender(RefCell::new(Some(tx)), wake))
-}
-
 /// Create a chan/receiver Value from a raw crossbeam receiver and its
-/// shared `WakeList`.
+/// shared record, which must be the one that backs the matching
+/// sender(s).
 pub(crate) fn receiver_value(
-    rx: crossbeam_channel::Receiver<SendableValue>,
-    wake: Arc<WakeList>,
+    rx: crossbeam_channel::Receiver<Message>,
+    shared: Arc<Shared>,
     ctx: &mut crate::primitives::ctx::Alloc,
 ) -> Value {
-    ctx.external("chan/receiver", ChanReceiver(RefCell::new(Some(rx)), wake))
+    ctx.external("chan/receiver", ChanReceiver::new(rx, shared))
 }
 
 primitive! {
@@ -123,12 +109,13 @@ primitive! {
     "chan/send" => prim_chan_send {
         signal: Signal::errors(),
         arity: Arity::Exact(2),
-        doc: "Non-blocking send. Returns [:ok], [:full], or [:disconnected].",
+        doc: "Non-blocking send. Returns [:ok], [:full], or [:disconnected]. Once a half of the channel has crossed to another thread, a heap message is copied, and one the copy cannot carry raises :send-error.",
         params: &["sender", "msg"],
         category: "chan",
         example: "(chan/send sender 42)",
         // `Sends`, not `Stores`: the message (arg 1) crosses to the receiving
-        // fiber (by pointer — `prim_chan_send` enqueues the raw `SendableValue`).
+        // fiber (by pointer on a channel that stays on its thread, as a parcel
+        // on one that does not; docs/impl/send/channels.md).
         // The store is seam-counted (`retain_sent_message` on a successful
         // enqueue, lowered by `release_received_message` at the receive), so the
         // solver records no edge; the fiber-frontier escape of the message is the

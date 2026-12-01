@@ -1,15 +1,16 @@
-// audited: 2026-10-21
+// audited: 2026-11-29
 // The code objects a hydrated `MakeClosure` indexes: the payload's child
 // table, which crosses as headers in the body.
 // docs/impl/image/sealing.md
 // docs/impl/image/pins.md
+// docs/impl/send/parcel.md
 
 use super::*;
 use elle::image;
 use elle::pipeline::eval_all;
 use elle::runtime::Runtime;
 use elle::value::heap::deref;
-use elle::value::{Arity, SendBundle, SendValue};
+use elle::value::Arity;
 
 /// A code object whose one `MakeClosure` indexes `child`.
 fn parent_of(name: &str, child: CodeBuilder) -> CodeBuilder {
@@ -146,12 +147,12 @@ fn two_lambdas_from_one_hydrated_parent_are_two_headers_over_one_payload() {
     );
 }
 
-// A hydrated closure sent to a worker carries its children, which the worker
-// rebuilds into the child table its own `MakeClosure` indexes. Without them
-// the worker's instruction indexes an empty table and has nothing to build.
+// A hydrated closure moved to another heap carries its children, which the
+// receiver's own `MakeClosure` indexes. Without them that instruction indexes
+// an empty table and has nothing to build.
 #[test]
-fn a_hydrated_closure_sends_its_children() {
-    let dir = crate::common::ScratchDir::new("image-child-send");
+fn a_hydrated_closure_moves_with_its_children() {
+    let dir = crate::common::ScratchDir::new("image-child-move");
     let path = dir.join("children.image");
 
     let mut src = FiberHeap::new();
@@ -163,18 +164,17 @@ fn a_hydrated_closure_sends_its_children() {
 
     let mut dst = FiberHeap::new();
     let hydrated = image::hydrate_path(&mut dst, &mut SymbolTable::new(), &path).expect("hydrate");
-    let bundle = SendBundle::from_value(hydrated.root, &dst, None).expect("a closure is sendable");
-    let SendValue::Ref(idx) = bundle.root else {
-        panic!("a closure bundle roots at an interned closure");
-    };
-    let sent = &bundle.closures[idx];
-    assert_eq!(
-        sent.child_protos.len(),
-        1,
-        "the sent closure lost its child"
-    );
-    assert_eq!(sent.child_protos[0].bytecode, vec![2, 2, 2]);
-    assert_eq!(sent.child_protos[0].name.as_deref(), Some("nested-lambda"));
+    let parcel =
+        image::Parcel::seal(&mut dst, &SymbolTable::new(), hydrated.root).expect("a closure seals");
+    let mut far = FiberHeap::new();
+    let moved = parcel
+        .attach(&mut far, &mut SymbolTable::new())
+        .expect("the parcel attaches");
+    let t = &closure_of(moved.root).template;
+    assert_eq!(t.num_children(), 1, "the moved closure lost its child");
+    let child = t.child(0);
+    assert_eq!(child.bytecode(), &[2, 2, 2]);
+    assert_eq!(child.name(), Some("nested-lambda"));
 }
 
 // A parent and its child write one file across two dumps. A child payload is

@@ -1,4 +1,4 @@
-(elle/epoch 18)
+(elle/epoch 19)
 # audited: 2026-11-29
 ## elle test — --repin: after the run, move each ledger to what the run read,
 ## adopt what it had no row for, and refuse what regressed.

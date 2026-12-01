@@ -1,6 +1,6 @@
 # Ownership adopts and the root's lifetime obligation
 
-<!-- audited: 2026-11-19 -->
+<!-- audited: 2026-11-30 -->
 
 The owner edges no store site names, the capture and funnel adopts, and the lifetime obligation a root's single demise must meet.
 
@@ -78,11 +78,11 @@ does; the `recur-local-mutual` and `recur-local-self` probes in
 [the tail-call probes](../../../tests/impl/probe/tailcall.lisp) read closed. The
 capture-adopt path serves the *acyclic* rooted clique above.
 
-The capture-adopt contract is that every suppressed member is adopted. **Emit
-capability** discharges it, not a refusal of shapes the emit cannot reach.
-`lower_lambda_expr`'s reload covers every capture kind. The `debug_assert` at
-the emit is the backstop that every adopt edge matches a real capture of the
-constructed closure. Pinned by
+The capture-adopt contract is that every suppressed member is adopted, once
+([two captures of one value](capturealias.md)). **Emit capability** discharges
+it, not a refusal of shapes the emit cannot reach. `lower_lambda_expr`'s reload
+covers every capture kind. A `debug_assert` at the emit checks that every adopt
+edge matches a capture of the closure. Pinned by
 `lir::lower::tests::basics::capture_adopt_reloads_upvalue_via_load_capture` (the
 env-reloaded emission) and
 `region::infer::tests::adopt::capture_adopt_edges_are_emittable`.

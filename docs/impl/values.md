@@ -45,8 +45,8 @@ thread inside `prim_id_of`. Only `prim_id_of` locks, to find a def or to append
 one. A native-fn allocates nothing and belongs to no region
 (it is not heap, so `region_of` is `None`), and two native-fns are equal iff
 their `prim_id`s match. Because the identity is a position-stable index rather
-than a pointer, the immediate rides the `Immediate` arm of `send` unchanged
-between threads, which read one registry. `prim_table_snapshot()` materializes an indexable
+than a pointer, the immediate crosses to another thread unchanged, and every
+thread reads one registry. `prim_table_snapshot()` materializes an indexable
 table that agrees with these payloads, for the WASM host's dispatch.
 
 ## Heap types
@@ -146,8 +146,9 @@ holds the source's region, and the free-time cascade releases it. Both
 primitives declare `Fresh` with `embeds: &[0]`, so the ownership forest sees
 the containment ([effects](region/effects.md)). The payload copies that
 remain are the ones a backing in another region cannot serve. `with-traits`
-clones into its own region, `send` and the image dumper copy the bytes, and a
-slice of a mutable value copies because a write can shift or move its store.
+clones into its own region, the dumper's walk copies the bytes for an image and
+a parcel alike, and a slice of a mutable value copies because a write can shift
+or move its store.
 
 ### Trait tables
 
@@ -185,8 +186,8 @@ depends on.
 
 Every store site interns: the constructors in
 [build.rs](../../src/value/build.rs), the `@struct` store funnel in
-[mutate.rs](../../src/value/arena/mutate.rs), `with-traits`, the trait-table root
-builder, and the receiving side of `send`. A key already resident in the
+[mutate.rs](../../src/value/arena/mutate.rs), `with-traits`, and the trait-table
+root builder. A key already resident in the
 destination region is left alone, and a rebind interns nothing — the store
 keeps the key it already holds.
 
@@ -226,15 +227,11 @@ cancels it. Count one in the remove funnel alone and `del` decrefs a
 reference the constructor never took, which frees the container under its
 own reader.
 
-### The wire key owns its bytes
+### A key crosses inside its struct
 
-`SendKey` ([mod.rs](../../src/value/send/mod.rs)) is the key form that crosses a thread or a
-process: an owning enum with no `Value` in it. `SendValue::Struct` and
-`SendValue::StructMut` are keyed on it. A `TableKey` holds raw region
-pointers, so it is never `Send` and never serialized. The conversion reads a
-string key's bytes on the way out and allocates a fresh string in the
-receiving region on the way in. `SendKey` has no `Heap` arm, which is how an
-identity key is refused at the boundary.
+A struct's keys cross a thread or a process inside its region's pages. The
+dumper's walk copies each key as it copies a value
+([the walk](send/walk.md)), so no key form of its own crosses.
 
 ## Closures
 

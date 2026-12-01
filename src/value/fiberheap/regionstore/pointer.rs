@@ -1,4 +1,4 @@
-// audited: 2026-11-11
+// audited: 2026-11-30
 //! Pointer → region classification: the resolution behind every runtime RC decision.
 //!
 //! docs/impl/region/generations.md
@@ -109,8 +109,9 @@ impl RegionStore {
     /// authoritative answer. Any other validated id is the fallback answer.
     /// Either this store stamped the page and the region is gone, a **stale
     /// deref** the debug generation check names here, or another store stamped
-    /// it: a worker reading a parent-heap value, the tolerated cross-store
-    /// borrow.
+    /// it, and the value belongs to another heap. A value crosses a thread
+    /// only as a copy (docs/impl/send.md), so no route between threads
+    /// delivers one.
     pub fn region_of_ptr(&self, ptr: *const ()) -> u32 {
         if let Some(rid) = self.image_region_of(ptr as usize) {
             return rid;

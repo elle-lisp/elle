@@ -1,5 +1,5 @@
-(elle/epoch 13)
-# audited: 2026-09-29
+(elle/epoch 19)
+# audited: 2026-11-29
 # A with-traits clone of a slice-backed value owns its payload, so it outlives its source.
 # docs/impl/region/effects.md
 #
@@ -14,10 +14,9 @@
 # and that frees the aliased payload under the live clone.
 #
 # The counter-factual: `clone_with_traits` without the payload copy. The spawn
-# facets then fail on any build, because the send serializer reads the freed,
-# recycled pages and chases self-referential garbage to a stack overflow. The
-# in-thread facets read stale but intact pages, which only guardfree turns
-# into a fault.
+# facets then read freed pages twice, once in the clone and once in the send's
+# walk that copies it. The in-thread facets read stale but intact pages, which
+# only guardfree turns into a fault.
 
 # array, read across a spawn boundary (the witnessed shape)
 (let [v (with-traits [1 2 3] {:tag :my-type})]
