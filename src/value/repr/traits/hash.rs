@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-01
 //! The hash of a value: its kind and contents, read breadth first, at most a fixed number of values deep.
 //!
 //! docs/impl/values.md
@@ -107,8 +107,8 @@ fn hash_node<H: Hasher>(v: &Value, state: &mut H, queue: &mut VecDeque<Value>, r
                 (std::rc::Rc::as_ptr(&obj.data) as *const () as usize).hash(state)
             }
 
-            // A closure, a managed pointer, a parameter and a syntax object
-            // wrap no shared handle, so the slot is the identity.
+            // A closure, a managed pointer, a parameter, a syntax object and a
+            // macro wrap no shared handle, so the slot is the identity.
             _ => v.payload.hash(state),
         },
     }

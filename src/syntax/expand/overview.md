@@ -1,6 +1,6 @@
 # syntax/expand
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 The expander: it turns each macro call into the form its transformer returns, with hygienic scopes, and lowers quasiquote to code.
 
@@ -16,10 +16,12 @@ binding, which is `hir/analyze`'s, and it generates no code.
 
 ## A macro call
 
-1. `(defmacro name (params) body)` registers a `MacroDef` and expands to nil.
+1. `(defmacro name (params) body)` builds a macro value
+   ([the macro value](../../../docs/macros/values.md)), enters it in the
+   table, and expands to nil.
 2. The first expansion compiles `(fn params body)` through
-   `pipeline::eval_syntax`, in a unit of its own, and fills the definition's
-   `TransformerCell`.
+   `pipeline::eval_syntax`, in a unit of its own, and fills the macro's
+   transformer slot.
 3. Every expansion checks the argument count against the compiled
    transformer's arity, then mints an intro scope and stamps it on each
    argument, which crosses as a syntax object
@@ -53,7 +55,7 @@ include's forms inside a `begin`. A literal's elements expand in
 
 | Field | Holds |
 |-------|-------|
-| `macros` | The registered definitions, by name |
+| `macros` | The macro values, by the `SymbolId` of each name |
 | `compile_time_env` | The `begin-for-syntax` values, which `Analyzer::bind_compile_time_env` shows to a macro body |
 | `core_env` | core.lisp's exports, which a macro body resolves |
 | `eval_meta` | The primitives and stdlib exports a macro body compiles against |
@@ -93,10 +95,11 @@ execution, through `ConstTemplate::SyntaxSymbol`.
 
 ## Arenas
 
-The expander holds two. `arena` is the working arena of the unit under
-expansion, which the pipeline sets per unit. `templates` is the instance's
-process-root arena, where `handle_defmacro` copies the parameter list and the
-template, so the definition outlives the unit that made it.
+The expander holds one, `arena`: the working arena of the unit under
+expansion, which the pipeline sets per unit. A bare expander starts on the
+heap's root region, so a test that sets no arena allocates somewhere live.
+`handle_defmacro` builds each macro in a region of its own, so the macro
+outlives the unit that made it ([the macro value](../../../docs/macros/values.md)).
 `map_scope_recursive` in [scope.rs](scope.rs) copies every node it touches,
 because subtrees are shared by pointer: a walk that wrote through the source
 would stamp trees the caller still holds.
@@ -111,16 +114,15 @@ would stamp trees the caller still holds.
 3. No `Quasiquote`, `Unquote` or `UnquoteSplicing` node leaves the expander.
    One that reaches the analyzer is an expansion that failed.
 4. A wrong argument count is an error that names the macro.
-5. A definition's `TransformerCell` holds the compiled closure, one reference
-   to its region, and the heap it was compiled on. Every clone of the
-   definition shares the cell, so the first compile to expand the macro fills
-   it and every later compile reuses it. The last clone to drop releases the
-   reference. Teardown empties the instance's cells
-   (`release_cached_transformers`) and drops the `eval` expanders before the
-   sweep, so no transformer is left as residue.
-6. An expansion fills the cell of the definition it looked up. A `defmacro` of
-   the same name that runs while the transformer compiles makes a new
-   definition with an empty cell of its own.
+5. A macro's transformer slot holds the compiled closure. Every clone of the
+   expander shares the macro value, so the first compile to expand the macro
+   fills the slot and every later compile reuses it. `MacroDef` is a counted
+   handle on the macro's region. Teardown drops every handle the instance, its
+   REPL layer and its `eval` expanders hold before the sweep
+   (`CompileCtx::release`), so no macro and no transformer is left as residue.
+6. An expansion fills the slot of the macro it looked up. A `defmacro` of the
+   same name that runs while the transformer compiles builds a new macro with
+   an empty slot.
 7. The expander leaves a qualified symbol, `module:name`, as the lexer read
    it, and the analyzer turns it into nested `get` calls.
 8. A macro cannot return an improper list, because `from_value` reads proper

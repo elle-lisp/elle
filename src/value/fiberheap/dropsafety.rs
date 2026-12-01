@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! Per-tag drop/cascade classification: which variants need `Drop`, which hold region references, and which own memory outside their pages.
 //!
 //! docs/impl/region/model.md
@@ -47,6 +47,8 @@ pub(crate) fn needs_drop(tag: HeapTag) -> bool {
         // A header is one payload slice and owns no Rust heap memory
         // (docs/impl/region/template.md).
         HeapTag::ClosureTemplate => false,
+        // Five values and no Rust heap memory (docs/macros/values.md).
+        HeapTag::Macro => false,
     }
 }
 
@@ -59,6 +61,8 @@ pub(crate) fn holds_value_refs(tag: HeapTag) -> bool {
         // The header→payload edge into its compile unit's code region, and
         // the payload's constants.
         HeapTag::ClosureTemplate => true,
+        // The transformer slot's edge into the closure's region.
+        HeapTag::Macro => true,
         HeapTag::Float => false,
         HeapTag::LibHandle => false,
         HeapTag::ManagedPointer => false,
@@ -115,7 +119,8 @@ pub(crate) fn owns_outside_pages(tag: HeapTag) -> bool {
         | HeapTag::Syntax
         | HeapTag::Parameter
         | HeapTag::LSet
-        | HeapTag::ClosureTemplate => false,
+        | HeapTag::ClosureTemplate
+        | HeapTag::Macro => false,
     }
 }
 

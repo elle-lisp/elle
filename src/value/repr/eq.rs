@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-01
 //! Structural equality, parameterized by relation.
 //!
 //! docs/types.md
@@ -256,8 +256,10 @@ pub(crate) fn eq_with(a: &Value, b: &Value, rel: Relation) -> bool {
                 std::rc::Rc::ptr_eq(&o1.data, &o2.data)
             }
 
-            // Parameter comparison (by identity — same heap object)
-            (HeapObject::Parameter { .. }, HeapObject::Parameter { .. }) => {
+            // Parameter and macro comparison (by identity — same heap object;
+            // docs/macros/values.md)
+            (HeapObject::Parameter { .. }, HeapObject::Parameter { .. })
+            | (HeapObject::Macro { .. }, HeapObject::Macro { .. }) => {
                 std::ptr::eq(a_obj as *const _, b_obj as *const _)
             }
 

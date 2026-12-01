@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! Region table: maps a physical region id → RegionEntry (RegionPool + RC).
 //!
 //! `RegionStore` lives on `FiberHeap` and owns the `PagePool` (per-thread
@@ -166,7 +166,7 @@ pub(crate) struct RegionStore {
     /// such a scope.
     mint_logs: Vec<Vec<(u32, u32)>>,
     /// The counted references a Rust structure holds, by physical id, which a
-    /// mint scope's reclaim counts as explained (a transformer cell's closure).
+    /// mint scope's reclaim counts as explained (a macro handle's region).
     rust_holds: FxHashMap<u32, u32>,
     /// Where each id was last minted, keyed by physical region id — the
     /// `--trace=arena` attribution `arena/dump` prints beside a region's tags

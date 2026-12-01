@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! The type name of each built-in tag, and the keyword `type-of` answers for it, read from one table the build fills.
 //!
 //! docs/impl/symbol.md
@@ -6,17 +6,17 @@
 
 use super::*;
 use crate::value::repr::{
-    TAG_CLOSURE_TEMPLATE, TAG_CPOINTER, TAG_EMPTY_LIST, TAG_FLOAT, TAG_INT, TAG_KEYWORD,
-    TAG_NATIVE_FN, TAG_NIL, TAG_SYMBOL,
+    TAG_CLOSURE_TEMPLATE, TAG_CPOINTER, TAG_EMPTY_LIST, TAG_FLOAT, TAG_INT, TAG_KEYWORD, TAG_LAST,
+    TAG_MACRO, TAG_NATIVE_FN, TAG_NIL, TAG_SYMBOL,
 };
 
 /// One entry past the largest tag.
-const TAG_COUNT: usize = TAG_CLOSURE_TEMPLATE as usize + 1;
+const TAG_COUNT: usize = TAG_LAST as usize + 1;
 
 /// Each tag whose type name the tag alone decides, with that name. An
 /// external object's name lives in the object, so its tag is absent, as is
 /// a tag no value carries.
-const ENTRIES: [(u64, &str); 33] = [
+const ENTRIES: [(u64, &str); 34] = [
     (TAG_NIL, "nil"),
     (TAG_EMPTY_LIST, "list"),
     (TAG_TRUE, "boolean"),
@@ -50,6 +50,7 @@ const ENTRIES: [(u64, &str); 33] = [
     (TAG_PARAMETER, "parameter"),
     (TAG_THREAD, "thread-handle"),
     (TAG_CLOSURE_TEMPLATE, "closure-template"),
+    (TAG_MACRO, "macro"),
 ];
 
 /// [`ENTRIES`] indexed by tag. A tag listed twice fails the build.

@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-01
 //! The image file's geometry and the fingerprint that gates hydration, with
 //! the codecs its tables are written and read through.
 //!
@@ -295,6 +295,7 @@ pub(crate) fn tag_from_u64(raw: u64) -> Result<HeapTag, ImageError> {
         x if x == LSetMut as u64 => LSetMut,
         x if x == CaptureCell as u64 => CaptureCell,
         x if x == ClosureTemplate as u64 => ClosureTemplate,
+        x if x == Macro as u64 => Macro,
         _ => {
             return Err(ImageError::Corrupt(format!(
                 "unknown heap tag {raw} in object index"

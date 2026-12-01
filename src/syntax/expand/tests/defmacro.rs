@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! defmacro registration, the macro? predicate, and a macro body that branches.
 //!
 //! docs/macros.md
@@ -60,11 +60,12 @@ fn test_macro_predicate_true() {
         let span = Span::new(0, 5, 1, 1);
 
         // Define a macro
-        expander.define_macro(MacroDef::new(
+        expander.define_macro(
+            &mut symbols,
             "my-macro",
             MacroParams::symbols(&arena, &["x"], span),
             Syntax::symbol(&arena, "x", span),
-        ));
+        );
 
         // (macro? my-macro) should return true
         let check = read_syntax(arena, "(macro? my-macro)", "<test>").unwrap();

@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! The expand-macro form, and how a macro's transformer cache fills and is reused.
 //!
 //! src/syntax/expand/overview.md
@@ -89,9 +89,9 @@ fn test_macro_cache_populated_after_first_call() {
 
         // Before first invocation, cache should be empty.
         {
-            let macro_def = expander.macros.get("double").unwrap();
+            let macro_def = expander.lookup_macro("double").unwrap();
             assert!(
-                macro_def.transformer().get().is_none(),
+                macro_def.transformer().is_none(),
                 "cache should be empty before first invocation"
             );
         }
@@ -103,9 +103,9 @@ fn test_macro_cache_populated_after_first_call() {
 
         // After first invocation, cache should be populated.
         {
-            let macro_def = expander.macros.get("double").unwrap();
+            let macro_def = expander.lookup_macro("double").unwrap();
             assert!(
-                macro_def.transformer().get().is_some(),
+                macro_def.transformer().is_some(),
                 "cache should be populated after first invocation"
             );
         }
@@ -198,7 +198,7 @@ fn test_macro_cache_rest_params() {
         (defmacro my-begin (& forms) `(begin ,;forms))
         (my-begin 1 2 3)
     "#;
-        let mut cctx = crate::pipeline::CompileCtx::new();
+        let mut cctx = crate::pipeline::CompileCtx::new(&mut symbols);
         let result = crate::pipeline::compile_file(source, &mut symbols, &mut cctx, "<test>");
         assert!(
             result.is_ok(),
@@ -224,11 +224,12 @@ fn test_macro_arg_wrapping_does_not_leak() {
 
         // (defmacro idmac (x) x) — an identity template, so each expansion's only
         // per-call allocation is the syntax object that wraps the argument.
-        expander.define_macro(MacroDef::new(
+        expander.define_macro(
+            &mut symbols,
             "idmac",
             MacroParams::symbols(&arena, &["x"], span),
             Syntax::symbol(&arena, "x", span),
-        ));
+        );
 
         // A macro call with a compound argument `(foo)`, which the expansion
         // wraps as a syntax object in its transient region.

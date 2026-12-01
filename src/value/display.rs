@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-12-01
 //! Display and Debug implementations for values.
 //!
 //! docs/impl/symbol.md
@@ -264,6 +264,13 @@ pub(crate) fn fmt_value(
     // Syntax object.
     if let Some(s) = v.as_syntax() {
         return write!(f, "#<syntax:{}>", s);
+    }
+
+    // Macro, by its name.
+    if let Some(mac) = v.as_macro() {
+        write!(f, "#<macro ")?;
+        fmt_value(&mac.name(), symbols, false, f)?;
+        return write!(f, ">");
     }
 
     // Parameter.

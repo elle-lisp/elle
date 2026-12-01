@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! Which match scrutinees take a view step: one whose type inference proves takes none, and an unproven one keeps it.
 //!
 //! docs/macros/syntax.md
@@ -9,7 +9,7 @@ use super::*;
 /// the whole pipeline, so the lowerer reads the types inference proved.
 fn views_in(src: &str) -> usize {
     let mut symbols = crate::symbol::SymbolTable::new();
-    let mut cctx = crate::pipeline::CompileCtx::new();
+    let mut cctx = crate::pipeline::CompileCtx::new(&mut symbols);
     let module = crate::pipeline::compile_file_to_lir(src, &mut symbols, &mut cctx, "<test>", 0)
         .expect("the source compiles");
     count_in_module(&module, |i| matches!(i, InstrRef::SyntaxView { .. }))

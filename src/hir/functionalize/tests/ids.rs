@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-01
 //! Every node functionalize leaves in the tree carries a `HirId` of its own, a phi's test and scrutinee included.
 //!
 //! docs/impl/hir.md
@@ -29,7 +29,7 @@ fn repeated_ids(hir: &Hir) -> Vec<HirId> {
 /// Assert that the functionalized tree of `source` repeats no `HirId`.
 fn assert_ids_unique(source: &str) {
     let mut symbols = SymbolTable::new();
-    let mut cctx = crate::pipeline::CompileCtx::new();
+    let mut cctx = crate::pipeline::CompileCtx::new(&mut symbols);
     cctx.set_graft(crate::config::GraftPolicy::Off);
     let (hir, _arena) =
         crate::pipeline::compile_file_to_fhir(source, &mut symbols, &mut cctx, "<test>")

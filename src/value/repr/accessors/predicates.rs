@@ -1,3 +1,8 @@
+// audited: 2026-12-01
+//! The type predicates: each reads a value's tag alone, and none dereferences the heap.
+//!
+//! docs/impl/values.md
+
 use super::*;
 
 impl Value {
@@ -65,6 +70,11 @@ impl Value {
     #[inline]
     pub fn is_syntax(&self) -> bool {
         self.tag == TAG_SYNTAX
+    }
+    /// Check if this is a macro.
+    #[inline]
+    pub fn is_macro(&self) -> bool {
+        self.tag == TAG_MACRO
     }
     /// Check if this is a native function.
     #[inline]

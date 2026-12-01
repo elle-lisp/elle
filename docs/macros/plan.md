@@ -1,6 +1,6 @@
 # Macros: the plan
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-12-01 -->
 
 The order the macro design lands in, what each part changes, and the decisions still open.
 
@@ -13,7 +13,7 @@ beside it state each part.
 |------|------------|-------|
 | Place once | `each` keeps its body in one loop that dispatches around it, `if-let` places its else form once, and `W006` reports a template that places an argument twice ([types.md](types.md)) | nothing |
 | Syntax as data | Every argument is a syntax object, with the operations that read a node ([syntax.md](syntax.md)) | nothing |
-| Macro values | The `:macro` type, and a table that maps a name to a macro value | Syntax as data |
+| Macro values | The `:macro` type, and a table that maps a name to a macro value ([values.md](values.md)) | Syntax as data |
 | One walker | The analyzer resolves each head and expands it, the expander's tree walk goes, and `syntax/same-binding?` compares two identifiers ([binding.md](binding.md)) | Macro values |
 | Static definitions | The form, the sealed test and `syntax/static-value` ([static.md](static.md)) | One walker |
 | Macro export | A macro in a module's struct, static to the unit that takes it ([modules/macros.md](../modules/macros.md)) | Static definitions |

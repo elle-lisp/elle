@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! The boot configuration: dump a booted instance's exports and macros as one
 //! image, and install one into a fresh instance.
 //!
@@ -34,16 +34,13 @@ pub(crate) use cache::store;
 pub(crate) use cache::Executable;
 pub(crate) use open::OpenImage;
 
-/// The keys the root struct and a macro entry carry. Both halves name them —
-/// [`build`] writing, [`install`] reading — so they are spelled once.
+/// The keys the root struct carries. Both halves name them — [`build`]
+/// writing, [`hydrate`] reading — so they are spelled once.
 mod key {
     pub(super) const SOURCES: &str = "sources";
     pub(super) const CORE: &str = "core";
     pub(super) const STDLIB: &str = "stdlib";
     pub(super) const MACROS: &str = "macros";
-    pub(super) const PARAMS: &str = "params";
-    pub(super) const TEMPLATE: &str = "template";
-    pub(super) const TRANSFORMER: &str = "transformer";
 }
 
 /// Where an instance looks for its boot image, and where it stores one.
@@ -103,7 +100,7 @@ pub fn sources_digest() -> String {
 /// instance to read its pieces out of.
 ///
 /// The value fields are read out of the root struct once, here, rather than on
-/// every question. A borrow of the macro table is then the `Boot`'s, which is
+/// every question. A borrow of the macro array is then the `Boot`'s, which is
 /// the region's lifetime rather than a temporary's.
 #[derive(Debug)]
 pub struct Boot {
@@ -113,7 +110,7 @@ pub struct Boot {
     core: Value,
     /// stdlib.lisp's export struct.
     stdlib: Value,
-    /// The macro table: each macro's name to its entry struct.
+    /// The macros, an array of macro values in name order.
     macros: Value,
     /// The region the pages were mapped into, kept for the free a refused
     /// install owes.
@@ -131,14 +128,14 @@ impl Boot {
         self.stdlib
     }
 
-    /// The macro table's entries, in the sorted order the dump wrote them.
-    pub(crate) fn macro_entries(&self) -> &[(TableKey, Value)] {
-        self.macros.as_struct().unwrap_or(&[])
+    /// The macros, in the name order the dump wrote them.
+    pub(crate) fn macros_carried(&self) -> &[Value] {
+        self.macros.as_array().unwrap_or(&[])
     }
 
-    /// Define every macro the image carries on `expander`. Its templates'
-    /// scopes name the units that minted them, so the expander has no counter
-    /// to raise past them (docs/impl/image/boot.md).
+    /// Take a handle on every macro the image carries, in `expander`'s table.
+    /// Its templates' scopes name the units that minted them, so the expander
+    /// has no counter to raise past them (docs/impl/image/boot.md).
     pub(crate) fn install_macros(
         &self,
         heap: &mut FiberHeap,
@@ -232,8 +229,8 @@ impl Boot {
         if self.stdlib.as_struct().is_none() {
             return corrupt("a boot image whose stdlib exports are not a struct");
         }
-        if self.macros.as_struct().is_none() {
-            return corrupt("a boot image whose macro table is not a struct");
+        if self.macros.as_array().is_none() {
+            return corrupt("a boot image whose macros are not an array");
         }
         install::check_names(self, symbols)
     }
@@ -241,7 +238,7 @@ impl Boot {
 
 /// Dump `cctx`'s boot state to `path`, atomically.
 ///
-/// The graph is the two export structs and the macro table, under a digest of
+/// The graph is the two export structs and the macros, under a digest of
 /// the sources they came from. The header carries the static-region mark the
 /// boot left. The aggregate is assembled in a scratch region dropped either
 /// way: it names values the instance owns and takes no reference to them,

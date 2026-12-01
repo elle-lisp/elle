@@ -1,4 +1,4 @@
-// audited: 2026-11-22
+// audited: 2026-12-01
 // The Syntax → HIR → LIR → bytecode pipeline end to end: what compiles, and
 // what the compiled code answers when it runs.
 //
@@ -15,7 +15,7 @@ fn compile(
     symbols: &mut SymbolTable,
     source_name: &str,
 ) -> Result<elle::CodeUnit, String> {
-    let mut cctx = elle::pipeline::CompileCtx::new();
+    let mut cctx = elle::pipeline::CompileCtx::new(symbols);
     elle::pipeline::compile(source, symbols, &mut cctx, source_name)
 }
 

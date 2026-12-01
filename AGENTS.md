@@ -1,6 +1,6 @@
 # Elle
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-12-01 -->
 
 Elle is a Lisp. Source text becomes bytecode; bytecode runs on a VM.
 
@@ -66,7 +66,7 @@ pipeline: Syntax spans → HIR spans → the span on each LIR node →
 **Runtime:**
 - **`vm`** — Bytecode execution, builtin documentation storage
 - **`value`** — Runtime value representation (tagged-union); trait table field on
-  20 heap variants
+  21 heap variants
 - **`primitives`** — Built-in functions. Run `(help)` in the REPL for a
   full list grouped by category. See [`docs/stdlib.md`](docs/stdlib.md).
 - **`stdlib`** — Standard library functions ([src/stdlib.lisp](src/stdlib.lisp), loaded at startup).
@@ -124,7 +124,7 @@ pipeline: Syntax spans → HIR spans → the span on each LIR node →
   primitive's `ctx`, never from an enum variant
 - Heap values live in regions; a mutable container keeps its growable store
   in an extent of its own region
-- 20 heap variants carry a `traits: Value` field
+- 21 heap variants carry a `traits: Value` field
 - 5 infrastructure variants (`Float`, `LibHandle`, `FFISignature`, `FFIType`,
   `ClosureTemplate`) do not carry traits
 

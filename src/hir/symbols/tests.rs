@@ -1,22 +1,22 @@
-//! Unit tests (`super` is the parent impl module).
+// audited: 2026-12-01
+//! The symbol index an analysis yields: each definition, its kind, its usages, and the names in scope, sorted.
+//!
+//! src/symbols/README.md
 
 use super::*;
 use crate::pipeline::CompileCtx;
 use crate::primitives::register_primitives;
 use crate::vm::VM;
 
-/// Analyze test source with a fresh per-call `CompileCtx` — each compile names
-/// its instance's compile state explicitly (docs/impl/region/ctx.md), so the
-/// compile context is threaded as a parameter rather than shared. A thin shim
-/// over `pipeline::analyze` so the call
-/// sites read exactly as the runtime entry point did.
+/// Analyze `source` on `vm` with a fresh compile context over `vm`'s heap. No
+/// analysis here shares compile-time state with another.
 fn analyze(
     source: &str,
     symbols: &mut SymbolTable,
     vm: &mut VM,
     source_name: &str,
 ) -> Result<crate::pipeline::AnalyzeResult, String> {
-    let mut cctx = CompileCtx::new();
+    let mut cctx = CompileCtx::for_vm(vm, symbols);
     crate::pipeline::analyze(source, symbols, vm, &mut cctx, source_name)
 }
 

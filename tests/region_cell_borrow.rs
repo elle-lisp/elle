@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-01
 //! A value read out of an env cell must outlive the reader that consumes it.
 //!
 //! Every shape below reads a captured binding back through its env cell and
@@ -28,7 +28,7 @@ fn run(source: &str) -> String {
     let mut symbols = SymbolTable::new();
     let mut vm = VM::new();
     let _ = register_primitives(&mut vm, &mut symbols);
-    let mut cctx = elle::pipeline::CompileCtx::new();
+    let mut cctx = elle::pipeline::CompileCtx::new(&mut symbols);
     vm.set_compile_ctx(&mut cctx as *mut elle::pipeline::CompileCtx);
     vm.set_symbols(&mut symbols as *mut SymbolTable);
     init_stdlib(&mut vm, &mut symbols, &mut cctx);

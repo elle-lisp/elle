@@ -1,6 +1,6 @@
 # Values
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 Every Elle value is a 16-byte tagged union: an 8-byte tag and an 8-byte
 payload.
@@ -83,6 +83,7 @@ TAG_PARAMETER (32)    Parameter { id: u32, default: Value, traits }
 TAG_THREAD (33)       ThreadHandle { handle, traits }
 TAG_CAPTURE_CELL (34) CaptureCell { cell: CellStore, origin, traits }
 TAG_CLOSURE_TEMPLATE (35) ClosureTemplate(ClosureTemplate)  # never user-visible
+TAG_MACRO (36)        Macro { name, params, template, transformer, traits }
 ```
 
 The tag numbers are not contiguous and are not in HeapObject declaration order:
@@ -152,7 +153,7 @@ or move its store.
 
 ### Trait tables
 
-Every user-facing heap variant (20 types) carries a `traits: Value` field
+Every user-facing heap variant (21 types) carries a `traits: Value` field
 initialized to `NIL`. The five infrastructure variants (`Float`, `LibHandle`,
 `FFISignature`, `FFIType`, `ClosureTemplate`) do not. `with-traits` accepts only
 a struct (`LStruct` or `LStructMut`) as the table to store here. The field is

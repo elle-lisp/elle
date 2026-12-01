@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Tests for macro expansion, over the expander, VM and arena `setup` builds.
 //!
 //! docs/macros.md
@@ -15,6 +15,7 @@ mod defmacro;
 mod expand;
 mod keywords;
 mod quasiquote;
+mod value;
 
 /// The four things every expander test needs: the expander, its symbol table,
 /// the VM its transformers run on, and the working arena the expander and the

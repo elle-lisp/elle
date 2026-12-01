@@ -1,16 +1,18 @@
-// audited: 2026-11-30
-//! When a macro's compiled transformer is freed: with the last definition that holds it, on the heap it was compiled on.
+// audited: 2026-12-01
+//! When a macro and its compiled transformer are freed: with the last handle that holds the macro's region.
 //!
 //! src/syntax/expand/overview.md
+//! docs/macros/values.md
 
 use super::ownership::{mid_run_discriminator, mid_run_growth};
 use super::*;
 use crate::pipeline::{compile_file, eval_all, CompileCtx};
 use crate::symbol::SymbolTable;
+use crate::value::SymbolId;
 use crate::vm::VM;
 
-/// An eval that defines `m` and expands it once: its compile fills a fresh
-/// transformer cell, and the definition before it drops.
+/// An eval that defines `m` and expands it once: its compile fills the new
+/// macro's slot, and the macro before it drops.
 const REDEFINE_AND_USE: &str = "(eval '(begin (defmacro m [x] x) (m 1)))";
 
 /// The control: the same definition, never expanded, so no transformer is
@@ -26,7 +28,7 @@ fn growth(body: &str, gauge: &str) -> i64 {
 // `eval` is the one way its old definition goes. Each run of the subject
 // replaces a definition whose transformer it compiled on the run before.
 //
-// The counter-factual is a cell that never releases: every replaced definition
+// The counter-factual is a macro that never frees: every replaced macro
 // strands its transformer's region, and the subject grows by at least one
 // region and one object per run over the control.
 #[test]
@@ -70,9 +72,9 @@ fn compile_growth(src: &str, warm: usize, n: usize) -> (i64, i64) {
 }
 
 // A macro a unit defines lives in the unit's clone of the instance expander
-// alone, so its definition drops when the compile returns.
+// alone, so the macro drops when the compile returns.
 //
-// The counter-factual is the same cell that never releases: each compile
+// The counter-factual is the same macro that never frees: each compile
 // strands the transformer it compiled for the unit's own use of the macro.
 #[test]
 fn a_macro_a_unit_defines_is_freed_with_the_unit() {
@@ -104,7 +106,7 @@ fn residue_after(src: &str) -> usize {
 // The `eval` expander still holds `m` at teardown, with its transformer
 // compiled. Teardown must free it before it counts what is left.
 //
-// The counter-factual is a teardown that releases the compile context's cells
+// The counter-factual is a teardown that drops the compile context's handles
 // alone: the `eval` expander drops with the VM, after the count, and the
 // subject leaves its transformer's region behind where the control leaves
 // none.
@@ -118,23 +120,20 @@ fn teardown_frees_the_transformers_the_eval_expander_holds() {
     );
 }
 
-// A standalone compile context expands `eval` on the caller's VM, so a
-// transformer that expansion compiles lives on the caller's heap, while the
-// definition belongs to the compile context. The release must reach the heap
-// the transformer is on.
+// `eval` expands on the caller's VM, which shares the compile context's heap
+// (docs/pipeline.md). So a transformer that expansion compiles lives on the
+// heap of its macro, and the context's release frees it there.
 //
-// The counter-factual is a release that decrefs on the compile context's own
-// heap: the caller's heap keeps the region, and the compile heap loses a
-// reference to some region of its own that happens to bear the same id.
+// The counter-factual is a release that keeps the macro an `eval` filled: the
+// transformer's region outlives the release, and the teardown sweep meets it.
 #[test]
-fn a_transformer_is_released_on_the_heap_it_was_compiled_on() {
-    let mut vm = VM::new();
+fn a_release_frees_the_transformer_an_eval_compiled() {
     let mut symbols = SymbolTable::new();
+    let mut cctx = CompileCtx::new(&mut symbols);
+    let mut vm = VM::new_with_heap(cctx.heap_ptr());
     crate::register_primitives(&mut vm, &mut symbols);
-    let mut cctx = CompileCtx::new();
-    let compile_heap = cctx.heap_ptr();
     assert!(
-        cctx.macros()["when"].transformer().get().is_none(),
+        cctx.macros()[&SymbolId::of("when")].transformer().is_none(),
         "the prelude compiles no transformer, so the eval below compiles `when`'s"
     );
 
@@ -146,38 +145,33 @@ fn a_transformer_is_released_on_the_heap_it_was_compiled_on() {
         "<macros>",
     )
     .expect("evaluates");
-    let transformer = cctx.macros()["when"]
+    let transformer = cctx.macros()[&SymbolId::of("when")]
         .transformer()
-        .get()
-        .expect("the eval filled the compile context's cell");
+        .expect("the eval filled the compile context's slot");
     assert!(
         vm.heap().value_in_region_store(transformer),
-        "the transformer lives on the caller's heap"
+        "the transformer lives on the heap the caller and the context share"
     );
 
     let regions = vm.heap().active_region_count();
-    let over_frees = unsafe { &*compile_heap }.over_frees();
-    drop(cctx);
+    let over_frees = vm.heap().over_frees();
+    cctx.release();
     assert!(
         vm.heap().active_region_count() < regions,
-        "dropping the compile context left the transformer's region on the caller's heap"
+        "the release left the transformer's region behind"
     );
-    assert_eq!(
-        unsafe { &*compile_heap }.over_frees(),
-        over_frees,
-        "the release reached the compile context's heap"
-    );
+    assert_eq!(vm.heap().over_frees(), over_frees, "a release ran twice");
 }
 
 // A transformer that runs `eval` compiles the inner macro's transformer while
 // the outer expansion's allocation scope is open, and that scope's reclaim
-// balances every reference a scan of the heap cannot explain. A cell's
-// reference is held from Rust. The nested `eval` builds an expander of its
-// own, which the outer one replaces on the VM, so the inner cell drops after
-// the reclaim has run.
+// balances every reference no recorded edge explains. A handle's reference to
+// the inner macro is held from Rust. The nested `eval` builds an expander of
+// its own, which the outer one replaces on the VM, so the inner macro's handle
+// drops after the reclaim has run.
 //
-// The trap is a reclaim that counts the cell's reference as scratch: it frees
-// the inner transformer, and the cell's release then decrefs a freed region.
+// The trap is a reclaim that counts the handle's reference as scratch: it
+// frees the inner macro, and the handle's drop then decrefs a freed region.
 // A debug build stops on that over-free; a release build counts it.
 #[test]
 fn a_transformer_compiled_inside_another_expansion_is_released_once() {
@@ -204,4 +198,28 @@ fn a_transformer_compiled_inside_another_expansion_is_released_once() {
         0,
         "a transformer compiled inside another expansion outlived teardown"
     );
+}
+
+// A release drops the master expander's handles, so every macro the prelude
+// defined frees before the sweep. The counter-factual is a release that
+// empties each slot alone: every macro's region outlives it.
+#[test]
+fn a_release_frees_every_macro_the_context_holds() {
+    let mut cctx = CompileCtx::new(&mut SymbolTable::new());
+    let mut vm = VM::new_with_heap(cctx.heap_ptr());
+    let regions: Vec<_> = cctx
+        .macros()
+        .values()
+        .map(|def| crate::value::arena::region_of(vm.heap(), def.value()).expect("a region"))
+        .collect();
+    assert!(!regions.is_empty(), "the prelude defined no macro");
+
+    cctx.release();
+    for region in regions {
+        assert_eq!(
+            crate::value::arena::region_rc(vm.heap(), region),
+            0,
+            "a macro outlived the release of the context that held it"
+        );
+    }
 }

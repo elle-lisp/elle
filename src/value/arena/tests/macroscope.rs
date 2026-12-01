@@ -1,8 +1,8 @@
-// audited: 2026-11-24
-// What a macro scope's open and close owe each other: the transient region's
-// physical id comes back, and comes back once.
-//
-// docs/impl/region/model.md
+// audited: 2026-12-01
+//! What a macro scope's close owes: the transient id back once, and every reference a recorded edge holds left alone.
+//!
+//! docs/impl/region/model.md
+//! docs/impl/region/macroscope.md
 
 use super::*;
 use crate::value::fiberheap::FiberHeap;
@@ -115,5 +115,33 @@ fn a_reissued_transient_carries_an_ordinary_region() {
         region_rc(&heap, transient),
         0,
         "the reclaim balances the wrapped argument's own reference",
+    );
+}
+
+// A region outside the scope holds a value minted inside it, through an edge
+// the store recorded. A macro's transformer slot is such an edge, when an
+// `eval` inside a transformer fills the slot of a macro made before the
+// expansion (docs/macros/values.md).
+//
+// The counter-factual is a close that counts only the edges between the
+// scope's survivors: it reads the array's reference as scratch, and frees the
+// pair while the array still holds it.
+#[test]
+fn an_edge_from_outside_the_scope_explains_a_reference() {
+    let mut heap = FiberHeap::new();
+    let (outer, _) = array_in_fresh_region(&mut heap);
+    let scope = begin_macro_scope(&mut heap);
+    let (inner, inner_region) = alloc_in_fresh_region(&mut heap, wrapped());
+    push_with_incref(&mut heap, outer, inner);
+    // The mint's own reference goes back, as a transformer's compile gives its
+    // own back once the slot holds the closure.
+    heap.decref_region(inner_region);
+
+    reclaim_macro_scope(&mut heap, scope);
+
+    assert_eq!(
+        region_rc(&heap, inner_region),
+        1,
+        "the close freed a region an edge from outside the scope holds",
     );
 }

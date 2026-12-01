@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-01
 //! The escape analysis tests (`super` = `hir::escape`), and the fixtures they compile through.
 //!
 //! docs/impl/escape.md
@@ -18,7 +18,7 @@ fn compile_fhir(
     src: &str,
     symbols: &mut crate::symbol::SymbolTable,
 ) -> (Hir, crate::hir::BindingArena) {
-    let mut cctx = crate::pipeline::CompileCtx::new();
+    let mut cctx = crate::pipeline::CompileCtx::new(symbols);
     cctx.set_graft(crate::config::GraftPolicy::Off);
     crate::pipeline::compile_file_to_fhir(src, symbols, &mut cctx, "<test>").expect("compile")
 }

@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Tests for syntax nodes: construction, scopes, the printed form the reader
 //! reads back, and expansion.
 //!
@@ -333,10 +333,18 @@ fn test_expander_quote_not_expanded() {
     assert_eq!(result.unwrap().to_string(), syntax.to_string());
 }
 
-/// Build a `MacroDef` whose parameter list is the names `params`, born in `a`.
-fn macro_def(a: &SyntaxArena, name: &str, params: &[&str], template: Syntax) -> MacroDef {
+/// Define the macro `name` on `expander`, whose parameter list is the names
+/// `params`, born in `a`.
+fn define(
+    expander: &mut Expander,
+    symbols: &mut crate::symbol::SymbolTable,
+    a: &SyntaxArena,
+    name: &str,
+    params: &[&str],
+    template: Syntax,
+) {
     let params = MacroParams::symbols(a, params, template.span);
-    MacroDef::new(name, params, template)
+    expander.define_macro(symbols, name, params, template);
 }
 
 #[test]
@@ -364,7 +372,7 @@ fn test_macro_definition_and_expansion() {
         );
         let template = Syntax::new(SyntaxKind::Quasiquote(a.node(body)), span);
 
-        expander.define_macro(macro_def(&a, "double", &["x"], template));
+        define(&mut expander, &mut symbols, &a, "double", &["x"], template);
 
         // Expand (double 5)
         let call = Syntax::list(
@@ -396,7 +404,7 @@ fn test_macro_arity_check() {
         let span = Span::new(0, 5, 1, 1);
 
         let template = Syntax::symbol(&a, "x", span);
-        expander.define_macro(macro_def(&a, "single", &["x"], template));
+        define(&mut expander, &mut symbols, &a, "single", &["x"], template);
 
         // Try to call with wrong arity
         let call = Syntax::list(

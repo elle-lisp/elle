@@ -1,14 +1,13 @@
-// audited: 2026-10-22
+// audited: 2026-12-01
 //! Where syntax nodes are allocated.
 //!
 //! A [`Syntax`] node is region data, so every constructor names a region.
 //! [`SyntaxArena`] is that name: a `Copy` handle over a heap and one region on
 //! it. It names a region; it does not own one.
 //!
-//! An instance runs two syntax regions — a transient working region per
-//! compilation unit, and one process-root region for macro templates — and one
-//! rule keeps every pointer valid: a node may point into its own arena or into
-//! the template arena, and nowhere else. docs/impl/syntax.md owns the argument.
+//! A node lives in a transient working region per compilation unit, or in the
+//! region of one macro. docs/impl/syntax.md owns the rule that keeps every
+//! pointer between them valid.
 
 use crate::hir::region::RuntimeRegion;
 use crate::value::fiberheap::FiberHeap;
@@ -55,17 +54,13 @@ impl SyntaxArena {
         SyntaxArena::new(heap, region)
     }
 
-    /// The instance's process-lifetime syntax arena, where macro templates
-    /// live.
-    ///
-    /// This is the heap's root region — already a process root, so teardown
-    /// releases it by RC and the macro-scope reclaim protects it. A template
-    /// outlives the compilation unit that defined it and every later unit that
-    /// expands it, which is exactly what the root region promises.
+    /// The heap's root region as an arena: where a bare expander starts, so a
+    /// test that sets no working arena allocates somewhere live. The root
+    /// region is a process root, so teardown releases it by RC.
     ///
     /// # Safety
     /// `heap` must point at a live `FiberHeap` for the arena's whole use.
-    pub unsafe fn templates(heap: *mut FiberHeap) -> Self {
+    pub unsafe fn root(heap: *mut FiberHeap) -> Self {
         let region = crate::value::arena::root_region(&mut *heap);
         SyntaxArena { heap, region }
     }

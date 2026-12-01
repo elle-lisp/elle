@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Expands one macro call by running its transformer closure on the VM and
 //! deep-copying the result back to owned `Syntax`.
 //!
@@ -7,7 +7,7 @@
 //! docs/impl/region/model.md
 //!
 //! On first invocation, the macro body `(fn params template)` is compiled
-//! and stored in the definition's `TransformerCell`. Subsequent invocations
+//! and stored in the macro's transformer slot. Subsequent invocations
 //! skip the full analyze/lower/emit pipeline and call the cached closure
 //! directly via `VM::call_transformer`, passing arguments as `Value`s. Each
 //! call runs under the expansion fuel budget, with the capabilities of the
@@ -30,8 +30,8 @@
 //!
 //! Arena management: two phases. Phase 1 (closure compilation) runs outside any
 //! allocation scope, because the transformer must survive every call: the
-//! definition's transformer cell owns its region, and the last clone of the
-//! definition to drop releases it (src/syntax/expand/overview.md).
+//! macro's slot holds its region, and the macro's region releases it when the
+//! last handle drops (docs/macros/values.md).
 //! Phase 2 (closure call + result conversion) is a CLOSED ALLOCATION SCOPE
 //! (docs/impl/region/macroscope.md). A per-call mint log records every region
 //! the transformer mints. After the result is deep-copied to owned Syntax, the
@@ -59,14 +59,14 @@ impl Expander {
     /// template)`, returning the closure `Value`.
     ///
     /// Cache hit: return the stored closure (cheap — `Value` is `Copy`). Cache
-    /// miss: compile via `eval_syntax` and fill `macro_def`'s cell. Every clone
-    /// of the definition shares that cell, the table's entry among them. A
+    /// miss: compile via `eval_syntax` and fill `macro_def`'s slot. Every
+    /// handle on the macro reads that slot, the table's among them. A
     /// `defmacro` of the same name that ran during the compile made a new
-    /// definition, whose cell stays empty until its own first expansion.
+    /// macro, whose slot stays empty until its own first expansion.
     ///
     /// The compiled closure lives in a region the nested compilation's solver
     /// assigns. Dropping the `Value` releases nothing, because it is `Copy`, so
-    /// the cell owns that region's reference. The body's constants, such as a
+    /// the slot's edge holds that region from the macro's. The body's constants, such as a
     /// string literal or a quasiquote template symbol, move into a `let` around
     /// the compile, and the closure captures them (docs/impl/hoist.md). So they
     /// live as long as the closure, outside every expansion's scope.
@@ -77,21 +77,21 @@ impl Expander {
         symbols: &mut SymbolTable,
         vm: &mut VM,
     ) -> Result<Value, String> {
-        if let Some(v) = macro_def.transformer().get() {
+        if let Some(v) = macro_def.transformer() {
             return Ok(v);
         }
 
         // Build `(fn params template)` over the parameter list as written. The
         // wrapper is scratch for this compilation unit, so it is born in the
-        // working arena; the parameter list and the template, which came from
-        // the template arena, outlive it.
+        // working arena; the parameter list and the template live in the
+        // macro's region, which `macro_def` holds through the compile.
         let arena = self.arena();
         let fn_expr = Syntax::list(
             &arena,
             &[
                 Syntax::symbol(&arena, "fn", *span),
-                macro_def.params.syntax(),
-                macro_def.template,
+                macro_def.params().syntax(),
+                macro_def.template(),
             ],
             *span,
         );
@@ -102,10 +102,9 @@ impl Expander {
         let closure_val =
             self.in_unit(unit, |this| this.eval_at_expansion(fn_expr, symbols, vm))?;
 
-        // Safe: the closure was compiled and run on `vm`. A VM's heap is leaked
-        // for the process or owned by its instance, which drops it after every
-        // VM and expander it holds, so the heap outlives the cell.
-        unsafe { macro_def.transformer().fill(vm.heap_ptr, closure_val) };
+        // The closure was compiled on `vm`, which shares the macro's heap
+        // (docs/pipeline.md).
+        macro_def.fill(closure_val);
         Ok(closure_val)
     }
 

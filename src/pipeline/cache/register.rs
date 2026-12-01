@@ -1,4 +1,4 @@
-// audited: 2026-11-09
+// audited: 2026-12-01
 //! What a host, a REPL line and the standard library register into a compile context.
 //!
 //! docs/pipeline.md
@@ -87,7 +87,10 @@ impl CompileCtx {
     /// Keep the macros a REPL line defined, from the expander that compiled
     /// it, so later REPL lines expand them. The instance's own macros in that
     /// expander are not the line's, and stay where they are.
-    pub fn register_repl_macros(&mut self, macros: &HashMap<String, crate::syntax::MacroDef>) {
+    pub fn register_repl_macros(
+        &mut self,
+        macros: &HashMap<crate::value::SymbolId, crate::syntax::MacroDef>,
+    ) {
         self.repl.keep_macros(self.expander.macros(), macros);
     }
 

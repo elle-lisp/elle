@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-12-01
 //! Unit tests of a runtime's lifecycle, its root entry, its kill switch and the regions its programs own.
 //!
 //! src/runtime.rs
@@ -22,6 +22,7 @@ mod lifecycle;
 mod macros;
 #[cfg(feature = "mlir")]
 mod mlir;
+mod names;
 mod operandstack;
 mod ownership;
 mod rootentry;

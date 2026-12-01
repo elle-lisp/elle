@@ -1,4 +1,4 @@
-// audited: 2026-11-22
+// audited: 2026-12-01
 //! The bytecode and FHIR compile entry points, and the lowering they share.
 //!
 //! src/pipeline/overview.md
@@ -40,8 +40,8 @@ use frontend::{
 /// This region is also the unit's **syntax working arena**: `f` receives it as
 /// a [`SyntaxArena`], and the parsed tree, every intermediate expansion, and
 /// the expanded tree are born in it. Nothing that outlives the unit points
-/// into it: macro templates are copied to the template arena when they are
-/// defined, and a syntax `Value` owns its own copy.
+/// into it: a macro copies its parameter list and template into a region of
+/// its own when it is defined, and a syntax `Value` owns its own copy.
 fn with_syntax_arena<R>(
     heap: *mut crate::value::fiberheap::FiberHeap,
     f: impl FnOnce(SyntaxArena) -> R,

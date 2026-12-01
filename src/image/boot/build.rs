@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! Assemble a booted instance's boot state as one immutable struct, the root
 //! a boot image is dumped from.
 //!
@@ -21,7 +21,7 @@ use super::super::ImageError;
 use super::{key, sources_digest};
 
 /// The boot root struct: the source digest, the two export structs, and the
-/// macro table.
+/// macros.
 pub(super) fn root(
     heap: &mut FiberHeap,
     symbols: &mut SymbolTable,
@@ -40,7 +40,7 @@ pub(super) fn root(
         ));
     }
     let digest = build::string(heap, sources_digest(), region);
-    let macros = macro_table(heap, symbols, cctx, region);
+    let macros = macro_table(heap, cctx, region);
     Ok(structure(
         heap,
         symbols,
@@ -54,37 +54,17 @@ pub(super) fn root(
     ))
 }
 
-/// The macro table: one entry per macro, keyed by the macro's name.
-fn macro_table(
-    heap: &mut FiberHeap,
-    symbols: &mut SymbolTable,
-    cctx: &CompileCtx,
-    region: RuntimeRegion,
-) -> Value {
+/// The macros, as an array of macro values in name order. Each carries its own
+/// name, which the boot recorded in the instance's table, so the array needs no
+/// keys and the name table carries every spelling (docs/macros/values.md).
+fn macro_table(heap: &mut FiberHeap, cctx: &CompileCtx, region: RuntimeRegion) -> Value {
     // The names come off a hash map, so they are sorted here rather than
     // wherever the map happened to put them: one boot state must write one
     // file (docs/impl/image/dumping.md).
-    let mut names: Vec<String> = cctx.macros().keys().cloned().collect();
-    names.sort();
-    let mut entries: Vec<(&str, Value)> = Vec::with_capacity(names.len());
-    for name in &names {
-        let def = &cctx.macros()[name];
-        let params = build::syntax(heap, def.params.syntax(), region);
-        let template = build::syntax(heap, def.template, region);
-        let transformer = def.transformer().get().unwrap_or(Value::NIL);
-        let entry = structure(
-            heap,
-            symbols,
-            &[
-                (key::PARAMS, params),
-                (key::TEMPLATE, template),
-                (key::TRANSFORMER, transformer),
-            ],
-            region,
-        );
-        entries.push((name.as_str(), entry));
-    }
-    structure(heap, symbols, &entries, region)
+    let mut defs: Vec<&crate::syntax::MacroDef> = cctx.macros().values().collect();
+    defs.sort_by(|a, b| a.name.cmp(&b.name));
+    let macros: Vec<Value> = defs.iter().map(|def| def.value()).collect();
+    build::array(heap, macros, region)
 }
 
 /// An immutable struct over keyword keys, with each key's spelling recorded in

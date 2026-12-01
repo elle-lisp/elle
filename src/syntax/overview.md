@@ -1,6 +1,6 @@
 # syntax
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 The syntax tree the reader builds, the expander rewrites and the analyzer reads: region data, with spans and hygiene scopes.
 
@@ -42,13 +42,14 @@ so a walk states its own logic and not a match over every kind.
 
 [The expander](expand/overview.md) rewrites macro calls until no macro heads a
 form. It is built over the heap of the VM its transformers run on, and the
-pipeline calls `Expander::expand`. A definition comes from a `defmacro` form,
-or from `MacroDef::new`:
+pipeline calls `Expander::expand`. A macro comes from a `defmacro` form, or
+from `Expander::define_macro`, which builds the macro value in a region of
+its own ([the macro value](../../docs/macros/values.md)):
 
 ```rust
 let mut expander = Expander::on_vm(&mut vm);
 // `params` is the syntax tree of `(test & body)`, and `template` the body's.
-expander.define_macro(MacroDef::new("my-when", MacroParams::new(params), template));
+expander.define_macro(&mut symbols, "my-when", MacroParams::new(params), template);
 let expanded = expander.expand(syntax, &mut symbols, &mut vm)?;
 ```
 

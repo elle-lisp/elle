@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! The cross-region scan reports every channel each heap variant holds a value in.
 //!
 //! docs/impl/region/diagnostics.md
@@ -272,6 +272,15 @@ fn obj_with_value_in_every_channel(
                 traits: false,
             },
         ),
+        // The transformer slot is the content channel; the trees share the
+        // macro's region (docs/macros/values.md).
+        HeapTag::Macro => (
+            HeapObject::Macro {
+                mac: crate::value::macroval::Macro::new(Value::NIL, Value::NIL, Value::NIL, v2),
+                traits: vt,
+            },
+            both,
+        ),
     })
 }
 
@@ -311,6 +320,7 @@ const ALL_TAGS: &[HeapTag] = &[
     HeapTag::LSetMut,
     HeapTag::CaptureCell,
     HeapTag::ClosureTemplate,
+    HeapTag::Macro,
 ];
 
 /// The exhaustive-scan pin (docs/impl/region/diagnostics.md): every

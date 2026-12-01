@@ -1,6 +1,6 @@
 # Pipeline
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-12-01 -->
 
 The compilation entry points, from source text to bytecode, LIR, HIR or a value, and the compile context they share.
 
@@ -40,6 +40,7 @@ on the VM it does, the REPL layer, and how a unit's signals settle.
 | [analyze.rs](analyze.rs) | `analyze` and `analyze_file` |
 | [eval.rs](eval.rs) | `eval`, `eval_all`, `eval_file` and `eval_syntax` |
 | [cache.rs](cache.rs) | `CompileCtx` |
+| [cache/boot.rs](cache/boot.rs) | `CompileCtx::from_boot_image`: a compile context out of a hydrated boot image |
 | [cache/register.rs](cache/register.rs) | What a host, a REPL line and the standard library register into a `CompileCtx` |
 | [cache/repl.rs](cache/repl.rs) | The REPL layer: the macros and definitions earlier REPL lines made |
 | [bootstrap.rs](bootstrap.rs) | The core.lisp compile, `install_core_exports`, and `BootExports` |
@@ -51,8 +52,10 @@ on the VM it does, the REPL layer, and how a unit's signals settle.
 Unless the table says otherwise, an entry point takes
 `(source, symbols, cctx, source_name)` and returns `Result<_, String>`. The
 `analyze` and `eval` families also take the caller's `vm`, between `symbols`
-and `cctx`. `analyze`, `analyze_file` and `eval` expand on that VM, while
-`eval_file` and `eval_all` only run the bytecode on it.
+and `cctx`. `analyze`, `analyze_file` and `eval` expand on that VM, and refuse
+one whose heap is not the compile context's
+([docs/pipeline.md](../../docs/pipeline.md)). `eval_file` and `eval_all` only
+run the bytecode on it.
 
 | Function | Answers | Purpose |
 |----------|---------|---------|
@@ -90,7 +93,9 @@ layer, the capabilities the fiber a compile runs for withholds, the boot
 exports, and the graft policy. Its methods fall into six groups:
 
 - **Build**: `new`, `new_with_heap` (the macro VM shares the instance heap),
-  and `from_boot_image` (crate-internal).
+  `for_vm` (the macro VM shares the given VM's heap), and `from_boot_image`
+  (crate-internal). Each takes the instance's symbol table, and the boot
+  records in it every name that core.lisp and the prelude spell.
 - **Configure**: `set_graft` sets whether the units compiled from then on
   graft their calls, and the crate-internal `graft` reads it. The owning
   `Runtime` calls `set_graft` after its boot, so the boot's own units always
@@ -103,7 +108,8 @@ exports, and the graft policy. Its methods fall into six groups:
   `expander_and_meta` answers the clones alone. Both take the unit's syntax
   arena and its tag, and hand out clones of the expander and the compile
   metadata, the expander begun on the unit. `with_macro_expansion` also takes
-  the `Layer`.
+  the `Layer`. `expander_and_meta` also takes the VM the clones will expand
+  on, and refuses one whose heap is not the context's.
 - **Register**: `register_host_binding` and `register_primitive` reach every
   compile in the instance. `register_stdlib_exports` installs the standard
   library's exports. `register_repl_binding` and `register_repl_macros` reach
@@ -189,7 +195,8 @@ The other entry points leave this path:
 1. **Each instance owns one compile context, passed as a parameter.** The
    `RuntimeCore` owns it beside the VM and the symbol table. Two instances on
    one thread see neither the other's stdlib exports nor its REPL
-   definitions.
+   definitions. The context boots against the instance's table, so the table
+   spells each macro the boot defines, and the macro displays by name.
 
 2. **A call expands with clones.** `with_macro_expansion` and
    `expander_and_meta` clone the expander and the compile metadata, so a

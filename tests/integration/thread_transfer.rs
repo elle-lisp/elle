@@ -1,4 +1,4 @@
-// audited: 2026-10-06
+// audited: 2026-12-01
 // Closures sent to a new thread keep their location table, so an error there
 // still names the form that raised it.
 //
@@ -20,7 +20,7 @@ fn compile(
     symbols: &mut SymbolTable,
     source_name: &str,
 ) -> Result<elle::CodeUnit, String> {
-    let mut cctx = elle::pipeline::CompileCtx::new();
+    let mut cctx = elle::pipeline::CompileCtx::new(symbols);
     elle::pipeline::compile(source, symbols, &mut cctx, source_name)
 }
 

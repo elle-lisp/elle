@@ -1,4 +1,4 @@
-// audited: 2026-11-26
+// audited: 2026-12-01
 //! The Elle library: the compiler pipeline, the VM and its runtime, and the entry points an embedder or a binary drives.
 //!
 //! docs/embedding.md
@@ -36,14 +36,18 @@
 //! use elle::{eval, init_stdlib, register_primitives, SymbolTable, VM};
 //! use elle::pipeline::CompileCtx;
 //!
-//! let mut vm = VM::new();
+//! // `eval` expands on the VM it is given, and a compile context refuses a VM
+//! // on another heap (docs/pipeline.md), so the VM shares the context's heap.
+//! // The context's boot records each name it defines in `symbols`, so a
+//! // prelude macro displays by name.
 //! let mut symbols = SymbolTable::new();
+//! let mut cctx = CompileCtx::new(&mut symbols);
+//! let mut vm = VM::new_with_heap(cctx.heap_ptr());
 //! register_primitives(&mut vm, &mut symbols);
 //! // Compile-time state and the symbol table are explicit per-instance
 //! // capabilities. Point the VM at both (so runtime `eval`/`import` and value
 //! // name-resolution resolve against THIS instance) and thread them through
 //! // every pipeline call.
-//! let mut cctx = CompileCtx::new();
 //! vm.set_compile_ctx(&mut cctx as *mut CompileCtx);
 //! vm.set_symbols(&mut symbols as *mut SymbolTable);
 //! init_stdlib(&mut vm, &mut symbols, &mut cctx);

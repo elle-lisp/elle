@@ -1,4 +1,4 @@
-// audited: 2026-11-23
+// audited: 2026-12-01
 // A parse error names its line and column, compiled code carries its location
 // table, and the root report names what reached it.
 //
@@ -16,7 +16,7 @@ fn compile(
     symbols: &mut SymbolTable,
     source_name: &str,
 ) -> Result<elle::CodeUnit, String> {
-    let mut cctx = elle::pipeline::CompileCtx::new();
+    let mut cctx = elle::pipeline::CompileCtx::new(symbols);
     elle::pipeline::compile(source, symbols, &mut cctx, source_name)
 }
 

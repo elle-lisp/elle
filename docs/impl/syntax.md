@@ -1,6 +1,6 @@
 # Syntax — a region-native immutable tree
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 The pre-analysis tree the reader produces, the expander rewrites, and the
 analyzer consumes. Every node, every child slice, and every string payload
@@ -92,21 +92,22 @@ that name: a `Copy` handle over a heap and a region on it.
 let node = Syntax::list(&arena, &items, span);
 ```
 
-An instance has two syntax regions, and a node belongs to exactly one:
+A node lives in one of two kinds of region:
 
 - The **working** arena is one transient region per compilation unit, minted
   by `pipeline::compile`'s `with_syntax_arena` and freed when the unit's
   bytecode is built. The parsed tree, every intermediate expansion, and the
   expanded tree live here.
-- The **template** arena is one region per instance, registered as a process
-  root by `CompileCtx` and released at teardown. Macro templates live here,
-  because `MacroDef` outlives the compilation unit that defined it.
+- A **macro's region** holds one macro's parameter list and template, which
+  `defmacro` copies in as syntax objects. The region lives while a handle holds
+  the macro ([values.md](../macros/values.md)).
 
-One rule keeps every pointer valid: **a node may point into its own arena or
-into the template arena, and nowhere else.** The template arena is a process
-root, so it outlives every working arena on the instance. The reverse edge
-never exists, because `handle_defmacro` copies a template out of the working
-arena as it registers the macro.
+One rule keeps every pointer valid: **a node may point into its own region, or
+into the region of a macro that a handle holds while the node is read.** An
+expansion holds a handle on the macro it expands, so the transformer's compile
+reads the template in place. The reverse edge never exists, because
+`handle_defmacro` copies the trees out of the working arena as it builds the
+macro.
 
 A caller with no runtime builds a `SyntaxHeap`, which owns a bare `FiberHeap`
 and one region on it, and hands out an arena. `elle fmt`, the pre-VM

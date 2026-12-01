@@ -1,4 +1,4 @@
-// audited: 2026-10-06
+// audited: 2026-12-01
 //! The environment the stdlib export closure is called with.
 //!
 //! docs/impl/vm.md
@@ -30,7 +30,7 @@ fn build_closure_call_env_places_captures_before_locals() {
     // closure → ANF lifts it into a local).
     let source = "(letrec [outer (fn [n] n)] \
                       (fn [] (let [inner (fn [x] x)] outer)))";
-    let mut cctx = crate::pipeline::CompileCtx::new();
+    let mut cctx = crate::pipeline::CompileCtx::new(&mut symbols);
     let compiled =
         compile_file(source, &mut symbols, &mut cctx, "<test>").expect("source must compile");
     let closure_val = vm

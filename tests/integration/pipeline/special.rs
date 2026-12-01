@@ -1,4 +1,4 @@
-// audited: 2026-11-22
+// audited: 2026-12-01
 // Immutable bindings, compile-time arity checks, and the `eval` special form.
 //
 // src/pipeline/overview.md
@@ -95,7 +95,7 @@ fn test_const_in_function_set_error() {
 fn test_arity_cons_wrong_args() {
     // first requires exactly 1 argument; passing 0 should be a compile-time arity error
     let mut symbols = SymbolTable::new();
-    let mut cctx = CompileCtx::new();
+    let mut cctx = CompileCtx::new(&mut symbols);
     let result = compile("(first)", &mut symbols, &mut cctx, "<test>");
     assert!(result.is_err(), "Expected compile error for (first)");
     assert!(result.unwrap_err().contains("arity"));
@@ -105,28 +105,28 @@ fn test_arity_cons_wrong_args() {
 fn test_arity_various_primitives() {
     // first expects 1 arg, 0 should fail
     let mut symbols = SymbolTable::new();
-    let mut cctx = CompileCtx::new();
+    let mut cctx = CompileCtx::new(&mut symbols);
     let result = compile("(first)", &mut symbols, &mut cctx, "<test>");
     assert!(result.is_err(), "first with 0 args should fail");
     assert!(result.unwrap_err().contains("arity"));
 
     // rest expects exactly 1 arg, 2 should fail
     let mut symbols = SymbolTable::new();
-    let mut cctx = CompileCtx::new();
+    let mut cctx = CompileCtx::new(&mut symbols);
     let result = compile("(rest 1 2)", &mut symbols, &mut cctx, "<test>");
     assert!(result.is_err(), "rest with 2 args should fail");
     assert!(result.unwrap_err().contains("arity"));
 
     // first expects exactly 1 arg, 3 should fail
     let mut symbols = SymbolTable::new();
-    let mut cctx = CompileCtx::new();
+    let mut cctx = CompileCtx::new(&mut symbols);
     let result = compile("(first 1 2 3)", &mut symbols, &mut cctx, "<test>");
     assert!(result.is_err(), "first with 3 args should fail");
     assert!(result.unwrap_err().contains("arity"));
 
     // list accepts 0+ args, so (list) should succeed
     let mut symbols = SymbolTable::new();
-    let mut cctx = CompileCtx::new();
+    let mut cctx = CompileCtx::new(&mut symbols);
     let result = compile("(list)", &mut symbols, &mut cctx, "<test>");
     assert!(
         result.is_ok(),
@@ -139,7 +139,7 @@ fn test_arity_user_shadow_disables_check() {
     // When user redefines a primitive, arity checking should NOT apply
     // the primitive's arity to the user's version
     let mut symbols = SymbolTable::new();
-    let mut cctx = CompileCtx::new();
+    let mut cctx = CompileCtx::new(&mut symbols);
     let result = compile(
         "(begin (var first 42) (first 1 2))",
         &mut symbols,
@@ -157,19 +157,19 @@ fn test_arity_user_shadow_disables_check() {
 fn test_arity_in_nested_positions() {
     // Arity checking should work in nested calls, let bodies, and lambda bodies
     let mut symbols = SymbolTable::new();
-    let mut cctx = CompileCtx::new();
+    let mut cctx = CompileCtx::new(&mut symbols);
     let result = compile("(list 1 (first))", &mut symbols, &mut cctx, "<test>");
     assert!(result.is_err(), "Nested (first) should fail arity check");
     assert!(result.unwrap_err().contains("arity"));
 
     let mut symbols = SymbolTable::new();
-    let mut cctx = CompileCtx::new();
+    let mut cctx = CompileCtx::new(&mut symbols);
     let result = compile("(let [x 1] (first))", &mut symbols, &mut cctx, "<test>");
     assert!(result.is_err(), "(first) in let body should fail");
     assert!(result.unwrap_err().contains("arity"));
 
     let mut symbols = SymbolTable::new();
-    let mut cctx = CompileCtx::new();
+    let mut cctx = CompileCtx::new(&mut symbols);
     let result = compile("(fn (x) (first))", &mut symbols, &mut cctx, "<test>");
     assert!(result.is_err(), "(first) in lambda body should fail");
     assert!(result.unwrap_err().contains("arity"));

@@ -1,4 +1,4 @@
-// audited: 2026-10-06
+// audited: 2026-12-01
 //! The REPL layer: the macros and definitions earlier REPL lines made, which a
 //! later REPL line sees and no other compile does.
 //!
@@ -26,7 +26,7 @@ pub enum Layer {
 /// What earlier REPL lines defined.
 #[derive(Default)]
 pub(super) struct ReplLayer {
-    macros: HashMap<String, MacroDef>,
+    macros: HashMap<SymbolId, MacroDef>,
     signals: HashMap<SymbolId, Signal>,
     functions: HashMap<SymbolId, Value>,
     arities: HashMap<SymbolId, Arity>,
@@ -51,8 +51,8 @@ impl ReplLayer {
     /// macro the line defined, or defined again over an instance macro.
     pub(super) fn keep_macros(
         &mut self,
-        instance: &HashMap<String, MacroDef>,
-        macros: &HashMap<String, MacroDef>,
+        instance: &HashMap<SymbolId, MacroDef>,
+        macros: &HashMap<SymbolId, MacroDef>,
     ) {
         for (name, def) in macros {
             if instance
@@ -61,9 +61,9 @@ impl ReplLayer {
             {
                 continue;
             }
-            // A definition this one replaces frees its transformer when its
-            // last clone drops.
-            self.macros.insert(name.clone(), def.clone());
+            // A macro this one replaces frees, with its transformer, when its
+            // last handle drops.
+            self.macros.insert(*name, def.clone());
         }
     }
 
@@ -84,13 +84,9 @@ impl ReplLayer {
         };
     }
 
-    /// Release the region reference each REPL macro's transformer holds, and
-    /// leave every cell empty. A cell releases on its own when its last clone
-    /// drops, but this layer drops after teardown has counted the residue.
-    /// `CompileCtx::release` calls this, so the count sees none.
+    /// Drop every REPL macro's handle. This layer drops after teardown has
+    /// counted the residue, so `CompileCtx::release` calls this first.
     pub(super) fn release(&mut self) {
-        for def in self.macros.values() {
-            def.transformer().release();
-        }
+        self.macros.clear();
     }
 }
