@@ -38,7 +38,8 @@ caller. So the refusal of a result is part of the Join target
 In `fresh-or`, `r` is a new array on one path and `a` on the other. `either`,
 `fill` and `id` of [return](return.md) each return a result in one state. In
 `ra`, `r` is `a` until step 3 hands it a new array, so the use at step 4 meets
-one state:
+one state. In `rp`, the parameter `a` itself is made again at step 2, and in
+`ring` no step is a start:
 
 ```lisp
 (fn []
@@ -96,6 +97,24 @@ one state:
             :use   [[:r 1] [:r 4]]}
     :check (fn [ra] (empty? (itself-refusals ra)))))
 
+  (def rp (fence 'rp
+    :doc "a is the parameter until a new array is handed to it, so its later use meets one state."
+    :source "(defn rp [@a]
+  (length a)                  ; 0  a is used
+  (assign a (array 1))        ; 1  v is made   2  v is handed to a
+  (length a))                 ; 3  a is used
+                              ; 4  the exit"
+    :facts {:next  (steps 4)
+            :param [[:a 0]]
+            :alloc [[:v 1]]
+            :pass  [[:v :a 2]]
+            :use   [[:a 0] [:a 3]]}
+    :check (fn [rp] (empty? (itself-refusals rp)))))
+
+  (def ring (fence 'ring :doc "A function where every step follows another stops the clause."
+    :facts {:next [[0 1] [1 0]] :param [[:a 0]] :use [[:a 1]]}
+    :check (fn [ring] (not (get (protect (itself-refusals ring)) 0)))))
+
   {:itself-from itself-from :itself-refusals itself-refusals
-   :fences [fresh-or ra ...(map one-state ['either 'fill 'id])]})
+   :fences [fresh-or ra rp ring ...(map one-state ['either 'fill 'id])]})
 ```
