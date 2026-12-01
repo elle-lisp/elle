@@ -17,7 +17,9 @@ array its Emit hands to the parent. In `spawned`, `fiber/new` stores `k` into
 the fiber value `f`, and `k` borrows the immutable `x`, so `x` is released
 after the last use of `f`. In `typed`, a List makes `x`, so the call to `first`
 reads the declaration for a list, and `x` is released after the use of the
-element `r`. A count instruction stays refused in `counted`:
+element `r`. In `celled`, the cell `c` borrows the parameter `x`, and in
+`thawed` the mutable copy `d` borrows `x` the same way
+([borrowing](borrowing.md)). A count instruction stays refused in `counted`:
 
 ```lisp
 (fn []

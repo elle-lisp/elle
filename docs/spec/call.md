@@ -1,6 +1,6 @@
 # Calls in Datalog
 
-<!-- audited: 2026-11-23 -->
+<!-- audited: 2026-11-30 -->
 
 How a call reads its callee's signature to lend, store or hand over each argument, as Datalog that runs on proof.
 
@@ -54,9 +54,6 @@ withholds it from a stored parameter too.
 `h2` is `h` of [liveness](liveness.md) with each `push` written as a call, and
 its release is unchanged. In `m`, `b` moves into `w`, `w` into `a`, and `d`
 into `journal`, so only `a` is released, after the use of `r`.
-
-In `n`, `x` is borrowed from `coll`, so its stores into `a` through `keep` and
-into `journal` through `note` are refused, under the Store inside a unit rule.
 
 In `reset`, nothing uses `a` after `randomize` returns it, so the call hands
 `a` to `r`, which the fiber moves into `state`. In `o`, the inner `push`

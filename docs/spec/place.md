@@ -1,6 +1,6 @@
 # The callee of a stored parameter, in Datalog
 
-<!-- audited: 2026-11-23 -->
+<!-- audited: 2026-11-30 -->
 
 How the callee owns a stored parameter on entry, and how a parameter with two places is refused, as Datalog that runs on proof.
 
@@ -24,10 +24,10 @@ entry, as the probe does. Without that, `keep` would refuse its own store of
 `x`, which has no owner fact.
 
 A parameter stored into a local container alone reaches no place, as in
-`into-local`. The Sink rule then lends or sinks it: a sunk instance accepts the
-store, and a lent one refuses it under the Store inside a unit rule. A `lends`
-fact withheld from such a parameter would refuse the same calls at the call: a
-value the call cannot sink is one the callee cannot own.
+`into-local`. The Sink rule then lends or sinks it: a sunk instance moves it
+into `a`, and in a lent one `a` borrows it ([borrowing](borrowing.md)). A
+`lends` fact withheld from such a parameter would refuse each call that cannot
+sink the value, though the lent instance accepts it.
 
 A parameter that reaches two places is refused, under the One place target.
 The caller would move one argument to two owners. `split` stores `x` into

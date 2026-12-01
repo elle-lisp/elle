@@ -28,10 +28,10 @@ scrutinee it reads, `c` a cell, and `i` an index.
 | LoadSelf | `free(d)` |
 | MakeClosure | `alloc(d, p)`, and `capture(x, d, p)` for each capture `x` |
 | List | `alloc(d, p)`, `immutable(d)`, and `operand(x, d, p)` for its head and its tail |
-| MakeArrayMut | `alloc(d, p)`, and `operand(x, d, p)` for each element |
+| MakeArrayMut | `alloc(d, p)`, `built(d, p)`, and `operand(x, d, p)` for each element |
 | Freeze, StructRest, ArraySliceFrom | `alloc(d, p)`, `immutable(d)` and `operand(s, d, p)`: a fresh immutable copy borrows what it holds from `s`, as `%freeze`'s signature says at a call |
-| Thaw, ArrayMutSliceFrom | `alloc(d, p)` and `operand(s, d, p)`: a fresh mutable copy stores what it holds from `s`, as `%thaw`'s signature says at a call |
-| MakeCaptureCell | `alloc(d, p)` and `operand(x, d, p)` for its value |
+| Thaw, ArrayMutSliceFrom | `alloc(d, p)`, `built(d, p)` and `operand(s, d, p)`: a fresh mutable copy stores what it holds from `s`, as `%thaw`'s signature says at a call |
+| MakeCaptureCell | `alloc(d, p)`, `built(d, p)` and `operand(x, d, p)` for its value |
 | LoadCaptureCell | `read(d, c, p)` |
 | StoreCaptureCell | `store(x, c, p)` and `remove(o, c, p)`, `o` its out register |
 | First, Rest, FirstOrNil, RestOrNil, FirstDestructure, RestDestructure, ArrayMutRefDestructure, ArrayMutRefOrNil, StructGetOrNil, StructGetDestructure | `read(d, s, p)`, `s` the container |

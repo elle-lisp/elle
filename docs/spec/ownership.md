@@ -25,12 +25,17 @@ The rules that say who owns each heap value at each point of a program, and whic
 | Borrow before release | A borrow ends before its owner releases the value, and a program where a borrow can outlive that release is refused. |
 | Allocation operand | An immutable value borrows each heap operand its fiber does not own from that operand's owner, and that owner's release waits for the value's last use; every other heap operand is stored. |
 | Waits follow a store | Where a container holds a value, each wait on what the value borrows holds while that container is live, or while a container that holds it is. |
+| Borrowing container | A container that a step builds from its operands is borrowing where the Store inside a unit rule would refuse a store into it. A store into it then borrows the value, whose owner waits for it, and a removal from it reads. |
+| Borrowing in view | A step that stores a borrowing container, makes it an operand or captures it is refused. So is a call that passes it to an owning parameter, or to one its callee may return under another name. A value that is a borrowing container on one path and another heap value on another is refused. |
 
 The Store inside a unit rule is what admits a cycle inside one owner. It
-refuses `(push acc item)` where `item` is `(get coll i)` and a heap value: the
-element is borrowed from `coll`, so its region does not die with the region of
-`acc`. The Allocation operand rule accepts the same work over a list, where
-`(pair (first c) acc)` makes an immutable value that borrows.
+refuses `(push acc item)` where `acc` is a parameter and `item` is
+`(get coll i)`, a heap value. The element is borrowed from `coll`, so its
+region does not die with the region of `acc`. Where a step of the function
+builds `acc`, the Borrowing container rule makes it borrow `item` instead, as
+the Allocation operand rule makes `(pair (first c) acc)` borrow over a list.
+[Borrowing](borrowing.md) says why a borrowing container stays where its class
+is read.
 
 ## Closures and parameters
 

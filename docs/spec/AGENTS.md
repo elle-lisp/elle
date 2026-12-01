@@ -10,6 +10,7 @@ Up: [..](../AGENTS.md)
 - [again.md](again.md) — **Made again while live, in Datalog** How a step that makes a value again while the value it made before is still live is refused, as Datalog that runs on proof.
 - [aliased.md](aliased.md) — **Aliased arguments, in Datalog** How a call sinks an argument that another argument borrows from, and the instance waits for each borrower, as Datalog that runs on proof.
 - [anew.md](anew.md) — **Made anew, in Datalog** How a step that makes a value ends each hold on the value made before under its name, as Datalog that runs on proof.
+- [borrowing.md](borrowing.md) — **Borrowing containers, in Datalog** How a container that holds only borrows takes its class, and where the rules let it go, as Datalog that runs on proof.
 - [borrows.md](borrows.md) — **Results that borrow, in Datalog** How a result names each parameter or free name it borrows from, and how the caller's owner waits for it, as Datalog that runs on proof.
 - [call.md](call.md) — **Calls in Datalog** How a call reads its callee's signature to lend, store or hand over each argument, as Datalog that runs on proof.
 - [callees.md](callees.md) — **The callees of the region IR** How a call of the region IR names its callee, and the facts a native callee's signature gives at the call.
@@ -34,6 +35,7 @@ Up: [..](../AGENTS.md)
 - [mutual.md](mutual.md) — **Mutual groups, in Datalog** How two functions that call each other derive their stored facts in steps, worked through four groups, as Datalog that runs on proof.
 - [owner.md](owner.md) — **Owner not passed, in Datalog** How a call passes the owner of what it lends at that owner's last use, so the callee releases it, as Datalog that runs on proof.
 - [ownership.md](ownership.md) — **The ownership rules** The rules that say who owns each heap value at each point of a program, and which programs the language refuses.
+- [owning.md](owning.md) — **Borrowing across a call, in Datalog** How a borrowing result and an owning parameter carry a container's class across a call, as Datalog that runs on proof.
 - [payload.md](payload.md) — **A fiber's payload, in Datalog** How the fiber value holds the payload a resume leaves, and where a read of it takes it out or borrows it, as Datalog on proof.
 - [place.md](place.md) — **The callee of a stored parameter, in Datalog** How the callee owns a stored parameter on entry, and how a parameter with two places is refused, as Datalog that runs on proof.
 - [points.md](points.md) — **The points of the region IR** Where each step of the region IR lies, which step follows it, what it reads, and what a jump hands to a block's parameters.

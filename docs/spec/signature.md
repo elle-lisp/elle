@@ -61,6 +61,8 @@ the result borrows from the closure itself.
 | Sink | A parameter the callee neither stores nor returns is lent or sunk, by the call site's choice: a call sinks a value its fiber owns where the call is that value's last use, and the callee's code then releases it at its last use. |
 | Aliased arguments | A call sinks an argument at its last use even where another argument of the same call borrows from it; the instance the call names says which parameters borrow from the sunk one, and the callee's code releases the sunk parameter at the last use of it and of each of them. |
 | Owner not passed | Where a call passes borrows of a value and not the value, and the call is that value's last use, the call sinks the value as an extra argument of the instance it names, and the callee's code releases it at the last use of the parameters that borrow from it. |
+| Borrowing result | A function's result is borrowing where it returns a borrowing container, and a call to it then gives a borrowing container. |
+| Owning parameter | A parameter is owning where the callee removes from it, crosses it, takes it where a borrowing container is refused, or stores into it a value it made; a call refuses a borrowing container there. |
 
 [The region IR](ir.md) says what an instance is. [Calls in Datalog](call.md)
 writes the Call and Returned itself rules, and [return](return.md) the Return
@@ -75,7 +77,8 @@ the Pending member rule. [Steps](steps.md) writes the Group stores rule.
 [Itself](itself.md) derives the Itself kind. [Sink](sink.md) writes the Sink
 rule, where a parameter that a result borrows from counts as returned.
 [Aliased arguments](aliased.md) writes the Aliased arguments rule, and
-[Owner not passed](owner.md) the Owner not passed rule.
+[Owner not passed](owner.md) the Owner not passed rule. [Owning](owning.md)
+writes the Borrowing result and Owning parameter rules.
 
 A fresh result that borrows is what `keep-first` returns. The pair is new, and
 its head is borrowed from the owner of `xs`, so that owner waits for `r`.

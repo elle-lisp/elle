@@ -136,6 +136,7 @@ test of when memory is released lives in the implementation suite.
 | Made again while live, in Datalog | [again](spec/again.md) |
 | Removal in Datalog | [removal](spec/removal.md) |
 | Made anew, in Datalog | [anew](spec/anew.md) |
+| Borrowing containers, in Datalog | [borrowing](spec/borrowing.md) |
 | Captures in Datalog | [capture](spec/capture.md) |
 | A closure handed over, in Datalog | [closure](spec/closure.md) |
 | Recur, Break and Eval in Datalog | [recur](spec/recur.md) |
@@ -153,6 +154,7 @@ test of when memory is released lives in the implementation suite.
 | Group stores, in Datalog | [steps](spec/steps.md) |
 | Mutual groups, in Datalog | [mutual](spec/mutual.md) |
 | Results that borrow, in Datalog | [borrows](spec/borrows.md) |
+| Borrowing across a call, in Datalog | [owning](spec/owning.md) |
 | Sink in Datalog | [sink](spec/sink.md) |
 | Aliased arguments, in Datalog | [aliased](spec/aliased.md) |
 | Owner not passed, in Datalog | [owner](spec/owner.md) |

@@ -15,7 +15,7 @@ How a call to a parameter reads the signature its call site passes, and lends ea
 
 | Rule | Datalog |
 |------|---------|
-| Call to a parameter | `s(x, …) :- passes(x, f), s(f, …).` for each signature fact `s`: `stored`, `returned`, `itself`, `fresh`, `borrows` and `through` |
+| Call to a parameter | `s(x, …) :- passes(x, f), s(f, …).` for each signature fact `s`: `stored`, `returned`, `itself`, `fresh`, `borrows`, `through`, `borrower` and `owning` |
 | Call to a parameter | `passes(x, f) :- passes(h, f).` where the call site passes the caller's parameter `h` as `x`, and the caller's instance holds `passes(h, f)` |
 | Call to a parameter | `s([:typed x t], …) :- passes(x, f), s([:typed f t], …).` where `f` is a native that declares by type |
 
@@ -38,8 +38,9 @@ the caller releases what it passes.
 In `mp`, the shape of `map`, the call's result is stored into `acc`. Where a
 call site passes `sized`, whose result is fresh, the fiber holds `r` and the
 store moves it. Where a call site passes `head`, whose result is borrowed from
-its parameter, `r` is read out of `x`, and the store is refused under the Store
-inside a unit rule.
+its parameter, `r` is read out of `x`, so the store into `acc` would be refused
+under the Store inside a unit rule. `acc` therefore borrows `r`
+([borrowing](borrowing.md)), and the result of `mp` is a borrowing container.
 
 In `apx`, a call site that passes `note` from [stored](stored.md) makes `apx`
 store `x` into `journal`. `outer` passes its own parameter `h` to `apx`, so

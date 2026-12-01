@@ -24,6 +24,7 @@ and [the ownership rules](ownership.md) state each rule in words.
 | Recur | `live(y, p) :- pass(y, x, p).` |
 | Container waits | `live(c, p) :- live-as(v, p), owned(v, c, p).` where `c` is a container |
 | Allocation operand | `live(x, p) :- share(x, v, a), reached(v, p).` |
+| [Borrowing container](borrowing.md) | `live(x, p) :- borrow(x, c, s), reached(c, p).` |
 | Waits follow a hand-over | `carries(x, y, q) :- pass(y, x, p), next(p, q).` |
 | Waits follow a hand-over | `carries(x, y, q) :- carries(x, y, p), next(p, q).` |
 | Waits follow a hand-over | `live-as(v, p) :- live(v, p).` |
@@ -63,7 +64,8 @@ and each parameter that carries it. `liveness` hands each wait `live-as` as
 
 The waits of Allocation operand, Immutable capture and Mutable capture
 ([capture](capture.md)), Borrow before release ([closure](closure.md)) and
-Fresh result that borrows ([borrows](borrows.md)) read `reached`. Container
+Fresh result that borrows ([borrows](borrows.md)) read `reached`, and so does
+Borrowing container, which `liveness` runs itself. Container
 waits and Removal wait on a value's own uses, so they read `live-as`. Were
 Container waits to read `reached`, a container that a live container holds
 would stay live while it holds anything, and a loop that makes it again would
@@ -72,8 +74,10 @@ the container if it is that value, so the container does not reach it.
 
 Aliased arguments ([aliased](aliased.md)) and Owner not passed
 ([owner](owner.md)) wait on a lent parameter. Store inside a unit refuses each
-store of a lent parameter, so no container holds one, `reached` and `live-as`
-agree there, and the two waits read `live-as`.
+store of a lent parameter into an owning container, so no container holds one.
+A borrowing container that borrows one keeps it live under the Borrowing
+container rule. So `reached` and `live-as` agree on a lent parameter, and each
+of those waits reads `live-as`.
 
 [Follow](follow.md) holds a unit for each wait that follows a value:
 

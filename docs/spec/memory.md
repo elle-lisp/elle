@@ -15,10 +15,11 @@ programs the language accepts.
 An owner is a fiber or a container. A binding is not an owner, and neither is
 a function or a caller.
 
-"A fiber" and "a container" each mean a region here. A container's region owns
-its elements' regions, which die with it. A fiber owns many regions, and each
-is released at the last use of what it holds. An owner and what it owns die as
-one unit.
+"A fiber" and "a container" each mean a region here. An owning container's
+region owns its elements' regions, which die with it, and a borrowing container
+holds only borrows ([the ownership rules](ownership.md)). A fiber owns many
+regions, and each is released at the last use of what it holds. An owner and
+what it owns die as one unit.
 
 A fiber value is the container of its fiber: its region owns each region the
 fiber owns. So a value that a fiber still holds when its fiber value dies is
@@ -47,7 +48,8 @@ At each point, each heap value is in one of three states:
 
 ## No class is counted yet
 
-Until a class is counted, a container owns its elements, and a read borrows.
+Until a class is counted, a container owns its elements or borrows them all,
+and a read borrows.
 
 Two classes are candidates, and neither is in the specification:
 

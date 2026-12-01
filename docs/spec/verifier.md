@@ -62,8 +62,9 @@ The verifier reads a function's facts after these rules, in this order:
 | 1 | the Call and Returned itself rules, and the Return rules that read a callee, under the callees' claimed signatures | [borrows](borrows.md) |
 | 2 | the Return rule's use at each exit | [return](return.md) |
 | 3 | the Payload and Resume replaces rules | [payload](payload.md), [replace](replace.md) |
-| 4 | the Crossing a fiber pass, after the first pass of captures | [crossing](crossing.md) |
-| 5 | every wait, and the Fresh result that borrows wait | [capture](capture.md) |
+| 4 | the Borrowing container and Borrowing result rules | [borrowing](borrowing.md), [owning](owning.md) |
+| 5 | the Crossing a fiber pass, after the first pass of captures | [crossing](crossing.md) |
+| 6 | every wait, and the Fresh result that borrows wait | [capture](capture.md) |
 
 Each claimed signature names its callee as [the callees](callees.md) do. The
 verifier names the old payload that the Payload rule calls `[:out p]` by the
@@ -85,6 +86,7 @@ liveness the four checks read.
 | `:join` | `[v p]` | Join, its clause for a container and its clause for a parameter itself | [release](release.md), [states](states.md) |
 | `:outlives` | `[x k q]` | Borrow before release, for a closure that outlives its capture | [closure](closure.md) |
 | `:crossing` | `[y p]` | Crossing a fiber | [crossing](crossing.md) |
+| `:borrowing` | `[c p]` | Borrowing in view | [borrowing](borrowing.md) |
 
 ## What it answers
 
@@ -100,7 +102,7 @@ order:
 | `:stale` | `[v p]` for each use the No use after free rule refuses |
 | `:early` | `[v p]` for each release the Borrow before release rule refuses |
 | `:late` | `[v p q]` for each release the Prompt release rule finds missing |
-| `:unit`, `:again`, `:join`, `:outlives`, `:crossing` | each refusal of the ownership rules, as the table above gives it |
+| `:unit`, `:again`, `:join`, `:outlives`, `:crossing`, `:borrowing` | each refusal of the ownership rules, as the table above gives it |
 
 The verifier accepts a function where each of these keys but `:id` and `:name`
 holds nothing.
