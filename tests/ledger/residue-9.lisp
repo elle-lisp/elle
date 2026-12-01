@@ -128,6 +128,7 @@
 ["tests/impl/place-once.lisp" :residue 9]
 ["tests/impl/region-loop-counted-alias.lisp" :residue 0]
 ["tests/impl/region-loop-pass-cell-leak.lisp" :residue 0]
+["tests/impl/region-refused-call-args.lisp" :residue 0]
 ["tests/impl/region-tail-operand-bound-uaf.lisp" :residue 2701]
 ["tests/impl/region-tail-operand-bound.lisp" :residue 0]
 ["tests/impl/region-view-uaf.lisp" :residue 0]
