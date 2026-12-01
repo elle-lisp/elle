@@ -1,6 +1,6 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# The runner's residue ledger, part 9 of 9: the regions each isolated child's teardown leaves alive.
+(elle/epoch 22)
+; audited: 2026-11-30
+; The runner's residue ledger, part 9 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/cli/aws-codegen-rest.lisp" :residue 0]
 ["tests/cli/aws-codegen-rpc.lisp" :residue 0]
@@ -145,6 +145,7 @@
 ["tests/lang/pass-capture.lisp" :residue 0]
 ["tests/lang/views.lisp" :residue 2]
 ["tests/lang/datum.lisp" :residue 0]
+["tests/lang/docgen.lisp" :residue 0]
 ["tests/runner/no-datum.lisp" :residue 0]
 ["tests/lang/prelude-shapes.lisp" :residue 0]
 ["tests/impl/region-rest-match.lisp" :residue 421]
