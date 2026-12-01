@@ -119,13 +119,14 @@ one binding ([the lint rules](../../lint/README.md)).
    registers a new binding before it analyzes the value, so a read before the
    `def` resolves outward, and with nothing outward it is an undefined name. The
    binding is `init_pending` at the `def`'s `fn_depth` while the value is
-   analyzed. A direct read there is a read before initialization
-   (`ErrorKind::ReadBeforeInit`), which answers a poison node. A read in a
-   lambda in the value resolves to the binding. A lambda that captures it then
-   is built before it holds a value, so `lookup` marks it `is_prebound` and it
-   takes a forward cell; a self-edge does not. A pattern `def` analyzes its
-   value first, then binds its leaves as `let` does. An explicit `letrec` marks
-   every binder `init_pending` before any initializer.
+   analyzed. A direct read there, the head of a qualified name `x:k` included,
+   is a read before initialization (`ErrorKind::ReadBeforeInit`), which answers
+   a poison node. A read in a lambda in the value resolves to the binding. A
+   lambda that captures it then is built before it holds a value, so `lookup`
+   marks it `is_prebound` and it takes a forward cell; a self-edge does not. A
+   pattern `def` analyzes its value first, then binds its leaves as `let` does.
+   An explicit `letrec` marks every binder `init_pending` before any
+   initializer.
 
 3. **The `(doc name)` form rewrites by what the symbol resolves to.** The
    `doc` arm in [forms/expr.rs](forms/expr.rs) passes a symbol that resolves to a closure

@@ -157,6 +157,28 @@ fn fn_body_def_reading_its_own_name_directly_is_collected() {
         "got: {error}"
     );
 }
+// Counter-factual: a qualified name resolved its head with no initialization
+// check, so this compiled and `get` raised on nil at run time.
+#[test]
+fn fn_body_def_reading_its_own_name_through_a_qualified_name_is_collected() {
+    // ((fn [m] (def m m:k) m)) — the head of m:k is the binding the def
+    // makes, which holds no value yet, and not the parameter.
+    let syntax = make_list(vec![
+        make_symbol("fn"),
+        make_list(vec![make_symbol("m")]),
+        make_list(vec![
+            make_symbol("def"),
+            make_symbol("m"),
+            make_symbol("m:k"),
+        ]),
+        make_symbol("m"),
+    ]);
+    let error = collected_error(&syntax);
+    assert!(
+        error.contains("'m' referenced before its initialization"),
+        "got: {error}"
+    );
+}
 
 // Counter-factual: the body's pending b hid the parameter b, so the read was
 // a use-before-init error.

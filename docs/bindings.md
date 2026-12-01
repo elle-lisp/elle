@@ -179,7 +179,8 @@ program gets the same list on every run.
 
 A lambda in a `def`'s value reads the binding that `def` makes, so a function
 can call itself. A direct read in the value runs before the binding holds a
-value, and is a compile error:
+value, and is a compile error. The head of a qualified name, the `m` of `m:k`,
+is a direct read too:
 
 ```lisp
 (defn countdown [n] (if (= n 0) :done (countdown (- n 1))))
@@ -187,6 +188,8 @@ value, and is a compile error:
 
 (assert (string/contains? (compile-error "(defn f [] (def x 1) (def x (+ x 1)) x)")
                           "'x' referenced before its initialization"))
+(assert (string/contains? (compile-error "(defn f [] (def m {:k 1}) (def m m:k) m)")
+                          "'m' referenced before its initialization"))
 ```
 
 A pattern binds its leaves after its value runs, as `let` does. A lambda in a
