@@ -93,18 +93,21 @@ of those waits reads `live-as`.
                             (map (fn [[v c p]] [v p]) (get facts :remove []))
                             (map (fn [[y x p]] [x p]) (get facts :pass [])))))
 
-  (defn carried [facts]
-    "carries(x, y, p) as a relation of [[x p] y], under the Waits follow a hand-over rule."
+  (defn onward [facts from]
+    "A relation of [[a p] b] for each step p a path reaches after a step of FROM, [p [a b]]."
     (def next-r (proof:relation (get facts :next)))
     (def it (proof:iteration))
-    (def carries (proof:variable it "carries"))   ; [p [x y]]
-    ; carries(x, y, q) :- pass(y, x, p), next(p, q).
-    (proof:insert carries (proof:join (proof:relation (map (fn [[y x p]] [p [x y]]) (get facts :pass [])))
-                                      next-r (fn [p xy q] [q xy])))
+    (def on (proof:variable it "on"))   ; [p [a b]]
+    (proof:insert on (proof:join (proof:relation from) next-r (fn [p ab q] [q ab])))
     (while (proof:changed? it)
-      ; carries(x, y, q) :- carries(x, y, p), next(p, q).
-      (proof:from-join carries carries next-r (fn [p xy q] [q xy])))
-    (proof:relation (map (fn [[p [x y]]] [[x p] y]) (proof:elements (proof:complete carries)))))
+      (proof:from-join on on next-r (fn [p ab q] [q ab])))
+    (proof:relation (map (fn [[p [a b]]] [[a p] b]) (proof:elements (proof:complete on)))))
+
+  (defn carried [facts]
+    "carries(x, y, p) as a relation of [[x p] y], under the Waits follow a hand-over rule."
+    ; carries(x, y, q) :- pass(y, x, p), next(p, q).  carries(x, y, q) :- carries(x, y, p), next(p, q).
+    (onward facts (map (fn [[y x p]] [p [x y]]) (get facts :pass []))))
+
 
   (defn holding [owned]
     "owned(v, c, p) for each container c, as a relation of [[c p] v], from the OWNED that
@@ -142,8 +145,9 @@ of those waits reads `live-as`.
     (def live-at (proof:variable it "live-at"))           ; live-as(v, p) as [[v p] true]
     (def live-before (proof:variable it "live-before"))   ; [[v p] true]
     (def live-by (proof:variable it "live-by"))           ; live-as(v, p) as [v p]
-    (def [_ reach-by reach] (reaching it live-at (holding owned) carrier))
-    (def borrowed-by (proof:relation (map (fn [[x c s]] [c x]) (get facts :borrow []))))
+    (def [reached reach-by reach] (reaching it live-at (holding owned) carrier))
+    ; borrowed(x, c, q) :- borrow(x, c, p), next(p, q).  borrowed(x, c, r) :- borrowed(x, c, q), next(q, r).
+    (def borrowed (onward facts (map (fn [[x c p]] [p [c x]]) (get facts :borrow []))))   ; [[c p] x]
     (def rounds (map (fn [w] (w facts owned it live live-by live-at reach-by)) waits))
     ; use(x, a) :- capture(x, k, a).  live(y, p) :- pass(y, x, p).
     (proof:extend live (map (fn [[v p]] [p v])
@@ -160,8 +164,8 @@ of those waits reads `live-as`.
       (proof:from-join live live-at held-by (fn [[v p] _ c] [p c]))
       (proof:from-map live-by live-at (fn [[[v p] _]] [v p]))
       (reach)
-      ; live(x, p) :- borrow(x, c, s), reached(c, p).
-      (proof:from-join live reach-by borrowed-by (fn [c p x] [p x]))
+      ; live(x, p) :- borrowed(x, c, p), reached(c, p).
+      (proof:from-join live reached borrowed (fn [[c p] _ x] [p x]))
       (each round in rounds (round)))
     (proof:relation (map (fn [[p v]] [v p]) (proof:elements (proof:complete live)))))
 
