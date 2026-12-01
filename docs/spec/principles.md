@@ -39,9 +39,15 @@ with a live value in two states, the steps from the join to its last use run
 once per state. A step that makes a value again while the one it made before is
 live is refused.
 
-**Only the owner moves a value, and only at its last use.** A jump, a call or a
-crossing hands a value on where the giver holds it and uses it no more.
-Elsewhere the same step lends the value, or its receiver reads out of it.
+**Only the owner moves a value.** A store or a late capture moves a value its
+fiber holds, and a name that still reaches the value then borrows it from the
+new owner. A jump, a call or a crossing hands a value on where the giver uses
+it no more. Elsewhere the same step lends the value, or its receiver reads out
+of it.
+
+**Every chain of owners ends at a fiber.** No value dies with itself. A step
+that would make a value its own owner moves nothing, and makes a reference
+inside the unit.
 
 **A borrow is liveness.** A value borrows from another where the other would
 stay live if the value alone were used. A probe use decides each such question
