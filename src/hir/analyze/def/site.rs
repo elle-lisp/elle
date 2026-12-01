@@ -19,8 +19,10 @@ pub(in crate::hir::analyze) enum DefBound {
 
 impl<'a> Analyzer<'a> {
     /// Analyze a `def` or `var` form. A `def` that does not stand directly in
-    /// a body is refused (`placement.rs`). A `def` at the global scope binds a
-    /// pre-bound binding, as a `def` of the file does.
+    /// a body is an error (`placement.rs`). It still binds its names and
+    /// analyzes its value, so a later read finds the binding, then answers a
+    /// poison node. A `def` at the global scope binds a pre-bound binding, as a
+    /// `def` of the file does.
     pub(in crate::hir::analyze) fn analyze_def_site(
         &mut self,
         items: &[Syntax],
@@ -28,19 +30,25 @@ impl<'a> Analyzer<'a> {
         span: Span,
     ) -> LResult<Hir> {
         let form = if form_is_def { "def" } else { "var" };
-        self.check_placement(form, span)?;
+        let misplaced = self.misplaced_def(form, span);
+        let poisoned = misplaced.is_some();
+        if let Some(error) = misplaced {
+            self.collect_error(error);
+        }
         let in_function = self.scopes.iter().any(|s| s.is_function);
         let global = !in_function && self.scopes.last().is_some_and(|s| s.definition_env);
-        Ok(
-            match self.bind_def(&items[1], &items[2], form_is_def, global, span)? {
-                DefBound::Name(binding, value) => {
-                    let signal = value.signal;
-                    let value = Box::new(value);
-                    Hir::new(HirKind::Define { binding, value }, span, signal)
-                }
-                DefBound::Pattern(pattern, value) => self.destructure(pattern, value, true, span),
-            },
-        )
+        let bound = self.bind_def(&items[1], &items[2], form_is_def, global, span)?;
+        if poisoned {
+            return Ok(Hir::error(span));
+        }
+        Ok(match bound {
+            DefBound::Name(binding, value) => {
+                let signal = value.signal;
+                let value = Box::new(value);
+                Hir::new(HirKind::Define { binding, value }, span, signal)
+            }
+            DefBound::Pattern(pattern, value) => self.destructure(pattern, value, true, span),
+        })
     }
 
     /// Bind each name `target` names to a new binding in the current scope,
@@ -68,7 +76,7 @@ impl<'a> Analyzer<'a> {
         for (name, scopes, at_mutable) in Self::def_names(target) {
             let key = NameKey::new(self.symbols.intern(name), scopes);
             let mutable = self.def_is_mutable(form_is_def, pattern, at_mutable);
-            self.declare(&key, name, mutable, &target.span)?;
+            self.declare(&key, name, mutable, &target.span);
             // A pattern that names a leaf twice binds it once.
             if fresh.iter().any(|(n, _, _)| *n == name) {
                 continue;

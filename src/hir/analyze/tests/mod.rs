@@ -94,3 +94,18 @@ fn unwrap_single(hir: &Hir) -> &Hir {
         _ => hir,
     }
 }
+
+/// The description of the one error `syntax`'s analysis collected. The
+/// analysis itself succeeds: a collected error does not end it.
+fn collected_error(syntax: &Syntax) -> String {
+    let mut symbols = SymbolTable::new();
+    let mut arena = BindingArena::new();
+    let mut analyzer = Analyzer::new(&mut symbols, &mut arena);
+    let result = analyzer
+        .analyze(syntax)
+        .unwrap_or_else(|e| panic!("the analysis ended at the error: {e}"));
+    match &result.errors[..] {
+        [error] => error.description(),
+        errors => panic!("expected one collected error, got {errors:?}"),
+    }
+}

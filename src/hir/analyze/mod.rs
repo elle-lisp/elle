@@ -65,7 +65,7 @@ struct BlockContext {
 pub struct AnalysisResult {
     /// The analyzed HIR expression
     pub hir: Hir,
-    /// Accumulated non-fatal errors: the undefined names
+    /// The errors that did not end the analysis (src/hir/analyze/overview.md)
     pub errors: Vec<LError>,
 }
 
@@ -261,9 +261,9 @@ pub struct Analyzer<'a> {
     /// `declare_ceiling`, kept by `analyze_lambda` in its `LambdaDecl`, and
     /// checked once the unit is settled.
     current_declared_ceiling: Option<Signal>,
-    /// Accumulated non-fatal errors. A recoverable error site, an undefined
-    /// name, pushes here and returns `Ok(Hir::error(span))` to continue
-    /// analysis. The pipeline checks this after analysis.
+    /// The errors that did not end the analysis. A site that meets one keeps
+    /// it through `collect_error`, then answers a poison node or goes on
+    /// binding. The pipeline checks these after analysis.
     errors: Vec<LError>,
     /// Set by `(numeric!)` assertion form. Consumed by `analyze_lambda`.
     current_numeric_assert: bool,
@@ -425,11 +425,10 @@ impl<'a> Analyzer<'a> {
         result
     }
 
-    /// Accumulate a non-fatal error and return a poison node.
-    /// Used at recoverable error sites to continue analysis.
-    /// A macro that places a body more than once analyzes each copy, so an
-    /// error identical in kind and place to one already collected is dropped.
-    fn accumulate_error(&mut self, error: LError, span: &Span) -> Hir {
+    /// Keep an error that does not end the analysis. A macro that places a
+    /// body more than once analyzes each copy, so an error identical in kind
+    /// and place to one already kept is dropped.
+    fn collect_error(&mut self, error: LError) {
         let repeated = self
             .errors
             .iter()
@@ -437,7 +436,6 @@ impl<'a> Analyzer<'a> {
         if !repeated {
             self.errors.push(error);
         }
-        Hir::error(*span)
     }
 
     /// Return accumulated errors (for the pipeline to check).

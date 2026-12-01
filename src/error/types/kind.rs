@@ -3,6 +3,8 @@
 //!
 //! src/error/overview.md
 
+use crate::reader::SourceLoc;
+
 /// Categorized error kinds
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ErrorKind {
@@ -91,6 +93,25 @@ pub enum ErrorKind {
     UnterminatedForm {
         form: String,
         detail: String,
+    },
+    /// A `def` or `var` that does not stand directly in a body.
+    MisplacedDef {
+        /// `def` or `var`.
+        form: &'static str,
+        /// What the form stands in, "the (if ...) form at f.lisp:2:13", or
+        /// "no body".
+        place: String,
+    },
+    /// A direct read of a binding whose initializer is still running.
+    ReadBeforeInit {
+        name: String,
+    },
+    /// A `def` of a name that an earlier `def` in its scope binds with the
+    /// other mutability.
+    MixedMutability {
+        name: String,
+        /// Where the earlier `def`'s name stands.
+        first: SourceLoc,
     },
 
     // Runtime

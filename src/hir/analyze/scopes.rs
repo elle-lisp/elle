@@ -243,22 +243,6 @@ impl<'a> Analyzer<'a> {
 
         None
     }
-    /// Use-before-init check for a `letrec` binding or a `def`'s own binding
-    /// (docs/bindings.md). A direct value read of one whose initializer is
-    /// still being analyzed is a compile error.
-    pub(super) fn check_initialized(
-        &self,
-        binding: Binding,
-        name: &str,
-        span: &Span,
-    ) -> LResult<()> {
-        if self.uninitialized_here(binding) {
-            return Err(
-                span.compile_err(format!("'{}' referenced before its initialization", name))
-            );
-        }
-        Ok(())
-    }
     /// Whether a read of `binding` here reads it before its initializer has
     /// run: the initializer is still being analyzed, and the read is at the
     /// SAME function depth it was bound at. A read at a deeper `fn_depth` is

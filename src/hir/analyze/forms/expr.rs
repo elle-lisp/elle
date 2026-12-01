@@ -165,17 +165,20 @@ impl<'a> Analyzer<'a> {
                     .lookup(name, syntax.scopes.as_slice())
                     .or_else(|| self.lookup(name, &[]));
                 match found {
+                    // A binding whose initializer is running holds no value.
+                    Some(binding) if self.uninitialized_here(binding) => {
+                        self.collect_error(span.locate(LError::read_before_init(name.as_str())));
+                        Ok(Hir::error(span))
+                    }
                     Some(binding) => {
-                        self.check_initialized(binding, name, &span)?;
                         let hir = Hir::silent(HirKind::Var(binding), span);
                         self.note_written(&hir, syntax.scopes.as_slice());
                         Ok(hir)
                     }
                     None => {
-                        // Undefined variable — accumulate error with suggestions
                         let suggestions = self.suggest_similar(name);
-                        let error = span.undefined_var_suggest(name.as_str(), suggestions);
-                        Ok(self.accumulate_error(error, &span))
+                        self.collect_error(span.undefined_var_suggest(name.as_str(), suggestions));
+                        Ok(Hir::error(span))
                     }
                 }
             }

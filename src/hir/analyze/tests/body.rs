@@ -1,5 +1,5 @@
 // audited: 2026-12-01
-//! The rules a function body holds its `def` forms to: redefinition, mutability, and a read before the first `def`.
+//! The rules a function body holds its `def` forms to: placement, redefinition, mutability, and a read before the first `def`.
 //!
 //! docs/bindings.md
 
@@ -37,13 +37,11 @@ fn fn_body_redefinition_is_a_new_binding() {
     assert_eq!(read, second, "the read after it resolves to the second def");
 }
 
+// Counter-factual: the mutability error ended the analysis.
 #[test]
-fn fn_body_mixed_mutability_errors() {
+fn fn_body_mixed_mutability_is_collected() {
     // (fn [] (def x 1) (def @x 2) x) — every def of a name in one scope
     // agrees on mutability.
-    let mut symbols = SymbolTable::new();
-    let mut arena = BindingArena::new();
-    let mut analyzer = Analyzer::new(&mut symbols, &mut arena);
     let syntax = make_list(vec![
         make_symbol("fn"),
         make_list(vec![]),
@@ -51,12 +49,30 @@ fn fn_body_mixed_mutability_errors() {
         make_list(vec![make_symbol("def"), make_symbol("@x"), make_int(2)]),
         make_symbol("x"),
     ]);
-    let Err(err) = analyzer.analyze(&syntax) else {
-        panic!("expected a mutability error");
-    };
+    let error = collected_error(&syntax);
+    assert!(error.contains("both mutable and immutable"), "got: {error}");
+}
+
+// Counter-factual: the placement error ended the analysis.
+#[test]
+fn fn_body_misplaced_def_is_collected_and_still_binds() {
+    // (fn [c] (if c (def x 1) 2) x) — the def stands in a branch. Its x still
+    // binds, so the read after it is no undefined name.
+    let syntax = make_list(vec![
+        make_symbol("fn"),
+        make_list(vec![make_symbol("c")]),
+        make_list(vec![
+            make_symbol("if"),
+            make_symbol("c"),
+            make_list(vec![make_symbol("def"), make_symbol("x"), make_int(1)]),
+            make_int(2),
+        ]),
+        make_symbol("x"),
+    ]);
+    let error = collected_error(&syntax);
     assert!(
-        err.message().contains("both mutable and immutable"),
-        "got: {err}"
+        error.contains("a def binds only directly in a body"),
+        "got: {error}"
     );
 }
 
@@ -123,31 +139,22 @@ fn fn_body_read_before_def_with_nothing_outside_is_undefined() {
     );
 }
 
+// Counter-factual: the read before initialization ended the analysis.
 #[test]
-fn fn_body_def_reading_its_own_name_directly_errors() {
-    // ((fn [] (def x 1) (def x (+ x 1)) x)) — the second def's value reads the
+fn fn_body_def_reading_its_own_name_directly_is_collected() {
+    // ((fn [] (def x 1) (def x x) x)) — the second def's value reads the
     // binding that def makes, which holds no value yet.
-    let mut symbols = SymbolTable::new();
-    let mut arena = BindingArena::new();
-    let mut analyzer = Analyzer::new(&mut symbols, &mut arena);
     let syntax = make_list(vec![
         make_symbol("fn"),
         make_list(vec![]),
         make_list(vec![make_symbol("def"), make_symbol("x"), make_int(1)]),
-        make_list(vec![
-            make_symbol("def"),
-            make_symbol("x"),
-            make_list(vec![make_symbol("+"), make_symbol("x"), make_int(1)]),
-        ]),
+        make_list(vec![make_symbol("def"), make_symbol("x"), make_symbol("x")]),
         make_symbol("x"),
     ]);
-    let Err(err) = analyzer.analyze(&syntax) else {
-        panic!("expected a use-before-init error");
-    };
+    let error = collected_error(&syntax);
     assert!(
-        err.message()
-            .contains("'x' referenced before its initialization"),
-        "got: {err}"
+        error.contains("'x' referenced before its initialization"),
+        "got: {error}"
     );
 }
 

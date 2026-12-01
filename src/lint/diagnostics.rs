@@ -57,6 +57,9 @@ impl LintCode {
             ErrorKind::UnterminatedForm { .. } => UNTERMINATED_FORM,
             ErrorKind::CompileError { .. } => COMPILE_ERROR,
             ErrorKind::SyntaxError { .. } => SYNTAX_ERROR,
+            ErrorKind::MisplacedDef { .. } => MISPLACED_DEF,
+            ErrorKind::ReadBeforeInit { .. } => READ_BEFORE_INITIALIZATION,
+            ErrorKind::MixedMutability { .. } => MIXED_MUTABILITY,
             _ => ANALYSIS_ERROR,
         }
     }
@@ -94,6 +97,10 @@ pub const SIGNAL_MISMATCH: LintCode = LintCode::new("E002", "signal-mismatch");
 pub const UNTERMINATED_FORM: LintCode = LintCode::new("E003", "unterminated-form");
 pub const COMPILE_ERROR: LintCode = LintCode::new("E004", "compile-error");
 pub const SYNTAX_ERROR: LintCode = LintCode::new("E005", "syntax-error");
+pub const MISPLACED_DEF: LintCode = LintCode::new("E006", "misplaced-def");
+pub const READ_BEFORE_INITIALIZATION: LintCode =
+    LintCode::new("E007", "read-before-initialization");
+pub const MIXED_MUTABILITY: LintCode = LintCode::new("E008", "mixed-mutability");
 
 /// Every analysis failure a surface reports, in code order.
 ///
@@ -108,6 +115,9 @@ pub const ERRORS: &[LintCode] = &[
     UNTERMINATED_FORM,
     COMPILE_ERROR,
     SYNTAX_ERROR,
+    MISPLACED_DEF,
+    READ_BEFORE_INITIALIZATION,
+    MIXED_MUTABILITY,
 ];
 
 /// A linter diagnostic with source location

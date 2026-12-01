@@ -39,8 +39,8 @@ impl<'a> Analyzer<'a> {
             Some(binding) => Hir::silent(HirKind::Var(binding), *span),
             None => {
                 let suggestions = self.suggest_similar(first);
-                let error = span.undefined_var_suggest(first, suggestions);
-                return Ok(self.accumulate_error(error, span));
+                self.collect_error(span.undefined_var_suggest(first, suggestions));
+                return Ok(Hir::error(*span));
             }
         };
 

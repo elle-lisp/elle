@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Source location tracking: where a form came from, in bytes a region can
 //! hold.
 //!
@@ -129,14 +129,19 @@ impl Span {
         )
     }
 
+    /// `error`, located at this span.
+    pub fn locate(&self, error: crate::error::LError) -> crate::error::LError {
+        error.with_location(self.to_source_loc())
+    }
+
     /// Create an LError with CompileError kind and this span's location
     pub fn compile_err(&self, msg: impl Into<String>) -> crate::error::LError {
-        crate::error::LError::compile_error(msg).with_location(self.to_source_loc())
+        self.locate(crate::error::LError::compile_error(msg))
     }
 
     /// Create an LError with UndefinedVariable kind and this span's location
     pub fn undefined_var(&self, name: impl Into<String>) -> crate::error::LError {
-        crate::error::LError::undefined_variable(name).with_location(self.to_source_loc())
+        self.locate(crate::error::LError::undefined_variable(name))
     }
 
     /// Create an LError with UndefinedVariable kind, suggestions, and this span's location
@@ -145,8 +150,10 @@ impl Span {
         name: impl Into<String>,
         suggestions: Vec<String>,
     ) -> crate::error::LError {
-        crate::error::LError::undefined_variable_with_suggestions(name, suggestions)
-            .with_location(self.to_source_loc())
+        self.locate(crate::error::LError::undefined_variable_with_suggestions(
+            name,
+            suggestions,
+        ))
     }
 
     /// Create a SignalMismatch LError with this span's location
@@ -156,8 +163,11 @@ impl Span {
         required_mask: impl Into<String>,
         actual_mask: impl Into<String>,
     ) -> crate::error::LError {
-        crate::error::LError::signal_mismatch(function, required_mask, actual_mask)
-            .with_location(self.to_source_loc())
+        self.locate(crate::error::LError::signal_mismatch(
+            function,
+            required_mask,
+            actual_mask,
+        ))
     }
 }
 
