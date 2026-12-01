@@ -275,6 +275,10 @@ code inside them alone. The prose stays as it is, and the document is never
 folded into a module. A tag the rewrite adds goes at the start of the first
 fence.
 
+Each changed file prints one line with its count of edits, as `N edit(s)
+applied`, `would be applied` under `--dry-run`, or `needed` under `--check`. A
+new epoch tag counts as one edit, whether it replaces an old tag or is added.
+
 ## Adding a new migration
 
 To make a breaking change to Elle:

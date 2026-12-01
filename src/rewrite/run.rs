@@ -174,14 +174,13 @@ pub(crate) fn rewrite_file_from(
     } else {
         shebang_len(source)
     };
-    let mut edits = rewrite_tables(&code, file_path, epoch_info, fallback, tag_at)?;
+    let (mut edits, mut count) = rewrite_tables(&code, file_path, epoch_info, fallback, tag_at)?;
     if edits.is_empty() {
         return Ok(Rewritten {
             change: None,
             notes: Vec::new(),
         });
     }
-    let mut count = edits.len();
     let mut text = apply_edits(&code, &mut edits.clone())?;
     let mut whole = apply_edits(source, &mut edits)?;
     let Some(epoch) = from else {
@@ -206,14 +205,15 @@ pub(crate) fn rewrite_file_from(
 }
 
 /// The edits of every rule but the epoch 16 fold and the epoch 18 rule, over
-/// the source text. The tag goes at `tag_at`.
+/// the source text, and the count of edits they make. The tag goes at
+/// `tag_at`.
 fn rewrite_tables(
     source: &str,
     file_path: &str,
     epoch_info: Option<EpochInfo>,
     fallback: Option<u64>,
     tag_at: usize,
-) -> Result<Vec<Edit>, String> {
+) -> Result<(Vec<Edit>, usize), String> {
     let file_epoch = epoch_info.as_ref().map(|info| info.epoch).or(fallback);
     let text = SourceText::new(
         source,
@@ -354,6 +354,8 @@ fn rewrite_tables(
         None => fallback.is_none(),
     };
 
+    // The new tag is one edit, though it removes the old tag and inserts.
+    let count = edits.len() + usize::from(needs_epoch_update);
     if needs_epoch_update {
         // Remove old epoch tag if present.
         if let Some(info) = &epoch_info {
@@ -372,7 +374,7 @@ fn rewrite_tables(
         ));
     }
 
-    Ok(edits)
+    Ok((edits, count))
 }
 
 pub(crate) mod edits;
