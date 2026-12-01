@@ -60,15 +60,53 @@ each `parts` into one region:
   (def {:ownership ownership} ((import "./datalog.md")))
   (def {:liveness liveness :operand operand} ((import "./liveness.md")))
 
-  (defn made-again [facts live-r]
-    "refused(v, p) as [v p], under the Made again while live rule."
-    (def made (proof:relation (concat (get facts :alloc []) (map (fn [[v c p]] [v p]) (get facts :read []))
-                                      (map (fn [[v c p]] [v p]) (get facts :remove [])))))
-    ; refused(v, p) :- made(v, p), live(v, p).
-    (proof:elements (proof:join (proof:map made (fn [vp] [vp true])) (proof:map live-r (fn [vp] [vp true]))
-                                (fn [vp _ _] vp))))
+  (defn cycles [facts]
+    "The set of [p q] where step q lies on a path from step p back to p."
+    (def next-r (proof:relation (get facts :next)))
+    (def it (proof:iteration))
+    (def path (proof:variable it "path"))   ; path(p, q) as [q p]
+    ; path(p, q) :- next(p, q).
+    (proof:extend path (map (fn [[p q]] [q p]) (get facts :next)))
+    (while (proof:changed? it)
+      ; path(p, r) :- path(p, q), next(q, r).
+      (proof:from-join path path next-r (fn [q p r] [r p])))
+    (def pairs (proof:elements (proof:complete path)))
+    (def paths (set ...pairs))
+    ; path(p, q), path(q, p).
+    (set ...(filter (fn [[q p]] (contains? paths [p q])) pairs)))
 
-  (defn again [facts] (made-again facts (liveness facts (ownership facts) operand)))
+  (defn made-in [facts owned]
+    "made(v, p) as a relation of [v p], from the OWNED that ownership returns."
+    (def around (cycles facts))
+    (def held (set ...(map (fn [[p [v o]]] [v o p]) owned)))
+    (def reads (proof:relation (map (fn [[v c p]] [c [v p]]) (get facts :read []))))
+    (def it (proof:iteration))
+    (def made (proof:variable it "made"))     ; made(v, p) as [v p]
+    (def makes (proof:variable it "makes"))   ; makes(c, q) as [c q]
+    ; made(v, p) :- alloc(v, p).  made(v, p) :- remove(v, c, p).
+    (proof:extend made (concat (get facts :alloc []) (map (fn [[v c p]] [v p]) (get facts :remove []))))
+    ; makes(c, q) :- pass(y, c, q), not owned(y, c, q).
+    (proof:extend makes (map (fn [[y c q]] [c q])
+                             (filter (fn [[y c q]] (not (contains? held [y c q]))) (get facts :pass []))))
+    (while (proof:changed? it)
+      ; makes(c, q) :- made(c, q).
+      (proof:from-map makes made (fn [cq] cq))
+      ; made(v, p) :- read(v, c, p), path(p, q), makes(c, q), path(q, p).
+      (proof:from-leapjoin made makes [(proof:extend-with reads (fn [[c q]] c))
+                                       (proof:value-filter (fn [[c q] [v p]] (contains? around [p q])))]
+                           (fn [_ vp] vp)))
+    (proof:complete made))
+
+  (defn made-again [facts owned live-r]
+    "refused(v, p) as [v p], under the Made again while live rule, from the OWNED that ownership
+     returns and the relation LIVE-R that liveness returns."
+    ; refused(v, p) :- made(v, p), live(v, p).
+    (proof:elements (proof:join (proof:map (made-in facts owned) (fn [vp] [vp true]))
+                                (proof:map live-r (fn [vp] [vp true])) (fn [vp _ _] vp))))
+
+  (defn again [facts]
+    (def owned (ownership facts))
+    (made-again facts owned (liveness facts owned operand)))
 
   (def lb (fence 'lb :doc "m and h are made again while the old ones are live."
     :source "(defn lb [c]

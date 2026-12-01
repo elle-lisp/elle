@@ -11,7 +11,7 @@
 ["tests/lang/sorted-struct.lisp" :residue 0]
 ["tests/lang/spawn-eval.lisp" :residue 0]
 ["tests/lang/spawn-param.lisp" :residue 0]
-["tests/lang/spec.lisp" :residue 7117]
+["tests/lang/spec.lisp" :residue 7405]
 ["tests/lang/spirv.lisp" :residue 0]
 ["tests/lang/splice.lisp" :residue 2]
 ["tests/lang/splice-loop.lisp" :residue 0]

@@ -192,7 +192,7 @@ the fiber comes to hold:
      :late    (filter (fn [[v p q]] (not (contains? frees [v q]))) (released-all all (lent sigs)))
      ; The ownership refusals, each the spec's own.
      :unit     (refusals all owned)
-     :again    (made-again all live-r)
+     :again    (made-again all owned live-r)
      :join     (distinct (concat (two-states all owned live-r) (itself-from all owned live-r)))
      :outlives (outlived-from all owned live-r)
      :crossing (cross-refusals uncrossed (lent sigs))
