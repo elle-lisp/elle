@@ -18,7 +18,9 @@ The rules that say who owns each heap value at each point of a program, and whic
 | Read | A read of a name, or of an element out of a container, borrows the value from its owner. |
 | Store | A store into a container moves a value its fiber owns to that container, and a name that still reaches the value then borrows it from the container. |
 | Store inside a unit | A store into a container of a value its fiber does not own is accepted only when the value's region already dies with that container's region, and any other such store is refused. |
+| Back reference | A store of a value its fiber owns into a container that dies with the value moves nothing. The container refers to the value inside the unit, and the value is released no earlier than the death of that container. |
 | Removal | A removal or an overwrite takes a value out of its container, and the fiber that does it then owns the value, so the value is released at its last use. |
+| Removed reference | A container that a store made refer to a value, under the Store inside a unit rule or the Back reference rule, holds a reference it does not own. A removal or an overwrite out of that container is refused, since the value taken out may be the reference. |
 | Made anew | A step that makes or takes out a value ends each hold on the value made before under its name. |
 | Internal reference | A reference that a store makes under the Store inside a unit rule is a borrow that lasts while its container lives, so a value removed from a unit is released no earlier than the death of every container that still refers to it. |
 | Container waits | A container is released no earlier than the last use of any value borrowed from it. |
@@ -28,9 +30,11 @@ The rules that say who owns each heap value at each point of a program, and whic
 | Borrowing container | A container that a step builds from its operands is borrowing where the Store inside a unit rule would refuse a store into it. A store into it then borrows the value, whose owner waits for it, and a removal from it reads. |
 | Borrowing in view | A step that stores a borrowing container, makes it an operand or captures it is refused. So is a call that passes it to an owning parameter, or to one its callee may return under another name. A value that is a borrowing container on one path and another heap value on another is refused. |
 
-The Store inside a unit rule is what admits a cycle inside one owner. It
-refuses `(push acc item)` where `acc` is a parameter and `item` is
-`(get coll i)`, a heap value. The element is borrowed from `coll`, so its
+The Back reference rule is what admits a cycle inside one owner: after
+`(push a b)`, `(push b a)` leaves the fiber holding `a`, and `b` refers to it.
+The Store inside a unit rule admits a reference from a container to a value
+that already dies with it, and no other. It refuses `(push acc item)` where
+`acc` is a parameter and `item` is `(get coll i)`, a heap value. The element is borrowed from `coll`, so its
 region does not die with the region of `acc`. Where a step of the function
 builds `acc`, the Borrowing container rule makes it borrow `item` instead, as
 the Allocation operand rule makes `(pair (first c) acc)` borrow over a list.

@@ -12,7 +12,7 @@ What a function's signature says about each parameter and about its result, and 
 Each function has an inferred signature ([the principles](principles.md)). A
 call to a known binding reads the callee's signature.
 
-A parameter has one of four modes:
+A parameter has one of these modes:
 
 | Mode | The callee | The call |
 |------|------------|----------|
@@ -24,7 +24,7 @@ A parameter has one of four modes:
 The fiber owns a sunk value throughout. The mode says which function's code
 holds the release.
 
-A result has one of four kinds, and a fresh result may also borrow:
+A result has one of these kinds, and a fresh result may also borrow:
 
 | Kind | Meaning |
 |------|---------|
@@ -55,6 +55,7 @@ the result borrows from the closure itself.
 | Returned itself | Where a callee returns one parameter itself on every path and does not store it, a call at that argument's last use hands it to the result. |
 | Return | A returned value the call made, or borrowed from a container the call made, makes the result fresh; a value borrowed from a parameter makes it an alias of that parameter; and a value borrowed through a free name makes it a borrow from that owner. |
 | Fresh result that borrows | A fresh result may also borrow from a parameter, or from an owner the function reaches through a free name; the signature names each one, and that owner's release waits for the result's last use. |
+| Nothing stranded | At a return, each live value the fiber holds is the returned value or a container the returned value dies with, and a function that leaves another is refused. |
 | Group borrows | The rounds derive borrows with the other result facts; in each round, a call into the group waits as the round before's borrows facts say, under the Fresh result that borrows rule. |
 | Pending member | A call into a member that returned nothing in the round before is a call that does not return, as in the first round. |
 | Group stores | A group derives stored in steps: each step reruns the rounds with the stored facts of the step before and keeps each fact it derives again, and the first step stores each argument of a call into the group in an unnamed place. A fact still unnamed when the steps stop belongs to a member that never returns, and is dropped. |
@@ -83,7 +84,10 @@ writes the Borrowing result and Owning parameter rules, and
 [removing](removing.md) the Removing call rule.
 
 A fresh result that borrows is what `keep-first` returns. The pair is new, and
-its head is borrowed from the owner of `xs`, so that owner waits for `r`.
+its head is borrowed from the owner of `xs`, so that owner waits for `r`. A
+function that makes `xs` itself and returns `(keep-first xs)` is refused under
+the Nothing stranded rule: no signature names a value the function made, and a
+read borrows, so the result cannot hold `xs`.
 
 A sunk argument is what `count-up` receives. The array's last use is inside
 the callee, so the callee's code releases it there and the caller holds no
