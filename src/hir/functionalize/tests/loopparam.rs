@@ -1,4 +1,4 @@
-// audited: 2026-11-19
+// audited: 2026-12-01
 //! Every `Assign` functionalize keeps marks its target mutated and not immutable in the arena.
 //!
 //! docs/impl/region/reads.md
@@ -34,7 +34,7 @@ impl Bound {
 /// tree binds and writes.
 fn assert_targets_mutated(source: &str) -> Bound {
     let mut symbols = SymbolTable::new();
-    let mut cctx = crate::pipeline::CompileCtx::new();
+    let mut cctx = crate::pipeline::CompileCtx::new(&mut symbols);
     cctx.set_graft(crate::config::GraftPolicy::Off);
     let (hir, arena): (Hir, BindingArena) =
         crate::pipeline::compile_file_to_fhir(source, &mut symbols, &mut cctx, "<test>")

@@ -38,9 +38,9 @@ use repl::ReplLayer;
 /// - The macro-expansion VM's fiber is always reset between uses.
 /// - The `Expander` is cloned for each pipeline call (independent expansion
 ///   state); its `eval_meta` (an `Rc`) is a cheap pointer-bump clone.
-/// - A `SymbolId` is its name's hash, so the ids that the setup's throwaway
-///   `SymbolTable` baked into `meta` name the same symbols in the owning
-///   instance's table.
+/// - The boot learns every name it spells into the owning instance's
+///   `SymbolTable`, so a prelude macro displays by name in that instance
+///   (docs/macros/values.md).
 pub struct CompileCtx {
     /// VM with primitives registered, used only to evaluate macro bodies.
     /// Fiber always reset between uses.
@@ -75,23 +75,29 @@ pub struct CompileCtx {
 impl CompileCtx {
     /// Build a fresh compile context on a standalone macro VM (its own
     /// thread-root heap). For pipeline/test use where the context has no owning
-    /// `RuntimeCore`.
-    pub fn new() -> Self {
-        Self::on_vm(VM::new())
+    /// `RuntimeCore`. `symbols` is the table the caller compiles and displays
+    /// with, and the boot learns its names there.
+    pub fn new(symbols: &mut SymbolTable) -> Self {
+        Self::on_vm(VM::new(), symbols)
     }
 
     /// Build a compile context whose macro-expansion VM shares an
     /// externally-owned heap (`RuntimeCore`'s). core.lisp's exports are runtime
     /// closures created here on the macro VM; sharing the instance heap is what
     /// lets the program VM resolve and call them without a cross-heap reference.
-    pub fn new_with_heap(heap_ptr: *mut crate::value::fiberheap::FiberHeap) -> Self {
-        Self::on_vm(VM::new_with_heap(heap_ptr))
+    /// `symbols` is that instance's table.
+    pub fn new_with_heap(
+        heap_ptr: *mut crate::value::fiberheap::FiberHeap,
+        symbols: &mut SymbolTable,
+    ) -> Self {
+        Self::on_vm(VM::new_with_heap(heap_ptr), symbols)
     }
 
     /// Build a compile context over `vm`'s heap, for a caller that expands on
     /// `vm` through `eval`, `analyze` or `analyze_file` (docs/pipeline.md).
-    pub fn for_vm(vm: &VM) -> Self {
-        Self::new_with_heap(vm.heap_ptr)
+    /// `symbols` is the table the caller compiles and displays with.
+    pub fn for_vm(vm: &VM, symbols: &mut SymbolTable) -> Self {
+        Self::new_with_heap(vm.heap_ptr, symbols)
     }
 
     /// The macro VM's heap pointer — the instance heap when this context was
@@ -131,32 +137,30 @@ impl CompileCtx {
     }
 
     /// Shared compile-context construction over an already-built macro VM
-    /// (standalone or instance-heap-sharing).
-    fn on_vm(mut vm: VM) -> Self {
+    /// (standalone or instance-heap-sharing), learning names into `symbols`.
+    fn on_vm(mut vm: VM, symbols: &mut SymbolTable) -> Self {
         let boot = crate::trace::boot();
-        let mut init_symbols = SymbolTable::new();
         let t = std::time::Instant::now();
-        let mut meta = register_primitives(&mut vm, &mut init_symbols);
+        let mut meta = register_primitives(&mut vm, symbols);
         // The expander builds each macro on this macro VM's heap — the
         // instance's, when built through `new_with_heap`.
         let mut expander = Expander::on_vm(&mut vm);
         // Macro-transformer bodies compile against primitives (+ stdlib once
         // `init_stdlib` runs); seed it before `load_prelude`, whose macro
         // expansions evaluate transformer bodies via `eval_syntax`.
-        expander.set_eval_meta(build_primitive_meta(&mut init_symbols));
+        expander.set_eval_meta(build_primitive_meta(symbols));
         crate::phase!(boot, "boot", t, "primitives-macrovm");
         let t = std::time::Instant::now();
-        let core = compile_core(&mut vm, &mut init_symbols, &mut meta, &mut expander);
+        let core = compile_core(&mut vm, symbols, &mut meta, &mut expander);
         crate::phase!(boot, "boot", t, "core");
         let t = std::time::Instant::now();
         expander
-            .load_prelude(&mut init_symbols, &mut vm)
+            .load_prelude(symbols, &mut vm)
             .expect("prelude loading must succeed");
         crate::phase!(boot, "boot", t, "prelude");
-        // `init_symbols` is a throwaway used only for this setup, and `expand`
-        // pointed the macro VM at it. Reset the pointer to null so nothing reaches
-        // the dropped table. The next `expand`, a real compile, points the VM at
-        // the instance's table.
+        // `expand` pointed the macro VM at `symbols`, which may move once this
+        // returns. Reset the pointer to null so nothing reaches a stale
+        // address. The next `expand` points the VM at the table it threads.
         vm.set_symbols(std::ptr::null_mut());
         Self::assemble(vm, expander, meta, core)
     }
@@ -346,11 +350,5 @@ impl CompileCtx {
         self.repl.release();
         self.vm.eval_expander = None;
         self.vm.clear_code_pins();
-    }
-}
-
-impl Default for CompileCtx {
-    fn default() -> Self {
-        Self::new()
     }
 }

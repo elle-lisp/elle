@@ -40,7 +40,7 @@ pub(super) fn root(
         ));
     }
     let digest = build::string(heap, sources_digest(), region);
-    let macros = macro_table(heap, symbols, cctx, region);
+    let macros = macro_table(heap, cctx, region);
     Ok(structure(
         heap,
         symbols,
@@ -55,25 +55,15 @@ pub(super) fn root(
 }
 
 /// The macros, as an array of macro values in name order. Each carries its own
-/// name, so the array needs no keys (docs/macros/values.md).
-fn macro_table(
-    heap: &mut FiberHeap,
-    symbols: &mut SymbolTable,
-    cctx: &CompileCtx,
-    region: RuntimeRegion,
-) -> Value {
+/// name, which the boot recorded in the instance's table, so the array needs no
+/// keys and the name table carries every spelling (docs/macros/values.md).
+fn macro_table(heap: &mut FiberHeap, cctx: &CompileCtx, region: RuntimeRegion) -> Value {
     // The names come off a hash map, so they are sorted here rather than
     // wherever the map happened to put them: one boot state must write one
     // file (docs/impl/image/dumping.md).
     let mut defs: Vec<&crate::syntax::MacroDef> = cctx.macros().values().collect();
     defs.sort_by(|a, b| a.name.cmp(&b.name));
-    let mut macros: Vec<Value> = Vec::with_capacity(defs.len());
-    for def in defs {
-        // A symbol payload is its name's hash, so recording the spelling is
-        // what puts the name in the image's name table.
-        symbols.intern(&def.name);
-        macros.push(def.value());
-    }
+    let macros: Vec<Value> = defs.iter().map(|def| def.value()).collect();
     build::array(heap, macros, region)
 }
 

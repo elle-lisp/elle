@@ -49,7 +49,7 @@ mod route;
 /// escape-test harness. `infer_and_rewrite` runs unconditionally on every
 /// compile (driven from `hir::regularize`).
 fn compile_fhir(src: &str, symbols: &mut SymbolTable) -> (Hir, BindingArena) {
-    let mut cctx = crate::pipeline::CompileCtx::new();
+    let mut cctx = crate::pipeline::CompileCtx::new(symbols);
     let (hir, arena) =
         crate::pipeline::compile_file_to_fhir(src, symbols, &mut cctx, "<test>").expect("compile");
     (hir, arena)
@@ -60,7 +60,7 @@ fn compile_fhir(src: &str, symbols: &mut SymbolTable) -> (Hir, BindingArena) {
 /// handed the compile's inference, so a test reads these.
 fn compile_typed(src: &str) -> (Hir, BindingArena, TypeInfo) {
     let mut symbols = SymbolTable::new();
-    let mut cctx = crate::pipeline::CompileCtx::new();
+    let mut cctx = crate::pipeline::CompileCtx::new(&mut symbols);
     let (hir, arena, info) =
         crate::pipeline::compile_file_to_typed_fhir(src, &mut symbols, &mut cctx, "<test>")
             .expect("compile");
@@ -117,7 +117,7 @@ use crate::hir::testkit::count_calls_to;
 /// intrinsic operand proof obligation firing (or any earlier compile error).
 fn compile_result(src: &str) -> Result<(), String> {
     let mut symbols = SymbolTable::new();
-    let mut cctx = crate::pipeline::CompileCtx::new();
+    let mut cctx = crate::pipeline::CompileCtx::new(&mut symbols);
     crate::pipeline::compile_file_to_fhir(src, &mut symbols, &mut cctx, "<test>").map(|_| ())
 }
 

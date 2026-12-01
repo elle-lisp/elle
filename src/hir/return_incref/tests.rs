@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-12-01
 //! A `break` to a block in tail position is in tail position too, so its value takes one return mint.
 //!
 //! docs/impl/region/anchors.md
@@ -25,7 +25,7 @@ use crate::symbol::SymbolTable;
 /// `wrap_tail_returns` has run (it is the tail of `anf_lift`).
 fn fhir(source: &str) -> Hir {
     let mut symbols = SymbolTable::new();
-    let mut cctx = crate::pipeline::CompileCtx::new();
+    let mut cctx = crate::pipeline::CompileCtx::new(&mut symbols);
     let (hir, _arena) =
         crate::pipeline::compile_file_to_fhir(source, &mut symbols, &mut cctx, "<test>")
             .expect("compile");

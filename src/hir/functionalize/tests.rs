@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-01
 //! Unit tests of the functionalize transform: the values its rewrites compute, and the arena facts it leaves.
 //!
 //! docs/impl/hir.md
@@ -17,7 +17,7 @@ fn eval_bare(source: &str) -> Result<Value, String> {
     let mut vm = VM::new();
     register_primitives(&mut vm, &mut symbols);
     // Thread a fresh per-call compile context.
-    let mut cctx = crate::pipeline::CompileCtx::new();
+    let mut cctx = crate::pipeline::CompileCtx::new(&mut symbols);
     eval_all(source, &mut symbols, &mut vm, &mut cctx, "<test>")
 }
 

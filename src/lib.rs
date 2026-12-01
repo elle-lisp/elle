@@ -38,9 +38,11 @@
 //!
 //! // `eval` expands on the VM it is given, and a compile context refuses a VM
 //! // on another heap (docs/pipeline.md), so the VM shares the context's heap.
-//! let mut cctx = CompileCtx::new();
-//! let mut vm = VM::new_with_heap(cctx.heap_ptr());
+//! // The context's boot records each name it defines in `symbols`, so a
+//! // prelude macro displays by name.
 //! let mut symbols = SymbolTable::new();
+//! let mut cctx = CompileCtx::new(&mut symbols);
+//! let mut vm = VM::new_with_heap(cctx.heap_ptr());
 //! register_primitives(&mut vm, &mut symbols);
 //! // Compile-time state and the symbol table are explicit per-instance
 //! // capabilities. Point the VM at both (so runtime `eval`/`import` and value

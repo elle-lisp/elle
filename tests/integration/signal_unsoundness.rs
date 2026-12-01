@@ -24,7 +24,7 @@ fn analyze(
     vm: &mut VM,
     source_name: &str,
 ) -> Result<elle::pipeline::AnalyzeResult, String> {
-    let mut cctx = elle::pipeline::CompileCtx::for_vm(vm);
+    let mut cctx = elle::pipeline::CompileCtx::for_vm(vm, symbols);
     elle::pipeline::analyze(source, symbols, vm, &mut cctx, source_name)
 }
 

@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-01
 // Prints a compiled unit's entry bytecode and constants, for reading what the
 // emitter wrote.
 //
@@ -15,7 +15,7 @@ fn compile(
 ) -> Result<elle::CodeUnit, String> {
     let mut vm = elle::vm::VM::new();
     let _ = elle::register_primitives(&mut vm, symbols);
-    let mut cctx = elle::pipeline::CompileCtx::new();
+    let mut cctx = elle::pipeline::CompileCtx::new(symbols);
     vm.set_symbols(symbols as *mut SymbolTable);
     elle::init_stdlib(&mut vm, symbols, &mut cctx);
     elle::pipeline::compile(source, symbols, &mut cctx, source_name)

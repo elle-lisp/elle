@@ -1,4 +1,4 @@
-// audited: 2026-11-26
+// audited: 2026-12-01
 //! `RuntimeCore`: the per-instance owner bundle, and the construction that points its VM at the rest.
 //!
 //! docs/impl/region/rules.md
@@ -102,7 +102,7 @@ impl RuntimeCore {
         // The macro VM shares this instance's heap (see `bare`'s heap comment).
         let mut compile = Box::new(match &hydrated {
             Some((boot, _)) => CompileCtx::from_boot_image(heap_ptr, boot, &mut symbols),
-            None => CompileCtx::new_with_heap(heap_ptr),
+            None => CompileCtx::new_with_heap(heap_ptr, &mut symbols),
         });
         compile.set_unicode_generation(gen);
         // The runtime `eval` instruction resolves macros/exports through this

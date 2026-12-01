@@ -16,7 +16,7 @@ fn test_disjit_returns_array_for_pure_closure() {
     let _signals = register_primitives(&mut vm2, &mut symbols2);
     // Compile-only eval of a pure lambda (no stdlib, no `(eval …)` runtime form),
     // so a fresh per-call CompileCtx (primitives + core + prelude) suffices.
-    let mut cctx2 = elle::pipeline::CompileCtx::for_vm(&vm2);
+    let mut cctx2 = elle::pipeline::CompileCtx::for_vm(&vm2, &mut symbols2);
     let result =
         pipeline_eval("(fn (x) x)", &mut symbols2, &mut vm2, &mut cctx2, "<test>").unwrap();
 
@@ -48,7 +48,7 @@ fn test_disbit_returns_array_for_pure_closure() {
     let _signals = register_primitives(&mut vm2, &mut symbols2);
     // Compile-only eval of a pure lambda (no stdlib, no `(eval …)` runtime form),
     // so a fresh per-call CompileCtx (primitives + core + prelude) suffices.
-    let mut cctx2 = elle::pipeline::CompileCtx::for_vm(&vm2);
+    let mut cctx2 = elle::pipeline::CompileCtx::for_vm(&vm2, &mut symbols2);
     let result =
         pipeline_eval("(fn (x) x)", &mut symbols2, &mut vm2, &mut cctx2, "<test>").unwrap();
 

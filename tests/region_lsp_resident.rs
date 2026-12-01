@@ -37,7 +37,7 @@ fn lsp_resident_analyze_is_region_clean_under_guardfree() {
     // and every `analyze_file` below — the resident-VM analogue of
     // `CompilerState`'s own `CompileCtx`, threaded as a parameter. Wire the VM
     // to it so stdlib-load-time `eval`/`import` resolve against this instance.
-    let mut cctx = elle::pipeline::CompileCtx::for_vm(&vm);
+    let mut cctx = elle::pipeline::CompileCtx::for_vm(&vm, &mut symbols);
     vm.set_compile_ctx(&mut cctx as *mut elle::pipeline::CompileCtx);
     vm.set_symbols(&mut symbols as *mut SymbolTable);
     init_stdlib(&mut vm, &mut symbols, &mut cctx);

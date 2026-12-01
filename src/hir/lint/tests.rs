@@ -20,7 +20,7 @@ fn analyze(
     vm: &mut VM,
     source_name: &str,
 ) -> Result<crate::pipeline::AnalyzeResult, String> {
-    let mut cctx = CompileCtx::for_vm(vm);
+    let mut cctx = CompileCtx::for_vm(vm, symbols);
     crate::pipeline::analyze(source, symbols, vm, &mut cctx, source_name)
 }
 
@@ -76,7 +76,7 @@ fn lint_rule(source: &str, rule: &str) -> Vec<crate::lint::diagnostics::Diagnost
 /// than one top-level form (a function and a call to it are two).
 fn lint_file_rule(source: &str, rule: &str) -> Vec<crate::lint::diagnostics::Diagnostic> {
     let (mut symbols, mut vm) = setup();
-    let mut cctx = CompileCtx::for_vm(&vm);
+    let mut cctx = CompileCtx::for_vm(&vm, &mut symbols);
     let analysis = crate::analyze_file(source, &mut symbols, &mut vm, &mut cctx, "<test>")
         .expect("source should analyze");
     let mut linter = HirLinter::new();

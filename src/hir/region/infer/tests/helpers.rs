@@ -1,4 +1,4 @@
-// audited: 2026-11-11
+// audited: 2026-12-01
 //! Shared helpers for the region-inference tests: compile a shape, run the solver, find a node.
 //!
 //! docs/impl/region/rules.md
@@ -11,7 +11,7 @@ use crate::value::SymbolId;
 /// `CompileCtx` and the graft off. The region solver is the subject, so a call
 /// a test writes reaches it as a call (docs/impl/graft.md).
 pub(super) fn compile_fhir(source: &str, symbols: &mut SymbolTable) -> (Hir, BindingArena) {
-    let mut cctx = crate::pipeline::CompileCtx::new();
+    let mut cctx = crate::pipeline::CompileCtx::new(symbols);
     cctx.set_graft(crate::config::GraftPolicy::Off);
     crate::pipeline::compile_file_to_fhir(source, symbols, &mut cctx, "<test>").expect("compile")
 }
@@ -251,9 +251,8 @@ pub(super) fn analyze_with_hir(source: &str) -> (Hir, BindingArena, SymbolTable,
 }
 
 /// The trap these two share: a binding is found by *identity*, never by asking
-/// a memo for a spelling. A primitive's id is minted against the compile
-/// context's own table, so the caller's memo may never have learned the name.
-/// `SymbolId::of` sidesteps that entirely (docs/impl/symbol.md).
+/// a memo for a spelling. The memo a fixture holds may never have learned the
+/// name, and `SymbolId::of` needs no memo at all (docs/impl/symbol.md).
 pub(super) fn find_calls_to_primitive(hir: &Hir, name: &str, arena: &BindingArena) -> Vec<HirId> {
     let mut out = Vec::new();
     fn walk(hir: &Hir, want: SymbolId, arena: &BindingArena, out: &mut Vec<HirId>) {

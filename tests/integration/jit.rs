@@ -28,7 +28,7 @@ fn eval(
     vm: &mut elle::vm::VM,
     source_name: &str,
 ) -> Result<Value, String> {
-    let mut cctx = elle::pipeline::CompileCtx::for_vm(vm);
+    let mut cctx = elle::pipeline::CompileCtx::for_vm(vm, symbols);
     elle::pipeline::eval(source, symbols, vm, &mut cctx, source_name)
 }
 
@@ -40,7 +40,7 @@ fn compile(
     symbols: &mut elle::symbol::SymbolTable,
     source_name: &str,
 ) -> Result<elle::CodeUnit, String> {
-    let mut cctx = elle::pipeline::CompileCtx::new();
+    let mut cctx = elle::pipeline::CompileCtx::new(symbols);
     elle::pipeline::compile(source, symbols, &mut cctx, source_name)
 }
 
@@ -54,7 +54,7 @@ fn stdlib_cctx(
     symbols: &mut elle::symbol::SymbolTable,
     vm: &mut elle::vm::VM,
 ) -> elle::pipeline::CompileCtx {
-    let mut cctx = elle::pipeline::CompileCtx::for_vm(vm);
+    let mut cctx = elle::pipeline::CompileCtx::for_vm(vm, symbols);
     vm.set_symbols(symbols as *mut elle::symbol::SymbolTable);
     elle::init_stdlib(vm, symbols, &mut cctx);
     cctx

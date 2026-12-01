@@ -16,7 +16,7 @@ fn analyze(
     vm: &mut VM,
     source_name: &str,
 ) -> Result<crate::pipeline::AnalyzeResult, String> {
-    let mut cctx = CompileCtx::for_vm(vm);
+    let mut cctx = CompileCtx::for_vm(vm, symbols);
     crate::pipeline::analyze(source, symbols, vm, &mut cctx, source_name)
 }
 

@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! Which comparisons carry the keyword proof: one with a keyword constant operand does, and any other does not.
 //!
 //! docs/impl/lir.md
@@ -10,7 +10,7 @@ use crate::lir::OperandProof;
 /// compiles to, through the whole pipeline.
 fn keyword_compares_in(src: &str) -> usize {
     let mut symbols = crate::symbol::SymbolTable::new();
-    let mut cctx = crate::pipeline::CompileCtx::new();
+    let mut cctx = crate::pipeline::CompileCtx::new(&mut symbols);
     let module = crate::pipeline::compile_file_to_lir(src, &mut symbols, &mut cctx, "<test>", 0)
         .expect("the source compiles");
     count_in_module(&module, |i| {

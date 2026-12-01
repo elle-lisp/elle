@@ -198,7 +198,7 @@ fn test_macro_cache_rest_params() {
         (defmacro my-begin (& forms) `(begin ,;forms))
         (my-begin 1 2 3)
     "#;
-        let mut cctx = crate::pipeline::CompileCtx::new();
+        let mut cctx = crate::pipeline::CompileCtx::new(&mut symbols);
         let result = crate::pipeline::compile_file(source, &mut symbols, &mut cctx, "<test>");
         assert!(
             result.is_ok(),

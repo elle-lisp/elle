@@ -128,9 +128,9 @@ fn teardown_frees_the_transformers_the_eval_expander_holds() {
 // transformer's region outlives the release, and the teardown sweep meets it.
 #[test]
 fn a_release_frees_the_transformer_an_eval_compiled() {
-    let mut cctx = CompileCtx::new();
-    let mut vm = VM::new_with_heap(cctx.heap_ptr());
     let mut symbols = SymbolTable::new();
+    let mut cctx = CompileCtx::new(&mut symbols);
+    let mut vm = VM::new_with_heap(cctx.heap_ptr());
     crate::register_primitives(&mut vm, &mut symbols);
     assert!(
         cctx.macros()[&SymbolId::of("when")].transformer().is_none(),
@@ -205,7 +205,7 @@ fn a_transformer_compiled_inside_another_expansion_is_released_once() {
 // empties each slot alone: every macro's region outlives it.
 #[test]
 fn a_release_frees_every_macro_the_context_holds() {
-    let mut cctx = CompileCtx::new();
+    let mut cctx = CompileCtx::new(&mut SymbolTable::new());
     let mut vm = VM::new_with_heap(cctx.heap_ptr());
     let regions: Vec<_> = cctx
         .macros()

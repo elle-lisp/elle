@@ -32,7 +32,8 @@ fn standalone() -> (VM, SymbolTable, CompileCtx) {
     let mut vm = VM::new();
     let mut symbols = SymbolTable::new();
     crate::register_primitives(&mut vm, &mut symbols);
-    (vm, symbols, CompileCtx::new())
+    let cctx = CompileCtx::new(&mut symbols);
+    (vm, symbols, cctx)
 }
 
 #[test]

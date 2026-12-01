@@ -1,4 +1,4 @@
-// audited: 2026-10-06
+// audited: 2026-12-01
 // Programs whose result depends on regions freeing scoped values on time and keeping escaping ones alive.
 // docs/regions.md
 //
@@ -19,7 +19,7 @@ fn compile(
     symbols: &mut SymbolTable,
     source_name: &str,
 ) -> Result<elle::CodeUnit, String> {
-    let mut cctx = elle::pipeline::CompileCtx::new();
+    let mut cctx = elle::pipeline::CompileCtx::new(symbols);
     elle::pipeline::compile(source, symbols, &mut cctx, source_name)
 }
 
