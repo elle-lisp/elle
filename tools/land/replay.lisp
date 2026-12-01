@@ -58,6 +58,11 @@
       (let [extra (lines (git "rev-list" (string remote "/" head ".." head)))]
         (when (not (empty? extra)) (first extra)))))
 
+  (defn tip [head]
+    "The commit the remote's HEAD branch names as last fetched, or nil."
+    (maybe "rev-parse" "--verify" "--quiet"
+           (string "refs/remotes/" remote "/" head)))
+
   (defn merge-base [oid]
     (git "merge-base" (string remote "/main") oid))
 
@@ -138,6 +143,7 @@
    :fetch fetch
    :main-oid main-oid
    :unpushed unpushed
+   :tip tip
    :merge-base merge-base
    :own own
    :where where
