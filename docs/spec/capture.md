@@ -52,8 +52,8 @@ the order is the other way round, so the capture is late, and `a` moves into
 
 In `c3`, `x` is read out of `m`, and `k` is used after `m` is released. So the
 capture is late, and the Store inside a unit rule refuses its store. In `c4`,
-`a` is immutable and its capture is late, so `a` moves into `k` as in `c2`. In
-`c5`, `m` holds the immutable `x`, so `m` waits for `k`.
+`a` is immutable and its capture is late, so `a` moves into `k` as in `c2`.
+`pk` in [follow](follow.md) captures an immutable value its fiber does not own.
 
 A value made again on the next pass of a loop is a new value, so `gone` stops
 at the step that makes it. In `lc`, `c1` is a loop body, and the release of `a`
@@ -172,9 +172,9 @@ the capture is late, and `a` dies with `acc`:
             :use     [[:m 2] [:y 2] [:m 3] [:m 5] [:k 6]]}
     :check (fn [facts] (def c3 (with-captures facts)) (= [[:x :k 4]] (refusals c3 (ownership c3))))))
 
-  (def c4 (fence 'c4 :doc "a waits for the closure that borrows it."
+  (def c4 (fence 'c4 :doc "A late immutable capture moves a into k too."
     :facts (put c2:facts :immutable [:a])
-    :check (fn [c4] (= [[:k 3 4] [:a 3 4]] (judged c4)))))
+    :check (fn [c4] (= [[:k 3 4]] (judged c4)))))
 
   (def lc (fence 'lc :doc "k borrows a on each pass."
     :source "(defn lc [xs]

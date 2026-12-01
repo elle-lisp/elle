@@ -65,18 +65,18 @@ claim that the callee removes, nothing is refused:
     :check (judges (alone [(made 0) (release 0) (step :length 1 :src 0)] (ret 1)) {})))
 
   ; a in 1, immutable; k in 2 captures a; a released at 3; k called at 4 and released at 5.
-  (def early (fence 'early :doc "A release while a closure borrows the value is early."
-    :facts [{:early [[1 3]] :late [[1 4 5]]}]
+  (def early (fence 'early :doc "A release of a value a closure holds is foreign and early."
+    :facts [{:foreign [[1 3]] :early [[1 3]]}]
     :check (judges (alone [(step :const 0 :value nil) (step :list 1 :head 0 :tail 0)
                            (step :make-closure 2 :closure-id 1 :captures [1])
                            (release 1) (step :call 3 :func 2 :args []) (release 2)]
                           (ret 3))
                    {})))
 
-  ; x in 1, borrowed by k, which fiber/new stores into f in 4 at 4; x released at 5; f used at 6
+  ; x in 1, held by k, which fiber/new stores into f in 4 at 4; x released at 5; f used at 6
   ; and released at 7.
-  (def child (fence 'child :doc "A release while a fiber's closure borrows the value is early."
-    :facts [{:early [[1 5]] :late [[1 6 7]]}]
+  (def child (fence 'child :doc "A release of a value a fiber's closure holds is foreign and early."
+    :facts [{:foreign [[1 5]] :early [[1 5]]}]
     :check (judges (alone (spawn [(release 1) (step :length 5 :src 4) (release 4)]) (ret 5)) {})))
 
   ; a in 0: used at 1, released at 3, past the Const at 2.

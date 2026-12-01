@@ -72,10 +72,10 @@ no pass makes `xs` again ([made again](again.md)):
                    {})))
 
   ; x in 1 is a list; k in 2 captures x; fiber/new in 3 stores k into f in 4 at 4, with the
-  ; mask in 0; f used at 5 and released at 6, x released at 7.
-  (def spawned (fence 'spawned :doc "A value a fiber's closure borrows waits for the fiber value."
+  ; mask in 0; f used at 5 and released at 6, and x dies with it.
+  (def spawned (fence 'spawned :doc "A value a fiber's closure holds dies with the fiber value."
     :facts [{}]
-    :check (judges (alone (spawn [(step :length 5 :src 4) (release 4) (release 1)]) (ret 5)) {})))
+    :check (judges (alone (spawn [(step :length 5 :src 4) (release 4)]) (ret 5)) {})))
 
   ; x in 1 is a list; first in 2 is called on x at 3 into r in 3; r used at 4, x released at 5.
   (def typed (fence 'typed :doc "A call to first on a proven list reads its result out of the list."

@@ -186,12 +186,12 @@ owner passes it on to itself, so the recursion keeps its tail calls:
   (def call-it {:next [[0 1] [1 2]] :param [[:k 0]] :use [[:k 0]]})
   (def clends (concat lends (lends-of :call-it call-it {})))
 
-  (def o2 (fence 'o2 :doc "The closure is sunk with xs as its owner, and o2 releases nothing."
+  (def o2 (fence 'o2 :doc "The closure holds xs and is sunk alone, and o2 releases nothing."
     :source "(defn call-it [k] (k) nil)    ; 0  k is used   1  nil is returned   2  the exit
 (defn o2 []
   (def xs (list @[1] @[2]))   ; 0  xs is made
   (def k (fn [] (length xs))) ; 1  k is made, and captures xs
-  (call-it k))                ; 2  k is sunk, and xs is passed as its owner   3  the exit"
+  (call-it k))                ; 2  k is sunk, and xs dies with it   3  the exit"
     :facts {:next      (steps 3)
             :alloc     [[:xs 0] [:k 1]]
             :capture   [[:xs :k 1]]
@@ -199,7 +199,7 @@ owner passes it on to itself, so the recursion keeps its tail calls:
             :call      [[:n :call-it 2]]
             :arg       [[:k 0 2]]
             :use       [[:k 2]]}
-    :check (fn [o2] (and (= [[:k [:sink 0 2] 2] [:xs [:owner :xs 2] 2]] ((passed-on o2 clends) :pass))
+    :check (fn [o2] (and (= [[:k [:sink 0 2] 2]] ((passed-on o2 clends) :pass))
                          (empty? (owner-judged o2 clends))))))
 
   (def o3 (fence 'o3 :doc "The result is sunk with xs as its owner, and o3 releases nothing."

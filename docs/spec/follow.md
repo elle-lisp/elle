@@ -1,6 +1,6 @@
 # Waits that follow a value
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 Hand-built units in which a wait on what a value borrows follows the value, each checked against the liveness rules.
 
@@ -29,7 +29,8 @@ reads `live-as`, so the old `row` is not live where the next pass makes `row`
 again, and nothing is refused.
 
 In `pk`, `acc` holds the closure `k`, which borrows the immutable `x` out of
-`m`. So `m` is released after the use of `e` at step 6:
+`m`. The fiber does not own `x`, so the late capture makes no store, and `m` is
+released after the use of `e` at step 6:
 
 ```lisp
 (fn []
@@ -37,7 +38,7 @@ In `pk`, `acc` holds the closure `k`, which borrows the immutable `x` out of
   (def {:ownership ownership :steps steps} ((import "./datalog.md")))
   (def {:liveness liveness :operand operand :live-steps live-steps} ((import "./liveness.md")))
   (def {:again again} ((import "./again.md")))
-  (def {:judged judged} ((import "./capture.md")))
+  (def {:judged judged :with-captures with-captures} ((import "./capture.md")))
 
   (def p (fence 'p :doc "An immutable value keeps the owner of its operand live."
     :source "(defn p []
@@ -157,7 +158,7 @@ In `pk`, `acc` holds the closure `k`, which borrows the immutable `x` out of
             :use   [[:y 4] [:row 4] [:acc 5] [:row 5] [:acc 6]]}
     :check (fn [rows] (empty? (again rows)))))
 
-  (def pk (fence 'pk :doc "An immutable capture waits while a container holds the closure."
+  (def pk (fence 'pk :doc "An immutable capture the fiber does not own waits while a container holds the closure."
     :source "(defn pk []
   (def m @[(array 1)])        ; 0  m is made
   (def x (get m 0))           ; 1  x is read out of m
@@ -174,7 +175,8 @@ In `pk`, `acc` holds the closure `k`, which borrows the immutable `x` out of
             :capture   [[:x :k 2]]
             :store     [[:k :acc 4]]
             :use       [[:m 1] [:acc 4] [:k 4] [:acc 5] [:e 6]]}
-    :check (fn [pk] (= [[:m 6 7] [:acc 6 7]] (judged pk)))))
+    :check (fn [pk] (and (= [[:k :acc 4]] ((with-captures pk) :store))
+                         (= [[:m 6 7] [:acc 6 7]] (judged pk))))))
 
   {:fences [p hw lx pv hv rows pk]})
 ```
