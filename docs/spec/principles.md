@@ -28,10 +28,11 @@ accepts more programs, and it stands for an owner, never for a reference.
 
 **Compile time decides every release.** No run-time tag, mask, count or check
 chooses where a value is released. An instruction whose effect depends on a
-run-time tag has no rule, and a call names the instance it runs. A link is a
-compile: where a function calls through an immutable binding, its instance is
-stamped once the binding is known, before the code that calls runs. The rules
-refuse a call through a value that no parameter or link holds
+run-time tag has no rule. A call names the instance it runs, or, through a
+closure value, the signature it reads, and the value holds the instance. A
+link is a compile: where a function calls through an immutable binding, its
+instance is stamped once the binding is known, before the code that calls
+runs. The rules refuse a call through a value that no parameter or link holds
 ([signatures](signature.md)).
 
 **One state per name.** At each point a value has one state. Where paths join

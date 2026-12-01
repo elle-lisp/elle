@@ -9,7 +9,7 @@ How a call to a parameter reads the signature its call site passes, as Datalog t
 
 | Fact | Holds when |
 |------|------------|
-| `passes(x, f)` | the instance is stamped where a call site passes the function `f` as its parameter `x` |
+| `passes(x, f)` | the instance is stamped where a call site passes, as its parameter `x`, a function whose signature is that of `f` |
 
 ## The rules
 
@@ -23,7 +23,7 @@ A call to `x` then reads the signature of `f` under the rules of
 [call](call.md), [return](return.md) and [borrows](borrows.md). A call site
 that passes no function there stamps no instance, and a call through a value
 that no parameter holds is refused. The verifier refuses a call to a parameter
-too, until the call names its instance ([refused](refused.md)).
+too, until the call names its choice ([refused](refused.md)).
 
 Where `f` declares by type, a call to `x` names `[:typed x t]`, as a call to
 `f` names `[:typed f t]` ([the callees](callees.md)), `t` the type proven of
@@ -31,10 +31,11 @@ its first argument. In `mf`, `x` is a list that `mf` makes, so where a call
 site passes `first`, `r` is read out of `x`, and `x` is released after the use
 of `r`.
 
-The call names an instance of the code of `f`, under the Closure called rule
-([signatures](signature.md)). So `lends(x, i)` holds where `lends(f, i)` does,
-and [Sink](sink.md) and [Owner not passed](owner.md) read it as they read the
-`lends` of a callee the call names by its code ([the region IR](ir.md)).
+The call runs the instance that the closure value holds for the call's choice,
+under the Closure called rule ([signatures](signature.md)). So `lends(x, i)`
+holds where `lends(f, i)` does, and [Sink](sink.md) and
+[Owner not passed](owner.md) read it as they read the `lends` of a callee the
+call names by its code ([the region IR](ir.md)).
 
 In `mp`, the shape of `map`, the call's result is stored into `acc`. Where a
 call site passes `sized`, whose result is fresh, the fiber holds `r` and the
@@ -209,3 +210,8 @@ a call site passes `count-up`, the call passes `xs` as the owner of `h`, and
 
   {:passing passing :fences [ap ap2 mp tk apx outer mf]})
 ```
+
+## Not written yet
+
+- The rounds that stamp the instances of a function that passes a new closure
+  to itself, and the measure that ends them.

@@ -63,17 +63,20 @@ instance.
 
 The lowering emits one body per function, in which each release and each
 onward call that depends on a parameter is marked with that parameter. An
-instance is that body stamped for one choice, built when a call site asks for
-it, and a Call names the instance it calls.
+instance is that body stamped for one choice, built when a site that calls or
+passes the function asks for it.
 
 - A choice says which parameters are sunk, and which parameters borrow from
   each sunk one.
 - A choice says whether the instance holds the release of the closure it
   runs, under the Closure called rule ([signatures](signature.md)).
-- A choice for a function polymorphic in a parameter also names the function
-  a call site passes there ([signatures](signature.md)).
+- A choice for a function polymorphic in a parameter also names the signature
+  of the function a call site passes there, and never the function
+  ([signatures](signature.md)).
 - A choice for a function that calls through an immutable binding names the
   function the binding holds, once the binding is known ([linked](linked.md)).
+  Where the binding is a captured parameter, the choice names the signature
+  that the maker's choice names.
 - An instance may take an argument the function does not declare, which
   exists to be released.
 - An instance holds plain releases and no mark. The verifier checks each
@@ -81,13 +84,18 @@ it, and a Call names the instance it calls.
 - A later unit stamps an instance from the body the callee's code object
   stores.
 
-A closure value is its code and its captures, and it is no instance. A call
-through a closure value names an instance of that value's code, as a call does
-that names its callee by its code ([the callees](callees.md)). The rules read
-the code of each callee they accept, so each call site knows the code whose
-instance it names. No rule says yet how that call names the function it passes
-to a parameter, so a closure value of a function polymorphic in a parameter is
-refused, a target ([the judgment](judgment.md)).
+A closure value holds its captures, and an instance of its code for each
+choice a call through it makes ([signatures](signature.md)). A call that names
+its callee by its code, as a closure constant or a closure id
+([the callees](callees.md)), names an instance of that code. A call through any
+other value names the signature it reads and its choice, and runs the instance
+the value holds for that choice ([the principles](principles.md)). The site
+that passes a closure reads the calls of its receiver, so that site names the
+instances the closure holds.
+
+No rule says yet which instances a closure value of a function polymorphic in
+a parameter holds, so such a value is refused, a target
+([the judgment](judgment.md)).
 
 ## A data form
 

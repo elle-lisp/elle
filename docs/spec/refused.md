@@ -21,7 +21,7 @@ records the refusal.
 | PushParamFrame, PopParamFrame | no rule says what a parameter frame holds |
 | Eval whose environment register no Const of nil writes | the code it evaluates is a callee whose signature the compiler cannot read ([the ownership rules](ownership.md)) |
 | Call to a native with no declaration: no `:spec`, and no `:by-type` signature for the type proven of its first argument | [signatures](signature.md) refuse it |
-| Call whose callee is a register | the callee is a value whose signature the verifier cannot read ([signatures](signature.md)), and a call to a parameter waits for the instance it names ([indirect](indirect.md)) |
+| Call whose callee is a register | the callee is a value whose signature the verifier cannot read ([signatures](signature.md)), and a call to a parameter waits for the choice it names ([indirect](indirect.md)) |
 | Call to a closure that no claim names | no signature says what the call does with its arguments or its result ([the verifier](verifier.md)) |
 | StoreCaptureCell, or a call at a resumed parameter, with no `:out` | the value it takes out has no register for a Release to name ([the region IR](ir.md)) |
 

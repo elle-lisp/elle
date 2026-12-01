@@ -30,18 +30,18 @@ on, when `m` receives its value. The link reads the signature that the code of
 `g` carries, wherever `g` was compiled.
 
 A parameter that its function does not declare mutable is an immutable
-binding. In an instance stamped for the function a call site passes there, the
-parameter holds that function ([indirect](indirect.md)). So a closure that
-captures the parameter is stamped with a link to that function, where the
-closure is made.
+binding. In an instance stamped for the signature of the function a call site
+passes there, the parameter holds a function of that signature
+([indirect](indirect.md)). So a closure that captures the parameter is stamped
+with a link to that signature, where the closure is made.
 
 A function whose call is linked has a signature that its links decide. A call
 to it names the instance stamped for its links, so its callers link it in turn.
 Each release lies in an instance stamped before the instance runs, so no
 release reads a tag ([the principles](principles.md)).
 
-A linked call names an instance of the code of `g`, as a call to a parameter
-does ([indirect](indirect.md)).
+A linked call runs the instance that the closure value holds for the call's
+choice, as a call to a parameter does ([indirect](indirect.md)).
 
 No link names a mutable binding, whose cell a step may change, or a field of a
 mutable container. Nor does one name a value that a call returns where no
@@ -205,8 +205,11 @@ declaration for the list `x`. In `lr`, a link to `drop1` of
 
 - The name [the data form](form.md) gives a linked callee. Until it has one,
   the verifier refuses a call through a register ([refused](refused.md)), as it
-  refuses a call to a parameter until that call names its instance
+  refuses a call to a parameter until that call names its choice
   ([verifier](verifier.md)).
 - A stamp at run time, and the verifier's check of each stamp after the flip.
+- Which instances a linked closure value holds. The link reads each call
+  through the binding, and no clause says how the closure's maker learns the
+  choices of those calls.
 - A fact that says a binding is mutable. The clause for a captured parameter
   reads each parameter as immutable until the facts hold one.
