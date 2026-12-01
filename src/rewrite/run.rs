@@ -16,47 +16,13 @@ use crate::epoch::{check_declared_lexicon, detect_epoch_in_source, fold, forward
 use crate::reader::{shebang_len, Token};
 use std::collections::HashMap;
 
-/// Collect edits that respell every token whose spelling differs between
-/// `source`'s lexicon and `target` (docs/impl/lexicon.md).
-///
-/// `desugared` names the tokens a `MigrationRule::Desugar` owns. Those are
-/// exactly the tokens `respell` refuses — the target lexicon has no bytes for
-/// them — so leaving them here would abort the rewrite before
-/// `collect_desugar_edits` could spell them out as forms.
-pub(crate) fn collect_lexical_edits(
-    source: SourceText<'_>,
-    target: Lexicon,
-    desugared: &[Token<'static>],
-) -> Result<Vec<Edit>, String> {
-    let mut edits = Vec::new();
-
-    for token in source.tokens()? {
-        if source.in_shebang(&token) {
-            continue;
-        }
-        if desugared.contains(&token.token) {
-            continue;
-        }
-        let lexeme = &source.text[token.byte_offset..token.byte_offset + token.len];
-        let replacement = source
-            .lexicon
-            .respell(&token.token, lexeme, &target)
-            .map_err(|e| format!("{}: {}", token.loc.position(), e))?;
-        if let Some(replacement) = replacement {
-            let end = token.byte_offset + token.len;
-            edits.push(Edit::replace(token.byte_offset, end, replacement));
-        }
-    }
-
-    Ok(edits)
-}
-
 /// Run the rewrite tool. Returns exit code.
 /// Exit codes: 0 = success (or no changes in --check mode), 1 = changes needed (--check) or error.
 pub fn run(args: &[String]) -> i32 {
     let mut check = false;
     let mut dry_run = false;
     let mut list_rules = false;
+    let mut from = None;
     let mut files = Vec::new();
 
     let mut i = 0;
@@ -65,6 +31,16 @@ pub fn run(args: &[String]) -> i32 {
             "--check" => check = true,
             "--dry-run" => dry_run = true,
             "--list-rules" => list_rules = true,
+            "--from" => {
+                i += 1;
+                match args.get(i).map(|n| n.parse::<u64>()) {
+                    Some(Ok(epoch)) if epoch <= CURRENT_EPOCH => from = Some(epoch),
+                    _ => {
+                        eprintln!("--from takes an epoch from 0 to {CURRENT_EPOCH}");
+                        return 1;
+                    }
+                }
+            }
             "--help" | "-h" => {
                 help::print_help();
                 return 0;
@@ -105,7 +81,7 @@ pub fn run(args: &[String]) -> i32 {
             }
         };
 
-        let rewritten = rewrite_file_with_notes(&source, file_path).map(|rewritten| {
+        let rewritten = rewrite_file_from(&source, file_path, from).map(|rewritten| {
             for note in rewritten.notes {
                 eprintln!("{}:{}", file_path, note);
             }
@@ -167,25 +143,60 @@ pub(crate) struct Rewritten {
 }
 
 /// [`rewrite_file`], and the notes of every rule.
+pub(crate) fn rewrite_file_with_notes(source: &str, file_path: &str) -> Result<Rewritten, String> {
+    rewrite_file_from(source, file_path, None)
+}
+
+/// [`rewrite_file_with_notes`], where a file that declares no epoch reads as
+/// `fallback` and keeps declaring none. With no fallback it reads as the
+/// current epoch and gains a tag.
 ///
 /// The epoch 16 fold and the epoch 18 rule read a tree, so they run last, in
 /// that order, each over the text every rule before it has already
 /// rewritten. The fold cannot tell a module from a program, so it folds any
-/// file whose last form is a `fn` form (docs/epochs.md). The epoch 18 rule
-/// only makes notes.
-pub(crate) fn rewrite_file_with_notes(source: &str, file_path: &str) -> Result<Rewritten, String> {
-    let epoch_info = detect_epoch_in_source(source)?;
-    let from = epoch_info.as_ref().map(|info| info.epoch);
-    let rewritten = rewrite_tables(source, file_path, epoch_info)?;
-    let (Some(epoch), Some((mut text, mut count))) = (from, rewritten.clone()) else {
+/// file whose last form is a `fn` form (docs/epochs.md). A `.md` file is a
+/// program, so it never folds. The epoch 18 rule only makes notes.
+pub(crate) fn rewrite_file_from(
+    source: &str,
+    file_path: &str,
+    fallback: Option<u64>,
+) -> Result<Rewritten, String> {
+    // A document's prose is masked byte for byte, so an edit to the code
+    // lands at the same offset in the document.
+    let code = crate::reader::sexp_text(source, file_path);
+    let literate = file_path.ends_with(".md");
+    let epoch_info = detect_epoch_in_source(&code, fallback)?;
+    // The rules that read this file. A declaration the prescan cannot see
+    // did not choose the lexer that tokenized the file, so when the two
+    // disagree about the rules there is nothing safe to rewrite.
+    if let Some(info) = &epoch_info {
+        check_declared_lexicon(info.epoch, source, file_path)?;
+    }
+    let from = epoch_info.as_ref().map(|info| info.epoch).or(fallback);
+    let tag_at = if literate {
+        crate::reader::markdown_code_start(source).unwrap_or(0)
+    } else {
+        shebang_len(source)
+    };
+    let mut edits = rewrite_tables(&code, file_path, epoch_info, fallback, tag_at)?;
+    if edits.is_empty() {
         return Ok(Rewritten {
-            change: rewritten,
+            change: None,
+            notes: Vec::new(),
+        });
+    }
+    let mut count = edits.len();
+    let mut text = apply_edits(&code, &mut edits.clone())?;
+    let mut whole = apply_edits(source, &mut edits)?;
+    let Some(epoch) = from else {
+        return Ok(Rewritten {
+            change: Some((whole, count)),
             notes: Vec::new(),
         });
     };
-    if fold::applies(epoch, CURRENT_EPOCH) {
+    if !literate && fold::applies(epoch, CURRENT_EPOCH) {
         let (folded, folds) = fold_module(&text, file_path)?;
-        (text, count) = (folded, count + folds);
+        (text, whole, count) = (folded.clone(), folded, count + folds);
     }
     let notes = if forward::applies(epoch, CURRENT_EPOCH) {
         forward_notes(&text, file_path)?
@@ -194,25 +205,20 @@ pub(crate) fn rewrite_file_with_notes(source: &str, file_path: &str) -> Result<R
     };
     Ok(Rewritten {
         notes: note_lines(&text, &notes),
-        change: Some((text, count)),
+        change: Some((whole, count)),
     })
 }
 
-/// Every rule but the epoch 16 fold and the epoch 18 rule, over the source
-/// text.
+/// The edits of every rule but the epoch 16 fold and the epoch 18 rule, over
+/// the source text. The tag goes at `tag_at`.
 fn rewrite_tables(
     source: &str,
     file_path: &str,
     epoch_info: Option<EpochInfo>,
-) -> Result<Option<(String, usize)>, String> {
-    let file_epoch = epoch_info.as_ref().map(|info| info.epoch);
-
-    // The rules that read this file. A declaration the prescan cannot see
-    // did not choose the lexer that tokenized the file, so when the two
-    // disagree about the rules there is nothing safe to rewrite.
-    if let Some(epoch) = file_epoch {
-        check_declared_lexicon(epoch, source, file_path)?;
-    }
+    fallback: Option<u64>,
+    tag_at: usize,
+) -> Result<Vec<Edit>, String> {
+    let file_epoch = epoch_info.as_ref().map(|info| info.epoch).or(fallback);
     let text = SourceText::new(
         source,
         file_path,
@@ -345,11 +351,11 @@ fn rewrite_tables(
         }
     }
 
-    // Update the epoch tag: replace old tag with current, or add if missing.
-    // Files should always carry an epoch tag for forward compatibility.
+    // Update the epoch tag: an old tag becomes the current one, and a file
+    // with none gains one, except a file read as `fallback`, which keeps none.
     let needs_epoch_update = match &epoch_info {
-        Some(info) if info.epoch == CURRENT_EPOCH => false, // already current
-        _ => true,                                          // old epoch or no epoch tag
+        Some(info) => info.epoch != CURRENT_EPOCH,
+        None => fallback.is_none(),
     };
 
     if needs_epoch_update {
@@ -364,24 +370,19 @@ fn rewrite_tables(
             }
             edits.push(Edit::replace(info.byte_start, end, ""));
         }
-        // Insert current epoch as the first form, after the shebang if present.
         edits.push(Edit::insert(
-            shebang_len(source),
+            tag_at,
             format!("(elle/epoch {})\n", CURRENT_EPOCH),
         ));
     }
 
-    if edits.is_empty() {
-        return Ok(None);
-    }
-
-    let edit_count = edits.len();
-    let result = apply_edits(source, &mut edits)?;
-    Ok(Some((result, edit_count)))
+    Ok(edits)
 }
 
 pub(crate) mod edits;
+mod lexical;
 use edits::*;
+pub(crate) use lexical::collect_lexical_edits;
 mod help;
 
 #[cfg(test)]

@@ -1,11 +1,11 @@
-(elle/epoch 15)
-## audited: 2026-10-21
-## The API reference pages: primitives, prelude macros, the stdlib, libraries and plugins.
-## demos/docgen/README.md
-##
-## The module takes the site's helpers and paths, and answers one page renderer
-## for each page. The stdlib and library pages come from
-## demos/docgen/lib/profiles.lisp.
+(elle/epoch 22)
+;; audited: 2026-11-30
+;; The API reference pages: primitives, prelude macros, the stdlib, libraries and plugins.
+;; demos/docgen/README.md
+;;
+;; The module takes the site's helpers and paths, and answers one page renderer
+;; for each page. The stdlib and library pages come from
+;; demos/docgen/lib/profiles.lisp.
 
 (fn [site]
   (def html-escape site:html-escape)
@@ -15,7 +15,7 @@
   (def prelude-path site:prelude-path)
   (def profiles ((import "./profiles") site))
 
-  # ── API: Primitives ───────────────────────────────────────────────
+  ; ── API: Primitives ───────────────────────────────────────────────
 
   (defn category-display-name [cat]
     (cond
@@ -57,7 +57,7 @@
               (push items meta)
               (put groups cat items)))))
 
-      (def @html @"")  # Render in preferred order
+      (def @html @"")  ; Render in preferred order
       (each cat in category-order
         (let [metas (get groups cat)]
           (when (and (not (nil? metas)) (not (empty? metas)))
@@ -84,7 +84,7 @@
                               "</code></td></tr>\n"))))
             (push html "</tbody></table>\n"))))
 
-      # Handle any categories not in the preferred order
+      ; Handle any categories not in the preferred order
       (each [cat metas] in (pairs groups)
         (when (not (any? (fn [c] (= c cat)) category-order))
           (push html (string "<h2>" (category-display-name cat) "</h2>\n"))
@@ -107,7 +107,7 @@
 
       (freeze html)))
 
-  # ── API: Prelude macros ───────────────────────────────────────────
+  ; ── API: Prelude macros ───────────────────────────────────────────
 
   (defn generate-prelude-html []
     "Generate HTML for prelude macros."
@@ -125,8 +125,8 @@
         (while (< i n)
           (let [line (get lines i)]
             (cond
-              (string/starts-with? line "## ")
-                (push comment-lines (slice line 3 (length line)))
+              (profiles:doc-comment line)
+                (push comment-lines (profiles:doc-comment line))
               (string/starts-with? line "(defmacro ")
                 (let* [after (slice line 10 (length line))
                        parts (string/split after " ")
@@ -134,7 +134,7 @@
                        desc (string/join (freeze comment-lines) " ")
                        line-num (+ i 1)
                        source-link (string github-base "/" prelude-path "#L"
-                       (string line-num))]
+                                     (string line-num))]
                   (push html
                         (string "<tr><td><code>" (html-escape name) "</code>"
                                 " <a class=\"source-link\" href=\"" source-link
@@ -148,7 +148,7 @@
       (push html "</tbody></table>\n")
       (freeze html)))
 
-  # ── API: Plugins ──────────────────────────────────────────────────
+  ; ── API: Plugins ──────────────────────────────────────────────────
 
   (defn generate-plugins-html []
     "Generate HTML from plugin README.md files."
@@ -164,7 +164,7 @@
 
       (each file in (sort-with (fn [a b] (if (< a b) -1 (if (> a b) 1 0))) files)
         (let* [source (slurp file)
-               parsed (parse-markdown source)  # Extract plugin dir: plugins/name/README.md → plugins/name
+               parsed (parse-markdown source)  ; Extract plugin dir: plugins/name/README.md → plugins/name
                plugin-dir (let* [parts (string/split file "/")
                                  dir-name (get parts 1)]
                             (string "plugins/" dir-name))]

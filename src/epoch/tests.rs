@@ -6,6 +6,7 @@
 //! docs/impl/lexicon.md
 
 use super::*;
+use crate::reader::read_syntax_all;
 use crate::syntax::{thread_arena, Span, Syntax, SyntaxKind};
 
 fn sym(name: &str) -> Syntax {

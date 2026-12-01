@@ -190,6 +190,26 @@ static LATER: &[Migration] = &[
         rules: &[],
         lexical: &[],
     },
+    Migration {
+        epoch: 21,
+        summary: "the splice is spelled ...: ...xs for ;xs and ,...xs for ,;xs, and a ; \
+                  that starts no comment is a read error",
+        rules: &[],
+        lexical: &[LexicalChange {
+            name: "splice",
+            summary: "each ; splice becomes ..., set apart from an atom it touches, and each \
+                      ,; becomes ,...; a symbol that starts with ... is refused",
+        }],
+    },
+    Migration {
+        epoch: 22,
+        summary: "; starts a comment, and a # that starts a token is reserved for dispatch",
+        rules: &[],
+        lexical: &[LexicalChange {
+            name: "comment-char",
+            summary: "a comment's leading run of # becomes the same run of ;",
+        }],
+    },
 ];
 
 /// The rule that renames `old` to `new`.

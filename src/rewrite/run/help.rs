@@ -80,6 +80,7 @@ pub(super) fn print_help() {
     println!("  --check        Check if changes are needed (exit 1 if yes)");
     println!("  --dry-run      Show what would change without modifying files");
     println!("  --list-rules   List available rewrite rules");
+    println!("  --from N       Read a file that declares no epoch as epoch N");
     println!("  --help, -h     Show this help message");
     println!();
     println!("Examples:");

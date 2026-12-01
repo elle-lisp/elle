@@ -1,4 +1,4 @@
-// audited: 2026-10-05
+// audited: 2026-11-30
 //! Library migration rules driving the edit engine: rename, replace and
 //! report rules supplied as data, applied to a fixpoint.
 //!
@@ -79,7 +79,7 @@ pub(crate) fn apply_library_rules(
 /// The text under its own epoch's lexicon, like every rewrite pass
 /// (docs/impl/lexicon.md).
 fn source_text<'a>(text: &'a str, name: &'a str) -> Result<SourceText<'a>, String> {
-    let epoch = detect_epoch_in_source(text)?
+    let epoch = detect_epoch_in_source(text, None)?
         .map(|info| info.epoch)
         .unwrap_or(CURRENT_EPOCH);
     Ok(SourceText::new(text, name, Lexicon::for_epoch(epoch)))

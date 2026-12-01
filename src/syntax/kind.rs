@@ -1,4 +1,4 @@
-// audited: 2026-11-28
+// audited: 2026-11-30
 //! The kind of a syntax node: its variants, their shapes, and the bytes a short variant leaves unwritten.
 //!
 //! docs/impl/syntax.md
@@ -50,8 +50,9 @@ pub enum SyntaxKind {
     Quasiquote(SynRef),
     Unquote(SynRef),
     UnquoteSplicing(SynRef),
-    /// Splice form: `;expr` or `(splice expr)`. Marks a value for
-    /// array-spreading at call sites and data constructors.
+    /// Splice form: `...expr`. Marks a value for
+    /// array-spreading at call sites and data constructors. The list
+    /// `(splice expr)` stays a list, which the analyzer reads alike.
     Splice(SynRef),
 
     /// Internal: a hygiene-bearing template symbol carried as plain compile-time
@@ -188,7 +189,7 @@ impl SyntaxKind {
     /// the bytes between the tag and the payload, and the bytes a payload
     /// shorter than the widest leaves after itself. A kind built on the stack
     /// carries whatever the stack held there, and a node copied into a region
-    /// page has to carry nothing (docs/impl/syntax.md § "The node").
+    /// page has to carry nothing (docs/impl/syntax.md).
     pub(crate) fn zero_unwritten(&mut self) {
         use SyntaxKind::*;
         let base = self as *mut SyntaxKind as *mut u8;

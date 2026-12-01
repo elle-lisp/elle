@@ -1,4 +1,4 @@
-// audited: 2026-09-23
+// audited: 2026-11-30
 //! Display for syntax nodes: text the reader reads back to the same tree.
 //!
 //! docs/impl/syntax.md
@@ -57,8 +57,10 @@ impl fmt::Display for SyntaxKind {
             SyntaxKind::Quote(inner) => write!(f, "'{}", **inner),
             SyntaxKind::Quasiquote(inner) => write!(f, "`{}", **inner),
             SyntaxKind::Unquote(inner) => write!(f, ",{}", **inner),
-            SyntaxKind::UnquoteSplicing(inner) => write!(f, ",;{}", **inner),
-            SyntaxKind::Splice(inner) => write!(f, ";{}", **inner),
+            // The long forms read alike under every lexicon, and the short
+            // spellings do not (docs/impl/lexicon.md).
+            SyntaxKind::UnquoteSplicing(inner) => write!(f, "(unquote-splicing {})", **inner),
+            SyntaxKind::Splice(inner) => write!(f, "(splice {})", **inner),
             SyntaxKind::SyntaxLiteral(v) => write!(f, "#<syntax-literal:{:?}>", **v),
         }
     }

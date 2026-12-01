@@ -5,15 +5,6 @@
 
 use super::*;
 
-/// Check if a byte can appear in an Elle identifier token.
-pub(crate) fn is_ident_byte(b: u8) -> bool {
-    !b.is_ascii_whitespace()
-        && !matches!(
-            b,
-            b'(' | b')' | b'[' | b']' | b'{' | b'}' | b'|' | b'#' | b'"' | b'\''
-        )
-}
-
 /// Find the first occurrence of `name` as a standalone token in `source[start..end]`.
 /// Returns `(absolute_byte_offset, byte_len)`.
 pub(crate) fn find_name_in_span(
@@ -37,12 +28,8 @@ pub(crate) fn find_name_in_span(
         return None;
     }
     for i in 0..=(region.len() - nlen) {
-        if &region[i..i + nlen] == nb {
-            let before_ok = i == 0 || !is_ident_byte(region[i - 1]);
-            let after_ok = i + nlen >= region.len() || !is_ident_byte(region[i + nlen]);
-            if before_ok && after_ok {
-                return Some((start + i, nlen));
-            }
+        if &region[i..i + nlen] == nb && crate::reader::name_stands_alone(region, i, nlen) {
+            return Some((start + i, nlen));
         }
     }
     None

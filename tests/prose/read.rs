@@ -58,7 +58,7 @@ pub fn claims(text: &str) -> bool {
 /// Document paths named in one header comment line.
 pub fn header_doc_paths(line: &str) -> Vec<String> {
     let t = line.trim_start();
-    if !t.starts_with("//") && !t.starts_with('#') {
+    if !["//", "#", ";"].iter().any(|c| t.starts_with(c)) {
         return Vec::new();
     }
     let mut out = Vec::new();

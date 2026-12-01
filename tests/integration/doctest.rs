@@ -1,4 +1,4 @@
-// audited: 2026-10-26
+// audited: 2026-11-30
 // A literate document that `make doctest` runs must be able to reach the end of itself.
 //
 // docs/README.md
@@ -55,9 +55,13 @@ fn packages_built_by(target: &str) -> BTreeSet<String> {
 }
 
 /// The Elle a document actually executes: its `lisp`/`elle` fences, with the
-/// `#` comments dropped so a commented-out example is not read as a live one.
+/// comments dropped so a commented-out example is not read as a live one. The
+/// comment character is the one the document's epoch reads.
 fn executable_elle(document: &PathBuf) -> String {
     let source = fs::read_to_string(document).expect("read a doctest document");
+    let name = document.to_string_lossy();
+    let epoch = elle::reader::prescanned_epoch_for(&source, &name).expect("a known epoch");
+    let comment = elle::epoch::rules::Lexicon::for_epoch(epoch).comment_char();
     let mut out = String::new();
     for line in elle::reader::strip_markdown(&source).lines() {
         let mut in_string = false;
@@ -72,7 +76,7 @@ fn executable_elle(document: &PathBuf) -> String {
                     continue;
                 }
                 '"' => in_string = !in_string,
-                '#' if !in_string => break,
+                c if c == comment && !in_string => break,
                 _ => {}
             }
             out.push(c);

@@ -1,26 +1,26 @@
-(elle/epoch 20)
-## Elle standard library
-##
-## Loaded at startup after primitives are registered.
-## Unlike the prelude (which is macro-only), these define
-## runtime functions that need the full pipeline.
-##
-## Exported functions:
-## - Higher-order: map, filter, fold, reduce, keep
-## - Combinators: identity, complement, constantly, compose, comp, partial, juxt
-## - Predicates: all?, any?, some, none?
-## - Search: find, find-index, index-of, last-index-of
-## - Transformation: flatten, group-by, partition, take-while, drop-while
-## - Struct operations: merge
-## - Stream sinks: stream/for-each, stream/fold, stream/collect, stream/into-array
-## - Stream transforms: stream/map, stream/filter, stream/take, stream/drop, stream/concat, stream/zip, stream/pipe
-## - Stream ports: port/lines, port/chunks, port/writer
-## - Subprocess convenience: subprocess/system
+(elle/epoch 22)
+;; Elle standard library
+;;
+;; Loaded at startup after primitives are registered.
+;; Unlike the prelude (which is macro-only), these define
+;; runtime functions that need the full pipeline.
+;;
+;; Exported functions:
+;; - Higher-order: map, filter, fold, reduce, keep
+;; - Combinators: identity, complement, constantly, compose, comp, partial, juxt
+;; - Predicates: all?, any?, some, none?
+;; - Search: find, find-index, index-of, last-index-of
+;; - Transformation: flatten, group-by, partition, take-while, drop-while
+;; - Struct operations: merge
+;; - Stream sinks: stream/for-each, stream/fold, stream/collect, stream/into-array
+;; - Stream transforms: stream/map, stream/filter, stream/take, stream/drop, stream/concat, stream/zip, stream/pipe
+;; - Stream ports: port/lines, port/chunks, port/writer
+;; - Subprocess convenience: subprocess/system
 
-## ── Type predicates ──────────────────────────────────────────────────
+;; ── Type predicates ──────────────────────────────────────────────────
 
-## Each predicate dispatches on the %type-of intrinsic, so a guard a grafted
-## predicate brings makes no call (docs/impl/graft.md).
+;; Each predicate dispatches on the %type-of intrinsic, so a guard a grafted
+;; predicate brings makes no call (docs/impl/graft.md).
 
 (defn nil? [x]
   (match (%type-of x)
@@ -107,12 +107,12 @@
     :box true
     _ false))
 
-## ── Arithmetic ────────────────────────────────────────────────────────
+;; ── Arithmetic ────────────────────────────────────────────────────────
 
-## Each arithmetic wrapper dispatches on its rest list, so a call's operand
-## count picks the arm before the call runs: a call with two operands grafts to
-## two number guards and one %-op, which proven operands dissolve to the op
-## alone (docs/impl/graft.md). The general arm keeps its letrec walker.
+;; Each arithmetic wrapper dispatches on its rest list, so a call's operand
+;; count picks the arm before the call runs: a call with two operands grafts to
+;; two number guards and one %-op, which proven operands dissolve to the op
+;; alone (docs/impl/graft.md). The general arm keeps its letrec walker.
 
 (defn + [& args]
   "Sum all arguments. Returns 0 for no arguments."
@@ -137,8 +137,8 @@
                                   :message (string "+: expected number, got "
                                              (type b))}))
                         (go (%add acc b) (rest xs)))))]
-        # The sum starts from the first operand, not from 0: 0 + -0.0 is
-        # 0.0, so starting from 0 loses a negative zero that %add keeps.
+        ; The sum starts from the first operand, not from 0: 0 + -0.0 is
+        ; 0.0, so starting from 0 loses a negative zero that %add keeps.
         (let [x (first args)]
           (when (%not (number? x))
             (error {:error :type-error
@@ -204,11 +204,11 @@
                         (go (%mul acc b) (rest xs)))))]
         (go 1 args))))
 
-## The div-family wrappers dispatch the divisor on type-of: an INTEGER divisor
-## is zero-guarded (the guard's fall-through proves it nonzero, which is what
-## lets the silent %div/%rem lower); a FLOAT divisor divides directly under
-## IEEE semantics (±inf/NaN) — the float arm's narrowing is the proof the
-## intrinsic's float exemption accepts.
+;; The div-family wrappers dispatch the divisor on type-of: an INTEGER divisor
+;; is zero-guarded (the guard's fall-through proves it nonzero, which is what
+;; lets the silent %div/%rem lower); a FLOAT divisor divides directly under
+;; IEEE semantics (±inf/NaN) — the float arm's narrowing is the proof the
+;; intrinsic's float exemption accepts.
 
 (defn / [x & args]
   "Divide arguments left-to-right. Single arg takes reciprocal.
@@ -239,10 +239,10 @@
                                     {:error :division-by-zero
                                      :message "/: division by zero"}))
                                 (go (%div acc b) (rest xs)))
-                            ## Float dividend, int divisor: IEEE, even for a
-                            ## zero divisor (1.0/0 is inf) — matching the
-                            ## opcode, whose only undefined zero case is
-                            ## int÷int.
+                            ;; Float dividend, int divisor: IEEE, even for a
+                            ;; zero divisor (1.0/0 is inf) — matching the
+                            ;; opcode, whose only undefined zero case is
+                            ;; int÷int.
                             :float (go (%div acc b) (rest xs))
                             _
                               (error {:error :type-error
@@ -288,7 +288,7 @@
     (error {:error :division-by-zero :message "mod: division by zero"}))
   (%mod a b))
 
-## ── Comparison ───────────────────────────────────────────────────────
+;; ── Comparison ───────────────────────────────────────────────────────
 
 (defn check-comparable [op a b]
   "Validate that a and b are comparable types for ordering."
@@ -307,13 +307,13 @@
             :message (string op ": incomparable types " (type a) " and "
                              (type b))})))
 
-## Ordering dispatch: a proven number/number pair takes the silent opcode; the
-## other comparable families (strings and keywords, whose mutability mix the
-## type lattice cannot pin) go through the ordering NativeFn called as a
-## VALUE — the documented dynamic form (docs/intrinsics.md), which
-## validates at runtime exactly like the wrapper's
-## own contract promises. check-comparable has already rejected everything
-## the native would.
+;; Ordering dispatch: a proven number/number pair takes the silent opcode; the
+;; other comparable families (strings and keywords, whose mutability mix the
+;; type lattice cannot pin) go through the ordering NativeFn called as a
+;; VALUE — the documented dynamic form (docs/intrinsics.md), which
+;; validates at runtime exactly like the wrapper's
+;; own contract promises. check-comparable has already rejected everything
+;; the native would.
 
 (def dynamic-lt %lt)
 (def dynamic-gt %gt)
@@ -333,9 +333,9 @@
   "Compare one check-comparable-validated pair for >=. Internal."
   (if (and (number? a) (number? b)) (%ge a b) (dynamic-ge a b)))
 
-## A comparison of two operands tests for two numbers before anything else, so
-## a grafted call over proven numbers dissolves to the op alone. The number test
-## stays until the WASM tier compares strings by content (#1268).
+;; A comparison of two operands tests for two numbers before anything else, so
+;; a grafted call over proven numbers dissolves to the op alone. The number test
+;; stays until the WASM tier compares strings by content (#1268).
 
 (defn < [a b & more]
   "Test strictly ascending order. Works on numbers, strings, and keywords."
@@ -393,9 +393,9 @@
         (check-comparable :>= a b)
         (and (ge-pair a b) (apply >= b more)))))
 
-## Equality takes every value, so it validates nothing: two numbers compare
-## through the silent opcode, and anything else through the op called as a
-## value, which compares collections element by element.
+;; Equality takes every value, so it validates nothing: two numbers compare
+;; through the silent opcode, and anything else through the op called as a
+;; value, which compares collections element by element.
 
 (def dynamic-eq %eq)
 
@@ -412,7 +412,7 @@
 
 (def eq? =)
 
-## ── Logic and pairs ──────────────────────────────────────────────────
+;; ── Logic and pairs ──────────────────────────────────────────────────
 
 (defn not [x & more]
   "Logical NOT. Single arg: (not x). Multiple args: (not a b c) = (and (not a) (not b) (not c))."
@@ -424,25 +424,25 @@
   "Construct a pair with head and tail."
   (%pair a b))
 
-## ── Collection mutation ─────────────────────────────────────────────
-## Defined in stdlib (same compilation unit as user code) so the region
-## solver inlines the Lambda body and sees the data intrinsics, generating
-## the correct escape constraints.
-##
-## The `(match (type-of coll) …)` arms route to the MONOMORPHIC data ops:
-## each arm narrows `coll` to a concrete container family (`:array → Array`,
-## `:@array → MutableArray`, etc.), which is exactly the static proof the
-## silent monomorphic op demands (the operand contract in
-## `hir/typeinfer/contract.rs` — `check_intrinsic_operand_proofs` — rejects
-## an arm whose container is unproven). Routing is the *legality* vehicle: the
-## arms type-check as silent leaves. It is not, on its own, a reclamation win
-## at a `push`/`put` caller — the closure call convention is the residue there.
-## The `:@string` arm routes to the monomorphic `%string-push-mut` (a `-mut`
-## pass-through, so its stranded owned-param container is compensated like the
-## `@array`/`@struct`/`@set` `-mut` arms); the immutable `:string` and both `:bytes`
-## arms keep the polymorphic `%string-push`/`%bytes-push` (no monomorphic `@bytes`
-## byte-copy variant exists yet); the `_` fallbacks keep the polymorphic
-## `%array-push`/`%put`.
+;; ── Collection mutation ─────────────────────────────────────────────
+;; Defined in stdlib (same compilation unit as user code) so the region
+;; solver inlines the Lambda body and sees the data intrinsics, generating
+;; the correct escape constraints.
+;;
+;; The `(match (type-of coll) …)` arms route to the MONOMORPHIC data ops:
+;; each arm narrows `coll` to a concrete container family (`:array → Array`,
+;; `:@array → MutableArray`, etc.), which is exactly the static proof the
+;; silent monomorphic op demands (the operand contract in
+;; `hir/typeinfer/contract.rs` — `check_intrinsic_operand_proofs` — rejects
+;; an arm whose container is unproven). Routing is the *legality* vehicle: the
+;; arms type-check as silent leaves. It is not, on its own, a reclamation win
+;; at a `push`/`put` caller — the closure call convention is the residue there.
+;; The `:@string` arm routes to the monomorphic `%string-push-mut` (a `-mut`
+;; pass-through, so its stranded owned-param container is compensated like the
+;; `@array`/`@struct`/`@set` `-mut` arms); the immutable `:string` and both `:bytes`
+;; arms keep the polymorphic `%string-push`/`%bytes-push` (no monomorphic `@bytes`
+;; byte-copy variant exists yet); the `_` fallbacks keep the polymorphic
+;; `%array-push`/`%put`.
 
 (defn push [coll val]
   "Append val to coll. Mutates @array/@string/@bytes in place; returns new collection for immutable types."
@@ -458,11 +458,11 @@
               :message (string "push: expected array, string, or bytes, got "
                                (type coll))})))
 
-## Set add is set-only, so — like `push` — the `_` arm ERRORS rather than
-## delegating to a polymorphic fallback native. The two container arms route to
-## the silent monomorphic `%add-set`/`%add-set-mut`, which the region solver
-## collapses when the container type is statically proven (else the runtime match
-## dispatches). Freezing the element is the funnel body's job (prim_add).
+;; Set add is set-only, so — like `push` — the `_` arm ERRORS rather than
+;; delegating to a polymorphic fallback native. The two container arms route to
+;; the silent monomorphic `%add-set`/`%add-set-mut`, which the region solver
+;; collapses when the container type is statically proven (else the runtime match
+;; dispatches). Freezing the element is the funnel body's job (prim_add).
 (defn add [coll val]
   "Add val to a set. For an immutable set, returns a new set with the element added. For a mutable @set, modifies in place and returns the set."
   (match (type-of coll)
@@ -472,9 +472,9 @@
       (error {:error :type-error
               :message (string "add: expected set, got " (type coll))})))
 
-## The polymorphic fallback arm's container is exactly what the dispatch
-## could NOT prove, so it calls the put NativeFn as a value — the runtime-
-## validating dynamic form, like the ordering wrappers' fallback.
+;; The polymorphic fallback arm's container is exactly what the dispatch
+;; could NOT prove, so it calls the put NativeFn as a value — the runtime-
+;; validating dynamic form, like the ordering wrappers' fallback.
 (def dynamic-put %put)
 
 (defn put [coll key & rest]
@@ -492,13 +492,13 @@
       (error {:error :arity-error
               :message "put: too many arguments (expected 2 or 3)"})))
 
-## Remove is struct+set only (an array/string has no key-remove), so — like
-## `add` — the `_` arm ERRORS. The container arms route to the silent monomorphic
-## `%del-struct`/`%del-struct-mut`/`%del-set`/`%del-set-mut`, which the region
-## solver collapses when the container type is statically proven (else the runtime
-## match dispatches on the funnel body, `prim_del`). The `-mut` arms return their
-## container pass-through; the wrapper's container compensation reclaims the
-## owned-param reference they strand (like `add`/`put`/`push`).
+;; Remove is struct+set only (an array/string has no key-remove), so — like
+;; `add` — the `_` arm ERRORS. The container arms route to the silent monomorphic
+;; `%del-struct`/`%del-struct-mut`/`%del-set`/`%del-set-mut`, which the region
+;; solver collapses when the container type is statically proven (else the runtime
+;; match dispatches on the funnel body, `prim_del`). The `-mut` arms return their
+;; container pass-through; the wrapper's container compensation reclaims the
+;; owned-param reference they strand (like `add`/`put`/`push`).
 (defn del [coll key]
   "Delete a key from a struct or an element from a set. For an immutable struct/set, returns a new collection without the key/element. For a mutable @struct/@set, modifies in place and returns it."
   (match (type-of coll)
@@ -510,14 +510,14 @@
       (error {:error :type-error
               :message (string "del: expected struct or set, got " (type coll))})))
 
-## Pop is a `moves_out` REMOVE that mutates in place and returns the removed ELEMENT
-## (not the container), so — unlike `push`/`add`/`del` — it is MUTABLE-only: an
-## immutable array/string/bytes has nothing to remove-in-place, so the `_` arm ERRORS
-## (there is no polymorphic fallback). The three container arms route to the silent
-## monomorphic funnels `%pop`/`%pop-string`/`%pop-bytes`, which the region solver
-## reaches on a proven container. The @array arm's `%pop` moves out a pre-existing heap
-## element (its tail retain is suppressed as redundant); the @string/@bytes arms return
-## a FRESH grapheme / immediate byte and keep theirs.
+;; Pop is a `moves_out` REMOVE that mutates in place and returns the removed ELEMENT
+;; (not the container), so — unlike `push`/`add`/`del` — it is MUTABLE-only: an
+;; immutable array/string/bytes has nothing to remove-in-place, so the `_` arm ERRORS
+;; (there is no polymorphic fallback). The three container arms route to the silent
+;; monomorphic funnels `%pop`/`%pop-string`/`%pop-bytes`, which the region solver
+;; reaches on a proven container. The @array arm's `%pop` moves out a pre-existing heap
+;; element (its tail retain is suppressed as redundant); the @string/@bytes arms return
+;; a FRESH grapheme / immediate byte and keep theirs.
 (defn pop [coll]
   "Remove and return the last element from a mutable @array, @string, or @bytes, mutating it in place. For @array returns the element; for @string the last grapheme (a string); for @bytes the last byte (an int). Errors on an immutable or empty collection."
   (match (type-of coll)
@@ -529,7 +529,7 @@
               :message (string "pop: expected a mutable @array, @string, or @bytes, got "
                                (type coll))})))
 
-## ── Derived predicates and numeric helpers ───────────────────────────
+;; ── Derived predicates and numeric helpers ───────────────────────────
 
 (defn immutable? [x]
   (not (mutable? x)))
@@ -696,10 +696,10 @@
   "Take the first n elements of coll. An array gives an array, an @array an
    @array, and any other collection a list. A :take trait method runs instead
    when coll carries one; a collection driven by :iter is read whole first."
-  # first/rest walk that STOPS after n (never materializes the whole coll), so
-  # `(take k long-list)` is O(k), not O(length). A `(->array coll)` index-walk
-  # trades that for materializing the entire input — an O(length) regression for
-  # the take-a-prefix idiom, measured 4× slower on a 40 000-element list.
+  ; first/rest walk that STOPS after n (never materializes the whole coll), so
+  ; `(take k long-list)` is O(k), not O(length). A `(->array coll)` index-walk
+  ; trades that for materializing the entire input — an O(length) regression for
+  ; the take-a-prefix idiom, measured 4× slower on a 40 000-element list.
   (when (not (integer? n))
     (error {:error :type-error
             :message (string "take: expected integer, got " (type n))}))
@@ -739,18 +739,18 @@
                     (if (or (= i 0) (empty? xs)) xs (go (- i 1) (rest xs))))]
         (go n (if (trait/iterable? coll) (trait/elements coll) coll))))))
 
-## ── Higher-order functions ──────────────────────────────────────────
+;; ── Higher-order functions ──────────────────────────────────────────
 
-## ── The trait arm every operator below carries ──────────────────────
-## Two clauses open each operator's cond, ahead of its type checks, because a
-## with-traits collection can raise from `empty?` — a table that declares
-## :Collection without :empty? is exactly what the third layer expects.
-##
-## The first clause is the per-operator method, which overrides the operator.
-## The second drives :iter, and rebuilds through :Collection :empty/:conj when
-## the operator answers with a collection of the same kind. A builtin family
-## reaches neither: `trait/op` and `trait/iterable?` (src/primitives/traits.rs)
-## answer nil and false for one. docs/traits.md
+;; ── The trait arm every operator below carries ──────────────────────
+;; Two clauses open each operator's cond, ahead of its type checks, because a
+;; with-traits collection can raise from `empty?` — a table that declares
+;; :Collection without :empty? is exactly what the third layer expects.
+;;
+;; The first clause is the per-operator method, which overrides the operator.
+;; The second drives :iter, and rebuilds through :Collection :empty/:conj when
+;; the operator answers with a collection of the same kind. A builtin family
+;; reaches neither: `trait/op` and `trait/iterable?` (src/primitives/traits.rs)
+;; answer nil and false for one. docs/traits.md
 
 (defn map [f coll]
   "Apply f to each element of coll, returning a new collection of the same type. Type-preserving: lists return lists, arrays return arrays, sets return sets. A :map trait method, or :iter with :empty and :conj, carries a collection of any other kind."
@@ -760,8 +760,8 @@
       (trait/iterable? coll)
         (trait/rebuild coll (map f (trait/elements coll)))
       (or (array? coll) (string? coll) (bytes? coll))
-        # A mutable collection's length is read on every step, since f may push
-        # or pop; an immutable one's cannot change (docs/loops.md).
+        ; A mutable collection's length is read on every step, since f may push
+        ; or pop; an immutable one's cannot change (docs/loops.md).
         (let* [len (length coll)
                live (mutable? coll)
                acc @[]]
@@ -776,8 +776,8 @@
           (each item in items
             (add acc (f item)))
           (if (mutable? coll) acc (freeze acc)))
-      # A loop rather than a letrec walker, which would build a closure on
-      # every call.
+      ; A loop rather than a letrec walker, which would build a closure on
+      ; every call.
       (or (pair? coll) (empty? coll))
         (let [@c coll
               @acc ()]
@@ -798,7 +798,7 @@
       (trait/iterable? coll)
         (trait/rebuild coll (filter p (trait/elements coll)))
       (or (array? coll) (string? coll) (bytes? coll))
-        # Read as map reads it: live for a mutable collection.
+        ; Read as map reads it: live for a mutable collection.
         (let* [len (length coll)
                live (mutable? coll)
                acc @[]]
@@ -827,29 +827,29 @@
 
 (def keep filter)
 
-## ── Functional combinators ──────────────────────────────────────────
+;; ── Functional combinators ──────────────────────────────────────────
 
 (defn identity [x]
   x)
 
 (defn complement [f]
-  (fn (& args) (not (f ;args))))
+  (fn (& args) (not (f ...args))))
 
 (defn constantly [x]
   (fn (& _) x))
 
 (defn compose [& fns]
-  (fold (fn (composed f) (fn (& args) (composed (f ;args)))) identity fns))
+  (fold (fn (composed f) (fn (& args) (composed (f ...args)))) identity fns))
 
 (def comp compose)
 
 (defn partial [f & bound]
-  (fn (& args) (f ;bound ;args)))
+  (fn (& args) (f ...bound ...args)))
 
 (defn juxt [& fns]
-  (fn (& args) (map (fn (f) (f ;args)) fns)))
+  (fn (& args) (map (fn (f) (f ...args)) fns)))
 
-## ── Collection search & predicates ──────────────────────────────────
+;; ── Collection search & predicates ──────────────────────────────────
 
 (defn all? [pred coll]
   "Return true when pred is truthy for every element. Short-circuits on the
@@ -967,14 +967,14 @@
 (defn nth [n coll]
   (get coll n))
 
-## ── Collection transforms ───────────────────────────────────────────
+;; ── Collection transforms ───────────────────────────────────────────
 
-## Cell-free top-level drivers for `zip`. Each walk threads `arrs`/`k`/`out` and
-## its accumulator as PARAMETERS to a self-recursive top-level binding, so the
-## walk allocates no closure and no capture cell — the closure-free property
-## `fold` uses (docs/impl/selfrec.md), and the reason for choosing this shape.
-## `zip-tuple-at` conses column `i`'s tuple from the last input backward, so it
-## comes out in order with no reversal pass.
+;; Cell-free top-level drivers for `zip`. Each walk threads `arrs`/`k`/`out` and
+;; its accumulator as PARAMETERS to a self-recursive top-level binding, so the
+;; walk allocates no closure and no capture cell — the closure-free property
+;; `fold` uses (docs/impl/selfrec.md), and the reason for choosing this shape.
+;; `zip-tuple-at` conses column `i`'s tuple from the last input backward, so it
+;; comes out in order with no reversal pass.
 (def zip-tuple-at
   (fn [arrs k i j acc]
     (if (< j 0)
@@ -996,8 +996,8 @@
    shortest input. The first input decides the result's type: an array gives
    an array, an @array an @array, and any other collection a list. Each input
    is read through its :iter trait method when it carries one."
-  # One index walk builds each column tuple directly, over the inputs normalized
-  # to arrays for O(1) positional access.
+  ; One index walk builds each column tuple directly, over the inputs normalized
+  ; to arrays for O(1) positional access.
   (if (empty? colls)
     ()
     (let* [carr (->array colls)
@@ -1032,19 +1032,19 @@
                                          (reverse acc)
                                          (loop (+ i 1) (pair (get c i) acc))))]
                          (loop 0 ())))
-             ## Deep flatten over an explicit cursor stack.
-             ##
-             ## `stack` is a list of cursors, innermost first; each cursor is the
-             ## not-yet-visited tail of one open sequence. `acc` collects output in
-             ## reverse. Descending into a nested sequence pushes a cursor, and
-             ## exhausting one pops it.
-             ##
-             ## The shape buys two properties. Every `walk` call sits in tail
-             ## position, so the trampoline in `execute_bytecode_saving_stack`
-             ## reuses a single frame and the native stack stays flat however long
-             ## the input is. And carrying the remaining work as a stack keeps the
-             ## whole walk O(n) — appending each expansion onto that work instead
-             ## would copy the tail once per nested sequence.
+             ;; Deep flatten over an explicit cursor stack.
+             ;;
+             ;; `stack` is a list of cursors, innermost first; each cursor is the
+             ;; not-yet-visited tail of one open sequence. `acc` collects output in
+             ;; reverse. Descending into a nested sequence pushes a cursor, and
+             ;; exhausting one pops it.
+             ;;
+             ;; The shape buys two properties. Every `walk` call sits in tail
+             ;; position, so the trampoline in `execute_bytecode_saving_stack`
+             ;; reuses a single frame and the native stack stays flat however long
+             ;; the input is. And carrying the remaining work as a stack keeps the
+             ;; whole walk O(n) — appending each expansion onto that work instead
+             ;; would copy the tail once per nested sequence.
              walk (fn (stack acc)
                     (if (empty? stack)
                       (reverse acc)
@@ -1321,7 +1321,7 @@
       (let [key (if (= (length args) 1) (first args) (string args))]
         (if (has? cache key)
           (get cache key)
-          (let [result (f ;args)]
+          (let [result (f ...args)]
             (put cache key result)
             result))))))
 
@@ -1439,7 +1439,7 @@
 
 (def sort-by-cmp sort-with)
 
-## ── Time utilities ──────────────────────────────────────────────────
+;; ── Time utilities ──────────────────────────────────────────────────
 
 (defn time/stopwatch []
   (fiber/new (fn ()
@@ -1451,7 +1451,7 @@
     (let [result (thunk)]
       (list result (- (clock/monotonic) start)))))
 
-## ── VM query wrappers ───────────────────────────────────────────────
+;; ── VM query wrappers ───────────────────────────────────────────────
 
 (defn call-count [f]
   (vm/query "call-count" f))
@@ -1503,10 +1503,10 @@
        (let [v (fiber/value f)]
          (and (struct? v) (= (get v :error) :capability-denied)))))
 
-## ── Arena introspection ─────────────────────────────────────────────
+;; ── Arena introspection ─────────────────────────────────────────────
 
 
-## ── Control flow graph rendering ────────────────────────────────────
+;; ── Control flow graph rendering ────────────────────────────────────
 
 (defn fn/cfg-label (cfg)
   "Build the label string from a CFG struct's metadata."
@@ -1605,8 +1605,8 @@
                term-display (get block :term-display)
                term-kind (get block :term-kind)
                edges (get block :edges)
-               # Choose node shape based on terminator kind
-               # All labels are quoted to avoid parser issues with special chars
+               ; Choose node shape based on terminator kind
+               ; All labels are quoted to avoid parser issues with special chars
                open-delim (cond
                             (= term-kind :branch) "{\""
                             (= term-kind :return) "([\""
@@ -1616,7 +1616,7 @@
                              (= term-kind :branch) "\"}"
                              (= term-kind :return) "\"])"
                              (= term-kind :yield) "\"}}"
-                             true "\"]")  # Build node content with compact instructions
+                             true "\"]")  ; Build node content with compact instructions
                @content (-> (append "block" lbl)
                             (append "<br/>"))]
           (each instr display
@@ -1624,12 +1624,12 @@
               content
               (-> content
                   (append "<br/>")
-                  (append (mmd-escape instr)))))  # Add terminator separator and terminator
+                  (append (mmd-escape instr)))))  ; Add terminator separator and terminator
           (assign
             content
             (-> content
                 (append "<br/>---<br/>")
-                (append (mmd-escape term-display))))  # Emit node with shape
+                (append (mmd-escape term-display))))  ; Emit node with shape
           (assign
             result
             (-> result
@@ -1638,7 +1638,7 @@
                 (append open-delim)
                 (append content)
                 (append close-delim)
-                (append "\n")))  # Apply style class
+                (append "\n")))  ; Apply style class
           (let [cls (cond
                       (= lbl (string (get cfg :entry))) "entry"
                       (= term-kind :return) "ret"
@@ -1652,7 +1652,7 @@
                   (append lbl)
                   (append " ")
                   (append cls)
-                  (append "\n"))))  # Emit edges
+                  (append "\n"))))  ; Emit edges
           (each edge edges
             (assign
               result
@@ -1691,7 +1691,7 @@
                 :expected |:mermaid :dot|
                 :message (string "unknown format: " fmt)}))))
 
-## ── Struct operations ───────────────────────────────────────────────
+;; ── Struct operations ───────────────────────────────────────────────
 
 (defn merge [a b]
   "Merge struct b into struct a. Both must be structs of the same mutability.
@@ -1718,16 +1718,16 @@
             (put result k (get b k)))
           (if (mutable? a) result (freeze result)))))))
 
-## ── Stream combinators ─────────────────────────────────────────────
-##
-## Streams are fibers with :yield mask. A read stream yields values
-## when resumed. Sink combinators consume a stream to completion and
-## return a result. Transform combinators return a new fiber wrapping
-## a source. Port-to-stream converters return fibers backed by an
-## open port.
-##
-## All port-backed streams must be consumed inside a scheduler context
-## (ev/spawn or ev/with-scheduler) because port I/O emits :io.
+;; ── Stream combinators ─────────────────────────────────────────────
+;;
+;; Streams are fibers with :yield mask. A read stream yields values
+;; when resumed. Sink combinators consume a stream to completion and
+;; return a result. Transform combinators return a new fiber wrapping
+;; a source. Port-to-stream converters return fibers backed by an
+;; open port.
+;;
+;; All port-backed streams must be consumed inside a scheduler context
+;; (ev/spawn or ev/with-scheduler) because port I/O emits :io.
 
 (def stream/done? fiber/done?)
 
@@ -1888,31 +1888,31 @@
                        (break))
                      (port/write port val))))) |:yield|))
 
-## ── Standard port parameters ────────────────────────────────────────
+;; ── Standard port parameters ────────────────────────────────────────
 
 (def *stdin* (parameter (port/stdin)))
 (def *stdout* (parameter (port/stdout)))
 (def *stderr* (parameter (port/stderr)))
 
-## ── Scheduler ───────────────────────────────────────────────────────
+;; ── Scheduler ───────────────────────────────────────────────────────
 
 (def *spawn* (make-parameter nil))
 (def *scheduler* (make-parameter nil))
 (def *io-backend* (make-parameter nil))
 
-## How long an idle I/O worker thread waits for another operation before it
-## retires, in seconds. nil takes the runtime's default; 0 turns worker reuse
-## off, so every operation starts and ends a thread of its own. A scheduler
-## reads this when it makes its backend, so bind it around the `ev/run` whose
-## I/O it should govern.
+;; How long an idle I/O worker thread waits for another operation before it
+;; retires, in seconds. nil takes the runtime's default; 0 turns worker reuse
+;; off, so every operation starts and ends a thread of its own. A scheduler
+;; reads this when it makes its backend, so bind it around the `ev/run` whose
+;; I/O it should govern.
 (def *io-keepalive* (make-parameter nil))
 
-## The table import/load keeps compiled forms in: path → {:text :thunk}. It
-## holds nil until ev/run binds a table, so that no two threads share one
-## (docs/modules.md). It is not exported.
+;; The table import/load keeps compiled forms in: path → {:text :thunk}. It
+;; holds nil until ev/run binds a table, so that no two threads share one
+;; (docs/modules.md). It is not exported.
 (def *compiled-forms* (make-parameter nil))
 
-## ── Output ──────────────────────────────────────────────────────────
+;; ── Output ──────────────────────────────────────────────────────────
 
 (defn print [& args]
   "Write values to *stdout*, no newline. Respects *stdout* rebinding."
@@ -1938,10 +1938,10 @@
     (port/write stderr (string (apply string args) "\n"))
     (port/flush stderr)))
 
-## ── File contents ───────────────────────────────────────────────────
-##
-## Each call opens a port on its file and closes it whether the call succeeds
-## or fails, so a cancel stops it as it stops a port call (docs/io/files.md).
+;; ── File contents ───────────────────────────────────────────────────
+;;
+;; Each call opens a port on its file and closes it whether the call succeeds
+;; or fails, so a cancel stops it as it stops a port call (docs/io/files.md).
 
 (defn file-string [who x]
   "Answer x, or raise the :type-error that names `who` when x is no string."
@@ -2001,16 +2001,16 @@
           (assign chunk (port/read src 65536))))))
   true)
 
-## ── Spawn ───────────────────────────────────────────────────────────
+;; ── Spawn ───────────────────────────────────────────────────────────
 
-## The capability bits that carry a denial and no request of a scheduler's
-## protocol. A new capability bit joins this set, and every mask and deny set
-## built from it gains the bit (docs/signals/capabilities.md).
+;; The capability bits that carry a denial and no request of a scheduler's
+;; protocol. A new capability bit joins this set, and every mask and deny set
+;; built from it gains the bit (docs/signals/capabilities.md).
 (def denial-bits |:exec :ffi :gpu :os-signal :fs :net :ambient :inspect|)
 
-## The mask of a fiber a scheduler runs. :io, :wait, :import and :error are the
-## scheduler's protocol. Each denial bit is there so that a denial reaches the
-## scheduler, which refuses it.
+;; The mask of a fiber a scheduler runs. :io, :wait, :import and :error are the
+;; scheduler's protocol. Each denial bit is there so that a denial reaches the
+;; scheduler, which refuses it.
 (def spawn-mask (union |:error :io :wait :import| denial-bits))
 
 (defn ev/spawn [closure]
@@ -2027,11 +2027,11 @@
   (fiber/new (fn [] ((get request :loader) request)) spawn-mask
              :deny (difference (fiber/caps) (fiber/caps importer))))
 
-## ── Bounds on a wait ────────────────────────────────────────────────
-##
-## The waits written here take `:timeout` in seconds and `:deadline`, a
-## (clock/monotonic) reading, as the primitives do (docs/io/timeout.md). They
-## refuse the same values, with the same error kinds.
+;; ── Bounds on a wait ────────────────────────────────────────────────
+;;
+;; The waits written here take `:timeout` in seconds and `:deadline`, a
+;; (clock/monotonic) reading, as the primitives do (docs/io/timeout.md). They
+;; refuse the same values, with the same error kinds.
 
 (defn check-bounds [who timeout deadline]
   "Refuse a :timeout that is not a finite, non-negative number of seconds, or a
@@ -2062,7 +2062,7 @@
       (nil? deadline) by-timeout
       true (min by-timeout deadline))))
 
-## ── Async scheduler ─────────────────────────────────────────────────
+;; ── Async scheduler ─────────────────────────────────────────────────
 
 (defn make-async-scheduler ()
   "Create an async scheduler. Returns {:spawn fn :pump fn :shutdown fn}.
@@ -2071,21 +2071,21 @@
    :shutdown — (fn [&named timeout deadline]) signal shutdown; pump-fn executes it."
   (let [backend (io/backend :async (*io-keepalive*))
         runnable @[]
-        queued @{}  # fiber → how many places it holds in runnable
-        pending @{}  # id → fiber (I/O submissions)
-        fiber-io @{}  # fiber → id (reverse lookup for io/cancel)
-        fiber-park @{}  # fiber → park key (reverse lookup for queue eviction)
-        fiber-join @{}  # fiber → fiber it joined (reverse lookup for list eviction)
-        waiters @{}  # target-fiber → @[waiting-fibers...]
-        select-sets @{}  # waiting-fiber → @{:candidates [...] :woken @[false]}
-        completed @{}  # fiber → :ok | :error (already-completed fibers)
-        joined @||  # set of fibers whose result was observed
-        entry-fibers @||  # set of the program's own fibers (see retire-fiber)
-        scheduler-killed @||  # set of fibers we aborted at teardown (suppress their injected :shutdown)
-        shutdown-req @[nil]  # nil = running, else the [timeout deadline] ev/shutdown named
+        queued @{}  ; fiber → how many places it holds in runnable
+        pending @{}  ; id → fiber (I/O submissions)
+        fiber-io @{}  ; fiber → id (reverse lookup for io/cancel)
+        fiber-park @{}  ; fiber → park key (reverse lookup for queue eviction)
+        fiber-join @{}  ; fiber → fiber it joined (reverse lookup for list eviction)
+        waiters @{}  ; target-fiber → @[waiting-fibers...]
+        select-sets @{}  ; waiting-fiber → @{:candidates [...] :woken @[false]}
+        completed @{}  ; fiber → :ok | :error (already-completed fibers)
+        joined @||  ; set of fibers whose result was observed
+        entry-fibers @||  ; set of the program's own fibers (see retire-fiber)
+        scheduler-killed @||  ; set of fibers we aborted at teardown (suppress their injected :shutdown)
+        shutdown-req @[nil]  ; nil = running, else the [timeout deadline] ev/shutdown named
         park-queues @{}
         forwarded-pending @{}
-        aborting @{}]  # fiber → error an abort raises when its operation answers
+        aborting @{}]  ; fiber → error an abort raises when its operation answers
     (defn cleanup-select [waiter entry]
       "Delete a select-set entry after resolution."
       (del select-sets waiter))
@@ -2190,59 +2190,59 @@
                                              (handle-fiber-after-resume waiter)))))))
 
              complete-fiber (fn [fiber status]
-                              "Handle fiber completion: wake join and select waiters."  # Record completion
+                              "Handle fiber completion: wake join and select waiters."  ; Record completion
                               (put completed fiber status)
-                              # Leave the queue of work the loop has yet to run, on the rule that
-                              # takes a terminated fiber out of a park queue and a waiter list. A
-                              # fiber aborted before the loop ever reached it is sitting there;
-                              # left there it is resumed once more and completes a second time,
-                              # writing a record for a failure whose mark `retire-fiber` already
-                              # dropped, which the loop's tail then reads as a failure nobody
-                              # observed. A fiber that ran was taken off the queue first, so
-                              # only one still counted there costs a scan.
+                              ; Leave the queue of work the loop has yet to run, on the rule that
+                              ; takes a terminated fiber out of a park queue and a waiter list. A
+                              ; fiber aborted before the loop ever reached it is sitting there;
+                              ; left there it is resumed once more and completes a second time,
+                              ; writing a record for a failure whose mark `retire-fiber` already
+                              ; dropped, which the loop's tail then reads as a failure nobody
+                              ; observed. A fiber that ran was taken off the queue first, so
+                              ; only one still counted there costs a scan.
                               (when (has? queued fiber)
                                 (leave-array runnable fiber)
                                 (del queued fiber))
-                              # Give back the operation this fiber was waiting on. `pending` and
-                              # `fiber-io` are the two halves of one pairing, so both go; the
-                              # submission itself is cancelled because the only fiber that could
-                              # read its result is this one, and it is finished. Left behind, the
-                              # operation holds a worker and a descriptor, and keeps `step` from
-                              # ever reporting :done.
+                              ; Give back the operation this fiber was waiting on. `pending` and
+                              ; `fiber-io` are the two halves of one pairing, so both go; the
+                              ; submission itself is cancelled because the only fiber that could
+                              ; read its result is this one, and it is finished. Left behind, the
+                              ; operation holds a worker and a descriptor, and keeps `step` from
+                              ; ever reporting :done.
                               (let [id (get fiber-io fiber)]
                                 (when (not (nil? id))
                                   (del fiber-io fiber)
                                   (del pending id)
                                   (io/cancel backend id)))
-                              # An abort waiting on that answer has nothing left to raise in.
+                              ; An abort waiting on that answer has nothing left to raise in.
                               (del aborting fiber)
                               (leave-waits fiber)
-                              # Wake join waiters with [ok? value] pair
+                              ; Wake join waiters with [ok? value] pair
                               (let [ws (get waiters fiber)]
                                 (when (not (nil? ws))
-                                  # Take each waiter off the live list rather than walking a copy
-                                  # of it. Resuming one waiter runs that waiter's own code before
-                                  # the next is reached, and an `ev/abort` in there evicts a
-                                  # sibling from this very array.
+                                  ; Take each waiter off the live list rather than walking a copy
+                                  ; of it. Resuming one waiter runs that waiter's own code before
+                                  ; the next is reached, and an `ev/abort` in there evicts a
+                                  ; sibling from this very array.
                                   (let [pair [(= status :ok) (fiber/value fiber)]]
                                     (while (> (length ws) 0)
                                       (let [w (get ws 0)]
                                         (remove ws 0)
                                         (del fiber-join w)
-                                        # A waiter on a fiber the teardown aborted raises the same
-                                        # :shutdown, so the teardown aborted the waiter too.
+                                        ; A waiter on a fiber the teardown aborted raises the same
+                                        ; :shutdown, so the teardown aborted the waiter too.
                                         (when (contains? scheduler-killed fiber)
                                           (add scheduler-killed w))
                                         (fiber/resume w pair)
                                         (handle-fiber-after-resume w))))
-                                  (del waiters fiber))  # Wake select waiters
+                                  (del waiters fiber))  ; Wake select waiters
                                 (wake-select-waiters fiber))
-                              # A success record has no reader — the loop's tail raises failures
-                              # alone, and a join that arrives later re-derives the status from the
-                              # fiber — so it is retired HERE, not at a join that may never come.
-                              # `retire-fiber` keeps a failure and keeps the program's own fibers;
-                              # what it drops is the per-spawn record a server that never joins its
-                              # handler fiber would otherwise pay for every request it ever served.
+                              ; A success record has no reader — the loop's tail raises failures
+                              ; alone, and a join that arrives later re-derives the status from the
+                              ; fiber — so it is retired HERE, not at a join that may never come.
+                              ; `retire-fiber` keeps a failure and keeps the program's own fibers;
+                              ; what it drops is the per-spawn record a server that never joins its
+                              ; handler fiber would otherwise pay for every request it ever served.
                               (retire-fiber fiber))
 
              get-completion (fn [fiber]
@@ -2277,15 +2277,15 @@
                            "Handle a :join wait request. Resumes caller with [ok? value]."
                            (add joined target)
                            (let [comp (get-completion target)]
-                             (if (not (nil? comp))  # Already completed — resume immediately
+                             (if (not (nil? comp))  ; Already completed — resume immediately
                                (begin
-                                 # A joiner of a fiber the teardown aborted raises the same
-                                 # :shutdown, as one woken from the waiter list does.
+                                 ; A joiner of a fiber the teardown aborted raises the same
+                                 ; :shutdown, as one woken from the waiter list does.
                                  (when (contains? scheduler-killed target)
                                    (add scheduler-killed caller))
                                  (fiber/resume caller
                                    [(= comp :ok) (fiber/value target)])
-                                 (handle-fiber-after-resume caller))  # Still running — park caller on target's join waiter list
+                                 (handle-fiber-after-resume caller))  ; Still running — park caller on target's join waiter list
                                (let [ws (or (get waiters target)
                                           (let [w @[]]
                                             (put waiters target w)
@@ -2296,18 +2296,18 @@
              handle-select (fn [caller candidates]
                              "Handle a :select wait request."
 
-                             # Check if any candidate already completed (records completion lazily
-                             # via get-completion so the scheduler stays consistent).
+                             ; Check if any candidate already completed (records completion lazily
+                             ; via get-completion so the scheduler stays consistent).
                              (let [done (find
                                           (fn [f]
                                             (not (nil? (get-completion f))))
                                           candidates)]
-                               (if done  # Immediate: resume with the completed fiber
+                               (if done  ; Immediate: resume with the completed fiber
                                  (begin
                                    (fiber/resume caller done)
                                    (handle-fiber-after-resume caller))
-                                 # Park with a select set — wake-select-waiters scans select-sets directly,
-                                 # so we don't add to the waiters map (that's for join waiters only).
+                                 ; Park with a select set — wake-select-waiters scans select-sets directly,
+                                 ; so we don't add to the waiters map (that's for join waiters only).
                                  (let [entry @{:candidates candidates
                                                :woken @[false]}]
                                    (put select-sets caller entry)))))
@@ -2338,10 +2338,10 @@
              handle-abort (fn [caller target]
                             "Handle an :abort wait request."
                             (add joined target)
-                            # get-completion records the completion if target has already
-                            # transitioned to :dead/:error but the scheduler hadn't noticed yet.
-                            # Without this, the guard below would pass and the abort would
-                            # cancel and raise in a fiber that has already finished.
+                            ; get-completion records the completion if target has already
+                            ; transitioned to :dead/:error but the scheduler hadn't noticed yet.
+                            ; Without this, the guard below would pass and the abort would
+                            ; cancel and raise in a fiber that has already finished.
                             (when (nil? (get-completion target))
                               (abort-fiber target {:error :aborted}))
                             (fiber/resume caller nil)
@@ -2353,13 +2353,13 @@
                            (let* [key (request :key)
                                   val-box (request :val)
                                   expected (request :expected)]
-                             (if (= (unbox val-box) expected)  # Value matches — park the fiber (stays suspended)
+                             (if (= (unbox val-box) expected)  ; Value matches — park the fiber (stays suspended)
                                (let [q (or (park-queues key)
                                          (let [q @[]]
                                            (put park-queues key q)
                                            q))]
                                  (put fiber-park caller key)
-                                 (push q caller))  # Value changed — spurious wakeup avoidance, resume immediately
+                                 (push q caller))  ; Value changed — spurious wakeup avoidance, resume immediately
                                (begin
                                  (fiber/resume caller :ok)
                                  (handle-fiber-after-resume caller)))))
@@ -2453,8 +2453,8 @@
                                              (cond
                                                (fiber/signaled? fiber :error)
                                                  (complete-fiber fiber :error)
-                                               # A denial the fiber carries from its spawner. The scheduler did
-                                               # not impose it, so it refuses the call rather than answer it.
+                                               ; A denial the fiber carries from its spawner. The scheduler did
+                                               ; not impose it, so it refuses the call rather than answer it.
                                                (fiber/denied? fiber)
                                                  (begin
                                                    (fiber/refuse fiber
@@ -2480,9 +2480,9 @@
                                                (fiber/signaled? fiber :wait)
                                                  (handle-wait fiber
                                                    (fiber/value fiber))
-                                               # Run the request's loader on a loader fiber, and join the
-                                               # importer to it, so the importer resumes with [ok? value]
-                                               # (docs/scheduler.md).
+                                               ; Run the request's loader on a loader fiber, and join the
+                                               ; importer to it, so the importer resumes with [ok? value]
+                                               ; (docs/scheduler.md).
                                                (fiber/signaled? fiber :import)
                                                  (let [lf (import/loader-fiber
                                                             fiber
@@ -2503,18 +2503,18 @@
                   (del pending id)
                   (del fiber-io fiber)
                   (del aborting fiber)
-                  # Deliver only to a fiber still waiting for this result. A
-                  # fiber can terminate by a path the scheduler did not
-                  # route — `fiber/abort` injects an error the fiber's own
-                  # `protect` catches, so it runs to :dead with this
-                  # operation still in flight. `get-completion` records
-                  # such a death the first time we look, and the result
-                  # goes nowhere. Resuming instead raises "cannot resume
-                  # completed fiber" out of the loop, at whatever line the
-                  # program is pumping from.
-                  #
-                  # An abort that waited for this answer raises now, whatever
-                  # the answer says: the operation has ended.
+                  ; Deliver only to a fiber still waiting for this result. A
+                  ; fiber can terminate by a path the scheduler did not
+                  ; route — `fiber/abort` injects an error the fiber's own
+                  ; `protect` catches, so it runs to :dead with this
+                  ; operation still in flight. `get-completion` records
+                  ; such a death the first time we look, and the result
+                  ; goes nowhere. Resuming instead raises "cannot resume
+                  ; completed fiber" out of the loop, at whatever line the
+                  ; program is pumping from.
+                  ;
+                  ; An abort that waited for this answer raises now, whatever
+                  ; the answer says: the operation has ended.
                   (when (nil? (get-completion fiber))
                     (cond
                       (not (nil? abort)) (fiber/abort fiber abort)
@@ -2527,8 +2527,8 @@
                     (push fwd:queue c)
                     (rebox fwd:wake-box (+ (unbox fwd:wake-box) 1))
                     (add wake-keys fwd:wake-key))))))
-          # Once every completion is queued, wake each child scheduler that
-          # one was forwarded for, and no other.
+          ; Once every completion is queued, wake each child scheduler that
+          ; one was forwarded for, and no other.
           (each key in (->array wake-keys)
             (wake-parked key (length (or (get park-queues key) [])) nil))))
 
@@ -2560,18 +2560,18 @@
         "Abort every fiber that waits, deliver answers until the bound passes,
        then cancel stragglers."
 
-        # Phase 1: abort every fiber waiting on I/O, as `ev/abort` does: its
-        # operation is cancelled, and the :shutdown is raised in it when the
-        # operation answers, in Phase 2. Record them as scheduler-killed so
-        # the unjoined-error tail does not re-surface our injected :shutdown
-        # as a user error.
+        ; Phase 1: abort every fiber waiting on I/O, as `ev/abort` does: its
+        ; operation is cancelled, and the :shutdown is raised in it when the
+        ; operation answers, in Phase 2. Record them as scheduler-killed so
+        ; the unjoined-error tail does not re-surface our injected :shutdown
+        ; as a user error.
         (each [_ fiber] in (pairs pending)
           (add scheduler-killed fiber)
           (abort-fiber fiber {:error :shutdown}))
 
-        # Phase 1b: abort futex-parked fibers. Without this, long-lived
-        # fibers blocked on (chan:take), sync locks, etc. never get cleaned
-        # up and `step` never sees park-queues empty.
+        ; Phase 1b: abort futex-parked fibers. Without this, long-lived
+        ; fibers blocked on (chan:take), sync locks, etc. never get cleaned
+        ; up and `step` never sees park-queues empty.
         (let [snapshot (pairs park-queues)]
           (each [k _] in snapshot
             (del park-queues k))
@@ -2581,16 +2581,16 @@
               (let [[ok? _] (protect (fiber/abort fiber {:error :shutdown}))]
                 (when ok? (handle-fiber-after-resume fiber))))))
 
-        # Phase 2: deliver the answers until the bound passes. Each cancelled
-        # operation's answer raises its fiber's :shutdown, and the fibers
-        # unwind; an operation their cleanup submits is delivered as any is.
+        ; Phase 2: deliver the answers until the bound passes. Each cancelled
+        ; operation's answer raises its fiber's :shutdown, and the fibers
+        ; unwind; an operation their cleanup submits is delivered as any is.
         (let [until (wait-until "ev/shutdown" timeout deadline)]
           (when until
             (while (and (> (+ (length runnable) (length pending)) 0)
                         (< (clock/monotonic) until))
               (drain-runnable)
               (when (> (length pending) 0) (process-completions nil until)))))
-        # Phase 3: cancel any stragglers and their pending I/O
+        ; Phase 3: cancel any stragglers and their pending I/O
         (each [id fiber] in (pairs pending)
           (del pending id)
           (del fiber-io fiber)
@@ -2687,33 +2687,33 @@
            :marks (length joined)
            :parks (freeze parks)}))
 
-      {:spawn  # scheduler-fn: register fiber
+      {:spawn  ; scheduler-fn: register fiber
          (fn (fiber)
            (enqueue fiber)
            fiber)
        :step step
        :report report
-       # pump-fn: the event loop, and program-completion teardown. When called
-       # with the program's fibers (its thunks), the loop ends as soon as THEY
-       # have all completed.  Each iteration first drains runnable work without
-       # blocking (step :timeout 0); once the program's fibers are done it shuts
-       # the scheduler down — aborting every remaining fiber uniformly
-       # (do-shutdown) rather than blocking forever on orphans that can
-       # never complete on their own (a futex never woken, a reader on a
-       # socket the program never closed).  This is NOT a fiber taxonomy:
-       # `entry` is simply the program; everything else is torn down
-       # identically.  Called with no fibers, as ev/run-on calls it, it runs
-       # until the scheduler is globally idle.
+       ; pump-fn: the event loop, and program-completion teardown. When called
+       ; with the program's fibers (its thunks), the loop ends as soon as THEY
+       ; have all completed.  Each iteration first drains runnable work without
+       ; blocking (step :timeout 0); once the program's fibers are done it shuts
+       ; the scheduler down — aborting every remaining fiber uniformly
+       ; (do-shutdown) rather than blocking forever on orphans that can
+       ; never complete on their own (a futex never woken, a reader on a
+       ; socket the program never closed).  This is NOT a fiber taxonomy:
+       ; `entry` is simply the program; everything else is torn down
+       ; identically.  Called with no fibers, as ev/run-on calls it, it runs
+       ; until the scheduler is globally idle.
        :pump (fn (& entry)
                (let [have-entry (> (length entry) 0)
-                     # `completed` is the scheduler's own record of every fiber it
-                     # has finished with — `complete-fiber` writes it from
-                     # `handle-fiber-after-resume`, which is where the paused-carrying-
-                     # :error case is already decided. Asking the fiber's status
-                     # again here would ask a different question and get a different
-                     # answer: a fiber that stopped on an error still reports :paused,
-                     # so a status test reads a failed program as one still running and
-                     # waits for it against orphans that can never finish on their own.
+                     ; `completed` is the scheduler's own record of every fiber it
+                     ; has finished with — `complete-fiber` writes it from
+                     ; `handle-fiber-after-resume`, which is where the paused-carrying-
+                     ; :error case is already decided. Asking the fiber's status
+                     ; again here would ask a different question and get a different
+                     ; answer: a fiber that stopped on an error still reports :paused,
+                     ; so a status test reads a failed program as one still running and
+                     ; waits for it against orphans that can never finish on their own.
                      all-done? (fn (fs)
                                  (let [@d true]
                                    (each f in fs
@@ -2722,26 +2722,26 @@
                                    d))]
                  (block :loop
                    (forever
-                     # Drain all currently-runnable work without blocking on I/O.
+                     ; Drain all currently-runnable work without blocking on I/O.
                      (when (= (step :timeout 0) :done) (break :loop nil))
-                     # Program complete?  Tear down instead of waiting on orphans.
+                     ; Program complete?  Tear down instead of waiting on orphans.
                      (when (and have-entry (all-done? entry))
                        (do-shutdown :timeout 0.1)
                        (break :loop nil))
-                     # Live program work remains — block for the next I/O event.
+                     ; Live program work remains — block for the next I/O event.
                      (when (= (step) :done) (break :loop nil)))))
-               # Crash on unjoined errored fibers — never swallow errors silently.
-               # scheduler-killed fibers are excluded: we injected their :shutdown
-               # at teardown time, so re-raising would surface our own signal as a
-               # user error.
-               # fiber/propagate, not (error (fiber/value fiber)): re-raising the
-               # fiber's own signal carries the location of the form that raised it,
-               # which a fresh raise of the payload would replace with this line.
-               #
-               # The fiber to raise is chosen BEFORE the records are dropped, and
-               # raised after: `fiber/propagate` leaves through the signal machinery,
-               # so a `forget-fibers` sitting behind it would be skipped on exactly
-               # the runs a caller catches the error and keeps going.
+               ; Crash on unjoined errored fibers — never swallow errors silently.
+               ; scheduler-killed fibers are excluded: we injected their :shutdown
+               ; at teardown time, so re-raising would surface our own signal as a
+               ; user error.
+               ; fiber/propagate, not (error (fiber/value fiber)): re-raising the
+               ; fiber's own signal carries the location of the form that raised it,
+               ; which a fresh raise of the payload would replace with this line.
+               ;
+               ; The fiber to raise is chosen BEFORE the records are dropped, and
+               ; raised after: `fiber/propagate` leaves through the signal machinery,
+               ; so a `forget-fibers` sitting behind it would be skipped on exactly
+               ; the runs a caller catches the error and keeps going.
                (let [@unjoined nil]
                  (each [fiber status] in (pairs completed)
                    (when (and (nil? unjoined) (= status :error)
@@ -2750,14 +2750,14 @@
                      (assign unjoined fiber)))
                  (forget-fibers)
                  (when (not (nil? unjoined)) (fiber/propagate unjoined))))
-       :shutdown  # shutdown-fn: signal shutdown
+       :shutdown  ; shutdown-fn: signal shutdown
          (fn [&named timeout deadline]
            (check-bounds "ev/shutdown" timeout deadline)
            (put shutdown-req 0 [timeout deadline]))
-       # mark-joined-fn: mark one of the program's own fibers as observed, which
-       # suppresses the unjoined-error crash, and exempt it from retirement,
-       # because `:pump` reads its completion record to know the program
-       # finished.
+       ; mark-joined-fn: mark one of the program's own fibers as observed, which
+       ; suppresses the unjoined-error crash, and exempt it from retirement,
+       ; because `:pump` reads its completion record to know the program
+       ; finished.
        :mark-joined (fn (fiber)
                       (add joined fiber)
                       (add entry-fibers fiber))
@@ -2828,30 +2828,30 @@
             fibers @[]]
         (each t in thunks
           (push fibers (ev/spawn t)))
-        # ev/run owns its thunk fibers: mark them joined so :pump's
-        # unjoined-error tail won't re-raise them — we surface the first
-        # error ourselves below.
+        ; ev/run owns its thunk fibers: mark them joined so :pump's
+        ; unjoined-error tail won't re-raise them — we surface the first
+        ; error ourselves below.
         (each f in fibers
           (mark f))
-        # Run the program; :pump drains runnable work, and once these
-        # fibers complete it tears the scheduler down, aborting every
-        # remaining (un-awaited) fiber uniformly — see :pump's note.
+        ; Run the program; :pump drains runnable work, and once these
+        ; fibers complete it tears the scheduler down, aborting every
+        ; remaining (un-awaited) fiber uniformly — see :pump's note.
         (apply (get sched :pump) fibers)
-        # Propagate the first error among our thunks; else the last
-        # thunk's value.
+        ; Propagate the first error among our thunks; else the last
+        ; thunk's value.
         (def @result nil)
         (def @failed nil)
         (each f in fibers
           (when (and (nil? failed) (fiber-failed? f)) (assign failed f)))
-        # fiber/propagate, not (error (fiber/value f)): re-raising the
-        # fiber's own signal carries the location of the form that raised it,
-        # which a fresh raise of the payload would replace with this line.
-        (when (not (nil? failed)) (fiber/propagate failed))  # Return the last fiber's value
+        ; fiber/propagate, not (error (fiber/value f)): re-raising the
+        ; fiber's own signal carries the location of the form that raised it,
+        ; which a fresh raise of the payload would replace with this line.
+        (when (not (nil? failed)) (fiber/propagate failed))  ; Return the last fiber's value
         (when (> (length fibers) 0)
           (assign result (fiber/value (get fibers (- (length fibers) 1)))))
         result))))
 
-## ── Structured concurrency primitives ───────────────────────────────
+;; ── Structured concurrency primitives ───────────────────────────────
 
 (defn emit-wait [request]
   "Emit a :wait signal. Guards against use outside async scheduler."
@@ -2879,7 +2879,7 @@
    Sequence: joins each in order, returns array of results."
   (if (fiber? target)
     (let [[ok? val] (emit-wait {:op :join :fiber target})]
-      (if ok? val (error val)))  # Sequence of fibers
+      (if ok? val (error val)))  ; Sequence of fibers
     (let [results @[]]
       (each f in target
         (push results (ev/join f)))
@@ -2889,7 +2889,7 @@
   "Like ev/join but never signals an error. Returns [ok? value].
    Sequence: returns [[ok? value] ...]."
   (if (fiber? target)
-    (emit-wait {:op :join :fiber target})  # Sequence of fibers
+    (emit-wait {:op :join :fiber target})  ; Sequence of fibers
     (let [results @[]]
       (each f in target
         (push results (ev/join-protected f)))
@@ -2955,23 +2955,23 @@
                          f))]
     (let [body-fiber (ev/spawn (fn [] (body-fn scope-spawn)))]
       (push scope-fibers body-fiber)
-      (push pool body-fiber)  # Monitor all fibers — detect errors from any fiber immediately
+      (push pool body-fiber)  ; Monitor all fibers — detect errors from any fiber immediately
       (def @body-val nil)
       (def @first-error nil)
       (block :done
         (forever
           (let [done (next)]
             (when (nil? done) (break :done nil))
-            # Use ev/join-protected to get the scheduler's view of completion
-            # status (fiber/status stays :paused for caught errors).
+            ; Use ev/join-protected to get the scheduler's view of completion
+            ; status (fiber/status stays :paused for caught errors).
             (let [[ok? val] (ev/join-protected done)]
               (when (= done body-fiber) (assign body-val val))
               (when (and (not ok?) (nil? first-error))
                 (assign first-error val)
 
-                # Abort all remaining fibers — check :paused (running/waiting)
-                # and :new (not yet started). handle-abort is a no-op for
-                # already-completed fibers.
+                ; Abort all remaining fibers — check :paused (running/waiting)
+                ; and :new (not yet started). handle-abort is a no-op for
+                ; already-completed fibers.
                 (each f in scope-fibers
                   (let [s (fiber/status f)]
                     (when (or (= s :paused) (= s :new)) (ev/abort f)))))))))
@@ -2995,7 +2995,7 @@
           (assign todo (rest todo))
           (put fiber->idx fiber n)
           (push pool fiber)
-          (assign n (+ n 1))))  # Drain + backfill
+          (assign n (+ n 1))))  ; Drain + backfill
       (forever
         (let [done (next)]
           (when (nil? done) (break nil))
@@ -3006,10 +3006,10 @@
               (assign todo (rest todo))
               (put fiber->idx fiber n)
               (push pool fiber)
-              (assign n (+ n 1))))))  # Collect in input order
+              (assign n (+ n 1))))))  ; Collect in input order
       (map (fn [i] (get results i)) (range 0 n)))))
 
-## ── TCP ─────────────────────────────────────────────────────────────
+;; ── TCP ─────────────────────────────────────────────────────────────
 
 (defn tcp/connect [host port & opts]
   "Connect to a TCP endpoint by hostname or IP literal.
@@ -3055,7 +3055,7 @@
         true)
       false)))
 
-## ── Channel select ──────────────────────────────────────────────────
+;; ── Channel select ──────────────────────────────────────────────────
 
 (defn chan/select [rxs &named timeout deadline]
   "Wait for one receiver in rxs to have a message ready, or for the bound to
@@ -3087,11 +3087,11 @@
                 (assign result [:timeout])
                 (break))
               (let [wr (chan/wait-ready rxs :deadline until)
-                    ## chan/wait-ready returns nil after parking,
-                    ## [:ready i v] if a value was found by the
-                    ## post-register re-check (no yield), or
-                    ## [:disconnected] if the re-check observed a
-                    ## disconnect.
+                    ;; chan/wait-ready returns nil after parking,
+                    ;; [:ready i v] if a value was found by the
+                    ;; post-register re-check (no yield), or
+                    ;; [:disconnected] if the re-check observed a
+                    ;; disconnect.
                     tag (when (array? wr) (get wr 0))]
                 (match tag
                   :ready
@@ -3103,11 +3103,11 @@
                       (assign result [:disconnected])
                       (break))
                   _
-                    ## Woken or timed out at the scheduler — pick a
-                    ## ready receiver or loop again.
+                    ;; Woken or timed out at the scheduler — pick a
+                    ;; ready receiver or loop again.
                     (let [r (chan/try-select rxs)]
                       (match (get r 0)
-                        :empty nil  ## spurious wake — re-park
+                        :empty nil  ;; spurious wake — re-park
                         _
                           (begin
                             (assign result r)
@@ -3185,7 +3185,7 @@
   "Return x - 1."
   (- x 1))
 
-## ── Subprocess convenience ────────────────────────────────────────────
+;; ── Subprocess convenience ────────────────────────────────────────────
 
 (defn subprocess/system [program args & opts]
   "Run a command to completion, capturing stdout and stderr as text.
@@ -3207,15 +3207,15 @@
 
          proc (subprocess/exec program args exec-opts)
 
-         # port/read-all returns nil on immediate EOF
-         # (empty pipe) -- coerce to empty bytes.
+         ; port/read-all returns nil on immediate EOF
+         ; (empty pipe) -- coerce to empty bytes.
          drain (fn [p]
                  (if (nil? p)
                    (bytes)
                    (let [raw (port/read-all p)]
                      (if (nil? raw) (bytes) raw))))
 
-         # stderr drains on a fiber of its own while this one drains stdout.
+         ; stderr drains on a fiber of its own while this one drains stdout.
          stderr-fiber (ev/spawn (fn [] (drain (get proc :stderr))))
          stdout-bytes (drain (get proc :stdout))
          stderr-bytes (ev/join stderr-fiber)
@@ -3224,7 +3224,7 @@
     (when (not (nil? (get proc :stderr))) (port/close (get proc :stderr)))
     {:exit exit-code :stdout (string stdout-bytes) :stderr (string stderr-bytes)}))
 
-## ── FFI helpers ─────────────────────────────────────────────────────
+;; ── FFI helpers ─────────────────────────────────────────────────────
 
 (defn ffi/pin [b]
   "Copy bytes/string to a malloc'd pointer. Caller must ffi/free.
@@ -3235,7 +3235,7 @@
     (when (> len 0) (ffi/write ptr (ffi/array :u8 len) b))
     ptr))
 
-## ── Collection helpers ─────────────────────────────────────────────
+;; ── Collection helpers ─────────────────────────────────────────────
 
 (defn from-pairs [pairs]
   "Build a struct from a sequence of key-value pairs (arrays or lists).
@@ -3297,7 +3297,7 @@
   (fold * 1 xs))
 
 
-## ── Module resolution ───────────────────────────────────────────────
+;; ── Module resolution ───────────────────────────────────────────────
 
 (defn import/resolve [spec &opt dir]
   "The absolute, normalized path of the file SPEC names, as import finds it.
@@ -3362,21 +3362,21 @@
               :message (string "import/resolve: module '" spec "' not found")}))))
 
 
-## ── Module loading ──────────────────────────────────────────────────
-## import emits :import with a request, and the nearest handler answers it
-## through a loader (docs/modules.md). Every loader but the plugin loader is
-## here.
+;; ── Module loading ──────────────────────────────────────────────────
+;; import emits :import with a request, and the nearest handler answers it
+;; through a loader (docs/modules.md). Every loader but the plugin loader is
+;; here.
 
-## What a module's form runs without: every effect capability, :ambient,
-## :import, so a load starts no other load, and :inspect, so the form reads no
-## closure's captures.
+;; What a module's form runs without: every effect capability, :ambient,
+;; :import, so a load starts no other load, and :inspect, so the form reads no
+;; closure's captures.
 (def module-deny (union |:io :import| denial-bits))
 
-## The mask of the fiber a module's form runs in: an error, a yield and each
-## denial stop at the loader, which names what the form called.
+;; The mask of the fiber a module's form runs in: an error, a yield and each
+;; denial stop at the loader, which names what the form called.
 (def module-mask (union |:error :yield| module-deny))
 
-## The values a module's value may hold whole: nothing in one can change.
+;; The values a module's value may hold whole: nothing in one can change.
 (def module-leaves
   |:nil :boolean :integer :float :symbol :keyword :string :bytes :native-fn
    :syntax :ffi-signature :ffi-type :parameter|)
@@ -3390,9 +3390,9 @@
    collection, a box, a fiber, a handle, a pointer, an external, or a closure
    over a binding code assigns. A parameter is a leaf, and the walk never
    reads its value."
-  # The walk iterates lists it builds with ->list rather than with each, whose
-  # arm for a fiber resumes it: a walk through each infers every signal, and
-  # so does every loader above it.
+  ; The walk iterates lists it builds with ->list rather than with each, whose
+  ; arm for a fiber resumes it: a walk through each infers every signal, and
+  ; so does every loader above it.
   (let [seen @||]
     (letrec [walk (fn [v]
                     (let [t (type-of v)]
@@ -3490,8 +3490,8 @@
     (if (has? |"so" "dylib" "dll"| (path/extension path))
       (import/load-plugin path)
       (let* [text (file/read path)
-             # With no table bound, the load keeps its compiled form in a
-             # table that nothing else reads.
+             ; With no table bound, the load keeps its compiled form in a
+             ; table that nothing else reads.
              table (or (*compiled-forms*) @{})
              kept (get table path)]
         (module-run (if (and kept (= text (get kept :text)))
@@ -3516,13 +3516,13 @@
     (fiber/value f)))
 
 
-## ── Module export closure ───────────────────────────────────────────
-## Last expression: a closure returning a struct of all exports.
-## Called by init_stdlib to register stdlib functions as primitives.
-##
-## A later unit grafts a wrapper's body by resolving the names that body uses
-## among these exports, so every helper a wrapper's body names is exported:
-## the dynamic-* ops, check-comparable and the *-pair comparisons.
+;; ── Module export closure ───────────────────────────────────────────
+;; Last expression: a closure returning a struct of all exports.
+;; Called by init_stdlib to register stdlib functions as primitives.
+;;
+;; A later unit grafts a wrapper's body by resolving the names that body uses
+;; among these exports, so every helper a wrapper's body names is exported:
+;; the dynamic-* ops, check-comparable and the *-pair comparisons.
 
 (fn []
   {:+ +

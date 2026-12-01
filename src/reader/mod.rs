@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-11-30
 //! The reader's entry points: prescan a source's epoch, lex it under that
 //! epoch's lexicon, and parse the tokens into syntax trees or values.
 //!
@@ -7,6 +7,7 @@
 
 pub(crate) mod escape;
 mod lexer;
+mod names;
 mod numeric;
 mod parser;
 mod syntax;
@@ -14,6 +15,7 @@ mod token;
 
 // Re-export public API
 pub use lexer::Lexer;
+pub(crate) use names::name_stands_alone;
 pub use parser::Reader;
 pub use syntax::SyntaxReader;
 pub use token::{OwnedToken, SourceLoc, Token, TokenWithLoc, UNKNOWN_FILE};
@@ -171,10 +173,18 @@ pub fn read_syntax_all_current(
     input: &str,
     source_name: &str,
 ) -> Result<Vec<Syntax>, String> {
-    parse_all(
-        lex_all_under(input, source_name, Lexicon::current())?,
-        arena,
-    )
+    read_syntax_all_in(arena, input, source_name, Lexicon::current())
+}
+
+/// Parse source code into multiple Syntax trees under `lexicon`, whatever
+/// the text declares. `elle rewrite --from` reads an undeclared file so.
+pub(crate) fn read_syntax_all_in(
+    arena: crate::syntax::SyntaxArena,
+    input: &str,
+    source_name: &str,
+    lexicon: Lexicon,
+) -> Result<Vec<Syntax>, String> {
+    parse_all(lex_all_under(input, source_name, lexicon)?, arena)
 }
 
 /// Parse a lexed token stream into every form it holds.
@@ -193,33 +203,69 @@ fn parse_all(lex: LexedTokens, arena: crate::syntax::SyntaxArena) -> Result<Vec<
     parser.read_all()
 }
 
-/// Strip markdown prose, keeping only ```lisp / ```elle fenced code blocks.
-/// Non-code lines become empty (preserving line numbers for error reporting).
+/// The code of a document's ```lisp and ```elle fences, each byte at the
+/// offset it has in `source`. Every other character becomes spaces of its
+/// width and every line break stays, so a line, a column and a byte offset
+/// name one place in both texts.
 pub fn strip_markdown(source: &str) -> String {
     let mut out = String::with_capacity(source.len());
-    let mut in_code = false;
-    for line in source.lines() {
-        let trimmed = line.trim();
-        if !in_code && (trimmed == "```lisp" || trimmed == "```elle") {
-            in_code = true;
-            out.push('\n');
-        } else if in_code && trimmed.starts_with("```") {
-            in_code = false;
-            out.push('\n');
-        } else if in_code {
+    for (_, line, code) in fence_lines(source) {
+        if code {
             out.push_str(line);
-            out.push('\n');
-        } else {
-            out.push('\n');
+            continue;
+        }
+        for c in line.chars() {
+            match c {
+                '\n' | '\r' => out.push(c),
+                _ => out.extend(std::iter::repeat_n(' ', c.len_utf8())),
+            }
         }
     }
     out
 }
 
+/// The byte offset of the first line inside a document's first ```lisp or
+/// ```elle fence, where `elle rewrite` puts an epoch declaration.
+pub(crate) fn markdown_code_start(source: &str) -> Option<usize> {
+    let mut opened = false;
+    for (offset, _, _) in fence_lines(source) {
+        if opened {
+            return Some(offset);
+        }
+        opened = fence_mark(source, offset) == Some(true);
+    }
+    opened.then_some(source.len())
+}
+
+/// Each line of `source` with its line break, its byte offset, and whether
+/// it is code inside a ```lisp or ```elle fence.
+fn fence_lines(source: &str) -> impl Iterator<Item = (usize, &str, bool)> {
+    let mut in_code = false;
+    let mut offset = 0;
+    source.split_inclusive('\n').map(move |line| {
+        let at = offset;
+        offset += line.len();
+        match fence_mark(source, at) {
+            Some(true) if !in_code => in_code = true,
+            Some(_) if in_code => in_code = false,
+            _ => return (at, line, in_code),
+        }
+        (at, line, false)
+    })
+}
+
+/// Whether the line at `offset` opens an Elle fence (`Some(true)`), is
+/// another fence mark (`Some(false)`), or is no fence mark at all.
+fn fence_mark(source: &str, offset: usize) -> Option<bool> {
+    let line = source[offset..].lines().next().unwrap_or("").trim();
+    line.starts_with("```")
+        .then(|| line == "```lisp" || line == "```elle")
+}
+
 /// The s-expression text inside `input`: a literate document contributes
 /// only its fenced code, everything else contributes itself. One home for
 /// the rule, so the epoch prescan reads exactly the bytes the lexer will.
-fn sexp_text<'a>(input: &'a str, source_name: &str) -> Cow<'a, str> {
+pub(crate) fn sexp_text<'a>(input: &'a str, source_name: &str) -> Cow<'a, str> {
     if source_name.ends_with(".md") {
         Cow::Owned(strip_markdown(input))
     } else {

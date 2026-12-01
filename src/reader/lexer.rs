@@ -1,4 +1,4 @@
-// audited: 2026-09-23
+// audited: 2026-11-30
 //! The s-expression lexer: source text to tokens with spans, under the rules
 //! an epoch's lexicon selects.
 //!
@@ -6,7 +6,7 @@
 //! docs/impl/lexicon.md
 
 use super::token::{SourceLoc, Token, TokenWithLoc, UNKNOWN_FILE};
-use crate::epoch::rules::Lexicon;
+use crate::epoch::rules::{Lexicon, Splice};
 
 /// Whether `c` is a Lisp delimiter: a character that ends a symbol.
 #[inline]
@@ -186,15 +186,29 @@ impl<'a> Lexer<'a> {
     /// escape, the message names the declaration that restores that reading
     /// (docs/impl/lexicon.md).
     fn escape_error(&self, error: String, loc: &SourceLoc, after: &str) -> String {
-        let hint = self
-            .lexicon
-            .older_reading_hint(|older| older.string_escapes.decode(after).is_ok());
-        format!(
-            "{} at {}{}",
-            error,
-            loc.position(),
-            hint.unwrap_or_default()
-        )
+        self.unread(loc, &error, |older| {
+            older.string_escapes.decode(after).is_ok()
+        })
+    }
+
+    /// Whether the lexicon's spelling of the splice starts at the cursor.
+    fn at_splice(&self) -> bool {
+        self.input[self.pos..].starts_with(self.lexicon.splice.spelling())
+    }
+
+    /// Step over the lexicon's spelling of the splice.
+    fn skip_splice(&mut self) {
+        for _ in 0..self.lexicon.splice.spelling().len() {
+            self.advance();
+        }
+    }
+
+    /// The error for text at `loc` that starts no token under this lexicon.
+    /// When an older epoch `reads` it, the message names the declaration
+    /// that restores that reading (docs/impl/lexicon.md).
+    fn unread(&self, loc: &SourceLoc, what: &str, reads: impl Fn(&Lexicon) -> bool) -> String {
+        let hint = self.lexicon.older_reading_hint(reads);
+        format!("{what} at {}{}", loc.position(), hint.unwrap_or_default())
     }
 
     /// Read a symbol and return a slice of the original input.
@@ -228,11 +242,15 @@ impl<'a> Lexer<'a> {
 
         match self.current() {
             None => Ok(None),
-            // Checked before every other arm: a lexicon whose comment
-            // character is `;` shadows the splice arm below.
+            // Checked before every other arm, so the comment character
+            // shadows every other reading of it.
             Some(c) if c == self.lexicon.comment_char => {
                 let text = self.read_comment();
                 Ok(Some(self.spanned(Token::Comment(text), loc, start_pos)))
+            }
+            Some(_) if self.at_splice() => {
+                self.skip_splice();
+                Ok(Some(self.spanned(Token::Splice, loc, start_pos)))
             }
             Some('(') => {
                 self.advance();
@@ -268,26 +286,22 @@ impl<'a> Lexer<'a> {
             }
             Some(',') => {
                 self.advance();
-                if self.lexicon.comma_semicolon_fuses && self.current() == Some(';') {
-                    self.advance();
+                if self.at_splice() {
+                    self.skip_splice();
                     Ok(Some(self.spanned(Token::UnquoteSplicing, loc, start_pos)))
                 } else {
                     Ok(Some(self.spanned(Token::Unquote, loc, start_pos)))
                 }
             }
-            Some(';') => {
-                if !self.lexicon.semicolon_splices {
-                    // Refuse rather than fall through: the symbol reader
-                    // stops at `;` (a delimiter) without advancing, so
-                    // falling through would loop forever on empty symbols.
-                    return Err(format!(
-                        "unexpected ';' at {}:{}:{}",
-                        self.file, self.line, self.col
-                    ));
-                }
-                self.advance();
-                Ok(Some(self.spanned(Token::Splice, loc, start_pos)))
-            }
+            // Refuse rather than fall through: the symbol reader stops at
+            // `;` (a delimiter) without advancing, so falling through would
+            // loop forever on empty symbols.
+            Some(';') => Err(self.unread(&loc, "unexpected ';'", |older| {
+                older.splice == Splice::Semicolon
+            })),
+            Some('#') => Err(self.unread(&loc, "'#' is reserved for dispatch", |older| {
+                older.comment_char == '#'
+            })),
             Some('|') => {
                 self.advance();
                 Ok(Some(self.spanned(Token::Pipe, loc, start_pos)))

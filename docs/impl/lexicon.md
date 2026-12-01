@@ -303,7 +303,7 @@ makes to code outside this repository.
 | Reader entry points that prescan | [src/reader/mod.rs](../../src/reader/mod.rs) |
 | The REPL's current-epoch entry point | `read_syntax_all_current` in [src/reader/mod.rs](../../src/reader/mod.rs) |
 | The mismatch check | `check_lexicon_agreement` in [src/epoch/mod.rs](../../src/epoch/mod.rs) |
-| The token-level rewrite pass | `collect_lexical_edits` in [src/rewrite/run.rs](../../src/rewrite/run.rs) |
+| The token-level rewrite pass | `collect_lexical_edits` in [src/rewrite/run/lexical.rs](../../src/rewrite/run/lexical.rs) |
 | The shorthand desugar pass | `collect_desugar_edits` in [src/rewrite/run/edits.rs](../../src/rewrite/run/edits.rs) |
 
 Epoch 13 reaches the prescan, the mismatch check, the string respelling and

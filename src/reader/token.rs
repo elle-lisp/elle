@@ -1,7 +1,8 @@
-// audited: 2026-09-16
-// The reader's tokens and source locations, and the form each reader shorthand
-// stands for.
-// docs/impl/lexicon.md
+// audited: 2026-11-30
+//! The reader's tokens and source locations, and the form each reader shorthand
+//! stands for.
+//!
+//! docs/impl/lexicon.md
 
 use std::fmt;
 
@@ -10,8 +11,7 @@ use std::fmt;
 /// One source of truth: the constructors that default the file
 /// ([`SourceLoc::from_line_col`], [`SourceLoc::start`]) and the predicate that
 /// tests for it ([`SourceLoc::is_unknown`]) must agree, so they all reference
-/// this const rather than re-spelling the literal (which previously appeared in
-/// three places here plus the lexer, free to drift).
+/// this const rather than re-spelling the literal.
 pub const UNKNOWN_FILE: &str = "<unknown>";
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -176,7 +176,7 @@ declare_tokens! {
 
 impl Token<'_> {
     /// The head symbol this token's form is written under, when the token is
-    /// a reader shorthand: a prefix that wraps the form after it. `;x` reads
+    /// a reader shorthand: a prefix that wraps the form after it. `...x` reads
     /// as `(splice x)`, so [`Token::Splice`] answers `"splice"`.
     ///
     /// The parser builds exactly these five wrappings (`Reader::read`), and
