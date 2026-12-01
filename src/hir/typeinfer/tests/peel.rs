@@ -56,9 +56,10 @@ fn a_counter_from_a_parameter_keeps_no_guard_in_its_loop() {
 
 /// The counter from the peel document: each way a turn ends, on the first turn
 /// and on a later one, leaves the counter where code after the loop reads it.
-const COUNT_TO: &str = "(defn count-to [from limit stop]
+/// The literal bound lets the grafted `<` prove the counter a number.
+const COUNT_TO: &str = "(defn count-to [from stop]
                           (var i from)
-                          (while (< i limit)
+                          (while (< i 10)
                             (when (= i stop) (break))
                             (assign i (inc i)))
                           i)
@@ -76,58 +77,59 @@ fn a_peeled_loop_computes_what_the_loop_computed() {
         "the first turn is a copy of the body"
     );
     for (call, expected) in [
-        ("(count-with 7 3 -1)", Value::int(7)),
-        ("(count-with 0 10 0)", Value::int(0)),
-        ("(count-with 0 10 4)", Value::int(4)),
-        ("(count-with 0 10 -1)", Value::int(10)),
-        ("(count-with 0.5 3 -1)", Value::float(3.5)),
+        ("(count-with 12 -1)", Value::int(12)),
+        ("(count-with 0 0)", Value::int(0)),
+        ("(count-with 0 4)", Value::int(4)),
+        ("(count-with 0 -1)", Value::int(10)),
+        ("(count-with 7.5 -1)", Value::float(10.5)),
     ] {
         let src = format!("{COUNT_TO} {call}");
         assert_eq!(run_booted(&src), expected, "{call}");
     }
 }
 
-/// `i` hands back an int where it entered unknown, but no test in the body
-/// reads it, so the fold gains nothing and the body is not copied. The
-/// counter-factual is a peel of every loop whose head a turn narrows.
+/// `i` enters as the int 0, and every turn hands it back an int, so no read
+/// in the body narrows and the fold gains nothing. The counter-factual is a
+/// peel of every loop the peel can take.
 #[test]
-fn a_body_with_no_test_over_the_counter_stays_whole() {
+fn a_counter_that_enters_with_the_type_its_turns_hand_back_stays_whole() {
     let (hir, arena) = compiled(
-        "(defn g [from k]
-           (var i from)
-           (var j 0)
-           (while (< j k) (assign i 1) (assign j (inc j)))
+        "(defn from-zero [gs from]
+           (def n (length gs))
+           (var i 0)
+           (while (and (< i n) (not (= (gs i) \"-\"))) (assign i (inc i)))
            i)
-         (def gs [g])",
+         (def fs [from-zero])",
     );
     assert_eq!(writes_to(&hir, &arena, "i"), 1);
 }
 
 /// A lambda in the body declines the peel, although the body gains from it.
-/// The counter-factual: the copy held a second node for the lambda, which no
-/// closure template or declared ceiling is keyed by.
+/// Its body is a tail call, so it holds no `return` that would decline the
+/// peel on its own. The counter-factual: the copy held a second node for the
+/// lambda, which no closure template or declared ceiling is keyed by.
 #[test]
 fn a_body_that_holds_a_lambda_stays_whole() {
     let (hir, arena) = compiled(
         "(defn h [gs from cb]
            (def n (length gs))
            (var i from)
-           (while (< i n) (cb (fn [] n)) (assign i (inc i)))
+           (while (< i n) (cb (fn [] (cb n))) (assign i (inc i)))
            i)
          (def hs [h])",
     );
     assert_eq!(writes_to(&hir, &arena, "i"), 1);
 }
 
-/// `s` hands back a string, and the body's `string?` test decides under it,
-/// but the write back at the loop's exit would move a heap value between two
+/// `s` hands back a pair, and the body's `pair?` test decides under it, but
+/// the write back at the loop's exit would move a heap value between two
 /// bindings. The counter-factual is a peel that read the gain alone.
 #[test]
-fn a_loop_that_hands_back_a_string_stays_whole() {
+fn a_loop_that_hands_back_a_list_stays_whole() {
     let (hir, arena) = compiled(
         "(defn w [from]
            (var s from)
-           (while (and (string? s) (< (length s) 3)) (assign s (string s \"x\")))
+           (while (and (pair? s) (< (length s) 3)) (assign s (pair 1 s)))
            s)
          (def ws [w])",
     );

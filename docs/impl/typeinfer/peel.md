@@ -48,21 +48,26 @@ Code after a loop reads the bindings the loop carried. A first turn that exits
 leaves them where that code reads them, and so does a loop that exits later:
 
 ```lisp
-(defn count-to [from limit stop]
-  "Count from from towards limit, and break at stop."
+(defn count-to [from stop]
+  "Count from from towards 10, and break at stop."
   (var i from)
-  (while (< i limit)
+  (while (< i 10)
     (when (= i stop) (break))
     (assign i (inc i)))
   i)
 (def counters [count-to])
 (def count-with (counters 0))
-(assert (= (count-with 7 3 -1) 7) "the condition ends the first turn")
-(assert (= (count-with 0 10 0) 0) "a break ends the first turn")
-(assert (= (count-with 0 10 4) 4) "a break ends a later turn")
-(assert (= (count-with 0 10 -1) 10) "the condition ends a later turn")
-(assert (= (count-with 0.5 3 -1) 3.5) "a float counter is a number")
+(assert (= (count-with 12 -1) 12) "the condition ends the first turn")
+(assert (= (count-with 0 0) 0) "a break ends the first turn")
+(assert (= (count-with 0 4) 4) "a break ends a later turn")
+(assert (= (count-with 0 -1) 10) "the condition ends a later turn")
+(assert (= (count-with 7.5 -1) 10.5) "a float counter is a number")
 ```
+
+The grafted `<` proves `i` a number on every turn that reaches the body,
+because its arm for two operands that are not both numbers raises unless `i`
+is one. With an unknown limit in place of 10, that arm proves nothing, the
+turn hands back an unknown `i`, and the loop stays whole.
 
 ## When a body justifies a peel
 
@@ -95,9 +100,9 @@ The peel declines a loop when it cannot copy the body or route its exits.
 ## Pinning tests
 
 - `hir::typeinfer::tests::peel::*`: the counter from an unknown parameter
-  keeps no guard in its loop, and computes what it computed before. A body with
-  no test over the counter, a body that holds a lambda, and a loop that hands
-  back a string stay whole.
+  keeps no guard in its loop, and computes what it computed before. A counter
+  that enters with the type its turns hand back, a body that holds a lambda,
+  and a loop that hands back a list stay whole.
 - `hir::typeinfer::tests::record::the_copy_of_a_grafted_body_still_counts`:
   the first turn's copy of a grafted body contributes to the definition as the
   body it copies does.
