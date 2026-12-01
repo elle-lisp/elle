@@ -1,6 +1,6 @@
 # Release in Datalog
 
-<!-- audited: 2026-11-23 -->
+<!-- audited: 2026-12-01 -->
 
 The rules that place each release at a value's last use, as Datalog that runs on proof.
 
@@ -42,11 +42,10 @@ branch at step 4, and `b` the other way round. In `j`, the `then` arm stores
 `b` into `a`, and the `else` arm keeps it. `b` is released on the edge out of
 the `else` arm alone.
 
-A value live where one path leaves the fiber holding it and another leaves a
-container holding it is refused. The refusal is a target
-([the judgment](judgment.md)). A lowering that copies the code after the join
-once per state would accept it, and so would a split of each step by state in
-these rules. `j2` uses `b` after the join, and the loop in `l` uses on its next
+The Join clause refuses a value live where one path leaves the fiber holding it
+and another leaves a container holding it. [Split](split.md) runs the steps
+after such a join once per state, so the clause refuses only what the split
+leaves. `j2` uses `b` after the join, and the loop in `l` uses on its next
 pass a value it stored on the last:
 
 ```lisp

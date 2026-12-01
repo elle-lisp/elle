@@ -35,8 +35,9 @@ refuse a call through a value that no parameter or link holds
 ([signatures](signature.md)).
 
 **One state per name.** At each point a value has one state. Where paths join
-with a live value in two states, or a step makes a value again while the one it
-made before is live, the program is refused.
+with a live value in two states, the steps from the join to its last use run
+once per state. A step that makes a value again while the one it made before is
+live is refused.
 
 **Only the owner moves a value, and only at its last use.** A jump, a call or a
 crossing hands a value on where the giver holds it and uses it no more.

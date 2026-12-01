@@ -1,6 +1,6 @@
 # Recur, Break and Eval in Datalog
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 How a loop hands each new value to its parameter, a block its value to its consumer, and an eval its result, as Datalog that runs on proof.
 
@@ -29,14 +29,14 @@ old `acc` into the new pair, so nothing is released inside the loop.
 `l4` stores `xs` into `acc` before it moves on to `(rest xs)`, so from the second
 pass on, `acc` holds each `xs`. The last Recur clause brings that owner back to
 the head, where the fiber holds the first `xs`. So the loop has two states at
-its head, and the Join rule's target refuses it. Without the clause, the exit
-path would release an `xs` that `acc` holds.
+its head, and [split](split.md) peels the first pass. Without the clause, the
+exit path would release an `xs` that `acc` holds.
 
 In `bk`, the break hands `a` to `r`, and the block's tail hands `b`. On the path
 that does not break, `a` is released at once. `r` has one state, and is
-released after its use. Where one path hands `r` a value borrowed from a
-parameter and the other a fresh value, as `(or (get m k) default)` does, `r`
-has two states, and the Join rule's target refuses it.
+released after its use. In `bk2`, one path hands `r` a value borrowed from a
+parameter and the other a fresh value. So `r` has two states, and the split
+runs the steps after the join once per state.
 
 An eval borrows its datum for the call and makes its result, so it gives
 `use(d, p)` for its datum `d` and `alloc(v, p)` for its result `v`. In `ev`,

@@ -1,6 +1,6 @@
 # A closure handed over, in Datalog
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 How a closure a jump hands on stays live for the checks of its captures, and is refused where it outlives a borrow, as Datalog on proof.
 
@@ -37,8 +37,8 @@ In `ck`, the `then` arm hands `k` to `r`, which runs after the last use of
 `x`. So the capture is late, and `x` moves into `k`. `x` is then used through
 `k` after the join, so `k` is live after the jump, and
 [Hand-over at last use](handover.md) reads `r` out of `k` on that path. The
-`else` arm hands `j` to `r`, so `r` is in two states after the join, and the
-Join rule's target refuses `ck`.
+`else` arm hands `j` to `r`, so `r` is in two states after the join, and
+[split](split.md) runs the steps after it once per state.
 
 In `bh`, the first pass sees `x` handed to `s`, so `x` has no release, and the
 capture is not late. `x` is used after the join, so Hand-over at last use reads

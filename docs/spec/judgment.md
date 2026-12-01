@@ -1,6 +1,6 @@
 # The judgment
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 How the language decides that a program is accepted: Datalog rules over the core forms, a verifier for the IR, and leek as the exact judge.
 
@@ -84,7 +84,7 @@ specification.
 | The crossing of a fiber | [the ownership rules](ownership.md) and [crossing](crossing.md) |
 | A closure value of a function polymorphic in a parameter | [the region IR](ir.md) |
 | The five instructions that store or allocate by a run-time tag | [the region IR](ir.md) |
-| A value live after a join in two states | [release](release.md) and [states](states.md) |
+| A value whose paths enter one copy of a step in two states, and a result in two states | [split](split.md) and [states](states.md) |
 | A value made again while the value made before is live | [again](again.md) |
 | A parameter stored into two places | [signatures](signature.md) |
 
