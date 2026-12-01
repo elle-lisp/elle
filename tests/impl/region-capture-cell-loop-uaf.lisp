@@ -1,34 +1,31 @@
-(elle/epoch 16)
-# audited: 2026-11-17
-# A mutable local bound inside a loop and captured by a closure built there survives every iteration.
+(elle/epoch 20)
+# audited: 2026-11-30
+# A mutable local a closure built in a loop captures survives every pass, whichever cell holds it.
 # docs/impl/region/cells.md
 #
 # The sidecar arms guardfree, so a read of the freed cell faults.
 #
-## The trap: such a binding is a `populate_env` env cell — a `StoreCapture`
-## into a cell pre-allocated from `capture_locals_mask`, not a compiled
-## `MakeCaptureCell`. The box is minted once per activation, whatever loop the
-## binding sits in; binding it again only re-stores the box's content. The
-## binding's last use is the in-loop capture, so a release anchored there fires
-## on every iteration. For a closure called in place, each iteration then nets
-## the box -1: the capture's incref +1, the closure's free cascade -1, the
-## release -1. The box is freed at the end of iteration 1, and iteration 2
-## reads a freed and recycled cell. That read is a deref tag mismatch under
-## the plain VM, and a cascade free under `--trace=guardfree`.
+## The trap: a binding bound OUTSIDE the loop is a `populate_env` env cell,
+## minted once per activation. Its last use is the in-loop capture, so a
+## release anchored there fires on every pass. For a closure called in place,
+## each pass then nets the box -1: the capture's incref +1, the closure's free
+## cascade -1, the release -1. The box is freed at the end of pass 1, and pass 2
+## reads a freed and recycled cell. That read is a deref tag mismatch under the
+## plain VM, and a cascade free under `--trace=guardfree`. So an env cell's
+## release moves to the OUTERMOST enclosing While/Loop node, which the lowerer
+## emits after the loop. Sections 4 and 5 hold that shape.
 ##
-## So a cell release's `decref_point` moves to the OUTERMOST enclosing
-## While/Loop node (`post_loop_placement`,
-## src/hir/region/infer/analyze/decref/cells.rs), which the lowerer emits AFTER
-## the loop — once per activation, matching the once-per-activation
-## `populate_env` allocation.
+## A binding the loop binds takes a compiled cell instead, minted on each pass
+## and released on each pass. Sections 1 to 3 hold that shape: a release must
+## follow every read of the pass's cell, and never reach a later pass's cell.
 ##
 ## The capture analogue NOTE in tests/impl/nested-loop-inner-invariant.lisp
 ## points here. Both single-loop and nested-loop shapes are covered.
 
 ## ── 1. single loop: mutable captured local, closure called in place ──────
-## Minimal repro. `s` is `let [@s …]` (mutable → env cell), captured by `cl`,
-## `cl` called and dropped within the iteration. A per-iteration release
-## frees the box after iteration 1, and iteration 2 faults.
+## Minimal repro. `s` is `let [@s …]`, captured by `cl`, `cl` called and
+## dropped within the pass. A release that frees the pass's cell before `cl`
+## reads it faults.
 (defn single []
   (def @acc 0)
   (def @i 0)
@@ -44,8 +41,8 @@
 
 ## ── 2. nested loops: binding bound BETWEEN the two loops ──────────────────
 ## `s` is bound inside the OUTER loop, captured by a lambda built in the
-## INNER loop. The box is alloc'd once per activation but `s` is re-bound
-## each outer iteration; an in-inner-loop release would fire (outer×inner) times.
+## INNER loop. Its cell is minted on each outer pass, so its release belongs
+## after the inner loop; an in-inner-loop release would fire (outer×inner) times.
 (defn nested []
   (def @oi 0)
   (def @acc 0)
@@ -63,9 +60,9 @@
 (println "  2. nested-loop capture cell survived: ok")
 
 ## ── 3. closure reads the CURRENT iteration's content ────────────────────
-## The box is reused across iterations (one env cell), so the closure must
-## read whatever `s` was last bound to in its own iteration. Vary the value
-## per iteration to prove the content tracks each new binding, not a stale box.
+## Each pass mints a cell of its own, so the closure must read the content of
+## its own pass. Vary the value per pass to prove the content tracks each new
+## binding.
 (defn varying []
   (def @acc 0)
   (def @i 1)

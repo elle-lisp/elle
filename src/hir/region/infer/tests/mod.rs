@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-30
 //! The region-inference unit tests, one module per subject the solver decides.
 //!
 //! docs/impl/region/rules.md
@@ -40,6 +40,7 @@ mod leafcell;
 mod looprc;
 mod merge;
 mod owned;
+mod passcell;
 mod patterns;
 mod realalloc;
 mod reassign;

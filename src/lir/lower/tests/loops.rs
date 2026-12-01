@@ -1,5 +1,5 @@
-// audited: 2026-11-29
-//! A loop's lowering claims no region slot for its scope: a slot the scope's region holds is one an instruction names.
+// audited: 2026-11-30
+//! A loop's lowering: no region slot its instructions do not name, and a cell on each pass for a captured binding the loop binds.
 //!
 //! docs/impl/lir.md
 
@@ -54,5 +54,39 @@ fn a_loop_scope_claims_no_slot_its_instructions_do_not_name() {
                 );
             }
         }
+    }
+}
+
+/// Inside a function, a captured binding a loop binds lives in a compiled
+/// cell on the stack, which its binder mints on each pass
+/// (docs/impl/region/cells.md). No local of the function takes an env cell.
+///
+/// The counter-factual: the binding takes the env cell `populate_env` mints
+/// once per call, and the closures of two passes share it.
+#[test]
+fn a_captured_binding_a_loop_binds_holds_its_cell_on_the_stack() {
+    let shapes = [
+        "(fn [] (var i 0) \
+           (while (%lt i 2) \
+             (let [@n i] (fn [] (assign n (%add n 1)) n)) \
+             (assign i (%add i 1))) \
+           i)",
+        "(fn [] (var i 0) \
+           (while (%lt i 2) \
+             (var n i) \
+             (fn [] (assign n (%add n 1)) n) \
+             (assign i (%add i 1))) \
+           i)",
+    ];
+    for source in shapes {
+        let module = compile_to_lir(source);
+        for func in functions(&module) {
+            assert!(
+                func.view().capture_locals_mask().is_empty(),
+                "no local takes an env cell: {source}",
+            );
+        }
+        let cells = count_in_module(&module, |i| matches!(i, InstrRef::MakeCaptureCell { .. }));
+        assert_eq!(cells, 1, "the binder mints `n`'s cell: {source}");
     }
 }

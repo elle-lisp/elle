@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-11-30
 //! Release placement around loops and sibling forms, and the tail region of a closure inlined in a loop.
 //!
 //! docs/impl/region/cells.md
@@ -124,12 +124,12 @@ fn begin_capture_cell_region_extends_to_binding_last_use_across_sibling_forms() 
 }
 
 /// The counter-factual for tests/impl/region-capture-cell-loop-uaf.lisp. A
-/// `@`-mutable captured local BOUND INSIDE a loop and captured by a closure
+/// `@`-mutable captured local bound OUTSIDE a loop and captured by a closure
 /// built in that loop is a `populate_env` env cell minted EXACTLY ONCE per
-/// activation. The box is not re-allocated per iteration; only its content is
-/// re-stored. Its `DecrefCellRegion` must therefore also fire once per
-/// activation. Left at the binding's in-loop last use by the binding-chain
-/// `decref_point` extension, it would fire per iteration. A closure called in
+/// activation. The box is not re-allocated per iteration. Its
+/// `DecrefCellRegion` must therefore also fire once per activation. Left at the
+/// binding's in-loop last use by the binding-chain `decref_point` extension, it
+/// would fire per iteration. A closure called in
 /// place and dying within the iteration then nets the box region -1 each pass
 /// (capture-incref +1, free-cascade -1, DecrefCellRegion -1). That frees the
 /// once-allocated box on iteration 1, and the next iteration reads the
@@ -141,8 +141,9 @@ fn begin_capture_cell_region_extends_to_binding_last_use_across_sibling_forms() 
 #[test]
 fn env_cell_release_in_loop_hoisted_past_loop() {
     use crate::symbol::SymbolTable;
-    // A function whose body loops, binding a `@`-mutable `s` inside the loop
-    // and capturing it with a closure called in place — the minimal repro shape.
+    // A function that binds a `@`-mutable `s` and then loops, capturing `s`
+    // with a closure called in place. A loop that bound `s` itself would give
+    // it a compiled cell instead (`tests::passcell`).
     // Compiled through the real file pipeline so `while` lowers to HirKind::While
     // exactly as the elle reproducer does.
     // Only intrinsics/literals/callable-array — `compile_file_to_fhir` loads no
@@ -155,10 +156,10 @@ fn env_cell_release_in_loop_hoisted_past_loop() {
     // shape.
     let source = "(defn go [] \
                      (def @acc 0) (def @i 0) \
-                     (while (%lt i 3) \
-                       (let [@s @[10]] \
-                         (let [cl (fn [] (s 0))] (assign acc (cl)))) \
-                       (assign i (%add i 1))) \
+                     (let [@s @[10]] \
+                       (while (%lt i 3) \
+                         (let [cl (fn [] (s 0))] (assign acc (cl))) \
+                         (assign i (%add i 1)))) \
                      acc)";
     let mut symbols = SymbolTable::new();
     let (hir, arena) = compile_fhir(source, &mut symbols);
