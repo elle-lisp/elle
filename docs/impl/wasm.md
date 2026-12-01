@@ -68,8 +68,8 @@ Code on either mode charges no fuel and reads no kill word
 
 ```text
 1. Inline the user source's includes and shape its top level (build_user_source)
-2. Read the stdlib and the user source apart → expand → analyze → lower → LIR
-   (compile_file_to_lir_with_prelude)
+2. Read the stdlib and the user source apart → expand → analyze → lower
+   → LIR (compile_file_to_lir_with_prelude)
 3. Collect nested closures from MakeClosure instructions
 4. Emit each closure as a WASM function (emit_closure_function)
 5. Emit entry function (emit_function)
