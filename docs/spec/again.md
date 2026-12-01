@@ -36,13 +36,8 @@ container, so one name would hold values of two owners. Out of a container that
 no pass makes again, each pass reads a value of the same owner, and the name
 keeps one state ([the principles](principles.md)). A jump that hands the
 container a value read out of it makes nothing, since that value keeps the old
-one's owner under the Recur rule ([datalog](datalog.md)).
-
-So a filter that reads each element out of a parameter, as `fl` does, is not
-refused, and neither is a list reversal that walks down its list, as `rw` does.
-In `nr`, the container `r` is read out of a parameter, so no read is refused.
-In `wf` a jump hands `ys` a new array, in `rp` a removal makes `s`, and in `nm`
-a read takes `r` out of the `m` each pass makes. Each refuses its read of `h`.
+one's owner under the Recur rule ([datalog](datalog.md)). [Kept](kept.md) holds
+a unit for each way a pass reads out of a container.
 
 In `lb`, each pass makes `m`, reads `h` out of it and hands `y`, which borrows
 `h`, back to `x`. The next pass uses `x` after it makes `m` again, so the old

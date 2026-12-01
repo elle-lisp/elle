@@ -40,8 +40,8 @@ An implementation test enters at the layer it tests. A Rust test builds its
 call as LIR or bytecode, beneath every optimization. An Elle file runs on
 [the rig](../rig/overview.md), which hosts the same compiler as `elle` and can
 configure it in ways `elle` cannot: the graft off, a diagnostic mode on. The
-file names that configuration in a sidecar beside it. Nothing in the language keeps a shape alive through the optimizer, and no
-language test needs it to.
+file names that configuration in a sidecar beside it. Nothing in the language
+keeps a shape alive through the optimizer, and no language test needs it to.
 
 ## A build is an implementation
 
@@ -53,8 +53,8 @@ program cannot choose another. The JIT is the tier of the default build; an
 CI builds several implementations and runs the language suite on each. They
 are the default build, a build with no JIT, a build on the thread-pool I/O
 backend, an MLIR build, a build with no features, and the default build on
-AArch64 and macOS. Every build must give the same verdict on every language test. A
-disagreement is a defect in the build that disagrees
+AArch64 and macOS. Every build must give the same verdict on every language
+test. A disagreement is a defect in the build that disagrees
 ([ci](analysis/ci.md) lists the jobs).
 
 ## Three categories of surface
@@ -134,6 +134,7 @@ test of when memory is released lives in the implementation suite.
 | Release in Datalog | [release](spec/release.md) |
 | An unused parameter, in Datalog | [unused](spec/unused.md) |
 | Made again while live, in Datalog | [again](spec/again.md) |
+| Reads out of a kept container | [kept](spec/kept.md) |
 | Removal in Datalog | [removal](spec/removal.md) |
 | Made anew, in Datalog | [anew](spec/anew.md) |
 | Borrowing containers, in Datalog | [borrowing](spec/borrowing.md) |

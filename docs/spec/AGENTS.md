@@ -30,6 +30,7 @@ Up: [..](../AGENTS.md)
 - [ir.md](ir.md) — **The region IR** A design, not yet built: the region IR is LIR with release and move instructions and block parameters, and the verifier checks it.
 - [itself.md](itself.md) — **Returned itself, in Datalog** How a function's result is found to be one parameter itself on every path, as Datalog that runs on proof.
 - [judgment.md](judgment.md) — **The judgment** How the language decides that a program is accepted: Datalog rules over the core forms, a verifier for the IR, and leek as the exact judge.
+- [kept.md](kept.md) — **Reads out of a kept container** Hand-built units in which a loop reads out of a container, each checked against the Made again while live rule.
 - [liveness.md](liveness.md) — **Liveness in Datalog** The rules that keep a value live until its last use, and the waits that keep it live longer, as Datalog that runs on proof.
 - [memory.md](memory.md) — **The memory model** What Elle's memory model means by an owner, the states a heap value passes through, and which regions are counted.
 - [moves.md](moves.md) — **Moves in the region IR** A design, not yet built: a Move is the one instruction of the region IR that changes the owner of a value.
