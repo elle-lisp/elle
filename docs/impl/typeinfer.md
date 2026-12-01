@@ -1,6 +1,6 @@
 # Type inference: the ascent, and what a call proves
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 Where the types come from: an ascent from below whose limit is the least
 fixpoint, and what each kind of call contributes to it.
@@ -65,7 +65,7 @@ an unknown function, and its call's type is Top:
 
 ```lisp
 (assert (rejected? "(defn h [length s] (%bit-and (length s) 1))
-                    (h (fn [s] \"x\") \"abc\")")
+                    (def f h) (f (fn [s] \"x\") \"abc\")")
         "a parameter named length is not the primitive")
 ```
 
@@ -146,7 +146,7 @@ a value proves nothing about its parameters (§ "What still does not prove"):
         "the dissolved + adds two proven ints")
 ```
 
-## What a block leaves
+## What a block or a cond leaves
 
 A guard's fact, and the write, loop turn, call or closure that ends it, belong
 to [what a guard's fact survives](typeinfer/facts.md).
@@ -161,6 +161,14 @@ its type joins the tail's type with the type of every such `break` value. A
   (let [v (block :b (when (> x 0) (break :b "s")) 1)]
     (if (int? v) :int :other)))
 (assert (= (pick 5) :other) "v joins the string the break carries")
+```
+
+A `cond` with no else branch is nil when no clause matches, so its type joins
+Nil:
+
+```lisp
+(assert (rejected? "(defn g [y] (%bit-and (cond (> y 0) 1) 1)) (def h g) (h 1)")
+        "the cond may be nil")
 ```
 
 ## An exhausted budget widens
@@ -369,9 +377,9 @@ The pass has no flow, so it cannot order the write against a call:
   prove: the unwritten binding, and the SSA-renamed function-local write.
 - `hir::typeinfer::tests::destructure::*` — a read of a destructured binding,
   from a `def` and from a `var`, is never typed by its `nil` placeholder.
-- `hir::typeinfer::tests::branch::a_block_joins_the_values_of_its_breaks` and
-  `…::a_break_adds_nothing_where_it_stands` — a block's type joins the values
-  of the `break`s that name it.
+- `hir::typeinfer::tests::branch::a_block_joins_the_values_of_its_breaks`,
+  `…::a_break_adds_nothing_where_it_stands` and `…::a_cond_with_no_else_joins_nil`
+  — a block joins its `break`s, and a `cond` nil.
 - `hir::typeinfer::tests::graft::*` and `hir::typeinfer::tests::fold::*` —
   what the graft replaces and what the fold decides, pinned in
   [grafting a call](graft.md).

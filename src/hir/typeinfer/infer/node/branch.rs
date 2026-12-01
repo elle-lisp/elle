@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! What a branch proves: the join over the arms a form can take, and the facts each arm knows.
 //!
 //! docs/impl/typeinfer.md
@@ -86,7 +86,8 @@ impl Infer<'_> {
 
     /// Cond — sequential If chain: each clause body gets its test's truthy
     /// facts; each later clause (and the else) additionally knows every
-    /// earlier test was falsy. Result is the join of all bodies.
+    /// earlier test was falsy. Result is the join of all bodies, and of nil
+    /// when there is no else: a cond whose clauses all fail is nil.
     pub(super) fn infer_cond(&mut self, clauses: &[(Hir, Hir)], else_branch: Option<&Hir>) -> TyId {
         let mut ty = TypeInterner::BOTTOM;
         let fallthrough = self.facts_in_force();
@@ -102,11 +103,15 @@ impl Infer<'_> {
             ty = self.interner.join(ty, body_ty);
             self.apply_facts(&facts.when_false);
         }
-        if let Some(els) = else_branch {
-            let else_ty = self.infer(els);
-            self.hir_types.insert(els.id, else_ty);
-            ty = self.interner.join(ty, else_ty);
-        }
+        let else_ty = match else_branch {
+            Some(els) => {
+                let else_ty = self.infer(els);
+                self.hir_types.insert(els.id, else_ty);
+                else_ty
+            }
+            None => TypeInterner::NIL,
+        };
+        ty = self.interner.join(ty, else_ty);
         self.end_facts(fallthrough);
         ty
     }
