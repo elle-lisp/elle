@@ -1,5 +1,5 @@
 (elle/epoch 20)
-# audited: 2026-11-30
+# audited: 2026-12-01
 # A def binds its name from its own form to the end of its body; a read before it resolves outside the body.
 # docs/bindings.md
 # docs/epochs.md
@@ -109,11 +109,15 @@
 
 # The counter-factual moved each def a function reads above the function, or
 # bound the two in a letrec, so each refused subject here compiled.
-(let [message (compile-error "(elle/epoch 17)\n(def f (fn [] n))\n(println 1)\n(def n 1)\n(f)")]
-  (assert (string/contains? message "'n' is read before its def")
+(let [[ok? err] (protect (compile/whole-module
+                           "(elle/epoch 17)\n(def f (fn [] n))\n(println 1)\n(def n 1)\n(f)"
+                           "<p>"))
+      message (get err :message)]
+  (assert (not ok?) "a function that reads a later def does not compile")
+  (assert (string/starts-with? message "'n' is read before its def")
           (string "a function that reads a later def is refused: " message))
-  (assert (string/contains? message "<p>:2:15")
-          (string "the message names the read: " message)))
+  (assert (= [(get err :line) (get err :col)] [2 15])
+          (string "the error stands at the read: " err)))
 (refused "(elle/epoch 17)\n(def f (fn [] (g)))\n(def g (fn [] 1))\n(f)"
          "'g' is read before its def")
 (refused "(elle/epoch 17)

@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-12-01
 # A transformer reads a node's kind, children and span, rebuilds a node over new children, and fails the compile at a node.
 # docs/macros/syntax.md
 
@@ -134,16 +134,18 @@
   "(defmacro named [form]\n  (if (= (syntax/kind form) :symbol) form (syntax/error form \"wants a name\")))\n(named (f 1))")
 (let [[ok? err] (protect (compile/whole-module named-src "<test>"))]
   (assert (not ok?) "a syntax error that leaves a transformer fails the compile")
-  (assert (string/contains? (get err :message)
-                            "<test>:3:8: macro 'named': wants a name")
-          "the compile fails at the node's span, naming the macro"))
+  (assert (= (get err :message) "macro 'named': wants a name")
+          "the compile fails naming the macro")
+  (assert (= [(get err :line) (get err :col)] [3 8])
+          "the compile fails at the node's span"))
 
 (def atom-src
   "(defmacro wants-name [form]\n  (syntax/error form \"wants a name\"))\n(wants-name   42)")
 (let [[ok? err] (protect (compile/whole-module atom-src "<test>"))]
   (assert (not ok?) "a syntax error at an atom argument fails the compile")
-  (assert (string/contains? (get err :message)
-                            "<test>:3:15: macro 'wants-name': wants a name")
+  (assert (= (get err :message) "macro 'wants-name': wants a name")
+          "the compile fails naming the macro")
+  (assert (= [(get err :line) (get err :col)] [3 15])
           "the compile fails at the atom's span"))
 
 (defmacro caught (form)
