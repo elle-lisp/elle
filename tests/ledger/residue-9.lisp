@@ -66,6 +66,7 @@
 ["tests/lang/threading.lisp" :residue 0]
 ["tests/lang/time-sleep.lisp" :residue 0]
 ["tests/lang/tls.lisp" :residue 2]
+["tests/lang/toplevel-loop-var.lisp" :residue 0]
 ["tests/lang/trait-dispatch.lisp" :residue 11]
 ["tests/lang/trait-operator-fallback.lisp" :residue 30 :note
  "the each template that places its body once strands these; the cause is not yet split"]
