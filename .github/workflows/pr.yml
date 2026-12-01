@@ -1074,84 +1074,10 @@ jobs:
     runs-on: ubuntu-latest
     if: always()
     steps:
-      - name: Check QA
-        if: needs.qa.result == 'failure'
-        run: exit 1
-      - name: Check combined tests
-        if: needs.tests-combined.result == 'failure'
-        run: exit 1
-      - name: Check the default build on elle
-        if: needs.default-elle.result == 'failure'
-        run: exit 1
-      - name: Check the default build on the rig
-        if: needs.default-rig.result == 'failure'
-        run: exit 1
-      - name: Check the default build's charge
-        if: needs.default-charge.result == 'failure'
-        run: exit 1
-      - name: Check the build with no JIT
-        if: needs.nojit.result == 'failure'
-        run: exit 1
-      # The only job that boots from source. A failure here is a parity
-      # difference, a warm cache that no longer hydrates, or the language suite
-      # answering differently under a source boot, and each blocks.
-      - name: Check source boot
-        if: needs.source-boot.result == 'failure'
-        run: exit 1
-      - name: Check thread-pool I/O tests
-        if: needs.pool.result == 'failure'
-        run: exit 1
-      - name: Check MLIR
-        if: needs.mlir.result == 'failure'
-        run: exit 1
-      # The wasm job is a build-and-boot gate (`make check-wasm`), not the
-      # suites: the tier carries no production workloads, so suite coverage
-      # on it does not gate PRs. A failure here means the wasm feature no
-      # longer compiles or the tier no longer boots — that blocks.
-      - name: Check WASM
-        if: needs.wasm.result == 'failure'
-        run: exit 1
-      # The only job that compiles the `plugins/` submodule. A failure here is
-      # either a plugin the current `elle_api!` no longer accepts, or a recorded
-      # submodule pointer left behind an ABI change — both block.
-      - name: Check plugins
-        if: needs.plugins.result == 'failure'
-        run: exit 1
-      - name: Check documentation build
-        if: needs.docs.result == 'failure'
-        run: exit 1
-      - name: Check aarch64 on elle
-        if: needs.aarch64-elle.result == 'failure'
-        run: exit 1
-      - name: Check aarch64 on the rig
-        if: needs.aarch64-rig.result == 'failure'
-        run: exit 1
-      - name: Check aarch64's charge
-        if: needs.aarch64-charge.result == 'failure'
-        run: exit 1
-      - name: Check aarch64 Rust tests
-        if: needs.aarch64-tests.result == 'failure'
-        run: exit 1
-      - name: Check aarch64-noffi
-        if: needs.aarch64-noffi.result == 'failure'
-        run: exit 1
-      - name: Check Android
-        if: needs.android.result == 'failure'
-        run: exit 1
-      - name: Check macOS on elle
-        if: needs.macos-elle.result == 'failure'
-        run: exit 1
-      - name: Check macOS on the rig
-        if: needs.macos-rig.result == 'failure'
-        run: exit 1
-      - name: Check macOS's charge
-        if: needs.macos-charge.result == 'failure'
-        run: exit 1
-      - name: Check macOS Rust tests
-        if: needs.macos-tests.result == 'failure'
-        run: exit 1
-      - name: Check changes detection
-        if: needs.changes.result == 'failure'
+      # A failed QA cancels the run, and each job it stops reports `cancelled`
+      # rather than `failure` (docs/analysis/ci.md). A skipped job passes.
+      - name: Fail on a job that failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
       - name: Success
         run: echo "All checks passed"
