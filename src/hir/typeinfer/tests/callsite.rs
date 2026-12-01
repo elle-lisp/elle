@@ -137,3 +137,33 @@ fn a_spliced_type_of_operand_proves_nothing() {
     );
     assert!(err.contains("%add"), "{err}");
 }
+
+/// A parameter named `zero?` holds the function the caller passed, which here
+/// answers false for 0. The counter-factual: the guard knew `zero?` by its
+/// name, so the falsy side proved `x` nonzero and `%div` divided by 0 (#1665).
+#[test]
+fn a_parameter_named_zero_p_proves_no_divisor() {
+    let err = rejected(
+        "(defn h [zero? x] (when (%not (%int? x)) (error :x)) (if (zero? x) 0 (%div 10 x))) \
+         (def g h) (g (fn [v] false) 0)",
+    );
+    assert!(err.contains("%div"), "{err}");
+}
+
+/// The same for a parameter named `=` compared with a literal zero.
+#[test]
+fn a_parameter_named_eq_proves_no_divisor() {
+    let err = rejected(
+        "(defn h [= x] (when (%not (%int? x)) (error :x)) (if (= x 0) 0 (%div 10 x))) \
+         (def g h) (g (fn [a b] false) 0)",
+    );
+    assert!(err.contains("%div"), "{err}");
+}
+
+/// `(int? ...x)` tests `x`'s first element. The counter-factual: the guard read
+/// the spliced operand as `x`, so the condition proved the array an int.
+#[test]
+fn a_spliced_predicate_operand_proves_nothing() {
+    let err = rejected("(defn f [x] (if (int? ...x) (%add x 1) 0)) (def g f) (g [1])");
+    assert!(err.contains("%add"), "{err}");
+}

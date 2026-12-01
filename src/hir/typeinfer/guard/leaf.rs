@@ -138,16 +138,19 @@ impl Guards<'_> {
                 const ZERO_P: SymbolId = SymbolId::of("zero?");
                 const EQ: SymbolId = SymbolId::of("=");
                 let inner = self.arena.get(callee);
-                // `not` and a predicate prove a type only as the binding the
-                // runtime supplies, never as a parameter that shares its name.
-                let supplied = inner.is_supplied();
+                // A name proves a fact only as the binding the runtime
+                // supplies, never as a parameter that shares it. A spliced
+                // operand hands the callee an element, not the binding.
+                if !inner.is_supplied() || args.iter().any(|a| a.spliced) {
+                    return Sides::none();
+                }
                 match (inner.name, args.len()) {
-                    (NOT, 1) if supplied => self.facts_in(&args[0].expr, env).negate(),
+                    (NOT, 1) => self.facts_in(&args[0].expr, env).negate(),
                     (ZERO_P, 1) => proves_nonzero(subject(&args[0].expr), false),
                     (EQ, 2) => {
                         proves_nonzero(zero_comparison_subject(args.iter().map(|a| &a.expr)), false)
                     }
-                    (name, 1) if supplied => proves_type(named_predicate_type(name), &args[0].expr),
+                    (name, 1) => proves_type(named_predicate_type(name), &args[0].expr),
                     _ => Sides::none(),
                 }
             }
