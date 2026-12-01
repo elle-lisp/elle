@@ -302,8 +302,9 @@ strips the scopes and returns the plain value.
 
 ## Syntax objects
 
-[syntax.md](macros/syntax.md) states what a transformer receives, the
-`syntax/` operations that read and rebuild a node, and `syntax-case`.
+[syntax.md](macros/syntax.md) states what a transformer receives, and the
+`syntax/` operations that read and rebuild a node.
+[syntax-case.md](macros/syntax-case.md) states `syntax-case`.
 
 ## Macros in the prelude
 

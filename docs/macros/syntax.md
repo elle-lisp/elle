@@ -6,7 +6,8 @@ A transformer reads its arguments as syntax objects: each node's kind, children,
 
 [overview.md](overview.md) shows what a transformer cannot read today, and
 [plan.md](plan.md) the steps this part lands in. [macros.md](../macros.md)
-states how a macro expands.
+states how a macro expands, and [syntax-case.md](syntax-case.md) how a
+transformer matches a node against patterns.
 
 ## What a transformer receives
 
@@ -172,64 +173,6 @@ eight that are gone has no rule, so a call of it is an undefined variable:
   (assert (string/contains? (get err :message) "undefined variable: syntax-first")))
 ```
 
-## Pattern matching on syntax: `syntax-case`
-
-`syntax-case` matches a syntax object against patterns: `_`, a pattern
-variable, a literal, `(literal sym)` for a symbol, or a list of patterns. A
-literal matches an atom node of its value, at the top or inside a list. A
-clause is `(pattern body...)` or `(pattern when guard body...)`, written as a
-list or an array.
-
-```lisp
-(defmacro classify (stx)
-  (syntax-case stx
-    ((literal if) :an-if)
-    (42 :forty-two)
-    ((a 42) :ends-in-forty-two)
-    ((a b) :a-pair)
-    (_ :other)))
-
-(assert (= (classify if) :an-if))
-(assert (= (classify 42) :forty-two))
-(assert (= (classify (x 42)) :ends-in-forty-two))
-(assert (= (classify (x y)) :a-pair))
-(assert (= (classify z) :other))
-```
-
-`syntax-case` is a prelude macro. It writes each clause as an arm of a `match`
-over the syntax object, and `(literal sym)` as `'sym`. A clause therefore
-matches as the next section states, and three rules of `match` apply
-([match.md](../match.md)):
-
-| Case | Result |
-|------|--------|
-| No clause matches | `:match-error`, which carries the value |
-| A clause that earlier clauses already cover | A compile error |
-| A list pattern meets a quoting form | The form matches as a list such as `(quote x)` |
-
-The macro fails the compile at the node for a call with no clause, or for a
-clause that is not a pattern and a body. It also refuses a pattern of any other
-kind, such as an array, and a `(literal ...)` that holds anything but one
-symbol. A clause may name a pattern variable once. A pattern variable may not
-be named `&`, `&rest`, `.` or `or`, because `match` reads each of those as part
-of a pattern.
-
-```lisp
-(defmacro quoted (stx) (syntax-case stx ((a b) (list 'quote a)) (_ :other)))
-(assert (= (quoted 'x) 'quote) "a quoting form reads as (quote x)")
-
-(let [[ok? err] (protect (syntax-case (syntax/<-datum nil 5) (1 :one)))]
-  (assert (= [ok? (get err :error)] [false :match-error])))
-
-(defn refusal [src]
-  (let [[ok? err] (protect (compile/whole-module src "<doc>"))]
-    (assert (not ok?) src)
-    (get err :message)))
-(assert (string/contains? (refusal "(syntax-case 1 ((x x) x))") "macro 'syntax-case'"))
-(assert (string/contains? (refusal "(syntax-case 1 ((a & b) a))") "macro 'syntax-case'"))
-(assert (string/contains? (refusal "(syntax-case 1 (_ 1) (2 2))") "unreachable"))
-```
-
 ## Destructuring a node
 
 `(syntax/e stx)` answers one level of a node as data. An atom node answers its
@@ -335,6 +278,3 @@ serves them all.
 **A view in a region of its own.** The step builds a view only for a syntax
 object, so a release of that region would need a route a match over data
 skips.
-
-**`syntax-case` takes the patterns of `match`.** A transformer would then learn
-a second form for the patterns it already writes over data.

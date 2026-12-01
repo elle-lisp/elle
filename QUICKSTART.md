@@ -1,6 +1,6 @@
 # Elle Quickstart
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 Elle is a Lisp with lexical scope, closures, and a signal system.
 
@@ -67,7 +67,8 @@ make smoke ELLE=./target/release/elle ELLE_RIG=./target/release/elle-rig CARGO_P
 | [fiber primitives](docs/signals/primitives.md) | fiber/new with \|:yield\| mask, fiber/resume, generators |
 | [parameters](docs/parameters.md) | Dynamic parameters, parameterize |
 | [macros](docs/macros.md) | defmacro, hygiene |
-| [syntax objects](docs/macros/syntax.md) | What a macro receives, the `syntax/` operations, syntax-case |
+| [syntax objects](docs/macros/syntax.md) | What a macro receives, the `syntax/` operations |
+| [syntax-case](docs/macros/syntax-case.md) | Matching a syntax object against patterns |
 | [modules](docs/modules.md) | import, closure-as-module pattern |
 | [traits](docs/traits.md) | with-traits, trait dispatch |
 | [portrait](docs/analysis/portrait.md) | Semantic analysis and portraits |

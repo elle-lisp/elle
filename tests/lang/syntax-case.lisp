@@ -1,7 +1,7 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-12-01
 # syntax-case picks the first clause whose pattern, and guard if any, matches a syntax object, and binds its pattern variables.
-# docs/macros/syntax.md
+# docs/macros/syntax-case.md
 
 # ── Patterns ─────────────────────────────────────────────────────────
 
@@ -77,10 +77,10 @@
 
 # ── Pattern variables are ordinary names ─────────────────────────────
 
-# The trap: syntax-case binds its scrutinee under generated names that start
-# with __sc. An expansion that told those apart from user names by prefix
-# gave a user variable such as __scanner the generated names' scopes, and the
-# body's reference to it failed to resolve.
+# Counter-factual: an expansion that binds the scrutinee under generated names
+# starting with __sc, and tells them from user names by that prefix, gives a
+# user variable such as __scanner the generated names' scopes, and the body's
+# reference to it fails to resolve.
 (defmacro sc-prefix-var [stx]
   (syntax-case stx (__scanner (syntax/->datum __scanner))))
 (assert (= (sc-prefix-var 99) 99)
