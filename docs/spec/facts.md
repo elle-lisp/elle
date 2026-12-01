@@ -48,19 +48,17 @@ scrutinee it reads, `c` a cell, and `i` an index.
 | Emit | `cross(v, p)` |
 | Jump, Branch, Unreachable | no fact but those of [the points](points.md) |
 
-A type check is a kind whose name starts with Is. Each answers an immediate
-and allocates nothing, so its value has no owner fact.
+A type check is a kind whose name starts with Is.
 
 A cell is a container of one value, so an overwrite takes the old value out,
 as `put` does in [datalog](datalog.md).
 
 ## The module
 
-`facts-of` answers one struct per function of a unit, in the unit's order. Its
-`:facts` maps each fact's key to its tuples, keyed as the fences of
-[datalog](datalog.md) key them, and its `:refused` holds each refusal
-[refused](refused.md) names. Each fence below is a hand-built unit and the
-facts it gives:
+`facts-of` answers one struct per function of a unit. Its `:facts` maps each
+fact's key to its tuples, keyed as the fences of [datalog](datalog.md) key
+them, and its `:refused` holds each refusal [refused](refused.md) names. Each
+fence below is a unit and its facts:
 
 ```lisp
 (fn []

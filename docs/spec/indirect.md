@@ -41,6 +41,9 @@ store moves it. Where a call site passes `head`, whose result is borrowed from
 its parameter, `r` is read out of `x`, so the store into `acc` would be refused
 under the Store inside a unit rule. `acc` therefore borrows `r`
 ([borrowing](borrowing.md)), and the result of `mp` is a borrowing container.
+In `tk`, a call site passes `bw` of [owning](owning.md), whose result is a
+borrowing container, so the result `r` of `g` is one too, and the pop reads
+`e` out of it.
 
 In `apx`, a call site that passes `note` from [stored](stored.md) makes `apx`
 store `x` into `journal`. `outer` passes its own parameter `h` to `apx`, so
