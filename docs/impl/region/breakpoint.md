@@ -58,9 +58,14 @@ operand slots a tail call's point reads. Releasing it here would free what the
 block is about to hand its consumer. That value's own release stays where the
 transfer pin put it, at the point the block's value is consumed.
 
-A frame-replacing tail call in the block clears the points it dominates, the
-break's among them. So a release emitted after one keeps the conservative
-baseline. Dropping a license to replicate can only over-keep.
+A frame-replacing tail call later in the block does not end the break's point.
+The call dominates the positions after it on the fall-through, and the break's
+path left the block before the call. So a release the call keeps behind it as
+the ownership move takes a replica at the break. On the break path the callee
+never ran, so the argument is still the frame's to release. The everyday shape
+is a lookup helper that answers early on a hit, and otherwise hands its
+arguments to a fallback. The [break window](anchors.md) declines such a block
+whole, so the break's point is what serves the break path.
 
 The pins:
 
@@ -74,6 +79,16 @@ The pins:
   the soundness complement. Each of these must survive the replica: a value the
   break carries out, one it carries a borrow out of, one a container outside the
   loop still holds, and one a closure captured.
+
+The tail call after the break has pins of its own:
+
+- [region-break-tail-moved.lisp](../../../tests/impl/region-break-tail-moved.lisp),
+  the reclamation: the break path, the fall-through and the `if` control.
+- The placement pin in `lir::lower::tests::release::breakexit`, which reads
+  the replica ahead of the break's jump.
+- [region-break-tail-moved-uaf.lisp](../../../tests/impl/region-break-tail-moved-uaf.lisp),
+  the soundness complement. A value must survive the replica when the break
+  carries it, and when the fall-through hands it to the callee.
 
 ## A pass's cell
 

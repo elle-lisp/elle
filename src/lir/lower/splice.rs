@@ -15,16 +15,17 @@ impl<'a> Lowerer<'a> {
     /// release exactly once even where a frame-replacing tail call stands between
     /// this position and the paths that reach it.
     ///
-    /// Two placements, decided by where the relocation points sit:
+    /// Two placements, decided by where the relocation points sit. One release
+    /// can take both:
     ///
     /// - **A point in this block** — the tail call was emitted here, so the run is
     ///   MOVED ahead of it. The same single instruction sequence, at one position,
     ///   reached by the closure path and the native fall-through alike.
-    /// - **Points a merge inherited from its arms** — those blocks are closed, so
-    ///   the run is emitted here AND replicated at each point. This counts once per
-    ///   path only because a value-routed release nil-stamps the slot it read
-    ///   ([`Self::self_cancelling_run`]); a run without that stamp keeps the
-    ///   baseline.
+    /// - **Points in closed blocks** — a merge inherited them from its arms, or a
+    ///   `break` left one, so the run is emitted here AND replicated at each
+    ///   point. This counts once per path only because a value-routed release
+    ///   nil-stamps the slot it read ([`Self::self_cancelling_run`]); a run
+    ///   without that stamp keeps the baseline.
     ///
     /// Neither placement waives the obligations. On a closure path the release
     /// fires where none did before, and escape supplies the count argument for
@@ -71,45 +72,29 @@ impl<'a> Lowerer<'a> {
         }
         let admitted = |h: &super::TailExitHoist| h.admits(root);
         // A tail call emitted into this block dominates every position after it,
-        // so `open_tail_exit_hoist` drops the merge's points in favour of its own
-        // and its operand arms', which only ever take a replica.
+        // so `open_tail_exit_hoist` drops the merge's points in favour of its own,
+        // its operand arms' and an open break's, which only ever take a replica.
         debug_assert!(
             self.tail_exit_hoist.iter().skip(1).all(|h| {
                 matches!(h.kind, super::PointKind::OperandArm { .. })
+                    || h.bound_block().is_some()
                     || !matches!(self.tail_exit_hoist[0].block, super::HoistBlock::Current(_))
             }),
             "a relocation point in the open block must come first, beside its operand arms"
         );
-        if let super::HoistBlock::Current(label) = self.tail_exit_hoist[0].block {
-            // A tail call in this very block dominates everything after it, so
-            // the placement is the move.
-            let here = label == self.built().open_label();
-            if here && admitted(&self.tail_exit_hoist[0]) {
-                let at = self.tail_exit_hoist[0].at;
-                let start = self.built().open_len();
-                f(self);
-                let moved = self.built().open_len() - start;
-                // A run that may not move stays where `f` emitted it.
-                if moved == 0
-                    || !self.hoistable_run(0, start)
-                    || self.move_frees_a_cell_the_window_reads(at, start)
-                {
-                    return;
-                }
-                self.tail_exit_hoist[0].at += moved;
-                self.b().move_run(start, at);
-                return;
-            }
-            // A release the call exempts may still take a replica in the arms
-            // of its operands, below.
-            if !here || self.tail_exit_hoist.len() == 1 {
+        // A tail call in this very block dominates everything after it, so its
+        // placement is the move. A call's point naming another block takes nothing.
+        let moves = match self.tail_exit_hoist[0].block {
+            super::HoistBlock::Current(label) if label != self.built().open_label() => {
                 f(self);
                 return;
             }
-        }
-        // Points inherited from the arms of a branch. The release stays here for
-        // the paths that fall through to this merge, and a replica goes ahead of
-        // each arm's tail call for the paths that leave through it.
+            super::HoistBlock::Current(_) => admitted(&self.tail_exit_hoist[0]),
+            super::HoistBlock::Finished(_) => false,
+        };
+        // Points in finished blocks: a branch arm's, an operand arm's and a
+        // break's. The release stays here for the paths that reach this position,
+        // and a replica goes ahead of each point for the paths that leave there.
         //
         // Whether any point actually takes a copy decides the ROUTE the release is
         // emitted with. A region every point exempts, the merged arena riding the
@@ -124,7 +109,20 @@ impl<'a> Lowerer<'a> {
         let saved = std::mem::replace(&mut self.replicating_release, replicates);
         let start = self.built().open_len();
         f(self);
-        let Some(route) = self.self_cancelling_run(start) else {
+        let route = self.self_cancelling_run(start);
+        if moves {
+            let at = self.tail_exit_hoist[0].at;
+            let moved = self.built().open_len() - start;
+            // A run that may not move stays where `f` emitted it.
+            if moved > 0
+                && self.hoistable_run(0, start)
+                && !self.move_frees_a_cell_the_window_reads(at, start)
+            {
+                self.tail_exit_hoist[0].at += moved;
+                self.b().move_run(start, at);
+            }
+        }
+        let Some(route) = route else {
             self.replicating_release = saved;
             return;
         };
