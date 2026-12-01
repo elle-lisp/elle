@@ -1,5 +1,5 @@
 (elle/epoch 20)
-# audited: 2026-11-30
+# audited: 2026-12-01
 # Each pass of a loop binds bindings of its own, so closures made on two passes share no mutable binding.
 # docs/bindings.md
 #
@@ -61,6 +61,35 @@
             n)))
   (two-counters bumps))
 (assert (= (by-each) [1 2 11]) "an each body binds on each pass")
+
+(defn by-forever []
+  (def bumps @[])
+  (var i 0)
+  (forever
+    (var n (* i 10))
+    (push bumps
+          (fn []
+            (assign n (+ n 1))
+            n))
+    (assign i (+ i 1))
+    (when (= i 2) (break)))
+  (two-counters bumps))
+(assert (= (by-forever) [1 2 11]) "a forever body binds on each pass")
+
+(defn by-forever-block []
+  (def bumps @[])
+  (var i 0)
+  (forever
+    (block (var n (* i 10))
+      (push bumps
+            (fn []
+              (assign n (+ n 1))
+              n)))
+    (assign i (+ i 1))
+    (when (= i 2) (break)))
+  (two-counters bumps))
+(assert (= (by-forever-block) [1 2 11])
+        "a block in a forever body binds on each pass")
 
 (defn by-inner-loop []
   (def bumps @[])

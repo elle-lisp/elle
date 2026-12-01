@@ -1,7 +1,8 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! A loop's lowering: no region slot its instructions do not name, and a cell on each pass for a captured binding the loop binds.
 //!
 //! docs/impl/lir.md
+//! docs/impl/region/breakpoint.md
 
 use super::*;
 
@@ -89,4 +90,72 @@ fn a_captured_binding_a_loop_binds_holds_its_cell_on_the_stack() {
         let cells = count_in_module(&module, |i| matches!(i, InstrRef::MakeCaptureCell { .. }));
         assert_eq!(cells, 1, "the binder mints `n`'s cell: {source}");
     }
+}
+
+/// How many `DecrefRegion`s name the slot of the one compiled cell `source`
+/// mints.
+fn cell_releases(source: &str) -> usize {
+    let module = compile_to_lir(source);
+    let cells: Vec<StaticRegion> = functions(&module)
+        .flat_map(flat_instrs)
+        .filter_map(|i| match i {
+            InstrRef::MakeCaptureCell { region, .. } => Some(region),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(cells.len(), 1, "one binder mints one cell: {source}");
+    count_in_module(
+        &module,
+        |i| matches!(i, InstrRef::DecrefRegion { region_id } if *region_id == cells[0]),
+    )
+}
+
+/// A `break` out of a pass jumps over the release of the pass's cell, so the
+/// break's point takes a copy of it by region id.
+///
+/// The counter-factual: the cell's one release stands at the end of the pass,
+/// which the pass that breaks never reaches, and each call strands a cell.
+#[test]
+fn a_break_out_of_a_pass_copies_the_cell_release() {
+    let shapes = [
+        "(fn [] (var n 0) \
+           (while true \
+             (let [@done false \
+                   g (fn [] (assign done true))] \
+               (assign n (%add n 1)) \
+               (if (%lt 2 n) (g) nil) \
+               (if done (break) nil))) \
+           n)",
+        "(fn [] (var n 0) \
+           (while true \
+             (var s n) \
+             (assign n (%add n 1)) \
+             (if (%lt 1 ((fn [] s))) (break) nil)) \
+           n)",
+    ];
+    for source in shapes {
+        assert_eq!(
+            cell_releases(source),
+            2,
+            "the pass's end and the break each release the cell: {source}",
+        );
+    }
+}
+
+/// A `break` whose value reads the pass's cell leaves the cell's release where
+/// it stands. The value borrows the cell's content, which the cell's free
+/// cascade would release under the block's consumer.
+#[test]
+fn a_break_that_carries_a_read_of_the_cell_copies_no_release() {
+    let source = "(fn [] (var n 0) \
+                    (while true \
+                      (let [@s n] \
+                        ((fn [] (assign s (%add s 1)))) \
+                        (assign n (%add n 1)) \
+                        (if (%lt 2 n) (break s) nil))))";
+    assert_eq!(
+        cell_releases(source),
+        1,
+        "only the pass's end releases the cell"
+    );
 }

@@ -1,5 +1,5 @@
 (elle/epoch 20)
-# audited: 2026-11-30
+# audited: 2026-12-01
 # A captured binding a loop binds takes a cell on each pass, and each pass releases its own.
 # docs/impl/region/cells.md
 #
@@ -12,6 +12,9 @@
 # `Begin`'s own node, after the jump, where it never runs: each pass leaks
 # its cell and the cell's content, at top level too. A `let` holds its cell in
 # a scope of its own, which ends before the jump, so it hides the leak.
+#
+# A `break` out of a pass jumps over the release of that pass's cell, so each
+# break row strands one cell per call when the break's point copies nothing.
 #
 # Each subject runs `calls` times after as many warm calls, so a per-call cost
 # reads `calls` or a multiple, and `slack` covers the window's own bookkeeping.
@@ -99,6 +102,35 @@
     (assign o (+ o 1)))
   acc)
 
+(defn let-break []
+  (var n 0)
+  (forever
+    (let [@done false
+          g (fn [] (assign done true))]
+      (assign n (+ n 1))
+      (when (> n 2) (g))
+      (when done (break))))
+  n)
+
+(defn var-break []
+  (var n 0)
+  (while true
+    (var s @[n])
+    (assign n (+ n 1))
+    (when (> ((fn [] (get s 0))) 1) (break)))
+  n)
+
+(defn map-break []
+  (var n 0)
+  (forever
+    (let [@done false
+          vals (map (fn [x]
+                      (when (> x 2) (assign done true))
+                      x) [n])]
+      (assign n (+ n 1))
+      (when done (break))))
+  n)
+
 (defn drive [label subject expected]
   "Assert that SUBJECT answers EXPECTED, and that its calls leave nothing live."
   (assert (= (subject) expected) (string label " computes " expected))
@@ -114,6 +146,9 @@
 (drive "var-escaping " var-escaping [1 2 11 21])
 (drive "block-var    " block-var 3)
 (drive "inner-loop   " inner-loop 8)
+(drive "let-break    " let-break 3)
+(drive "var-break    " var-break 3)
+(drive "map-break    " map-break 4)
 
 # A top-level loop runs once, so it is measured over its own passes.
 (def passes 300)

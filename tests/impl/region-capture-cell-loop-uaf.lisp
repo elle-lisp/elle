@@ -1,5 +1,5 @@
 (elle/epoch 20)
-# audited: 2026-11-30
+# audited: 2026-12-01
 # A mutable local a closure built in a loop captures survives every pass, whichever cell holds it.
 # docs/impl/region/cells.md
 #
@@ -148,5 +148,23 @@
         (concat "each-loop capture cell: expected 44, got "
                 (string (each-loops 4))))
 (println "  5. capture cell survives an `each` body that captures it: ok")
+
+## ── 6. a break that carries a read of the pass's cell ──────────────────
+## The break's point copies the release of the cell its pass minted, except
+## for a cell the break's value reads. The value borrows the cell's content.
+## A copy that freed the cell would free that content under `got`, and the
+## read after the block faults.
+(defn carried []
+  (var n 0)
+  (def got
+    (forever
+      (let [@s @[n]]
+        ((fn [] (assign s @[(+ 1 (get s 0))])))
+        (assign n (+ n 1))
+        (when (> n 2) (break s)))))
+  (get got 0))
+(assert (= (carried) 3)
+        (concat "break-carried cell read: expected 3, got " (string (carried))))
+(println "  6. a break that carries a read of the pass's cell survives: ok")
 
 (println "region-capture-cell-loop-uaf: all tests passed")
