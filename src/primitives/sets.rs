@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-11-30
 //! Set primitives for immutable and mutable sets.
 //!
 //! docs/sets.md
@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 
 use crate::primitives::collection::{coll_combine, coll_has};
 use crate::primitives::def::RegionEffect;
+use crate::primitives::spec::{Kind, Mode, Spec};
 use crate::signals::Signal;
 use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_OK};
 use crate::value::types::Arity;
@@ -76,8 +77,8 @@ pub(crate) fn prim_at_set(
 
 /// Check if a value is in a set, or if a string contains a substring
 ///
-/// (contains? set value) -> bool
-/// (contains? string substring) -> bool
+/// (string-contains? set value) -> bool
+/// (string-contains? string substring) -> bool
 ///
 /// For sets: returns true if the value is a member of the set.
 /// For strings: returns true if the string contains the substring.
@@ -329,6 +330,7 @@ primitive! {
         example: "(set 1 2 3)",
         effect: RegionEffect::Fresh,
         ret: RetType::Set,
+        spec: Some(Spec::rest(&[], Mode::Returned, Kind::Fresh)),
     }
     "@set" => prim_at_set {
         arity: Arity::AtLeast(0),
@@ -378,7 +380,7 @@ primitive! {
     "seq->set" => prim_seq_to_set {
         signal: Signal::errors(),
         arity: Arity::Exact(1),
-        doc: "Convert any sequence to a set. Immutable inputs (list, tuple, string, bytes, set) → immutable set. Mutable inputs (array, buffer, blob, @set) → mutable set. Freezes mutable values on insertion.",
+        doc: "Convert any sequence to a set. Immutable inputs (list, array, string, bytes, set) → immutable set. Mutable inputs (@array, @string, @bytes, @set) → mutable set. Freezes mutable values on insertion.",
         params: &["seq"],
         category: "set",
         example: "(seq->set [1 2 3]) #=> |1 2 3|",

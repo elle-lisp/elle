@@ -1,6 +1,6 @@
 # Bytes
 
-<!-- audited: 2026-10-20 -->
+<!-- audited: 2026-11-30 -->
 
 Bytes are sequences of raw byte values (0–255). `b[...]` is immutable;
 `@b[...]` is mutable.
@@ -23,6 +23,15 @@ The `bytes` and `@bytes` functions construct bytes:
 (bytes 1 2 3)              # immutable bytes from integers
 (bytes "hello")            # string → bytes (UTF-8 encoding)
 (@bytes 1 2 3)             # mutable bytes
+```
+
+`bytes` answers new bytes on each call, so bytes handed to it come back as a
+copy.
+
+```lisp
+(def b (bytes 1 2))
+(assert (= (bytes b) b) "the copy holds the same bytes")
+(assert (not (%identical? (bytes b) b)) "bytes answers new bytes")
 ```
 
 ## Access

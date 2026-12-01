@@ -16,6 +16,7 @@ Up: [..](../AGENTS.md)
 - [formatter/](formatter/AGENTS.md) — Formatter
 - [hir/](hir/AGENTS.md) — The analyzed program, with bindings resolved, captures computed and signals inferred, and the passes over it.
 - [jit/](jit/AGENTS.md) — Where each stage of the Cranelift JIT lives, how the translator lays out its variables, and the rules every runtime helper keeps.
+- [leek/](leek/AGENTS.md) — Leek runs a unit of the region IR on regions it holds as data, and reports each step where the run breaks a memory invariant.
 - [lint/](lint/AGENTS.md) — Lint
 - [lir/](lir/AGENTS.md) — The LIR module's types, how a reader walks a frozen function, and the rules every block and register keeps.
 - [lsp/](lsp/AGENTS.md) — `elle lsp` serves editors over the Language Server Protocol: diagnostics, navigation, rename, completion and formatting.

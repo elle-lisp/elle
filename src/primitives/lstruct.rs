@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-11-30
 //! The keyed reads over a struct, a `@struct` and a subprocess, plus the `@struct` constructor.
 //!
 //! docs/structs.md
@@ -11,6 +11,7 @@
 
 use crate::primitives::def::RegionEffect;
 use crate::primitives::def::RetType;
+use crate::primitives::spec::{Kind, Mode, Place, Spec};
 use crate::signals::Signal;
 use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_OK};
 use crate::value::types::Arity;
@@ -31,6 +32,7 @@ primitive! {
         category: "struct",
         example: "(@struct :a 1 :b 2)",
         effect: RegionEffect::Fresh,
+        spec: Some(Spec::rest(&[], Mode::Stored(Place::Result), Kind::Fresh).mutable()),
     }
     "get" => prim_get {
         signal: Signal::errors(),

@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-11-30
 //! The bytes and @bytes primitives: construct binary data, render it as hex, and slice a sequence.
 //!
 //! docs/bytes.md
@@ -6,6 +6,7 @@
 use crate::primitives::ctx::NativeCtx;
 use crate::primitives::def::{RegionEffect, RetType};
 use crate::primitives::seq::seq_slice;
+use crate::primitives::spec::{Kind, Mode, Spec};
 use crate::signals::Signal;
 use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_OK};
 use crate::value::types::Arity;
@@ -22,14 +23,15 @@ pub(crate) fn prim_bytes(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    // Single-argument coercion. `bytes` ALWAYS yields immutable: the
+    // Single-argument coercion. `bytes` ALWAYS yields new immutable bytes: the
     // constructor's mutability is its contract, overriding the argument's (a
     // result that inherited the argument's mutability would make `(bytes @x)`
-    // mutable — inverting the name; pinned by tests/lang/bytes.lisp).
+    // mutable — inverting the name; pinned by tests/lang/bytes.lisp), and its
+    // `:spec` declares a fresh result.
     if args.len() == 1 {
-        // bytes → bytes (already immutable: share, no copy)
-        if args[0].as_bytes().is_some() {
-            return (SIG_OK, args[0]);
+        // bytes → bytes (a copy, never the argument itself)
+        if let Some(b) = args[0].as_bytes() {
+            return (SIG_OK, ctx.bytes(b.to_vec()));
         }
         // @bytes → bytes (copy to immutable)
         if let Some(bytes) = args[0].bytes_mut_read() {
@@ -311,10 +313,11 @@ primitive! {
         ret: RetType::Bytes,
         signal: Signal::errors(),
         arity: Arity::AtLeast(0),
-        doc: "Create immutable bytes. Accepts integers (0-255), or a single string/keyword.",
+        doc: "Create new immutable bytes. Accepts integers (0-255), or a single string, keyword or bytes.",
         category: "bytes",
         example: "(bytes 72 101 108 108 111)\n(bytes \"hello\")",
-        effect: RegionEffect::Funnel,
+        effect: RegionEffect::Fresh,
+        spec: Some(Spec::rest(&[], Mode::Borrowed, Kind::Fresh)),
     }
     "@bytes" => prim_bytes_mut {
         ret: RetType::MutableBytes,

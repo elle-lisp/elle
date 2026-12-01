@@ -1,19 +1,21 @@
 # The judgment
 
-<!-- audited: 2026-11-23 -->
+<!-- audited: 2026-11-29 -->
 
 How the language decides that a program is accepted: Datalog rules over the core forms, a verifier for the IR, and leek as the exact judge.
 
-The verifier, leek and leek's generator are a design, and none is built.
-[The memory model](memory.md) is what the judgment enforces, and
+The verifier and leek's generator are a design, and neither is built.
+[Leek](../../src/leek/overview.md) runs a unit's functions and closures, over
+the kinds its document names. [The memory model](memory.md) is what the judgment enforces, and
 [the ownership rules](ownership.md) and [signatures](signature.md) are its
 rules in words.
 
 ## Refusal is a rule of the language
 
 The specification states the ownership rules as Datalog over facts of the core
-forms, and the verifier decides acceptance by running them. Every implementation refuses the same programs,
-and a refusal test is a language test.
+forms, and the verifier decides acceptance by running them. Every
+implementation refuses the same programs, and a refusal test is a language
+test.
 
 The core forms are the kernel that [HIR](../impl/hir.md) lists. Every other
 form is sugar over the kernel, and the specification states how each sugar
@@ -47,18 +49,20 @@ code with the compiler.
 
 ## Leek
 
-Leek is the exact judge. It is a subcommand written in Elle. It evaluates the
-IR under the specification's region semantics, holds its own frames, and
-models the subject's regions as its own data. A use-after-free in the subject
-is therefore a verdict and not a fault.
+Leek is the exact judge. It is written in Elle, and a subcommand runs it once a
+lowering emits the region IR. It evaluates the IR under the specification's
+region semantics, holds its own frames, and models the subject's regions as
+its own data. A use-after-free in the subject is therefore a verdict and not a
+fault.
 
 Leek holds two invariants:
 
 - At each free, no live pointer reaches the region.
 - A region that nothing reaches has been freed.
 
-Leek cannot see a free that is late while a live slot still names the region.
-The verifier owns that case.
+A pointer is live at a free where the run reads it after the free, so leek
+gives that verdict at the read. Leek cannot see a free that is late while a
+register still holds a pointer to the region. The verifier owns that case.
 
 Leek's corpus is property-based. A generator written in Elle, on
 [check](../stdlib/check.md), enumerates every small program up to a size

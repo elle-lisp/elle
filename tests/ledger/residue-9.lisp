@@ -13,7 +13,8 @@
 ["tests/lang/sorted-struct.lisp" :residue 0]
 ["tests/lang/spawn-eval.lisp" :residue 0]
 ["tests/lang/spawn-param.lisp" :residue 0]
-["tests/lang/spec.lisp" :residue 5101]
+["tests/lang/spec.lisp" :residue 5103 :note
+ "a document under docs/spec that holds no fence adds 2 to the count"]
 ["tests/lang/spirv.lisp" :residue 0]
 ["tests/lang/splice.lisp" :residue 2]
 ["tests/lang/splice-loop.lisp" :residue 0]

@@ -1,6 +1,6 @@
 # The memory model
 
-<!-- audited: 2026-11-21 -->
+<!-- audited: 2026-11-29 -->
 
 What Elle promises a program about memory: the fiber is the programmer's tool, each value has one owner, and release comes at last use.
 
@@ -28,6 +28,11 @@ a function or a caller.
 its elements' regions, which die with it. A fiber owns many regions, and each
 is released at the last use of what it holds. An owner and what it owns die as
 one unit.
+
+A fiber value is the container of its fiber: its region owns each region the
+fiber owns. So a value that a fiber still holds when its fiber value dies is
+released with the fiber value. The first fiber of a program has no fiber value
+that the program holds.
 
 At each point, each heap value is in one of three states:
 

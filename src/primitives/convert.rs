@@ -1,9 +1,10 @@
-// audited: 2026-10-20
+// audited: 2026-11-30
 //! The type conversion primitives: number to integer or float, string to number, and any value to string.
 //!
 //! docs/types.md
 
 use crate::primitives::def::{RegionEffect, RetType};
+use crate::primitives::spec::{Kind, Mode, Spec};
 use crate::signals::Signal;
 use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_OK};
 use crate::value::types::Arity;
@@ -81,6 +82,9 @@ primitive! {
         // counted by the alloc scan; the embed lets the ownership forest see
         // the result hold that region (docs/impl/region/effects.md).
         embeds: &[0],
+        // A native with no fixed parameter gives every argument one mode, so
+        // each is returned, though the result embeds the first alone.
+        spec: Some(Spec::rest(&[], Mode::Returned, Kind::Fresh)),
     }
     "number->string" => prim_number_to_string {
         ret: RetType::String,

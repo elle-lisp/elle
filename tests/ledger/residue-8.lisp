@@ -1,4 +1,4 @@
-(elle/epoch 19)
+(elle/epoch 20)
 # audited: 2026-11-29
 # The runner's residue ledger, part 8 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
@@ -114,3 +114,32 @@
 ["tests/lang/signals.lisp" :residue 0]
 ["tests/lang/silent-ceiling.lisp" :residue 0]
 ["tests/lang/slice.lisp" :residue 0]
+["tests/lang/leek-stale.lisp" :residue 0]
+["tests/lang/leek-unreached.lisp" :residue 0]
+["tests/lang/leek-twice.lisp" :residue 0]
+["tests/lang/leek-kinds.lisp" :residue 7]
+["tests/lang/leek-natives.lisp" :residue 0]
+["tests/lang/leek-refusals.lisp" :residue 174]
+["tests/lang/leek-closures.lisp" :residue 0]
+["tests/lang/leek-frames.lisp" :residue 0]
+["tests/lang/leek-moves.lisp" :residue 4]
+["tests/lang/leek-run.lisp" :residue 0]
+["tests/lang/cases.lisp" :residue 0]
+["tests/lang/leek-plant.lisp" :residue 7018]
+["tests/lang/leek-cells.lisp" :residue 58]
+["tests/lang/leek-plain.lisp" :residue 7]
+["tests/lang/leek-types.lisp" :residue 15]
+["tests/lang/leek-consts.lisp" :residue 0]
+["tests/lang/leek-reads.lisp" :residue 20]
+["tests/lang/leek-ascall.lisp" :residue 136]
+["tests/lang/leek-outside.lisp" :residue 91]
+["tests/lang/leek-deep.lisp" :residue 152]
+["tests/lang/leek-operands.lisp" :residue 6]
+["tests/lang/leek-check.lisp" :residue 913]
+["tests/lang/leek-declared.lisp" :residue 0]
+["tests/lang/leek-fibers.lisp" :residue 176]
+["tests/lang/leek-raise.lisp" :residue 74]
+["tests/lang/leek-structs.lisp" :residue 109]
+["tests/lang/leek-entries.lisp" :residue 262]
+["tests/lang/leek-shapes.lisp" :residue 140]
+["tests/impl/leek-lowered.lisp" :residue 3]
