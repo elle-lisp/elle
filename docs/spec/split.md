@@ -14,8 +14,8 @@ Split per state rule in words. One state per name
 | `region(v, q)` | a path from a step where a Join clause refuses `v` reaches `q`, and `v` is live at each step of the path |
 | `join(q)` | more than one step leads to `q` |
 | `entering(v, e, q)` | the edge from `e` to `q` enters the region of `v` from outside it, or enters a join inside it |
-| `state(v, e, q, s)` | on the edge from `e` to `q`, the owners of `v` are the set `s` |
-| `two(s)` | the set of owners `s` holds the fiber and a container |
+| `state(v, e, q, s)` | on the edge from `e` to `q`, the set `s` holds each owner of `v`, and `:itself` where a path to the edge leaves `v` a parameter or free name itself |
+| `two(s)` | the set `s` holds the fiber beside a container or `:itself` |
 | `routed(v, p, q, t)` | the edge from `p` to `q`, inside the region of `v`, enters the copy of step `q` for the state `t` |
 | `copy(v, q, s)` | a path reaches the copy of step `q` for the state `s` of `v` |
 | `waits(v)` | an edge enters the region of `v` from outside it in two states |
@@ -28,7 +28,7 @@ Split per state rule in words. One state per name
 | Split per state | `region(v, q) :- region(v, p), next(p, q), live(v, q).` |
 | Split per state | `entering(v, e, q) :- next(e, q), region(v, q), not region(v, e).` |
 | Split per state | `entering(v, e, q) :- next(e, q), region(v, e), region(v, q), join(q).` |
-| Split per state | `state(v, e, q, s) :- entering(v, e, q).` where `s` holds each `o` of `owned(v, o, [:into e q])`, and `[:into e q]` is a step on the edge that does nothing |
+| Split per state | `state(v, e, q, s) :- entering(v, e, q).` where `s` holds each `o` of `owned(v, o, [:into e q])`, and `:itself` where `same(v, x, [:into e q])` holds ([states](states.md)), and `[:into e q]` is a step on the edge that does nothing |
 | Split per state | `copy(v, q, s) :- entering(v, e, q), not region(v, e), state(v, e, q, s).` |
 | Split per state | `routed(v, p, q, t) :- entering(v, p, q), region(v, p), state(v, p, q, t), not two(t).` |
 | Split per state | `copy(v, q, s) :- copy(v, p, s), next(p, q), region(v, q), not routed(v, p, q, t).` |
@@ -46,7 +46,9 @@ the step it led to.
 
 A state is the owners in order, so the copy of step 5 where `a` holds `b` is
 `[:split 5 [:a]]`. On a path where `b` is a parameter or free name itself, no
-owner fact names it, so its copy is `[:split 5 []]`. Each fact names its step
+owner fact names it, so its state is `:itself` alone, and its copy is
+`[:split 5 [:itself]]`. An edge that carries the fiber beside `:itself` carries
+two states, as one that carries the fiber beside a container does. Each fact names its step
 last, but `next` names two, and `param`, `immutable`, `immediate`, `free`,
 `captured` and `passes` name none. A fact the split does not know stops it.
 
