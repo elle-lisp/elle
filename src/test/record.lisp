@@ -1,4 +1,4 @@
-(elle/epoch 19)
+(elle/epoch 20)
 # audited: 2026-11-29
 ## elle test — an outcome as rows: a form's label and profile, the status its
 ## payload classifies to, and one row per (form × tier).

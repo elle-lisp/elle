@@ -1,4 +1,4 @@
-(elle/epoch 19)
+(elle/epoch 20)
 # audited: 2026-11-29
 ## elle test — the session store: where a run is kept, its schema, the code
 ## state a run row records, and the CAS.

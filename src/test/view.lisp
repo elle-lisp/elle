@@ -1,4 +1,4 @@
-(elle/epoch 19)
+(elle/epoch 20)
 # audited: 2026-11-29
 ## elle test — reading a run back: the run line, the tally, the problem list,
 ## the warning about a predecessor that was killed, and raw SQL.
