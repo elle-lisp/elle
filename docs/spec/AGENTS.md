@@ -56,7 +56,7 @@ Up: [..](../AGENTS.md)
 - [signature.md](signature.md) — **Signatures and calls** What a function's signature says about each parameter and about its result, and how a call reads it.
 - [sink.md](sink.md) — **Sink in Datalog** How a call sinks an argument at its last use, so that the callee's instance releases it, as Datalog that runs on proof.
 - [split.md](split.md) — **Split per state, in Datalog** How the steps after a join where a value is live in two states run once per state, as Datalog that runs on proof.
-- [states.md](states.md) — **A result in two states, in Datalog** How a value fresh on one path and a parameter or free name itself on another is refused after the join, as Datalog on proof.
+- [states.md](states.md) — **A value in two states, in Datalog** How a value fresh on one path and a parameter or free name itself on another is refused after the join, as Datalog on proof.
 - [steps.md](steps.md) — **Group stores, in Datalog** How functions that call each other derive their stored facts in steps that only withdraw a fact, as Datalog that runs on proof.
 - [stored.md](stored.md) — **Stored parameters, in Datalog** How a function is found to store a parameter into a place, read from a probe of its body, as Datalog that runs on proof.
 - [taken.md](taken.md) — **Values the fiber comes to hold, in the verifier** Hand-built units in which the fiber comes to hold a value that no step of the function makes, and the verdicts each one draws.

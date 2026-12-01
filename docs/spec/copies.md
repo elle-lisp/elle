@@ -4,8 +4,9 @@
 
 Hand-built units in which the split runs the steps after a join once per state, each checked against the release rules.
 
-[Split](split.md) holds the Split per state rule, and [release](release.md)
-holds the Join clause and the releases each unit checks.
+[Split](split.md) holds the Split per state rule, [release](release.md) and
+[states](states.md) hold the Join clauses, and release holds the releases each
+unit checks.
 
 In `j2` of [release](release.md), `a` holds `b` on the edge from step 3 and the
 fiber holds it on the edge from step 4. So step 5 has a copy for each, and `b`
@@ -29,6 +30,10 @@ to `x`. So `x` waits for the round that splits `a`, and is split in the round
 after. In `mc`, `b` is stored into `a` on one inner arm and into `e` on the
 other. The edge out of their join carries both containers, which is one state,
 so `b` does not wait.
+
+In `pa`, `r` is a new array on one path and the parameter `a` on the other, and
+in `fa` it is the free name `g` on the other. The copy where `r` is `a` or `g`
+holds no owner, so `r` is released in the other copy alone.
 
 `j` of [release](release.md) has no value in two states, so the split leaves
 its facts as they are, and a fact the split does not know stops it:

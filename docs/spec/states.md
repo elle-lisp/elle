@@ -1,27 +1,44 @@
-# A result in two states, in Datalog
+# A value in two states, in Datalog
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 How a value fresh on one path and a parameter or free name itself on another is refused after the join, as Datalog on proof.
 
-[Return](return.md) derives `is`.
 [Release](release.md) holds the Join clause for a value with an owner fact, and
 [the ownership rules](ownership.md) state the Join rule in words.
+
+| Derived | Holds when |
+|---------|------------|
+| `start(p)` | no step leads to step `p` |
+| `same(v, x, p)` | at the start of step `p`, a path reaches `p` on which `v` is the parameter or free name `x` itself |
 
 ## The rules
 
 | Rule | Datalog |
 |------|---------|
-| Join | `refused(v, p) :- owned(v, :fiber, p), is(v, x), live(v, p).` |
+| Join | `start(p) :- next(p, q), not next(o, p).` |
+| Join | `same(x, x, p) :- param(x, i), start(p).` and `same(n, n, p) :- free(n), start(p).` |
+| Join | `same(v, z, q) :- same(v, z, p), next(p, q), not defined(v, p).` where `defined` is `alloc`, `read`, `remove` or `pass` |
+| Join | `same(x, z, q) :- pass(y, x, p), same(y, z, p), next(p, q).` |
+| Join | `refused(v, p) :- owned(v, :fiber, p), same(v, x, p), live(v, p).` |
 
 A value fresh on one path and a parameter or free name itself on another is in
 two states. A parameter carries no owner fact, so the Join clause of
-[release](release.md) misses it, and the Join clause here reads `is` instead.
-The refusal is part of the Join target ([the judgment](judgment.md)). A copy of
-the code after the join per state does not reach a result, whose code after
-the join lies in the caller. In `fresh-or`, `r` is a new array on one path and
-`a` on the other. `either`, `fill` and `id` of [return](return.md) each return
-a result in one state:
+[release](release.md) misses it, and the Join clause here reads `same` instead.
+`same` follows the paths as `owned` does, so a step that defines `v` again ends
+what `v` was before. A function where every step follows another has no start,
+and it stops the clause.
+
+[Split](split.md) runs the steps after the join once per state, and on a path
+where the value is a parameter or free name itself, its state holds no owner. A
+copy per state does not reach a result, whose code after the join lies in the
+caller. So the refusal of a result is part of the Join target
+([the judgment](judgment.md)).
+
+In `fresh-or`, `r` is a new array on one path and `a` on the other. `either`,
+`fill` and `id` of [return](return.md) each return a result in one state. In
+`ra`, `r` is `a` until step 3 hands it a new array, so the use at step 4 meets
+one state:
 
 ```lisp
 (fn []

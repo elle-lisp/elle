@@ -4,13 +4,14 @@
 
 How the steps after a join where a value is live in two states run once per state, as Datalog that runs on proof.
 
-[Release](release.md) holds the Join clause that finds a value live in two
-states, and [the ownership rules](ownership.md) state the Split per state rule
-in words. One state per name ([the principles](principles.md)) decides it.
+[Release](release.md) and [states](states.md) hold the Join clauses that find a
+value live in two states, and [the ownership rules](ownership.md) state the
+Split per state rule in words. One state per name
+([the principles](principles.md)) decides it.
 
 | Derived | Holds when |
 |---------|------------|
-| `region(v, q)` | a path from a step where the Join clause refuses `v` reaches `q`, and `v` is live at each step of the path |
+| `region(v, q)` | a path from a step where a Join clause refuses `v` reaches `q`, and `v` is live at each step of the path |
 | `join(q)` | more than one step leads to `q` |
 | `entering(v, e, q)` | the edge from `e` to `q` enters the region of `v` from outside it, or enters a join inside it |
 | `state(v, e, q, s)` | on the edge from `e` to `q`, the owners of `v` are the set `s` |
@@ -44,18 +45,19 @@ other edge inside the region. An edge out of the region leaves each copy for
 the step it led to.
 
 A state is the owners in order, so the copy of step 5 where `a` holds `b` is
-`[:split 5 [:a]]`. Each fact names its step last, but `next` names two, and
-`param`, `immutable`, `immediate`, `free`, `captured` and `passes` name none.
-A fact the split does not know stops it.
+`[:split 5 [:a]]`. On a path where `b` is a parameter or free name itself, no
+owner fact names it, so its copy is `[:split 5 []]`. Each fact names its step
+last, but `next` names two, and `param`, `immutable`, `immediate`, `free`,
+`captured` and `passes` name none. A fact the split does not know stops it.
 
-The split runs in rounds, one value each. Each round runs the Join clause on
+The split runs in rounds, one value each. Each round runs the Join clauses on
 the facts the last round left, and splits a value that no round has split and
 that does not wait. A value waits where an edge enters its region in two
 states, as where a jump hands it a value in two states. Once a round splits
 that value, a later round splits the value that waited. The rounds stop at the
 first round that finds no value to split. The facts name finitely many values,
 and the split adds none, so the rounds stop. Every other rule reads the facts
-of the last round. So the Join clause refuses only a value whose paths enter
+of the last round. So the Join clauses refuse only a value whose paths enter
 one copy in two states.
 
 The state of a value on an edge depends on which jumps hand it over, and on
@@ -198,5 +200,3 @@ leaves in two states at a join is refused ([the verifier](verifier.md)).
 
 - A result in two states, whose steps after the join lie in the caller
   ([states](states.md)).
-- A value that is a parameter or a free name itself on one path, which no owner
-  fact names.
