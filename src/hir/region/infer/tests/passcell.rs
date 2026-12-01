@@ -1,9 +1,10 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! A captured binding a loop binds takes a compiled cell, minted and released on each pass.
 //!
 //! docs/impl/region/cells.md
 
 use super::*;
+use crate::value::SymbolId;
 
 /// The regions the solver gives the binding named `name`: whether some scope
 /// mints a compiled cell for it, and whether it holds an env-cell placeholder.
@@ -140,5 +141,67 @@ fn a_pass_cell_is_released_before_the_jump_back() {
             at < recur,
             "the release must run before the recur at {recur}, got {at}: {source}",
         );
+    }
+}
+
+/// A captured binding is never a reassigned local, whatever writes it. The
+/// walk records a captured binding's writes as the cell's, so a compiled cell
+/// never takes the slot rule of a reassigned local, and a binder may route its
+/// slot as a plain stack local before the init (`allocate_compiled_cell_slot`).
+///
+/// The counter-factual: the walk records a captured binding's writes in
+/// `local_reassigns`, and the cell's slot joins `reassigned_local_slots`.
+#[test]
+fn a_reassigned_pass_cell_is_no_reassigned_local() {
+    let shapes = [
+        "(defn go [] (def @i 0) \
+           (while (%lt i 2) \
+             (let [@s (%pair i nil)] \
+               (assign s (%pair 7 nil)) \
+               (let [cl (fn [] (%first s))] (cl))) \
+             (assign i (%add i 1))) \
+           i)",
+        "(defn go [] (def @i 0) \
+           (while (%lt i 2) \
+             (def @s (%pair i nil)) \
+             (assign s (%pair 7 nil)) \
+             (def cl (fn [] (%first s))) \
+             (cl) \
+             (assign i (%add i 1))) \
+           i)",
+        "(def @i 0) \
+         (while (%lt i 2) \
+           (let [@s (%pair i nil)] \
+             (assign s (%pair 7 nil)) \
+             (let [cl (fn [] (%first s))] (cl))) \
+           (assign i (%add i 1))) \
+         i",
+    ];
+    for source in shapes {
+        let (compiled, _) = cell_kind(source, "s");
+        assert!(
+            compiled,
+            "precondition: `s` takes a compiled cell: {source}"
+        );
+        let (hir, arena, info) = pipeline(source);
+        let written: Vec<Binding> = find_reassign_sites(&hir)
+            .into_iter()
+            .map(|(_, b)| b)
+            .filter(|b| arena.get(*b).name == SymbolId::of("s"))
+            .collect();
+        assert!(
+            !written.is_empty(),
+            "precondition: the pass writes `s`: {source}"
+        );
+        for b in written {
+            assert!(
+                arena.get(b).needs_capture(),
+                "precondition: `s` is captured: {source}"
+            );
+            assert!(
+                !info.reassigned_local_bindings.contains(&b),
+                "a captured `s` is no reassigned local: {source}"
+            );
+        }
     }
 }
