@@ -11,7 +11,7 @@ Arrays are indexed sequences. Bare `[...]` is immutable; `@[...]` is mutable.
 (assert (= :@array (type-of @[1 2 3])))
 (assert (= :array (type-of (array 1 2 3))) "the functional constructor is immutable")
 
-# Equality compares elements and ignores mutability.
+; Equality compares elements and ignores mutability.
 (assert (= [1 2 3] @[1 2 3]))
 ```
 
@@ -24,7 +24,7 @@ Arrays are indexed sequences. Bare `[...]` is immutable; `@[...]` is mutable.
 (assert (empty? []))
 (assert (= [20 30] (slice [10 20 30 40] 1 3)))
 
-# An array is a function of its index.
+; An array is a function of its index.
 (def v [10 20 30])
 (assert (= 10 (v 0)))
 (assert (= 30 (v -1)))

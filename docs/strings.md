@@ -8,11 +8,11 @@ use the `string/` prefix. `@"..."` creates a mutable string.
 ## Access and length
 
 ```lisp
-(length "hello")                   # => 5 (grapheme count)
-(string/size-of "hello")           # => 5 (byte count)
-(get "hello" 0)                    # => "h" (grapheme cluster)
-(get "hello" -1)                   # => "o" (negative indexes)
-(slice "hello" 1 4)                # => "ell"
+(length "hello")                   ; => 5 (grapheme count)
+(string/size-of "hello")           ; => 5 (byte count)
+(get "hello" 0)                    ; => "h" (grapheme cluster)
+(get "hello" -1)                   ; => "o" (negative indexes)
+(slice "hello" 1 4)                ; => "ell"
 ```
 
 `slice` counts graphemes, and on an immutable string it answers a string over
@@ -22,19 +22,19 @@ as the slice does ([bytes](bytes.md)). A slice of an `@string` is a copy.
 Grapheme count and byte count differ for multi-byte characters:
 
 ```lisp
-(length "👋🏽")                      # => 1 (one grapheme cluster)
-(string/size-of "👋🏽")              # => 8 (4+4 bytes UTF-8)
+(length "👋🏽")                      ; => 1 (one grapheme cluster)
+(string/size-of "👋🏽")              ; => 8 (4+4 bytes UTF-8)
 ```
 
 ## Concatenation
 
 ```lisp
-# string converts all args to strings and concatenates
-(string "hello " "world")          # => "hello world"
-(string "count: " 42)              # => "count: 42"
+; string converts all args to strings and concatenates
+(string "hello " "world")          ; => "hello world"
+(string "count: " 42)              ; => "count: 42"
 
-# join a collection with a separator
-(string/join ["a" "b" "c"] ",")    # => "a,b,c"
+; join a collection with a separator
+(string/join ["a" "b" "c"] ",")    ; => "a,b,c"
 ```
 
 ## Formatting
@@ -93,7 +93,7 @@ that is not a string, and a key that is not a keyword.
 
 ```lisp
 (defn format-failure [& args]
-  (get (last (protect (string/format ;args))) :error))
+  (get (last (protect (string/format ...args))) :error))
 (assert (= (format-failure 1) :type-error) "the template is not a string")
 (assert (= (format-failure "{a}" "a" 1) :type-error) "a key is not a keyword")
 (assert (= (format-failure "{} {a}" 1 :a 2) :format-error)
@@ -111,13 +111,13 @@ that is not a string, and a key that is not a keyword.
 ## Search and test
 
 ```lisp
-(string/find "hello" "ll")        # => 2 (grapheme index, or nil if not found)
-(string/find "hello" "xx")        # => nil
-(string/find "hello" "lo" 3)      # => 3 (with optional start offset)
-(string/index-of "hello" "ll")    # => 2 (alias for string/find)
-(string/contains? "hello" "ell")   # => true
-(string/starts-with? "hello" "he") # => true
-(string/ends-with? "hello" "lo")   # => true
+(string/find "hello" "ll")        ; => 2 (grapheme index, or nil if not found)
+(string/find "hello" "xx")        ; => nil
+(string/find "hello" "lo" 3)      ; => 3 (with optional start offset)
+(string/index-of "hello" "ll")    ; => 2 (alias for string/find)
+(string/contains? "hello" "ell")   ; => true
+(string/starts-with? "hello" "he") ; => true
+(string/ends-with? "hello" "lo")   ; => true
 ```
 
 `string/find` returns the grapheme index of the first occurrence, or `nil`
@@ -128,19 +128,19 @@ instead, and takes a string on either side ([bytes](bytes.md)).
 ## Transformation
 
 ```lisp
-(string/upcase "hello")            # => "HELLO"
-(string/downcase "HELLO")          # => "hello"
-(string/trim "  hi  ")             # => "hi"
-(string/replace "foo-bar" "-" "_") # => "foo_bar"
-(string/repeat "-" 20)             # => "--------------------"
+(string/upcase "hello")            ; => "HELLO"
+(string/downcase "HELLO")          ; => "hello"
+(string/trim "  hi  ")             ; => "hi"
+(string/replace "foo-bar" "-" "_") ; => "foo_bar"
+(string/repeat "-" 20)             ; => "--------------------"
 ```
 
 ## Splitting
 
 ```lisp
-(string/split "a,b,c" ",")        # => ["a" "b" "c"] (returns array)
-(string/split "one two three" " ") # => ["one" "two" "three"]
-(string/split "a,,b" ",")         # => ["a" "" "b"] (empty strings between consecutive delimiters)
+(string/split "a,b,c" ",")        ; => ["a" "b" "c"] (returns array)
+(string/split "one two three" " ") ; => ["one" "two" "three"]
+(string/split "a,,b" ",")         ; => ["a" "" "b"] (empty strings between consecutive delimiters)
 ```
 
 `string/split` returns an array of substrings. Consecutive delimiters
@@ -154,19 +154,19 @@ produce empty strings in the result. The delimiter cannot be empty.
 
 ```lisp
 (def s @"hello")
-(get s 0)                          # => "h"
-(put s 0 "H")                     # mutates and returns s; s is now @"Hello"
-(push s "!")                       # mutates and returns s; s is now @"Hello!"
-(pop s)                            # => "!" (removes and returns last)
+(get s 0)                          ; => "h"
+(put s 0 "H")                     ; mutates and returns s; s is now @"Hello"
+(push s "!")                       ; mutates and returns s; s is now @"Hello!"
+(pop s)                            ; => "!" (removes and returns last)
 ```
 
 ## Conversion
 
 ```lisp
-(thaw "hello")                     # => @"hello"
-(freeze @"hello")                  # => "hello"
-(string 42)                        # => "42"
-(string :foo)                      # => "foo" (no colon)
+(thaw "hello")                     ; => @"hello"
+(freeze @"hello")                  ; => "hello"
+(string 42)                        ; => "42"
+(string :foo)                      ; => "foo" (no colon)
 ```
 
 `string` of a string is a copy. `string` of immutable bytes checks the bytes
@@ -188,10 +188,10 @@ declaration checked by the compiler; like the other `!` forms, it emits
 no runtime code and evaluates to `nil`.
 
 ```lisp
-(unicode!)                         # => [17 0 0]
-(unicode! 17)                      # accepts any 17.x.x, evaluates to nil
-(unicode! 17 0)                    # accepts any 17.0.x
-(vm/config :unicode)               # => [17 0 0] (runtime introspection)
+(unicode!)                         ; => [17 0 0]
+(unicode! 17)                      ; accepts any 17.x.x, evaluates to nil
+(unicode! 17 0)                    ; accepts any 17.0.x
+(vm/config :unicode)               ; => [17 0 0] (runtime introspection)
 ```
 
 Put the declaration at the top of a file whose logic depends on exact

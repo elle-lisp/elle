@@ -9,7 +9,7 @@ Three callers use it:
 
 | Caller | What it rewrites |
 |--------|------------------|
-| `elle rewrite` | a file, from the epoch it declares to the current one |
+| `elle rewrite` | a file, from the epoch it declares, or the one `--from` names, to the current one |
 | `elle fmt` | the same migration, before it formats the result |
 | `compile/apply-rules` | a text, by rename, replace and report rules a program supplies |
 
@@ -26,6 +26,9 @@ command line, and the order the rules run in.
 - Name each forward read the epoch 18 rule refuses (`forward_notes`). This
   pass reads the tree `crate::epoch::forward` reads, after the fold, and
   changes no text
+- Rewrite the fence code of a `.md` file alone. The prose is masked with
+  spaces, keeping its newlines, so each offset in the masked text is the same
+  offset in the original, and the edits apply to the original
 - Apply edits back-to-front to preserve byte offsets
 
 The module does not format code; [the formatter](../formatter/AGENTS.md)
@@ -56,7 +59,7 @@ epoch 18 rule checks.
 ```
 Source string
     │
-    ├─► detect_epoch_in_source() → the epoch the file declares
+    ├─► detect_epoch_in_source() → the epoch the file declares, or the fallback
     │
     ▼
 SourceText { text, name, Lexicon::for_epoch(epoch) }

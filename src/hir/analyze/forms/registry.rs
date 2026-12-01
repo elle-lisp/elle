@@ -1,4 +1,4 @@
-// audited: 2026-11-09
+// audited: 2026-11-30
 //! The special-form registry: the single source of truth for the names the
 //! analyzer treats as special forms.
 //!
@@ -118,7 +118,7 @@ pub(crate) const SPECIAL_FORMS: &[SpecialForm] = &[
         handler: Some(sf_block),
         doc: "Sequence expressions in a new lexical scope. Supports optional keyword name for break targeting.",
         params: &[":name?", "body..."],
-        example: "(block :outer (each x in [1 2 3] (when (= x 2) (break :outer x))) nil)  # => 2",
+        example: "(block :outer (each x in [1 2 3] (when (= x 2) (break :outer x))) nil)  ; => 2",
         ..SpecialForm::DEFAULT
     },
     SpecialForm {
@@ -188,7 +188,7 @@ pub(crate) const SPECIAL_FORMS: &[SpecialForm] = &[
         doc: "Return the unevaluated form. Prevents evaluation of its argument.",
         params: &["form"],
         arity: Arity::Exact(1),
-        example: "(quote (+ 1 2))  # => (+ 1 2)",
+        example: "(quote (+ 1 2))  ; => (+ 1 2)",
         ..SpecialForm::DEFAULT
     },
     SpecialForm {
@@ -225,7 +225,7 @@ pub(crate) const SPECIAL_FORMS: &[SpecialForm] = &[
         doc: "Reify the current lexical scope as a struct. Returns a struct mapping quoted symbols to their values for all lexical bindings a reference at this site would resolve. Primitives, compiler temporaries, and macro-introduced (scope-stamped) bindings are excluded. Useful with eval to pass the current environment.",
         params: &[],
         arity: Arity::Exact(0),
-        example: "(def x 42)\n(environment)  # => {'x 42}\n(eval '(+ x 1) (environment))  # => 43",
+        example: "(def x 42)\n(environment)  ; => {'x 42}\n(eval '(+ x 1) (environment))  ; => 43",
         ..SpecialForm::DEFAULT
     },
     SpecialForm {
@@ -234,7 +234,7 @@ pub(crate) const SPECIAL_FORMS: &[SpecialForm] = &[
         doc: "Dynamically bind parameters for the extent of the body. Each parameter is restored to its previous value on exit.",
         params: &["((param value) ...)", "body..."],
         arity: Arity::AtLeast(1),
-        example: "(def depth (make-parameter 0))\n(parameterize ((depth 1)) (depth))  # => 1",
+        example: "(def depth (make-parameter 0))\n(parameterize ((depth 1)) (depth))  ; => 1",
         ..SpecialForm::DEFAULT
     },
     SpecialForm {
@@ -303,10 +303,10 @@ pub(crate) const SPECIAL_FORMS: &[SpecialForm] = &[
     SpecialForm {
         name: "splice",
         handler: Some(sf_splice),
-        doc: "Mark a value for spreading into a function call or data constructor. The short form is `;expr`. Works on lists and arrays. Inside quasiquote, `,;expr` is unquote-splicing.",
+        doc: "Mark a value for spreading into a function call or data constructor. The short form is `...expr`. Works on lists and arrays. Inside quasiquote, `,...expr` is unquote-splicing.",
         params: &["expr"],
         arity: Arity::Exact(1),
-        example: "(defn f [a b c] (+ a b c))\n(def args @[1 2 3])\n(f ;args)  # => 6",
+        example: "(defn f [a b c] (+ a b c))\n(def args @[1 2 3])\n(f ...args)  ; => 6",
         ..SpecialForm::DEFAULT
     },
     SpecialForm {

@@ -1,4 +1,4 @@
-// audited: 2026-10-25
+// audited: 2026-11-30
 //! Tests of the column check: which delimiters count, and the column each
 //! one reports.
 //!
@@ -10,8 +10,7 @@ use super::*;
 //
 // `check_columns` counts CODE delimiters. A `(` inside a string literal or a
 // comment is text the formatter placed there itself, so reporting it would make
-// `--check` fail on the formatter's own output (docs/fmt.md § Column
-// enforcement).
+// `--check` fail on the formatter's own output (docs/fmt.md).
 
 /// A line of `width` columns whose last character is `ch`.
 fn line_ending_at(width: usize, ch: char) -> String {
@@ -63,7 +62,7 @@ fn an_escaped_quote_does_not_end_the_string() {
 
 #[test]
 fn a_delimiter_inside_a_comment_is_text() {
-    let line = format!("{}# see (foo)", " ".repeat(80));
+    let line = format!("{}; see (foo)", " ".repeat(80));
     assert_eq!(
         check_columns("<test>", &line, 80),
         None,
@@ -72,14 +71,14 @@ fn a_delimiter_inside_a_comment_is_text() {
 }
 
 #[test]
-fn a_hash_inside_a_string_does_not_start_a_comment() {
-    // `"#"` is a string containing a hash. Treating it as a comment start would
-    // hide a genuinely over-deep delimiter after it.
-    let line = format!("\"#\"{}(", " ".repeat(96));
+fn a_semicolon_inside_a_string_does_not_start_a_comment() {
+    // `";"` is a string holding the comment character. Treating it as a
+    // comment start would hide a genuinely over-deep delimiter after it.
+    let line = format!("\";\"{}(", " ".repeat(96));
     assert_eq!(
         check_columns("<test>", &line, 80),
         Some(1),
-        "a real delimiter after a quoted hash must still be reported",
+        "a real delimiter after a quoted semicolon must still be reported",
     );
 }
 
@@ -87,7 +86,7 @@ fn a_hash_inside_a_string_does_not_start_a_comment() {
 fn a_quote_inside_a_comment_does_not_open_a_string() {
     // An unbalanced quote in prose must not swallow the rest of the file's
     // line into "string" state.
-    let line = format!("# don't {}", "x".repeat(20));
+    let line = format!("; don't {}", "x".repeat(20));
     assert_eq!(check_columns("<test>", &line, 80), None);
 }
 

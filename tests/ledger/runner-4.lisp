@@ -1,6 +1,6 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# The runner's charge ledger, part 4 of 5: the objects each file's second run in-process leaves live in the runner's heap.
+(elle/epoch 22)
+; audited: 2026-11-30
+; The runner's charge ledger, part 4 of 5: the objects each file's second run in-process leaves live in the runner's heap.
 (producer "elle test")
 ["tests/lang/file-content.lisp" :objects 0]
 ["tests/lang/file-sync.lisp" :objects 0]
@@ -147,7 +147,7 @@
 ["tests/impl/region-view-leak.lisp" :objects 0]
 ["tests/impl/sched-spawn-scaling.lisp" :objects 0]
 ["tests/impl/spawn-origin.lisp" :objects 0]
-["tests/lang/quoting.lisp" :objects 8]
+["tests/lang/quoting.lisp" :objects 4]
 ["tests/lang/eachgrow.lisp" :objects 0]
 ["tests/lang/prelude-shapes.lisp" :objects 0]
 ["tests/impl/compile-kinds.lisp" :objects 0]

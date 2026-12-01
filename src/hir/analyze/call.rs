@@ -1,4 +1,4 @@
-// audited: 2026-11-22
+// audited: 2026-11-30
 //! Call analysis: the signal each call raises across function boundaries.
 //!
 //! docs/signals/inference.md
@@ -120,7 +120,7 @@ impl<'a> Analyzer<'a> {
         ))
     }
 
-    /// Check if a syntax node is a splice form (`;expr` or `(splice expr)`).
+    /// Check if a syntax node is a splice form (`...expr` or `(splice expr)`).
     /// Returns the inner expression and whether it was spliced.
     pub(crate) fn unwrap_splice(syntax: &Syntax) -> (&Syntax, bool) {
         match &syntax.kind {

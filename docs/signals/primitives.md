@@ -37,13 +37,13 @@ A generator is a fiber whose closure yields values:
 
 ```lisp
 (def gen (fiber/new (fn [] (yield 1) (yield 2) (yield 3)) |:yield|))
-(assert (= (fiber/resume gen) 1))       # each resume answers the next yield
-(assert (fiber/signaled? gen :yield))   # the yield raised :yield
+(assert (= (fiber/resume gen) 1))       ; each resume answers the next yield
+(assert (fiber/signaled? gen :yield))   ; the yield raised :yield
 (assert (= (fiber/resume gen) 2))
 (assert (= (fiber/resume gen) 3))
-(assert (nil? (fiber/resume gen)))      # the body returns its last resume value
+(assert (nil? (fiber/resume gen)))      ; the body returns its last resume value
 (assert (= (fiber/status gen) :dead))
-(assert (= (fiber/bits gen) 0))         # a return carries no signal bits
+(assert (= (fiber/bits gen) 0))         ; a return carries no signal bits
 ```
 
 The generator pattern — a fiber whose closure yields values — is the
@@ -77,11 +77,11 @@ the program.
   (fiber/new (fn [] (+ 1 (error {:error :oops :message "retry"}))) |:error|))
 (fiber/resume restartable)
 (assert (= (fiber/status restartable) :paused))
-(assert (= (fiber/resume restartable 41) 42))   # the recovery value is error's result
+(assert (= (fiber/resume restartable 41) 42))   ; the recovery value is error's result
 
 (def failing (fiber/new (fn [] (error {:error :oops :message "no handler"})) |:yield|))
 (let [[ok? err] (protect (fiber/resume failing))]
-  (assert (not ok?))                             # the error passed the resume
+  (assert (not ok?))                             ; the error passed the resume
   (assert (= (get err :error) :oops)))
 (assert (= (fiber/status failing) :error))
 ```
@@ -115,7 +115,7 @@ instruction, and the rest of the expression runs on it:
 ```lisp
 (def lookup (fiber/new (fn [] (+ 1 (get nil :x))) |:error|))
 (assert (= (get (fiber/resume lookup) :error) :type-error))
-(assert (= (fiber/resume lookup 41) 42))        # 41 stands in for the get
+(assert (= (fiber/resume lookup 41) 42))        ; 41 stands in for the get
 ```
 
 A raise in a function the body calls lands the same way. An error unwinds
@@ -127,7 +127,7 @@ on the fiber's first run, through a tail call, and after the callee suspended:
 (defn first-run [] (+ 100 (error :boom)))
 (def early (fiber/new (fn [] (list :got (first-run))) |:error|))
 (fiber/resume early)
-(assert (= (fiber/resume early 41) (list :got 141)))   # 41 answers the error
+(assert (= (fiber/resume early 41) (list :got 141)))   ; 41 answers the error
 
 (defn via-tail [] (first-run))
 (def tailed (fiber/new (fn [] (list :got (via-tail))) |:error|))
@@ -151,7 +151,7 @@ restart runs the callee with its own:
   (fiber/new (fn [] (parameterize ((depth 5)) (list (bound-raise) (depth))))
              |:error|))
 (fiber/resume scoped)
-(assert (= (fiber/resume scoped 41) (list 50 5)))   # the callee still reads 9
+(assert (= (fiber/resume scoped 41) (list 50 5)))   ; the callee still reads 9
 ```
 
 An `:error` fiber restarts at the raising call too. When a child's error
@@ -197,7 +197,7 @@ does, and the host drops them the same way:
 (def hosted
   (fiber/new (fn [] (list :got (eval '(begin (yield 1) :inner)))) |:yield :error|))
 (assert (= (get (fiber/resume hosted) :error) :eval-error))
-(assert (= (fiber/resume hosted 41) (list :got 41)))   # 41 answers the eval
+(assert (= (fiber/resume hosted 41) (list :got 41)))   ; 41 answers the eval
 
 (def hosted-raise
   (fiber/new (fn [] (list :got (eval '(+ 1 (error :inner))))) |:error|))
@@ -215,7 +215,7 @@ code made, with its frames, so the code around the call runs on with its own:
   (fiber/new (fn [] (list :got ((squelch :yield bound-yield)) (depth)))
              |:yield :error|))
 (assert (= (get (fiber/resume squelched) :error) :signal-violation))
-(assert (= (fiber/resume squelched 41) (list :got 41 0)))   # the 9 is gone
+(assert (= (fiber/resume squelched 41) (list :got 41 0)))   ; the 9 is gone
 
 (def evaluated
   (fiber/new (fn [] (list :got (eval '(bound) {'bound bound-yield}) (depth)))
@@ -235,11 +235,11 @@ before the refusal:
 (def relayed (fiber/new (fn [] (list :got (relay) (depth))) |:yield :error|))
 (assert (= (fiber/resume relayed) 0))
 (assert (= (get (fiber/resume relayed) :error) :signal-violation))
-(assert (= (fiber/resume relayed 41) (list :got 41 0)))   # 41 answers relay
+(assert (= (fiber/resume relayed 41) (list :got 41 0)))   ; 41 answers relay
 
 (def ended (fiber/new (fn [] ((squelch :yield bound-yield))) |:yield :error|))
 (assert (= (get (fiber/resume ended) :error) :signal-violation))
-(assert (= (fiber/resume ended 41) 41))                   # the body's result
+(assert (= (fiber/resume ended 41) 41))                   ; the body's result
 (assert (= (fiber/status ended) :dead))
 ```
 
@@ -289,9 +289,9 @@ true, which is how a reader tells a cancel from a return.
 (assert (= (fiber/cancel cancelled :reason) :reason))
 (assert (= (fiber/status cancelled) :dead))
 (assert (= (fiber/value cancelled) :reason))
-(assert (fiber/signaled? cancelled :error))      # a cancel, not a return
-(assert (empty? cleanups))                       # the defer never ran
-(assert (not (first (protect (fiber/resume cancelled)))))   # it never runs again
+(assert (fiber/signaled? cancelled :error))      ; a cancel, not a return
+(assert (empty? cleanups))                       ; the defer never ran
+(assert (not (first (protect (fiber/resume cancelled)))))   ; it never runs again
 
 (def stopped (fiber/new (fn [] (error :boom)) |:yield|))
 (protect (fiber/resume stopped))
@@ -325,17 +325,17 @@ resume it, and the resume value answers the call.
 (fiber/resume aborted)
 (assert (= (fiber/abort aborted :reason) :reason))
 (assert (= (fiber/status aborted) :error))
-(assert (= cleanups @[:aborted]))                # the defer ran
+(assert (= cleanups @[:aborted]))                ; the defer ran
 
 (def resumable (fiber/new (fn [] (list :got (+ 100 (yield 1)))) |:error :yield|))
 (fiber/resume resumable)
 (assert (= (fiber/abort resumable :stop) :stop))
 (assert (= (fiber/status resumable) :error))
-(assert (= (fiber/resume resumable 5) (list :got 105)))   # 5 answers the yield
+(assert (= (fiber/resume resumable 5) (list :got 105)))   ; 5 answers the yield
 
 (def finished (fiber/new (fn [] 7) |:error|))
 (fiber/resume finished)
-(assert (= (fiber/abort finished :reason) 7))    # a dead fiber answers its value
+(assert (= (fiber/abort finished :reason) 7))    ; a dead fiber answers its value
 ```
 
 #### Handlers that suspend

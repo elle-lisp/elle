@@ -49,30 +49,30 @@ step 4. Only `[:out 3]` waits for the use of `r` at step 6:
     "FACTS after payloads, with each take at a resume made, and each read out of a fiber value
      moved out of it at each resume, under the Resume replaces rule."
     (def out (payloads facts))
-    (def resume (proof:relation (get facts :resume [])))   # [f p]
-    # takes(v, f, p) :- payload(v, f, p), not read(v, f, p).
+    (def resume (proof:relation (get facts :resume [])))   ; [f p]
+    ; takes(v, f, p) :- payload(v, f, p), not read(v, f, p).
     (def takes (proof:antijoin (proof:relation (map (fn [t] [t true]) (get facts :payload [])))
                                (proof:relation (out :read)) (fn [t _] t)))
-    # alloc(v, p) :- takes(v, f, p), resume(f, p).
+    ; alloc(v, p) :- takes(v, f, p), resume(f, p).
     (def made (proof:join (proof:relation (map (fn [[v f p]] [[f p] v]) (proof:elements takes)))
                           (proof:map resume (fn [fp] [fp true])) (fn [[f p] v _] [v f p])))
-    # remove(v, f, p) :- takes(v, f, p), not resume(f, p).
+    ; remove(v, f, p) :- takes(v, f, p), not resume(f, p).
     (def removed (proof:antijoin (proof:relation (map (fn [t] [t true]) (out :remove)))
                                  made (fn [t _] t)))
     (merge out {:alloc  (concat (get out :alloc []) (map (fn [[v f p]] [v p]) (proof:elements made)))
                 :remove (proof:elements removed)
-                # moved(e, f, p) :- resume(f, p), read(e, f, p0).
+                ; moved(e, f, p) :- resume(f, p), read(e, f, p0).
                 :moved  (proof:elements (proof:join (proof:relation (map (fn [[e f p0]] [f e]) (out :read)))
                                                     resume (fn [f e p] [e f p])))}))
 
   (def rp (fence 'rp
     :doc "The new payload and the fiber value wait for none of the values the resume took out."
     :source "(defn rp [g]
-  (def f (fiber/new g |:yield|))   # 0  f is made
-  (def r (fiber/resume f))        # 1  f is resumed, and r is its payload
-  (fiber/status f)                # 2  f is used
-  (fiber/resume f)                # 3  f is resumed, and s is its payload
-  (length r))                     # 4  r is used   5  the exit"
+  (def f (fiber/new g |:yield|))   ; 0  f is made
+  (def r (fiber/resume f))        ; 1  f is resumed, and r is its payload
+  (fiber/status f)                ; 2  f is used
+  (fiber/resume f)                ; 3  f is resumed, and s is its payload
+  (length r))                     ; 4  r is used   5  the exit"
     :facts {:next    (steps 5)
             :alloc   [[:f 0]]
             :resume  [[:f 1] [:f 3]]
@@ -84,13 +84,13 @@ step 4. Only `[:out 3]` waits for the use of `r` at step 6:
   (def rv (fence 'rv
     :doc "v takes the payload out, and waits for none of the values an earlier resume took out."
     :source "(defn rv [g]
-  (def f (fiber/new g |:yield|))   # 0  f is made
-  (def r (fiber/resume f))        # 1  f is resumed, and r is its payload
-  (fiber/status f)                # 2  f is used
-  (fiber/resume f)                # 3  f is resumed, and s is its payload
-  (def v (fiber/value f))         # 4  v is the payload of f
-  (length v)                      # 5  v is used
-  (length r))                     # 6  r is used   7  the exit"
+  (def f (fiber/new g |:yield|))   ; 0  f is made
+  (def r (fiber/resume f))        ; 1  f is resumed, and r is its payload
+  (fiber/status f)                ; 2  f is used
+  (fiber/resume f)                ; 3  f is resumed, and s is its payload
+  (def v (fiber/value f))         ; 4  v is the payload of f
+  (length v)                      ; 5  v is used
+  (length r))                     ; 6  r is used   7  the exit"
     :facts {:next    (steps 7)
             :alloc   [[:f 0]]
             :resume  [[:f 1] [:f 3]]

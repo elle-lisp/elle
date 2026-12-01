@@ -1,12 +1,12 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# syntax/e and syntax/->datum answer for syntax objects, and every macro argument is a syntax object, an atom included.
-# docs/macros/syntax.md
+(elle/epoch 22)
+; audited: 2026-11-30
+; syntax/e and syntax/->datum answer for syntax objects, and every macro argument is a syntax object, an atom included.
+; docs/macros/syntax.md
 
-# ── Syntax objects built at run time ─────────────────────────────────
+; ── Syntax objects built at run time ─────────────────────────────────
 
-# syntax/<-datum takes a context and a datum. A nil context gives the
-# object no span and no scopes.
+; syntax/<-datum takes a context and a datum. A nil context gives the
+; object no span and no scopes.
 (def syn-int (syntax/<-datum nil 42))
 (def syn-bool (syntax/<-datum nil true))
 (def syn-str (syntax/<-datum nil "hello"))
@@ -14,17 +14,17 @@
 (def syn-nil (syntax/<-datum nil nil))
 (def syn-list2 (syntax/<-datum nil (list 1 2)))
 
-# ── syntax-e ──
+; ── syntax-e ──
 
-# Atoms: unwrap to plain value
+; Atoms: unwrap to plain value
 (assert (= (syntax/e syn-int) 42) "syntax-e: int unwraps")
 (assert (= (syntax/e syn-bool) true) "syntax-e: bool unwraps")
 (assert (= (syntax/e syn-nil) nil) "syntax-e: nil unwraps")
 (assert (= (syntax/e syn-str) "hello") "syntax-e: string unwraps")
 (assert (= (syntax/e syn-sym) 'foo) "syntax-e: a symbol unwraps")
 
-# A compound node answers one level as data: the collection read gives for
-# it, with each child still a syntax object.
+; A compound node answers one level as data: the collection read gives for
+; it, with each child still a syntax object.
 (defn read-one [src]
   (first (compile/read-forms src "<predicates>")))
 
@@ -60,10 +60,10 @@
 
 (defn head-of [node]
   (first (syntax/e node)))
-(assert (= (map (fn [src] (head-of (read-one src))) ["`x" ",x" ",;x"])
+(assert (= (map (fn [src] (head-of (read-one src))) ["`x" ",x" ",...x"])
            ['quasiquote 'unquote 'unquote-splicing])
         "syntax-e: each quoting node answers the list its head names")
-(assert (= (head-of (get (syntax/e (read-one "(f ;x)")) 1)) 'splice)
+(assert (= (head-of (get (syntax/e (read-one "(f ...x)")) 1)) 'splice)
         "syntax-e: a splice node answers the list headed by splice")
 
 (let [v (syntax/e (read-one "b[1 2]"))]
@@ -81,18 +81,18 @@
   (assert (and (not ok?) (= (get err :error) :type-error))
           "syntax-e: a struct key no struct holds signals a type error"))
 
-# Error: non-syntax argument
+; Error: non-syntax argument
 (let [[ok? _] (protect ((fn () (syntax/e 42))))]
   (assert (not ok?) "syntax-e: non-syntax errors"))
 (let [[ok? _] (protect ((fn () (syntax/e :foo))))]
   (assert (not ok?) "syntax-e: plain keyword errors"))
 
-# ── Macro arguments ──────────────────────────────────────────────────
+; ── Macro arguments ──────────────────────────────────────────────────
 
-# Every argument arrives at a macro as a syntax object: a symbol, a compound
-# form, and an atom (nil, a boolean, a number, a string or a keyword).
-# The trap: a false or nil argument is a syntax object, and so truthy. A body
-# that tests the literal unwraps it with syntax-e.
+; Every argument arrives at a macro as a syntax object: a symbol, a compound
+; form, and an atom (nil, a boolean, a number, a string or a keyword).
+; The trap: a false or nil argument is a syntax object, and so truthy. A body
+; that tests the literal unwraps it with syntax-e.
 
 (defmacro arg-type [x]
   (type-of x))
@@ -116,7 +116,7 @@
 (assert (left-out?) "an &opt parameter the call leaves out is plain nil")
 (assert (not (left-out? nil)) "an &opt parameter the call gives is syntax")
 
-# ── syntax->datum ────────────────────────────────────────────────────
+; ── syntax->datum ────────────────────────────────────────────────────
 
 (defmacro get-datum [x]
   (syntax/->datum x))

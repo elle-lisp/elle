@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! Tests for `elle rewrite`: the edits each rule kind makes to real source text,
 //! and the epoch tag the tool leaves behind.
 //!
@@ -87,16 +87,17 @@ fn read_under(source: &str, lexicon: Lexicon) -> SourceText<'_> {
 
 #[test]
 fn a_comment_is_respelled_into_the_target_lexicon() {
-    // Read under a lexicon that comments with `;`, written back out under
-    // one that comments with `#`. The comment's own text is untouched.
-    let source = "; note\n(def x 1)\n";
+    // Read under epoch 21, which comments with `#`, and written back out
+    // under epoch 22, which comments with `;`. The comment's own text is
+    // untouched.
+    let source = "# note\n(def x 1)\n";
     let edits = collect_lexical_edits(
-        read_under(source, Lexicon::divergent()),
-        Lexicon::current(),
+        read_under(source, Lexicon::for_epoch(21)),
+        Lexicon::for_epoch(22),
         &[],
     )
     .unwrap();
-    assert_eq!(applied(source, edits), "# note\n(def x 1)\n");
+    assert_eq!(applied(source, edits), "; note\n(def x 1)\n");
 }
 
 #[test]
@@ -107,8 +108,8 @@ fn a_shebang_line_is_never_respelled() {
     // the kernel will not run.
     let source = "#!/usr/bin/env elle\n# note\n(def x 1)\n";
     let edits = collect_lexical_edits(
-        read_under(source, Lexicon::current()),
-        Lexicon::divergent(),
+        read_under(source, Lexicon::for_epoch(21)),
+        Lexicon::for_epoch(22),
         &[],
     )
     .unwrap();
@@ -120,10 +121,10 @@ fn a_shebang_line_is_never_respelled() {
 
 #[test]
 fn a_token_with_no_spelling_in_the_target_names_its_position() {
-    let source = "(def x 1)\n(f ;xs)\n";
+    let source = "(def x 1)\n(f ...xs)\n";
     let err = collect_lexical_edits(
-        read_under(source, Lexicon::current()),
-        Lexicon::divergent(),
+        read_under(source, Lexicon::for_epoch(20)),
+        Lexicon::for_epoch(22),
         &[],
     )
     .unwrap_err();
@@ -134,7 +135,7 @@ fn a_token_with_no_spelling_in_the_target_names_its_position() {
 fn a_file_under_one_lexicon_needs_no_lexical_edits() {
     // Read and written under the same rules, no token has another spelling:
     // the pass must add nothing to the rewrite.
-    let source = "# note\n(def x \"\\n\")\n";
+    let source = "; note\n(def x \"\\n\")\n";
     let edits = collect_lexical_edits(
         read_under(source, Lexicon::current()),
         Lexicon::current(),
@@ -196,4 +197,5 @@ mod imports;
 mod millis;
 mod patterns;
 mod signals;
+mod spelling;
 mod syntax;

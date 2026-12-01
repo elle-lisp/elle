@@ -90,7 +90,7 @@ of it. In `keep-a`, `a` is used after the call, so `r` is read out of `a`, and
     (def at (call-args facts))
     (defn by-sig [k] (proof:join at (proof:relation (map (fn [fi] [fi true]) (get sigs k [])))
                                (fn [_ [y r p] _] [r y p])))
-    # read(r, y, p) :- returned.  read(r, y, p) :- kept-on(r, y, p).
+    ; read(r, y, p) :- returned.  read(r, y, p) :- kept-on(r, y, p).
     (def reads (proof:merge (by-sig :returned)
                             (proof:antijoin (proof:map (by-sig :itself) (fn [ryp] [ryp true]))
                                             (proof:relation handed) (fn [ryp _] ryp))))
@@ -106,23 +106,23 @@ of it. In `keep-a`, `a` is used after the call, so `r` is read out of `a`, and
             :store (concat (get facts :store []) (proof:elements into-param)
                            (map (fn [[t y r p]] [y r p]) (filter (fn [[t]] (= t :result)) to))
                            (map (fn [[[_ n] y r p]] [y n p]) (tagged :free))
-                           # store(y, f, p) :- call(r, f, p), arg(y, i, p), stored(f, i, :closure).
+                           ; store(y, f, p) :- call(r, f, p), arg(y, i, p), stored(f, i, :closure).
                            (map (fn [[t y r p f]] [y f p]) (filter (fn [[t]] (= t :closure)) to)))
-            # free(n) :- call(r, f, p), arg(y, i, p), stored(f, i, [:free n]).
+            ; free(n) :- call(r, f, p), arg(y, i, p), stored(f, i, [:free n]).
             :free  (distinct (concat (get facts :free []) (map (fn [[[_ n]]] n) (tagged :free))))
             :pass  (concat (get facts :pass []) (map (fn [[r y p]] [y r p]) handed))}))
 
   (defn calls [facts sigs & waits]
     "FACTS with what each call derives, each hand-over read from a first pass with WAITS."
     (def pass1 (call-facts facts (put sigs :itself []) []))
-    (def live1 (proof:map (liveness pass1 (ownership pass1) removal operand ;waits) (fn [vp] [vp true])))
+    (def live1 (proof:map (liveness pass1 (ownership pass1) removal operand ...waits) (fn [vp] [vp true])))
     (def mine (proof:join (call-args facts) (proof:relation (map (fn [fi] [fi true]) (get sigs :itself [])))
                           (fn [_ [y r p] _] [p [r y]])))
-    # kept-on(r, y, p) :- call(r, f, p), arg(y, i, p), itself(f, i), next(p, q), live(y, q).
+    ; kept-on(r, y, p) :- call(r, f, p), arg(y, i, p), itself(f, i), next(p, q), live(y, q).
     (def kept-on (proof:join (proof:join mine (proof:relation (get facts :next))
                                          (fn [p [r y] q] [[y q] [r y p]]))
                              live1 (fn [_ ryp _] ryp)))
-    # handed(r, y, p) :- call(r, f, p), arg(y, i, p), itself(f, i), not kept-on(r, y, p).
+    ; handed(r, y, p) :- call(r, f, p), arg(y, i, p), itself(f, i), not kept-on(r, y, p).
     (def handed (proof:antijoin (proof:map mine (fn [[p [r y]]] [[r y p] true])) kept-on
                                 (fn [ryp _] ryp)))
     (call-facts facts sigs (proof:elements handed)))
@@ -149,13 +149,13 @@ of it. In `keep-a`, `a` is used after the call, so `r` is read out of `a`, and
 (defn note [x] (push journal x))
 (defn randomize [g] (put g 0 @[1]) g)
 (defn m []
-  (def a @[])                 # 0  a is made
-  (def b (array 1))           # 1  b is made
-  (def w (wrap b))            # 2  w is made, and b is stored into w
-  (def r (keep a w))          # 3  w is stored into a, and r is read out of a
-  (def d (array 2))           # 4  d is made
-  (note d)                    # 5  d is stored into journal
-  (length r))                 # 6  r is used   7  the exit"
+  (def a @[])                 ; 0  a is made
+  (def b (array 1))           ; 1  b is made
+  (def w (wrap b))            ; 2  w is made, and b is stored into w
+  (def r (keep a w))          ; 3  w is stored into a, and r is read out of a
+  (def d (array 2))           ; 4  d is made
+  (note d)                    ; 5  d is stored into journal
+  (length r))                 ; 6  r is used   7  the exit"
     :facts {:next  (steps 7)
             :alloc [[:a 0] [:b 1] [:w 2] [:d 4]]
             :call  [[:w :wrap 2] [:r :keep 3] [:n :note 5]]
@@ -165,10 +165,10 @@ of it. In `keep-a`, `a` is used after the call, so `r` is read out of `a`, and
 
   (def n (fence 'n :doc "A borrow cannot be stored."
     :source (calling [m] "(defn n [coll]
-  (def a @[])                 # 0  a is made
-  (def x (get coll 0))        # 1  x is read out of coll
-  (keep a x)                  # 2  x is stored into a
-  (note x))                   # 3  x is stored into journal   4  the exit")
+  (def a @[])                 ; 0  a is made
+  (def x (get coll 0))        ; 1  x is read out of coll
+  (keep a x)                  ; 2  x is stored into a
+  (note x))                   ; 3  x is stored into journal   4  the exit")
     :facts {:next  (steps 4)
             :alloc [[:a 0]]
             :read  [[:x :coll 1]]
@@ -179,9 +179,9 @@ of it. In `keep-a`, `a` is used after the call, so `r` is read out of `a`, and
 
   (def reset (fence 'reset :doc "A result handed over is the fiber's to store, and state holds it."
     :source (calling [m] "(defn reset [state]
-  (def a (array 0 0))         # 0  a is made
-  (def r (randomize a))       # 1  a is handed to r
-  (put state :grid r))        # 2  r is stored into state   3  the exit")
+  (def a (array 0 0))         ; 0  a is made
+  (def r (randomize a))       ; 1  a is handed to r
+  (put state :grid r))        ; 2  r is stored into state   3  the exit")
     :facts {:next  (steps 3)
             :alloc [[:a 0]]
             :call  [[:r :randomize 1]]
@@ -193,11 +193,11 @@ of it. In `keep-a`, `a` is used after the call, so `r` is read out of `a`, and
 
   (def o (fence 'o :doc "The inner array moves into outer, and outer alone is released."
     :source "(defn o []
-  (def outer @[])             # 0  outer is made
-  (def y (array))             # 1  y is made
-  (def r (push y 1))          # 2  y is handed to r
-  (def s (push outer r))      # 3  r is stored into outer, and s is read out of outer
-  (length outer))             # 4  outer is used   5  the exit"
+  (def outer @[])             ; 0  outer is made
+  (def y (array))             ; 1  y is made
+  (def r (push y 1))          ; 2  y is handed to r
+  (def s (push outer r))      ; 3  r is stored into outer, and s is read out of outer
+  (length outer))             ; 4  outer is used   5  the exit"
     :facts {:next  (steps 5)
             :alloc [[:outer 0] [:y 1]]
             :call  [[:r :push 2] [:s :push 3]]
@@ -209,10 +209,10 @@ of it. In `keep-a`, `a` is used after the call, so `r` is read out of `a`, and
   (def keep-a (fence 'keep-a
     :doc "An argument used after the call keeps its hold, and a waits for r."
     :source (calling [m] "(defn keep-a []
-  (def a (array 0 0))         # 0  a is made
-  (def r (randomize a))       # 1  r is read out of a
-  (length a)                  # 2  a is used
-  (length r))                 # 3  r is used   4  the exit")
+  (def a (array 0 0))         ; 0  a is made
+  (def r (randomize a))       ; 1  r is read out of a
+  (length a)                  ; 2  a is used
+  (length r))                 ; 3  r is used   4  the exit")
     :facts {:next  (steps 4)
             :alloc [[:a 0]]
             :call  [[:r :randomize 1]]

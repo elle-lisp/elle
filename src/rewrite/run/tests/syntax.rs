@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! Tests for the epoch 19 rewrite of real source text: each syntax operation epoch 19 keeps takes its name under syntax/.
 //!
 //! docs/macros.md
@@ -26,6 +26,6 @@ fn a_meta_spelling_takes_the_syntax_name() {
 fn a_comment_that_names_an_old_operation_is_the_authors_text() {
     assert_eq!(
         rewritten_from(18, "# syntax-e unwraps\n(syntax-e x)\n"),
-        "# syntax-e unwraps\n(syntax/e x)\n"
+        "; syntax-e unwraps\n(syntax/e x)\n"
     );
 }

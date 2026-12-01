@@ -90,22 +90,22 @@ every round:
     (def all (calls (results facts sigs) sigs wait))
     (def s (signature f all))
     (def mine (itself-of f all))
-    # itself replaces returned
+    ; itself replaces returned
     (merge s {:itself   mine
               :returned (filter (fn [fi] (not (any? (fn [g] (= g fi)) mine))) (s :returned))
               :borrows  (borrows-of f all wait)}))
 
   (defn base-cases [facts group]
     "FACTS at the steps that follow step 0 without passing a call into GROUP."
-    # into(p) :- call(r, g, p), member(g).
+    ; into(p) :- call(r, g, p), member(g).
     (def into (map (fn [[r g p]] p)
                    (filter (fn [[r g p]] (any? (fn [h] (= h g)) group)) (get facts :call []))))
     (def it (proof:iteration))
     (def reach (proof:variable it "reach"))
-    # reach(0).
+    ; reach(0).
     (proof:extend reach [[0 true]])
     (while (proof:changed? it)
-      # reach(q) :- reach(p), next(p, q), not into(p).
+      ; reach(q) :- reach(p), next(p, q), not into(p).
       (proof:from-join reach reach
                        (proof:relation (filter (fn [[p q]] (not (any? (fn [c] (= c p)) into)))
                                                (get facts :next)))
@@ -113,7 +113,7 @@ every round:
     (def at (map (fn [[p _]] p) (proof:elements (proof:complete reach))))
     (defn here? [t] (any? (fn [p] (= p (get t (- (length t) 1)))) at))
     (merge (put facts :next (filter (fn [[p q]] (here? [p])) (get facts :next)))
-           (struct ;(mapcat (fn [k] [k (filter here? (get facts k []))])
+           (struct ...(mapcat (fn [k] [k (filter here? (get facts k []))])
                             [:alloc :read :store :remove :capture :pass :operand :use :return
                              :call :arg]))))
 
@@ -123,7 +123,7 @@ every round:
     (def outside (get known 0 {}))
     (def group (map (fn [[f _]] f) members))
     (defn with-known [sigs]
-      (struct ;(mapcat (fn [k] [k (concat (get outside k []) (get sigs k []))])
+      (struct ...(mapcat (fn [k] [k (concat (get outside k []) (get sigs k []))])
                        [:fresh :returned :through :itself :borrows :stored])))
     (defn round [[sigs cut]]
       "[sigs cut]: the round's signatures, read from facts cut at each call into CUT, and the
@@ -131,11 +131,11 @@ every round:
       (def each-sig (map (fn [[f facts]] (def mine (base-cases facts cut))
                            [(signature-in f mine (with-known sigs)) f (empty? (get mine :return []))])
                          members))
-      [(struct ;(mapcat (fn [k] [k (mapcat (fn [[s]] (s k)) each-sig)])
+      [(struct ...(mapcat (fn [k] [k (mapcat (fn [[s]] (s k)) each-sig)])
                         [:fresh :returned :through :itself :borrows]))
-       # into(p) :- call(r, g, p), member(g), not answered(g).
+       ; into(p) :- call(r, g, p), member(g), not answered(g).
        (map (fn [[_ f]] f) (filter (fn [[_ _ none]] none) each-sig))])
-    (var state (round [{} group]))   # in the first round, no member has answered
+    (var state (round [{} group]))   ; in the first round, no member has answered
     (var before nil)
     (while (not= state before)
       (assign before state)
@@ -144,10 +144,10 @@ every round:
 
   (def consume2 (fence 'consume2 :doc "A tail loop returns its parameter itself."
     :source "(defn consume2 [a depth]
-  (if (< depth 1)             # 0  the test
-    a                         # 1  a is handed to r
-    (consume2 a (- depth 1))))   # 2  m is the call's result   3  m is handed to r
-                              # 4  r is returned   5  the exit"
+  (if (< depth 1)             ; 0  the test
+    a                         ; 1  a is handed to r
+    (consume2 a (- depth 1))))   ; 2  m is the call's result   3  m is handed to r
+                              ; 4  r is returned   5  the exit"
     :facts {:next   [[0 1] [1 4] [0 2] [2 3] [3 4] [4 5]]
             :param  [[:a 0] [:depth 1]]
             :call   [[:m :consume2 2]]
@@ -161,10 +161,10 @@ every round:
   (def count-list (fence 'count-list
     :doc "The base case alone returns acc itself, but the call hands on a new value, so the result is an alias of acc."
     :source "(defn count-list [lst acc]
-  (if (empty? lst)            # 0  lst is used
-    acc                       # 1  acc is returned
-    (count-list (rest lst)    # 2  t is read out of lst
-                (+ acc 1))))  # 3  t and a are passed   4  n is returned   5  the exit"
+  (if (empty? lst)            ; 0  lst is used
+    acc                       ; 1  acc is returned
+    (count-list (rest lst)    ; 2  t is read out of lst
+                (+ acc 1))))  ; 3  t and a are passed   4  n is returned   5  the exit"
     :facts {:next   [[0 1] [0 2] [1 5] [2 3] [3 4] [4 5]]
             :param  [[:lst 0] [:acc 1]]
             :read   [[:t :lst 2]]
@@ -181,10 +181,10 @@ every round:
 
   (def build (fence 'build :doc "build is fresh."
     :source "(defn build [n]
-  (if (= n 0)                 # 0  the test
-    (array)                   # 1  v is made   2  v is handed to r
-    (build (- n 1))))         # 3  m is the call's result   4  m is handed to r
-                              # 5  r is returned   6  the exit"
+  (if (= n 0)                 ; 0  the test
+    (array)                   ; 1  v is made   2  v is handed to r
+    (build (- n 1))))         ; 3  m is the call's result   4  m is handed to r
+                              ; 5  r is returned   6  the exit"
     :facts {:next   [[0 1] [1 2] [2 5] [0 3] [3 4] [4 5] [5 6]]
             :param  [[:n 0]]
             :alloc  [[:v 1]]
@@ -197,10 +197,10 @@ every round:
 
   (def last-of (fence 'last-of :doc "last-of is an alias of xs."
     :source "(defn last-of [xs]
-  (if (empty? (rest xs))      # 0  t is read out of xs
-    (first xs)                # 1  h is read out of xs   2  h is handed to r
-    (last-of (rest xs))))     # 3  u is read out of xs   4  m is the call's result
-                              # 5  m is handed to r   6  r is returned   7  the exit"
+  (if (empty? (rest xs))      ; 0  t is read out of xs
+    (first xs)                ; 1  h is read out of xs   2  h is handed to r
+    (last-of (rest xs))))     ; 3  u is read out of xs   4  m is the call's result
+                              ; 5  m is handed to r   6  r is returned   7  the exit"
     :facts {:next   [[0 1] [1 2] [2 6] [0 3] [3 4] [4 5] [5 6] [6 7]]
             :param  [[:xs 0]]
             :read   [[:t :xs 0] [:h :xs 1] [:u :xs 3]]
@@ -215,7 +215,7 @@ every round:
 
   (defn parity [g] (merge consume2:facts {:call [[:m g 2]]}))
 
-  # (defn ev [x n] (if (= n 0) x (od x (- n 1))))   with od the same, calling ev
+  ; (defn ev [x n] (if (= n 0) x (od x (- n 1))))   with od the same, calling ev
   (def ev (fence 'ev :doc "ev and od derive their signatures together, each returning x itself."
     :facts (parity :od)
     :check (fn [ev] (= [[:ev 0] [:od 0]] ((rounds [[:ev ev] [:od (parity :ev)]]) :itself)))))
@@ -224,7 +224,7 @@ every round:
   (def od2 (fence 'od2 :doc "A member that answered nothing is cut, so the group returns no parameter."
     :source "(letrec [ev2 (fn [a depth] (if (< depth 1) nil (od2 a (- depth 1))))
          od2 (fn [a depth]
-               (ev2 a depth))]          # 0  m is the call's result   1  m is returned   2  the exit
+               (ev2 a depth))]          ; 0  m is the call's result   1  m is returned   2  the exit
   nil)"
     :facts {:next [[0 1] [1 2]] :param [[:a 0] [:depth 1]] :call [[:m :ev2 0]]
             :arg [[:a 0 0] [:d 1 0]] :use [[:a 0]] :return [[:m 1]]}

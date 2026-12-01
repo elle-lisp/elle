@@ -71,7 +71,7 @@ pub(crate) fn call_head(kind: &SyntaxKind) -> Option<&'static str> {
 
 impl SyntaxKind {
     /// The symbol that heads the list this quoting form becomes as data, or
-    /// `None` for any other kind: `'x` is `(quote x)`, and `;x` is
+    /// `None` for any other kind: `'x` is `(quote x)`, and `...x` is
     /// `(splice x)`.
     pub(crate) fn quoting_name(&self) -> Option<&'static str> {
         match self {

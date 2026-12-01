@@ -166,21 +166,21 @@ why the returned struct literal is the public surface.
 (def modana (compile/analyze modsrc {:file "mod.lisp"}))
 (def ex (compile/exports modana))
 
-# The constructor is the module closure's own shape.
+; The constructor is the module closure's own shape.
 (assert (= (get (get ex :constructor) :required) 1) "constructor arity")
 
-# Each function export carries the record fn/signature would return,
-# read statically: counts, rest kind, params, signals, doc, line.
+; Each function export carries the record fn/signature would return,
+; read statically: counts, rest kind, params, signals, doc, line.
 (def run-rec (get (get ex :exports) :run))
 (assert (= (get run-rec :kind) :fn) "run is a function")
 (assert (= (get run-rec :required) 1) "run takes one argument")
 (assert (= (get run-rec :params) ["job"]) "param names ride along")
 (assert (= (get run-rec :doc) "Run one job.") "docstring rides along")
 
-# A non-function export is recorded as a value.
+; A non-function export is recorded as a value.
 (assert (= (get (get ex :exports) :limit) {:kind :value}) "limit is a value")
 
-# A file that returns no export struct has no surface to report.
+; A file that returns no export struct has no surface to report.
 (assert (nil? (compile/exports (compile/analyze "(+ 1 2)"))) "no surface")
 ```
 
@@ -213,8 +213,8 @@ a rename inside a replaced call's arguments still lands.
 (assert (= (rep :line) 1) "each occurrence carries its line")
 (assert (= (rep :message) "use m:new") "and the shipped message")
 
-# A replace at a different arity leaves the call alone, exactly like an
-# epoch replace rule.
+; A replace at a different arity leaves the call alone, exactly like an
+; epoch replace rule.
 (assert (= ((compile/apply-rules "(m:bump a)" rules) :source) "(m:bump a)")
         "arity mismatch is not rewritten")
 ```

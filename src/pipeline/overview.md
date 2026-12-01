@@ -34,7 +34,7 @@ on the VM it does, the REPL layer, and how a unit's signals settle.
 | [mod.rs](mod.rs) | `AnalyzeResult`, and the re-exports |
 | [compile.rs](compile.rs) | The bytecode and FHIR entry points, and the lowering they share |
 | [compile/frontend.rs](compile/frontend.rs) | The file front end: source text or forms to regularized HIR |
-| [compile/lir.rs](compile/lir.rs) | `compile_file_to_lir`: a file to frozen LIR |
+| [compile/lir.rs](compile/lir.rs) | `compile_file_to_lir` and `compile_file_to_lir_with_prelude`: a file to frozen LIR |
 | [compile/include.rs](compile/include.rs) | `include-file`: the join of its path, the chain of files being included, and `splice_includes` |
 | [compile/transforms.rs](compile/transforms.rs) | The two test-runner transforms, and the entry points over them |
 | [analyze.rs](analyze.rs) | `analyze` and `analyze_file` |
@@ -62,7 +62,8 @@ run the bytecode on it.
 | `compile` | `CodeUnit` | One form: read, expand, analyze, regularize, lower, emit |
 | `compile_file` | `CodeUnit` | A file as one letrec, through the file front end. Sets the entry's signal |
 | `compile_file_repl` | `(CodeUnit, Expander)` | `compile_file` over the REPL layer, and the expander, so the REPL keeps the macros a line defines |
-| `compile_file_to_lir(…, epoch_skip)` | `FrozenModule` | A file to frozen LIR, for the WASM backend and the dumps. When `epoch_skip` is less than the form count, that many leading forms skip epoch migration |
+| `compile_file_to_lir` | `FrozenModule` | A file to frozen LIR, for the dumps and `compile/lir` |
+| `compile_file_to_lir_with_prelude(prelude, …)` | `FrozenModule` | A `Prelude`'s forms, then the file's, to frozen LIR as one letrec, for the WASM backend. Each text reads under its own lexicon and migrates from its own epoch |
 | `compile_file_to_fhir` | `(Hir, BindingArena)` | A file to regularized HIR, for `--dump=fhir` |
 | `compile_barrier_module` | `CodeUnit` | The test runner's per-form mode: the `def` and `var` forms run as the module runs, and each expression becomes an indexed thunk ([the test runner](../../docs/test-runner.md)) |
 | `compile_whole_module` | `CodeUnit` | The test runner's whole-file mode: one thunk runs every form in source order |
@@ -83,6 +84,7 @@ run the bytecode on it.
 | `CompileCtx` | The compile context of one instance ([cache.rs](cache.rs)) |
 | `Layer` | Which layer a compile sees: `Instance`, or `Repl`, which adds the REPL layer |
 | `BootExports` | The core and stdlib export structs a boot leaves, which a boot image carries as its roots |
+| `Prelude` | A text that compiles ahead of a file, and its name: the WASM backend's stdlib |
 | `directives::SemverMeta` | The version and the migration majors that `extract_semver_directives` removed from a file |
 | `sources::{CORE, PRELUDE, STDLIB}` | [core.lisp](../core.lisp), [prelude.lisp](../prelude.lisp) and [stdlib.lisp](../stdlib.lisp), as text |
 
@@ -177,8 +179,10 @@ eval_file and eval_all run it on the caller's VM
 The other entry points leave this path:
 
 - `compile_file_to_lir` repeats the front end in
-  [compile/lir.rs](compile/lir.rs). It stamps no file scope, honors
-  `epoch_skip`, and stops at LIR.
+  [compile/lir.rs](compile/lir.rs). It stamps no file scope, and stops at LIR.
+  `compile_file_to_lir_with_prelude` reads, checks, strips and migrates its
+  prelude apart, as it does the file, and joins the forms after. The unit's
+  tag comes from the file's forms alone.
 - `analyze_file` reads with `read_syntax_all`, strips the declarations,
   migrates and expands. It checks no lexicon, stamps no file scope, and binds no
   `core_env`. It then analyzes the letrec and marks tail calls.

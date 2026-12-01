@@ -23,16 +23,16 @@ constant of the unit, so one definition serves a macro that checks a field
 name and a function that prints it:
 
 ```lisp
-# (static point {:fields '[x y]})
-#
-# (defmacro new (record & args)
-#   (let [info (syntax/static-value record)]   # {:fields [x y]}
-#     ...))
-#
-# (new point 1 2)                    # {:x 1 :y 2}
-# (length point:fields)              # 2, read from the same constant
-# (let [point (lookup)]
-#   (new point 1 2))                 # a compile error: point is not static here
+; (static point {:fields '[x y]})
+;
+; (defmacro new (record & args)
+;   (let [info (syntax/static-value record)]   # {:fields [x y]}
+;     ...))
+;
+; (new point 1 2)                    # {:x 1 :y 2}
+; (length point:fields)              # 2, read from the same constant
+; (let [point (lookup)]
+;   (new point 1 2))                 # a compile error: point is not static here
 ```
 
 `(syntax/static-value id)` answers the value of the binding an identifier

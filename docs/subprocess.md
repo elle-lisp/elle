@@ -237,15 +237,15 @@ nothing to read.
 ## Options
 
 ```lisp
-# (subprocess/exec program args)           — default: pipes for all stdio
-# (subprocess/exec program args opts)      — with options struct
-#
-# Options:
-#   :env    — struct of env vars (replaces the environment)
-#   :cwd    — working directory string
-#   :stdin  — :pipe (default) | :null | :inherit
-#   :stdout — :pipe (default) | :null | :inherit
-#   :stderr — :pipe (default) | :null | :inherit
+; (subprocess/exec program args)           — default: pipes for all stdio
+; (subprocess/exec program args opts)      — with options struct
+;
+; Options:
+;   :env    — struct of env vars (replaces the environment)
+;   :cwd    — working directory string
+;   :stdin  — :pipe (default) | :null | :inherit
+;   :stdout — :pipe (default) | :null | :inherit
+;   :stderr — :pipe (default) | :null | :inherit
 ```
 
 A stream that is not a pipe reads as `nil`, because there is no port to hand
@@ -267,15 +267,15 @@ For long-running daemons, use `lib/process` to supervise OS subprocesses. The
 supervisor restarts them on crash:
 
 ```lisp
-# (def process ((import "std/process")))
-#
-# (process:start (fn []
-#   (process:supervisor-start-link
-#     [(process:make-subprocess-child :worker "/usr/bin/worker" []
-#        :opts {:env {:PORT "8080"}})
-#      (process:make-subprocess-child :monitor "/usr/bin/monitor" [])]
-#     :name :daemon-sup
-#     :max-restarts 5)))
+; (def process ((import "std/process")))
+;
+; (process:start (fn []
+;   (process:supervisor-start-link
+;     [(process:make-subprocess-child :worker "/usr/bin/worker" []
+;        :opts {:env {:PORT "8080"}})
+;      (process:make-subprocess-child :monitor "/usr/bin/monitor" [])]
+;     :name :daemon-sup
+;     :max-restarts 5)))
 ```
 
 See [supervisor.md](supervisor.md) for the full supervisor API.

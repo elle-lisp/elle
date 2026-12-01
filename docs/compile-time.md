@@ -1,6 +1,6 @@
 # Compile-Time Operations
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 The forms that act at compile time, and the `compile/*` API that reads the
 compiler's model from running code.
@@ -70,7 +70,7 @@ quoted form and hands the expansion back as data.
 (assert (not (macro? println)))
 (assert (= (inc-by-one 41) 42))
 (def expansion (expand-macro '(inc-by-one 3)))
-(assert (= (length expansion) 3))   # (+ 3 1)
+(assert (= (length expansion) 3))   ; (+ 3 1)
 (assert (= (get expansion 1) 3))
 ```
 
@@ -157,7 +157,7 @@ an assertions-disabled build) is proposed alongside; its open questions are in
 `(elle/epoch)` with no arguments returns the current epoch number.
 
 ```lisp
-(assert (= (elle/epoch) 20))
+(assert (= (elle/epoch) 22))
 ```
 
 The reader reads the declaration before it lexes, because an epoch can change
@@ -173,7 +173,7 @@ assumes. `(unicode!)` with no arguments folds to the selected version.
 
 ```lisp
 (def version (unicode!))
-(assert (= (length version) 3))   # [major minor patch], [17 0 0] by default
+(assert (= (length version) 3))   ; [major minor patch], [17 0 0] by default
 ```
 
 Where epochs version the *syntax*, `unicode!` versions the *string semantics*:
@@ -193,7 +193,7 @@ strings segment with the Unicode 16.0 tables. Details and examples:
 | Form | Result |
 |---|---|
 | `(quote form)`, `'form` | the form, unevaluated, as data |
-| `` `form ``, `,x`, `,;xs` | quasiquote, unquote and unquote-splicing, expanded to list construction |
+| `` `form ``, `,x`, `,...xs` | quasiquote, unquote and unquote-splicing, expanded to list construction |
 | `(environment)` | the current lexical scope as a struct keyed by quoted symbols; pairs with `eval` |
 
 `quote` is recognized by the analyzer; quasiquote is expanded to runtime list

@@ -1,6 +1,6 @@
 # Coming from Other Languages
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-11-30 -->
 
 Quick orientation for programmers arriving from specific languages.
 
@@ -27,7 +27,7 @@ development, keyword arguments.
 | `None` | `nil` | Falsy, but `()` (empty list) is truthy |
 | `True / False` | `true / false` | Same semantics |
 | `import os` | `(import "std/module")` | Returns a value, not a side effect |
-| `#` comment | `#` comment | Same |
+| `#` comment | `;` comment | A `#` that starts a token is reserved |
 | `try/except` | `(protect ...)` or `(try ...)` | Signal-based, not exception-based |
 | `async/await` | fibers | No function coloring — any function can yield |
 | `pip install` | `(import "plugin/name")` | Plugins are Rust shared libraries, not packages |
@@ -36,13 +36,13 @@ development, keyword arguments.
 (let [@x 5]
   (assign x 10)
   (assert (= x 10)))
-(assert (= (set 1 2) |1 2|))                        # set builds a set
+(assert (= (set 1 2) |1 2|))                        ; set builds a set
 (assert (= (map (fn [x] (* x 2)) [1 2 3]) [2 4 6]))
 (let [d {:key 1}]
   (assert (= d:key 1))
-  (assert (= (d :key) 1)))                          # a struct is callable
+  (assert (= (d :key) 1)))                          ; a struct is callable
 (assert (not nil))
-(assert ())                                         # the empty list is truthy
+(assert ())                                         ; the empty list is truthy
 (let [[ok? err] (protect (error {:error :oops :message "caught"}))]
   (assert (not ok?))
   (assert (= err:error :oops)))
@@ -51,7 +51,7 @@ development, keyword arguments.
 **Watch out for:**
 - `nil` vs `()` — both exist, they're different. `nil` is falsy,
   `()` is truthy. Use `empty?` to test end-of-list.
-- Semicolons are splice, not statement separators.
+- `;` starts a comment, not a statement separator.
 - No classes or inheritance — use structs + closures.
 
 ## JavaScript / TypeScript
@@ -74,15 +74,15 @@ prototype-less objects (structs), `const`/`let` distinction.
 | `import x from` | `(def x ((import "std/...")))` | Module = closure → struct |
 | `null / undefined` | `nil` | One bottom value |
 | `===` | `=` | `=` compares values; `identical?` is `=` without numeric coercion |
-| `// comment` | `# comment` | |
+| `// comment` | `; comment` | |
 
 ```lisp
 (assert (= {:a 1 :b 2} {:b 2 :a 1}))
 (assert (= ((fn [] 42)) 42))
 (let [[ok? err] (protect (+ 1 "2"))]
-  (assert (not ok?))                                # no implicit coercion
+  (assert (not ok?))                                ; no implicit coercion
   (assert (= err:error :type-error)))
-(assert (= 1 1.0))                                  # = compares numbers by value
+(assert (= 1 1.0))                                  ; = compares numbers by value
 (assert (not (identical? 1 1.0)))
 ```
 
@@ -147,14 +147,14 @@ simple error handling, practical stdlib.
 | `struct{}` | `{:field val}` | No methods on structs |
 | `interface` | Closures/traits | |
 | `import "fmt"` | `(import "std/...")` | |
-| `// comment` | `# comment` | |
+| `// comment` | `; comment` | |
 
 ```lisp
 (assert (= (ev/join (ev/spawn (fn [] 7))) 7))
 (let [[tx rx] (chan)]
-  (assert (= (chan/recv rx) [:empty]))             # chan/recv does not wait
+  (assert (= (chan/recv rx) [:empty]))             ; chan/recv does not wait
   (chan/send tx 42)
-  (assert (= (chan/select @[rx]) [0 42])))         # [index message]
+  (assert (= (chan/select @[rx]) [0 42])))         ; [index message]
 ```
 
 **Watch out for:**
@@ -182,22 +182,22 @@ keys, functional style, REPL, macros, seq abstraction.
 | `nil` | `nil` | Same — but `()` is truthy in Elle |
 | `(require '[...])` | `(import "std/...")` | |
 | `core.async` | Fibers | Built-in, not a library |
-| `;` comment | `#` comment | `;` is splice in Elle |
+| `;` comment | `;` comment | Same |
 | `(seq coll)` | `(->list coll)` | |
 
 ```lisp
 (let [[ok? _] (protect (eval '(fn [] (:key {:key 1}))))]
-  (assert (not ok?)))                               # a keyword call does not compile
+  (assert (not ok?)))                               ; a keyword call does not compile
 (let [@counter 0]
   (assign counter (inc counter))
   (assert (= counter 1)))
 (assert (= (->list [1 2 3]) (list 1 2 3)))
-(assert (= [1 ;[2 3]] [1 2 3]))                     # ; splices
+(assert (= [1 ...[2 3]] [1 2 3]))                   ; ... splices
 ```
 
 **Watch out for:**
 - `()` is truthy. Use `empty?` not `nil?` for end-of-list.
-- `;` is splice, not comment.
+- `...xs` splices `xs` into the form around it, and `,...xs` is `~@xs`.
 - No lazy sequences — use streams (`stream/map`, `stream/filter`).
 - A struct keeps its entries in key order, not insertion order: an
   immutable struct is a sorted array, a `@struct` a B-tree.
@@ -218,7 +218,7 @@ keys, functional style, REPL, macros, seq abstraction.
 | `(cdr x)` | `(rest x)` | |
 | `#t / #f` | `true / false` | |
 | `(lambda (x) ...)` | `(fn [x] ...)` | |
-| `;` comment | `#` comment | `;` is splice |
+| `;` comment | `;` comment | Same |
 | `(defmacro ...)` | `(defmacro ...)` | Hygienic (Racket-style scope sets) |
 | Multiple return | Destructuring | `(def [a b] (f))` |
 | `(values 1 2)` | `[1 2]` | Return an array, destructure it |
@@ -230,14 +230,14 @@ keys, functional style, REPL, macros, seq abstraction.
 (assert (= (first (pair 1 (list 2))) 1))
 (assert (= (rest (list 1 2)) (list 2)))
 (defn two-values [] [1 2])
-(def [lo hi] (two-values))                          # destructure the "values"
+(def [lo hi] (two-values))                          ; destructure the "values"
 (assert (= (+ lo hi) 3))
-(let [list 5] (assert (= list 5)))                  # one namespace: list is shadowed
+(let [list 5] (assert (= list 5)))                  ; one namespace: list is shadowed
 ```
 
 **Watch out for:**
 - `()` is truthy — this is intentional. `nil` is the false/absent value; `()` is an empty list (a valid value).
-- `#` starts a comment, so `#t` is a comment, not a boolean.
+- `#t` is a read error, not a boolean: `#` is reserved for dispatch.
 - No `set!` — it's `assign`. `set` creates a set literal.
 - Macros are hygienic by default (scope sets, not `gensym` hacks).
 
@@ -256,7 +256,7 @@ supervisors, pattern matching, immutable-by-default data.
 | `gen_server` | `(process:gen-server-start-link callbacks arg)` | Pure Elle ([behaviors.md](behaviors.md)) |
 | `supervisor` | `(process:supervisor-start-link children)` | Same |
 | `=` (match) | `(match x ...)` | `=` is equality in Elle |
-| `[H\|T]` | `(pair h t)`, or `[h ;t]` for an array | |
+| `[H\|T]` | `(pair h t)`, or `[h ...t]` for an array | |
 | `#{k => v}` | `{:k v}` | Structs, not maps |
 | `fun(X) -> ...` | `(fn [x] ...)` | |
 | `-module(m).` | `(fn [] {:f f ...})` | Modules are closures |
@@ -282,7 +282,7 @@ supervisors, pattern matching, immutable-by-default data.
                 10)]
     (assert (= (process:gen-server-call adder 5) 15)))))
 
-(assert (= (pair 1 (list 2 3)) (list 1 2 3)))       # [H|T]
+(assert (= (pair 1 (list 2 3)) (list 1 2 3)))       ; [H|T]
 ```
 
 **Watch out for:**
@@ -319,7 +319,7 @@ static analysis, concurrency, and compilation.
 | `(get ds :k)` | `ds:k` | Colon accessor syntax; `get` works too |
 | `(ev/spawn f)` | `(ev/spawn f)` | Both have structured concurrency |
 | `(fiber/new f)` | `(fiber/new f mask)` | Both have fibers |
-| `#` comment | `#` comment | Same |
+| `#` comment | `;` comment | A `#` that starts a token is reserved |
 | `(import mod)` | `(import "std/mod")` | String path, returns a value |
 | PEG | `(import "plugin/regex")` | No built-in PEG; regex plugin |
 | `(os/shell ...)` | `(subprocess/system ...)` | |
@@ -330,7 +330,7 @@ static analysis, concurrency, and compilation.
   (assert (= ds:k (get ds :k))))
 (def depth (make-parameter 0))
 (assert (= (parameterize ((depth 1)) (depth)) 1))
-(assert (= (depth) 0))                              # the binding ended with its scope
+(assert (= (depth) 0))                              ; the binding ended with its scope
 ```
 
 **What Elle adds beyond Janet:**
@@ -349,7 +349,7 @@ static analysis, concurrency, and compilation.
 
 **Watch out for:**
 - `set` creates a set literal, not mutation. Use `assign`.
-- `;` is splice, not comment.
+- `;` starts a comment. `...x` splices where Janet writes `;x`.
 - Modules are closures that return structs — call them: `((import "std/x"))`.
 
 ## C

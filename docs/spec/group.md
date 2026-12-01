@@ -37,10 +37,10 @@ from `lst` too. In `wg`, `xs` waits for the use of `r`:
 
   (def swap-wrap (fence 'swap-wrap :doc "The result borrows from a and from b."
     :source "(defn swap-wrap [a b n]
-  (if (= n 0)                 # 0  the test
-    (pair (first a) ())       # 1  x is read out of a   2  v is made, with x as an operand
-                              # 3  v is returned
-    (swap-wrap b a (- n 1)))) # 4  m is the call's result   5  m is returned   6  the exit"
+  (if (= n 0)                 ; 0  the test
+    (pair (first a) ())       ; 1  x is read out of a   2  v is made, with x as an operand
+                              ; 3  v is returned
+    (swap-wrap b a (- n 1)))) ; 4  m is the call's result   5  m is returned   6  the exit"
     :facts {:next      [[0 1] [1 2] [2 3] [3 6] [0 4] [4 5] [5 6]]
             :param     [[:a 0] [:b 1] [:n 2]]
             :read      [[:x :a 1]]
@@ -58,13 +58,13 @@ from `lst` too. In `wg`, `xs` waits for the use of `r`:
   (def reverse-sigs {:fresh [:reverse] :borrows [[:reverse [:param 0]]]})
   (def walk-graft (fence 'walk-graft :doc "The result borrows from lst and from acc."
     :source "(defn walk-graft [lst acc]
-  (if (empty? lst)            # 0  lst is used
-    (reverse acc)             # 1  v is the call's result   2  v is returned
-    (walk-graft (rest lst)    # 3  t is read out of lst
-      (pair (first lst)       # 4  h is read out of lst
-            (pair 0 acc)))))  # 5  u is made, with acc as an operand
-                              # 6  w is made, with h and u as operands
-                              # 7  m is the call's result   8  m is returned   9  the exit"
+  (if (empty? lst)            ; 0  lst is used
+    (reverse acc)             ; 1  v is the call's result   2  v is returned
+    (walk-graft (rest lst)    ; 3  t is read out of lst
+      (pair (first lst)       ; 4  h is read out of lst
+            (pair 0 acc)))))  ; 5  u is made, with acc as an operand
+                              ; 6  w is made, with h and u as operands
+                              ; 7  m is the call's result   8  m is returned   9  the exit"
     :facts {:next      [[0 1] [1 2] [2 9] [0 3] [3 4] [4 5] [5 6] [6 7] [7 8] [8 9]]
             :param     [[:lst 0] [:acc 1]]
             :read      [[:t :lst 3] [:h :lst 4]]
@@ -81,9 +81,9 @@ from `lst` too. In `wg`, `xs` waits for the use of `r`:
   (def walk-sigs (rounds [[:walk-graft walk-graft:facts]] reverse-sigs))
   (def wg (fence 'wg :doc "xs waits for r."
     :source (calling [walk-graft] "(defn wg []
-  (def xs (list @[1] @[2]))   # 0  xs is made
-  (def r (walk-graft xs ()))  # 1  r is made, and borrows from xs
-  (length (first r)))         # 2  r is used   3  the exit")
+  (def xs (list @[1] @[2]))   ; 0  xs is made
+  (def r (walk-graft xs ()))  ; 1  r is made, and borrows from xs
+  (length (first r)))         ; 2  r is used   3  the exit")
     :facts {:next (steps 3) :alloc [[:xs 0]] :call [[:r :walk-graft 1]] :arg [[:xs 0 1]]
             :use [[:xs 1] [:r 2]]}
     :check (comp (fn [wg] (= [[:xs 2 3] [:r 2 3]] (judged wg (lent walk-sigs)))) (after-calls walk-sigs))))

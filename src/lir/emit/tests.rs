@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-30
 //! What the bytecode emitter writes: control flow, yield points and the
 //! coalescing oracle.
 //!
@@ -82,8 +82,8 @@ const CORPUS: &str = r#"
 (defn spin [i n] (if (< i n) (spin (+ i 1) n) i))
 (defn count-up [n] (var i 0) (while (< i n) (assign i (+ i 1))) i)
 (defn drive [k] (when (> k 0) (spin 0 3) (drive (- k 1))))
-(defn splice [xs] (+ ;xs))
-(defn splice-tail [f xs] (f ;xs))
+(defn splice [xs] (+ ...xs))
+(defn splice-tail [f xs] (f ...xs))
 (defn twice [f x] (f (f x)))
 (defn adder [n] (fn [x] (+ x n)))
 (defn gen [] (yield 1) (yield 2) 3)

@@ -76,14 +76,14 @@ owner passes it on to itself, so the recursion keeps its tail calls:
   (defn holds-of [facts lends & waits]
     "holds(x, j, p) as [x j p], read from a probe pass with WAITS."
     (def args (get facts :arg []))
-    # next(p, [:on j p]) :- arg(z, j, p).  use(z, [:on j p]) :- arg(z, j, p).
+    ; next(p, [:on j p]) :- arg(z, j, p).  use(z, [:on j p]) :- arg(z, j, p).
     (def probe (merge facts {:next (concat (get facts :next) (map (fn [[z j p]] [p [:on j p]]) args))
                              :use  (concat (get facts :use []) (map (fn [[z j p]] [z [:on j p]]) args))}))
-    (def live-probe (live-all probe ;waits))
-    # call(r, f, p), arg(z, j, p), lends(f, j)
+    (def live-probe (live-all probe ...waits))
+    ; call(r, f, p), arg(z, j, p), lends(f, j)
     (def lent-at (proof:join (call-args facts) (proof:relation (map (fn [fi] [fi true]) lends))
                              (fn [[f j] [z r p] _] [[:on j p] [j p]])))
-    # holds(x, j, p) :- call(r, f, p), arg(z, j, p), lends(f, j), live(x, [:on j p]).
+    ; holds(x, j, p) :- call(r, f, p), arg(z, j, p), lends(f, j), live(x, [:on j p]).
     (proof:elements (proof:join (proof:map live-probe (fn [[x q]] [q x])) lent-at
                                 (fn [_ x [j p]] [x j p]))))
 
@@ -91,32 +91,32 @@ owner passes it on to itself, so the recursion keeps its tail calls:
     "extra(x, p) as [x p], read from a first pass and a probe pass with WAITS."
     (def owned (ownership facts))
     (def fiber (proof:map (fiber-held owned) (fn [vp] [vp true])))
-    (def live-r (live-all facts ;waits))
+    (def live-r (live-all facts ...waits))
     (def passed (proof:relation (map (fn [[x i p]] [x p]) (get facts :arg []))))
-    # holds(x, j, p), owned(x, :fiber, p), not passed(x, p)
+    ; holds(x, j, p), owned(x, :fiber, p), not passed(x, p)
     (def mine (proof:antijoin (proof:join (proof:relation (map (fn [[x j p]] [[x p] j])
-                                                               (holds-of facts lends ;waits)))
+                                                               (holds-of facts lends ...waits)))
                                           fiber (fn [xp j _] [xp true]))
                               passed (fn [[x p] _] [p x])))
-    # next(p, q), not live(x, q)
+    ; next(p, q), not live(x, q)
     (def at-next (proof:join mine (proof:relation (get facts :next)) (fn [p x q] [[x q] p])))
     (proof:elements (proof:antijoin at-next live-r (fn [[x q] p] [x p]))))
 
   (defn passed-on [facts lends & waits]
     "FACTS with the late captures as stores, and a pass for each sink and owner not passed."
-    (def all (with-captures facts ;waits))
-    (def sunk (sinks all lends ;waits))
-    # pass(x, [:owner x p], p) :- extra(x, p).
+    (def all (with-captures facts ...waits))
+    (def sunk (sinks all lends ...waits))
+    ; pass(x, [:owner x p], p) :- extra(x, p).
     (put sunk :pass (concat (sunk :pass)
-                            (map (fn [[x p]] [x [:owner x p] p]) (extras all lends ;waits)))))
+                            (map (fn [[x p]] [x [:owner x p] p]) (extras all lends ...waits)))))
 
   (defn owner-judged [facts lends & waits]
     "The releases of FACTS once each sink and each owner not passed is a pass."
-    (released-all (passed-on facts lends ;waits) ;waits))
+    (released-all (passed-on facts lends ...waits) ...waits))
 
   (defn owning [facts owned-by]
     "FACTS of the instance with owner(k) for each [k js] in OWNED-BY."
-    # alloc([:owner k], :entry) :- owner(k).
+    ; alloc([:owner k], :entry) :- owner(k).
     (put facts :alloc (concat (get facts :alloc [])
                               (map (fn [[k js]] [[:owner k] :entry]) owned-by))))
 
@@ -129,15 +129,15 @@ owner passes it on to itself, so the recursion keeps its tail calls:
                                                         owned-by))
                                 (fn [j z o] [z o])))
       (fn []
-        # live([:owner k], q) :- owner-of(j, k), param(z, j), live-as(z, q).
+        ; live([:owner k], q) :- owner-of(j, k), param(z, j), live-as(z, q).
         (proof:from-join live live-by by-param (fn [z q o] [q o])))))
 
   (def o1 (fence 'o1 :doc "The call passes xs, and o1 releases nothing."
     :source (calling [(fence-of sink 'two)] "(defn o1 []
-  (def xs (list @[1] @[2]))   # 0  xs is made
-  (def h (first xs))          # 1  h is read out of xs
-  (def t (rest xs))           # 2  t is read out of xs
-  (two h t))                  # 3  h and t are lent, and xs is passed as their owner   4  the exit")
+  (def xs (list @[1] @[2]))   ; 0  xs is made
+  (def h (first xs))          ; 1  h is read out of xs
+  (def t (rest xs))           ; 2  t is read out of xs
+  (two h t))                  ; 3  h and t are lent, and xs is passed as their owner   4  the exit")
     :facts {:next  (steps 4)
             :alloc [[:xs 0]]
             :read  [[:h :xs 1] [:t :xs 2]]
@@ -158,21 +158,21 @@ owner passes it on to itself, so the recursion keeps its tail calls:
     "A fence whose FACTS pass no owner."
     (fence name :doc doc :facts facts :check (fn [f] (empty? (extras f lends)))))
   (def o1b (passes-none 'o1b "A value used after the call is not passed."
-             (put o1:facts :use [[:xs 1] [:xs 2] [:h 3] [:t 3] [:xs 4]])))   # (length xs) at 4
-  # (defn o4 [xs] (two (first xs) (rest xs)))
+             (put o1:facts :use [[:xs 1] [:xs 2] [:h 3] [:t 3] [:xs 4]])))   ; (length xs) at 4
+  ; (defn o4 [xs] (two (first xs) (rest xs)))
   (def o4 (passes-none 'o4 "A parameter is not the fiber's to pass."
             (merge o1:facts {:alloc [] :param [[:xs 0]]})))
-  # (defn o5 [] (def xs (list @[1] @[2])) (def h (first xs)) (two xs h))
+  ; (defn o5 [] (def xs (list @[1] @[2])) (def h (first xs)) (two xs h))
   (def o5 (passes-none 'o5 "A value passed itself is not passed again as an owner."
             (merge o1:facts {:read [[:h :xs 1]] :arg [[:xs 0 3] [:h 1 3]]
                              :use [[:xs 1] [:xs 3] [:h 3]]})))
 
   (def o6 (fence 'o6 :doc "xs is not passed, so o6 releases xs and the result."
     :source (calling [keep-first] "(defn o6 []
-  (def xs (list @[1] @[2]))   # 0  xs is made
-  (def h (first xs))          # 1  h is read out of xs
-  (keep-first h)              # 2  h is lent, and the result is dropped
-  nil)                        # 3  the exit")
+  (def xs (list @[1] @[2]))   ; 0  xs is made
+  (def h (first xs))          ; 1  h is read out of xs
+  (keep-first h)              ; 2  h is lent, and the result is dropped
+  nil)                        ; 3  the exit")
     :facts {:next  (steps 3)
             :alloc [[:xs 0]]
             :read  [[:h :xs 1]]
@@ -187,11 +187,11 @@ owner passes it on to itself, so the recursion keeps its tail calls:
   (def clends (concat lends (lends-of :call-it call-it {})))
 
   (def o2 (fence 'o2 :doc "The closure is sunk with xs as its owner, and o2 releases nothing."
-    :source "(defn call-it [k] (k) nil)    # 0  k is used   1  nil is returned   2  the exit
+    :source "(defn call-it [k] (k) nil)    ; 0  k is used   1  nil is returned   2  the exit
 (defn o2 []
-  (def xs (list @[1] @[2]))   # 0  xs is made
-  (def k (fn [] (length xs))) # 1  k is made, and captures xs
-  (call-it k))                # 2  k is sunk, and xs is passed as its owner   3  the exit"
+  (def xs (list @[1] @[2]))   ; 0  xs is made
+  (def k (fn [] (length xs))) ; 1  k is made, and captures xs
+  (call-it k))                ; 2  k is sunk, and xs is passed as its owner   3  the exit"
     :facts {:next      (steps 3)
             :alloc     [[:xs 0] [:k 1]]
             :capture   [[:xs :k 1]]
@@ -204,9 +204,9 @@ owner passes it on to itself, so the recursion keeps its tail calls:
 
   (def o3 (fence 'o3 :doc "The result is sunk with xs as its owner, and o3 releases nothing."
     :source (calling [keep-first (fence-of sink 'count-up)] "(defn o3 []
-  (def xs (list @[1] @[2]))   # 0  xs is made
-  (def r (keep-first xs))     # 1  r is made, and borrows from xs
-  (count-up r))               # 2  r is sunk, and xs is passed as its owner   3  the exit")
+  (def xs (list @[1] @[2]))   ; 0  xs is made
+  (def r (keep-first xs))     ; 1  r is made, and borrows from xs
+  (count-up r))               ; 2  r is sunk, and xs is passed as its owner   3  the exit")
     :facts {:next  (steps 3)
             :alloc [[:xs 0]]
             :call  [[:r :keep-first 1] [:n :count-up 2]]

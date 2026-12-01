@@ -1,10 +1,10 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# read, read-all and syntax/->datum answer a literal as the value it writes, and syntax/<-datum builds a node of the same kind back.
-# docs/syntax.md
-# docs/macros/syntax.md
+(elle/epoch 22)
+; audited: 2026-12-01
+; read, read-all and syntax/->datum answer a literal as the value it writes, and syntax/<-datum builds a node of the same kind back.
+; docs/syntax.md
+; docs/macros/syntax.md
 
-# ── read ─────────────────────────────────────────────────────────────
+; ── read ─────────────────────────────────────────────────────────────
 
 (assert (= (read "{:a 1}") {:a 1}) "a struct literal reads as a struct")
 (assert (= (type-of (read "@{:a 1}")) :@struct)
@@ -29,13 +29,13 @@
         "a mutable bytes literal reads as a call")
 (assert (= '{:a 1} '(struct :a 1)) "a quoted struct literal is a call")
 (assert (= '|1| '(set 1)) "a quoted set literal is a call")
-(assert (= [''x '`x ',x ',;x]
+(assert (= [''x '`x ',x ',...x]
            [(list 'quote 'x) (list 'quasiquote 'x) (list 'unquote 'x)
             (list 'unquote-splicing 'x)])
         "a quoted quoting form is the list its head names")
-(assert (= '(f ;x) (list 'f (list 'splice 'x)))
+(assert (= '(f ...x) (list 'f (list 'splice 'x)))
         "a quoted splice is the list headed by splice")
-(assert (= (read-all "`x ,x ,;x 'x") (list '`x ',x ',;x ''x))
+(assert (= (read-all "`x ,x ,...x 'x") (list '`x ',x ',...x ''x))
         "read answers a quoting form as a quote does")
 
 (assert (= (eval (read "{:a (+ 1 2)}")) {:a 3})
@@ -46,7 +46,7 @@
   (put m :b 2)
   (assert (= (get m :b) 2) "eval of a read @struct builds a mutable one"))
 
-# ── what the value decides ───────────────────────────────────────────
+; ── what the value decides ───────────────────────────────────────────
 
 (assert (= (read "{:a 1 :a 2}") {:a 2})
         "a repeated key keeps its last value, as at run time")
@@ -64,7 +64,7 @@
         "a float key fits no mutable struct either")
 (assert (= (read "{(f x) 1}") {'(f x) 1}) "a key that is code is data")
 
-# ── syntax/->datum ───────────────────────────────────────────────────
+; ── syntax/->datum ───────────────────────────────────────────────────
 
 (defmacro datum-type (x)
   (type-of (syntax/->datum x)))
@@ -87,7 +87,7 @@
 (assert (= (get (get (protect (datum-of "{1.5 :x}")) 1) :error) :type-error)
         "a key no struct holds signals")
 
-# ── syntax/<-datum back ──────────────────────────────────────────────
+; ── syntax/<-datum back ──────────────────────────────────────────────
 
 (defn round-trip [text]
   (syntax/<-datum nil (datum-of text)))

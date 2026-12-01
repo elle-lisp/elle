@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-11-30
 //! Pretty-prints HIR as s-expressions, for the `--dump=fhir` view of the functionalized HIR.
 //!
 //! docs/impl/hir.md
@@ -177,7 +177,7 @@ fn write_hir(
             for a in args {
                 buf.push(' ');
                 if a.spliced {
-                    buf.push(';');
+                    buf.push_str("...");
                 }
                 write_hir(buf, &a.expr, arena, symbols, depth + 1);
             }

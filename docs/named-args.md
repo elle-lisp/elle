@@ -52,7 +52,7 @@ it with `@`.
 (assert (= (open-window :title "Demo" :width 1024)
            {:title "Demo" :width 1024 :height 600}))
 
-# false and 0 are NOT replaced by default:
+; false and 0 are NOT replaced by default:
 (defn f [&named @flag] (default flag true) flag)
 (assert (= (f :flag false) false))
 ```

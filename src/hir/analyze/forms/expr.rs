@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-11-30
 //! Expression dispatch: literals, variables, the collection literals, and the
 //! turn to a special form or a call.
 //!
@@ -6,9 +6,9 @@
 
 use super::*;
 
-/// What a collection literal does with a `;splice` among its items.
+/// What a collection literal does with a splice among its items.
 pub(crate) enum SpliceRule {
-    /// The splice spreads into the constructor call: `[1 ;xs 2]` passes the
+    /// The splice spreads into the constructor call: `[1 ...xs 2]` passes the
     /// elements of `xs` as separate arguments.
     Spread,
     /// The literal rejects it. The payload names the construct and the reason,
@@ -21,6 +21,12 @@ pub(crate) enum SpliceRule {
 /// arrives as a flat run with no pairing.
 const STRUCT_SPLICE: SpliceRule =
     SpliceRule::Reject("struct constructors (key-value types require key-value pairs)");
+
+/// The refusal for a splice outside a call and a sequence literal, the places
+/// that spread one.
+pub(crate) fn stray_splice(span: Span) -> String {
+    format!("{span}: a splice spreads only into a call or a collection literal")
+}
 
 /// An element `bytes` accepts without a check: an integer literal in range.
 fn is_byte_literal(hir: &Hir) -> bool {
@@ -229,11 +235,7 @@ impl<'a> Analyzer<'a> {
                 ))
             }
 
-            // Splice outside of call/constructor position is an error
-            SyntaxKind::Splice(_) => Err(format!(
-                "{}: `;` is the splice operator, not a comment character. Use `#` for comments.",
-                span
-            )),
+            SyntaxKind::Splice(_) => Err(stray_splice(span)),
 
             SyntaxKind::Set(items) => self.analyze_collection_literal(
                 "set",

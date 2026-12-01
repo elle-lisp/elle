@@ -11,11 +11,11 @@ array pattern's rest is a fresh array with the mutability of the value it
 destructures, whether the pattern is written `[...]` or `@[...]`:
 
 ```lisp
-# list pattern → rest is a list
+; list pattern → rest is a list
 (def (a & tail) (list 1 2 3))
-(list? tail)               # => true
+(list? tail)               ; => true
 
-# array pattern → rest is an array of the scrutinee's kind
+; array pattern → rest is an array of the scrutinee's kind
 (def [b & rest] [10 20 30])
 (assert (= (type-of rest) :array))
 (def [c & more] @[10 20 30])
@@ -33,8 +33,8 @@ alone, so the rest there takes the kind the pattern names.
 
 ```lisp
 (def {:x x & extra} {:x 1 :y 2 :z 3})
-x                          # => 1
-extra                      # => {:y 2 :z 3}
+x                          ; => 1
+extra                      ; => {:y 2 :z 3}
 ```
 
 ## Deep nesting
@@ -42,21 +42,21 @@ extra                      # => {:y 2 :z 3}
 Patterns compose freely across list, array, and struct boundaries:
 
 ```lisp
-# struct containing array containing values
+; struct containing array containing values
 (def {:point [px py]} {:point [3 4]})
-px                         # => 3
-py                         # => 4
+px                         ; => 3
+py                         ; => 4
 
-# list of [name, {metadata}]
+; list of [name, {metadata}]
 (def (name {:role role}) (list "Alice" {:role :admin :id 7}))
-name                       # => "Alice"
-role                       # => :admin
+name                       ; => "Alice"
+role                       ; => :admin
 
-# three-level: config → db → host
+; three-level: config → db → host
 (def {:config {:db {:host h :port p}}}
   {:config {:db {:host "pg.local" :port 5432}}})
-h                          # => "pg.local"
-p                          # => 5432
+h                          ; => "pg.local"
+p                          ; => 5432
 ```
 
 ## In match patterns
@@ -70,8 +70,8 @@ Destructuring in `match` enables structural dispatch:
     {:type :square :side s}    (* s s)
     _                          0))
 
-(area {:type :circle :radius 5})   # => 25
-(area {:type :square :side 3})     # => 9
+(area {:type :circle :radius 5})   ; => 25
+(area {:type :square :side 3})     ; => 9
 ```
 
 ## Mutable destructuring
@@ -81,7 +81,7 @@ Destructuring in `match` enables structural dispatch:
 ```lisp
 (var (ma mb) (list 1 2))
 (assign ma 100)
-ma                         # => 100
+ma                         ; => 100
 ```
 
 ---

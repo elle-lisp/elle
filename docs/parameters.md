@@ -9,8 +9,8 @@ They provide dynamic scope without breaking lexical scope rules.
 
 ```lisp
 (def *verbose* (make-parameter false))
-(*verbose*)                # => false
-(parameter? *verbose*)     # => true
+(*verbose*)                ; => false
+(parameter? *verbose*)     ; => true
 ```
 
 ## Scoped rebinding
@@ -24,14 +24,14 @@ dynamic extent of its body.
 (defn show-level []
   (println (string/repeat "  " (*indent*)) "level " (*indent*)))
 
-(show-level)               # "level 0"
+(show-level)               ; "level 0"
 
 (parameterize ((*indent* 1))
-  (show-level)             # "  level 1"
+  (show-level)             ; "  level 1"
   (parameterize ((*indent* 2))
-    (show-level)))         # "    level 2"
+    (show-level)))         ; "    level 2"
 
-(show-level)               # "level 0" (restored)
+(show-level)               ; "level 0" (restored)
 ```
 
 ## Built-in parameters
@@ -40,8 +40,8 @@ dynamic extent of its body.
 redirects output:
 
 ```lisp
-# (parameterize ((*stdout* my-port))
-#   (println "goes to my-port, not terminal"))
+; (parameterize ((*stdout* my-port))
+;   (println "goes to my-port, not terminal"))
 ```
 
 `*io-keepalive*` is how long an idle I/O worker thread waits for another

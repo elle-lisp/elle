@@ -36,7 +36,7 @@ any pid:
 
 (assert (= |:sigusr1 :sigusr2| (os/sig-watching)))
 (os/sig-close usr)
-(os/sig-close usr)                     # idempotent
+(os/sig-close usr)                     ; idempotent
 (assert (empty? (os/sig-watching)) "the last close releases the lease")
 ```
 

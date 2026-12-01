@@ -1,6 +1,6 @@
 # A rest list in one region
 
-<!-- audited: 2026-11-26 -->
+<!-- audited: 2026-11-30 -->
 
 When no cell of a variadic call's rest list can outlive the head, the list is built in one region instead of one region per cell.
 
@@ -54,7 +54,7 @@ and every reference to it is one of these:
 - an operand of `%eq`, `%ne`, `%identical?`, `%not`, `%type-of` or a type
   predicate such as `%pair?`, the intrinsics that need no proof of their
   operand ([intrinsics](../../intrinsics.md)) and answer an immediate;
-- a spliced argument, `(f ;xs)`, which is what `apply` expands to: the callee
+- a spliced argument, `(f ...xs)`, which is what `apply` expands to: the callee
   receives the elements, not the cells.
 
 Anything else refuses the list, and it keeps one region per cell. The refusals
@@ -70,7 +70,7 @@ else, because one region per cell is always correct.
 
 (defn ordered? [a b & more]
   "Admitted: empty? and a spliced call read the list."
-  (if (empty? more) (< a b) (and (< a b) (ordered? b ;more))))
+  (if (empty? more) (< a b) (and (< a b) (ordered? b ...more))))
 
 (assert (= (count-args 1 2 3) 3) "the count")
 (assert (ordered? 1 2 3 4) "ascending")

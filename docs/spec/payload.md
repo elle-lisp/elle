@@ -76,19 +76,19 @@ of `r` into `acc` is refused. In `ck`, `k` captures `f` and is never used, so
     "FACTS with each payload read as a removal or a read, and a removal of the old payload at
      each resume, under the Payload rule."
     (def [next capture payload] (map (fn [k] (get facts k [])) [:next :capture :payload]))
-    # use(x, a) :- capture(x, k, a).
+    ; use(x, a) :- capture(x, k, a).
     (def use (concat (get facts :use []) (map (fn [[x k a]] [x a]) capture)))
     (def resume (proof:relation (get facts :resume [])))
     (def it (proof:iteration))
-    (def within (proof:variable it "within"))   # [k f]
-    # within(f, k) :- capture(f, k, a).
+    (def within (proof:variable it "within"))   ; [k f]
+    ; within(f, k) :- capture(f, k, a).
     (proof:extend within (map (fn [[f k a]] [k f]) capture))
     (while (proof:changed? it)
-      # within(f, j) :- capture(k, j, a), within(f, k).
+      ; within(f, j) :- capture(k, j, a), within(f, k).
       (proof:from-join within within (proof:relation (map (fn [[k j a]] [k j]) capture))
                        (fn [k f j] [j f])))
-    # reads(f, p) :- use(f, p), not resume(f, p), not capture(f, k, p).
-    # reads(f, p) :- use(k, p), within(f, k).
+    ; reads(f, p) :- use(f, p), not resume(f, p), not capture(f, k, p).
+    ; reads(f, p) :- use(k, p), within(f, k).
     (def quiet (proof:merge resume (proof:relation (map (fn [[x k a]] [x a]) capture))))
     (def reads (concat (proof:elements (proof:antijoin (proof:relation (map (fn [fp] [fp true]) use))
                                                        quiet (fn [fp _] fp)))
@@ -96,26 +96,26 @@ of `r` into `acc` is refused. In `ck`, `k` captures `f` and is never used, so
                                                    (fn [k p f] [f p])))))
     (def by-target (proof:relation (map (fn [[p q]] [q p]) next)))
     (def it2 (proof:iteration))
-    (def wanted (proof:variable it2 "wanted"))   # [p f]
-    (def before (proof:variable it2 "before"))   # [[f p] true]
-    # wanted(f, p) :- reads(f, p).
+    (def wanted (proof:variable it2 "wanted"))   ; [p f]
+    (def before (proof:variable it2 "before"))   ; [[f p] true]
+    ; wanted(f, p) :- reads(f, p).
     (proof:extend wanted (map (fn [[f p]] [p f]) reads))
     (while (proof:changed? it2)
-      # wanted(f, p) :- next(p, q), wanted(f, q), not resume(f, p).
+      ; wanted(f, p) :- next(p, q), wanted(f, q), not resume(f, p).
       (proof:from-join before wanted by-target (fn [q f p] [[f p] true]))
       (proof:from-antijoin wanted before resume (fn [[f p] _] [p f])))
-    # later(f, p) :- next(p, q), wanted(f, q).
+    ; later(f, p) :- next(p, q), wanted(f, q).
     (def later (proof:join (proof:complete wanted) by-target (fn [q f p] [f p])))
-    # takes(v, f, p) :- payload(v, f, p), owned(f, :fiber, p), not later(f, p).
+    ; takes(v, f, p) :- payload(v, f, p), owned(f, :fiber, p), not later(f, p).
     (def held (proof:join (proof:relation (map (fn [[v f p]] [[f p] v]) payload))
                           (proof:map (fiber-held (ownership facts)) (fn [fp] [fp true]))
                           (fn [fp v _] [fp v])))
     (def takes (proof:elements (proof:antijoin held later (fn [[f p] v] [v f p]))))
     (merge facts
-           # remove(v, f, p) :- takes(v, f, p).  remove([:out p], f, p) :- resume(f, p).
+           ; remove(v, f, p) :- takes(v, f, p).  remove([:out p], f, p) :- resume(f, p).
            {:remove (concat (get facts :remove []) takes
                             (map (fn [[f p]] [[:out p] f p]) (get facts :resume [])))
-            # read(v, f, p) :- payload(v, f, p), not takes(v, f, p).
+            ; read(v, f, p) :- payload(v, f, p), not takes(v, f, p).
             :read   (concat (get facts :read [])
                             (proof:elements (proof:antijoin (proof:relation (map (fn [t] [t true]) payload))
                                                             (proof:relation takes) (fn [t _] t))))}))
@@ -123,11 +123,11 @@ of `r` into `acc` is refused. In `ck`, `k` captures `f` and is never used, so
   (def relay (fence 'relay
     :doc "r takes the payload out of f, so the fiber moves r on, and releases f, s and the old payload."
     :source "(defn relay [g]
-  (def f (fiber/new g |:yield|))   # 0  f is made
-  (def w @[1])                    # 1  w is made
-  (def r (fiber/resume f w))      # 2  w crosses, f is resumed, and r is its payload
-  (yield r)                       # 3  r crosses, and s is made
-  nil)                            # 4  the exit"
+  (def f (fiber/new g |:yield|))   ; 0  f is made
+  (def w @[1])                    ; 1  w is made
+  (def r (fiber/resume f w))      ; 2  w crosses, f is resumed, and r is its payload
+  (yield r)                       ; 3  r crosses, and s is made
+  nil)                            ; 4  the exit"
     :facts {:next    (steps 4)
             :alloc   [[:f 0] [:w 1] [:s 3]]
             :resume  [[:f 2]]
@@ -141,13 +141,13 @@ of `r` into `acc` is refused. In `ck`, `k` captures `f` and is never used, so
 
   (def collect (fence 'collect :doc "Each resume's result borrows, and v is the fiber's to store."
     :source "(defn collect [g]
-  (def f (fiber/new g |:yield|))   # 0  f is made
-  (def acc @[])                   # 1  acc is made
-  (fiber/resume f)                # 2  f is resumed, and r is its payload
-  (while (not (fiber/done? f))    # 3  f is used, and the test
-    (push acc (fiber/value f))    # 4  v is the payload of f   5  v is stored into acc
-    (fiber/resume f))             # 6  f is resumed, and u is its payload; back to 3
-  acc)                            # 7  acc is used   8  the exit"
+  (def f (fiber/new g |:yield|))   ; 0  f is made
+  (def acc @[])                   ; 1  acc is made
+  (fiber/resume f)                ; 2  f is resumed, and r is its payload
+  (while (not (fiber/done? f))    ; 3  f is used, and the test
+    (push acc (fiber/value f))    ; 4  v is the payload of f   5  v is stored into acc
+    (fiber/resume f))             ; 6  f is resumed, and u is its payload; back to 3
+  acc)                            ; 7  acc is used   8  the exit"
     :facts {:next    [[0 1] [1 2] [2 3] [3 4] [4 5] [5 6] [6 3] [3 7] [7 8]]
             :alloc   [[:f 0] [:acc 1]]
             :resume  [[:f 2] [:f 6]]
@@ -159,11 +159,11 @@ of `r` into `acc` is refused. In `ck`, `k` captures `f` and is never used, so
 
   (def twice (fence 'twice :doc "A read before another read borrows."
     :source "(defn twice [g]
-  (def f (fiber/new g |:yield|))   # 0  f is made
-  (fiber/resume f)                # 1  f is resumed, and r is its payload
-  (def a (fiber/value f))         # 2  a is the payload of f
-  (length a)                      # 3  a is used
-  (fiber/value f))                # 4  b is the payload of f   5  the exit"
+  (def f (fiber/new g |:yield|))   ; 0  f is made
+  (fiber/resume f)                ; 1  f is resumed, and r is its payload
+  (def a (fiber/value f))         ; 2  a is the payload of f
+  (length a)                      ; 3  a is used
+  (fiber/value f))                ; 4  b is the payload of f   5  the exit"
     :facts {:next    (steps 5)
             :alloc   [[:f 0]]
             :resume  [[:f 1]]
@@ -173,11 +173,11 @@ of `r` into `acc` is refused. In `ck`, `k` captures `f` and is never used, so
 
   (def cap (fence 'cap :doc "A closure that reaches f may read its payload."
     :source "(defn cap [g]
-  (def f (fiber/new g |:yield|))   # 0  f is made
-  (def k (fn [] (fiber/value f)))  # 1  k is made, and captures f
-  (def j (fn [] (k)))             # 2  j is made, and captures k
-  (fiber/resume f)                # 3  f is resumed, and r is its payload
-  (j))                            # 4  j is used   5  the exit"
+  (def f (fiber/new g |:yield|))   ; 0  f is made
+  (def k (fn [] (fiber/value f)))  ; 1  k is made, and captures f
+  (def j (fn [] (k)))             ; 2  j is made, and captures k
+  (fiber/resume f)                ; 3  f is resumed, and r is its payload
+  (j))                            ; 4  j is used   5  the exit"
     :facts {:next    (steps 5)
             :alloc   [[:f 0] [:k 1] [:j 2]]
             :capture [[:f :k 1] [:k :j 2]]
@@ -188,8 +188,8 @@ of `r` into `acc` is refused. In `ck`, `k` captures `f` and is never used, so
 
   (def pk (fence 'pk :doc "A borrowed payload cannot be stored."
     :source "(defn pk [f acc]
-  (push acc (fiber/resume f)))   # 0  f is resumed, and r is its payload
-                                 # 1  r is stored into acc   2  the exit"
+  (push acc (fiber/resume f)))   ; 0  f is resumed, and r is its payload
+                                 ; 1  r is stored into acc   2  the exit"
     :facts {:next    [[0 1] [1 2]]
             :param   [[:f 0] [:acc 1]]
             :resume  [[:f 0]]
@@ -200,11 +200,11 @@ of `r` into `acc` is refused. In `ck`, `k` captures `f` and is never used, so
 
   (def ck (fence 'ck :doc "The step that makes a closure reads nothing."
     :source "(defn ck [g]
-  (def f (fiber/new g |:yield|))   # 0  f is made
-  (def acc @[])                   # 1  acc is made
-  (def r (fiber/resume f))        # 2  f is resumed, and r is its payload
-  (def k (fn [] (fiber/value f))) # 3  k is made, and captures f
-  (push acc r))                   # 4  r is stored into acc   5  the exit"
+  (def f (fiber/new g |:yield|))   ; 0  f is made
+  (def acc @[])                   ; 1  acc is made
+  (def r (fiber/resume f))        ; 2  f is resumed, and r is its payload
+  (def k (fn [] (fiber/value f))) ; 3  k is made, and captures f
+  (push acc r))                   ; 4  r is stored into acc   5  the exit"
     :facts {:next    (steps 5)
             :alloc   [[:f 0] [:acc 1] [:k 3]]
             :capture [[:f :k 3]]

@@ -148,7 +148,7 @@ pub(super) fn try_match_unwrap<'a>(
 }
 
 /// Collect edits that spell every named reader shorthand out as its form:
-/// `;x` becomes `(splice x)` (docs/impl/lexicon.md).
+/// `...x` becomes `(splice x)` (docs/impl/lexicon.md).
 ///
 /// Each shorthand yields two edits rather than one span over the whole
 /// `<prefix><form>` text. A single span would have to build its replacement
@@ -182,7 +182,7 @@ pub(super) fn collect_desugar_edits(
             ));
         };
 
-        // A prefix with no form after it — `(f ;)` or a `;` at end of input —
+        // A prefix with no form after it, as in `(f ...)` or at end of input,
         // does not parse. The reader reports that. Wrapping whatever token
         // comes next would rewrite it into different broken text, and a
         // closing delimiter is the case that looks like a form and is not.

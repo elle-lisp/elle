@@ -18,7 +18,7 @@ behalf, and resume the child with the result:
            |:error|
            :deny |:error|)]
   (let [denial (fiber/resume f)]
-    # denial is {:error :capability-denied :primitive "length" ...}
+    ; denial is {:error :capability-denied :primitive "length" ...}
     (let [val (fiber/value f)]
       (let [result (apply length (val :args))]
         (fiber/resume f result)))))
@@ -47,7 +47,7 @@ keeps running:
     (fiber/resume f)
     (fiber/refuse f :not-permitted)
     (fiber/value f)))
-# => (:refused true :not-permitted)
+; => (:refused true :not-permitted)
 ```
 
 The fiber stays alive. A refused call is an ordinary event in a mediated
@@ -87,8 +87,8 @@ the call never runs:
     (assert (= (fiber/refuse f :not-permitted) :not-permitted))
     (assert (= (fiber/status f) :error))
     (assert (= (fiber/value f) :not-permitted))
-    (assert (= (fiber/resume f 1) (list :made 1)))    # the restart answers the call
-    (assert (not (path/exists? target)))))            # and nothing was made
+    (assert (= (fiber/resume f 1) (list :made 1)))    ; the restart answers the call
+    (assert (not (path/exists? target)))))            ; and nothing was made
 
 (let [ran @[]
       f (fiber/new (fn [] (file/read "/etc/hostname") (push ran :continued))
@@ -97,7 +97,7 @@ the call never runs:
   (fiber/refuse f :not-permitted)
   (fiber/cancel f)
   (assert (= (fiber/status f) :dead))
-  (assert (empty? ran)))                              # the continuation never ran
+  (assert (empty? ran)))                              ; the continuation never ran
 ```
 
 To end a fiber outright rather than refuse one call, use `fiber/cancel`.

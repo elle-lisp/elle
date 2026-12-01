@@ -1,4 +1,4 @@
-// audited: 2026-10-06
+// audited: 2026-12-01
 //! `--dump=STAGE[,STAGE,...]`: run the compiler up to each requested stage,
 //! print the artifact, and exit without executing.
 //!
@@ -122,7 +122,7 @@ fn lowered_stages(
     cctx: &mut CompileCtx,
 ) -> Result<(), String> {
     let cfg = crate::config::get();
-    let module = crate::pipeline::compile_file_to_lir(contents, symbols, cctx, source_name, 0)
+    let module = crate::pipeline::compile_file_to_lir(contents, symbols, cctx, source_name)
         .map_err(|e| {
             eprintln!("{}", e);
             e

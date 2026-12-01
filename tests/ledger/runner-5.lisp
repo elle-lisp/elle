@@ -1,6 +1,6 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# The runner's charge ledger, part 5 of 5: the objects each file's second run in-process leaves live in the runner's heap.
+(elle/epoch 22)
+; audited: 2026-11-30
+; The runner's charge ledger, part 5 of 5: the objects each file's second run in-process leaves live in the runner's heap.
 (producer "elle test")
 ["tests/impl/leek-lowered.lisp" :objects 0]
 ["tests/lang/leek-stale.lisp" :objects 0]
@@ -17,6 +17,7 @@
 ["tests/lang/leek-run.lisp" :objects 0]
 ["tests/lang/leek-shapes.lisp" :objects 0]
 ["tests/lang/cases.lisp" :objects 0]
+["tests/lang/docgen.lisp" :objects 0]
 ["tests/lang/leek-plant.lisp" :objects 0]
 ["tests/lang/leek-raise.lisp" :objects 0]
 ["tests/lang/leek-cells.lisp" :objects 0]

@@ -1,4 +1,7 @@
+// audited: 2026-11-30
 //! Shared cursor→symbol resolution for the position-based LSP providers.
+//!
+//! src/lsp/overview.md
 //!
 //! Hover, go-to-definition, find-references and rename all answer the same
 //! first question: *which symbol is under the cursor?* They share this one
@@ -58,17 +61,6 @@ pub(crate) fn symbol_at(index: &SymbolIndex, line: u32, character: u32) -> Optio
     best.map(|(id, _)| id)
 }
 
-/// Bytes that may appear inside an Elle identifier token. Mirrors
-/// `primitives::compile::spans::is_ident_byte`; kept local so the LSP need not
-/// reach into the reflection primitives for a one-liner.
-fn is_ident_byte(b: u8) -> bool {
-    !b.is_ascii_whitespace()
-        && !matches!(
-            b,
-            b'(' | b')' | b'[' | b']' | b'{' | b'}' | b'|' | b'#' | b'"' | b'\''
-        )
-}
-
 /// 1-based column of the standalone occurrence of `name` on `line` nearest to
 /// `approx_col` (ties prefer an occurrence at or before it). `None` if absent.
 fn nearest_token_col(line: &str, name: &str, approx_col: usize) -> Option<usize> {
@@ -81,23 +73,19 @@ fn nearest_token_col(line: &str, name: &str, approx_col: usize) -> Option<usize>
     let mut best: Option<usize> = None;
     let mut i = 0;
     while i + nlen <= bytes.len() {
-        if &bytes[i..i + nlen] == nb {
-            let before_ok = i == 0 || !is_ident_byte(bytes[i - 1]);
-            let after_ok = i + nlen >= bytes.len() || !is_ident_byte(bytes[i + nlen]);
-            if before_ok && after_ok {
-                let col = i + 1;
-                best = Some(match best {
-                    None => col,
-                    Some(prev) => {
-                        let (dp, dc) = (prev.abs_diff(approx_col), col.abs_diff(approx_col));
-                        if dc < dp || (dc == dp && col <= approx_col) {
-                            col
-                        } else {
-                            prev
-                        }
+        if &bytes[i..i + nlen] == nb && crate::reader::name_stands_alone(bytes, i, nlen) {
+            let col = i + 1;
+            best = Some(match best {
+                None => col,
+                Some(prev) => {
+                    let (dp, dc) = (prev.abs_diff(approx_col), col.abs_diff(approx_col));
+                    if dc < dp || (dc == dp && col <= approx_col) {
+                        col
+                    } else {
+                        prev
                     }
-                });
-            }
+                }
+            });
         }
         i += 1;
     }
@@ -162,3 +150,6 @@ pub(crate) fn name_range(loc: &SourceLoc, name_len: usize) -> Value {
 pub(crate) fn location(loc: &SourceLoc, name_len: usize) -> Value {
     json!({ "uri": loc_uri(loc), "range": name_range(loc, name_len) })
 }
+
+#[cfg(test)]
+mod tests;

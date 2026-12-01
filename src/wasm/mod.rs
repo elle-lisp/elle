@@ -1,4 +1,4 @@
-// audited: 2026-11-26
+// audited: 2026-12-01
 //! WASM backend: LIR → WASM emission and Wasmtime execution.
 //!
 //! docs/impl/wasm.md
@@ -49,9 +49,6 @@ mod suspend;
 
 #[cfg(test)]
 mod tests;
-
-/// Standard library source, embedded at compile time.
-const STDLIB: &str = include_str!("../stdlib.lisp");
 
 /// Where `--wasm-dump` writes the emitted module bytes. Lives on the /dev/shm
 /// tmpfs, not /tmp: /tmp is a shared, size-limited filesystem that other
@@ -212,54 +209,28 @@ fn compile_or_cache_module(
     cache::cached_or_compile(engine, wasm_bytes, cache_path.as_deref()).map_err(|e| e.to_string())
 }
 
-/// Build the source the full-module WASM path actually compiles: the stdlib
-/// concatenated with the user code, the latter rewritten by
-/// [`build_scheduled_toplevel`] so definitions stay top-level and expression
-/// runs execute under `ev/run`.
-///
-/// Returns `(full_source, stdlib_form_count)`. `stdlib_form_count` is the number
-/// of leading forms epoch migration must skip (the stdlib forms are already in
-/// the current epoch); `compile_file_to_lir` migrates only the user forms after
-/// them.
-///
-/// Extracted from `eval_wasm_raw` so the exact spliced source is reachable from
-/// tests that need to inspect the compiled LIR.
-fn build_full_source(
+/// Build the user's half of what the full-module WASM path compiles: the user
+/// code with its includes inlined, rewritten so its expressions run under
+/// `ev/run`, and its epoch declaration still first. The stdlib is the other
+/// half, read apart under its own lexicon (`compile_file_to_lir_with_prelude`).
+fn build_user_source(
     source: &str,
     source_name: &str,
     cctx: &mut crate::pipeline::CompileCtx,
-) -> Result<(String, usize), String> {
-    // Count stdlib forms so epoch migration skips them.
-    let mut home = crate::syntax::SyntaxHeap::new();
-    let mut stdlib_form_count = crate::reader::read_syntax_all(home.arena(), STDLIB, "<stdlib>")
-        .map(|s| s.len())
-        .unwrap_or(0);
+) -> Result<String, String> {
     // Splice include-file directives in user source BEFORE
     // wrapping in ev/run. The directives are top-level in user code
     // but would become nested (invisible) after the ev/run wrapper.
     let body_spliced = crate::pipeline::splice_includes(source, source_name, cctx)?;
-    // Concatenate stdlib + user source wrapped in ev/run so the async
-    // scheduler is active (needed for ev/spawn, fibers+I/O, TCP, etc.).
-    // I/O inside fibers propagates SIG_IO to the scheduler; top-level
-    // I/O executes inline via maybe_execute_io.
-    // Epoch directives are hoisted before stdlib for extract_epoch.
-    // Strip stdlib's own epoch tag to avoid duplicates.
+    // Wrap the user source in ev/run so the async scheduler is active
+    // (needed for ev/spawn, fibers+I/O, TCP, etc.). I/O inside fibers
+    // propagates SIG_IO to the scheduler; top-level I/O executes inline via
+    // maybe_execute_io. The epoch declaration stays outside the wrap, first.
     let (epoch_prefix, body) = if body_spliced.starts_with("(elle/epoch") {
         body_spliced.split_once('\n').unwrap_or((&body_spliced, ""))
     } else {
         ("", body_spliced.as_str())
     };
-    // Strip any (elle/epoch N) from stdlib, not just the current epoch, so a
-    // change to CURRENT_EPOCH would not break --wasm=full.
-    let (stdlib_body, stripped_epoch) = if STDLIB.starts_with("(elle/epoch") {
-        let rest = STDLIB.split_once('\n').map(|(_, r)| r).unwrap_or("");
-        (rest, true)
-    } else {
-        (STDLIB, false)
-    };
-    if stripped_epoch {
-        stdlib_form_count = stdlib_form_count.saturating_sub(1);
-    }
     // User DEFINITIONS stay at the file-letrec top level; only consecutive
     // EXPRESSION runs are wrapped in `(ev/run (fn [] …))`. This matches the VM,
     // whose `execute_scheduled` wraps the scheduler around already-top-level-
@@ -280,8 +251,7 @@ fn build_full_source(
     } else {
         format!("(ev/run (fn []\n((fn []\n{}\n))\n))", body)
     };
-    let full_source = format!("{}\n{}\n{}", epoch_prefix, stdlib_body, scheduled_body);
-    Ok((full_source, stdlib_form_count))
+    Ok(format!("{}\n{}", epoch_prefix, scheduled_body))
 }
 
 /// The host runtime a run boots under the boot-image policy `image`, with the
@@ -311,27 +281,21 @@ fn eval_wasm_raw(source: &str, source_name: &str, with_stdlib: bool) -> Result<S
     let (vm, symbols, compile) = core.parts();
     let sym_ptr: *mut crate::symbol::SymbolTable = &mut *symbols;
 
-    let full_source;
-    let stdlib_form_count;
-    let compile_source = if with_stdlib {
-        let (fs, count) = build_full_source(source, source_name, compile)?;
-        full_source = fs;
-        stdlib_form_count = count;
-        full_source.as_str()
-    } else {
-        stdlib_form_count = 0;
-        source
-    };
-
     // Compile source → LIR (file mode = letrec for mutual recursion)
     let t0 = std::time::Instant::now();
-    let lir_module = crate::pipeline::compile_file_to_lir(
-        compile_source,
-        symbols,
-        compile,
-        source_name,
-        stdlib_form_count,
-    )?;
+    let lir_module = if with_stdlib {
+        let user = build_user_source(source, source_name, compile)?;
+        let stdlib = crate::pipeline::Prelude::new("<stdlib>", crate::pipeline::sources::STDLIB);
+        crate::pipeline::compile_file_to_lir_with_prelude(
+            stdlib,
+            &user,
+            symbols,
+            compile,
+            source_name,
+        )?
+    } else {
+        crate::pipeline::compile_file_to_lir(source, symbols, compile, source_name)?
+    };
     let t1 = std::time::Instant::now();
 
     if crate::config::get().wasm_lir {

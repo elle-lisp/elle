@@ -1,20 +1,20 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# Writes the Elle API module of one AWS service from its Smithy model.
-# docs/stdlib/aws/overview.md
-#
-# Usage:
-#   elle tools/aws/aws-codegen.lisp -- s3          > lib/aws/s3.lisp
-#   elle tools/aws/aws-codegen.lisp -- dynamodb    > lib/aws/dynamodb.lisp
-#   elle tools/aws/aws-codegen.lisp -- lambda      > lib/aws/lambda.lisp
-#   elle tools/aws/aws-codegen.lisp -- sts         > lib/aws/sts.lisp
-#
-# Supports protocols: restXml, restJson1, awsJson1_0, awsJson1_1, awsQuery, ec2Query
-#
-# Fetch models:
-#   elle tools/aws/fetch-model.lisp -- s3 dynamodb lambda sts
+(elle/epoch 22)
+; audited: 2026-12-01
+; Writes the Elle API module of one AWS service from its Smithy model.
+; docs/stdlib/aws/overview.md
+;
+; Usage:
+;   elle tools/aws/aws-codegen.lisp -- s3          > lib/aws/s3.lisp
+;   elle tools/aws/aws-codegen.lisp -- dynamodb    > lib/aws/dynamodb.lisp
+;   elle tools/aws/aws-codegen.lisp -- lambda      > lib/aws/lambda.lisp
+;   elle tools/aws/aws-codegen.lisp -- sts         > lib/aws/sts.lisp
+;
+; Supports protocols: restXml, restJson1, awsJson1_0, awsJson1_1, awsQuery, ec2Query
+;
+; Fetch models:
+;   elle tools/aws/fetch-model.lisp -- s3 dynamodb lambda sts
 
-# ── Helpers ──────────────────────────────────────────────────────────
+; ── Helpers ──────────────────────────────────────────────────────────
 
 (defn strip-ns [name]
   (def idx (string/find name "#"))
@@ -76,7 +76,7 @@
    positionally and every other keyword as `opts`."
   (emit-line)
   (indent 1 "(defn " fn-name " ["
-          (string/join [;(map camel->kebab names) "&keys" "opts"] " ") "]"))
+          (string/join [...(map camel->kebab names) "&keys" "opts"] " ") "]"))
 
 (defn build-path-expr [path-template labels]
   (def parts @[])
@@ -100,7 +100,7 @@
     (first parts)
     (concat "(concat " (string/join parts " ") ")")))
 
-# ── Args + model loading ─────────────────────────────────────────────
+; ── Args + model loading ─────────────────────────────────────────────
 
 (def user-args (drop 1 (sys/args)))
 (when (empty? user-args)
@@ -129,7 +129,7 @@
 (def model (json/parse (string raw)))
 (def shapes (get model "shapes"))
 
-# ── Detect protocol ──────────────────────────────────────────────────
+; ── Detect protocol ──────────────────────────────────────────────────
 
 (def @protocol nil)
 (def @json-version nil)
@@ -160,7 +160,7 @@
   (eprintln "error: could not detect protocol for " service)
   (error {:error :protocol :message "unknown protocol"}))
 
-# ── Member classifiers ───────────────────────────────────────────────
+; ── Member classifiers ───────────────────────────────────────────────
 
 (defn input-members [op-shape]
   "The members of OP-SHAPE's input shape. An operation with no input, or whose
@@ -199,7 +199,7 @@
            :required (has? traits "smithy.api#required")}))
   result)
 
-# ── REST protocol emitter (restXml, restJson1) ───────────────────────
+; ── REST protocol emitter (restXml, restJson1) ───────────────────────
 
 (defn emit-rest-function [op-name op-shape]
   (def traits (get op-shape "traits"))
@@ -217,16 +217,16 @@
   (def required (get members :required))
 
   (emit-defn fn-name
-             [;labels
-              ;(map (fn [q] q:name)
-                    (filter (fn [q] (contains? required q:name)) queries))])
+             [...labels
+              ...(map (fn [q] q:name)
+                      (filter (fn [q] (contains? required q:name)) queries))])
   (indent 2 "(def path " (build-path-expr (get parsed-uri :path) labels) ")")
 
   (def has-queries (not (empty? queries)))
   (def has-fixed-query (not (empty? (get parsed-uri :fixed-query))))
   (when (or has-queries has-fixed-query) (indent 2 "(def query-parts @[])"))
 
-  # A header binding reassigns req-headers, so it is mutable.
+  ; A header binding reassigns req-headers, so it is mutable.
   (indent 2 "(def @req-headers {})")
   (indent 2 "(def body "
           (if payload (concat "(get opts :" (camel->kebab payload) ")") "nil")
@@ -256,7 +256,7 @@
   (indent 2 "(request \"" method "\" path" " (merge opts " open-brace ":query "
           query-ref " :headers req-headers :body body" close-brace ")))"))
 
-# ── awsJson protocol emitter ─────────────────────────────────────────
+; ── awsJson protocol emitter ─────────────────────────────────────────
 
 (defn emit-json-function [op-name op-shape]
   (def members (collect-input-members (input-members op-shape)))
@@ -282,7 +282,7 @@
           " :content-type \"application/x-amz-json-" (or json-version "1.0")
           "\"" close-brace " :body (json/serialize body)" close-brace ")))"))
 
-# ── awsQuery protocol emitter ────────────────────────────────────────
+; ── awsQuery protocol emitter ────────────────────────────────────────
 
 (defn emit-query-function [op-name op-shape]
   (def members (collect-input-members (input-members op-shape)))
@@ -307,11 +307,12 @@
           open-brace ":content-type \"application/x-www-form-urlencoded\""
           close-brace " :body (string/join parts \"&\")" close-brace ")))"))
 
-# ── Main: collect ops, emit module ───────────────────────────────────
+; ── Main: collect ops, emit module ───────────────────────────────────
 
-# The epoch the emitters' templates are written in. A generated module
-# declares it, so a later epoch migrates the module when it loads. Raise it
-# only together with templates rewritten in that epoch's forms.
+; The epoch the emitters' templates are written in. A generated module
+; declares it as its first form, above the header comment, so a later epoch
+; reads the comment and migrates the module when it loads. Raise it only
+; together with templates rewritten in that epoch's forms.
 (def template-epoch 20)
 
 (def @ops @[])
@@ -319,7 +320,7 @@
   (when (= (get shape "type") "operation") (push ops [name shape])))
 (assign ops (sort ops))
 
-# For REST protocols, only count ops with HTTP bindings
+; For REST protocols, only count ops with HTTP bindings
 (def @emitted-names @[])
 (each [name shape] in ops
   (cond
@@ -333,6 +334,7 @@
 (eprintln service ": " (length emitted-names) " operations (" (string protocol)
           ")")
 
+(emit-line "(elle/epoch " template-epoch ")")
 (emit-line "## lib/aws/" service ".lisp — Generated " service
            " API from Smithy model")
 (emit-line "## API version: " api-version)
@@ -340,7 +342,6 @@
 (emit-line "##   elle tools/aws/aws-codegen.lisp -- " service " > lib/aws/"
            service ".lisp")
 (emit-line)
-(emit-line "(elle/epoch " template-epoch ")")
 (emit-line "(fn [aws]")
 (emit-line "  (def request (partial aws:request :" service "))")
 

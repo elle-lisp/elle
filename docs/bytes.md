@@ -8,9 +8,9 @@ Bytes are sequences of raw byte values (0–255). `b[...]` is immutable;
 ## Literals
 
 ```lisp
-b[1 2 3]                   # immutable bytes
-@b[1 2 3]                  # mutable @bytes
-b[0xff 0x0a 32]            # mixed hex and decimal
+b[1 2 3]                   ; immutable bytes
+@b[1 2 3]                  ; mutable @bytes
+b[0xff 0x0a 32]            ; mixed hex and decimal
 ```
 
 The `b[...]` syntax parallels `[...]` for arrays — `b` for bytes.
@@ -20,9 +20,9 @@ The `b[...]` syntax parallels `[...]` for arrays — `b` for bytes.
 The `bytes` and `@bytes` functions construct bytes:
 
 ```lisp
-(bytes 1 2 3)              # immutable bytes from integers
-(bytes "hello")            # string → bytes (UTF-8 encoding)
-(@bytes 1 2 3)             # mutable bytes
+(bytes 1 2 3)              ; immutable bytes from integers
+(bytes "hello")            ; string → bytes (UTF-8 encoding)
+(@bytes 1 2 3)             ; mutable bytes
 ```
 
 `bytes` answers new bytes on each call, so bytes handed to it come back as a
@@ -38,8 +38,8 @@ copy.
 
 ```lisp
 (def b (bytes 72 101 108))
-(get b 0)                  # => 72
-(length b)                 # => 3
+(get b 0)                  ; => 72
+(length b)                 ; => 3
 ```
 
 ## A slice shares its source
@@ -80,10 +80,10 @@ byte-level reader cannot afford ([strings](strings.md)).
 ## Hex encoding
 
 ```lisp
-(seq->hex (bytes 1 2 3))           # => "010203"
-(seq->hex (bytes 255))             # => "ff"
-(seq->hex [1 2 3])                 # => "010203" (also works with arrays)
-(seq->hex 255)                     # => "ff" (and non-negative integers)
+(seq->hex (bytes 1 2 3))           ; => "010203"
+(seq->hex (bytes 255))             ; => "ff"
+(seq->hex [1 2 3])                 ; => "010203" (also works with arrays)
+(seq->hex 255)                     ; => "ff" (and non-negative integers)
 ```
 
 `bytes->hex` is an alias for `seq->hex`.

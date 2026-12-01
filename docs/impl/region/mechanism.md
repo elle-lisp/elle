@@ -1,6 +1,6 @@
 # The mechanism
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 The RC-instruction machinery the [rules](rules.md) constrain: how each
 instruction names its region, and when a static slot may stand in. Two nets keep
@@ -113,7 +113,7 @@ pins the callee side.
 
 ## A spliced call's arguments come out of an array the convention owns
 
-A call with a spliced argument — `(f ;args)`, and the `apply` it underlies — cannot
+A call with a spliced argument — `(f ...args)`, and the `apply` it underlies — cannot
 push its arguments onto the operand stack, because how many there are is a runtime
 fact. So the lowerer builds them into a fresh `@array` and hands that array to
 `CallArrayMut` / `TailCallArrayMut`, which spreads it across the callee's parameters.

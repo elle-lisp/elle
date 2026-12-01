@@ -1,6 +1,6 @@
 # Type inference: the ascent, and what a call proves
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-30 -->
 
 Where the types come from: an ascent from below whose limit is the least
 fixpoint, and what each kind of call contributes to it.
@@ -55,7 +55,7 @@ unknown.
         "more is the list of the extra operands, not the int among them")
 (assert (rejected? "(defn f [a &opt b] (%bit-and b 1)) (f 1 2) (f 1)")
         "the second call leaves b nil")
-(assert (rejected? "(defn f [a b] (%bit-and b 1)) (f ;[1 \"s\"] 2)")
+(assert (rejected? "(defn f [a b] (%bit-and b 1)) (f ...[1 \"s\"] 2)")
         "b is the string the splice spreads, not the 2 written after it")
 ```
 

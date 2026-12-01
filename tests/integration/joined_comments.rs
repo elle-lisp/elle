@@ -80,15 +80,15 @@ fn scan(dir: &Path, root: &Path, offenders: &mut Vec<String>) {
 fn the_check_finds_a_comment_continued_after_code() {
     let found = joined_comments(
         "fixture.lisp",
-        "(form)  # describes the next form\n# in more detail\n\
-         (form)  ## another form\n## another continuation\n",
+        "(form)  ; describes the next form\n; in more detail\n\
+         (form)  ;; another form\n;; another continuation\n",
     );
     assert_eq!(found.len(), 2, "both comment prefixes must be detected");
 }
 
 #[test]
 fn the_check_ignores_comment_markers_inside_multiline_strings() {
-    let source = "(form \"first\n  # text\nlast\")\n# standalone\n(next)\n";
+    let source = "(form \"first\n  ; text\nlast\")\n; standalone\n(next)\n";
     assert!(joined_comments("fixture.lisp", source).is_empty());
 }
 
@@ -99,7 +99,7 @@ fn the_check_finds_a_continuation_after_a_one_space_trailing_comment() {
     // that joins the same two comments with one space.
     let found = joined_comments(
         "fixture.lisp",
-        "(form) # describes the next form\n# in more detail\n",
+        "(form) ; describes the next form\n; in more detail\n",
     );
     assert_eq!(
         found.len(),
@@ -110,19 +110,19 @@ fn the_check_finds_a_continuation_after_a_one_space_trailing_comment() {
 
 #[test]
 fn the_check_finds_a_continuation_after_a_multiline_string_closes() {
-    let source = "(form \"first\nlast\")  # describes the next form\n# in more detail\n";
+    let source = "(form \"first\nlast\")  ; describes the next form\n; in more detail\n";
     assert_eq!(joined_comments("fixture.lisp", source).len(), 1);
 }
 
 #[test]
 fn a_blank_line_separates_a_trailing_comment_from_the_next_block() {
-    let source = "(form)  # about this form\n\n# about the next form\n(next)\n";
+    let source = "(form)  ; about this form\n\n; about the next form\n(next)\n";
     assert!(joined_comments("fixture.lisp", source).is_empty());
 }
 
 #[test]
 fn a_hash_inside_a_symbol_starts_no_comment() {
-    let source = "(def a#b 1)\n# about the next form\n(next)\n";
+    let source = "(def a#b 1)\n; about the next form\n(next)\n";
     assert!(joined_comments("fixture.lisp", source).is_empty());
 }
 

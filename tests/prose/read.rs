@@ -1,4 +1,4 @@
-// audited: 2026-10-20
+// audited: 2026-11-30
 // The readers the prose checks share: which files claim the policy, and the
 // links, spans, call-outs and header paths a check reads out of one.
 // docs/impl/audit.md
@@ -58,7 +58,7 @@ pub fn claims(text: &str) -> bool {
 /// Document paths named in one header comment line.
 pub fn header_doc_paths(line: &str) -> Vec<String> {
     let t = line.trim_start();
-    if !t.starts_with("//") && !t.starts_with('#') {
+    if !["//", "#", ";"].iter().any(|c| t.starts_with(c)) {
         return Vec::new();
     }
     let mut out = Vec::new();
@@ -213,4 +213,21 @@ fn a_deviation_stamp_claims_none_of_the_checkable_rules() {
     assert!(!claims("// audited: 2026-10-19 (#1400)\n// A call-out.\n"));
     assert!(!claims("# T\n\n<!-- audited: 2026-10-19 (#1400) -->\n"));
     assert!(!claims("// no stamp at all\n"));
+}
+
+#[test]
+fn a_header_names_its_documents_in_each_comment_style() {
+    // Epoch 22 comments with `;`, so a `.lisp` header written with `#` moves to
+    // `;` and one written with `##` moves to `;;`. A reader that knows only `//`
+    // and `#`, or that takes `;;` for the comment, misses a path there, and the
+    // dangling-path check passes having read nothing.
+    for line in [
+        "// docs/epochs.md",
+        "# docs/epochs.md",
+        "## docs/epochs.md",
+        "; docs/epochs.md",
+        ";; docs/epochs.md",
+    ] {
+        assert_eq!(header_doc_paths(line), vec!["docs/epochs.md"], "{line}");
+    }
 }

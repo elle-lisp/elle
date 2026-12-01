@@ -53,35 +53,35 @@ too: a counter written in place reaches the op as itself, where a `let` costs
 a store and a load on every iteration.
 
 ```lisp
-# A loop counter is a written binding no closure captures, so each op reads it
-# as itself, and the loop compiles to what its intrinsic spelling compiles to.
+; A loop counter is a written binding no closure captures, so each op reads it
+; as itself, and the loop compiles to what its intrinsic spelling compiles to.
 (def counted (fhir "(defn w [b] (var i 0) (while (< i b) (assign i (+ i 1))) i) (w 5)"))
 (assert (< 0 (occurrences counted "(%lt i#")) "the comparison reads the counter itself")
 (assert (< 0 (occurrences counted "(%add i#")) "and so does the increment")
 
-# A closure that only reads the counter cannot change it, so the counter is
-# still written in place. It lives in a cell, and each op reads the cell itself.
+; A closure that only reads the counter cannot change it, so the counter is
+; still written in place. It lives in a cell, and each op reads the cell itself.
 (def read (fhir "(defn w [b] (var i 0) (def show (fn [] i))
                    (while (< i b) (assign i (+ i 1))) (show)) (w 5)"))
 (assert (< 0 (occurrences read "(%lt (deref-cell i#")) "the comparison reads the cell")
 (assert (< 0 (occurrences read "(%add (deref-cell i#")) "and so does the increment")
 
-# A closure that writes the binding may do so from inside the body, so the
-# operand keeps the value it had at the call.
+; A closure that writes the binding may do so from inside the body, so the
+; operand keeps the value it had at the call.
 (var i 0)
 (defn bump [] (assign i (%add i 1)))
 (defn after-bump [x] (bump) x)
 (assert (= (after-bump i) 0) "x is what i held at the call, not what bump left")
 
-# A later operand may write it too.
+; A later operand may write it too.
 (defn add2 [x y] (%add x y))
 (defn later []
   (var k 1)
   (add2 k (begin (assign k 10) 1)))
 (assert (= (later) 2) "k is read before the second operand writes it")
 
-# Inside a lambda, a later operand may resume the owner of a captured binding,
-# and the owner writes it.
+; Inside a lambda, a later operand may resume the owner of a captured binding,
+; and the owner writes it.
 (defn pair2 [x y] [x y])
 (defn first-owner [@lo]
   (assign lo 0)
@@ -93,7 +93,7 @@ a store and a load on every iteration.
 (assert (= (first-reader (fn [] (fiber/resume first-parked) 2)) [0 2])
         "x is the 0 lo held before the second operand resumed the owner")
 
-# The grafted body may resume the owner too, before it reads the parameter.
+; The grafted body may resume the owner too, before it reads the parameter.
 (var second-parked nil)
 (defn kick [] (fiber/resume second-parked) 2)
 (defn after-kick [x] (kick) x)
@@ -106,7 +106,7 @@ a store and a load on every iteration.
 (assert (= ((fiber/resume second-parked)) 0)
         "x is what lo held at the call, not what the owner wrote")
 
-# The guards of a grafted + then test the local, and the %add reads the local.
+; The guards of a grafted + then test the local, and the %add reads the local.
 (def summed (fhir "(defn s [@lo] (assign lo 1) (fn [d] (+ lo (d))))
                    ((s 0) (fn [] 2))"))
 (assert (= 1 (occurrences summed "(deref-cell lo#")) "the let reads the cell once")

@@ -1,6 +1,6 @@
-(elle/epoch 20)
-# audited: 2026-11-26
-# The size ledger of tests/ratchet/size.lisp, part 4: each source over the cap at its 500-token bucket.
+(elle/epoch 22)
+; audited: 2026-11-26
+; The size ledger of tests/ratchet/size.lisp, part 4: each source over the cap at its 500-token bucket.
 (producer "tests/ratchet/size.lisp")
 ["src/primitives/net.rs" :tokens 3000]
 ["src/primitives/path.rs" :tokens 3500]
@@ -14,7 +14,7 @@
 ["src/primitives/traits.rs" :tokens 5000]
 ["src/program.rs" :tokens 3500]
 ["src/reader/lexer.rs" :tokens 3500]
-["src/reader/lexer/tests.rs" :tokens 3500]
+["src/reader/lexer/tests.rs" :tokens 3000]
 ["src/reader/parser.rs" :tokens 3000]
 ["src/reader/syntax.rs" :tokens 3000]
 ["src/reader/syntax_tests/parsing.rs" :tokens 3000]
@@ -44,7 +44,7 @@
 ["src/syntax/expand/mod.rs" :tokens 4000]
 ["src/syntax/expand/tests/expand.rs" :tokens 3000]
 ["src/syntax/node.rs" :tokens 3500]
-["src/syntax/tests/mod.rs" :tokens 4500]
+["src/syntax/tests/mod.rs" :tokens 3000]
 ["src/syntax/tests/region.rs" :tokens 3500]
 ["src/test/exec.lisp" :tokens 4000]
 ["src/test/main.lisp" :tokens 4500]

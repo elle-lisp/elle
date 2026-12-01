@@ -1,4 +1,4 @@
-// audited: 2026-10-06
+// audited: 2026-12-01
 // docs/impl/wasm.md
 //! The standard library through the WASM backend: lowered, emitted, validated and run.
 #![cfg(feature = "wasm")]
@@ -28,7 +28,7 @@ fn compile_stdlib_to_bytecode() {
 fn compile_stdlib_to_lir() {
     let mut core = setup();
     let (_vm, symbols, cctx) = core.parts();
-    match elle::pipeline::compile_file_to_lir(STDLIB, symbols, cctx, "<stdlib>", 0) {
+    match elle::pipeline::compile_file_to_lir(STDLIB, symbols, cctx, "<stdlib>") {
         Ok(lir) => {
             eprintln!(
                 "stdlib LIR: {} blocks, {} regs, {} locals",
@@ -45,7 +45,7 @@ fn compile_stdlib_to_lir() {
 fn compile_stdlib_to_wasm() {
     let mut core = setup();
     let (_vm, symbols, cctx) = core.parts();
-    let lir = elle::pipeline::compile_file_to_lir(STDLIB, symbols, cctx, "<stdlib>", 0).unwrap();
+    let lir = elle::pipeline::compile_file_to_lir(STDLIB, symbols, cctx, "<stdlib>").unwrap();
     let result = elle::wasm::emit::emit_module(
         &lir,
         std::collections::HashSet::new(),
@@ -72,7 +72,7 @@ fn run_stdlib_first_100_lines() {
 "#;
     let mut core = setup();
     let (_vm, symbols, cctx) = core.parts();
-    let lir = elle::pipeline::compile_file_to_lir(source, symbols, cctx, "<stdlib>", 0).unwrap();
+    let lir = elle::pipeline::compile_file_to_lir(source, symbols, cctx, "<stdlib>").unwrap();
     let result = elle::wasm::emit::emit_module(
         &lir,
         std::collections::HashSet::new(),
@@ -101,7 +101,7 @@ fn stdlib_with_map() {
 fn run_stdlib_on_wasm() {
     let mut core = setup();
     let (_vm, symbols, cctx) = core.parts();
-    let lir = elle::pipeline::compile_file_to_lir(STDLIB, symbols, cctx, "<stdlib>", 0).unwrap();
+    let lir = elle::pipeline::compile_file_to_lir(STDLIB, symbols, cctx, "<stdlib>").unwrap();
     let result = elle::wasm::emit::emit_module(
         &lir,
         std::collections::HashSet::new(),

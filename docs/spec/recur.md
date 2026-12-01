@@ -54,10 +54,10 @@ passes an environment is not decided ([the ownership rules](ownership.md)):
 
   (def l1 (fence 'l1 :doc "The new xs keeps the old one's owner, and xs is released once, after the loop."
     :source "(defn l1 []
-  (def @xs (list 1 2 3))      # 0  xs is made
-  (while (pair? xs)           # 1  the loop head   2  xs is used
-    (assign xs (rest xs)))    # 3  ys is read out of xs   4  ys is handed to xs
-  nil)                        # 5  the exit path          6  the exit"
+  (def @xs (list 1 2 3))      ; 0  xs is made
+  (while (pair? xs)           ; 1  the loop head   2  xs is used
+    (assign xs (rest xs)))    ; 3  ys is read out of xs   4  ys is handed to xs
+  nil)                        ; 5  the exit path          6  the exit"
     :facts {:next loop-next
             :alloc [[:xs 0]]
             :read  [[:ys :xs 3]]
@@ -67,13 +67,13 @@ passes an environment is not decided ([the ownership rules](ownership.md)):
 
   (def l2 (fence 'l2 :doc "a has one owner at the loop head, and each pass releases its a after the last use."
     :source "(defn l2 [c]
-  (def @a (array 1))          # 0  a is made
-  (while true                 # 1  the loop head
-    (length a)                # 2  a is used
-    (if c                     #    the test is part of step 2
-      (assign a (array 2))    # 3  b is made   4  b is handed to a
-      (break)))               # 5  the exit path
-  nil)                        # 6  the exit"
+  (def @a (array 1))          ; 0  a is made
+  (while true                 ; 1  the loop head
+    (length a)                ; 2  a is used
+    (if c                     ;    the test is part of step 2
+      (assign a (array 2))    ; 3  b is made   4  b is handed to a
+      (break)))               ; 5  the exit path
+  nil)                        ; 6  the exit"
     :facts {:next loop-next
             :alloc [[:a 0] [:b 3]]
             :pass  [[:b :a 4]]
@@ -82,10 +82,10 @@ passes an environment is not decided ([the ownership rules](ownership.md)):
 
   (def l3 (fence 'l3 :doc "acc has one owner at the loop head, and is released after its use on exit."
     :source "(defn l3 [c]
-  (def @acc (array 0))        # 0  acc is made
-  (while c                    # 1  the loop head   2  the test
-    (assign acc (pair 1 acc)))   # 3  v is made, with acc as an operand   4  v is handed to acc
-  (length acc))               # 5  acc is used   6  the exit"
+  (def @acc (array 0))        ; 0  acc is made
+  (while c                    ; 1  the loop head   2  the test
+    (assign acc (pair 1 acc)))   ; 3  v is made, with acc as an operand   4  v is handed to acc
+  (length acc))               ; 5  acc is used   6  the exit"
     :facts {:next      loop-next
             :alloc     [[:acc 0] [:v 3]]
             :operand   [[:acc :v 3]]
@@ -96,12 +96,12 @@ passes an environment is not decided ([the ownership rules](ownership.md)):
 
   (def l4 (fence 'l4 :doc "xs is in two states at the loop head."
     :source "(defn l4 []
-  (def acc @[])               # 0  acc is made
-  (def @xs (list 1 2))        # 1  xs is made
-  (while (pair? xs)           # 2  the loop head   3  xs is used
-    (push acc xs)             # 4  xs is stored into acc
-    (assign xs (rest xs)))    # 5  ys is read out of xs   6  ys is handed to xs
-  (length xs))                # 7  xs is used   8  the exit"
+  (def acc @[])               ; 0  acc is made
+  (def @xs (list 1 2))        ; 1  xs is made
+  (while (pair? xs)           ; 2  the loop head   3  xs is used
+    (push acc xs)             ; 4  xs is stored into acc
+    (assign xs (rest xs)))    ; 5  ys is read out of xs   6  ys is handed to xs
+  (length xs))                ; 7  xs is used   8  the exit"
     :facts {:next  [[0 1] [1 2] [2 3] [3 4] [4 5] [5 6] [6 2] [3 7] [7 8]]
             :alloc [[:acc 0] [:xs 1]]
             :store [[:xs :acc 4]]
@@ -113,10 +113,10 @@ passes an environment is not decided ([the ownership rules](ownership.md)):
   (def bk (fence 'bk :doc "r has one owner where the paths join, and a is released where it is not handed."
     :source "(defn bk [c]
   (def r (block :b
-    (def a (array 1))        # 0  a is made
-    (when c (break :b a))    # 1  the test   2  a is handed to r
-    (array 2)))              # 3  b is made  4  b is handed to r
-  (length r))                # 5  r is used  6  the exit"
+    (def a (array 1))        ; 0  a is made
+    (when c (break :b a))    ; 1  the test   2  a is handed to r
+    (array 2)))              ; 3  b is made  4  b is handed to r
+  (length r))                ; 5  r is used  6  the exit"
     :facts {:next  [[0 1] [1 2] [1 3] [2 5] [3 4] [4 5] [5 6]]
             :alloc [[:a 0] [:b 3]]
             :pass  [[:a :r 2] [:b :r 4]]
@@ -124,15 +124,15 @@ passes an environment is not decided ([the ownership rules](ownership.md)):
     :check (fn [bk] (and (one-state? bk) (= [[:a 1 3] [:r 5 6]] (releases bk (ownership bk)))))))
 
   (def bk2 (fence 'bk2 :doc "A borrowed value and a fresh one leave r in two states."
-    :facts (merge bk:facts {:alloc [[:b 3]] :read [[:a :coll 0]]})   # a read out of a parameter
+    :facts (merge bk:facts {:alloc [[:b 3]] :read [[:a :coll 0]]})   ; a read out of a parameter
     :check (fn [bk2] (not (one-state? bk2)))))
 
   (def ev (fence 'ev :doc "The datum is released after the eval, and the result after its use."
     :source "(defn ev []
-  (def d (list 'array 1 2))   # 0  d is made
-  (def v (eval d))            # 1  d is used, and v is made
-  (length v))                 # 2  v is used
-                              # 3  the exit"
+  (def d (list 'array 1 2))   ; 0  d is made
+  (def v (eval d))            ; 1  d is used, and v is made
+  (length v))                 ; 2  v is used
+                              ; 3  the exit"
     :facts {:next  (steps 3)
             :alloc [[:d 0] [:v 1]]
             :use   [[:d 1] [:v 2]]}

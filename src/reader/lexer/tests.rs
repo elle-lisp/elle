@@ -1,6 +1,6 @@
-// audited: 2026-09-23
-//! Tests for the lexer: token spans, comments, the lexicon seam, and string
-//! escapes.
+// audited: 2026-11-30
+//! Tests for the lexer: token spans, comments and string escapes. The
+//! lexicon seam has tests of its own, in `lexicon`.
 //!
 //! docs/impl/lexicon.md
 //! docs/syntax.md
@@ -90,21 +90,21 @@ fn truetrue_is_symbol() {
 
 #[test]
 fn comment_is_token() {
-    let mut lexer = Lexer::new("# hello");
+    let mut lexer = Lexer::new("; hello");
     let tok = lexer.next_token().unwrap().unwrap();
-    assert!(matches!(tok, Token::Comment(s) if s == "# hello"));
+    assert!(matches!(tok, Token::Comment(s) if s == "; hello"));
 }
 
 #[test]
 fn doc_comment_is_token() {
-    let mut lexer = Lexer::new("## doc text");
+    let mut lexer = Lexer::new(";; doc text");
     let tok = lexer.next_token().unwrap().unwrap();
-    assert!(matches!(tok, Token::Comment(s) if s == "## doc text"));
+    assert!(matches!(tok, Token::Comment(s) if s == ";; doc text"));
 }
 
 #[test]
 fn comment_before_code() {
-    let mut lexer = Lexer::new("# comment\n42");
+    let mut lexer = Lexer::new("; comment\n42");
     let first = lexer.next_token().unwrap().unwrap();
     assert!(matches!(first, Token::Comment(_)));
     let second = lexer.next_token().unwrap().unwrap();
@@ -113,7 +113,7 @@ fn comment_before_code() {
 
 #[test]
 fn comment_after_code() {
-    let mut lexer = Lexer::new("42 # inline comment");
+    let mut lexer = Lexer::new("42 ; inline comment");
     let first = lexer.next_token().unwrap().unwrap();
     assert!(matches!(first, Token::Integer(42)));
     let second = lexer.next_token().unwrap().unwrap();
@@ -122,104 +122,22 @@ fn comment_after_code() {
 
 #[test]
 fn comment_at_eof() {
-    let mut lexer = Lexer::new("# trailing");
+    let mut lexer = Lexer::new("; trailing");
     let tok = lexer.next_token().unwrap().unwrap();
-    assert!(matches!(tok, Token::Comment(s) if s == "# trailing"));
+    assert!(matches!(tok, Token::Comment(s) if s == "; trailing"));
     assert!(lexer.next_token().unwrap().is_none());
 }
 
 #[test]
 fn comment_with_special_chars() {
-    let mut lexer = Lexer::new("# (parens) [brackets] 'quote");
+    let mut lexer = Lexer::new("; (parens) [brackets] 'quote");
     let tok = lexer.next_token().unwrap().unwrap();
     assert!(matches!(tok, Token::Comment(s) if s.contains("(parens)")));
 }
 
-// --- The lexicon seam (docs/impl/lexicon.md) ---
+mod lexicon;
 
 use crate::epoch::rules::Lexicon;
-
-/// All tokens of `input` under `lexicon`.
-fn tokens_under(input: &str, lexicon: Lexicon) -> Vec<Token<'_>> {
-    let mut lexer = Lexer::new(input).in_lexicon(lexicon);
-    let mut tokens = Vec::new();
-    while let Some(t) = lexer.next_token().unwrap() {
-        tokens.push(t);
-    }
-    tokens
-}
-
-#[test]
-fn the_lexicon_decides_whether_semicolon_splices_or_comments() {
-    // Both lexicons accept this text and produce different programs — the
-    // silent divergence that makes the epoch declaration mandatory. A
-    // lexer that hard-codes `;` as splice passes the current-lexicon half
-    // and fails the divergent half; equality of the two streams would
-    // mean the seam carries nothing.
-    let src = "[1 ;xs\n 2]";
-    assert_eq!(
-        tokens_under(src, Lexicon::current()),
-        vec![
-            Token::LeftBracket,
-            Token::Integer(1),
-            Token::Splice,
-            Token::Symbol("xs"),
-            Token::Integer(2),
-            Token::RightBracket,
-        ]
-    );
-    assert_eq!(
-        tokens_under(src, Lexicon::divergent()),
-        vec![
-            Token::LeftBracket,
-            Token::Integer(1),
-            Token::Comment(";xs\n".to_string()),
-            Token::Integer(2),
-            Token::RightBracket,
-        ]
-    );
-}
-
-#[test]
-fn the_lexicon_decides_the_comment_character() {
-    assert_eq!(
-        tokens_under("# c\n42", Lexicon::current()),
-        vec![Token::Comment("# c\n".to_string()), Token::Integer(42)]
-    );
-    assert_eq!(
-        tokens_under("; c\n42", Lexicon::divergent()),
-        vec![Token::Comment("; c\n".to_string()), Token::Integer(42)]
-    );
-}
-
-#[test]
-fn the_lexicon_decides_whether_comma_semicolon_fuses() {
-    assert_eq!(
-        tokens_under(",;x", Lexicon::current()),
-        vec![Token::UnquoteSplicing, Token::Symbol("x")]
-    );
-    // Without fusion the comma is a plain unquote and `;` starts a comment.
-    assert_eq!(
-        tokens_under(",;x", Lexicon::divergent()),
-        vec![Token::Unquote, Token::Comment(";x".to_string())]
-    );
-}
-
-#[test]
-fn a_meaningless_semicolon_is_a_lex_error_not_a_silent_symbol() {
-    // Under a lexicon where `;` neither splices nor comments, falling
-    // through to the symbol reader would yield an empty symbol without
-    // advancing — an infinite loop. The refusal must be explicit.
-    let mut lexer = Lexer::new("(f ;xs)").in_lexicon(Lexicon::no_semicolon());
-    let mut result = Ok(None);
-    for _ in 0..8 {
-        result = lexer.next_token();
-        if result.is_err() {
-            break;
-        }
-    }
-    assert!(result.unwrap_err().contains(";"));
-}
 
 // --- String escapes (docs/syntax.md) ---
 

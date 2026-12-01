@@ -12,8 +12,8 @@ Other heap types start with `nil` traits.
 ```lisp
 (assert (= (sort (keys (traits [1 2 3]))) (list :Collection :Sequence)))
 (assert (= (keys (traits {:a 1})) (list :Collection)))
-(assert (nil? (traits 42)))           # an immediate has no traits
-(assert (nil? (traits (fn [] 1))))    # a closure starts with nil traits
+(assert (nil? (traits 42)))           ; an immediate has no traits
+(assert (nil? (traits (fn [] 1))))    ; a closure starts with nil traits
 ```
 
 Every array, list, string and bytes value shares one traitset object, and
@@ -258,7 +258,7 @@ When the fiber completes (status `:dead`), iteration is done.
 (assert (= (fiber/resume walker) 10))
 (assert (= (fiber/resume walker) 20))
 (assert (= (fiber/resume walker) 30))
-(assert (= (fiber/status walker) :paused))   # one more resume drains it
+(assert (= (fiber/status walker) :paused))   ; one more resume drains it
 (fiber/resume walker)
 (assert (= (fiber/status walker) :dead))
 ```
@@ -271,7 +271,7 @@ Per-instance override via `with-traits`:
 (def custom (with-traits [1 2 3]
               @{:Sequence {:first (fn [self] :custom)}}))
 (assert (= (first custom) :custom))
-(assert (= (first [1 2 3]) 1))   # the default, unaffected
+(assert (= (first [1 2 3]) 1))   ; the default, unaffected
 ```
 
 ### `with-traits` returns an independent value
@@ -314,7 +314,7 @@ Any value can implement `:Sequence` via `with-traits`:
 
 (assert (= (first (make-range 0 10)) 0))
 (assert (= (first (rest (make-range 0 10))) 1))
-(assert (= (fold + 0 (make-range 0 5)) 10))   # fold drains :iter
+(assert (= (fold + 0 (make-range 0 5)) 10))   ; fold drains :iter
 ```
 
 ## A library's own protocol

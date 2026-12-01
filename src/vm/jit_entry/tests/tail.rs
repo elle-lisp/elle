@@ -1,4 +1,4 @@
-// audited: 2026-11-11
+// audited: 2026-11-30
 //! A tail call to a closure the JIT compiled runs the compiled code, whichever trampoline runs the callee.
 //!
 //! docs/impl/jit.md
@@ -38,7 +38,7 @@ extern "C" fn answers_99(
 /// 4. the array `[1]` the spliced caller spreads.
 const PROGRAM: &str = "[(fn [x] x) \
                         (fn [f x] (f x)) \
-                        (fn [f xs] (f ;xs)) \
+                        (fn [f xs] (f ...xs)) \
                         (fn [g f x] [(g f x)]) \
                         [1]]";
 

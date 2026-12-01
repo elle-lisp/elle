@@ -1,4 +1,4 @@
-// audited: 2026-10-06
+// audited: 2026-12-01
 // docs/impl/wasm.md
 // The full-module WASM backend on the core forms: arithmetic, control flow, calls, closures, recursion.
 
@@ -289,14 +289,9 @@ fn test_closure_let_defn() {
 fn test_dump_closure_let_lir() {
     let mut core = elle::runtime::RuntimeCore::bare();
     let (_vm, symbols, cctx) = core.parts();
-    let lir = elle::pipeline::compile_file_to_lir(
-        "((fn [] (let* [x 42] x)))",
-        symbols,
-        cctx,
-        "<test>",
-        0,
-    )
-    .unwrap();
+    let lir =
+        elle::pipeline::compile_file_to_lir("((fn [] (let* [x 42] x)))", symbols, cctx, "<test>")
+            .unwrap();
     let entry = lir.entry.view();
     eprintln!(
         "Entry: num_regs={} num_locals={} num_captures={} num_params={}",

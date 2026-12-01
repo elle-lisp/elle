@@ -1,6 +1,6 @@
 # Syntax
 
-<!-- audited: 2026-11-28 -->
+<!-- audited: 2026-11-30 -->
 
 The literals and reader-level constructs of Elle source, from numbers and
 string escapes to quoting and collections.
@@ -10,15 +10,15 @@ Elle is a Lisp. Expressions are parenthesized, prefix-notation forms.
 ## Immediates
 
 ```lisp
-nil                  # absence of value (falsy)
-true  false          # booleans (not #t/#f)
-42                   # integer (64-bit signed)
-3.14                 # float (64-bit IEEE 754)
--7                   # negative integer
-0xFF                 # hexadecimal (255)
-0o755                # octal (493)
-0b1010               # binary (10)
-1_000_000            # underscores separate digits (1000000)
+nil                  ; absence of value (falsy)
+true  false          ; booleans (not #t/#f)
+42                   ; integer (64-bit signed)
+3.14                 ; float (64-bit IEEE 754)
+-7                   ; negative integer
+0xFF                 ; hexadecimal (255)
+0o755                ; octal (493)
+0b1010               ; binary (10)
+1_000_000            ; underscores separate digits (1000000)
 ```
 
 ## Strings
@@ -70,13 +70,13 @@ Keywords are self-evaluating and interned. Symbols name bindings.
 Both convert to the same string:
 
 ```lisp
-(type-of :foo)       # => :keyword
-(type-of 'foo)       # => :symbol
+(type-of :foo)       ; => :keyword
+(type-of 'foo)       ; => :symbol
 
-# a keyword and a symbol with the same name are not equal
-(= 'name :name)      # => false
+; a keyword and a symbol with the same name are not equal
+(= 'name :name)      ; => false
 
-# but they share the same string representation
+; but they share the same string representation
 (assert (= (string :keyword) (string 'keyword) "keyword"))
 ```
 
@@ -88,41 +88,71 @@ test for end-of-list; `nil?` will not work.
 See [empty-list.md](empty-list.md) for the full rationale.
 
 ```lisp
-(empty? (list))              # => true
-(nil? (list))                # => false
-(if (list) :truthy :falsy)   # => :truthy
-(if nil :truthy :falsy)      # => :falsy
+(empty? (list))              ; => true
+(nil? (list))                ; => false
+(if (list) :truthy :falsy)   ; => :truthy
+(if nil :truthy :falsy)      ; => :falsy
 ```
 
 ## Comments
 
-`#` starts a line comment. Everything from `#` to end-of-line is ignored.
-This is not Scheme — `;` is the splice operator, not a comment character.
+A run of one or more `;` starts a line comment, and everything from the run to
+end-of-line is ignored. The run's length means nothing: `;`, `;;` and
+`;;;;;;;;` each start the same comment.
+
+`#` is reserved for reader dispatch: a token that starts with `#` is a read
+error. A `#!` line at the very start of a file belongs to the operating system,
+and the reader skips it. A `#` inside a symbol, as in `a#b`, is part of the
+symbol.
+
+```lisp
+(let [[ok? err] (protect (read "#t"))]
+  (assert (not ok?) "# starts no token")
+  (assert (= (get err :error) :read-error)))
+(assert (= (read "a#b") 'a#b) "inside a symbol, # is a character of it")
+(assert (= (read-all "1 ; a comment\n2") '(1 2)))
+(assert (= (read-all "1 ;;;;;;;; a comment\n2") '(1 2)) "a run of ; is one comment")
+```
+
+A file that declares epoch 21 or earlier comments with `#`, and its `;` is no
+comment ([epochs](epochs.md)).
 
 ## Splice
 
-`;expr` splices a sequence into the surrounding form. Works in function
+`...expr` splices a sequence into the surrounding form. Works in function
 calls and collection literals.
 
 ```lisp
-[1 ;[2 3] 4]        # => [1 2 3 4]
-[;[1] ;[2] ;[3]]    # => [1 2 3]
+(assert (= [1 ...[2 3] 4] [1 2 3 4]))
+(assert (= [...[1] ...[2] ...[3]] [1 2 3]))
 
 (defn add3 [a b c] (+ a b c))
-(add3 ;[1 2 3])     # => 6
+(assert (= (add3 ...[1 2 3]) 6))
 ```
+
+`...` splices only where it starts a token. After other characters it belongs
+to a symbol, so `a...b` is one symbol and `...b` is the splice of `b`.
+
+```lisp
+(assert (= (read "...xs") '(splice xs)) "the prefix spells the splice form")
+(assert (= (read "a...b") 'a...b))
+```
+
+A file that declares epoch 20 or earlier spells the splice `;`, and `elle
+rewrite` respells it `...` ([epochs](epochs.md)). A file that declares epoch 21
+gives `;` no meaning at all, so it is a read error there.
 
 ## Quoting
 
 `'expr` quotes — prevents evaluation, returning the form as data.
 
 ```lisp
-(type-of '(+ 1 2))  # => :list (quoted list is data, not a call)
-(first '(a b c))    # => a
+(type-of '(+ 1 2))  ; => :list (quoted list is data, not a call)
+(first '(a b c))    ; => a
 ```
 
 Quasiquote (`` ` ``) quotes a template with holes. `,expr` is a hole: it
-evaluates `expr` and puts the value in its place. `,;expr` evaluates `expr` and
+evaluates `expr` and puts the value in its place. `,...expr` evaluates `expr` and
 spreads its elements in its place, from a list, an array or an `@array`. A
 template with no hole is the quote of the same form, and its symbols are
 symbols. [macros.md](macros.md) states what a template builds in a macro body.
@@ -132,9 +162,9 @@ symbols. [macros.md](macros.md) states what a template builds in a macro body.
   (assert (= `(a ,x b) '(a 10 b))))
 
 (let [items '(2 3)]
-  (assert (= `(1 ,;items 4) '(1 2 3 4))))
-(assert (= `(1 ,;[2 3] ,;@[4] 5) '(1 2 3 4 5)) "an array spreads too")
-(assert (= `[0 ,;'(1 2)] [0 1 2]) "into an array template as well")
+  (assert (= `(1 ,...items 4) '(1 2 3 4))))
+(assert (= `(1 ,...[2 3] ,...@[4] 5) '(1 2 3 4 5)) "an array spreads too")
+(assert (= `[0 ,...'(1 2)] [0 1 2]) "into an array template as well")
 
 (assert (= `(a b) '(a b)))
 (assert (= (type-of (first `(a))) :symbol))
@@ -174,7 +204,8 @@ Each reader prefix is a short spelling of a list:
 | `'x` | `(quote x)` |
 | `` `x `` | `(quasiquote x)` |
 | `,x` | `(unquote x)` |
-| `,;x` | `(unquote-splicing x)` |
+| `,...x` | `(unquote-splicing x)` |
+| `...x` | `(splice x)` |
 
 The two spellings are one form wherever a form comes from: source text, a
 datum that `eval` compiles, or the result of a macro. `read` answers the list
@@ -207,17 +238,17 @@ b[1 2 3]      bytes      no
 ```
 
 ```lisp
-# immutable types
-(type-of [1 2 3])    # => :array
-(type-of {:a 1})     # => :struct
-(type-of "hello")    # => :string
-(type-of |1 2 3|)    # => :set
+; immutable types
+(type-of [1 2 3])    ; => :array
+(type-of {:a 1})     ; => :struct
+(type-of "hello")    ; => :string
+(type-of |1 2 3|)    ; => :set
 
-# mutable types
-(type-of @[1 2 3])   # => :@array
-(type-of @{:a 1})    # => :@struct
-(type-of @"hello")   # => :@string
-(type-of @|1 2 3|)   # => :@set
+; mutable types
+(type-of @[1 2 3])   ; => :@array
+(type-of @{:a 1})    ; => :@struct
+(type-of @"hello")   ; => :@string
+(type-of @|1 2 3|)   ; => :@set
 ```
 
 A mutable literal builds a new value each time it runs, so a later run never
@@ -280,12 +311,12 @@ Only `nil` and `false` are falsy. Everything else is truthy, including
 `0`, `""`, `()`, and `[]`.
 
 ```lisp
-(if 0 :yes :no)           # => :yes
-(if "" :yes :no)           # => :yes
-(if [] :yes :no)           # => :yes
-(if (list) :yes :no)       # => :yes
-(if nil :yes :no)          # => :no
-(if false :yes :no)        # => :no
+(if 0 :yes :no)           ; => :yes
+(if "" :yes :no)           ; => :yes
+(if [] :yes :no)           ; => :yes
+(if (list) :yes :no)       ; => :yes
+(if nil :yes :no)          ; => :no
+(if false :yes :no)        ; => :no
 ```
 
 ---

@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-11-30
 //! Tests for the epoch 16 rewrite of source text: `import-file` becomes `import`, and an `include` of a spec is refused.
 //!
 //! docs/epochs.md
@@ -11,7 +11,7 @@ fn a_call_of_import_file_is_rewritten_in_place() {
     // Only the head changes. The comment after the call is the author's.
     assert_eq!(
         rewritten_from(15, "(def b64 ((import-file \"std/base64\"))) # codec\n"),
-        "(def b64 ((import \"std/base64\"))) # codec\n"
+        "(def b64 ((import \"std/base64\"))) ; codec\n"
     );
 }
 

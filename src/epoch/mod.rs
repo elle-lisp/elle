@@ -44,7 +44,6 @@ pub mod transform;
 
 pub use rules::CURRENT_EPOCH;
 
-use crate::reader::read_syntax_all;
 use crate::syntax::{Syntax, SyntaxKind};
 
 /// Extract the epoch declaration from parsed forms, if present.
@@ -115,26 +114,32 @@ pub(crate) fn epoch_declaration(form: &Syntax) -> Option<i64> {
 /// for tree migration, and the reader rejects the file only when the two
 /// epochs select different lexicons.
 pub fn prescan_epoch(source: &str) -> Result<u64, String> {
+    Ok(prescan_declared(source)?.unwrap_or(CURRENT_EPOCH))
+}
+
+/// The epoch the prescan finds declared, or `None` when it finds no
+/// declaration ([`prescan_epoch`]).
+pub fn prescan_declared(source: &str) -> Result<Option<u64>, String> {
     let rest = &source[crate::reader::shebang_len(source)..];
     let Some(rest) = rest.trim_start().strip_prefix('(') else {
-        return Ok(CURRENT_EPOCH);
+        return Ok(None);
     };
     let Some(rest) = rest.trim_start().strip_prefix("elle/epoch") else {
-        return Ok(CURRENT_EPOCH);
+        return Ok(None);
     };
     // The symbol must end here: `elle/epochs` is a different name.
     if !rest.starts_with(|c: char| c.is_whitespace()) {
-        return Ok(CURRENT_EPOCH);
+        return Ok(None);
     }
     let rest = rest.trim_start();
     let digits = &rest[..rest
         .find(|c: char| !c.is_ascii_digit())
         .unwrap_or(rest.len())];
     if digits.is_empty() || !rest[digits.len()..].trim_start().starts_with(')') {
-        return Ok(CURRENT_EPOCH);
+        return Ok(None);
     }
     match digits.parse::<u64>() {
-        Ok(epoch) if epoch <= CURRENT_EPOCH => Ok(epoch),
+        Ok(epoch) if epoch <= CURRENT_EPOCH => Ok(Some(epoch)),
         // Also the overflow case: an epoch too large for u64 is too new.
         _ => Err(format!(
             "file targets epoch {} but this compiler only supports up to epoch {}",
@@ -143,11 +148,8 @@ pub fn prescan_epoch(source: &str) -> Result<u64, String> {
     }
 }
 
-/// An epoch paired with the lexicon it selects.
-///
-/// The mismatch check compares two of these. Carrying the lexicon beside
-/// its epoch lets a test build a pair no registered epoch produces, so the
-/// refusal is pinned whichever registered epochs happen to lex differently.
+/// An epoch paired with the lexicon it selects. The mismatch check compares
+/// two of these.
 #[derive(Clone, Copy)]
 struct EpochLexicon {
     epoch: u64,
@@ -161,12 +163,6 @@ impl EpochLexicon {
             epoch,
             lexicon: rules::Lexicon::for_epoch(epoch),
         }
-    }
-
-    /// A pair no registered epoch produces, for reaching the refusal path.
-    #[cfg(test)]
-    fn with_lexicon(epoch: u64, lexicon: rules::Lexicon) -> Self {
-        EpochLexicon { epoch, lexicon }
     }
 }
 
@@ -249,18 +245,30 @@ pub struct EpochInfo {
 /// if no epoch declaration is present. Used by the CLI rewriter to
 /// build per-file rules without modifying the syntax tree.
 ///
-/// The read goes through [`read_syntax_all`], so the source is tokenized
-/// under the lexicon its own prescan selects (docs/impl/lexicon.md) — the
-/// spans below name bytes of the file as its author wrote it.
-pub fn detect_epoch_in_source(source: &str) -> Result<Option<EpochInfo>, String> {
+/// The source is tokenized under the lexicon its own prescan selects
+/// (docs/impl/lexicon.md), so the spans below name bytes of the file as its
+/// author wrote it. A source the prescan finds no declaration in reads under
+/// `fallback`'s lexicon, or the current one.
+pub fn detect_epoch_in_source(
+    source: &str,
+    fallback: Option<u64>,
+) -> Result<Option<EpochInfo>, String> {
     // The reader strips shebang lines before parsing, so syntax spans are
     // relative to the post-strip input.  Compute the offset so we can
     // translate back to original-source byte positions.
     let shebang_offset = crate::reader::shebang_len(source);
+    let epoch = prescan_declared(source)?
+        .or(fallback)
+        .unwrap_or(CURRENT_EPOCH);
 
     // Standalone: this runs from the CLI rewriter, with no runtime in reach.
     let mut home = crate::syntax::SyntaxHeap::new();
-    let syntaxes = read_syntax_all(home.arena(), source, "<detect-epoch>")?;
+    let syntaxes = crate::reader::read_syntax_all_in(
+        home.arena(),
+        source,
+        "<detect-epoch>",
+        rules::Lexicon::for_epoch(epoch),
+    )?;
     let Some(n) = syntaxes.first().and_then(epoch_declaration) else {
         return Ok(None);
     };

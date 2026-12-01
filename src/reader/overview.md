@@ -63,9 +63,9 @@ rewriter and the formatter.
    name, so `:@set` and `:@array` name the mutable types.
 7. The epoch declaration selects the lexicon before any token is made. An
    epoch this compiler has no lexicon for is a read error.
-8. A `#` comment is a `Token::Comment`. Both parsers skip it, and the
-   formatter reads it through `lex_for_format` in
-   [comments.rs](../formatter/comments.rs).
+8. A comment is a `Token::Comment`, whichever character the lexicon gives it.
+   Both parsers skip it, and the formatter reads it through `lex_for_format`
+   in [comments.rs](../formatter/comments.rs).
 9. A collection that fails leaves no open form behind. The reader keeps each
    open collection on `open_forms` and truncates the list on every exit, so
    an unterminated-input error names the outermost collection still open, and

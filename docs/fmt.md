@@ -1,6 +1,6 @@
 # elle fmt
 
-<!-- audited: 2026-11-18 -->
+<!-- audited: 2026-11-30 -->
 
 Opinionated code formatter for Elle. One canonical style.
 
@@ -28,7 +28,9 @@ Before it formats, `elle fmt` runs the same epoch migration as `elle rewrite`
 ([epochs.md](epochs.md)). A file with no `(elle/epoch N)` form gains a
 declaration of the current epoch as its first line, and a file tagged
 with an older epoch is migrated and retagged. `--no-epoch` skips both, which
-is what a fragment pasted from a larger file needs.
+is what a fragment pasted from a larger file needs. A prefix such as `...` or
+`,` keeps the spelling its source wrote, so `--no-epoch` leaves an older
+file's `;` splices as they are.
 
 ### Column enforcement (--check only)
 
@@ -361,7 +363,7 @@ own.
 
 ### Comments
 
-- Inline comments: 2 spaces before `#`, stay on the same line. This holds
+- Inline comments: 2 spaces before `;`, stay on the same line. This holds
   for the last form of a file too.
 - Block comments: own line, indented with surrounding code. Inside the
   header of a form, that is +2 from the open paren. Inside the arguments of a
@@ -388,37 +390,37 @@ own.
 
 ```lisp
 (def queue @[])
-(push queue :first)  # the job that runs first
+(push queue :first)  ; the job that runs first
 
-# The second job waits for the first.
+; The second job waits for the first.
 (push queue :second)
 (assert (= (length queue) 2))
 (defn pick [x]
   (cond
     (= x 1) :one
     true
-      # Every other value lands here.
+      ; Every other value lands here.
       :other))
 (assert (= (pick 2) :other))
 (defn parity [n]
   (cond
-    (even? n)  # zero counts as even
+    (even? n)  ; zero counts as even
       :even
     :odd))
 (assert (= (parity 0) :even))
 (def total
-  (+ 1  # the base
+  (+ 1  ; the base
      2))
 (assert (= total 3))
 (let [x 1
       y
-        # The comment stays above the value.
+        ; The comment stays above the value.
         2]
   (assert (= (+ x y) 3)))
 (def steps
   [:fetch
    :parse
-   # A step added here runs last.
+   ; A step added here runs last.
    ])
 (assert (= (length steps) 2))
 ```

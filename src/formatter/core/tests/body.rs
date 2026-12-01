@@ -1,4 +1,4 @@
-// audited: 2026-10-27
+// audited: 2026-11-30
 //! The prelude's body macros keep their header beside the head and break
 //! their body +2.
 //!
@@ -110,6 +110,6 @@ fn a_body_macro_with_too_few_arguments_keeps_the_call_layout() {
 
 #[test]
 fn a_comment_in_a_body_macro_header_indents_two_from_the_open_paren() {
-    let src = "(with-temp-dir\n  # c\n  dir\n  (p dir))\n";
+    let src = "(with-temp-dir\n  ; c\n  dir\n  (p dir))\n";
     assert_formats(src, src);
 }

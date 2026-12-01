@@ -102,14 +102,14 @@ source and the worker needs no stdlib at run time, prefer `sys/spawn-vm`: a
 heavy worker of that instance compiles the standard library at every spawn.
 
 ```lisp
-# Light worker — special forms + primitives + intrinsics resolve; stdlib does not.
+; Light worker — special forms + primitives + intrinsics resolve; stdlib does not.
 (assert (= 3 (sys/join (sys/spawn-vm (fn [] (eval '(%add 1 2)))))))
 (assert (= 7 (sys/join (sys/spawn-vm (fn [] (eval '(begin (def x 7) x)))))))
 (let [[ok? err] (protect (sys/join (sys/spawn-vm (fn [] (eval '(+ 1 2))))))]
   (assert (not ok?) "+ is stdlib, so the light worker cannot resolve it")
   (assert (= (get err :error) :thread-error)))
 
-# Heavy worker — stdlib is loaded, so eval resolves the full vocabulary.
+; Heavy worker — stdlib is loaded, so eval resolves the full vocabulary.
 (assert (= [2 3 4] (sys/join (sys/spawn (fn [] (eval '(map inc [1 2 3])))))))
 ```
 
@@ -292,18 +292,18 @@ or `[:disconnected]`, and a receive answers `[:ok msg]`, `[:empty]` or
 `[:disconnected]`.
 
 ```lisp
-(def [tx rx] (chan))                     # unbounded channel
+(def [tx rx] (chan))                     ; unbounded channel
 
 (assert (= [:ok] (chan/send tx 42)))
 (assert (= [:ok 42] (chan/recv rx)))
 
-(def tx2 (chan/clone tx))                # clone sender (multiple producers)
-(chan/close tx)                          # close one sender
+(def tx2 (chan/clone tx))                ; clone sender (multiple producers)
+(chan/close tx)                          ; close one sender
 (chan/send tx2 1)
 (assert (= [:ok 1] (chan/recv rx)) "the clone still delivers")
-(chan/close tx2)                         # close the last sender
+(chan/close tx2)                         ; close the last sender
 (assert (= [:disconnected] (chan/recv rx)))
-(chan/close-recv rx)                     # close receiver half
+(chan/close-recv rx)                     ; close receiver half
 ```
 
 A channel whose halves stay on one thread passes the value itself. Once a half

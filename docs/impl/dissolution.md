@@ -36,19 +36,19 @@ difference is that **`f`'s body is spliced directly into the loop body**,
 instead of called through a closure value:
 
 ```lisp
-# (map (fn [x] BODY) [ … ]) becomes this surface HIR:
-#
-#   (let [coll [ … ]]
-#     (let [len (length coll)]
-#       (let [acc (@array)]
-#         (define i 0)
-#         (while (< i len)
-#           (push acc (let [x (get coll i)] BODY))
-#           (assign i (%add i 1)))
-#         (freeze acc))))
-#
-# The examples in this document read the HIR the compiler emits after
-# functionalization, where the `while` is a `loop`.
+; (map (fn [x] BODY) [ … ]) becomes this surface HIR:
+;
+;   (let [coll [ … ]]
+;     (let [len (length coll)]
+;       (let [acc (@array)]
+;         (define i 0)
+;         (while (< i len)
+;           (push acc (let [x (get coll i)] BODY))
+;           (assign i (%add i 1)))
+;         (freeze acc))))
+;
+; The examples in this document read the HIR the compiler emits after
+; functionalization, where the `while` is a `loop`.
 
 (def {:fused fused :occurrences occurrences}
   (import "./dissolution/hir"))
@@ -90,7 +90,7 @@ chain down to its base array `xs` and collects the per-element transforms
 expression nests the transforms, innermost first:
 
 ```lisp
-# (push acc (let [gp (let [fp (get coll i)] F-BODY)] G-BODY))
+; (push acc (let [gp (let [fp (get coll i)] F-BODY)] G-BODY))
 
 (def map-map-hir (fused "(map (fn [y] (+ y 1)) (map (fn [x] (* x 10)) [1 2 3]))"))
 (assert (= 0 (occurrences map-map-hir "map#")))

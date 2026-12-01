@@ -182,7 +182,8 @@ fn a_prelude_macro_and_a_user_macro_are_read_alike() {
     // `each` as a body.
     stays("(defn f [] (g)) (defn g [] 1) (f)");
     stays("(def f (fn [] (each x [1] (g x)))) (def g (fn [x] x)) (f)");
-    stays("(defmacro my [& b] `(begin ,;b)) (def f (fn [] (my g))) (def g 1) (f)");
+    // The long form of the unquote-splicing reads alike at epoch 17 and now.
+    stays("(defmacro my [& b] `(begin (unquote-splicing b))) (def f (fn [] (my g))) (def g 1) (f)");
 }
 
 #[test]

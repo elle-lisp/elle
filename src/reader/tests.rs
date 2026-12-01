@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-11-30
 //! Tests for the reader: the epoch prescan, the lexicon it selects, the tokens
 //! it builds, and the one syntax every source name reads as.
 //!
@@ -26,8 +26,8 @@ fn a_shorthand_form_names_what_the_reader_actually_builds() {
         (Token::Quote, "'x"),
         (Token::Quasiquote, "`x"),
         (Token::Unquote, ",x"),
-        (Token::UnquoteSplicing, ",;x"),
-        (Token::Splice, ";x"),
+        (Token::UnquoteSplicing, ",...x"),
+        (Token::Splice, "...x"),
     ];
     for (token, spelling) in cases {
         let forms = read_syntax_all(crate::syntax::thread_arena(), spelling, "t.lisp").unwrap();
@@ -135,7 +135,7 @@ fn a_supported_declaration_reads_as_an_ordinary_form() {
 
 #[test]
 fn an_undeclared_source_reads_under_the_current_lexicon() {
-    let forms = read_syntax_all(crate::syntax::thread_arena(), "# c\n(def x 1)", "t.lisp").unwrap();
+    let forms = read_syntax_all(crate::syntax::thread_arena(), "; c\n(def x 1)", "t.lisp").unwrap();
     assert_eq!(forms.len(), 1);
 }
 
@@ -168,14 +168,11 @@ fn lex_all_tokenizes_under_the_lexicon_it_is_given() {
     // reaches the tokens through lex_all's own body, not only through a
     // Lexer a test builds by hand.
     let current = lex_all(";xs", "t.lisp").unwrap();
+    assert_eq!(current.tokens, vec![OwnedToken::Comment(";xs".to_string())]);
+    let older = lex_all_under(";xs", "t.lisp", Lexicon::for_epoch(20)).unwrap();
     assert_eq!(
-        current.tokens,
+        older.tokens,
         vec![OwnedToken::Splice, OwnedToken::Symbol("xs".to_string())]
-    );
-    let divergent = lex_all_under(";xs", "t.lisp", Lexicon::divergent()).unwrap();
-    assert_eq!(
-        divergent.tokens,
-        vec![OwnedToken::Comment(";xs".to_string())]
     );
 }
 

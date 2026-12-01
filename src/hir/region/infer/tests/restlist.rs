@@ -1,4 +1,4 @@
-// audited: 2026-10-06
+// audited: 2026-11-30
 //! The rest-list gate: which lambdas build their rest list in one region.
 //!
 //! docs/impl/region/restlist.md
@@ -84,7 +84,7 @@ fn an_intrinsic_that_needs_no_proof_reads_the_list() {
 /// `apply` through the whole pipeline.
 #[test]
 fn a_spliced_argument_hands_over_the_elements() {
-    assert_one_region("(string ;xs)");
+    assert_one_region("(string ...xs)");
 }
 
 #[test]

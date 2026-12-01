@@ -154,7 +154,7 @@ from `handle-call` and use `gen-server-reply` later. Here the call stashes
   (process:gen-server-start-link
     {:init        (fn [_] nil)
      :handle-call (fn [request from _state]
-                    # Finish the work later, when this message comes back.
+                    ; Finish the work later, when this message comes back.
                     (process:send (process:self) [:answer request])
                     [:noreply {:pending from}])
      :handle-info (fn [[_ request] state]

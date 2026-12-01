@@ -23,8 +23,8 @@ returned by `type-of` (alias: `type`).
 (assert (= (type-of @"hi") :@string))
 (assert (= (type-of |1 2|) :set))
 (assert (= (type-of (fn [] 1)) :closure))
-(assert (= (type-of length) :native-fn))   # a Rust primitive
-(assert (= (type-of +) :closure))          # + is a stdlib function
+(assert (= (type-of length) :native-fn))   ; a Rust primitive
+(assert (= (type-of +) :closure))          ; + is a stdlib function
 (assert (= (type 42) :integer))
 ```
 
@@ -73,13 +73,13 @@ Use `closure?` or `native-fn?` to distinguish.
 [empty-list.md](empty-list.md) for the rationale.
 
 ```lisp
-(assert (nil? nil))                  # only nil is nil
-(assert (not (nil? ())))             # the empty list is NOT nil
-(assert (empty? ()))                 # the empty list is empty
-(assert (not (first (protect (empty? nil)))))   # nil is not a container
-(assert (list? ()))                  # the empty list is a list
-(assert (not (list? nil)))           # nil is not a list
-(assert (not (pair? ())))            # the empty list has no car/cdr
+(assert (nil? nil))                  ; only nil is nil
+(assert (not (nil? ())))             ; the empty list is NOT nil
+(assert (empty? ()))                 ; the empty list is empty
+(assert (not (first (protect (empty? nil)))))   ; nil is not a container
+(assert (list? ()))                  ; the empty list is a list
+(assert (not (list? nil)))           ; nil is not a list
+(assert (not (pair? ())))            ; the empty list has no car/cdr
 (assert (not (pair? nil)))
 ```
 
@@ -89,9 +89,9 @@ Only `nil` and `false` are falsy. Everything else is truthy —
 including `0`, `""`, `()`, `[]`, and `@[]`.
 
 ```lisp
-(assert (= (if 0   :yes :no) :yes))    # unlike C/Python
+(assert (= (if 0   :yes :no) :yes))    ; unlike C/Python
 (assert (= (if ""  :yes :no) :yes))
-(assert (= (if ()  :yes :no) :yes))    # the empty list is truthy
+(assert (= (if ()  :yes :no) :yes))    ; the empty list is truthy
 (assert (= (if nil :yes :no) :no))
 ```
 
@@ -101,7 +101,7 @@ including `0`, `""`, `()`, `[]`, and `@[]`.
 
 ```lisp
 (assert (= (parse-int "42") 42))
-(assert (= (parse-int "ff" 16) 255))      # radix 2-36
+(assert (= (parse-int "ff" 16) 255))      ; radix 2-36
 (assert (= (parse-int "1010" 2) 10))
 (assert (= (parse-float "3.14") 3.14))
 
@@ -113,7 +113,7 @@ including `0`, `""`, `()`, `[]`, and `@[]`.
 ### Numeric coercion
 
 ```lisp
-(assert (= (integer 3.7) 3))              # truncates
+(assert (= (integer 3.7) 3))              ; truncates
 (assert (identical? (float 42) 42.0))
 ```
 
@@ -123,9 +123,9 @@ including `0`, `""`, `()`, `[]`, and `@[]`.
 
 ```lisp
 (assert (= (string 42) "42"))
-(assert (= (string :hello) "hello"))      # no colon
+(assert (= (string :hello) "hello"))      ; no colon
 (assert (= (string 'hello) "hello"))
-(assert (= (type-of (string @"hello")) :string))   # @string → string
+(assert (= (type-of (string @"hello")) :string))   ; @string → string
 ```
 
 ## Equality
@@ -133,9 +133,9 @@ including `0`, `""`, `()`, `[]`, and `@[]`.
 `=` is structural equality. It works across mutability boundaries.
 
 ```lisp
-(assert (= [1 2 3] @[1 2 3]))             # same contents
+(assert (= [1 2 3] @[1 2 3]))             ; same contents
 (assert (= {:a 1} {:a 1}))
-(assert (= 1 1.0))                        # numeric coercion
+(assert (= 1 1.0))                        ; numeric coercion
 ```
 
 `=` is **compositional**: two collections are equal exactly when their
@@ -144,12 +144,12 @@ elements are pairwise equal under `=`. For all `a`, `b`:
 semantics therefore apply at every depth, not just at the top level:
 
 ```lisp
-(assert (= [1] [1.0]))                    # coercion reaches elements
+(assert (= [1] [1.0]))                    ; coercion reaches elements
 (assert (= {:a [1]} {:a [1.0]}))
 (def nan (/ 0.0 0.0))
-(assert (not (= nan nan)))                # IEEE 754: NaN ≠ NaN
-(assert (not (= [nan] [nan])))            # NaN poisons any value containing it
-(assert (= -0.0 0.0))                     # IEEE 754: zeros are equal
+(assert (not (= nan nan)))                ; IEEE 754: NaN ≠ NaN
+(assert (not (= [nan] [nan])))            ; NaN poisons any value containing it
+(assert (= -0.0 0.0))                     ; IEEE 754: zeros are equal
 ```
 
 A consequence of IEEE NaN semantics is that a value containing NaN is
@@ -172,7 +172,7 @@ Closures, for example:
 (def f (fn [x] x))
 (def g (fn [x] x))
 (assert (= f f))
-(assert (not (= f g)))                    # different objects
+(assert (not (= f g)))                    ; different objects
 ```
 
 ### identical?
@@ -183,8 +183,8 @@ still compare by contents (under `identical?` recursively); reference
 types (closures, fibers) compare by identity.
 
 ```lisp
-(assert (not (identical? 1 1.0)))         # no coercion
-(assert (identical? [nan] [nan]))         # bit-pattern floats
+(assert (not (identical? 1 1.0)))         ; no coercion
+(assert (identical? [nan] [nan]))         ; bit-pattern floats
 ```
 
 ### Keys and membership
@@ -198,9 +198,9 @@ contains it. `distinct` raises on a mutable element today
 ([#1506](https://github.com/elle-lisp/elle/issues/1506)).
 
 ```lisp
-(assert (= (length (set 1 1.0)) 1))       # coercion dedups
-(assert (has? (set nan) nan))             # keys are NaN-reflexive
-(assert (= (hash [1 2]) (hash @[1 2])))   # mutability is not part of a key
+(assert (= (length (set 1 1.0)) 1))       ; coercion dedups
+(assert (has? (set nan) nan))             ; keys are NaN-reflexive
+(assert (= (hash [1 2]) (hash @[1 2])))   ; mutability is not part of a key
 (assert (= (hash (set 1 2)) (hash (apply set (range 1 3)))) "two sets built apart")
 ```
 
@@ -275,7 +275,7 @@ mutable mutates in place.
 ```lisp
 (def fixed [1 2])
 (assert (= (put fixed 0 9) [9 2]))
-(assert (= fixed [1 2]))                  # the original is unchanged
+(assert (= fixed [1 2]))                  ; the original is unchanged
 (def growable @[1 2])
 (put growable 0 9)
 (assert (= growable @[9 2]))
@@ -297,7 +297,7 @@ Both are shallow.
 ```lisp
 (def frozen (deep-freeze @[1 @[2 3]]))
 (assert (= (type-of frozen) :array))
-(assert (= (type-of (get frozen 1)) :array))   # the inner one froze too
+(assert (= (type-of (get frozen 1)) :array))   ; the inner one froze too
 ```
 
 ---

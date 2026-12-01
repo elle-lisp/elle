@@ -1,4 +1,4 @@
-// audited: 2026-11-12
+// audited: 2026-11-30
 //! That the abandoned-frame release tables name exactly the routes the emitter wrote, and nothing it declined.
 //!
 //! docs/impl/region/unwind.md
@@ -154,7 +154,7 @@ fn a_splice_args_array_is_owed_by_the_frame_until_the_call_takes_it() {
     // construction and the call the frame still owes that release. An
     // `ArrayMutExtend` over a non-sequence raises exactly there. So the slot is
     // in the table, and the call's own take keeps it from running twice.
-    let module = compile_to_lir("(fn (xs) (let [n (g ;xs)] n))");
+    let module = compile_to_lir("(fn (xs) (let [n (g ...xs)] n))");
     let func = std::iter::once(&module.entry)
         .chain(module.closures.iter())
         .find(|f| !splice_args_regions(f).is_empty())
@@ -187,7 +187,7 @@ fn a_spliced_call_allocates_its_args_array_outside_the_call_region() {
     // call maps its own mint over it — the leak `tests/impl/region-splice-args.lisp`
     // gauges. Counterfactual: with one slot for both, this assertion reads them
     // equal.
-    let module = compile_to_lir("(fn (xs) (g ;xs))");
+    let module = compile_to_lir("(fn (xs) (g ...xs))");
     let func = std::iter::once(&module.entry)
         .chain(module.closures.iter())
         .find(|f| !splice_args_regions(f).is_empty())

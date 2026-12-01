@@ -1,4 +1,4 @@
-// audited: 2026-10-27
+// audited: 2026-11-30
 //! Where a long form wraps: a call with no room after its name, a form that
 //! opens past column 40, and a body too long for its test's line.
 //!
@@ -54,7 +54,7 @@ fn a_first_argument_that_does_not_fit_beside_a_far_head_starts_the_next_line() {
 #[test]
 fn a_comment_above_the_first_argument_of_a_far_head_indents_two_from_its_paren() {
     let src = "(let [a-binding-name-long-enough-to-push (some-call
-                                           # c
+                                           ; c
                                            a b)]
   a-binding-name-long-enough-to-push)
 ";
@@ -63,7 +63,7 @@ fn a_comment_above_the_first_argument_of_a_far_head_indents_two_from_its_paren()
 
 #[test]
 fn the_arguments_after_a_comment_on_a_far_head_indent_two_from_its_paren() {
-    let src = "(let [a-binding-name-long-enough-to-push (some-call  # c
+    let src = "(let [a-binding-name-long-enough-to-push (some-call  ; c
                                            a b)]
   a-binding-name-long-enough-to-push)
 ";
@@ -113,6 +113,6 @@ fn a_match_body_too_long_for_its_patterns_line_breaks_below_the_pattern() {
 
 #[test]
 fn a_trivial_cond_body_with_an_inline_comment_stays_beside_its_test() {
-    let src = "(cond\n  t :a  # c\n  :b)\n";
+    let src = "(cond\n  t :a  ; c\n  :b)\n";
     assert_formats(src, src);
 }

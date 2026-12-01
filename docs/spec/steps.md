@@ -68,7 +68,7 @@ functions that call each other:
                                       (filter (fn [[_ _ t]] (= t :unnamed)) stored))))
     (mapcat (fn [[f facts]]
               (def after (calls (results facts sigs) sigs (lent sigs)))
-              # store(y, [:unnamed g j p], p) :- call(r, g, p), arg(y, j, p), stored(g, j, :unnamed).
+              ; store(y, [:unnamed g j p], p) :- call(r, g, p), arg(y, j, p), stored(g, j, :unnamed).
               (def moved (proof:join (call-args after) unnamed
                                      (fn [[g j] [y r p] _] [y [:unnamed g j p] p])))
               (def all (put after :store (concat (get after :store []) (proof:elements moved))))
@@ -102,16 +102,16 @@ functions that call each other:
     (def outside (get known 0 {}))
     (defn named [s] (filter (fn [[_ _ t]] (not= t :unnamed)) s))
     (defn with-known [sigs]
-      (struct ;(mapcat (fn [k] [k (concat (get outside k []) (get sigs k []))])
+      (struct ...(mapcat (fn [k] [k (concat (get outside k []) (get sigs k []))])
                        [:fresh :returned :through :itself :borrows :stored])))
     (defn step [s]
       (def sigs (with-known (put (rounds members (with-known {:stored (named s)})) :stored (named s))))
       (def unnamed (map (fn [[g j _]] [g j]) (filter (fn [[_ _ t]] (= t :unnamed)) s)))
-      # itself(g, j), not stored(g, j, :unnamed)
+      ; itself(g, j), not stored(g, j, :unnamed)
       (derived-of members (put sigs :itself (filter (fn [gj] (not (any? (fn [u] (= u gj)) unnamed)))
                                                     (sigs :itself)))
                   s))
-    # stored(g, j, :unnamed) :- member(g), param(x, j).
+    ; stored(g, j, :unnamed) :- member(g), param(x, j).
     (var s (mapcat (fn [[f facts]] (map (fn [[x i]] [f i :unnamed]) (get facts :param []))) members))
     (var before nil)
     (var d [])
@@ -123,9 +123,9 @@ functions that call each other:
 
   (def add-n (fence 'add-n :doc "add-n stores x into acc, one place."
     :source "(defn add-n [acc x n]
-  (if (= n 0)                 # 0  the test
-    (begin (push acc x) nil)  # 1  x is stored into acc   2  z is returned
-    (add-n acc x (- n 1))))   # 3  m is the call's result   4  m is returned   5  the exit"
+  (if (= n 0)                 ; 0  the test
+    (begin (push acc x) nil)  ; 1  x is stored into acc   2  z is returned
+    (add-n acc x (- n 1))))   ; 3  m is the call's result   4  m is returned   5  the exit"
     :facts {:next [[0 1] [1 2] [0 3] [3 4] [2 5] [4 5]] :param [[:acc 0] [:x 1] [:n 2]]
             :store [[:x :acc 1]] :call [[:m :add-n 3]] :arg [[:acc 0 3] [:x 1 3] [:k 2 3]]
             :use [[:n 0] [:acc 1] [:x 1] [:acc 3] [:x 3]] :return [[:z 2] [:m 4]]}
@@ -135,17 +135,17 @@ functions that call each other:
 
   (def ins (fence 'ins :doc "ins stores v into t."
     :source "(defn ins [t v]
-  (if (empty? t)              # 0  t is used
-    (begin (push t v) nil)    # 1  v is stored into t   2  z is returned
-    (ins (get t 0) v)))       # 3  c is read out of t   4  m is the call's result
-                              # 5  m is returned   6  the exit"
+  (if (empty? t)              ; 0  t is used
+    (begin (push t v) nil)    ; 1  v is stored into t   2  z is returned
+    (ins (get t 0) v)))       ; 3  c is read out of t   4  m is the call's result
+                              ; 5  m is returned   6  the exit"
     :facts {:next [[0 1] [1 2] [2 6] [0 3] [3 4] [4 5] [5 6]] :param [[:t 0] [:v 1]]
             :store [[:v :t 1]] :read [[:c :t 3]] :call [[:m :ins 4]] :arg [[:c 0 4] [:v 1 4]]
             :use [[:t 0] [:t 1] [:v 1] [:t 3] [:c 4] [:v 4]] :return [[:z 2] [:m 5]]}
     :check (fn [ins] (= [[:ins 1 [:param 0]]] (get (group-stores [[:ins ins]]) 0)))))
 
   (def spin (fence 'spin :doc "spin keeps x unnamed, so the fact is dropped."
-    :source "(defn spin [x] (spin x))      # 0  m is the call's result   1  m is returned   2  the exit"
+    :source "(defn spin [x] (spin x))      ; 0  m is the call's result   1  m is returned   2  the exit"
     :facts {:next [[0 1] [1 2]] :param [[:x 0]] :call [[:m :spin 0]] :arg [[:x 0 0]]
             :use [[:x 0]] :return [[:m 1]]}
     :check (fn [spin]

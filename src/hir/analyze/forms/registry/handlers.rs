@@ -1,4 +1,4 @@
-// audited: 2026-11-09
+// audited: 2026-11-30
 //! The special-form handlers: thunks that adapt `Analyzer` methods to the shape the registry dispatches through.
 //!
 //! That shape is [`FormHandler`](super::FormHandler).
@@ -133,10 +133,7 @@ pub(super) fn sf_signal(a: &mut Analyzer, items: &[Syntax], span: Span) -> Resul
     ))
 }
 pub(super) fn sf_splice(_a: &mut Analyzer, _items: &[Syntax], span: Span) -> Result<Hir, String> {
-    Err(format!(
-        "{}: `;` is the splice operator, not a comment character. Use `#` for comments.",
-        span
-    ))
+    Err(super::super::expr::stray_splice(span))
 }
 pub(super) fn sf_meta_location(
     a: &mut Analyzer,

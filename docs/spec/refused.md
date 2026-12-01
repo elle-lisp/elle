@@ -38,7 +38,7 @@ constants. `kinds` is the set of kinds it refuses whatever their fields:
   (def {:native native} ((import "./form.md")))
   (def {:callee-of callee-of} ((import "./callees.md")))
 
-  # The kinds the region IR refuses, and the kinds this document refuses whatever their fields.
+  ; The kinds the region IR refuses, and the kinds this document refuses whatever their fields.
   (def kinds
     |:incref-region :decref-region :incref-value-region :decref-value-region :decref-cell-region
      :decref-postponed :adopt-region :adopt-cell-region :adopt-into-activation :free-region-group

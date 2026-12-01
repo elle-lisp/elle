@@ -42,10 +42,10 @@ stores it into `log`, which holds the `v` of every earlier pass:
 
   (def ms (fence 'ms :doc "The new t has one owner, and each pass releases its m."
     :source "(defn ms [c]
-  (while c               # 0  the loop head, and the test
-    (let [m @[@[1]]]     # 1  t is made   2  m is made, with t as an operand
-      (length m))))      # 3  m is used, and the loop goes back to 0
-                         # 4  the exit"
+  (while c               ; 0  the loop head, and the test
+    (let [m @[@[1]]]     ; 1  t is made   2  m is made, with t as an operand
+      (length m))))      ; 3  m is used, and the loop goes back to 0
+                         ; 4  the exit"
     :facts {:next    [[0 1] [1 2] [2 3] [3 0] [0 4]]
             :alloc   [[:t 1] [:m 2]]
             :operand [[:t :m 2]]
@@ -54,10 +54,10 @@ stores it into `log`, which holds the `v` of every earlier pass:
 
   (def ns (fence 'ns :doc "No value is made while the old one is live, and each pass releases its n."
     :source "(defn ns [c]
-  (while c               # 0  the loop head, and the test
-    (let [n [(string c)]] # 1  m is made   2  n is made, with m as an operand
-      (length n))))      # 3  n is used, and the loop goes back to 0
-                         # 4  the exit"
+  (while c               ; 0  the loop head, and the test
+    (let [n [(string c)]] ; 1  m is made   2  n is made, with m as an operand
+      (length n))))      ; 3  n is used, and the loop goes back to 0
+                         ; 4  the exit"
     :facts {:next      [[0 1] [1 2] [2 3] [3 0] [0 4]]
             :alloc     [[:m 1] [:n 2]]
             :operand   [[:m :n 2]]
@@ -70,10 +70,10 @@ stores it into `log`, which holds the `v` of every earlier pass:
 
   (def rs (fence 'rs :doc "The v taken out has one owner."
     :source "(defn rs [stack c]
-  (def log @[])              # 0  log is made
-  (while c                   # 1  the loop head, and the test
-    (push log (pop stack)))  # 2  v is taken out of stack   3  v is stored into log
-  (length log))              # 4  log is used               5  the exit"
+  (def log @[])              ; 0  log is made
+  (while c                   ; 1  the loop head, and the test
+    (push log (pop stack)))  ; 2  v is taken out of stack   3  v is stored into log
+  (length log))              ; 4  log is used               5  the exit"
     :facts {:next   [[0 1] [1 2] [2 3] [3 1] [1 4] [4 5]]
             :alloc  [[:log 0]]
             :remove [[:v :stack 2]]

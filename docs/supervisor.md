@@ -79,15 +79,15 @@ Each strategy restarts static children and children added with
               _ nil)))}]
       :name :sup)
 
-    # Wait for initial start
+    ; Wait for initial start
     (match (process:recv)
       [:started pid1]
         (begin
           (process:send pid1 :ping)
           (assert (= :pong (process:recv)) "child responds")
-          # Crash it
+          ; Crash it
           (process:send pid1 :crash)
-          # Supervisor restarts it
+          ; Supervisor restarts it
           (match (process:recv)
             [:started pid2]
               (begin
@@ -198,9 +198,9 @@ starts after it:
     (process:supervisor-start-link
       [{:id :bridge :restart :temporary :ready true
         :start (fn []
-                 (process:recv-timeout 3)          # binding takes a while
+                 (process:recv-timeout 3)          ; binding takes a while
                  (process:send me :bridge-up)
-                 (process:supervisor-notify-ready)  # the supervisor proceeds
+                 (process:supervisor-notify-ready)  ; the supervisor proceeds
                  (process:recv))}
        {:id :client :restart :temporary
         :start (fn []

@@ -12,7 +12,7 @@ A Datalog engine: relations of sorted tuples, and variables that grow by rules u
 (def reach (proof:variable it "reach"))
 (proof:insert reach edges)
 (while (proof:changed? it)
-  # reach(a, c) :- edges(a, b), reach(b, c).
+  ; reach(a, c) :- edges(a, b), reach(b, c).
   (proof:from-join reach reach by-target (fn [b c a] [a c])))
 (assert (= [[1 2] [1 3] [1 4] [2 3] [2 4] [3 4]]
            (proof:elements (proof:complete reach))))

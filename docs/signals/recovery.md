@@ -53,7 +53,7 @@ don't resume. No special syntax or VM support is needed.
 ### Example
 
 ```lisp
-# The callee: signals with available recovery options
+; The callee: signals with available recovery options
 (defn safe-divide [a b]
   (if (= b 0)
     (emit :error
@@ -61,12 +61,12 @@ don't resume. No special syntax or VM support is needed.
        :options [:use-value :return-zero]})
     (/ a b)))
 
-# The handler: catches the signal, picks a recovery option
+; The handler: catches the signal, picks a recovery option
 (defn compute []
   (let [f (fiber/new (fn [] (safe-divide 10 0)) |:error|)]
     (fiber/resume f nil)
     (if (= (fiber/status f) :paused)
-      # Child is paused — we can resume it with a recovery choice
+      ; Child is paused — we can resume it with a recovery choice
       (fiber/resume f {:option :use-value :value 1})
       (fiber/value f))))
 ```
@@ -84,7 +84,7 @@ There is no exception hierarchy, no `Condition` type, no
 The stdlib convention is a struct: `{:error :keyword :message "message"}`.
 
 ```lisp
-# Stdlib primitive errors look like:
+; Stdlib primitive errors look like:
 {:error :type-error :message "car: expected pair, got integer"}
 {:error :division-by-zero :message "cannot divide by zero"}
 {:error :arity-mismatch :message "expected 2 arguments, got 3"}
@@ -121,9 +121,9 @@ The VM's dispatch checks signal bits after each primitive call.
 **From Elle code**: Use `error` (a prelude macro) or `emit` directly:
 
 ```lisp
-# Prelude macro — signals {:error :the-kw :message "..."} on SIG_ERROR
+; Prelude macro — signals {:error :the-kw :message "..."} on SIG_ERROR
 (try (error {:error :bad-input :message "expected a number"})
-  (catch e (get e :error)))  # => :bad-input
+  (catch e (get e :error)))  ; => :bad-input
 ```
 
 ### Catching Errors
@@ -131,11 +131,11 @@ The VM's dispatch checks signal bits after each primitive call.
 Errors are caught by fibers whose mask includes the `:error` bit:
 
 ```lisp
-# try/catch is sugar for fiber signal handling
+; try/catch is sugar for fiber signal handling
 (try
   (error {:error :test :message "boom"})
   (catch e
-    (get e :error)))   # => :test
+    (get e :error)))   ; => :test
 ```
 
 The `try`/`catch`, `protect`, `defer`, and `with` macros are all built on

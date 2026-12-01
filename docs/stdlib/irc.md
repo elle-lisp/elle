@@ -15,7 +15,7 @@ Called with no argument, the module speaks plain TCP. For TLS, pass the
 `:tls`:
 
 ```lisp
-(def irc ((import "std/irc")))                             # plain TCP
+(def irc ((import "std/irc")))                             ; plain TCP
 
 (defn irc-over-tls [tls-plugin]
   "The irc module, connecting over TLS."

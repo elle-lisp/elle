@@ -22,22 +22,39 @@ use std::fmt;
 
 /// Current language epoch. Bump this when making a breaking change
 /// and add a corresponding entry to the table in `migrations`.
-pub const CURRENT_EPOCH: u64 = 20;
+pub const CURRENT_EPOCH: u64 = 22;
+
+/// How a lexicon spells the splice. A `,` written before the spelling fuses
+/// with it into the unquote-splicing token.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Splice {
+    /// `;x`, through epoch 20.
+    Semicolon,
+    /// `...x`, from epoch 21.
+    Dots,
+}
+
+impl Splice {
+    /// The text that spells the splice.
+    pub(crate) fn spelling(self) -> &'static str {
+        match self {
+            Splice::Semicolon => ";",
+            Splice::Dots => "...",
+        }
+    }
+}
 
 /// The epoch-gated lexer rules (docs/impl/lexicon.md). The lexer consults
 /// a `Lexicon` instead of hard-coding these, so an epoch bump can change
-/// tokenization itself. Epochs 0 to 12 share one lexicon; from epoch 13 on a
-/// string reads its escapes by stricter rules.
+/// tokenization itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Lexicon {
-    /// The character that starts a comment running to end of line.
+    /// The character that starts a comment running to end of line. The
+    /// lexer checks it before every other rule.
     pub(crate) comment_char: char,
-    /// Whether `;` lexes as the splice token. The comment character is
-    /// checked first, so a lexicon whose `comment_char` is `;` never
-    /// consults this flag; with both off, `;` is a lex error.
-    pub(crate) semicolon_splices: bool,
-    /// Whether `,;` fuses into the unquote-splicing token.
-    pub(crate) comma_semicolon_fuses: bool,
+    /// How the splice is spelled. A `;` that neither comments nor splices is
+    /// a lex error, and so is a `#` that does not comment.
+    pub(crate) splice: Splice,
     /// Which escapes a string literal accepts.
     pub(crate) string_escapes: StringEscapes,
 }
@@ -49,9 +66,12 @@ impl Lexicon {
     pub fn for_epoch(epoch: u64) -> Lexicon {
         debug_assert!(epoch <= CURRENT_EPOCH, "unregistered epoch {epoch}");
         Lexicon {
-            comment_char: '#',
-            semicolon_splices: true,
-            comma_semicolon_fuses: true,
+            comment_char: if epoch < 22 { '#' } else { ';' },
+            splice: if epoch < 21 {
+                Splice::Semicolon
+            } else {
+                Splice::Dots
+            },
             string_escapes: if epoch < 13 {
                 StringEscapes::Lenient
             } else {
@@ -80,6 +100,11 @@ impl Lexicon {
         Lexicon::for_epoch(CURRENT_EPOCH)
     }
 
+    /// The character that starts a comment under this lexicon.
+    pub fn comment_char(&self) -> char {
+        self.comment_char
+    }
+
     /// The text that spells `token` — read under `self` from the source text
     /// `lexeme` — with its meaning intact under `target`. `None` when both
     /// lexicons spell it alike, which is every token whose rules did not move.
@@ -97,61 +122,29 @@ impl Lexicon {
         lexeme: &str,
         target: &Lexicon,
     ) -> Result<Option<String>, String> {
+        let moved = self.splice != target.splice;
         match token {
-            // A comment is its introducer and the rest of the line. Only the
-            // introducer belongs to the lexicon; the rest is the author's.
+            // A comment is its run of introducers and the rest of the line.
+            // Only the run belongs to the lexicon; the rest is the author's.
             Token::Comment(text) if self.comment_char != target.comment_char => {
-                let body = text.strip_prefix(self.comment_char).unwrap_or(text);
-                Ok(Some(format!("{}{}", target.comment_char, body)))
+                let body = text.trim_start_matches(self.comment_char);
+                let run = text[..text.len() - body.len()].chars().count();
+                let introducer = target.comment_char.to_string().repeat(run);
+                Ok(Some(format!("{introducer}{body}")))
             }
             // The token holds the decoded string, so the escapes are read
             // from the source text.
             Token::String(_) if self.string_escapes != target.string_escapes => {
                 self.string_escapes.respell(lexeme, target.string_escapes)
             }
-            Token::Splice if self.semicolon_splices && !target.semicolon_splices => {
-                Err(no_spelling("`;` splice"))
-            }
-            Token::UnquoteSplicing
-                if self.comma_semicolon_fuses && !target.comma_semicolon_fuses =>
-            {
-                Err(no_spelling("`,;` unquote-splicing"))
+            Token::Splice if moved => Ok(Some(target.splice.spelling().to_string())),
+            Token::UnquoteSplicing if moved => Ok(Some(format!(",{}", target.splice.spelling()))),
+            Token::Symbol(name) if moved && name.starts_with(target.splice.spelling()) => {
+                Err(format!(
+                    "the symbol `{name}` reads as a splice under the target lexicon; rename it"
+                ))
             }
             _ => Ok(None),
-        }
-    }
-}
-
-/// The refusal shared by every token shape that survives a lexical change
-/// only as a different form, never as different bytes.
-fn no_spelling(lexeme: &str) -> String {
-    format!(
-        "{} has no spelling under the target lexicon; the epoch that removed \
-         the shape migrates it with a tree rule, not a token rewrite",
-        lexeme
-    )
-}
-
-/// Lexicons that match no registered epoch. Tests lex under them to prove
-/// the lexer consults its lexicon rather than hard-coding the rules.
-#[cfg(test)]
-impl Lexicon {
-    /// `;` comments, and nothing splices.
-    pub(crate) fn divergent() -> Lexicon {
-        Lexicon {
-            comment_char: ';',
-            semicolon_splices: false,
-            comma_semicolon_fuses: false,
-            ..Lexicon::current()
-        }
-    }
-
-    /// `;` has no meaning at all: not a comment, not a splice.
-    pub(crate) fn no_semicolon() -> Lexicon {
-        Lexicon {
-            semicolon_splices: false,
-            comma_semicolon_fuses: false,
-            ..Lexicon::current()
         }
     }
 }
@@ -228,7 +221,7 @@ pub enum MigrationRule {
         /// Number of leading args to skip (0 for cond, 1 for match — the value expr)
         skip: usize,
     },
-    /// Replace a reader shorthand with the form it stands for: `;x` becomes
+    /// Replace a reader shorthand with the form it stands for: `...x` becomes
     /// `(splice x)`. An epoch declares this when it takes the shorthand's
     /// spelling away, so the rule always accompanies a lexical change.
     ///

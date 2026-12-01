@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-30
 // A quoting form means one thing in either spelling, over generated forms.
 //
 // docs/syntax.md
@@ -32,7 +32,7 @@ fn arb_form(depth: u32) -> BoxedStrategy<String> {
         Just(("'", "quote")),
         Just(("`", "quasiquote")),
         Just((",", "unquote")),
-        Just((",;", "unquote-splicing")),
+        Just((",...", "unquote-splicing")),
     ];
     prop_oneof![
         4 => leaf,

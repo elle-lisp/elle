@@ -1,6 +1,6 @@
 # Grafting a call
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 A call into another unit's function becomes that function's body, and the proven types delete every branch its operands cannot take.
 
@@ -24,21 +24,21 @@ over proven operands ends as the one `%`-op its body reaches:
   "Whether src compiles through the file front end."
   (first (protect (compile/whole-module src "<doc>"))))
 
-# Every caller passes an int, so the operands are proven and only %add is left.
+; Every caller passes an int, so the operands are proven and only %add is left.
 (def proven (fhir "(defn h [a b] (+ a b))\n(h 1 2)"))
 (assert (< 0 (occurrences proven "(%add ")) "the op survives")
 (assert (= 0 (occurrences proven "+#")) "the call to + is gone")
 (assert (= 0 (occurrences proven "(emit ")) "and so are both guards")
 
-# One caller passes a keyword. The body is still grafted, but the guards stay,
-# and they are what prove the %add operands.
+; One caller passes a keyword. The body is still grafted, but the guards stay,
+; and they are what prove the %add operands.
 (def unproven (fhir "(defn h [a b] (+ a b))\n(h 1 2)\n(h :k 2)"))
 (assert (= 0 (occurrences unproven "+#")) "the call to + is gone")
 (assert (< 0 (occurrences unproven "(%add ")))
 (assert (< 0 (occurrences unproven "(emit ")) "the guards raise at run time")
 
-# A container wrapper takes the same path: push on a proven @string is one op.
-# g grafts at the call (g) as well, so the op stands in g and at the call.
+; A container wrapper takes the same path: push on a proven @string is one op.
+; g grafts at the call (g) as well, so the op stands in g and at the call.
 (def pushed (fhir "(defn g [] (let [s @\"\"] (push s \"x\") s))\n(g)"))
 (assert (= 0 (occurrences pushed "push#")))
 (assert (= 2 (occurrences pushed "%string-push-mut")))
@@ -360,7 +360,7 @@ and compares through the op as a value. `=`
 is a stdlib wrapper of the same shape over `%eq`. The number test stays in both
 until the WASM tier compares strings by content (#1268). `apply` is a macro, so
 a comparison's general arm compares the operands past the first pair through
-the spliced call `(< b ;more)`. That call does not count as recursion, so the
+the spliced call `(< b ...more)`. That call does not count as recursion, so the
 general arm grafts, and it leaves the one spliced call, which stays a call.
 `not` takes `%not` for one operand, so a guard written with it narrows as one
 written with `%not` does. The container wrappers

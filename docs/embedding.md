@@ -143,7 +143,7 @@ The `ev/step` function wraps this for use inside an existing event loop:
 The `:pump` entry is defined in terms of `:step`:
 
 ```lisp
-# pump = a step with no bound, until done
+; pump = a step with no bound, until done
 (def @status :pending)
 (while (= status :pending)
   (assign status (ev/step)))

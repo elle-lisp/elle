@@ -1,6 +1,6 @@
 # WASM Backend
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 The WASM backend compiles Elle programs to WebAssembly and runs them under
 Wasmtime, over the same front end the bytecode VM uses.
@@ -67,8 +67,9 @@ Code on either mode charges no fuel and reads no kill word
 ### Pipeline (full-module)
 
 ```text
-1. Concatenate stdlib + user source (build_full_source)
-2. Parse → expand → analyze → lower → LIR (compile_file_to_lir)
+1. Inline the user source's includes and shape its top level (build_user_source)
+2. Read the stdlib and the user source apart → expand → analyze → lower
+   → LIR (compile_file_to_lir_with_prelude)
 3. Collect nested closures from MakeClosure instructions
 4. Emit each closure as a WASM function (emit_closure_function)
 5. Emit entry function (emit_function)
@@ -88,7 +89,15 @@ body's ([bindings](../bindings.md)). Every other program is wrapped whole in one
 `(ev/run (fn [] …))`, so a top-level `def`'s value runs in a closure rather than
 in the entry function.
 
-Splicing stdlib as *source* (step 1) makes stdlib callable from WASM at
+In step 2 the stdlib and the user source are two texts, and neither reads
+under the other's epoch. The stdlib is written in the current epoch. A user
+file may declare an older one whose lexicon differs: under epoch 20 a `;` is a
+splice, where the stdlib's `;` starts a comment. So each text reads under the
+lexicon its own declaration selects and migrates from its own epoch, and only
+the forms join, the stdlib's first ([lexicon](lexicon.md)). Step 1 reads the
+user source under its own lexicon too. Pinned by `wasm::tests::epoch`.
+
+Compiling the stdlib into the module (step 2) makes stdlib callable from WASM at
 **runtime** — but it does nothing for **compile time**. Macro expansion in
 step 2 runs on the compile context's macro VM. A prelude or user macro's
 transformer body may call a stdlib function while expanding: `assert`'s
@@ -98,7 +107,7 @@ as the bytecode runtime boots: from the boot image when one hydrates, from
 source otherwise ([boot.md](image/boot.md)). Without it, expansion fails with
 `undefined variable: pair?` before any WASM is emitted.
 
-The two mechanisms are independent: the source-splice serves runtime calls,
+The two mechanisms are independent: the compiled stdlib serves runtime calls,
 and the host runtime's stdlib serves macro expansion. User references still
 bind to the spliced letrec definitions (lexical scope shadows the registered
 exports), so the emitted WASM calls the compiled stdlib.

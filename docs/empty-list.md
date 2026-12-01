@@ -11,9 +11,9 @@ a real value, like `0` is a real integer or `""` is a real string.
 (defn find-all [pred coll]
   (filter pred coll))
 
-(if (find-all odd? [2 4 6])    # => () — truthy, meaning: "ran, found nothing"
+(if (find-all odd? [2 4 6])    ; => () — truthy, meaning: "ran, found nothing"
   :got-results
-  :no-results)                 # => :got-results — correct!
+  :no-results)                 ; => :got-results — correct!
 ```
 
 `(find-all odd? nil)` signals an error — nil isn't a collection, so passing it
@@ -26,18 +26,18 @@ Since `()` is a real value (an empty container, not "nothing"), it is truthy.
 Only `nil` and `false` are falsy.
 
 ```lisp
-(if '()   :yes :no)          # => :yes — empty list is a value
-(if nil   :yes :no)          # => :no  — nil is absence
-(if false :yes :no)          # => :no  — false is false
+(if '()   :yes :no)          ; => :yes — empty list is a value
+(if nil   :yes :no)          ; => :no  — nil is absence
+(if false :yes :no)          ; => :no  — false is false
 ```
 
 This lets you distinguish "the function returned an empty result" from "the
 function returned nothing":
 
 ```lisp
-(if (find-all odd? [2 4 6])    # => () — truthy, meaning: "ran, found nothing"
+(if (find-all odd? [2 4 6])    ; => () — truthy, meaning: "ran, found nothing"
   :got-results
-  :no-results)                 # => :got-results — correct!
+  :no-results)                 ; => :got-results — correct!
 ```
 
 `(find-all odd? nil)` signals an error — nil isn't a collection, so passing it
@@ -57,9 +57,9 @@ Because `()` and `nil` are distinct, `match` can dispatch on each separately:
     (a b)    (string "two elements: " a " and " b)
     _        "something else"))
 
-(describe '())     # => "empty list"
-(describe nil)     # => "nothing"
-(describe '(42))   # => "one element: 42"
+(describe '())     ; => "empty list"
+(describe nil)     ; => "nothing"
+(describe '(42))   ; => "one element: 42"
 ```
 
 If `()` and `nil` were the same, you could not distinguish "empty result"
@@ -71,9 +71,9 @@ Lists are linked lists of cons cells. The tail of `(1 2 3)` is `(2 3)`.
 The tail of `(3)` is `()`. This means:
 
 ```lisp
-(rest '(1 2 3))    # => (2 3)
-(rest '(3))        # => ()
-(rest '())         # => ()
+(rest '(1 2 3))    ; => (2 3)
+(rest '(3))        ; => ()
+(rest '())         ; => ()
 ```
 
 Lists terminate with `()`, not `nil`. This is why `(nil? (rest '(3)))`
@@ -85,7 +85,7 @@ returns `false` — use `empty?` instead:
     0
     (+ 1 (my-length (rest lst)))))
 
-(my-length '(1 2 3))    # => 3
+(my-length '(1 2 3))    ; => 3
 ```
 
 Using `nil?` here instead of `empty?` causes **infinite recursion**, because

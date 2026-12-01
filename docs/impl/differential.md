@@ -51,10 +51,10 @@ A tier that does not accept the closure signals a structured
 ```lisp
 (def [jit-ok? jit-err]
   (protect (compile/run-on :jit (fn [&named k] k))))
-(assert (not jit-ok?))                        # the JIT refuses a &named collector
+(assert (not jit-ok?))                        ; the JIT refuses a &named collector
 (assert (= (get jit-err :error) :tier-rejected))
 (assert (= (get jit-err :reason) :ineligible))
-(assert (= ((compile/run-on :jit (fn [x] (fn [] x)) 1)) 1)) # a closure it builds
+(assert (= ((compile/run-on :jit (fn [x] (fn [] x)) 1)) 1)) ; a closure it builds
 
 (def [gpu-ok? gpu-err] (protect (compile/run-on :gpu (fn [] 1))))
 (assert (= (get gpu-err :reason) :unknown-tier))
@@ -68,7 +68,7 @@ caller receives that error, as it would from an ordinary call.
 (def [raise-ok? raise-err]
   (protect (compile/run-on :jit (fn [] (error {:error :boom :message "b"})))))
 (assert (not raise-ok?))
-(assert (= (get raise-err :error) :boom))     # not :tier-rejected
+(assert (= (get raise-err :error) :boom))     ; not :tier-rejected
 ```
 
 ## The harness is the set of builds

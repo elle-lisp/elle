@@ -1,15 +1,15 @@
-(elle/epoch 18)
-# audited: 2026-11-24
-# Witnesses: a fence's function run in a child, to confirm a leak, a use after free or a hold that grows.
-# tools/glean/witness.md
+(elle/epoch 22)
+; audited: 2026-12-01
+; Witnesses: a fence's function run in a child, to confirm a leak, a use after free or a hold that grows.
+; tools/glean/witness.md
 
 (fn []
-  # A leak or a hold keeps whole objects, and a shape that keeps nothing reads
-  # a tenth of one or less.
+  ; A leak or a hold keeps whole objects, and a shape that keeps nothing reads
+  ; a tenth of one or less.
   (def threshold 0.5)
 
-  # Each name the driver binds at file level begins witness-, because the
-  # fence's source binds its own names there.
+  ; Each name the driver binds at file level begins witness-, because the
+  ; fence's source binds its own names there.
   (defn prelude [entry]
     "The fence's source, then its function bound to a mutable name, and a
   thunk per argument list that builds the list anew."
@@ -21,14 +21,14 @@
   (def drivers
     {:none "(def witness-r ((import \"std/ratchet\")))
 (each a in witness-lists
-  (let [g (first (witness-r:rate \"witness\" (fn [j] (witness-fn ;(a)))
+  (let [g (first (witness-r:rate \"witness\" (fn [j] (witness-fn ...(a)))
                                  :on [witness-r:objects] :block 50 :min 4 :max 20))]
     (println \"witness \" (- (get g :value) (get g :half)))))\n"
      :early "(each a in witness-lists
-  (each _ in (range 100) (witness-fn ;(a))))\n"
+  (each _ in (range 100) (witness-fn ...(a))))\n"
      :late "(def witness-r ((import \"std/ratchet\")))
 (def witness-g
-  (witness-r:crest \"witness\" (fn [n] (witness-fn ;(witness-sized n))) :n 50))
+  (witness-r:crest \"witness\" (fn [n] (witness-fn ...(witness-sized n))) :n 50))
 (println \"witness \" (get witness-g :value))\n"})
 
   (defn run [elle program flags]
@@ -36,7 +36,7 @@
     (with-temp-dir dir
       (let [path (path/join dir "witness.lisp")]
         (file/write path program)
-        (subprocess/system elle [;flags path]))))
+        (subprocess/system elle [...flags path]))))
 
   (defn measures [out]
     "The numbers the child's witness lines print in OUT."

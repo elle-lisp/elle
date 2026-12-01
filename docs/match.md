@@ -69,7 +69,7 @@ expressions.
 ```lisp
 (def x 42)
 (assert (= (match 99
-             x x)       # x binds to 99 — NOT a comparison with 42
+             x x)       ; x binds to 99 — NOT a comparison with 42
            99))
 ```
 
@@ -82,13 +82,13 @@ To dispatch against a variable's value, use `case` or a guard:
 (def quit-code 0x100)
 
 (defn by-case [etype]
-  (case etype               # case evaluates its keys and compares with =
+  (case etype               ; case evaluates its keys and compares with =
     quit-code :quit
     :other))
 
 (defn by-guard [etype]
   (match etype
-    t when (= t quit-code) :quit   # a guard compares explicitly
+    t when (= t quit-code) :quit   ; a guard compares explicitly
     _ :other))
 
 (assert (= (by-case 256) :quit))
@@ -256,8 +256,8 @@ the remaining alternatives — each alternative re-binds and re-tests the
 guard before the match moves on to the next arm:
 
 ```lisp
-# alternative 1 binds x to the head (:a), the guard fails;
-# alternative 2 retries with x bound to the tail (5) and passes
+; alternative 1 binds x to the head (:a), the guard fails;
+; alternative 2 retries with x bound to the tail (5) and passes
 (assert (= (match (pair :a 5)
              (or (x . _) (_ . x)) when (= x 5) x
              _ :none) 5))
@@ -379,19 +379,19 @@ a name binds the node itself ([macros/syntax.md](macros/syntax.md)).
 (def event-key-down 768)
 
 (defn by-type [event-type]
-  (match event-type          # match: literal keyword patterns
+  (match event-type          ; match: literal keyword patterns
     :quit      :bye
     :key-down  :typed
     _          nil))
 
 (defn by-code [raw-event-code]
-  (case raw-event-code       # case: keys are variables holding event codes
+  (case raw-event-code       ; case: keys are variables holding event codes
     event-quit      :bye
     event-key-down  :typed
     :unknown))
 
 (defn size [x]
-  (cond                      # cond: arbitrary boolean conditions
+  (cond                      ; cond: arbitrary boolean conditions
     (> x 10) :large
     (> x 0)  :small
     (= x 0)  :zero

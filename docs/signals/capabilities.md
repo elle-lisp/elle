@@ -13,9 +13,9 @@ parent can catch.
 ```lisp
 (def body (fn [] :done))
 
-(def no-io (fiber/new body |:io :error| :deny |:io|))            # deny IO
+(def no-io (fiber/new body |:io :error| :deny |:io|))            ; deny IO
 (def no-io-ffi (fiber/new body |:io :ffi :error| :deny |:io :ffi|))
-(def open (fiber/new body |:error|))                             # no restriction
+(def open (fiber/new body |:error|))                             ; no restriction
 
 (assert (not (contains? (fiber/caps no-io) :io)))
 (assert (contains? (fiber/caps open) :io))
@@ -39,11 +39,11 @@ is no bit a mask must name before another bit takes effect.
 Naming a capability catches the operation whether or not you also deny it:
 
 ```lisp
-# Watch subprocess calls without forbidding them.
+; Watch subprocess calls without forbidding them.
 (let [f (fiber/new (fn [] (subprocess/system "echo" ["hi"]) :done)
                    |:error :exec|)]
-  (fiber/resume f)          # => #<io-request>, the fiber is :paused
-  (fiber/bits f))           # => 2560 = |:io :exec|
+  (fiber/resume f)          ; => #<io-request>, the fiber is :paused
+  (fiber/bits f))           ; => 2560 = |:io :exec|
 ```
 
 Catching a request makes you responsible for it. The fiber is parked until
@@ -58,7 +58,7 @@ resume the child or let it go. A request raised after that raises
 ```lisp
 (let [f (fiber/new (fn [] (port/write (port/stdout) "never written\n") :written) |:io|)
       req (fiber/resume f)]
-  (fiber/resume f 0)                        # answer the write without running it
+  (fiber/resume f 0)                        ; answer the write without running it
   (let [[ok? err] (protect (emit :io req))]
     (assert (not ok?))
     (assert (= (get err :error) :state-error))))
@@ -117,7 +117,7 @@ would not run ([emit.md](emit.md)). Instead, the fiber emits a signal with:
   (assert (= (get denial :error) :capability-denied))
   (assert (= (get denial :denied) |:error|))
   (assert (= (get denial :primitive) "length"))
-  (assert (= (get denial :args) ["hello"])))   # :func holds the primitive itself
+  (assert (= (get denial :args) ["hello"])))   ; :func holds the primitive itself
 ```
 
 The parent catches this signal through the normal mask routing.
@@ -149,7 +149,7 @@ reads a file, so a fiber denied `:fs` cannot call it, and `import` emits
 `:import`, which the handler above the fiber answers ([modules](../modules.md)).
 
 ```lisp
-# The first fiber may build the request; `f` may not spend it.
+; The first fiber may build the request; `f` may not spend it.
 (let [req (fiber/resume
             (fiber/new (fn [] (subprocess/exec "/bin/sh" ["-c" "echo hi"]))
                        |:error :io :exec|))
@@ -213,15 +213,15 @@ A child inherits both restrictions plus any `:deny` of its own:
 ```lisp
 (let [outer (fiber/new
                (fn []
-                 # inner denies :ffi, inherits :fs denial from outer
+                 ; inner denies :ffi, inherits :fs denial from outer
                  (let [inner (fiber/new (fn [] (fiber/caps))
                                         |:error| :deny |:ffi|)]
                    (fiber/resume inner)))
                |:error|
                :deny |:fs|)]
   (fiber/resume outer))
-# => |:ambient :debug :error :exec :gpu :halt :import :inspect :io :net
-#     :os-signal :yield|
+; => |:ambient :debug :error :exec :gpu :halt :import :inspect :io :net
+;     :os-signal :yield|
 ```
 
 A child can never gain a capability that its creator lacks, or that any
@@ -287,16 +287,16 @@ type. That is the internal-helper seam #930 describes:
 (def a 1)
 (def b 2)
 (let [f (fiber/new (fn [] (%add a b)) |:error| :deny |:error|)]
-  (assert (= (fiber/resume f) 3)))                      # %add runs
+  (assert (= (fiber/resume f) 3)))                      ; %add runs
 (let [f (fiber/new (fn [] (+ a b)) |:error| :deny |:error|)]
-  (assert (= (fiber/resume f) 3)))                      # so does + over two ints
+  (assert (= (fiber/resume f) 3)))                      ; so does + over two ints
 
 (defn add [x y] (+ x y))
-(def add-value add)                    # a value use proves nothing about x or y
+(def add-value add)                    ; a value use proves nothing about x or y
 (let [f (fiber/new (fn [] (add-value a b)) |:error| :deny |:error|)]
-  (assert (= (fiber/resume f) 3)))                      # the guard reads %type-of
+  (assert (= (fiber/resume f) 3)))                      ; the guard reads %type-of
 (let [f (fiber/new (fn [] (add-value a "two")) |:error| :deny |:error|)]
-  (assert (= (get (fiber/resume f) :primitive) "type-of")))  # its error path is denied
+  (assert (= (get (fiber/resume f) :primitive) "type-of")))  ; its error path is denied
 ```
 
 ## Examples
@@ -309,13 +309,13 @@ crossing checks it: a submitted request is, and a loaded module is not.
 (defn compute [] (* 6 7))
 (defn plugin-init [] (subprocess/system "true" []))
 
-# Pure computation sandbox — no IO, filesystem, FFI, subprocess, ambient state
-# or enclosed state
+; Pure computation sandbox — no IO, filesystem, FFI, subprocess, ambient state
+; or enclosed state
 (let [f (fiber/new compute |:io :fs :ffi :exec :ambient :inspect :error|
                     :deny |:io :fs :ffi :exec :ambient :inspect|)]
   (assert (= (fiber/resume f) 42)))
 
-# Watch what a plugin's init tries to do
+; Watch what a plugin's init tries to do
 (let [f (fiber/new plugin-init |:error :exec :ffi| :deny |:exec :ffi|)]
   (fiber/resume f)
   (assert (not (= (fiber/status f) :dead)))

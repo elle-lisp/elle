@@ -20,17 +20,17 @@ answers its value. The form may build any value. Most modules return a
 function, and a call of that function builds the exports:
 
 ```lisp
-# greet.lisp
-# (fn []
-#   (defn format-greeting [name] (string "Hello, " name "!"))
-#   {:greet format-greeting})
+; greet.lisp
+; (fn []
+;   (defn format-greeting [name] (string "Hello, " name "!"))
+;   {:greet format-greeting})
 ```
 
 The caller imports, calls the function, and binds the result:
 
 ```lisp
-# (let [g ((import "./greet"))]
-#   (g:greet "world"))       # => "Hello, world!"
+; (let [g ((import "./greet"))]
+;   (g:greet "world"))       # => "Hello, world!"
 ```
 
 `g:greet` is qualified symbol syntax. The reader lexes `g:greet` as one token,
@@ -52,11 +52,11 @@ Effects and dependencies go inside the function the value holds, and a call of
 that function runs them:
 
 ```lisp
-# lib/x.lisp, as one form:
-# (letrec [table (build-table)]            # pure: built when the file loads
-#   (fn [&named level]                     # a call: may be impure
-#     (def b64 ((import "std/base64")))    # a dependency, imported when called
-#     {:encode (fn [s] (b64:encode (lookup table s level)))}))
+; lib/x.lisp, as one form:
+; (letrec [table (build-table)]            # pure: built when the file loads
+;   (fn [&named level]                     # a call: may be impure
+;     (def b64 ((import "std/base64")))    # a dependency, imported when called
+;     {:encode (fn [s] (b64:encode (lookup table s level)))}))
 ```
 
 A program that `elle` runs is not a module. It keeps many forms and may be
@@ -222,7 +222,7 @@ that depends on a native plugin takes it the same way, so the library stays
 pure Elle and a test hands it a mock:
 
 ```lisp
-# (def mqtt ((import "std/mqtt") (import "plugin/mqtt")))
+; (def mqtt ((import "std/mqtt") (import "plugin/mqtt")))
 ```
 
 A native plugin returns a struct of its primitives from `elle_plugin_init`.

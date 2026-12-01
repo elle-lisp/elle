@@ -106,7 +106,7 @@ for the full metadata struct:
 ```lisp
 (assert (> (length (vm/list-primitives)) 500))
 (assert (= (get (vm/primitive-meta "length") :arity) "1"))
-(assert (nil? (vm/primitive-meta "+")))   # + is a stdlib function, not a primitive
+(assert (nil? (vm/primitive-meta "+")))   ; + is a stdlib function, not a primitive
 ```
 
 ### IEEE 754 bitcast

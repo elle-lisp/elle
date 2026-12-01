@@ -15,12 +15,12 @@ elements are ignored. A pattern reads a syntax object through its view
 (def (a b c) (list 1 2 3))
 (assert (= [a c] [1 3]))
 
-# & collects the remaining elements into a list.
-# &rest is a synonym for & in every rest-collector position.
+; & collects the remaining elements into a list.
+; &rest is a synonym for & in every rest-collector position.
 (def (head & tail) (list 1 2 3 4))
 (assert (= [head tail] [1 '(2 3 4)]))
 
-# A rest that collects nothing is the empty list, not nil (empty-list.md).
+; A rest that collects nothing is the empty list, not nil (empty-list.md).
 (def (p q & none) (list 10 20))
 (assert (empty? none))
 (assert (not (nil? none)))
@@ -32,7 +32,7 @@ elements are ignored. A pattern reads a syntax object through its view
 (def [x y] [10 20])
 (assert (= [x y] [10 20]))
 
-# & collects into an array, not a list.
+; & collects into an array, not a list.
 (def [lead & more] [10 20 30])
 (assert (= lead 10))
 (assert (= more [20 30]))
@@ -44,7 +44,7 @@ elements are ignored. A pattern reads a syntax object through its view
 (def {:name n :age age} {:name "Alice" :age 30})
 (assert (= [n age] ["Alice" 30]))
 
-# & collects the keys the pattern does not name into a struct.
+; & collects the keys the pattern does not name into a struct.
 (def {:a va & others} {:a 1 :b 2 :c 3})
 (assert (= va 1))
 (assert (= others {:b 2 :c 3}))
