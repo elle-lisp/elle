@@ -1,6 +1,6 @@
 # Strings
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 Strings are immutable sequences of grapheme clusters. All string operations
 use the `string/` prefix. `@"..."` creates a mutable string.
@@ -54,10 +54,9 @@ arguments in order or by keyword, and one template cannot do both.
         "a value that is not a number or a string renders as string renders it")
 ```
 
-A positional template takes one argument per placeholder. In a named
-template, every placeholder's name needs a key, and every key needs a
-placeholder. A template with no placeholder answers itself and reads no
-argument ([#1633](https://github.com/elle-lisp/elle/issues/1633)).
+A positional template takes one argument per placeholder, so a template with
+no placeholder takes none. In a named template, every placeholder's name needs
+a key, and every key needs a placeholder.
 
 A placeholder is `{name:spec}`, and either half may be absent. A spec is
 `[[fill]align][width][.precision][type]`:
@@ -100,6 +99,8 @@ that is not a string, and a key that is not a keyword.
         "the template mixes the two kinds of placeholder")
 (assert (= (format-failure "{} {}" 1) :format-error)
         "too few positional arguments")
+(assert (= (format-failure "hi" 1) :format-error)
+        "an argument for a template with no placeholder")
 (assert (= (format-failure "{a}" :a 1 :b 2) :format-error)
         "a key no placeholder names")
 (assert (= (format-failure "{" ) :format-error) "an unmatched brace")

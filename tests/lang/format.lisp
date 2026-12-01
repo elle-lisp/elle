@@ -1,5 +1,5 @@
 (elle/epoch 20)
-# audited: 2026-11-30
+# audited: 2026-12-01
 # string/format: positional and named substitution, format specifications, how a value renders, and the errors.
 # docs/strings.md
 
@@ -81,6 +81,17 @@
 
 (let [[ok? _] (protect ((fn [] (string/format "{}" 1 2))))]
   (assert (not ok?) "format positional too many args"))
+
+# A template with no placeholder takes no argument, the doubled-brace one
+# included. The counter-factual answered the template and dropped every
+# argument.
+(let [[ok? err] (protect ((fn [] (string/format "hi" 1 2))))]
+  (assert (and (not ok?) (= (get err :error) :format-error))
+          "format no placeholders with args"))
+
+(let [[ok? err] (protect ((fn [] (string/format "{{}}" 1))))]
+  (assert (and (not ok?) (= (get err :error) :format-error))
+          "format escaped braces with an arg"))
 
 # Named arg missing
 (let [[ok? _] (protect ((fn [] (string/format "{name}" :other "value"))))]

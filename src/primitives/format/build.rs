@@ -1,5 +1,8 @@
-//! Template reconstruction: splice formatted values into literal segments,
-//! unescaping `{{`/`}}` as we go.
+// audited: 2026-12-01
+//! Template reconstruction: splice formatted values into literal segments, unescaping `{{`/`}}` as we go.
+//!
+//! src/primitives/format/overview.md
+
 use super::parse::Placeholder;
 
 /// Build the output string by replacing placeholders with formatted values.
@@ -27,7 +30,7 @@ pub(super) fn build_output(
 }
 
 /// Append `segment` to `out`, replacing `{{` with `{` and `}}` with `}`.
-pub(super) fn unescape_into(out: &mut String, segment: &str) {
+fn unescape_into(out: &mut String, segment: &str) {
     let bytes = segment.as_bytes();
     let mut i = 0;
     while i < bytes.len() {

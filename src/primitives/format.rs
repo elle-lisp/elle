@@ -1,11 +1,11 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! The `string/format` primitive: it parses the template, then substitutes positional or named arguments.
 //!
 //! src/primitives/format/overview.md
 
 use crate::primitives::def::RegionEffect;
 use crate::signals::Signal;
-use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_OK};
+use crate::value::fiber::{SignalBits, SIG_ERROR};
 use crate::value::types::Arity;
 use crate::value::Value;
 
@@ -14,7 +14,6 @@ mod dispatch;
 mod parse;
 mod value;
 
-use build::unescape_into;
 use dispatch::{format_named, format_positional};
 use parse::parse_placeholders;
 
@@ -45,14 +44,8 @@ pub(crate) fn prim_string_format(
         Err(e) => return e,
     };
 
-    // No placeholders: return template as-is (with brace unescaping)
-    if placeholders.is_empty() {
-        let mut result = String::new();
-        unescape_into(&mut result, &template);
-        return (SIG_OK, ctx.string(result));
-    }
-
-    // Determine mode: positional vs named
+    // Determine mode: positional vs named. A template with no placeholder is
+    // positional, so it takes no argument.
     let has_named = placeholders.iter().any(|p| !p.name.is_empty());
     let has_positional = placeholders.iter().any(|p| p.name.is_empty());
 
