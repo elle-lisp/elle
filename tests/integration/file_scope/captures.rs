@@ -1,4 +1,4 @@
-// audited: 2026-11-22
+// audited: 2026-11-30
 // What a closure captures of a file's bindings, mutable or not, and whose a loaded module's state is.
 //
 // src/pipeline/overview.md
@@ -245,7 +245,7 @@ fn two_loads_of_a_counter_count_on_their_own() {
         (inc1)
         (inc1)
         (inc1)
-        # A shared counter would read 3 here.
+        ; A shared counter would read 3 here.
         (list (count1) (count2))
     "#,
         |result| {

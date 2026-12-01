@@ -1,4 +1,4 @@
-// audited: 2026-11-17
+// audited: 2026-11-30
 //! What the hoist leaves where it is, and the node ids it keeps.
 //!
 //! docs/impl/hoist.md
@@ -58,7 +58,7 @@ fn a_collection_literal_with_a_computed_item_stays_and_its_constants_move() {
         (r#"|"a" x|"#, "set"),
         (r#"["a" (g)]"#, "array"),
         (r#"{(g) "a"}"#, "struct"),
-        (r#"["a" ;x]"#, "array"),
+        (r#"["a" ...x]"#, "array"),
     ] {
         let (hir, arena) = hoisted(&format!("(fn [x] (f {form}))"));
         assert_eq!(

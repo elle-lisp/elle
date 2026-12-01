@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-11-30
 //! Tests for the epoch 16 fold: a module of several forms folds into its last fn form, by `elle rewrite` and by a loader alike.
 //!
 //! docs/epochs.md
@@ -78,7 +78,7 @@ fn the_layout_and_comments_between_the_forms_stay() {
             15,
             "# header\n(def a 1)\n# the exports\n(fn []\n  {:a a})\n"
         ),
-        "# header\n(fn [] (def a 1)\n# the exports\n{:a a})\n"
+        "; header\n(fn [] (def a 1)\n; the exports\n{:a a})\n"
     );
 }
 

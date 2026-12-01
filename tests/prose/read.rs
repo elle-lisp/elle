@@ -1,4 +1,4 @@
-// audited: 2026-10-20
+// audited: 2026-11-30
 // The readers the prose checks share: which files claim the policy, and the
 // links, spans, call-outs and header paths a check reads out of one.
 // docs/impl/audit.md
@@ -213,4 +213,18 @@ fn a_deviation_stamp_claims_none_of_the_checkable_rules() {
     assert!(!claims("// audited: 2026-10-19 (#1400)\n// A call-out.\n"));
     assert!(!claims("# T\n\n<!-- audited: 2026-10-19 (#1400) -->\n"));
     assert!(!claims("// no stamp at all\n"));
+}
+
+#[test]
+fn a_header_names_its_documents_in_each_comment_style() {
+    // A `.lisp` file's header moves from `##` to `;;` when it is migrated to
+    // epoch 22. A reader that knows only `//` and `#` finds no path there,
+    // and the dangling-path check passes having read nothing.
+    for line in [
+        "// docs/epochs.md",
+        "## docs/epochs.md",
+        ";; docs/epochs.md",
+    ] {
+        assert_eq!(header_doc_paths(line), vec!["docs/epochs.md"], "{line}");
+    }
 }

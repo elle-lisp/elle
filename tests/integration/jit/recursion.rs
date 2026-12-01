@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-11-30
 // docs/impl/jit.md
 // Recursion through the JIT: mutual, self-tail and non-tail recursion, nqueens, and a call after an assign.
 
@@ -198,7 +198,7 @@ fn test_jit_call_after_assign_reaches_the_new_function() {
         (var helper (fn (n)
                       (when (%not (%int? n)) (error :helper))
                       (if (%eq n 0) "original" (helper (%sub n 1)))))
-        ## Call enough times to make helper hot
+        ;; Call enough times to make helper hot
         (helper 10)
         (helper 10)
         (helper 10)

@@ -1,35 +1,41 @@
+// audited: 2026-11-30
+//! Tests that a comment keeps its place and its line through every pass of the
+//! formatter, and that a comment never splits a form's header.
+//!
+//! docs/fmt.md
+
 use super::*;
 
 // ── CommentBreak idempotency tests ──────────────────────────
 
 #[test]
 fn test_idempotent_trailing_comment_non_last() {
-    assert_idempotent("(begin\n  (foo)  # comment\n  (bar))");
+    assert_idempotent("(begin\n  (foo)  ; comment\n  (bar))");
 }
 
 #[test]
 fn test_idempotent_trailing_comment_last() {
-    assert_idempotent("(begin\n  (foo)  # comment\n)");
+    assert_idempotent("(begin\n  (foo)  ; comment\n)");
 }
 
 #[test]
 fn test_idempotent_block_comment_between() {
-    assert_idempotent("(begin\n  (foo)\n  # between\n  (bar))");
+    assert_idempotent("(begin\n  (foo)\n  ; between\n  (bar))");
 }
 
 #[test]
 fn test_idempotent_block_comment_before_close() {
-    assert_idempotent("(defn f [x]\n  # before close\n  x)");
+    assert_idempotent("(defn f [x]\n  ; before close\n  x)");
 }
 
 #[test]
 fn test_idempotent_inline_comment_blank_line_next() {
-    assert_idempotent("(foo)  # comment\n\n(bar)");
+    assert_idempotent("(foo)  ; comment\n\n(bar)");
 }
 
 #[test]
 fn test_idempotent_nested_comments_multi_level() {
-    assert_idempotent("(defn outer [x]\n  (let [a 1]  # bind\n    (inner a)))  # done");
+    assert_idempotent("(defn outer [x]\n  (let [a 1]  ; bind\n    (inner a)))  ; done");
 }
 
 #[test]
@@ -51,12 +57,12 @@ fn test_idempotent_let_star() {
 
 #[test]
 fn test_idempotent_when_with_comment() {
-    assert_idempotent("(when (> x 0)  # guard\n  (print x))");
+    assert_idempotent("(when (> x 0)  ; guard\n  (print x))");
 }
 
 #[test]
 fn test_idempotent_defn_with_comments() {
-    assert_idempotent("(defn foo [x]  # params\n  # body comment\n  (+ x 1))");
+    assert_idempotent("(defn foo [x]  ; params\n  ; body comment\n  (+ x 1))");
 }
 
 #[test]
@@ -74,7 +80,7 @@ fn test_idempotent_generic_call_short_head() {
 #[test]
 fn test_fn_header_not_split_by_trailing_comment() {
     let config = FormatterConfig::default();
-    let input = "(fn [x y]\n\n  ## doc comment\n  (+ x y))";
+    let input = "(fn [x y]\n\n  ;; doc comment\n  (+ x y))";
     let formatted = format_code(input, &config).unwrap();
     assert!(
         formatted.starts_with("(fn [x y]"),
@@ -88,7 +94,7 @@ fn test_fn_header_not_split_by_trailing_comment() {
 #[test]
 fn test_defn_header_not_split_by_trailing_comment() {
     let config = FormatterConfig::default();
-    let input = "(defn foo [x y]\n\n  ## doc comment\n  (+ x y))";
+    let input = "(defn foo [x y]\n\n  ;; doc comment\n  (+ x y))";
     let formatted = format_code(input, &config).unwrap();
     assert!(
         formatted.starts_with("(defn foo [x y]"),
@@ -102,7 +108,7 @@ fn test_defn_header_not_split_by_trailing_comment() {
 #[test]
 fn test_no_trailing_whitespace() {
     let config = FormatterConfig::default();
-    let input = "(fn [x]\n\n  ## comment\n  (+ x 1))";
+    let input = "(fn [x]\n\n  ;; comment\n  (+ x 1))";
     let formatted = format_code(input, &config).unwrap();
     for (i, line) in formatted.lines().enumerate() {
         assert!(
@@ -147,7 +153,7 @@ fn test_if_branches_align_in_let_binding() {
 #[test]
 fn test_fn_named_args_header_not_split() {
     let config = FormatterConfig::default();
-    let input = "(fn [&named tls compress]\n\n  ## comment block\n  (def x 1)\n  (def y 2))";
+    let input = "(fn [&named tls compress]\n\n  ;; comment block\n  (def x 1)\n  (def y 2))";
     let formatted = format_code(input, &config).unwrap();
     assert!(
         formatted.starts_with("(fn [&named tls compress]"),
@@ -158,19 +164,16 @@ fn test_fn_named_args_header_not_split() {
     assert_eq!(formatted, second, "must be idempotent");
 }
 
-// ── Own-line comments are PRESERVED as leading trivia, not deleted ──────
+// ── Own-line comments are leading trivia ────────────────────
 //
-// The attachment pass used to collect every trivia item between two children as
-// *trailing* of the preceding child; a form handler that formats a header child
-// specially and drops its trailing trivia (format_let, format_parameterize) then
-// deleted the mis-attached comment outright — `elle fmt` stripped comments out of
-// source (e.g. lib/process.lisp). The fix: an own-line comment is *leading* of the
-// following child (same-line comments stay inline-trailing), and format_let /
-// format_parameterize emit the bindings vector's own trailing trivia.
+// An own-line comment is leading trivia of the child after it, and a same-line
+// comment is trailing trivia of the child before it. A handler that lays out a
+// header child itself must emit that child's trailing trivia, as format_let and
+// format_parameterize do for the bindings, or the comment there is lost.
 //
-// Idempotency alone does NOT catch this — a formatter that deleted/relocated
-// comments would do so *idempotently*. So these assert the comment SURVIVES and
-// lands on the correct line.
+// Idempotency alone does not catch a lost comment: a formatter that drops one
+// drops it on every pass. So these assert that the comment survives, on the
+// right line.
 
 /// Format `input`, assert idempotency, and return the output for content checks.
 fn format_preserving(input: &str) -> String {
@@ -183,9 +186,9 @@ fn format_preserving(input: &str) -> String {
 
 #[test]
 fn test_comment_preserved_in_let_body() {
-    let out = format_preserving("(let [x 1]\n  # leading comment\n  (+ x 1))");
+    let out = format_preserving("(let [x 1]\n  ; leading comment\n  (+ x 1))");
     assert!(
-        out.contains("]\n  # leading comment"),
+        out.contains("]\n  ; leading comment"),
         "own-line comment must stay on its own line in a let body, got:\n{}",
         out
     );
@@ -193,9 +196,9 @@ fn test_comment_preserved_in_let_body() {
 
 #[test]
 fn test_comment_preserved_in_fn_body_first() {
-    let out = format_preserving("(defn f []\n  # first body comment\n  (+ 1 2))");
+    let out = format_preserving("(defn f []\n  ; first body comment\n  (+ 1 2))");
     assert!(
-        out.contains("]\n  # first body comment"),
+        out.contains("]\n  ; first body comment"),
         "first body comment must stay a leading comment on its own line, got:\n{}",
         out
     );
@@ -203,9 +206,9 @@ fn test_comment_preserved_in_fn_body_first() {
 
 #[test]
 fn test_comment_preserved_stacked_in_begin() {
-    let out = format_preserving("(begin\n  # stacked one\n  # stacked two\n  (a)\n  (b))");
+    let out = format_preserving("(begin\n  ; stacked one\n  ; stacked two\n  (a)\n  (b))");
     assert!(
-        out.contains("# stacked one\n  # stacked two"),
+        out.contains("; stacked one\n  ; stacked two"),
         "stacked own-line comments must both survive, in order, got:\n{}",
         out
     );
@@ -213,9 +216,9 @@ fn test_comment_preserved_stacked_in_begin() {
 
 #[test]
 fn test_comment_between_body_forms_own_line() {
-    let out = format_preserving("(begin\n  (a)\n  # between the forms\n  (b))");
+    let out = format_preserving("(begin\n  (a)\n  ; between the forms\n  (b))");
     assert!(
-        out.contains("(a)\n  # between the forms\n  (b)"),
+        out.contains("(a)\n  ; between the forms\n  (b)"),
         "a comment between two body forms must stay on its own line, got:\n{}",
         out
     );
@@ -223,9 +226,9 @@ fn test_comment_between_body_forms_own_line() {
 
 #[test]
 fn test_comment_preserved_inline_after_let_bindings() {
-    let out = format_preserving("(let [a 1\n      b 2]  # trailing bindings\n  (+ a b))");
+    let out = format_preserving("(let [a 1\n      b 2]  ; trailing bindings\n  (+ a b))");
     assert!(
-        out.contains("]  # trailing bindings"),
+        out.contains("]  ; trailing bindings"),
         "a same-line comment after the bindings vector must stay inline, got:\n{}",
         out
     );
@@ -233,9 +236,9 @@ fn test_comment_preserved_inline_after_let_bindings() {
 
 #[test]
 fn test_comment_preserved_inline_after_parameterize_bindings() {
-    let out = format_preserving("(parameterize ((*x* 1))  # trailing params\n  (body))");
+    let out = format_preserving("(parameterize ((*x* 1))  ; trailing params\n  (body))");
     assert!(
-        out.contains(")  # trailing params"),
+        out.contains(")  ; trailing params"),
         "a same-line comment after the parameterize bindings must stay inline, got:\n{}",
         out
     );

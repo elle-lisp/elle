@@ -42,9 +42,9 @@ fn an_unquote_is_the_expression_itself() {
 fn an_unquote_splice_spreads_into_the_constructor_call() {
     // A spread takes a list, an array or an @array, where `append` took a
     // list alone.
-    for text in ["`(a ,;xs b)", "`[a ,;xs b]"] {
+    for text in ["`(a ,...xs b)", "`[a ,...xs b]"] {
         let out = expanded(text);
-        assert!(out.contains(";xs"), "{text} expanded to {out}");
+        assert!(out.contains("(splice xs)"), "{text} expanded to {out}");
         assert!(!out.contains("append"), "{text} expanded to {out}");
     }
 }

@@ -1,4 +1,4 @@
-// audited: 2026-09-28
+// audited: 2026-11-30
 //! Syntax parser tests for forms and spans.
 //! docs/impl/reader.md
 
@@ -212,7 +212,7 @@ fn test_parse_unquote() {
 
 #[test]
 fn test_parse_unquote_splicing() {
-    let result = lex_and_parse(",;x").unwrap();
+    let result = lex_and_parse(",...x").unwrap();
     match result.kind {
         SyntaxKind::UnquoteSplicing(ref inner) => {
             assert!(matches!(inner.kind, SyntaxKind::Symbol(ref s) if s == "x"));

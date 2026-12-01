@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! Tests for the lexicon's respelling of a token: the text each token takes under another epoch's rules.
 //!
 //! docs/impl/lexicon.md
@@ -25,34 +25,51 @@ fn into_current(from: Lexicon, lexeme: &str) -> Result<Option<String>, String> {
     respelled(from, lexeme, Lexicon::current())
 }
 
+/// `lexeme`, lexed under `from`'s lexicon, respelled into `to`'s.
+fn across(from: u64, lexeme: &str, to: u64) -> Result<Option<String>, String> {
+    respelled(Lexicon::for_epoch(from), lexeme, Lexicon::for_epoch(to))
+}
+
 #[test]
 fn a_comment_keeps_its_spelling_when_the_introducer_is_unchanged() {
-    assert_eq!(into_current(Lexicon::current(), "# c\n").unwrap(), None);
+    assert_eq!(across(20, "# c\n", 21).unwrap(), None);
 }
 
 #[test]
 fn a_comment_takes_the_introducer_of_the_target_lexicon() {
-    // `divergent` comments with `;`; the current lexicon comments with `#`.
-    // Only the introducer moves — the rest of the line is the author's text.
+    // Only the introducer moves; the rest of the line is the author's text.
+    assert_eq!(across(21, "# c\n", 22).unwrap(), Some("; c\n".to_string()));
+}
+
+#[test]
+fn a_comment_takes_the_target_introducer_for_its_whole_leading_run() {
+    // `##` is one introducer run. Respelling its first byte alone gives
+    // `;#`, which no Lisp writes.
     assert_eq!(
-        into_current(Lexicon::divergent(), "; c\n").unwrap(),
-        Some("# c\n".to_string())
+        across(20, "## doc # aside\n", 22).unwrap(),
+        Some(";; doc # aside\n".to_string())
     );
 }
 
 #[test]
-fn a_token_the_target_cannot_spell_is_refused_not_left_alone() {
-    // `;` splices under one lexicon and starts a comment under the other,
-    // so there is no text to put in its place. Answering "unchanged" would
-    // leave the byte where it is and silently change what the file means.
-    let err = respelled(Lexicon::current(), ";", Lexicon::divergent()).unwrap_err();
-    assert!(err.contains(';'), "{err}");
+fn a_semicolon_splice_becomes_three_dots() {
+    for to in [21, 22] {
+        assert_eq!(across(20, ";", to).unwrap(), Some("...".to_string()));
+        assert_eq!(across(20, ",;", to).unwrap(), Some(",...".to_string()));
+    }
+    // Epochs 21 and 22 spell the splice alike.
+    assert_eq!(across(21, "...", 22).unwrap(), None);
+    assert_eq!(across(21, ",...", 22).unwrap(), None);
 }
 
 #[test]
-fn a_fused_unquote_splice_the_target_cannot_spell_is_refused() {
-    let err = respelled(Lexicon::current(), ",;", Lexicon::no_semicolon()).unwrap_err();
-    assert!(err.contains(",;"), "{err}");
+fn a_symbol_that_starts_with_three_dots_has_no_spelling_from_epoch_21() {
+    // Epoch 21 reads `...xs` as a splice. Leaving the bytes in place would
+    // keep a file that parses and means something else.
+    let err = across(20, "...xs", 22).unwrap_err();
+    assert!(err.contains("...xs"), "{err}");
+    // A symbol with the dots inside it lexes as one symbol under both.
+    assert_eq!(across(20, "a...b", 22).unwrap(), None);
 }
 
 /// The newest lexicon that drops the backslash of an unknown escape.

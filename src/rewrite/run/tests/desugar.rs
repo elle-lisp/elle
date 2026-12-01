@@ -1,21 +1,27 @@
-// audited: 2026-11-18
+// audited: 2026-11-30
 //! Tests for the shorthand desugar pass of `elle rewrite`: a shorthand a rule names becomes the form it stands for.
 //!
 //! docs/impl/lexicon.md
 
 use super::*;
 
-/// `source` read under the current lexicon, with `shorthands` spelled out.
+/// `source` read under epoch 20, whose splice is `;`, with `shorthands`
+/// spelled out.
 ///
 /// No epoch declares a `Desugar` rule yet, so these tests name the shorthand
 /// directly rather than reach the pass through the migration table.
 fn desugared(source: &str, shorthands: &[Token<'static>]) -> String {
-    let edits = collect_desugar_edits(read_under(source, Lexicon::current()), shorthands).unwrap();
+    let edits = collect_desugar_edits(epoch_20(source), shorthands).unwrap();
     applied(source, edits)
 }
 
-/// The rule an epoch that takes `;` away from the splice would carry:
-/// `;x` → `(splice x)`.
+/// `source` as a file read under epoch 20.
+fn epoch_20(source: &str) -> SourceText<'_> {
+    read_under(source, Lexicon::for_epoch(20))
+}
+
+/// The rule an epoch that took the splice away could carry: `;x` becomes
+/// `(splice x)`.
 fn splice_only() -> Vec<Token<'static>> {
     vec![Token::Splice]
 }
@@ -94,8 +100,7 @@ fn a_shorthand_with_no_form_after_it_is_left_alone() {
     // is the trap: it is a token, so a walk that only checked "is there a
     // next token" would wrap it and emit `(f (splice ))`.
     let source = "(f ;)\n";
-    let edits =
-        collect_desugar_edits(read_under(source, Lexicon::current()), &splice_only()).unwrap();
+    let edits = collect_desugar_edits(epoch_20(source), &splice_only()).unwrap();
     assert!(edits.is_empty());
 }
 
@@ -104,32 +109,25 @@ fn a_shorthand_at_end_of_input_is_left_alone() {
     // Nothing follows at all. The walk must notice before it indexes past
     // the end of the token stream.
     let source = "(f ;";
-    let edits =
-        collect_desugar_edits(read_under(source, Lexicon::current()), &splice_only()).unwrap();
+    let edits = collect_desugar_edits(epoch_20(source), &splice_only()).unwrap();
     assert!(edits.is_empty());
 }
 
 #[test]
-fn a_shorthand_a_desugar_rule_owns_is_not_refused_by_the_respelling() {
-    // The two passes divide the same token. `respell` refuses `;` because the
-    // target lexicon has no bytes for it. That is right when nothing else
-    // handles it, and wrong once a `Desugar` rule does: the refusal would
-    // abort the rewrite before the desugar pass could run at all.
+fn a_shorthand_a_desugar_rule_owns_is_not_respelled() {
+    // The two passes divide the same token. `respell` spells this `;` as
+    // `...`, and that edit would overlap the one the desugar pass makes over
+    // the same bytes, which aborts the rewrite.
     let source = "(f ;xs)\n";
-    let edits = collect_lexical_edits(
-        read_under(source, Lexicon::current()),
-        Lexicon::divergent(),
-        &splice_only(),
-    )
-    .unwrap();
+    let edits =
+        collect_lexical_edits(epoch_20(source), Lexicon::for_epoch(22), &splice_only()).unwrap();
     assert!(edits.is_empty());
 }
 
 #[test]
 fn a_source_without_the_shorthand_needs_no_edits() {
     let source = "(f args)\n";
-    let edits =
-        collect_desugar_edits(read_under(source, Lexicon::current()), &splice_only()).unwrap();
+    let edits = collect_desugar_edits(epoch_20(source), &splice_only()).unwrap();
     assert!(edits.is_empty());
 }
 

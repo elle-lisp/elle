@@ -1,4 +1,4 @@
-// audited: 2026-11-22
+// audited: 2026-11-30
 //! Which calls become their callee's body: a known, non-recursive function at
 //! an arity its body closes for, and nothing else.
 //!
@@ -116,7 +116,7 @@ fn three_operands_to_an_arithmetic_wrapper_keep_the_call() {
 
 /// A comparison's general arm closes, so three operands graft. `apply` is a
 /// macro, so the rest of the chain is compared through the spliced call
-/// `(< b ;more)`, which is the one call to the wrapper left.
+/// `(< b ...more)`, which is the one call to the wrapper left.
 ///
 /// The counter-factual: counting a call to `apply` passed on no tree at all,
 /// because no such call exists once the macro expands.
@@ -136,7 +136,7 @@ fn three_operands_to_a_comparison_graft_to_one_spliced_call() {
 
 #[test]
 fn a_spliced_operand_keeps_the_call() {
-    let src = "(defn h [a] (+ a ;[1])) (h 1)";
+    let src = "(defn h [a] (+ a ...[1])) (h 1)";
     let (hir, arena) = compiled(src);
     assert!(
         count_calls_to(&hir, &arena, "+") > 0,

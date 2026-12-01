@@ -1,6 +1,6 @@
-// audited: 2026-10-25
-//! Tests for the doc generator's fallback: the text it prints for a node
-//! with no source text to copy.
+// audited: 2026-11-30
+//! Tests for the text the doc generator prints for a node with no source text
+//! to copy, and for a prefix whose source wrote it.
 //!
 //! docs/fmt.md
 //! docs/impl/lexicon.md
@@ -47,4 +47,40 @@ fn a_mutable_string_with_no_source_text_keeps_its_prefix() {
         printed(Syntax::string_mut(&a, "é'", Span::synthetic())),
         "@\"é'\""
     );
+}
+
+#[test]
+fn a_splice_with_no_source_text_takes_the_current_spelling() {
+    let (_home, a) = SyntaxHeap::with_arena();
+    let symbol = Syntax::symbol(&a, "x", Span::synthetic());
+    let x = a.node(symbol);
+    let config = FormatterConfig::default();
+    for (kind, want) in [
+        (SyntaxKind::Splice(x), "...x"),
+        (SyntaxKind::UnquoteSplicing(x), ",...x"),
+    ] {
+        // The attachment pass gives a prefixed node its form as a child.
+        let mut node = AnnotatedSyntax::bare(Syntax::new(kind, Span::synthetic()));
+        node.children.push(AnnotatedSyntax::bare(symbol));
+        let doc = format_forms(&[node], &[], "", &config);
+        assert_eq!(super::super::render::render(&doc, &config), want);
+    }
+}
+
+#[test]
+fn a_prefix_keeps_the_spelling_its_source_wrote() {
+    // `elle fmt --no-epoch` leaves a file at the epoch it declares, so each
+    // prefix keeps that epoch's spelling. The current spelling would turn an
+    // epoch-20 splice into a symbol.
+    for source in [
+        "(elle/epoch 20)\n(f ;xs `(a ,;ys))\n",
+        "(elle/epoch 21)\n(f ...xs `(a ,...ys))\n",
+        "(f ...xs `(a ,...ys) (splice zs))\n",
+    ] {
+        let config = FormatterConfig::default();
+        assert_eq!(
+            crate::formatter::format_code(source, &config).unwrap(),
+            source
+        );
+    }
 }

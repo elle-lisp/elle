@@ -1,3 +1,9 @@
+// audited: 2026-11-30
+//! Tests that each special form formats to a fixed point, and that each
+//! collection and quoting form keeps its shape.
+//!
+//! docs/fmt.md
+
 use super::*;
 
 // ── Idempotency tests for each special form ─────────────────
@@ -164,7 +170,7 @@ fn test_format_nested_quote() {
 #[test]
 fn test_format_quasiquote() {
     let config = FormatterConfig::default();
-    let formatted = format_code("`(foo ,bar ;baz)", &config).unwrap();
+    let formatted = format_code("`(foo ,bar ...baz)", &config).unwrap();
     let second = format_code(&formatted, &config).unwrap();
     assert_eq!(formatted, second);
 }

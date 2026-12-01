@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-11-30
 //! Source positions and HIR lookups for the `compile/*` queries and rewrites: name spans, line offsets, named lambdas.
 //!
 //! docs/analysis/agent-reasoning.md
@@ -311,3 +311,6 @@ pub(crate) fn find_matching_paren(source: &str, start: usize) -> Option<usize> {
     }
     None
 }
+
+#[cfg(test)]
+mod tests;

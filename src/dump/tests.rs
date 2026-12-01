@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-30
 //! `render_all` yields every pipeline artifact for a compiling form, and no lowered stage for one that does not read.
 //!
 //! docs/test-runner.md
@@ -52,4 +52,15 @@ fn render_all_on_uncompilable_source_omits_lowered_stages() {
         !dumps.contains_key("lir"),
         "uncompilable source yielded lir"
     );
+}
+
+#[test]
+fn a_spliced_argument_prints_in_the_current_spelling() {
+    // The fhir dump is text a reader compares with the source it wrote.
+    let mut rt = setup();
+    let (_vm, symbols, cctx) = rt.parts();
+    let dumps = render_all("(defn f [g xs] (g ...xs))", "<test>", symbols, cctx);
+    let fhir = dumps.get("fhir").expect("fhir artifact present");
+    assert!(fhir.contains(" ...xs"), "{fhir}");
+    assert!(!fhir.contains(';'), "{fhir}");
 }

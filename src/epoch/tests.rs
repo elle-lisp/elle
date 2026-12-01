@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-11-30
 //! Tests for the epoch declaration: extracting it, the prescan's frozen
 //! grammar, and the check that the declaration chose the lexicon.
 //!
@@ -202,7 +202,7 @@ fn a_declaration_below_a_comment_is_allowed_when_it_names_the_current_lexicon() 
     // The prescan cannot see this declaration and answers CURRENT_EPOCH. The
     // declaration selects the same lexicon, so the file was read the way its
     // author meant.
-    let source = format!("# what this file is\n(elle/epoch {CURRENT_EPOCH})\n(def x 1)");
+    let source = format!("; what this file is\n(elle/epoch {CURRENT_EPOCH})\n(def x 1)");
     assert_eq!(prescan_epoch(&source).unwrap(), CURRENT_EPOCH);
     check_lexicon_agreement(&forms_of(&source), &source, "t.lisp").unwrap();
 }
@@ -210,12 +210,12 @@ fn a_declaration_below_a_comment_is_allowed_when_it_names_the_current_lexicon() 
 #[test]
 fn a_declaration_below_a_comment_is_refused_when_its_epoch_lexes_differently() {
     // The prescan cannot see this declaration, so the file was lexed under
-    // the current rules. Epoch 12 reads string escapes by other rules, so a
-    // `"\x41"` in this file would already hold a string its author never
-    // wrote. This is the refusal reached through two registered epochs.
-    let source = "# what this file is\n(elle/epoch 12)\n(def x 1)";
+    // the current rules. Epoch 20 reads that `;` as a splice, so the file's
+    // first form would be a splice its author never wrote. This is the
+    // refusal reached through two registered epochs.
+    let source = "; what this file is\n(elle/epoch 20)\n(def x 1)";
     let err = check_lexicon_agreement(&forms_of(source), source, "t.lisp").unwrap_err();
-    assert!(err.contains("(elle/epoch 12)"), "{err}");
+    assert!(err.contains("(elle/epoch 20)"), "{err}");
     assert!(err.contains("shebang"), "{err}");
 }
 
@@ -244,16 +244,14 @@ fn agreeing_lexicons_accept_a_pair_of_different_epochs() {
 
 #[test]
 fn differing_lexicons_refuse_the_file_and_name_the_fix() {
-    // `divergent` is a lexicon no registered epoch has, so this pins the
-    // refusal whichever epochs happen to lex differently.
     let err = refuse_mismatch(
-        EpochLexicon::with_lexicon(3, rules::Lexicon::divergent()),
+        EpochLexicon::of(21),
         EpochLexicon::of(CURRENT_EPOCH),
         "t.lisp",
     )
     .unwrap_err();
     assert!(err.contains("t.lisp"), "{err}");
-    assert!(err.contains("(elle/epoch 3)"), "{err}");
+    assert!(err.contains("(elle/epoch 21)"), "{err}");
     assert!(err.contains(&format!("epoch {}", CURRENT_EPOCH)), "{err}");
     assert!(err.contains("shebang"), "{err}");
 }

@@ -1,3 +1,9 @@
+// audited: 2026-11-30
+// Higher-order functions over generated values: map, filter and fold, a var
+// inside a callback, and a parameter name two functions share.
+//
+// docs/functions.md
+
 use super::*;
 
 proptest! {
@@ -160,12 +166,12 @@ proptest! {
     }
 
     // ============================================================================
-    // Define-in-Fold Bug Tests (BUGBUG.md)
+    // A var inside a callback
     // ============================================================================
 
     #[test]
     fn define_inside_fold_lambda(a in 1i64..10, b in 1i64..10, c in 1i64..10) {
-        // Bug: define inside a fold lambda should work
+        // A var inside a fold callback binds afresh on each call.
         let expr = format!(
             "(fold (fn (acc x)
                      (begin
@@ -183,7 +189,7 @@ proptest! {
 
     #[test]
     fn nested_define_in_fold(a in 1i64..5, b in 1i64..5) {
-        // Bug: multiple defines inside fold lambda
+        // Several vars inside one fold callback.
         let expr = format!(
             "(fold (fn (acc x)
                      (begin
@@ -202,7 +208,7 @@ proptest! {
 
     #[test]
     fn function_with_define_called_from_fold(a in 1i64..10, b in 1i64..10) {
-        // Bug: calling a function that has internal defines from within fold
+        // A function with vars of its own, called from a fold callback.
         let expr = format!(
             "(begin
                (def process (fn (x)
@@ -223,7 +229,7 @@ proptest! {
 
     #[test]
     fn nested_fold_with_define(a in 1i64..5, b in 1i64..5) {
-        // Bug: nested folds with defines in inner lambda
+        // Nested folds, with a var in the inner callback.
         let expr = format!(
             "(fold (fn (outer-acc outer-x)
                      (+ outer-acc
@@ -247,7 +253,7 @@ proptest! {
 
     #[test]
     fn define_in_fold_with_string_ops(a in 1i64..5, b in 1i64..5) {
-        // Similar to elle-doc's pattern: fold with string-append and internal defines
+        // A fold that builds a string, with vars in its callback.
         let h = elle::primitives::ctx::TestHeap::new();
         let expr = format!(
             "(fold (fn (acc x)
@@ -268,7 +274,7 @@ proptest! {
 
     #[test]
     fn map_with_internal_define(a in 1i64..10, b in 1i64..10, c in 1i64..10) {
-        // Bug may also affect map
+        // A var inside a map callback.
         let expr = format!(
             "(fold + 0 (map (fn (x)
                               (begin
@@ -285,7 +291,7 @@ proptest! {
 
     #[test]
     fn filter_with_internal_define(a in -10i64..10, b in -10i64..10, c in -10i64..10) {
-        // Bug may also affect filter
+        // A var inside a filter callback.
         let expr = format!(
             "(length (filter (fn (x)
                                (begin
@@ -302,17 +308,13 @@ proptest! {
     }
 
     // ============================================================================
-    // Parameter Name Collision Bug (Regression Test)
+    // A parameter name two functions share
     // ============================================================================
 
     #[test]
     fn parameter_name_collision_in_higher_order(a in 1i64..10, b in 1i64..10, c in 1i64..10) {
-        // Bug: When outer function parameter name matches inner function parameter name,
-        // variable resolution fails.
-        //
-        // fold-acc has parameter "acc"
-        // process has parameter "acc" (collision)
-        // When fold-acc calls (f acc ...), incorrect binding occurs.
+        // fold-acc and process each have a parameter `acc`, and fold-acc calls
+        // (f acc ...): each name resolves to its own function's parameter.
         let expr = format!(
             "(begin
                (def process (fn (acc x)
@@ -320,7 +322,7 @@ proptest! {
                    (var doubled (* x 2))
                    (+ acc doubled))))
                
-                ## This should work but fails due to name collision
+                ; fold-acc and process both name a parameter acc.
                 (def fold-acc (fn (f acc lst)
                   (if (empty? lst)
                     acc

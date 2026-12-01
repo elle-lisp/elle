@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-30
 //! What a call proves about its callee's parameters when operands and
 //! parameters do not line up, and when the program rebinds a name.
 //!
@@ -44,8 +44,8 @@ fn a_missing_optional_operand_contributes_nil() {
 /// written position, so `b` took the `2` and the string reached `%bit-and`.
 #[test]
 fn an_operand_at_or_after_a_splice_proves_nothing() {
-    compiles("(defn f [a b] (%bit-and a 1)) (f 1 ;[2])");
-    let err = rejected("(defn f [a b] (%bit-and b 1)) (f ;[1 \"s\"] 2)");
+    compiles("(defn f [a b] (%bit-and a 1)) (f 1 ...[2])");
+    let err = rejected("(defn f [a b] (%bit-and b 1)) (f ...[1 \"s\"] 2)");
     assert!(err.contains("%bit-and"), "{err}");
 }
 

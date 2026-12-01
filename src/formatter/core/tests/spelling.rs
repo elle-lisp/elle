@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-30
 //! A quoting form keeps the spelling its source wrote: the prefix or the list.
 //!
 //! docs/impl/syntax.md
@@ -15,7 +15,7 @@ fn a_quoting_form_keeps_the_spelling_its_source_wrote() {
         "(quote x)\n",
         "'x\n",
         "(quasiquote (a (unquote b) (unquote-splicing c)))\n",
-        "`(a ,b ,;c)\n",
+        "`(a ,b ,...c)\n",
         "(f '(quote y) `(unquote z))\n",
     ] {
         assert_formats(text, text);

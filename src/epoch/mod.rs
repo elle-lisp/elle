@@ -143,11 +143,8 @@ pub fn prescan_epoch(source: &str) -> Result<u64, String> {
     }
 }
 
-/// An epoch paired with the lexicon it selects.
-///
-/// The mismatch check compares two of these. Carrying the lexicon beside
-/// its epoch lets a test build a pair no registered epoch produces, so the
-/// refusal is pinned whichever registered epochs happen to lex differently.
+/// An epoch paired with the lexicon it selects. The mismatch check compares
+/// two of these.
 #[derive(Clone, Copy)]
 struct EpochLexicon {
     epoch: u64,
@@ -161,12 +158,6 @@ impl EpochLexicon {
             epoch,
             lexicon: rules::Lexicon::for_epoch(epoch),
         }
-    }
-
-    /// A pair no registered epoch produces, for reaching the refusal path.
-    #[cfg(test)]
-    fn with_lexicon(epoch: u64, lexicon: rules::Lexicon) -> Self {
-        EpochLexicon { epoch, lexicon }
     }
 }
 

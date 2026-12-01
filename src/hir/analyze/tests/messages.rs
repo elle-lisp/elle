@@ -1,5 +1,5 @@
-// audited: 2026-10-22
-//! The wording of the analyzer's signal refusals: a bound, a ceiling, a bad spec, a wrong count.
+// audited: 2026-11-30
+//! The wording of the analyzer's refusals: a bound, a ceiling, a bad spec, a wrong count, a stray splice.
 //!
 //! docs/signals/inference.md
 //!
@@ -100,4 +100,18 @@ fn a_wrong_count_names_the_callee_and_both_counts() {
         "(defn g [] (identity 1 2))",
         "arity error: identity expects 1 argument, got 2",
     );
+}
+
+#[test]
+fn a_splice_where_nothing_spreads_it_names_where_one_may_go() {
+    // Counter-factual: the message told the author to comment with `#`, which
+    // epoch 22 reserves for dispatch.
+    for source in ["(def xs [1]) ...xs", "(def xs [1]) (splice xs)"] {
+        let message = refusal(source);
+        assert!(
+            message.contains("a splice spreads only into a call or a collection literal"),
+            "{source} was refused with {message:?}"
+        );
+        assert!(!message.contains('#'), "{source}: {message}");
+    }
 }

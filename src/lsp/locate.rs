@@ -1,4 +1,7 @@
+// audited: 2026-11-30
 //! Shared cursor→symbol resolution for the position-based LSP providers.
+//!
+//! src/lsp/overview.md
 //!
 //! Hover, go-to-definition, find-references and rename all answer the same
 //! first question: *which symbol is under the cursor?* They share this one
@@ -162,3 +165,6 @@ pub(crate) fn name_range(loc: &SourceLoc, name_len: usize) -> Value {
 pub(crate) fn location(loc: &SourceLoc, name_len: usize) -> Value {
     json!({ "uri": loc_uri(loc), "range": name_range(loc, name_len) })
 }
+
+#[cfg(test)]
+mod tests;

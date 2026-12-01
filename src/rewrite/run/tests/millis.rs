@@ -1,4 +1,4 @@
-// audited: 2026-11-17
+// audited: 2026-11-30
 //! Tests for the epoch 14 rewrite of real source text: a duration in milliseconds becomes a `:timeout` in seconds.
 //!
 //! docs/epochs.md
@@ -15,7 +15,7 @@ fn a_keyword_literal_is_rewritten_in_place() {
     // Only the number changes. The comment after the call is the author's.
     assert_eq!(
         rewritten_from_13("(port/read p 64 :timeout 500) # half a second\n"),
-        "(port/read p 64 :timeout 0.5) # half a second\n"
+        "(port/read p 64 :timeout 0.5) ; half a second\n"
     );
     assert_eq!(
         rewritten_from_13("(tcp/connect h 80 :sndbuf 4096 :timeout 5000)\n"),

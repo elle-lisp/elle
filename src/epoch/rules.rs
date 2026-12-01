@@ -132,30 +132,6 @@ fn no_spelling(lexeme: &str) -> String {
     )
 }
 
-/// Lexicons that match no registered epoch. Tests lex under them to prove
-/// the lexer consults its lexicon rather than hard-coding the rules.
-#[cfg(test)]
-impl Lexicon {
-    /// `;` comments, and nothing splices.
-    pub(crate) fn divergent() -> Lexicon {
-        Lexicon {
-            comment_char: ';',
-            semicolon_splices: false,
-            comma_semicolon_fuses: false,
-            ..Lexicon::current()
-        }
-    }
-
-    /// `;` has no meaning at all: not a comment, not a splice.
-    pub(crate) fn no_semicolon() -> Lexicon {
-        Lexicon {
-            semicolon_splices: false,
-            comma_semicolon_fuses: false,
-            ..Lexicon::current()
-        }
-    }
-}
-
 /// A token-level change an epoch made, for the reader of a changelog.
 ///
 /// The rewrite itself comes from `Lexicon::respell`; this only names the

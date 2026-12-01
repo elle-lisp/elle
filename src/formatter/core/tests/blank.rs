@@ -1,4 +1,4 @@
-// audited: 2026-10-25
+// audited: 2026-11-30
 //! A blank line survives where the layout starts a line, and never decides
 //! the layout.
 //!
@@ -37,9 +37,9 @@ fn a_blank_line_does_not_break_a_group() {
 fn a_blank_line_survives_where_a_line_starts() {
     for src in [
         "(defn f []\n  (a)\n\n  (b))\n",
-        "(begin\n  # one\n\n  # two\n  (a))\n",
-        "(begin\n  (a)\n\n  # c\n  )\n",
-        "(a)\n\n# c\n\n# d\n",
+        "(begin\n  ; one\n\n  ; two\n  (a))\n",
+        "(begin\n  (a)\n\n  ; c\n  )\n",
+        "(a)\n\n; c\n\n; d\n",
     ] {
         assert_formats(src, src);
     }
@@ -48,30 +48,30 @@ fn a_blank_line_survives_where_a_line_starts() {
 #[test]
 fn a_blank_line_before_a_comment_in_a_joined_slot_survives() {
     // The comment starts a line, so the blank line above it does too.
-    assert_formats("(f\n\n  # c\n  a)", "(f\n\n   # c\n   a)\n");
+    assert_formats("(f\n\n  ; c\n  a)", "(f\n\n   ; c\n   a)\n");
 }
 
 #[test]
 fn blank_lines_at_the_end_of_a_file_are_dropped() {
-    assert_formats("(a)\n# c\n\n\n", "(a)\n# c\n");
+    assert_formats("(a)\n; c\n\n\n", "(a)\n; c\n");
 }
 
 /// Formatted programs with no blank line and no multi-line string, so that a
 /// blank line added or removed changes only the layout under test.
 const CORPUS: &[&str] = &[
-    "(defn pick [x]\n  (cond\n    (= x 1) :one\n    true\n      # every other value\n      :other))\n",
-    "(defn parity [n]\n  (cond\n    (even? n)  # zero counts as even\n      :even\n    :odd))\n",
-    "(let [x 1\n      y\n        # c\n        2]\n  (when (> x 0) (push seen x))\n  (+ x y))\n",
-    "(def total\n  (+ 1  # the base\n     2))\n",
-    "(def steps\n  [:fetch\n   :parse\n   # last\n   ])\n",
-    "{:a 1\n :b\n   # c\n   2}\n",
-    "(f :a\n     # c\n     1 2)\n",
-    "(f a  # c\n   b c)\n",
-    "(begin\n  (a)  # x\n  # y\n  )\n",
-    "(parameterize\n  # c\n  ((p 1))\n  x)\n",
-    "(each item in [1 2 3]\n  # one item\n  (push seen item))\n",
-    "(fn [x]  # c\n  x)\n",
-    "(a)  # x\n# y\n",
+    "(defn pick [x]\n  (cond\n    (= x 1) :one\n    true\n      ; every other value\n      :other))\n",
+    "(defn parity [n]\n  (cond\n    (even? n)  ; zero counts as even\n      :even\n    :odd))\n",
+    "(let [x 1\n      y\n        ; c\n        2]\n  (when (> x 0) (push seen x))\n  (+ x y))\n",
+    "(def total\n  (+ 1  ; the base\n     2))\n",
+    "(def steps\n  [:fetch\n   :parse\n   ; last\n   ])\n",
+    "{:a 1\n :b\n   ; c\n   2}\n",
+    "(f :a\n     ; c\n     1 2)\n",
+    "(f a  ; c\n   b c)\n",
+    "(begin\n  (a)  ; x\n  ; y\n  )\n",
+    "(parameterize\n  ; c\n  ((p 1))\n  x)\n",
+    "(each item in [1 2 3]\n  ; one item\n  (push seen item))\n",
+    "(fn [x]  ; c\n  x)\n",
+    "(a)  ; x\n; y\n",
 ];
 
 fn without_blank_lines(text: &str) -> String {

@@ -189,13 +189,13 @@ fn test_macro_cache_atom_args_falsy() {
 
 /// Verify rest-param macros work correctly with the cache.
 /// Uses compile_file to ensure the standard library is loaded around the
-/// splice (,;) the template spreads into a `list` call.
+/// splice (`,...`) the template spreads into a `list` call.
 #[test]
 fn test_macro_cache_rest_params() {
     crate::value::arena::with_test_region(|| {
         let mut symbols = SymbolTable::new();
         let source = r#"
-        (defmacro my-begin (& forms) `(begin ,;forms))
+        (defmacro my-begin (& forms) `(begin ,...forms))
         (my-begin 1 2 3)
     "#;
         let mut cctx = crate::pipeline::CompileCtx::new(&mut symbols);
@@ -213,9 +213,8 @@ fn test_macro_cache_rest_params() {
 /// (`expand_macro_call`) and the result is deep-copied to Syntax via
 /// `from_value` before that region frees, so each wrapped compound arg is an
 /// ordinary mortal allocation reclaimed with the transient region. After warming
-/// the transformer
-/// cache, repeated expansion must leave the live heap-object count flat; the old
-/// per-expansion leak grew it ~1 object/expansion.
+/// the transformer cache, repeated expansion must leave the live heap-object
+/// count flat; a leaking wrapping grows it by about one object per expansion.
 #[test]
 fn test_macro_arg_wrapping_does_not_leak() {
     crate::value::arena::with_test_region(|| {

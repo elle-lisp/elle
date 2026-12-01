@@ -47,6 +47,20 @@ fn epoch_20_carries_no_rule_and_its_summary_names_the_pattern_change() {
         assert!(epoch_20.summary.contains(words), "{}", epoch_20.summary);
     }
 }
+#[test]
+fn epochs_21_and_22_each_carry_one_lexical_change_and_no_tree_rule() {
+    // Respelling carries both changes, so a tree rule would rewrite what a
+    // rewrite of the tokens already wrote.
+    let found: Vec<&Migration> = migrations_in_range(20, 22).collect();
+    let [epoch_21, epoch_22] = found[..] else {
+        panic!("epochs 21 and 22 hold {} migrations", found.len());
+    };
+    for (migration, words) in [(epoch_21, "..."), (epoch_22, "comment")] {
+        assert!(migration.rules.is_empty(), "epoch {}", migration.epoch);
+        assert_eq!(migration.lexical.len(), 1, "epoch {}", migration.epoch);
+        assert!(migration.summary.contains(words), "{}", migration.summary);
+    }
+}
 
 #[test]
 fn test_empty_range() {

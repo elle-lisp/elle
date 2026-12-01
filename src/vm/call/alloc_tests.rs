@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-30
 //! A warm interpreted call allocates nothing on the Rust heap, whatever its callee.
 //!
 //! docs/impl/spares.md
@@ -45,7 +45,7 @@ const PROGRAM: &str = "(defn spin [n] (if (= n 0) 0 (spin (- n 1)))) \
                         bit/and \
                         (fn [g xs n] \
                           (var k 0) \
-                          (while (< k n) (g ;xs) (assign k (inc k))) \
+                          (while (< k n) (g ...xs) (assign k (inc k))) \
                           k) \
                         [1 2] \
                         (fn [a b] (sink kept a)) \

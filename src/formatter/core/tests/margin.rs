@@ -1,4 +1,4 @@
-// audited: 2026-10-27
+// audited: 2026-11-30
 //! Every line inside a form starts right of the form's open delimiter, and
 //! the check that `assert_formats` runs on every output it is given.
 //!
@@ -104,7 +104,7 @@ fn the_check_finds_an_argument_at_its_calls_paren() {
 
 #[test]
 fn the_check_finds_a_comment_at_its_forms_paren() {
-    assert_eq!(lines_left_of_open("(f a\n# c\n b)"), ["# c"]);
+    assert_eq!(lines_left_of_open("(f a\n; c\n b)"), ["; c"]);
 }
 
 #[test]
