@@ -407,10 +407,10 @@ The MCP server exposes what the compiler already computes. Elle's compilation pi
                 (println total))")
 (def a (compile/analyze my-code {:file "my-code.lisp"}))
 
-(assert (get (compile/signal a :my-function) :io))            # it prints
+(assert (get (compile/signal a :my-function) :io))            ; it prints
 (assert (not (any? (fn [c] (= :source (get c :origin)))
-                   (compile/captures a :my-function))))       # it names nothing it closes over
-(assert (not (empty? (compile/callees a :my-function))))      # it calls range, println, ...
+                   (compile/captures a :my-function))))       ; it names nothing it closes over
+(assert (not (empty? (compile/callees a :my-function))))      ; it calls range, println, ...
 ```
 
 See [Design Philosophy](philosophy.md) for why Elle is designed this way, and [Agent Reasoning](analysis/agent-reasoning.md) for how agents use the MCP server in practice.

@@ -17,9 +17,9 @@ Error values are structs with three standard fields:
 
 ```lisp
 (def http-failure
-  {:error   :http-error              # module/category — which subsystem failed
-   :reason  :malformed-header        # specific condition — what went wrong
-   :message "malformed header"})     # human-readable summary (for logs/REPL)
+  {:error   :http-error              ; module/category — which subsystem failed
+   :reason  :malformed-header        ; specific condition — what went wrong
+   :message "malformed header"})     ; human-readable summary (for logs/REPL)
 ```
 
 **`:error`** is the genus. Match on this for broad catch-all handling:
@@ -264,7 +264,7 @@ Errors bubble up through the call stack until caught.
 (defn make-person [name age]
   {:name name :age (validate age)})
 
-# the error propagates from validate through make-person
+; the error propagates from validate through make-person
 (def person-err (try (make-person "Bob" -5) (catch e e)))
 (assert (= person-err:error :invalid))
 (assert (= person-err:reason :negative-age))

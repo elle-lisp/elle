@@ -52,10 +52,10 @@ through the file front end and returns the error it reports:
     (assert (not ok?) "the source compiles")
     (get err :message)))
 
-# Provably wrong: a string is never a Number.
+; Provably wrong: a string is never a Number.
 (assert (string/contains? (rejects "(%add \"a\" 3)")
                           "%add: operand 1 is not a proven number (inferred: string)"))
-# Unprovable: x and y have no inferred type here.
+; Unprovable: x and y have no inferred type here.
 (assert (string/contains? (rejects "(defn f [x y] (%add x y))")
                           "%add: operand 1 is not a proven number (inferred: unknown)"))
 ```
@@ -139,8 +139,8 @@ Inference discharges contracts from:
     (%div x 2)))
 (assert (= (half 10) 5) "guard-narrowed %div lowers to the opcode")
 
-# No caller proves x here, so the guard alone must: the raise sits in a
-# binding, and the guard still diverges.
+; No caller proves x here, so the guard alone must: the raise sits in a
+; binding, and the guard still diverges.
 (compile/whole-module "(defn parity [x]
                           (when (%not (%int? x))
                             (let [e (error {:error :type-error :message \"no\"})]
@@ -266,15 +266,15 @@ polymorphic meaning.
   "How many times part occurs in text."
   (- (length (string/split text part)) 1))
 
-# put on a proven @struct keeps the one arm the container's type selects.
+; put on a proven @struct keeps the one arm the container's type selects.
 (def stored (fhir "(defn g [] (let [s @{}] (put s :x 1) s))\n(g)"))
 (assert (string/contains? stored "%put-struct-mut"))
 (assert (= 0 (occurrences stored "put#")) "the call to put is gone")
-# Every caller passes an int, so both operands are proven and only %add is left.
+; Every caller passes an int, so both operands are proven and only %add is left.
 (def proven (fhir "(defn h [a b] (+ a b))\n(h 1 2)"))
 (assert (< 0 (occurrences proven "(%add ")))
 (assert (= 0 (occurrences proven "(emit ")) "no guard is left to raise")
-# One caller passes a string, so nothing proves a, and the guards stay.
+; One caller passes a string, so nothing proves a, and the guards stay.
 (def guarded (fhir "(defn h [a b] (+ a b))\n(h 1 2)\n(h \"s\" 2)"))
 (assert (< 0 (occurrences guarded "(emit ")) "the guards raise at run time")
 ```
@@ -288,7 +288,7 @@ errors the body could raise.
 ```lisp
 (defn plus [a b] (+ a b))
 (assert (= (string (+ -0.0 -0.0)) "-0.0") "the dissolved +")
-(assert (= (string (plus ;[-0.0 -0.0])) "-0.0")
+(assert (= (string (plus ...[-0.0 -0.0])) "-0.0")
         "a spliced call is not grafted, so nothing proves a or b")
 ```
 

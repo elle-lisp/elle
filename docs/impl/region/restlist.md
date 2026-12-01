@@ -70,7 +70,7 @@ else, because one region per cell is always correct.
 
 (defn ordered? [a b & more]
   "Admitted: empty? and a spliced call read the list."
-  (if (empty? more) (< a b) (and (< a b) (ordered? b ;more))))
+  (if (empty? more) (< a b) (and (< a b) (ordered? b ...more))))
 
 (assert (= (count-args 1 2 3) 3) "the count")
 (assert (ordered? 1 2 3 4) "ascending")

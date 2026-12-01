@@ -14,20 +14,20 @@ The expander finds a macro by the spelling of a form's head, in one table for
 the whole unit. Each claim below runs as written:
 
 ```lisp
-# A local binding does not shadow a macro.
+; A local binding does not shadow a macro.
 (assert (= 2 (let [when (fn [a b] :local)] (when 1 2))))
 
-# A macro and a variable of one name are two things.
+; A macro and a variable of one name are two things.
 (assert (= [1 2] (eval '(begin (def m 1) (defmacro m [] 2) [m (m)]))))
 
-# A definition in a function body reaches the code after that function.
+; A definition in a function body reaches the code after that function.
 (assert (= 1 (eval '(begin (defn f [] (defmacro inner [] 1) (inner)) (inner)))))
 
-# A symbol argument is not its datum.
+; A symbol argument is not its datum.
 (defmacro is-foo? (x) (= x 'foo))
 (assert (not (is-foo? foo)))
 
-# A user macro replaces one that a prelude template uses.
+; A user macro replaces one that a prelude template uses.
 (assert (= :hijacked
            (eval '(begin (defmacro if-let (& xs) :hijacked) (when-let [x 1] x)))))
 ```

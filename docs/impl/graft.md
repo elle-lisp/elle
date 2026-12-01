@@ -24,21 +24,21 @@ over proven operands ends as the one `%`-op its body reaches:
   "Whether src compiles through the file front end."
   (first (protect (compile/whole-module src "<doc>"))))
 
-# Every caller passes an int, so the operands are proven and only %add is left.
+; Every caller passes an int, so the operands are proven and only %add is left.
 (def proven (fhir "(defn h [a b] (+ a b))\n(h 1 2)"))
 (assert (< 0 (occurrences proven "(%add ")) "the op survives")
 (assert (= 0 (occurrences proven "+#")) "the call to + is gone")
 (assert (= 0 (occurrences proven "(emit ")) "and so are both guards")
 
-# One caller passes a keyword. The body is still grafted, but the guards stay,
-# and they are what prove the %add operands.
+; One caller passes a keyword. The body is still grafted, but the guards stay,
+; and they are what prove the %add operands.
 (def unproven (fhir "(defn h [a b] (+ a b))\n(h 1 2)\n(h :k 2)"))
 (assert (= 0 (occurrences unproven "+#")) "the call to + is gone")
 (assert (< 0 (occurrences unproven "(%add ")))
 (assert (< 0 (occurrences unproven "(emit ")) "the guards raise at run time")
 
-# A container wrapper takes the same path: push on a proven @string is one op.
-# g grafts at the call (g) as well, so the op stands in g and at the call.
+; A container wrapper takes the same path: push on a proven @string is one op.
+; g grafts at the call (g) as well, so the op stands in g and at the call.
 (def pushed (fhir "(defn g [] (let [s @\"\"] (push s \"x\") s))\n(g)"))
 (assert (= 0 (occurrences pushed "push#")))
 (assert (= 2 (occurrences pushed "%string-push-mut")))

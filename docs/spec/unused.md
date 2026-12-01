@@ -33,10 +33,10 @@ out of `m` and hands it to `r`. The value stays `m`'s, so nothing is released:
 
   (def up (fence 'up :doc "r is released on the edge out of each jump."
     :source "(defn up [c]
-  (if c                       # 0  the test
-    (array 1)                 # 1  v is made   2  v is handed to r
-    (array 2))                # 3  u is made   4  u is handed to r
-  nil)                        # 5  the exit"
+  (if c                       ; 0  the test
+    (array 1)                 ; 1  v is made   2  v is handed to r
+    (array 2))                ; 3  u is made   4  u is handed to r
+  nil)                        ; 5  the exit"
     :facts {:next  [[0 1] [1 2] [2 5] [0 3] [3 4] [4 5]]
             :alloc [[:v 1] [:u 3]]
             :pass  [[:v :r 2] [:u :r 4]]}
@@ -44,10 +44,10 @@ out of `m` and hands it to `r`. The value stays `m`'s, so nothing is released:
 
   (def ub (fence 'ub :doc "A value read out of a container and handed to r is not released."
     :source "(defn ub [m c]
-  (if c                       # 0  the test
-    (get m 0)                 # 1  x is read out of m   2  x is handed to r
-    (get m 1))                # 3  z is read out of m   4  z is handed to r
-  nil)                        # 5  the exit"
+  (if c                       ; 0  the test
+    (get m 0)                 ; 1  x is read out of m   2  x is handed to r
+    (get m 1))                ; 3  z is read out of m   4  z is handed to r
+  nil)                        ; 5  the exit"
     :facts {:next  [[0 1] [1 2] [2 5] [0 3] [3 4] [4 5]]
             :param [[:m 0]]
             :read  [[:x :m 1] [:z :m 3]]

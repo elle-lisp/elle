@@ -105,13 +105,13 @@ handle, not the callee.
 ```lisp
 (defn my-fn [] 42)
 
-# Create a fiber that catches errors from its closure
+; Create a fiber that catches errors from its closure
 (fiber/new my-fn |:error|)
 
-# Create a fiber that catches yields
+; Create a fiber that catches yields
 (fiber/new my-fn |:yield|)
 
-# Create a fiber that catches both
+; Create a fiber that catches both
 (fiber/new my-fn |:error :yield|)
 ```
 

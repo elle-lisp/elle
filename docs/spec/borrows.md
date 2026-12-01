@@ -78,21 +78,21 @@ wait for `r`, and the call would read `r` out of `x` instead:
   (defn borrows-of [f facts & waits]
     "The borrows facts of the function F, as [f z], from its FACTS under every rule and WAITS."
     (def mine (map (fn [[g i]] i) (itself-of f facts)))
-    (def all (with-captures (returning facts) ;waits))
-    (def live-r (live-all all ;waits))
+    (def all (with-captures (returning facts) ...waits))
+    (def live-r (live-all all ...waits))
     (def exit (proof:join (proof:relation (map (fn [[v p]] [p true]) (get facts :return [])))
                           (proof:relation (get facts :next)) (fn [_ _ q] [q true])))
-    # each z with live(w, q) at an exit q and is(w, z)
+    ; each z with live(w, q) at an exit q and is(w, z)
     (def at-exit (proof:join (proof:join (proof:map live-r (fn [[w q]] [q w])) exit
                                          (fn [_ w _] [w true]))
                              (is-of facts) (fn [_ _ z] [z true])))
     (defn place [r g] (proof:elements (proof:join at-exit r g)))
-    # not itself(f, i)
+    ; not itself(f, i)
     (def lent-params (filter (fn [[x i]] (not (any? (fn [j] (= j i)) mine))) (get facts :param [])))
     (def [free captured] (free-names facts))
     (concat (place (proof:relation lent-params) (fn [x _ i] [f [:param i]]))
             (place free (fn [n _ _] [f [:free n]]))
-            # borrows(f, :closure) :- return(v, p), next(p, q), live(w, q), is(w, n), captured(n).
+            ; borrows(f, :closure) :- return(v, p), next(p, q), live(w, q), is(w, n), captured(n).
             (place captured (fn [_ _ _] [f :closure]))))
 
   (defn lent [sigs]
@@ -101,15 +101,15 @@ wait for `r`, and the call would read `r` out of `x` instead:
       (def by-call (proof:elements (proof:join (proof:relation (map (fn [[r f p]] [f [r p]])
                                                                     (get facts :call [])))
                                                (proof:relation (get sigs :borrows []))
-                                               # live(f, q) :- call(r, f, p), borrows(f, :closure),
-                                               #               live-as(r, q).
+                                               ; live(f, q) :- call(r, f, p), borrows(f, :closure),
+                                               ;               live-as(r, q).
                                                (fn [f rp z] [rp (if (= z :closure) [:free f] z)]))))
-      # live(y, q) :- call(r, f, p), arg(y, i, p), borrows(f, [:param i]), live-as(r, q).
+      ; live(y, q) :- call(r, f, p), arg(y, i, p), borrows(f, [:param i]), live-as(r, q).
       (def from-arg (proof:join (proof:relation (map (fn [[[r p] z]] [[p z] r]) by-call))
                                 (proof:relation (map (fn [[y i p]] [[p [:param i]] y])
                                                      (get facts :arg [])))
                                 (fn [_ r y] [r y])))
-      # live(n, q) :- call(r, f, p), borrows(f, [:free n]), live-as(r, q).
+      ; live(n, q) :- call(r, f, p), borrows(f, [:free n]), live-as(r, q).
       (def from-free (map (fn [[[r p] [_ n]]] [r n])
                           (filter (fn [[_ z]] (tag? :free z)) by-call)))
       (def waits (proof:merge from-arg (proof:relation from-free)))
@@ -122,8 +122,8 @@ wait for `r`, and the call would read `r` out of `x` instead:
 
   (def keep-first (fence 'keep-first :doc "v borrows from c."
     :source "(defn keep-first [c]
-  (pair (first c) ()))        # 0  x is read out of c   1  v is made, with x as an operand
-                              # 2  v is returned   3  the exit"
+  (pair (first c) ()))        ; 0  x is read out of c   1  v is made, with x as an operand
+                              ; 2  v is returned   3  the exit"
     :facts {:next      [[0 1] [1 2] [2 3]]
             :param     [[:c 0]]
             :read      [[:x :c 0]]
@@ -134,7 +134,7 @@ wait for `r`, and the call would read `r` out of `x` instead:
             :return    [[:v 2]]}
     :check (fn [keep-first] (= [[:keep-first [:param 0]]] (borrows-of :keep-first keep-first)))))
 
-  # (fn [] (pair (get arr 0) ())): the steps of keep-first, with x read out of arr
+  ; (fn [] (pair (get arr 0) ())): the steps of keep-first, with x read out of arr
   (def pair-first (fence 'pair-first :doc "The result borrows from the closure that captures arr."
     :facts (merge keep-first:facts {:param [] :free [:arr] :captured [:arr] :read [[:x :arr 0]]
                                     :use [[:arr 0] [:x 1]]})
@@ -151,16 +151,16 @@ wait for `r`, and the call would read `r` out of `x` instead:
 
   (def kc (fence 'kc :doc "Each owner a result borrows from waits for that result."
     :source (calling [keep-first] "(defn kc []
-  (def xs (list @[1 2] @[3 4]))   # 0  xs is made
-  (def arr @[@[5]])               # 1  arr is made
-  (def pair-first (fn []          # 2  pair-first is made, and captures arr
+  (def xs (list @[1 2] @[3 4]))   ; 0  xs is made
+  (def arr @[@[5]])               ; 1  arr is made
+  (def pair-first (fn []          ; 2  pair-first is made, and captures arr
     (pair (get arr 0) ())))
-  (def r (keep-first xs))         # 3  r is made, and borrows from xs
-  (def s (pair-first))            # 4  s is made, and borrows from pair-first
-  (length xs)                     # 5  xs is used
-  (length (first r))              # 6  r is used
-  (length (first s)))             # 7  s is used
-                                  # 8  the exit")
+  (def r (keep-first xs))         ; 3  r is made, and borrows from xs
+  (def s (pair-first))            ; 4  s is made, and borrows from pair-first
+  (length xs)                     ; 5  xs is used
+  (length (first r))              ; 6  r is used
+  (length (first s)))             ; 7  s is used
+                                  ; 8  the exit")
     :facts {:next    (steps 8)
             :alloc   [[:xs 0] [:arr 1] [:pair-first 2]]
             :capture [[:arr :pair-first 2]]
@@ -174,12 +174,12 @@ wait for `r`, and the call would read `r` out of `x` instead:
 
   (def kh (fence 'kh :doc "A borrowed argument is not handed over, and a waits for r2."
     :source (calling [keep-first (fence-of itself 'randomize)] "(defn kh []
-  (def a (array 1 2))         # 0  a is made
-  (def r2 (keep-first a))     # 1  r2 is made, and borrows from a
-  (def r (randomize a))       # 2  r is read out of a
-  (length r)                  # 3  r is used
-  (length (first r2)))        # 4  r2 is used
-                              # 5  the exit")
+  (def a (array 1 2))         ; 0  a is made
+  (def r2 (keep-first a))     ; 1  r2 is made, and borrows from a
+  (def r (randomize a))       ; 2  r is read out of a
+  (length r)                  ; 3  r is used
+  (length (first r2)))        ; 4  r2 is used
+                              ; 5  the exit")
     :facts {:next  (steps 5)
             :alloc [[:a 0]]
             :call  [[:r2 :keep-first 1] [:r :randomize 2]]
@@ -195,8 +195,8 @@ wait for `r`, and the call would read `r` out of `x` instead:
 
   (def fw (fence 'fw :doc "The call hands x over to a result that borrows from nothing."
     :source (calling [(fence-of return 'id)] "(defn fw [x]
-  (def r (id x))              # 0  x is handed to r
-  (length r))                 # 1  r is used   2  the exit")
+  (def r (id x))              ; 0  x is handed to r
+  (length r))                 ; 1  r is used   2  the exit")
     :facts {:next (steps 2) :param [[:x 0]] :call [[:r :id 0]] :arg [[:x 0 0]]
             :use [[:x 0] [:r 1]]}
     :check (comp (fn [fw] (= [[:x :r 0]] (fw :pass))) (fn [f] (calls f id-sigs (lent id-sigs))))))

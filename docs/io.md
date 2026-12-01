@@ -104,7 +104,7 @@ with `port/open`, and close it with `port/close`.
       (assert (= "one" (port/read-line r)) "and reads from there")
       (assert (= "two\n" (port/read-all r)) "read-all takes the rest")
       (port/close r)
-      (port/close r))))                  # closing twice is harmless
+      (port/close r))))                  ; closing twice is harmless
 ```
 
 [Writing to a port](io/write.md) holds what `port/write` and
@@ -174,8 +174,8 @@ A stream is a fiber. Each of these closes the port when the stream ends.
 (with-temp-dir dir
   (let [path (path/join dir "stream.txt")
         w (port/writer (port/open path :write))]
-    (fiber/resume w)                     # run it to its first wait
-    (each s ["one\n" "two\n" nil] (fiber/resume w s))   # nil closes the port
+    (fiber/resume w)                     ; run it to its first wait
+    (each s ["one\n" "two\n" nil] (fiber/resume w s))   ; nil closes the port
     (assert (= (list "one" "two") (stream/collect (port/lines (port/open path :read))))
             "the lines come back without their newlines")))
 ```
@@ -193,10 +193,10 @@ with `*stdout*` and `*stderr*`.
 ```lisp
 (print "no newline")
 (println "with newline")
-(println "count: " 42)         # multiple args concatenated
+(println "count: " 42)         ; multiple args concatenated
 (eprint "to stderr")
 (eprintln "error: bad input")
-(pp {:a [1 2 3]})              # pretty-print data structures
+(pp {:a [1 2 3]})              ; pretty-print data structures
 ```
 
 `*stdout*` and `*stderr*` are dynamic parameters that can be rebound.
@@ -215,12 +215,12 @@ answers.
 ## System args and environment
 
 ```lisp
-# sys/args returns args after the source file
+; sys/args returns args after the source file
 (def args (sys/args))
 
-# Environment
-(sys/env)              # => struct of all env vars
-(sys/env "HOME")       # => single var, or nil
+; Environment
+(sys/env)              ; => struct of all env vars
+(sys/env "HOME")       ; => single var, or nil
 ```
 
 ## See also

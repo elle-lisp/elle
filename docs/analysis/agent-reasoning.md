@@ -22,18 +22,18 @@ An agent doesn't need to understand signals by reading source code. It queries t
 When analyzing a single file or function, use `portrait` to get its profile:
 
 ```lisp
-# Analyze the file
+; Analyze the file
 (def a (compile/analyze (file/read "lib/http.lisp") {:file "lib/http.lisp"}))
 
-# Get a function's portrait, and render it as text
+; Get a function's portrait, and render it as text
 (def portrait-lib ((import "std/portrait")))
 (def request-portrait (portrait-lib:function a :http-request))
 (assert (string/contains? (portrait-lib:render request-portrait) "Effects:"))
 
-# The same facts, as data
+; The same facts, as data
 (assert (= (get request-portrait :name) "http-request"))
-(assert (get (get request-portrait :signal) :io))              # it does I/O
-(assert (not (empty? (get request-portrait :captures))))       # it closes over helpers
+(assert (get (get request-portrait :signal) :io))              ; it does I/O
+(assert (not (empty? (get request-portrait :captures))))       ; it closes over helpers
 ```
 
 This reveals:
@@ -221,7 +221,7 @@ each query, and compares the answer with `:expect`:
                     ?g <urn:elle:signal-yields> 'true' . }\"
      :expect false}]")
 
-# What the server does with the file's text
+; What the server does with the file's text
 (def invariants (eval (read invariants-source)))
 (assert (= (get (first invariants) :expect) false))
 (assert (string/starts-with? (get (first invariants) :query) "ASK"))

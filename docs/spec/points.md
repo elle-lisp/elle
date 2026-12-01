@@ -64,7 +64,7 @@ form:
 (fn []
   (def {:fence fence} ((import "../spec.md")))
 
-  # The fields that hold a register, for each kind that reads one other than :src.
+  ; The fields that hold a register, for each kind that reads one other than :src.
   (def fields
     {:list [:head :tail] :make-array-mut [:elements] :first [:pair] :rest [:pair]
      :bin-op [:lhs :rhs] :compare [:lhs :rhs] :identical [:lhs :rhs] :make-closure [:captures]

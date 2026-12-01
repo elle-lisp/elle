@@ -84,7 +84,7 @@ as keyword arguments too. Every module exports `:api-version`:
         dynamodb services:dynamodb
         sts services:sts]
     [(s3:get-object "my-bucket" "path/to/key" :range "bytes=0-99")
-     (dynamodb:get-item {"id" {"S" "123"}} "my-table")   # Key, then TableName
+     (dynamodb:get-item {"id" {"S" "123"}} "my-table")   ; Key, then TableName
      (sts:assume-role "arn:aws:iam::123:role/foo" "session"
                       :duration-seconds "3600")
      s3:api-version]))

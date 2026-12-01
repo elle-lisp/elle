@@ -21,11 +21,11 @@ No other Rust changes are needed.
 comment that shows the call and its expansion:
 
 ```lisp
-## my-form - description of what it does
-## (my-form arg body...) => expansion
+;; my-form - description of what it does
+;; (my-form arg body...) => expansion
 (defmacro my-form (arg & body)
   `(let [tmp ,arg]
-     (if tmp (begin ,;body) nil)))
+     (if tmp (begin ,...body) nil)))
 ```
 
 **Step 2:** Add a use of `my-form` to the list in

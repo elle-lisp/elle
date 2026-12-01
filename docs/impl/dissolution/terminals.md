@@ -23,17 +23,17 @@ is called `(f acc element)`: the same left-fold that the `fold` of
 the identical op recognized by either name. The call dissolves to:
 
 ```lisp
-# (fold (fn [acc x] STEP) INIT [ … ]) becomes:
-#
-#   (let [seed INIT]
-#     (let [coll [ … ]]
-#       (let [len (length coll)]
-#         (define acc seed)
-#         (define i 0)
-#         (while (< i len)
-#           (assign acc (let [acc-p acc] (let [x (get coll i)] STEP)))
-#           (assign i (%add i 1)))
-#         acc)))
+; (fold (fn [acc x] STEP) INIT [ … ]) becomes:
+;
+;   (let [seed INIT]
+;     (let [coll [ … ]]
+;       (let [len (length coll)]
+;         (define acc seed)
+;         (define i 0)
+;         (while (< i len)
+;           (assign acc (let [acc-p acc] (let [x (get coll i)] STEP)))
+;           (assign i (%add i 1)))
+;         acc)))
 
 (def fold-hir (fused "(fold (fn [acc x] (+ acc x)) 0 [1 2 3])"))
 (assert (= 0 (occurrences fold-hir "fold#")))
@@ -72,18 +72,18 @@ is a terminal exactly as `fold` is: nothing chains over it. Its fused form is on
 already built, a `filter` **stage** whose base case counts instead of pushing:
 
 ```lisp
-# (count (fn [x] PRED) [ … ]) becomes:
-#
-#   (let [seed 0]
-#     (let [coll [ … ]]
-#       (let [len (length coll)]
-#         (define n seed)
-#         (define i 0)
-#         (while (< i len)
-#           (let [item (get coll i)]
-#             (if (let [x item] PRED) (assign n (%add n 1)) nil))
-#           (assign i (%add i 1)))
-#         n)))
+; (count (fn [x] PRED) [ … ]) becomes:
+;
+;   (let [seed 0]
+;     (let [coll [ … ]]
+;       (let [len (length coll)]
+;         (define n seed)
+;         (define i 0)
+;         (while (< i len)
+;           (let [item (get coll i)]
+;             (if (let [x item] PRED) (assign n (%add n 1)) nil))
+;           (assign i (%add i 1)))
+;         n)))
 
 (def count-hir (fused "(count (fn [x] (odd? x)) [1 2 3])"))
 (assert (= 0 (occurrences count-hir "count#")))
@@ -126,21 +126,21 @@ The fused form is the count's shape plus an early exit:
   the condition reads**: a `more` flag that the deciding element clears.
 
 ```lisp
-# (any? (fn [x] PRED) [ … ]) becomes:
-#
-#   (let [seed false]
-#     (let [coll [ … ]]
-#       (let [len (length coll)]
-#         (define ans seed)
-#         (define i 0)
-#         (define more true)
-#         (while (and (< i len) more)
-#           (let [item (get coll i)]
-#             (if (let [x item] PRED)
-#               (begin (assign ans true) (assign more false))
-#               nil))
-#           (assign i (%add i 1)))
-#         ans)))
+; (any? (fn [x] PRED) [ … ]) becomes:
+;
+;   (let [seed false]
+;     (let [coll [ … ]]
+;       (let [len (length coll)]
+;         (define ans seed)
+;         (define i 0)
+;         (define more true)
+;         (while (and (< i len) more)
+;           (let [item (get coll i)]
+;             (if (let [x item] PRED)
+;               (begin (assign ans true) (assign more false))
+;               nil))
+;           (assign i (%add i 1)))
+;         ans)))
 
 (def any-hir (fused "(any? (fn [x] (odd? x)) [2 3 4])"))
 (assert (= 0 (occurrences any-hir "any?#")))
@@ -174,16 +174,16 @@ bare range test as the loop condition, and the sentinel gates the **search's own
 guard stage** instead.
 
 ```lisp
-# (any? (fn [y] PRED) (map (fn [x] F-BODY) [ … ])) walks with:
-#
-#   (while (< i len)
-#     (let [v (let [x (get coll i)] F-BODY)]        # runs on EVERY element
-#       (if more
-#         (if (let [y v] PRED)
-#           (begin (assign ans true) (assign more false))
-#           nil)
-#         nil))
-#     (assign i (%add i 1)))
+; (any? (fn [y] PRED) (map (fn [x] F-BODY) [ … ])) walks with:
+;
+;   (while (< i len)
+;     (let [v (let [x (get coll i)] F-BODY)]        # runs on EVERY element
+;       (if more
+;         (if (let [y v] PRED)
+;           (begin (assign ans true) (assign more false))
+;           nil)
+;         nil))
+;     (assign i (%add i 1)))
 
 (def any-map-hir (fused "(any? (fn [y] (odd? y)) (map (fn [x] (+ x 1)) [1 2 3]))"))
 (assert (= 0 (occurrences any-map-hir "any?#")))

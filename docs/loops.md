@@ -16,7 +16,7 @@ a body, so a `def` there binds on each pass ([bindings](bindings.md)).
 (var i 0)
 (while (< i 5)
   (assign i (+ i 1)))
-i                          # => 5
+i                          ; => 5
 ```
 
 ## forever
@@ -27,7 +27,7 @@ Sugar for `(while true ...)`. Use `break` to exit.
 (var n 1)
 (forever
   (assign n (* n 2))
-  (when (> n 100) (break :while n)))  # => 128
+  (when (> n 100) (break :while n)))  ; => 128
 ```
 
 ## repeat
@@ -37,7 +37,7 @@ Runs the body N times. Returns `nil`.
 ```lisp
 (var count 0)
 (repeat 10 (assign count (+ count 1)))
-count                      # => 10
+count                      ; => 10
 ```
 
 ## each
@@ -154,7 +154,7 @@ Use `block` + `break` to leave a form around the `each`:
   (each x [2 4 6 8 10]
     (when (> x 7)
       (break :found x)))
-  nil)                     # => 8
+  nil)                     ; => 8
 ```
 
 ## Iterate with index

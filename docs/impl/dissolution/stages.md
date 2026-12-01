@@ -22,10 +22,10 @@ predicate, as `filter`'s own array arm does
 ([src/stdlib.lisp](../../../src/stdlib.lisp)):
 
 ```lisp
-# (filter (fn [x] PRED) [ … ]) replaces map's (push acc …) with:
-#
-#   (let [item (get coll i)]
-#     (if (let [x item] PRED) (push acc item) nil))
+; (filter (fn [x] PRED) [ … ]) replaces map's (push acc …) with:
+;
+;   (let [item (get coll i)]
+;     (if (let [x item] PRED) (push acc item) nil))
 
 (def filter-hir (fused "(filter (fn [x] (odd? x)) [1 2 3])"))
 (assert (= 0 (occurrences filter-hir "filter#")))
@@ -37,10 +37,10 @@ A `filter`-of-`filter` chain nests the guards innermost-first. The element is
 bound once, and pushed only when every predicate passes:
 
 ```lisp
-# (let [item (get coll i)]
-#   (if (let [p item] P-BODY)
-#     (if (let [q item] Q-BODY) (push acc item) nil)
-#     nil))
+; (let [item (get coll i)]
+;   (if (let [p item] P-BODY)
+;     (if (let [q item] Q-BODY) (push acc item) nil)
+;     nil))
 
 (def filter-filter-hir
   (fused "(filter (fn [y] (= y 3)) (filter (fn [x] (odd? x)) [1 2 3]))"))
@@ -65,10 +65,10 @@ only when its predicate passes. The stages nest in application order, innermost
 op first, and bottom out at the push. For `(map f (filter p xs))`:
 
 ```lisp
-# (let [item (get coll i)]
-#   (if (let [p item] P-BODY)              # filter p — does it survive?
-#     (push acc (let [x item] F-BODY))     # map f — push the transform of the survivor
-#     nil))
+; (let [item (get coll i)]
+;   (if (let [p item] P-BODY)              # filter p — does it survive?
+;     (push acc (let [x item] F-BODY))     # map f — push the transform of the survivor
+;     nil))
 
 (def map-filter-hir
   (fused "(map (fn [x] (* x 10)) (filter (fn [x] (odd? x)) [1 2 3]))"))
@@ -82,8 +82,8 @@ For `(filter q (map g xs))`, the map stage transforms first, and the guard
 tests the transformed value:
 
 ```lisp
-# (let [v (let [x (get coll i)] G-BODY)]   # map g — the transformed value
-#   (if (let [q v] Q-BODY) (push acc v) nil))
+; (let [v (let [x (get coll i)] G-BODY)]   # map g — the transformed value
+;   (if (let [q v] Q-BODY) (push acc v) nil))
 
 (def filter-map-hir
   (fused "(filter (fn [v] (odd? v)) (map (fn [x] (+ x 1)) [1 2 3]))"))
@@ -110,20 +110,20 @@ Its fused form is a `filter`'s guard with the search's early exit on the other
 side. The rejecting element ends the run instead of only being skipped:
 
 ```lisp
-# (take-while (fn [x] PRED) [ … ]) becomes:
-#
-#   (let [coll [ … ]]
-#     (let [len (length coll)]
-#       (let [acc (@array)]
-#         (define more true)
-#         (define i 0)
-#         (while (and (< i len) more)
-#           (let [item (get coll i)]
-#             (if (let [x item] PRED)
-#               (push acc item)
-#               (assign more false)))
-#           (assign i (%add i 1)))
-#         (freeze acc))))
+; (take-while (fn [x] PRED) [ … ]) becomes:
+;
+;   (let [coll [ … ]]
+;     (let [len (length coll)]
+;       (let [acc (@array)]
+;         (define more true)
+;         (define i 0)
+;         (while (and (< i len) more)
+;           (let [item (get coll i)]
+;             (if (let [x item] PRED)
+;               (push acc item)
+;               (assign more false)))
+;           (assign i (%add i 1)))
+;         (freeze acc))))
 
 (def take-while-hir (fused "(take-while (fn [x] (odd? x)) [1 3 4 5])"))
 (assert (= 0 (occurrences take-while-hir "take-while#")))
@@ -152,14 +152,14 @@ walk: the loop condition is the bare range test. It rides its own sentinel
 instead, as a prefixed search's guard does:
 
 ```lisp
-# (take-while (fn [y] PRED) (map (fn [x] F-BODY) [ … ])) walks with:
-#
-#   (while (< i len)
-#     (let [v (let [x (get coll i)] F-BODY)]      # runs on EVERY element
-#       (if more
-#         (if (let [y v] PRED) (push acc v) (assign more false))
-#         nil))
-#     (assign i (%add i 1)))
+; (take-while (fn [y] PRED) (map (fn [x] F-BODY) [ … ])) walks with:
+;
+;   (while (< i len)
+;     (let [v (let [x (get coll i)] F-BODY)]      # runs on EVERY element
+;       (if more
+;         (if (let [y v] PRED) (push acc v) (assign more false))
+;         nil))
+;     (assign i (%add i 1)))
 
 (def take-while-map-hir
   (fused "(take-while (fn [y] (odd? y)) (map (fn [x] (+ x 1)) [0 2 3 4]))"))
@@ -195,22 +195,22 @@ other way round: a `dropping` flag that the rejecting element clears, after
 which every element passes:
 
 ```lisp
-# (drop-while (fn [x] PRED) [ … ]) becomes:
-#
-#   (let [coll [ … ]]
-#     (let [len (length coll)]
-#       (let [acc (@array)]
-#         (define dropping true)
-#         (define i 0)
-#         (while (< i len)
-#           (let [item (get coll i)]
-#             (begin
-#               (if dropping
-#                 (if (let [x item] PRED) nil (assign dropping false))
-#                 nil)
-#               (if dropping nil (push acc item))))
-#           (assign i (%add i 1)))
-#         (freeze acc))))
+; (drop-while (fn [x] PRED) [ … ]) becomes:
+;
+;   (let [coll [ … ]]
+;     (let [len (length coll)]
+;       (let [acc (@array)]
+;         (define dropping true)
+;         (define i 0)
+;         (while (< i len)
+;           (let [item (get coll i)]
+;             (begin
+;               (if dropping
+;                 (if (let [x item] PRED) nil (assign dropping false))
+;                 nil)
+;               (if dropping nil (push acc item))))
+;           (assign i (%add i 1)))
+;         (freeze acc))))
 
 (def drop-while-hir (fused "(drop-while (fn [x] (odd? x)) [1 3 4 5])"))
 (assert (= 0 (occurrences drop-while-hir "drop-while#")))
@@ -258,11 +258,11 @@ produces a collection, so it is a pipeline **stage**. Its fused form is a
 function's first parameter.
 
 ```lisp
-# (map-indexed (fn [i x] BODY) [ … ]) walks with:
-#
-#   (while (< i len)
-#     (push acc (let [ip i] (let [xp (get coll i)] BODY)))
-#     (assign i (%add i 1)))
+; (map-indexed (fn [i x] BODY) [ … ]) walks with:
+;
+;   (while (< i len)
+;     (push acc (let [ip i] (let [xp (get coll i)] BODY)))
+;     (assign i (%add i 1)))
 
 (def map-indexed-hir (fused "(map-indexed (fn [i x] (+ i x)) [10 20 30])"))
 (assert (= 0 (occurrences map-indexed-hir "map-indexed#")))
@@ -303,23 +303,23 @@ whole run of them, so its fused form is the first to put a **second walk**
 inside the element statement:
 
 ```lisp
-# (mapcat (fn [x] BODY) [ … ]) becomes:
-#
-#   (let [coll [ … ]]
-#     (let [len (length coll)]
-#       (let [acc (@array)]
-#         (define j 0)
-#         (define i 0)
-#         (while (< i len)
-#           (let [inner (let [x (get coll i)] BODY)]
-#             (let [ilen (length inner)]
-#               (begin
-#                 (assign j 0)
-#                 (while (< j ilen)
-#                   (push acc (get inner j))
-#                   (assign j (%add j 1))))))
-#           (assign i (%add i 1)))
-#         (freeze acc))))
+; (mapcat (fn [x] BODY) [ … ]) becomes:
+;
+;   (let [coll [ … ]]
+;     (let [len (length coll)]
+;       (let [acc (@array)]
+;         (define j 0)
+;         (define i 0)
+;         (while (< i len)
+;           (let [inner (let [x (get coll i)] BODY)]
+;             (let [ilen (length inner)]
+;               (begin
+;                 (assign j 0)
+;                 (while (< j ilen)
+;                   (push acc (get inner j))
+;                   (assign j (%add j 1))))))
+;           (assign i (%add i 1)))
+;         (freeze acc))))
 
 (def mapcat-hir (fused "(mapcat (fn [x] [x x]) [1 2])"))
 (assert (= 0 (occurrences mapcat-hir "mapcat#")))

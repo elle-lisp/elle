@@ -17,16 +17,16 @@ resolves its bits at compile time and emits the `Emit` instruction:
 
 ```lisp
 (let [f (fiber/new (fn [] (emit :yield 42)) |:yield|)]
-  (assert (= (fiber/resume f) 42))         # resume answers the payload
+  (assert (= (fiber/resume f) 42))         ; resume answers the payload
   (assert (= (fiber/value f) 42)))
 
 (let [f (fiber/new (fn [] (emit :yield)) |:yield|)]
   (fiber/resume f)
-  (assert (nil? (fiber/value f))))         # no payload is nil
+  (assert (nil? (fiber/value f))))         ; no payload is nil
 
 (let [f (fiber/new (fn [] (emit |:yield :io| :both)) |:yield|)]
   (fiber/resume f)
-  (assert (= (fiber/value f) :both)))      # a mask catches a set it overlaps
+  (assert (= (fiber/value f) :both)))      ; a mask catches a set it overlaps
 ```
 
 Inside quoted data, a set literal becomes the list `(set :yield :io)`.
@@ -77,10 +77,10 @@ overlap the fiber's mask. Otherwise the signal passes through the parent's
 (let [outer (fiber/new
               (fn []
                 (let [inner (fiber/new (fn [] (emit :yield 42)) 0)]
-                  (fiber/resume inner)       # a mask of 0 catches nothing
+                  (fiber/resume inner)       ; a mask of 0 catches nothing
                   :inner-returned))
               |:yield|)]
-  (assert (= (fiber/resume outer) 42)))     # the yield reached outer's parent
+  (assert (= (fiber/resume outer) 42)))     ; the yield reached outer's parent
 ```
 
 ## Suspension and errors
@@ -92,7 +92,7 @@ becomes the result of the `(emit ...)` expression:
 ```lisp
 (let [f (fiber/new (fn [] (+ 1 (emit :yield :waiting))) |:yield|)]
   (assert (= (fiber/resume f) :waiting))
-  (assert (= (fiber/resume f 10) 11))       # the resume value is emit's result
+  (assert (= (fiber/resume f 10) 11))       ; the resume value is emit's result
   (assert (= (fiber/status f) :dead)))
 ```
 
@@ -103,7 +103,7 @@ leave it. [primitives.md](primitives.md) states the rule.
 ```lisp
 (let [f (fiber/new (fn [] (emit :error {:error :oops :message "recoverable"})) |:error|)]
   (fiber/resume f)
-  (assert (= (fiber/status f) :paused))     # an error parks the fiber too
+  (assert (= (fiber/status f) :paused))     ; an error parks the fiber too
   (assert (= (fiber/resume f :recovered) :recovered)))
 ```
 
@@ -136,7 +136,7 @@ a call to the `fiber/emit` primitive, which resolves the bits at run time:
 
 (let [f (fiber/new (fn [] (+ 1 (emit which 2))) |:heartbeat|)]
   (assert (= (fiber/resume f) 2))
-  (assert (= (fiber/resume f 5) 6)))        # the resume value is the call's result
+  (assert (= (fiber/resume f 5) 6)))        ; the resume value is the call's result
 ```
 
 The dynamic form suspends, routes, and resumes exactly as the literal one
@@ -182,8 +182,8 @@ result of the child's `emit`:
                            (fiber/resume child
                                          (apply (get denial :func) (get denial :args)))))
                        |:heartbeat|)]
-  (assert (= (fiber/resume relay) 7))       # the relay raised the heartbeat
-  (assert (= (fiber/resume relay 10) 11)))  # and its answer reached the emit
+  (assert (= (fiber/resume relay) 7))       ; the relay raised the heartbeat
+  (assert (= (fiber/resume relay 10) 11)))  ; and its answer reached the emit
 ```
 
 `yield` and `error` are `emit`, so a fiber that withholds `:yield` cannot

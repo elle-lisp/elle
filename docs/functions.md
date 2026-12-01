@@ -13,7 +13,7 @@ are immutable by default; prefix with `@` to allow mutation via `assign`.
 (def double (fn [x] (* x 2)))
 (assert (= 42 (double 21)))
 
-# A mutable parameter.
+; A mutable parameter.
 (def bump (fn [@n] (assign n (+ n 1)) n))
 (assert (= 11 (bump 10)))
 ```
@@ -67,7 +67,7 @@ is a compile error.
 (defn param-list [n] (apply array (map (fn [_] (gensym "p")) (range n))))
 
 (def widest (eval (list 'fn (param-list 64) :ok)))
-(assert (= :ok (widest ;(range 64))))
+(assert (= :ok (widest ...(range 64))))
 
 (def [ok? err] (protect (eval (list 'fn (param-list 65) :ok))))
 (assert (not ok?) "65 parameters do not compile")
@@ -149,14 +149,14 @@ values ([types.md](types.md)).
 ## Composition and threading
 
 ```lisp
-# compose chains functions right to left.
+; compose chains functions right to left.
 (def shout (compose string/upcase (fn [s] (string s "!"))))
 (assert (= "HELLO!" (shout "hello")))
 
-# -> threads as the first argument.
+; -> threads as the first argument.
 (assert (= 30 (-> 5 (+ 10) (* 2))))
 
-# ->> threads as the last argument.
+; ->> threads as the last argument.
 (assert (= [1 9 25]
            (->> [1 2 3 4 5]
              (filter odd?)
@@ -183,13 +183,13 @@ written.
 (assert (= (get sig :doc) "Greet name, with an optional greeting.")
         "docstring")
 
-# The &named key set is part of the signature.
+; The &named key set is part of the signature.
 (defn connect [host &named port tls?] [host port tls?])
 (def csig (fn/signature connect))
 (assert (= (get csig :rest) :named) "&named collector")
 (assert (= (get csig :named-keys) [:port :tls?]) "sorted key set")
 
-# The signal profile has the shape compile/signal returns.
+; The signal profile has the shape compile/signal returns.
 (def id-sig (fn/signature (fn [x] x)))
 (assert (get (get id-sig :signals) :silent) "identity is silent")
 ```

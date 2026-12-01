@@ -64,13 +64,13 @@ pass a value it stored on the last:
     (def [share stores] (operands facts))
     (def moved (proof:relation (concat (map (fn [[v c p]] [v p]) (concat stores share))
                                        (mapcat (fn [[y x p]] [[y p] [x p]]) (get facts :pass [])))))
-    # kept(v, p) :- owned(v, :fiber, p), not moved(v, :fiber, p).  kept(v, p) :- made(v, p).
+    ; kept(v, p) :- owned(v, :fiber, p), not moved(v, :fiber, p).  kept(v, p) :- made(v, p).
     (def fiber-at (proof:map (fiber-held owned) (fn [vp] [vp true])))
     (def kept (proof:merge made (proof:antijoin fiber-at moved (fn [vp _] vp))))
-    # released(v, p, q) :- next(p, q), was(v, p), kept(v, p), not live(v, q).
+    ; released(v, p, q) :- next(p, q), was(v, p), kept(v, p), not live(v, q).
     (def was-kept (proof:join (proof:map (proof:merge live-r made) (fn [vp] [vp true]))
                               (proof:map kept (fn [vp] [vp true])) (fn [[v p] _ _] [p v])))
-    # released(x, p, q) :- pass(y, x, p), owned(y, :fiber, p), next(p, q), not live(x, q).
+    ; released(x, p, q) :- pass(y, x, p), owned(y, :fiber, p), next(p, q), not live(x, q).
     (def jumps (filter (fn [[y x p]] (not (and (array? x) (has? |:sink :owner :cross| (get x 0)))))
                        (get facts :pass [])))
     (def handed (proof:join (proof:relation (map (fn [[y x p]] [[y p] x]) jumps)) fiber-at
@@ -81,25 +81,25 @@ pass a value it stored on the last:
 
   (defn releases [facts owned & waits]
     "released(v, p, q) as [v p q], under the rules liveness states and each of WAITS."
-    (released-from facts owned (liveness facts owned ;waits)))
+    (released-from facts owned (liveness facts owned ...waits)))
 
   (defn two-states [facts owned live-r]
     "refused(v, p) as [v p], under the Join rule."
     (def fiber (proof:map (fiber-held owned) (fn [vp] [vp true])))
     (def held (proof:relation (map (fn [[p [v o]]] [[v p] o])
                                    (filter (fn [[p [v o]]] (not= o :fiber)) owned))))
-    # refused(v, p) :- owned(v, :fiber, p), owned(v, c, p), live(v, p).
+    ; refused(v, p) :- owned(v, :fiber, p), owned(v, c, p), live(v, p).
     (def both (proof:join fiber held (fn [vp _ c] [vp true])))
     (proof:elements (proof:join both (proof:map live-r (fn [vp] [vp true])) (fn [vp _ _] vp))))
 
   (def g (fence 'g :doc "Each value is released on every edge past its last use."
     :source "(defn g [n]
-  (def a (array 1 2))   # 0  a is made
-  (def b (array 3))     # 1  b is made
-  (if (> n 0)           # 2  the test
-    (length a)          # 3  a is used
-    (length b)))        # 4  b is used
-                        # 5  the exit"
+  (def a (array 1 2))   ; 0  a is made
+  (def b (array 3))     ; 1  b is made
+  (if (> n 0)           ; 2  the test
+    (length a)          ; 3  a is used
+    (length b)))        ; 4  b is used
+                        ; 5  the exit"
     :facts {:next  [[0 1] [1 2] [2 3] [2 4] [3 5] [4 5]]
             :alloc [[:a 0] [:b 1]]
             :use   [[:a 3] [:b 4]]}
@@ -107,13 +107,13 @@ pass a value it stored on the last:
 
   (def j (fence 'j :doc "A value one path stores is released on the path that keeps it."
     :source "(defn j [n]
-  (def a @[])          # 0  a is made
-  (def b (array 1))    # 1  b is made
-  (if (> n 0)          # 2  the test
-    (push a b)         # 3  b is stored into a
-    (length b))        # 4  b is used
-  (length a))          # 5  a is used, where the paths join
-                       # 6  the exit"
+  (def a @[])          ; 0  a is made
+  (def b (array 1))    ; 1  b is made
+  (if (> n 0)          ; 2  the test
+    (push a b)         ; 3  b is stored into a
+    (length b))        ; 4  b is used
+  (length a))          ; 5  a is used, where the paths join
+                       ; 6  the exit"
     :facts {:next  [[0 1] [1 2] [2 3] [2 4] [3 5] [4 5] [5 6]]
             :alloc [[:a 0] [:b 1]]
             :store [[:b :a 3]]
@@ -122,19 +122,19 @@ pass a value it stored on the last:
 
   (def j2 (fence 'j2
     :doc "A value live after a join in two states is refused, and the value dead after it is not."
-    :facts (put j:facts :use [[:a 3] [:b 3] [:b 4] [:a 5] [:b 5]])   # (length b) at 5
+    :facts (put j:facts :use [[:a 3] [:b 3] [:b 4] [:a 5] [:b 5]])   ; (length b) at 5
     :check (fn [j2] (and (= [[:b 5]] (two-states j2 (ownership j2) (liveness j2 (ownership j2))))
                          (empty? (two-states j:facts (ownership j:facts)
                                              (liveness j:facts (ownership j:facts))))))))
 
   (def l (fence 'l :doc "A loop that stores a value and uses it again is refused at its head."
     :source "(defn l [xs]
-  (def acc @[])        # 0  acc is made
-  (def v (array 1))    # 1  v is made
-  (each x in xs        # 2  the loop head
-    (push acc v)       # 3  v is stored into acc
-    (length v))        # 4  v is used, and the loop goes back to 2
-  (length acc))        # 5  acc is used"
+  (def acc @[])        ; 0  acc is made
+  (def v (array 1))    ; 1  v is made
+  (each x in xs        ; 2  the loop head
+    (push acc v)       ; 3  v is stored into acc
+    (length v))        ; 4  v is used, and the loop goes back to 2
+  (length acc))        ; 5  acc is used"
     :facts {:next  [[0 1] [1 2] [2 3] [3 4] [4 2] [2 5]]
             :alloc [[:acc 0] [:v 1]]
             :store [[:v :acc 3]]

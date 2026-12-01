@@ -61,16 +61,16 @@ borrowed through `arr`, and `wrap2` one that borrows from `arr`:
   (def kn (fence 'kn :doc "e is read out of the closure, so k waits for the use of e."
     :source "(defn make [] (def arr @[@[1]]) (fn [] (get arr 0)))
 (defn kn []
-  (def k (make))              # 0  k is made
-  (def e (k))                 # 1  e is read out of k
-  (length e))                 # 2  e is used   3  the exit"
+  (def k (make))              ; 0  k is made
+  (def e (k))                 ; 1  e is read out of k
+  (length e))                 ; 2  e is used   3  the exit"
     :facts {:next (steps 3) :call [[:k :make 0] [:e :k 1]] :use [[:k 1] [:e 2]]}
     :check (comp (fn [kn] (and (= [[:e :k 1]] (kn :read)) (= [[:k 2 3]] (judged kn))))
                  (fn [facts] (calls (results facts kn-sigs) kn-sigs)))))
 
   (def kb-sigs {:fresh [:make2 :k]
                 :borrows (borrows-of :k ((fence-of borrows 'pair-first) :facts))})
-  # (fn [i] (pair (get arr 0) ())): pair-first with a parameter
+  ; (fn [i] (pair (get arr 0) ())): pair-first with a parameter
   (def pair-first (fence-from borrows 'pair-first
     :doc "The result borrows from the closure, which leaves each parameter lent."
     :check (fn [pf] (and (= [[:k :closure]] (borrows-of :k pf))
@@ -79,9 +79,9 @@ borrowed through `arr`, and `wrap2` one that borrows from `arr`:
   (def kb (fence 'kb :doc "k waits for the use of s."
     :source "(defn make2 [] (def arr @[@[5]]) (fn [] (pair (get arr 0) ())))
 (defn kb []
-  (def k (make2))             # 0  k is made
-  (def s (k))                 # 1  s is made, and borrows from k
-  (length (first s)))         # 2  s is used   3  the exit"
+  (def k (make2))             ; 0  k is made
+  (def s (k))                 ; 1  s is made, and borrows from k
+  (length (first s)))         ; 2  s is used   3  the exit"
     :facts {:next (steps 3) :call [[:k :make2 0] [:s :k 1]] :use [[:k 1] [:s 2]]}
     :check (comp (fn [kb] (= [[:k 2 3] [:s 2 3]] (judged kb (lent kb-sigs)))) (after-calls kb-sigs))))
 
@@ -89,7 +89,7 @@ borrowed through `arr`, and `wrap2` one that borrows from `arr`:
     :source "(def arr @[@[1]])
 (defn peek [] (get arr 0))
 (defn peek2 []
-  (peek))                     # 0  e is read out of arr   1  e is returned   2  the exit"
+  (peek))                     ; 0  e is read out of arr   1  e is returned   2  the exit"
     :facts {:next [[0 1] [1 2]] :call [[:e :peek 0]] :return [[:e 1]]}
     :check (comp (fn [peek2] (= [[:peek2 :arr]] ((signature :peek2 peek2) :through)))
                  (fn [facts] (results facts (signature :peek (put read-first:facts :captured [])))))))
@@ -100,7 +100,7 @@ borrowed through `arr`, and `wrap2` one that borrows from `arr`:
     :source "(def arr @[@[1]])
 (defn pf [] (pair (get arr 0) ()))
 (defn wrap2 []
-  (pf))                       # 0  s is made, and borrows from arr   1  s is returned   2  the exit"
+  (pf))                       ; 0  s is made, and borrows from arr   1  s is returned   2  the exit"
     :facts {:next [[0 1] [1 2]] :call [[:s :pf 0]] :return [[:s 1]]}
     :check (comp (fn [wrap2] (= [[:wrap2 [:free :arr]]] (borrows-of :wrap2 wrap2 (lent pf-sigs))))
                  (after-calls pf-sigs))))

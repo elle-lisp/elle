@@ -36,7 +36,7 @@ a result in one state:
     "refused(v, p) as [v p], under the Join rule, where v is a parameter or free name itself."
     (def owned (ownership facts))
     (def fiber (fiber-held owned))
-    # refused(v, p) :- owned(v, :fiber, p), is(v, x), live(v, p).
+    ; refused(v, p) :- owned(v, :fiber, p), is(v, x), live(v, p).
     (def named (proof:join fiber (is-of facts) (fn [v p x] [[v p] true])))
     (proof:elements (proof:join named (proof:map (liveness facts owned) (fn [vp] [vp true]))
                                 (fn [vp _ _] vp))))
@@ -49,10 +49,10 @@ a result in one state:
   (def fresh-or (fence 'fresh-or
     :doc "r is fresh or a itself after the join, and is not refused where it is dead there."
     :source "(defn fresh-or [a c]
-  (if c                       # 0  the test
-    (array)                   # 1  v is made   2  v is handed to r
-    a))                       # 3  a is handed to r
-                              # 4  r is returned   5  the exit"
+  (if c                       ; 0  the test
+    (array)                   ; 1  v is made   2  v is handed to r
+    a))                       ; 3  a is handed to r
+                              ; 4  r is returned   5  the exit"
     :facts {:next   [[0 1] [1 2] [2 4] [0 3] [3 4] [4 5]]
             :param  [[:a 0]]
             :alloc  [[:v 1]]
@@ -62,5 +62,5 @@ a result in one state:
                                (empty? (itself-refusals (put fresh-or :return [])))))))
 
   {:itself-refusals itself-refusals
-   :fences [fresh-or ;(map one-state ['either 'fill 'id])]})
+   :fences [fresh-or ...(map one-state ['either 'fill 'id])]})
 ```

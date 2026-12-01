@@ -98,10 +98,10 @@ accepted:
      Store rule reads, with each operand of a value that is not immutable."
     (def by-value (proof:relation (map (fn [[x v a]] [v [x a]]) (get facts :operand []))))
     (def immutable (proof:relation (get facts :immutable [])))
-    # share(x, v, a) :- operand(x, v, a), immutable(v).
+    ; share(x, v, a) :- operand(x, v, a), immutable(v).
     (def share (proof:join by-value (proof:map immutable (fn [v] [v true]))
                            (fn [v [x a] _] [x v a])))
-    # store(x, v, a) :- operand(x, v, a), not immutable(v).
+    ; store(x, v, a) :- operand(x, v, a), not immutable(v).
     (def stored (proof:antijoin by-value immutable (fn [v [x a]] [x v a])))
     [(proof:elements share) (concat (get facts :store []) (proof:elements stored))])
 
@@ -111,15 +111,15 @@ accepted:
     (def [next alloc read remove pass]
       (map (fn [k] (get facts k [])) [:next :alloc :read :remove :pass]))
     (def [share stores] (operands facts))
-    (def store (concat stores share))   # a share moves an operand the fiber holds
+    (def store (concat stores share))   ; a share moves an operand the fiber holds
     (def next-r (proof:relation next))
     (def it (proof:iteration))
     (def owned (proof:variable it "owned"))
-    (def owned-at (proof:variable it "owned-at"))  # [[v o p] q]
-    (def owned-kept (proof:variable it "owned-kept"))   # [[v p] [o q]]
-    (def owned-vp (proof:variable it "owned-vp"))       # [[v p] o]
-    (def handed (proof:variable it "handed"))           # [[x p] [o q]]
-    (def inside (proof:variable it "inside"))           # [[x p] q]
+    (def owned-at (proof:variable it "owned-at"))  ; [[v o p] q]
+    (def owned-kept (proof:variable it "owned-kept"))   ; [[v p] [o q]]
+    (def owned-vp (proof:variable it "owned-vp"))       ; [[v p] o]
+    (def handed (proof:variable it "handed"))           ; [[x p] [o q]]
+    (def inside (proof:variable it "inside"))           ; [[x p] q]
     (def made (concat alloc (map (fn [[v c p]] [v p]) remove)))
     (proof:insert owned (proof:join (proof:relation (map (fn [[v p]] [p v]) made)) next-r
                                     (fn [p v q] [q [v :fiber]])))
@@ -140,10 +140,10 @@ accepted:
       (proof:from-join owned owned-at store-next (fn [k q [c q2]] [q2 [(get k 0) c]]))
       (proof:from-map owned-vp owned (fn [[p [v o]]] [[v p] o]))
       (proof:from-join handed owned-vp pass-next (fn [[y p] o [x q]] [[x p] [o q]]))
-      # owned(x, o, q) :- pass(y, x, p), owned(y, o, p), o ≠ x, next(p, q).
+      ; owned(x, o, q) :- pass(y, x, p), owned(y, o, p), o ≠ x, next(p, q).
       (proof:from-leapjoin owned handed (proof:prefix-filter (fn [[[x p] [o q]]] (not= o x)))
                            (fn [[[x p] [o q]] _] [q [x o]]))
-      # owned(x, o, q) :- pass(y, x, p), owned(y, x, p), owned(x, o, p), next(p, q).
+      ; owned(x, o, q) :- pass(y, x, p), owned(y, x, p), owned(x, o, p), next(p, q).
       (proof:from-leapjoin inside handed (proof:prefix-filter (fn [[[x p] [o q]]] (= o x)))
                            (fn [[[x p] [o q]] _] [[x p] q]))
       (proof:from-join owned inside owned-vp (fn [[x p] q o] [q [x o]])))
@@ -166,7 +166,7 @@ accepted:
   (defn refusals [facts owned]
     "refused(v, c, p) as [v c p], under the Store inside a unit rule."
     (def unit (proof:relation (map (fn [[[v p] c]] [v c p]) (units owned))))
-    # store(v, c, p), not immediate(v).
+    ; store(v, c, p), not immediate(v).
     (def stored (proof:antijoin (proof:relation (map (fn [[v c p]] [v [c p]]) (get (operands facts) 1)))
                                 (proof:relation (get facts :immediate [])) (fn [v [c p]] [[v p] c])))
     (def not-fiber (proof:antijoin stored (fiber-held owned) (fn [[v p] c] [[v c p] true])))
@@ -174,14 +174,14 @@ accepted:
 
   (def f (fence 'f :doc "Only the store of x is refused."
     :source "(defn f [coll acc]
-  (def a @[])          # 0  a is made
-  (def b (array 1))    # 1  b is made
-  (push a b)           # 2  b is stored into a
-  (def e (get a 0))    # 3  e is read out of a
-  (push a e)           # 4  e is stored into a
-  (def x (get coll 0)) # 5  x is read out of coll
-  (push acc x)         # 6  x is stored into acc
-  (push acc 1))        # 7  i is stored into acc"
+  (def a @[])          ; 0  a is made
+  (def b (array 1))    ; 1  b is made
+  (push a b)           ; 2  b is stored into a
+  (def e (get a 0))    ; 3  e is read out of a
+  (push a e)           ; 4  e is stored into a
+  (def x (get coll 0)) ; 5  x is read out of coll
+  (push acc x)         ; 6  x is stored into acc
+  (push acc 1))        ; 7  i is stored into acc"
     :facts {:next      (steps 8)
             :alloc     [[:a 0] [:b 1]]
             :read      [[:e :a 3] [:x :coll 5]]

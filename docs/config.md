@@ -213,15 +213,15 @@ compiles its boot sources.
 ### Reading configuration
 
 ```lisp
-(vm/config)                    # returns the full config struct
-(vm/config :trace)             # returns the current trace keyword set
-(vm/config :jit)               # returns the JIT threshold, or nil
-(vm/config :mlir)              # returns the MLIR threshold, or nil
-(vm/config :max-depth)         # returns the non-tail call depth cap
-(vm/config :jit-verify)        # returns whether Cranelift verifies JIT code
-(vm/config :home)              # returns --home, or nil
-(vm/config :path)              # returns the --path entries as an array
-(vm/config :plugin-suffix)     # returns "so", "dylib" or "dll"
+(vm/config)                    ; returns the full config struct
+(vm/config :trace)             ; returns the current trace keyword set
+(vm/config :jit)               ; returns the JIT threshold, or nil
+(vm/config :mlir)              ; returns the MLIR threshold, or nil
+(vm/config :max-depth)         ; returns the non-tail call depth cap
+(vm/config :jit-verify)        ; returns whether Cranelift verifies JIT code
+(vm/config :home)              ; returns --home, or nil
+(vm/config :path)              ; returns the --path entries as an array
+(vm/config :plugin-suffix)     ; returns "so", "dylib" or "dll"
 ```
 
 `import/resolve` reads all three ([resolution.md](modules/resolution.md)).
@@ -262,11 +262,11 @@ holds a few hundred bytes. [impl/vm.md](impl/vm.md) owns the mechanism.
 `put` on it builds a new value and changes nothing on the VM.
 
 ```lisp
-# Enable trace keywords (takes effect immediately)
+; Enable trace keywords (takes effect immediately)
 (vm/config-set :trace |:call :signal|)
 (vm/config-set :trace ||)
 
-# Change the depth cap (a positive integer)
+; Change the depth cap (a positive integer)
 (vm/config-set :max-depth 1000000)
 (vm/config-set :max-depth 10000000)
 ```

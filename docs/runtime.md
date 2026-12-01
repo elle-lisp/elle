@@ -39,13 +39,13 @@ nothing.
 
 ```lisp
 (def f (fiber/new (fn [] (def @n 0) (while (< n 100000) (assign n (+ n 1))) n) |:fuel|))
-(fiber/set-fuel f 1000)    # instruction budget
-(fiber/resume f nil)       # runs until the fuel runs out
+(fiber/set-fuel f 1000)    ; instruction budget
+(fiber/resume f nil)       ; runs until the fuel runs out
 (assert (= :paused (fiber/status f)))
 (assert (= 0 (fiber/fuel f)))
-(fiber/set-fuel f 10000)   # refuel
-(fiber/resume f nil)       # runs on, and pauses again
-(fiber/clear-fuel f)       # remove the budget
+(fiber/set-fuel f 10000)   ; refuel
+(fiber/resume f nil)       ; runs on, and pauses again
+(fiber/clear-fuel f)       ; remove the budget
 (assert (= 100000 (fiber/resume f nil)) "with no budget the loop finishes")
 ```
 
@@ -53,7 +53,7 @@ A budget can be any non-negative integer:
 
 ```lisp
 (def g (fiber/new (fn [] 1) |:fuel|))
-(fiber/set-fuel g 9223372036854775807)   # the largest integer
+(fiber/set-fuel g 9223372036854775807)   ; the largest integer
 (assert (= (fiber/fuel g) 9223372036854775807))
 ```
 

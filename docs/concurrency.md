@@ -10,11 +10,11 @@ For CPU parallelism across cores, see [threads.md](threads.md).
 ## Spawn and join
 
 ```lisp
-# Spawn a fiber, wait for its result
+; Spawn a fiber, wait for its result
 (def f (ev/spawn (fn [] (+ 1 2))))
-(ev/join f)                # => 3
+(ev/join f)                ; => 3
 
-# Join a sequence — results in input order
+; Join a sequence — results in input order
 (def [a b] (ev/join [(ev/spawn (fn [] :first))
                       (ev/spawn (fn [] :second))]))
 ```
@@ -24,9 +24,9 @@ For CPU parallelism across cores, see [threads.md](threads.md).
 The most common pattern:
 
 ```lisp
-(ev/map (fn [x] (* x x)) [1 2 3 4])   # => [1 4 9 16]
+(ev/map (fn [x] (* x x)) [1 2 3 4])   ; => [1 4 9 16]
 
-# Bounded parallelism (at most n in flight)
+; Bounded parallelism (at most n in flight)
 (ev/map-limited (fn [x] (* x x)) [1 2 3 4] 2)
 ```
 
@@ -36,18 +36,18 @@ The most common pattern:
 
 ```lisp
 (let [[ok? val] (ev/join-protected (ev/spawn (fn [] (+ 1 2))))]
-  (if ok? val :failed))   # => 3
+  (if ok? val :failed))   ; => 3
 ```
 
 ## Select, race, timeout
 
 ```lisp
-# First to complete wins; abort the rest
+; First to complete wins; abort the rest
 (ev/race [(ev/spawn (fn [] :fast))
-          (ev/spawn (fn [] (ev/sleep 1) :slow))])  # => :fast
+          (ev/spawn (fn [] (ev/sleep 1) :slow))])  ; => :fast
 
-# Deadline on a computation
-(ev/timeout 5 (fn [] (+ 1 2)))   # => 3
+; Deadline on a computation
+(ev/timeout 5 (fn [] (+ 1 2)))   ; => 3
 ```
 
 `ev/race` and `ev/timeout` abort the loser and return at once. An aborted
@@ -69,26 +69,26 @@ others are aborted.
 ## Primitives reference
 
 ```lisp
-# (ev/spawn thunk)            — create fiber, returns handle
-# (ev/join fiber-or-seq)      — wait for result(s), propagate errors
-# (ev/join-protected target)  — wait without raising: [ok? value]
-# (ev/abort fiber)            — graceful cancel (defer blocks run once its I/O ends)
-# (ev/select fibers)          — wait for first: [done remaining]
-# (ev/race fibers)            — first wins, abort rest, return value
-# (ev/timeout secs thunk)     — deadline: value or nil on timeout
-# (ev/scope (fn [spawn] ...)) — nursery: children can't outlive scope
-# (ev/map f items)            — parallel map, results in order
-# (ev/map-limited f items n)  — bounded parallel map
-# (ev/as-completed fibers)    — lazy iterator: [next-fn pool]
-# (ev/sleep seconds)          — yield for N seconds
+; (ev/spawn thunk)            — create fiber, returns handle
+; (ev/join fiber-or-seq)      — wait for result(s), propagate errors
+; (ev/join-protected target)  — wait without raising: [ok? value]
+; (ev/abort fiber)            — graceful cancel (defer blocks run once its I/O ends)
+; (ev/select fibers)          — wait for first: [done remaining]
+; (ev/race fibers)            — first wins, abort rest, return value
+; (ev/timeout secs thunk)     — deadline: value or nil on timeout
+; (ev/scope (fn [spawn] ...)) — nursery: children can't outlive scope
+; (ev/map f items)            — parallel map, results in order
+; (ev/map-limited f items n)  — bounded parallel map
+; (ev/as-completed fibers)    — lazy iterator: [next-fn pool]
+; (ev/sleep seconds)          — yield for N seconds
 ```
 
 ## TCP
 
 ```lisp
-# (tcp/listen addr port)      — bind and listen, returns listener
-# (tcp/accept listener)       — yield until connection, returns port
-# (tcp/connect host port)     — yield until connected, returns port
+; (tcp/listen addr port)      — bind and listen, returns listener
+; (tcp/accept listener)       — yield until connection, returns port
+; (tcp/connect host port)     — yield until connected, returns port
 ```
 
 ## Synchronization (lib/sync)
@@ -102,7 +102,7 @@ scheduler — waiting fibers yield rather than blocking the thread.
 
 (def lock (sync:make-lock))
 (lock:acquire)
-# ... critical section ...
+; ... critical section ...
 (lock:release)
 ```
 
@@ -138,7 +138,7 @@ On top of the core process API, the module provides:
 (def process ((import "std/process")))
 
 (process:start (fn []
-  # Ping-pong between two processes
+  ; Ping-pong between two processes
   (let* [me (process:self)
          peer (process:spawn (fn []
                  (match (process:recv)

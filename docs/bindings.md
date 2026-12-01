@@ -12,9 +12,9 @@ immutable binding is a compile-time error. To make a binding mutable,
 prefix its name with `@`.
 
 ```lisp
-(def x 10)           # immutable
-(def @y 20)          # mutable
-(assign y 30)        # ok
+(def x 10)           ; immutable
+(def @y 20)          ; mutable
+(assign y 30)        ; ok
 (assert (= y 30))
 ```
 
@@ -35,7 +35,7 @@ the name omit it:
 
 ```lisp
 (def @counter 0)
-(assign counter 1)   # no @ here
+(assign counter 1)   ; no @ here
 (assert (= counter 1))
 ```
 
@@ -45,8 +45,8 @@ the name omit it:
 the file. Without `@`, it is immutable. `var` binds a mutable name.
 
 ```lisp
-(def pi 3.14159)     # immutable
-(def @hits 0)        # mutable
+(def pi 3.14159)     ; immutable
+(def @hits 0)        ; mutable
 (assign hits (+ hits 1))
 (assert (= hits 1))
 ```
@@ -63,8 +63,8 @@ Bindings are immutable unless prefixed with `@`.
 
 ```lisp
 (assert (= (let [x 5
-                 y (* x 2)          # y sees x
-                 z (+ x y)]         # z sees both x and y
+                 y (* x 2)          ; y sees x
+                 z (+ x y)]         ; z sees both x and y
              z)
            15))
 
@@ -94,7 +94,7 @@ next runs, so a later initializer may use an earlier binding's *value*:
 
 ```lisp
 (assert (= (letrec [a 1
-                    b (+ a 1)]       # b sees a's value
+                    b (+ a 1)]       ; b sees a's value
              b)
            2))
 ```
@@ -115,7 +115,7 @@ A forward reference *through a function* is fine — the call happens after ever
 initializer has run:
 
 ```lisp
-(assert (= (letrec [a (fn [] b)     # defers the use of b until called
+(assert (= (letrec [a (fn [] b)     ; defers the use of b until called
                     b 7]
              (a))
            7))

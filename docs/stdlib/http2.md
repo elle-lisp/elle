@@ -17,7 +17,7 @@ the `std/tls` module built from the plugin, `(import "plugin/tls")`, as
 `:tls`:
 
 ```lisp
-(def http2 ((import "std/http2")))                        # h2c
+(def http2 ((import "std/http2")))                        ; h2c
 
 (defn http2-over-tls [tls-plugin]
   "The http2 module, speaking h2 over TLS."

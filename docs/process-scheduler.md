@@ -75,7 +75,7 @@ scheduler (see [concurrency.md](concurrency.md)).
 ```lisp
 (def @orphan-cleaned false)
 (process:start (fn []
-  # A fire-and-forget sleeper; the body returns without joining it.
+  ; A fire-and-forget sleeper; the body returns without joining it.
   (ev/spawn (fn []
     (defer (assign orphan-cleaned true)
       (ev/sleep 3600))))
@@ -112,8 +112,8 @@ gets to finish sending it would wait forever.
 (def loop-started (clock/monotonic))
 (def @loop-total 0)
 (process:start (fn []
-  # The sleeper's completion is 30 s away; the loop below must not wait
-  # for it. Both finish, and the process ends as soon as the loop does.
+  ; The sleeper's completion is 30 s away; the loop below must not wait
+  ; for it. Both finish, and the process ends as soon as the loop does.
   (let [sleeper (ev/spawn (fn [] (ev/sleep 30)))]
     (each i in (range 0 20000) (assign loop-total (+ loop-total i)))
     (ev/abort sleeper))))

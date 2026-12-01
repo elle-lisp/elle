@@ -10,15 +10,15 @@ Elle control flow forms are expressions — they return values. Only `nil` and
 `(if test then else)` — else is optional and defaults to `nil`.
 
 ```lisp
-(if true :yes :no)         # => :yes
-(if false :yes :no)        # => :no
-(if nil :yes :no)          # => :no
-(if false :yes)            # => nil (else defaults to nil)
+(if true :yes :no)         ; => :yes
+(if false :yes :no)        ; => :no
+(if nil :yes :no)          ; => :no
+(if false :yes)            ; => nil (else defaults to nil)
 
-# 0, empty string, empty list are all truthy
-(if 0 :yes :no)            # => :yes
-(if "" :yes :no)           # => :yes
-(if (list) :yes :no)       # => :yes
+; 0, empty string, empty list are all truthy
+(if 0 :yes :no)            ; => :yes
+(if "" :yes :no)           ; => :yes
+(if (list) :yes :no)       ; => :yes
 ```
 
 ## cond
@@ -35,10 +35,10 @@ first truthy one. For structural dispatch on data shape, see
     (= x 0)  :zero
     :negative))
 
-(classify 42)              # => :large
-(classify 3)               # => :small
-(classify 0)               # => :zero
-(classify -5)              # => :negative
+(classify 42)              ; => :large
+(classify 3)               ; => :small
+(classify 0)               ; => :zero
+(classify -5)              ; => :negative
 ```
 
 `cond` evaluates arbitrary test expressions. When you need to dispatch on
@@ -59,8 +59,8 @@ default at the end.
     :mul "multiplication"
     "unknown"))
 
-(describe :add)            # => "addition"
-(describe :nope)           # => "unknown"
+(describe :add)            ; => "addition"
+(describe :nope)           ; => "unknown"
 ```
 
 ## when / unless
@@ -68,10 +68,10 @@ default at the end.
 One-armed conditionals. Return `nil` when the test does not fire.
 
 ```lisp
-(when true :yes)           # => :yes
-(when false :yes)          # => nil
-(unless false :yes)        # => :yes
-(unless true :yes)         # => nil
+(when true :yes)           ; => :yes
+(when false :yes)          ; => nil
+(unless false :yes)        ; => :yes
+(unless true :yes)         ; => nil
 ```
 
 ## when-let / if-let
@@ -82,18 +82,18 @@ Bind a value and branch on its truthiness.
 (defn safe-div [a b]
   (if (= b 0) nil (/ a b)))
 
-# if-let: two branches
+; if-let: two branches
 (if-let [q (safe-div 10 2)]
   (+ q 1)
-  :fail)                   # => 6
+  :fail)                   ; => 6
 
 (if-let [q (safe-div 10 0)]
   (+ q 1)
-  :fail)                   # => :fail
+  :fail)                   ; => :fail
 
-# when-let: one branch, nil otherwise
+; when-let: one branch, nil otherwise
 (when-let [q (safe-div 15 3)]
-  (* q 10))                # => 50
+  (* q 10))                ; => 50
 ```
 
 Several bindings are tested in order, and the first falsy value chooses the
@@ -137,8 +137,8 @@ so a `def` inside a `begin` that stands directly in a body binds in that body
     (assign x 1)
     (assign x (+ x 1))
     (* x 10)))
-result                     # => 20
-x                          # => 2 (begin shared the scope)
+result                     ; => 20
+x                          ; => 2 (begin shared the scope)
 ```
 
 ## block
@@ -146,21 +146,21 @@ x                          # => 2 (begin shared the scope)
 Creates a new lexical scope. Supports named early exit via `break`.
 
 ```lisp
-# returns last value
-(block :b (+ 1 2) (* 3 4))  # => 12
+; returns last value
+(block :b (+ 1 2) (* 3 4))  ; => 12
 
-# break exits early with a value
+; break exits early with a value
 (block :search
   (each x [10 20 30 40]
     (when (> x 25)
       (break :search x)))
-  nil)                     # => 30
+  nil)                     ; => 30
 
-# nested blocks: break targets a specific label
+; nested blocks: break targets a specific label
 (block :outer
   (block :inner
     (break :outer :escaped))
-  :unreachable)            # => :escaped
+  :unreachable)            ; => :escaped
 ```
 
 `break` does NOT cross function boundaries — validated at compile time.

@@ -36,12 +36,12 @@ returns. While PID 0 itself is one of them, nothing can end the program, and
 `process:start` raises `{:error :deadlock}`.
 
 ```lisp
-## PID 0 returns while the process it linked waits in recv.
+;; PID 0 returns while the process it linked waits in recv.
 (process:start (fn []
   (process:spawn-link (fn [] (process:recv)))
   :done))
 
-## PID 0 parks on a futex that no other process can wake.
+;; PID 0 parks on a futex that no other process can wake.
 (let [[ok? err] (protect (process:start (fn [] (ev/futex-wait :k (box 0) 0))))]
   (assert (not ok?) "a park that nothing can wake ends the scheduler")
   (assert (= (get err :error) :deadlock) "as a deadlock"))
@@ -116,9 +116,9 @@ matches, leaving non-matching messages in the mailbox in order.
     (process:send me :a)
     (process:send me :b)
     (process:send me :c)
-    # Pick :b out of order
+    ; Pick :b out of order
     (assert (= (process:recv-match (fn [m] (= m :b))) :b) "got :b")
-    # Remaining arrive in original order
+    ; Remaining arrive in original order
     (assert (= (process:recv) :a) "got :a")
     (assert (= (process:recv) :c) "got :c"))))
 ```
@@ -255,7 +255,7 @@ by name; `send-named` sends to a registered name.
         (match msg
           [from name] (process:send from (string "hello, " name))
           _ nil))))
-    # sync to let the child register
+    ; sync to let the child register
     (process:send me :sync)
     (process:recv)
     (process:send-named :greeter [me "elle"])
@@ -290,7 +290,7 @@ uses `+`, which may raise, so it is not silent.
 ```lisp
 (process:start (fn []
   (let [me (process:self)]
-    # Busy-looper gets preempted
+    ; Busy-looper gets preempted
     (let [busy (process:spawn (fn []
             (letrec [loop (fn [n] (loop (+ n 1)))] (loop 0))))]
       (process:spawn (fn [] (process:send me :done)))

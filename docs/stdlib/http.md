@@ -18,7 +18,7 @@ Called with no argument, the module speaks plain HTTP. HTTPS takes the
 `libzstd`:
 
 ```lisp
-(def http ((import "std/http")))                          # http only
+(def http ((import "std/http")))                          ; http only
 
 (defn https-module [tls-plugin]
   "The http module, able to fetch https:// URLs."

@@ -59,39 +59,39 @@ operand rule. So `[:out 5]` waits for the use of `v` at step 7:
     "The clauses for live under the Removal and Internal reference rules, for releases."
     (def store (get (operands facts) 1))
     (def remove (get facts :remove []))
-    # may(e, v): c holds e where v is removed from c, so e may be v.
+    ; may(e, v): c holds e where v is removed from c, so e may be v.
     (def may (proof:join (proof:relation (map (fn [[v c p0]] [[c p0] v]) remove))
                          (proof:relation (map (fn [[p [v o]]] [[o p] v]) owned))
                          (fn [_ v e] [e v])))
-    # ref(e, c) :- store(e, c, s), not owned(e, :fiber, s).
+    ; ref(e, c) :- store(e, c, s), not owned(e, :fiber, s).
     (def ref (proof:antijoin (proof:relation (map (fn [[e c s]] [[e s] c]) store))
                              (fiber-held owned) (fn [[e s] c] [e c])))
-    (def waits (proof:join may ref (fn [e v c] [c v])))   # v waits while c lives
+    (def waits (proof:join may ref (fn [e v c] [c v])))   ; v waits while c lives
     (def dies-into (proof:relation (map (fn [[[c p] w]] [[w p] c]) (units owned))))
     (def has-owner (proof:relation (map (fn [[p [v o]]] [[v p] true]) owned)))
-    (def may-live (proof:variable it "may-live"))         # [[v p] true]
-    (def lives (proof:variable it "lives"))               # lives(c, p) as [c p]
+    (def may-live (proof:variable it "may-live"))         ; [[v p] true]
+    (def lives (proof:variable it "lives"))               ; lives(c, p) as [c p]
     (fn []
-      # live(v, p) :- remove(v, c, p0), owned(e, c, p0), live-as(e, p), owned(v, o, p).
+      ; live(v, p) :- remove(v, c, p0), owned(e, c, p0), live-as(e, p), owned(v, o, p).
       (proof:from-join may-live live-by may (fn [e p v] [[v p] true]))
       (proof:from-join live may-live has-owner (fn [[v p] _ _] [p v]))
-      # lives(c, p) :- live-as(c, p).  lives(c, p) :- dies(c, w, p), live-as(w, p).
+      ; lives(c, p) :- live-as(c, p).  lives(c, p) :- dies(c, w, p), live-as(w, p).
       (proof:from-map lives live-by (fn [[c p]] [c p]))
       (proof:from-join lives live-at dies-into (fn [[w p] _ c] [c p]))
-      # live(v, p) :- remove(v, d, p0), owned(e, d, p0), ref(e, c), lives(c, p), owned(v, o, p).
+      ; live(v, p) :- remove(v, d, p0), owned(e, d, p0), ref(e, c), lives(c, p), owned(v, o, p).
       (proof:from-join may-live lives waits (fn [c p v] [[v p] true]))))
 
   (def k (fence 'k
     :doc "A removed value is released after the last use of a value that may be it."
     :source "(defn k []
-  (def a @[])          # 0  a is made
-  (def b (array 1))    # 1  b is made
-  (push a b)           # 2  b is stored into a
-  (def e (get a 0))    # 3  e is read out of a
-  (def r (pop a))      # 4  r is taken out of a
-  (length a)           # 5  a is used
-  (length e))          # 6  e is used
-                       # 7  the exit"
+  (def a @[])          ; 0  a is made
+  (def b (array 1))    ; 1  b is made
+  (push a b)           ; 2  b is stored into a
+  (def e (get a 0))    ; 3  e is read out of a
+  (def r (pop a))      ; 4  r is taken out of a
+  (length a)           ; 5  a is used
+  (length e))          ; 6  e is used
+                       ; 7  the exit"
     :facts {:next   (steps 7)
             :alloc  [[:a 0] [:b 1]]
             :read   [[:e :a 3]]
@@ -103,13 +103,13 @@ operand rule. So `[:out 5]` waits for the use of `v` at step 7:
   (def s (fence 's
     :doc "A value no binding receives is released after the last use of a value that may be it."
     :source "(defn s []
-  (def t @{})          # 0  t is made
-  (def x (array 1))    # 1  x is made
-  (put t :k x)         # 2  x is stored into t, and [:out 2] is taken out
-  (def f (get t :k))   # 3  f is read out of t
-  (del t :k)           # 4  [:out 4] is taken out of t
-  (length f))          # 5  f is used
-                       # 6  the exit"
+  (def t @{})          ; 0  t is made
+  (def x (array 1))    ; 1  x is made
+  (put t :k x)         ; 2  x is stored into t, and [:out 2] is taken out
+  (def f (get t :k))   ; 3  f is read out of t
+  (del t :k)           ; 4  [:out 4] is taken out of t
+  (length f))          ; 5  f is used
+                       ; 6  the exit"
     :facts {:next   (steps 6)
             :alloc  [[:t 0] [:x 1]]
             :read   [[:f :t 3]]
@@ -121,20 +121,20 @@ operand rule. So `[:out 5]` waits for the use of `v` at step 7:
   (def u (fence 'u
     :doc "A removed value waits for the death of each container that refers to it."
     :source "(defn u []
-  (def w @[])          # 0  w is made
-  (def c @[])          # 1  c is made
-  (push w c)           # 2  c is stored into w
-  (def d @[])          # 3  d is made
-  (push c d)           # 4  d is stored into c
-  (def x (array 1))    # 5  x is made
-  (push d x)           # 6  x is stored into d
-  (def e (get d 0))    # 7  e is read out of d
-  (push c e)           # 8  e is stored into c, inside the unit
-  (remove d 0)         # 9  [:out 9] is taken out of d
-  (def g (get c 1))    # 10 g is read out of c
-  (length g)           # 11 g is used
-  (length w))          # 12 w is used
-                       # 13 the exit"
+  (def w @[])          ; 0  w is made
+  (def c @[])          ; 1  c is made
+  (push w c)           ; 2  c is stored into w
+  (def d @[])          ; 3  d is made
+  (push c d)           ; 4  d is stored into c
+  (def x (array 1))    ; 5  x is made
+  (push d x)           ; 6  x is stored into d
+  (def e (get d 0))    ; 7  e is read out of d
+  (push c e)           ; 8  e is stored into c, inside the unit
+  (remove d 0)         ; 9  [:out 9] is taken out of d
+  (def g (get c 1))    ; 10 g is read out of c
+  (length g)           ; 11 g is used
+  (length w))          ; 12 w is used
+                       ; 13 the exit"
     :facts {:next   (steps 13)
             :alloc  [[:w 0] [:c 1] [:d 3] [:x 5]]
             :read   [[:e :d 7] [:g :c 10]]
@@ -146,12 +146,12 @@ operand rule. So `[:out 5]` waits for the use of `v` at step 7:
 
   (def q (fence 'q :doc "A store of a value the fiber holds makes no reference."
     :source "(defn q []
-  (def m @[])          # 0  m is made
-  (def y (array 1))    # 1  y is made
-  (push m y)           # 2  y is stored into m
-  (remove m 0)         # 3  [:out 3] is taken out of m
-  (length m))          # 4  m is used
-                       # 5  the exit"
+  (def m @[])          ; 0  m is made
+  (def y (array 1))    ; 1  y is made
+  (push m y)           ; 2  y is stored into m
+  (remove m 0)         ; 3  [:out 3] is taken out of m
+  (length m))          ; 4  m is used
+                       ; 5  the exit"
     :facts {:next   (steps 5)
             :alloc  [[:m 0] [:y 1]]
             :store  [[:y :m 2]]
@@ -161,15 +161,15 @@ operand rule. So `[:out 5]` waits for the use of `v` at step 7:
 
   (def pr (fence 'pr :doc "A removed value waits for an immutable value that may borrow it."
     :source "(defn pr []
-  (def m @[])          # 0  m is made
-  (def y @[1])         # 1  y is made
-  (push m y)           # 2  y is stored into m
-  (def x (get m 0))    # 3  x is read out of m
-  (def v (pair x ()))  # 4  v is made, with x as an operand
-  (remove m 0)         # 5  [:out 5] is taken out of m
-  (length m)           # 6  m is used
-  (length (first v)))  # 7  v is used
-                       # 8  the exit"
+  (def m @[])          ; 0  m is made
+  (def y @[1])         ; 1  y is made
+  (push m y)           ; 2  y is stored into m
+  (def x (get m 0))    ; 3  x is read out of m
+  (def v (pair x ()))  ; 4  v is made, with x as an operand
+  (remove m 0)         ; 5  [:out 5] is taken out of m
+  (length m)           ; 6  m is used
+  (length (first v)))  ; 7  v is used
+                       ; 8  the exit"
     :facts {:next      (steps 8)
             :alloc     [[:m 0] [:y 1] [:v 4]]
             :read      [[:x :m 3]]

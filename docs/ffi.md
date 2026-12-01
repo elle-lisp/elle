@@ -29,21 +29,21 @@ invariants. The primitives live in
 ## Quick start
 
 ```lisp
-# Load the current process (dlopen(NULL))
+; Load the current process (dlopen(NULL))
 (def libc (ffi/native nil))
 
-# Look up a symbol
+; Look up a symbol
 (def sqrt-ptr (ffi/lookup libc "sqrt"))
 
-# Create a signature: return type, [arg types]
+; Create a signature: return type, [arg types]
 (def sqrt-sig (ffi/signature :double [:double]))
 
-# Call it
-(ffi/call sqrt-ptr sqrt-sig 2.0)         # => 1.4142135623730951
+; Call it
+(ffi/call sqrt-ptr sqrt-sig 2.0)         ; => 1.4142135623730951
 
-# Or use the convenience macro
+; Or use the convenience macro
 (ffi/defbind sqrt libc "sqrt" :double [:double])
-(sqrt 2.0)                               # => 1.4142135623730951
+(sqrt 2.0)                               ; => 1.4142135623730951
 ```
 
 
@@ -75,14 +75,14 @@ errors at declaration and not at shutdown. `ffi/run-teardowns` calls every
 declared symbol in reverse load order:
 
 ```lisp
-# Guarded because libgit2 may not be installed; when it is, this loads it,
-# declares its shutdown hook, and runs it for real.
+; Guarded because libgit2 may not be installed; when it is, this loads it,
+; declares its shutdown hook, and runs it for real.
 (def [have-git? git-lib] (protect (ffi/native "libgit2.so")))
 (if (not have-git?)
   (println "SKIP: libgit2 not installed")
   (do
-    (ffi/on-unload git-lib "git_libgit2_shutdown")  # declare the teardown destructor
-    (ffi/run-teardowns)))                           # run them (reverse load order)
+    (ffi/on-unload git-lib "git_libgit2_shutdown")  ; declare the teardown destructor
+    (ffi/run-teardowns)))                           ; run them (reverse load order)
 ```
 
 The runtime never runs a teardown by itself. A teardown such as
@@ -160,11 +160,11 @@ stores 1 or 0. A read takes any nonzero value as `true`.
 ### Type introspection
 
 ```lisp
-(ffi/size :i32)     # => 4
-(ffi/size :double)  # => 8
-(ffi/size :void)    # => nil
-(ffi/align :double) # => 8
-(ffi/align :ptr)    # => 8  (on 64-bit)
+(ffi/size :i32)     ; => 4
+(ffi/size :double)  ; => 8
+(ffi/size :void)    ; => nil
+(ffi/align :double) ; => 8
+(ffi/align :ptr)    ; => 8  (on 64-bit)
 ```
 
 
@@ -178,15 +178,15 @@ starts at the next offset aligned for it, and the size rounds up to the
 largest field alignment.
 
 ```lisp
-# struct { int32_t x, double y }
+; struct { int32_t x, double y }
 (def point-type (ffi/struct [:i32 :double]))
 
-(ffi/size point-type)   # => 16  (4 + 4 padding + 8)
-(ffi/align point-type)  # => 8
+(ffi/size point-type)   ; => 16  (4 + 4 padding + 8)
+(ffi/align point-type)  ; => 8
 
-# Nested structs
-(def inner (ffi/struct [:i8 :i32]))      # 8 bytes (1 + 3 padding + 4)
-(def outer (ffi/struct [:i64 inner]))    # 16 bytes
+; Nested structs
+(def inner (ffi/struct [:i8 :i32]))      ; 8 bytes (1 + 3 padding + 4)
+(def outer (ffi/struct [:i64 inner]))    ; 16 bytes
 ```
 
 A struct value is an Elle array, mutable or immutable, with one element per
@@ -194,12 +194,12 @@ field. Marshalling to C writes each element at its field's offset. Reading
 from C builds an array of the fields.
 
 ```lisp
-# Write a struct to memory
+; Write a struct to memory
 (def buf (ffi/malloc (ffi/size point-type)))
 (ffi/write buf point-type [42 1.5])
 
-# Read it back
-(ffi/read buf point-type)  # => [42 1.5]
+; Read it back
+(ffi/read buf point-type)  ; => [42 1.5]
 (ffi/free buf)
 ```
 
@@ -211,11 +211,11 @@ array must hold exactly one element per field.
 `ffi/array` makes a fixed-size array type descriptor.
 
 ```lisp
-# int32_t[10]
+; int32_t[10]
 (def arr-type (ffi/array :i32 10))
 
-(ffi/size arr-type)   # => 40
-(ffi/align arr-type)  # => 4
+(ffi/size arr-type)   ; => 40
+(ffi/align arr-type)  ; => 4
 ```
 
 An array value is also an Elle array. The count must be positive, and a value
@@ -230,11 +230,11 @@ A signature describes a C function's calling convention, return type and
 argument types. `ffi/signature` makes one as a first-class value.
 
 ```lisp
-# Non-variadic: (return-type [arg-types...])
+; Non-variadic: (return-type [arg-types...])
 (def sig (ffi/signature :int [:int :int]))
 
-# Variadic: (return-type [all-arg-types...] fixed-count)
-# For printf(const char *, ...): 1 fixed arg, rest variadic
+; Variadic: (return-type [all-arg-types...] fixed-count)
+; For printf(const char *, ...): 1 fixed arg, rest variadic
 (def printf-sig (ffi/signature :int [:ptr :int] 1))
 ```
 
@@ -251,7 +251,7 @@ A signature accepts keywords such as `:i32` and compound type values from
 `ffi/call` takes a function pointer, a signature, and the arguments:
 
 ```lisp
-# (ffi/call fn-ptr sig arg1 arg2 ...)
+; (ffi/call fn-ptr sig arg1 arg2 ...)
 ```
 
 The number of arguments must match the signature's argument count exactly.
@@ -265,7 +265,7 @@ returns.
 (def abs-ptr (ffi/lookup libc "abs"))
 (def abs-sig (ffi/signature :int [:int]))
 
-(ffi/call abs-ptr abs-sig -42)  # => 42
+(ffi/call abs-ptr abs-sig -42)  ; => 42
 ```
 
 ### Argument marshalling
@@ -307,10 +307,10 @@ field and array element:
 C memory is managed by hand:
 
 ```lisp
-(def ptr (ffi/malloc 100))       # allocate 100 bytes
-(ffi/write ptr :i32 42)          # write an i32
-(ffi/read ptr :i32)              # => 42
-(ffi/free ptr)                   # free the memory
+(def ptr (ffi/malloc 100))       ; allocate 100 bytes
+(ffi/write ptr :i32 42)          ; write an i32
+(ffi/read ptr :i32)              ; => 42
+(ffi/free ptr)                   ; free the memory
 ```
 
 | Primitive | Signature | Purpose |
@@ -366,11 +366,11 @@ that range. Data that is not UTF-8 is an error.
 
 ```lisp
 (def str-ptr (ffi/malloc 16))
-(ffi/write str-ptr :u8 104)   # 'h'
-(ffi/write (ptr/add str-ptr 1) :u8 105) # 'i'
-(ffi/write (ptr/add str-ptr 2) :u8 0)   # null terminator
-(ffi/string str-ptr)           # => "hi"
-(ffi/string str-ptr 1)         # => "h"
+(ffi/write str-ptr :u8 104)   ; 'h'
+(ffi/write (ptr/add str-ptr 1) :u8 105) ; 'i'
+(ffi/write (ptr/add str-ptr 2) :u8 0)   ; null terminator
+(ffi/string str-ptr)           ; => "hi"
+(ffi/string str-ptr 1)         ; => "h"
 (ffi/free str-ptr)
 ```
 
@@ -388,9 +388,9 @@ takes one: a `qsort` comparator, an iteration callback, and the like.
     (- va vb))))
 
 (def cb-ptr (ffi/callback cmp-sig cmp-fn))
-# cb-ptr is now a C function pointer that can be passed to qsort
+; cb-ptr is now a C function pointer that can be passed to qsort
 
-# When done:
+; When done:
 (ffi/callback-free cb-ptr)
 ```
 
@@ -419,15 +419,15 @@ A callback has these limits:
 the symbol, makes the signature, and defines a wrapper function.
 
 ```lisp
-# Usage: (ffi/defbind name lib "c-name" return-type [arg-types...])
+; Usage: (ffi/defbind name lib "c-name" return-type [arg-types...])
 
 (ffi/defbind abs libc "abs" :int [:int])
 (ffi/defbind my-sqrt libc "sqrt" :double [:double])
 (ffi/defbind strlen libc "strlen" :size [:string])
 
-(abs -42)         # => 42
-(my-sqrt 2.0)     # => 1.4142135623730951
-(strlen "hello")  # => 5
+(abs -42)         ; => 42
+(my-sqrt 2.0)     ; => 1.4142135623730951
+(strlen "hello")  ; => 5
 ```
 
 `(ffi/defbind abs libc "abs" :int [:int])` expands to this, with a generated

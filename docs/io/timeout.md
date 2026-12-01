@@ -79,12 +79,12 @@ finishes however long that takes.
                 (defer (begin (port/close conn) (port/close listener))
                   (body conn)))))))
 
-# The peer is connected and sends nothing, so the read gives up at its timeout.
+; The peer is connected and sends nothing, so the read gives up at its timeout.
 (assert (with-quiet-peer (fn [conn]
                            (timed-out? (fn [] (port/read-line conn :timeout 0.2)))))
         "a peer that sends nothing must trip the read's timeout")
 
-# The peer never reads, so the send buffer fills and the write gives up too.
+; The peer never reads, so the send buffer fills and the write gives up too.
 (assert (with-quiet-peer
           (fn [conn]
             (timed-out? (fn []
@@ -121,11 +121,11 @@ a deadline shorter than the transfer ends the same read.
            got (port/read-exact conn want :timeout 0.5)
            elapsed (- (clock/monotonic) started)]
       (assert (= (length got) want) "a slow peer still delivers every byte")
-      # The read returns once the last chunk lands, after nineteen gaps — so
-      # this bound sits between the timeout and that total, and the gap sits
-      # an order of magnitude under the timeout. Tie either margin closer and
-      # a loaded scheduler's overshoot on one `ev/sleep` trips the timeout
-      # this example exists to survive.
+      ; The read returns once the last chunk lands, after nineteen gaps — so
+      ; this bound sits between the timeout and that total, and the gap sits
+      ; an order of magnitude under the timeout. Tie either margin closer and
+      ; a loaded scheduler's overshoot on one `ev/sleep` trips the timeout
+      ; this example exists to survive.
       (assert (> elapsed 0.5)
               "and the call outlives its own :timeout while doing it"))))
 
@@ -152,8 +152,8 @@ process that never reads its stdin, and a fifo nobody opens for reading all
 stall the same way, and `:timeout` returns from all three.
 
 ```lisp
-# The child never reads its stdin, so the pipe buffer fills and the rest of
-# the payload has nowhere to go.
+; The child never reads its stdin, so the pipe buffer fills and the rest of
+; the payload has nowhere to go.
 (ev/run (fn []
           (let [child (subprocess/exec "sleep" ["30"])]
             (assert (timed-out? (fn []

@@ -75,21 +75,21 @@ other order, the call would sink `a`, and `count-up` would release it before
 
   (defn lends-of [f facts sigs]
     "lends(f, i) as [f i], from the parameters in FACTS and the signature facts SIGS."
-    # stores(f, i) :- stored(f, i, t).
+    ; stores(f, i) :- stored(f, i, t).
     (def taken (proof:relation
                  (concat (map (fn [[g i t]] [g i]) (get sigs :stored []))
                          (get sigs :returned []) (get sigs :itself [])
                          (map (fn [[g [_ i]]] [g i])
                               (filter (fn [[g z]] (tag? :param z)) (get sigs :borrows []))))))
-    # lends(f, i) :- param(x, i), not stores(f, i), not returned(f, i), not itself(f, i),
-    #                not borrows(f, [:param i]).
+    ; lends(f, i) :- param(x, i), not stores(f, i), not returned(f, i), not itself(f, i),
+    ;                not borrows(f, [:param i]).
     (proof:elements (proof:antijoin (proof:relation (map (fn [[x i]] [[f i] true])
                                                          (get facts :param [])))
                                     taken (fn [fi _] fi))))
 
   (defn instance [facts sunk]
     "The FACTS of the instance that takes each parameter in SUNK sunk."
-    # alloc(x, :entry) :- sunk(i), param(x, i).
+    ; alloc(x, :entry) :- sunk(i), param(x, i).
     (def made (proof:join (proof:relation (map (fn [[x i]] [i x]) (get facts :param [])))
                           (proof:relation (map (fn [i] [i true]) sunk)) (fn [i x _] [x :entry])))
     (merge facts {:alloc (concat (get facts :alloc []) (proof:elements made))
@@ -100,20 +100,20 @@ other order, the call would sink `a`, and `count-up` would release it before
      uses after the call, read from a first pass with WAITS."
     (def owned (ownership facts))
     (def fiber (proof:map (fiber-held owned) (fn [vp] [vp true])))
-    # call(r, f, p), arg(y, i, p), lends(f, i), owned(y, :fiber, p)
+    ; call(r, f, p), arg(y, i, p), lends(f, i), owned(y, :fiber, p)
     (def mine (proof:join (proof:join (call-args facts) (proof:relation (map (fn [fi] [fi true]) lends))
                                       (fn [[f i] [y r p] _] [[y p] i]))
                           fiber (fn [[y p] i _] [p [y i]])))
-    # next(p, q), not live(y, q)
+    ; next(p, q), not live(y, q)
     (proof:elements (proof:antijoin (proof:join mine (proof:relation (get facts :next))
                                                 (fn [p [y i] q] [[y q] [y i p]]))
-                                    (live-all facts ;waits)
+                                    (live-all facts ...waits)
                                     (fn [_ yip] yip))))
 
   (defn sinks [facts lends & waits]
     "FACTS with a pass to [:sink i p] for each argument y that a call sinks, read from
      a first pass and a probe pass with WAITS."
-    # next(p, [:in i p]), and use(z, [:in i p]) for each other argument z
+    ; next(p, [:in i p]), and use(z, [:in i p]) for each other argument z
     (def args-at (proof:relation (map (fn [[y i p]] [p [y i]]) (get facts :arg []))))
     (def others (filter (fn [[p [y i] [z j]]] (not= i j))
                         (proof:elements (proof:join args-at args-at (fn [p a b] [p a b])))))
@@ -121,27 +121,27 @@ other order, the call would sink `a`, and `count-up` would release it before
                                            (map (fn [[y i p]] [p [:in i p]]) (get facts :arg [])))
                              :use  (concat (get facts :use [])
                                            (map (fn [[p [y i] [z j]]] [z [:in i p]]) others))}))
-    (def live-probe (live-all probe ;waits))
-    (def last (proof:relation (map (fn [[y i p]] [[y [:in i p]] [i p]]) (last-uses facts lends ;waits))))
-    # not aliased(y, i, p), and pass(y, [:sink i p], p) :- sinks(y, i, p).
+    (def live-probe (live-all probe ...waits))
+    (def last (proof:relation (map (fn [[y i p]] [[y [:in i p]] [i p]]) (last-uses facts lends ...waits))))
+    ; not aliased(y, i, p), and pass(y, [:sink i p], p) :- sinks(y, i, p).
     (def sunk (proof:antijoin last live-probe (fn [[y _] [i p]] [y [:sink i p] p])))
     (put facts :pass (concat (get facts :pass []) (proof:elements sunk))))
 
   (defn sunk-judged [facts lends & waits]
     "The releases of FACTS once the late captures are stores and each sink is a pass."
-    (released-all (sinks (with-captures facts ;waits) lends ;waits) ;waits))
+    (released-all (sinks (with-captures facts ...waits) lends ...waits) ...waits))
 
   (def count-up (fence 'count-up
     :doc "count-up lends a, and its sunk instance releases it."
     :source "(defn count-up [a]
-  (+ (length a) 1))           # 0  a is used   1  n is returned   2  the exit"
+  (+ (length a) 1))           ; 0  a is used   1  n is returned   2  the exit"
     :facts {:next [[0 1] [1 2]] :param [[:a 0]] :use [[:a 0]] :return [[:n 1]]}
     :check (fn [count-up] (and (= [[:count-up 0]] (lends-of :count-up count-up {}))
                                (= [[:a 0 1]] (released-all (returning (instance count-up [0]))))))))
 
   (def two (fence 'two :doc "two lends both its parameters."
     :source "(defn two [u v]
-  (+ (length u) (length v)))  # 0  u and v are used   1  n is returned   2  the exit"
+  (+ (length u) (length v)))  ; 0  u and v are used   1  n is returned   2  the exit"
     :facts {:next [[0 1] [1 2]] :param [[:u 0] [:v 1]] :use [[:u 0] [:v 0]] :return [[:n 1]]}
     :check (fn [two] (= [[:two 0] [:two 1]] (lends-of :two two {})))))
 
@@ -157,11 +157,11 @@ other order, the call would sink `a`, and `count-up` would release it before
 
   (def s1 (fence 's1 :doc "The call at 2 sinks a, which count-up releases."
     :source (calling [count-up] "(defn s1 []
-  (def a (array 1 2))         # 0  a is made
-  (def b (array 3))           # 1  b is made
-  (count-up a)                # 2  a is sunk
-  (count-up b)                # 3  b is lent
-  (length b))                 # 4  b is used   5  the exit")
+  (def a (array 1 2))         ; 0  a is made
+  (def b (array 3))           ; 1  b is made
+  (count-up a)                ; 2  a is sunk
+  (count-up b)                ; 3  b is lent
+  (length b))                 ; 4  b is used   5  the exit")
     :facts {:next  (steps 5)
             :alloc [[:a 0] [:b 1]]
             :call  [[:n2 :count-up 2] [:n3 :count-up 3]]
@@ -172,9 +172,9 @@ other order, the call would sink `a`, and `count-up` would release it before
 
   (def s2 (fence 's2 :doc "Neither x nor h is sunk, and x is lent, since h borrows from it."
     :source (calling [two] "(defn s2 []
-  (def x (list @[1] @[2]))    # 0  x is made
-  (def h (first x))           # 1  h is read out of x
-  (two x h))                  # 2  x and h are lent to two   3  the exit")
+  (def x (list @[1] @[2]))    ; 0  x is made
+  (def h (first x))           ; 1  h is read out of x
+  (two x h))                  ; 2  x and h are lent to two   3  the exit")
     :facts {:next  (steps 3)
             :alloc [[:x 0]]
             :read  [[:h :x 1]]
@@ -186,9 +186,9 @@ other order, the call would sink `a`, and `count-up` would release it before
 
   (def sk (fence 'sk :doc "A call to keep-first sinks nothing, so sk releases a after it."
     :source (calling [(fence-of borrows 'keep-first)] "(defn sk []
-  (def a (array 1 2))         # 0  a is made
-  (keep-first a)              # 1  a is lent, and r is made and dropped
-  nil)                        # 2  the exit")
+  (def a (array 1 2))         ; 0  a is made
+  (keep-first a)              ; 1  a is lent, and r is made and dropped
+  nil)                        ; 2  the exit")
     :facts {:next  (steps 2)
             :alloc [[:a 0]]
             :call  [[:r :keep-first 1]]
@@ -200,10 +200,10 @@ other order, the call would sink `a`, and `count-up` would release it before
 
   (def s3 (fence 's3 :doc "The late capture moves a into k, so the call lends a, and a dies with k."
     :source (calling [count-up] "(defn s3 []
-  (def a @[1])                # 0  a is made
-  (def k (fn [] (length a)))  # 1  k is made, and captures a
-  (count-up a)                # 2  a is lent, since k holds it
-  (k))                        # 3  k is used   4  the exit")
+  (def a @[1])                ; 0  a is made
+  (def k (fn [] (length a)))  ; 1  k is made, and captures a
+  (count-up a)                ; 2  a is lent, since k holds it
+  (k))                        ; 3  k is used   4  the exit")
     :facts {:next    (steps 4)
             :alloc   [[:a 0] [:k 1]]
             :capture [[:a :k 1]]
@@ -217,7 +217,7 @@ other order, the call would sink `a`, and `count-up` would release it before
 
   (def onward (fence 'onward :doc "A sunk parameter sinks again, so onward releases nothing itself."
     :source (calling [count-up] "(defn onward [a]
-  (count-up a))               # 0  a is sunk   1  n is returned   2  the exit")
+  (count-up a))               ; 0  a is sunk   1  n is returned   2  the exit")
     :facts {:next   [[0 1] [1 2]]
             :param  [[:a 0]]
             :call   [[:n :count-up 0]]

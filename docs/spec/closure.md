@@ -59,12 +59,12 @@ rule refuses `bh`:
   (defn borrow-refusals [facts & waits]
     "refused(x, k, q) as [x k q], under the Borrow before release rule, read from the final
      pass with WAITS."
-    (def all (with-captures facts ;waits))
+    (def all (with-captures facts ...waits))
     (def owned (ownership all))
-    (def live-r (live-all all ;waits))
+    (def live-r (live-all all ...waits))
     (def gone (proof:relation (map (fn [xq] [xq true])
                                    (gone-of all owned (released-from all owned live-r)))))
-    # capture(x, k, a), live-as(k, q), gone(x, q)
+    ; capture(x, k, a), live-as(k, q), gone(x, q)
     (def by-closure (proof:relation (map (fn [[x k a]] [k x]) (get facts :capture []))))
     (def k-live (proof:join by-closure (live-as-of all live-r) (fn [k x q] [[x q] k])))
     (proof:elements (proof:join k-live gone (fn [[x q] k _] [x k q]))))
@@ -76,15 +76,15 @@ rule refuses `bh`:
 
   (def bb (fence 'bb :doc "The capture of x is late, and k holds a borrow of y after its release."
     :source "(defn bb [c]
-  (def x @[1])                # 0  x is made
-  (def y @[2])                # 1  y is made
-  (def k (fn [] (+ (length x) (length y))))   # 2  k is made, and captures x and y
-  (if c                       # 3  the test
-    (begin (length y)         # 4  y is used
-           (length x))        # 5  x is used
-    (begin (k)                # 6  k is used
-           (length y))))      # 7  y is used
-                              # 8  the exit"
+  (def x @[1])                ; 0  x is made
+  (def y @[2])                ; 1  y is made
+  (def k (fn [] (+ (length x) (length y))))   ; 2  k is made, and captures x and y
+  (if c                       ; 3  the test
+    (begin (length y)         ; 4  y is used
+           (length x))        ; 5  x is used
+    (begin (k)                ; 6  k is used
+           (length y))))      ; 7  y is used
+                              ; 8  the exit"
     :facts {:next    [[0 1] [1 2] [2 3] [3 4] [4 5] [5 8] [3 6] [6 7] [7 8]]
             :alloc   [[:x 0] [:y 1] [:k 2]]
             :capture [[:x :k 2] [:y :k 2]]
@@ -95,12 +95,12 @@ rule refuses `bh`:
   (def ck (fence 'ck
     :doc "r carries k past the release of x, so the capture is late, and r has two states after the join."
     :source "(defn ck [c]
-  (def x @[1])                 # 0  x is made
-  (def k (fn [] (length x)))   # 1  k is made, and captures x
-  (def r (if c k (fn [] 0)))   # 2  the test   3  k jumps to r   4  j is made   5  j jumps to r
-  (length x)                   # 6  x is used
-  (r))                         # 7  r is used
-                               # 8  the exit"
+  (def x @[1])                 ; 0  x is made
+  (def k (fn [] (length x)))   ; 1  k is made, and captures x
+  (def r (if c k (fn [] 0)))   ; 2  the test   3  k jumps to r   4  j is made   5  j jumps to r
+  (length x)                   ; 6  x is used
+  (r))                         ; 7  r is used
+                               ; 8  the exit"
     :facts {:next    [[0 1] [1 2] [2 3] [3 6] [2 4] [4 5] [5 6] [6 7] [7 8]]
             :alloc   [[:x 0] [:k 1] [:j 4]]
             :capture [[:x :k 1]]
@@ -114,13 +114,13 @@ rule refuses `bh`:
   (def bh (fence 'bh
     :doc "The capture of x is not late, and r carries k where the region of x has ended."
     :source "(defn bh [c]
-  (def x @[1])                 # 0  x is made
-  (def k (fn [] (length x)))   # 1  k is made, and captures x
-  (def r (if c k k))           # 2  the test   3  k jumps to r   4  k jumps to r
-  (def s (if c x x))           # 5  the test   6  x jumps to s   7  x jumps to s
-  (length x)                   # 8  x is used
-  (r))                         # 9  r is used
-                               # 10 the exit"
+  (def x @[1])                 ; 0  x is made
+  (def k (fn [] (length x)))   ; 1  k is made, and captures x
+  (def r (if c k k))           ; 2  the test   3  k jumps to r   4  k jumps to r
+  (def s (if c x x))           ; 5  the test   6  x jumps to s   7  x jumps to s
+  (length x)                   ; 8  x is used
+  (r))                         ; 9  r is used
+                               ; 10 the exit"
     :facts {:next    [[0 1] [1 2] [2 3] [2 4] [3 5] [4 5] [5 6] [5 7] [6 8] [7 8] [8 9] [9 10]]
             :alloc   [[:x 0] [:k 1]]
             :capture [[:x :k 1]]
@@ -129,5 +129,5 @@ rule refuses `bh`:
     :check (fn [bh] (and (empty? ((with-captures bh) :store)) (= [[:x :k 9]] (borrow-refusals bh))))))
 
   {:borrow-refusals borrow-refusals
-   :fences [bb ;(map borrows-none ['c1 'c2 'c4 'lc 'l5]) ck bh]})
+   :fences [bb ...(map borrows-none ['c1 'c2 'c4 'lc 'l5]) ck bh]})
 ```

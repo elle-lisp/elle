@@ -6,8 +6,8 @@ Structs are key-value maps with keyword keys. `{...}` is immutable;
 ## Literals
 
 ```lisp
-{:name "Alice" :age 30}    # immutable struct
-@{:name "Alice" :age 30}   # mutable @struct
+{:name "Alice" :age 30}    ; immutable struct
+@{:name "Alice" :age 30}   ; mutable @struct
 ```
 
 ## Access
@@ -15,17 +15,17 @@ Structs are key-value maps with keyword keys. `{...}` is immutable;
 ```lisp
 (def user {:name "Alice" :age 30 :role :admin})
 
-(get user :name)           # => "Alice"
-(get user :missing :nope)  # => :nope (default value)
-(has? user :age)           # => true
-(length user)              # => 3
+(get user :name)           ; => "Alice"
+(get user :missing :nope)  ; => :nope (default value)
+(has? user :age)           ; => true
+(length user)              ; => 3
 
-# callable struct syntax
-(user :name)               # => "Alice"
+; callable struct syntax
+(user :name)               ; => "Alice"
 
-# accessor syntax: obj:field is sugar for (get obj :field)
-user:name                  # => "Alice"
-user:role                  # => :admin
+; accessor syntax: obj:field is sugar for (get obj :field)
+user:name                  ; => "Alice"
+user:role                  ; => :admin
 ```
 
 ### The receiver must be a symbol
@@ -42,8 +42,8 @@ For a plain lookup the two agree, so nothing looks wrong:
 (def user {:name "Alice" :age 30})
 (def outer {:inner user})
 
-user:name                    # => "Alice"
-((get outer :inner):name)    # => "Alice"
+user:name                    ; => "Alice"
+((get outer :inner):name)    ; => "Alice"
 ```
 
 They part company when the field holds a function. With a symbol receiver
@@ -54,15 +54,15 @@ field comes back, and the arguments are silently discarded.
 (def obj {:double (fn [x] (* x 2))})
 (def holder {:obj obj})
 
-(obj:double 21)                  # => 42, called
-((get holder :obj):double 21)    # => <closure>, NOT called
+(obj:double 21)                  ; => 42, called
+((get holder :obj):double 21)    ; => <closure>, NOT called
 ```
 
 Bind the receiver to a name before using the sugar:
 
 ```lisp
 (let [o (get holder :obj)]
-  (o:double 21))                 # => 42
+  (o:double 21))                 ; => 42
 ```
 
 ## Immutable updates
@@ -74,20 +74,20 @@ reference for mutable).
 ```lisp
 (def user {:name "Alice" :age 30})
 
-(put user :email "a@b.com")   # => {:name "Alice" :age 30 :email "a@b.com"}
-(del user :age)                # => {:name "Alice"}
-(update user :age inc)         # => {:name "Alice" :age 31}
+(put user :email "a@b.com")   ; => {:name "Alice" :age 30 :email "a@b.com"}
+(del user :age)                ; => {:name "Alice"}
+(update user :age inc)         ; => {:name "Alice" :age 31}
 (merge user {:age 31 :role :admin})
-# => {:name "Alice" :age 31 :role :admin}
+; => {:name "Alice" :age 31 :role :admin}
 ```
 
 ## Introspection
 
 ```lisp
-(keys {:a 1 :b 2})         # => (:a :b)   (deterministic key order)
-(values {:a 1 :b 2})       # => (1 2)     (matching key order)
-(pairs {:a 1 :b 2})        # => ([a 1] [b 2])  (list of [key value] arrays)
-(from-pairs [[:a 1] [:b 2]])  # => {:a 1 :b 2}
+(keys {:a 1 :b 2})         ; => (:a :b)   (deterministic key order)
+(values {:a 1 :b 2})       ; => (1 2)     (matching key order)
+(pairs {:a 1 :b 2})        ; => ([a 1] [b 2])  (list of [key value] arrays)
+(from-pairs [[:a 1] [:b 2]])  ; => {:a 1 :b 2}
 ```
 
 `pairs` returns a list of `[key value]` arrays in the struct's key order.
@@ -100,7 +100,7 @@ operations:
 ```lisp
 (def s {:x 1 :y 2 :z 3})
 (from-pairs (filter (fn [p] (> (get p 1) 1)) (pairs s)))
-# => {:y 2 :z 3}
+; => {:y 2 :z 3}
 ```
 
 ## Nested access and update
@@ -108,9 +108,9 @@ operations:
 ```lisp
 (def config {:db {:host "localhost" :port 5432}})
 
-(get-in config [:db :host])          # => "localhost"
-(put-in config [:db :port] 3306)     # => {:db {:host "localhost" :port 3306}}
-(update-in config [:db :port] inc)   # => {:db {:host "localhost" :port 5433}}
+(get-in config [:db :host])          ; => "localhost"
+(put-in config [:db :port] 3306)     ; => {:db {:host "localhost" :port 3306}}
+(update-in config [:db :port] inc)   ; => {:db {:host "localhost" :port 5433}}
 ```
 
 ## Mutable @structs
@@ -119,23 +119,23 @@ operations:
 
 ```lisp
 (def tbl @{:count 0})
-(put tbl :count 1)         # mutates tbl, returns tbl
-(put tbl :name "Bob")      # adds key, returns tbl
-tbl:count                  # => 1
-tbl:name                   # => "Bob"
-(del tbl :name)            # removes key, returns tbl
+(put tbl :count 1)         ; mutates tbl, returns tbl
+(put tbl :name "Bob")      ; adds key, returns tbl
+tbl:count                  ; => 1
+tbl:name                   ; => "Bob"
+(del tbl :name)            ; removes key, returns tbl
 ```
 
 ## Destructuring
 
 ```lisp
 (def {:name n :age a} {:name "Alice" :age 30})
-n                          # => "Alice"
-a                          # => 30
+n                          ; => "Alice"
+a                          ; => 30
 
-# & collects remaining keys
+; & collects remaining keys
 (def {:a va & rest} {:a 1 :b 2 :c 3})
-rest                       # => {:b 2 :c 3}
+rest                       ; => {:b 2 :c 3}
 ```
 
 ---

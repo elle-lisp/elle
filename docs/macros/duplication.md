@@ -1,6 +1,6 @@
 # What a duplicated body costs a compile (2026-11-23)
 
-<!-- audited: 2026-11-23 -->
+<!-- audited: 2026-11-30 -->
 
 How compile time grows when nested `each` loops copy their body into every arm, against a loop that places its body once.
 
@@ -58,7 +58,7 @@ enough to measure:
   `(let [s ,seq]
      (let [@at (start s)]
        (while (more? s at)
-         (let [,var (item s at)] ,;body)
+         (let [,var (item s at)] ,...body)
          (assign at (step s at))))))")
 
 (defn run [program]
