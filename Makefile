@@ -24,6 +24,10 @@
 # The literal is reached only if a box has neither.
 CORES := $(shell nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 
+# `ELLE` names the binary every suite recipe runs, and `?=` takes it from the
+# environment or the make command line. It stays a variable: one assignment
+# points every recipe, and every `make` a recipe starts, at the build under
+# test. A flag threaded through each recipe would be messier.
 ifdef GITHUB_ACTIONS
   # One runner process per processor. GitHub gives the Linux runners four and
   # the macOS runner three, and re-sizes them without notice, so this is read

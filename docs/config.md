@@ -1,6 +1,6 @@
 # Runtime Configuration (`vm/config`)
 
-<!-- audited: 2026-11-28 -->
+<!-- audited: 2026-11-30 -->
 
 What a build decides, what the `elle` command line sets, and what a running
 program reads and changes through `vm/config`.
@@ -203,10 +203,20 @@ that names a directory:
 | none of them | `elle-cache` in the platform temp directory |
 
 Caching is off only when you ask for that: `--cache=` with no directory, or an
-empty `ELLE_CACHE`. Any other empty variable counts as unset. Neither `TMPDIR`
-nor `TMP` chooses the directory. Many Linux sessions set neither, and a cache
-that depends on them is off there, so every start of a binary with no blob
-compiles its boot sources.
+empty `ELLE_CACHE`. Any other empty variable counts as unset. `TMPDIR` names
+the platform temp directory of the last row, and decides nothing else. Many
+Linux sessions set no `TMPDIR`, so a cache that needed one would be off there,
+and every start of a binary with no blob would compile its boot sources.
+
+## Environment variables
+
+`ELLE_CACHE`, `ELLE_HOME` and `ELLE_PATH` set the defaults of `--cache=`,
+`--home` and `--path`, and a flag wins over its variable. The three stay. Each
+adjusts elle to a site or a repository once, for every start of elle there. A
+shell, an editor, the language server, a `#!` script and a test runner each
+start elle with flags of their own, so a site's flags would have to be written
+into each of them.
+A new setting takes a flag or a configuration file, never a variable.
 
 ## Elle API
 
