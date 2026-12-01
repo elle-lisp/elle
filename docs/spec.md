@@ -164,6 +164,7 @@ test of when memory is released lives in the implementation suite.
 | Aliased arguments, in Datalog | [aliased](spec/aliased.md) |
 | Owner not passed, in Datalog | [owner](spec/owner.md) |
 | A call to a parameter, in Datalog | [indirect](spec/indirect.md) |
+| A linked call, in Datalog | [linked](spec/linked.md) |
 | Crossing a fiber, in Datalog | [crossing](spec/crossing.md) |
 | A fiber's payload, in Datalog | [payload](spec/payload.md) |
 | Resume replaces, in Datalog | [replace](spec/replace.md) |

@@ -1,6 +1,6 @@
 # Signatures and calls
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 What a function's signature says about each parameter and about its result, and how a call reads it.
 
@@ -117,15 +117,27 @@ as the fences here:
 ## A callee the compiler cannot read
 
 A call whose callee's signature the compiler cannot read is refused, whatever
-it passes. That covers a closure read from a mutable binding, from a
-container, or through `module:field`, a closure that a call returns, and an eval
+it passes. That covers a closure read from a mutable binding or a mutable
+container, a closure that a call returns where no binding holds it, and an eval
 that passes an environment.
-Every `module:field` call is such a call today
-([#1232](https://github.com/elle-lisp/elle/issues/1232)).
 
 Each native declares its signature, as a later section says, and a call to a
 native with no declaration is refused. Every plugin primitive is refused until
 the plugin ABI carries a signature.
+
+## A linked call
+
+`m:f` is `(get m :f)`, so a call through it is a call through a value, as is a
+call to a closure that another compilation unit made. An immutable binding is
+known before the code that calls through it runs, so the call reads the
+signature of what the binding holds.
+
+| Rule | Statement |
+|------|-----------|
+| Linked call | A call through an immutable binding, or through a constant field of the immutable value it holds, reads the signature of the function there. The instance is stamped when a closure that captures the binding is made, or, in the body that binds it, when the binding receives its value. |
+
+A function whose call is linked has a signature its links decide, so its
+callers link it in turn. [Linked](linked.md) writes the rule.
 
 ## A call to a parameter
 

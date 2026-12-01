@@ -1,6 +1,6 @@
 # The region IR
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 A design, not yet built: the region IR is LIR with release and move instructions and block parameters, and the verifier checks it.
 
@@ -69,6 +69,8 @@ it, and a Call names the instance it calls.
   each sunk one.
 - A choice for a function polymorphic in a parameter also names the function
   a call site passes there ([signatures](signature.md)).
+- A choice for a function that calls through an immutable binding names the
+  function the binding holds, once the binding is known ([linked](linked.md)).
 - An instance may take an argument the function does not declare, which
   exists to be released.
 - An instance holds plain releases and no mark. The verifier checks each
