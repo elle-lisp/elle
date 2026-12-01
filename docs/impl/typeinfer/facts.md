@@ -32,6 +32,31 @@ loop body wrote:
 (assert (= (walk 1 2 3) :walked) "cur is the empty list the body wrote")
 ```
 
+A `(type-of x)` arm narrows `x` only when the scrutinee calls the `type-of` the
+runtime supplies, or its alias `type`, on `x` itself. A parameter named
+`type-of` holds whatever the caller passed, and an operand spliced with `;`
+hands `type-of` an element of `x`. Neither proves a type of `x`, in an arm or
+through a condition, and neither lets dead-arm pruning delete an arm:
+
+```lisp
+(defn compiles? [src]
+  "Whether src compiles through the file front end."
+  (first (protect (compile/whole-module src "<doc>"))))
+
+(assert (not (compiles? "(defn f [type-of x] (match (type-of x) :integer (%add x 1) _ :other))
+                         (f (fn [v] :integer) \"s\")"))
+        "a parameter named type-of narrows no arm")
+(assert (not (compiles? "(defn f [x] (match (type-of ;x) :integer (%add x 1) _ :other))
+                         (f [1])"))
+        "type-of reads the element the splice hands it, not x")
+(defn arm-for [type-of]
+  "The arm a caller's type-of picks for an array."
+  (let [a [1 2]]
+    (match (type-of a) :string :string-arm :array :array-arm _ :other)))
+(assert (= (arm-for (fn [v] :string)) :string-arm)
+        "a parameter named type-of deletes no arm")
+```
+
 A fact holds only while the binding keeps the value the guard tested. A write
 in the branch is one way the value changes, and the pass sees it where it
 stands. The sections below are the ways the pass cannot see in walk order, and
@@ -48,10 +73,6 @@ are not two numbers signals unless `i` is a number, so both arms that answer
 prove `i` a number:
 
 ```lisp
-(defn compiles? [src]
-  "Whether src compiles through the file front end."
-  (first (protect (compile/whole-module src "<doc>"))))
-
 (assert (compiles? "(defn step [i n]
                       (when (%not (%int? n)) (error :n))
                       (if (< i n) (%add i 1) i))")
@@ -281,6 +302,11 @@ part of a condition ends a fact an earlier part proved:
   of a condition that may change a binding ends an earlier part's fact.
   The grafted `<` over an int bound proves a loop counter a number, so the
   counter's `inc` keeps no number guard.
+- `hir::typeinfer::tests::callsite::a_parameter_named_type_of_*`,
+  `…::a_spliced_type_of_operand_proves_nothing` and
+  `hir::typeinfer::tests::prune::typeof_match_does_not_prune_through_a_parameter_named_type_of`
+  — only the supplied `type-of`, on an operand not spliced, narrows an arm,
+  proves a condition's fact or prunes an arm.
 - `primitives::registration::tests::the_primitives_that_run_no_elle_*` — the
   declarants are `type-of` and the type predicates, and no primitive that
   calls a closure or answers with a resume declares it.

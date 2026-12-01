@@ -101,3 +101,39 @@ fn a_parameter_named_like_a_predicate_proves_nothing() {
     );
     assert!(err.contains("%add"), "{err}");
 }
+
+/// A parameter named `type-of` holds the function the caller passed, which
+/// answers `:integer` for a string. The counter-factual: arm narrowing knew
+/// the scrutinee by its callee's name, so the arm proved `x` an int and
+/// `%add` ran on the string (#1275).
+#[test]
+fn a_parameter_named_type_of_narrows_no_match_arm() {
+    let err = rejected(
+        "(defn f [type-of x] (match (type-of x) :integer (%add x 1) _ :other)) \
+         (def g f) (g (fn [v] :integer) \"s\")",
+    );
+    assert!(err.contains("%add"), "{err}");
+}
+
+/// The same parameter in a condition, where a `type-of` match that answers
+/// booleans proves its truthy side's type. The counter-factual: the guard knew
+/// the match by its callee's name, so the condition proved `x` an int.
+#[test]
+fn a_parameter_named_type_of_proves_no_condition_fact() {
+    let err = rejected(
+        "(defn f [type-of x] (if (match (type-of x) :integer true _ false) (%add x 1) :x)) \
+         (def g f) (g (fn [v] :integer) \"s\")",
+    );
+    assert!(err.contains("%add"), "{err}");
+}
+
+/// `(type-of ...x)` answers the type of `x`'s first element. The counter-factual:
+/// narrowing read the spliced operand as `x`, so the `:integer` arm proved the
+/// array an int.
+#[test]
+fn a_spliced_type_of_operand_proves_nothing() {
+    let err = rejected(
+        "(defn f [x] (match (type-of ...x) :integer (%add x 1) _ :other)) (def g f) (g [1])",
+    );
+    assert!(err.contains("%add"), "{err}");
+}

@@ -1,11 +1,15 @@
+// audited: 2026-12-01
+//! Which binding a `(type-of x)` scrutinee discriminates, and the small `Var`, ANF and keyword helpers that read it.
+//!
+//! docs/impl/typeinfer/facts.md
+
 use super::super::*;
 use crate::hir::pattern::{HirPattern, PatternLiteral};
 use crate::value::SymbolId;
 
 /// The binding a `(type-of <var>)` match scrutinee discriminates, for match-arm
-/// narrowing. Recognizes both the `type-of`/`type` callable and the `%type-of`
-/// intrinsic; the subject must be a `Var` or `DerefCell { Var }` (a letrec/cell
-/// read), mirroring `extract_type_guard`'s subject extraction.
+/// narrowing and dead-arm pruning: the subject of
+/// [`typeof_call_subject`], or of the call a `type-of` alias names.
 ///
 /// ANF names the scrutinee, so `(match (type-of c) …)` reaches here as
 /// `(match (let [t (type-of c)] t) …)` — the `value` is a `Let` whose body reads
@@ -31,22 +35,27 @@ pub(crate) fn typeof_subject_binding(
 /// `Var` or `DerefCell{Var}` — else `None`. `h` must already be positioned at the
 /// underlying expression (callers unwrap ANF/cell wrappers first).
 pub(crate) fn typeof_call_subject(h: &Hir, arena: &BindingArena) -> Option<Binding> {
-    let subject = match &h.kind {
+    var_of(typeof_operand(h, arena)?)
+}
+
+/// The operand of a `(%type-of x)`, or of a call to the `type-of` or `type`
+/// the runtime supplies, else `None`. A parameter or a local that shares the
+/// name may answer anything, and a spliced operand hands `type-of` an element
+/// of `x`, so neither discriminates `x`.
+pub(crate) fn typeof_operand<'h>(h: &'h Hir, arena: &BindingArena) -> Option<&'h Hir> {
+    match &h.kind {
         HirKind::Intrinsic {
             op: IntrinsicOp::TypeOf,
             args,
-        } if args.len() == 1 => &args[0],
-        HirKind::Call { func, args, .. } if args.len() == 1 => {
-            let callee = unwrap_callee_binding(func)?;
-            let callee_name = arena.get(callee).name;
-            if callee_name != SymbolId::of("type-of") && callee_name != SymbolId::of("type") {
-                return None;
-            }
-            &args[0].expr
+        } if args.len() == 1 => Some(&args[0]),
+        HirKind::Call { func, args, .. } if args.len() == 1 && !args[0].spliced => {
+            let callee = arena.get(unwrap_callee_binding(func)?);
+            let named =
+                callee.name == SymbolId::of("type-of") || callee.name == SymbolId::of("type");
+            (named && callee.is_supplied()).then_some(&args[0].expr)
         }
-        _ => return None,
-    };
-    var_of(subject)
+        _ => None,
+    }
 }
 
 /// A `Var(b)` or `DerefCell { Var(b) }` reference's binding, else `None`.
