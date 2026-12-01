@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-30
 //! Bytecode execution entry points, and the opening and closing of an
 //! activation. The tail-call trampoline is in `trampoline.rs`, and its arm
 //! for a tail callee the JIT compiled in `compiled.rs`.
@@ -222,7 +222,7 @@ impl VM {
         self.push_activation_region_map();
         if !self.pending_tail_deferrals.is_empty() {
             for region in std::mem::take(&mut self.pending_tail_deferrals) {
-                self.activation_dues().defer(region);
+                self.defer_activation_release(region);
             }
         }
     }

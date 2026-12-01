@@ -81,8 +81,7 @@
 ["tests/lang/branch-assign.lisp" :residue 0]
 ["tests/lang/branch-phi.lisp" :residue 0]
 ["tests/lang/bug-block-push.lisp" :residue 0]
-["tests/lang/bugfixes.lisp" :residue 6 :note
- "a closure that calls itself through a mutable def leaves two regions"]
+["tests/lang/bugfixes.lisp" :residue 0]
 ["tests/lang/bug-propagate-free-at.lisp" :residue 0]
 ["tests/lang/bytes-find.lisp" :residue 0]
 ["tests/lang/bytes.lisp" :residue 0]

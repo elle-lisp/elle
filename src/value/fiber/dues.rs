@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-30
 //! What one activation owes the region system when it ends.
 //!
 //! Two obligations, one life. The **owner node** is the pages-less forest root
@@ -31,10 +31,8 @@ pub struct ActivationDues {
     pub owner_node: Option<RuntimeRegion>,
     /// The per-call regions this activation took over from frame-replacing tail
     /// calls: the callee closure's own region, and the merged closure-cycle
-    /// arena a letrec body tail-called out of. Each is owed exactly ONE decref,
-    /// which is why [`Self::defer`] dedupes — a tail-recursive `go` re-enters
-    /// with the same closure every iteration and strands one release, not one
-    /// per step.
+    /// arena a letrec body tail-called out of. Each entry is owed one decref,
+    /// and a region has one entry; [`Self::defer`] hands a repeat back.
     pub deferred: Vec<RuntimeRegion>,
 }
 
@@ -64,14 +62,20 @@ impl ActivationDues {
         self.owner_node.is_none() && self.deferred.is_empty()
     }
 
-    /// Take over one stranded release, ignoring a region already owed. Called
-    /// where the tail call is BUILT (`tail_call_inner`), so the deferral is
-    /// recorded on the activation that owes it whether or not the interpreter
-    /// trampoline is the loop that consumes the pending call.
-    pub fn defer(&mut self, region: RuntimeRegion) {
-        if !self.deferred.contains(&region) {
-            self.deferred.push(region);
+    /// Take over one stranded release, and answer the surplus: `region` itself
+    /// where the record already owes it. Each deferral is a reference of its
+    /// own, and the entry already owed holds the region until the activation
+    /// ends, so the caller releases the surplus now. Called where the tail call
+    /// is BUILT (`tail_call_inner`), so the deferral is recorded on the
+    /// activation that owes it whether or not the interpreter trampoline is the
+    /// loop that consumes the pending call.
+    #[must_use = "a repeated deferral is a reference the caller must release"]
+    pub fn defer(&mut self, region: RuntimeRegion) -> Option<RuntimeRegion> {
+        if self.deferred.contains(&region) {
+            return Some(region);
         }
+        self.deferred.push(region);
+        None
     }
 
     /// Take the deferred set alone, leaving the node in place. The abandoned

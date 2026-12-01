@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-30
 //! A tail callee the JIT compiled: the pending call a tail resolver builds for it, and the trampoline's arm that runs it.
 //!
 //! docs/impl/jit.md
@@ -143,7 +143,8 @@ impl VM {
 
     /// Move what the trampoline's activation owes into the frame the compiled
     /// tail callee parked, the last of the chain, since that activation never
-    /// runs again (docs/impl/region/owner.md). The deferred sets join, and the
+    /// runs again (docs/impl/region/owner.md). The deferred sets join, a region
+    /// both owe releasing the activation's reference now, and the
     /// activation's owner node becomes the frame's, or hands its members to the
     /// frame's node where the frame has one. Where the callee parked no frame,
     /// the dues stay with the activation.
@@ -160,7 +161,9 @@ impl VM {
             return;
         };
         for region in dues.deferred {
-            frame.activation_dues.defer(region);
+            if let Some(surplus) = frame.activation_dues.defer(region) {
+                heap.decref_region_if_present(surplus);
+            }
         }
         if let Some(node) = dues.owner_node {
             match frame.activation_dues.owner_node {
