@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-12-01
 //! The typed extractors: each answers its payload for a value of its own type, and `None` for any other.
 //!
 //! docs/impl/values.md
@@ -204,6 +204,18 @@ impl Value {
         }
         match unsafe { deref(*self) } {
             HeapObject::Syntax { syntax, .. } => Some(syntax),
+            _ => None,
+        }
+    }
+    /// Extract as a macro's fields if this is a macro.
+    #[inline]
+    pub fn as_macro(&self) -> Option<&crate::value::macroval::Macro> {
+        use crate::value::heap::{deref, HeapObject};
+        if !self.is_macro() {
+            return None;
+        }
+        match unsafe { deref(*self) } {
+            HeapObject::Macro { mac, .. } => Some(mac),
             _ => None,
         }
     }

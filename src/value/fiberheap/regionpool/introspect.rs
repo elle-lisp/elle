@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! The cross-region references a region pool's objects hold, which the alloc funnel counts and the free cascade releases.
 //!
 //! docs/impl/region/model.md
@@ -230,6 +230,9 @@ impl RegionPool {
             // answers shares its region, a self-edge. A `with-traits` copy in
             // another region keeps the box alive through this edge.
             HeapObject::ThreadHandle { handle, .. } => check(&handle.joined),
+            // The transformer slot is the edge; the trees share the macro's
+            // region (docs/macros/values.md).
+            HeapObject::Macro { mac, .. } => mac.values().iter().for_each(&mut check),
             // An `External`'s payload is opaque to the scan
             // (docs/impl/region/rules.md Rule 5).
             HeapObject::Syntax { .. }

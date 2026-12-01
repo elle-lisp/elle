@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-12-01
 //! The JSON writer: a value as compact or pretty JSON text, refusing what JSON cannot spell.
 //!
 //! docs/impl/symbol.md
@@ -168,6 +168,7 @@ pub fn serialize_value(
             HeapTag::LBytesMut => Err("Cannot serialize blobs to JSON".to_string()),
             HeapTag::External => Err("Cannot serialize external objects to JSON".to_string()),
             HeapTag::Parameter => Err("Cannot serialize parameters to JSON".to_string()),
+            HeapTag::Macro => Err("Cannot serialize macros to JSON".to_string()),
             HeapTag::LSet => {
                 if let Some(s) = value.as_set() {
                     let items: Result<Vec<String>, String> =
@@ -338,6 +339,7 @@ pub fn serialize_value_pretty(
             HeapTag::LBytesMut => Err("Cannot serialize blobs to JSON".to_string()),
             HeapTag::External => Err("Cannot serialize external objects to JSON".to_string()),
             HeapTag::Parameter => Err("Cannot serialize parameters to JSON".to_string()),
+            HeapTag::Macro => Err("Cannot serialize macros to JSON".to_string()),
             HeapTag::LSet => {
                 if let Some(s) = value.as_set() {
                     let items: Result<Vec<String>, String> = s

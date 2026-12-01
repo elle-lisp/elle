@@ -137,7 +137,7 @@ impl CompileCtx {
         let mut init_symbols = SymbolTable::new();
         let t = std::time::Instant::now();
         let mut meta = register_primitives(&mut vm, &mut init_symbols);
-        // The expander's template arena is this macro VM's heap — the
+        // The expander builds each macro on this macro VM's heap — the
         // instance's, when built through `new_with_heap`.
         let mut expander = Expander::on_vm(&mut vm);
         // Macro-transformer bodies compile against primitives (+ stdlib once
@@ -193,8 +193,8 @@ impl CompileCtx {
     ///
     /// `arena` is the unit's working syntax arena, and the handed-out clone is
     /// already pointed at it. Taking it here rather than leaving it to the
-    /// caller is what keeps an expansion from allocating into the instance's
-    /// process-root template arena, which nothing would ever reclaim
+    /// caller is what keeps an expansion from allocating into the heap's
+    /// process-root region, which nothing would reclaim before teardown
     /// (docs/impl/syntax.md). `unit` is the unit the compile expands, and the
     /// clone has begun it, so every scope it mints names that unit.
     pub fn with_macro_expansion<F, R>(
@@ -329,16 +329,16 @@ impl CompileCtx {
     }
 
     /// Release what this context holds on the heap from Rust, ahead of the
-    /// process-teardown sweep. Each macro transformer's cell would release on
-    /// its own when the context drops, which is after the sweep has counted the
-    /// residue. So the master expander and the REPL layer empty their cells
-    /// here, and the macro VM drops the `eval` expander a macro body may have
-    /// built.
+    /// process-teardown sweep. Each macro handle would release on its own when
+    /// the context drops, which is after the sweep has counted the residue. So
+    /// the master expander and the REPL layer drop their handles here, and the
+    /// macro VM drops the `eval` expander a macro body may have built
+    /// (docs/macros/values.md).
     ///
     /// The macro VM's JIT and SPIR-V caches pin code regions from Rust, so they
     /// go here too (docs/impl/jit.md).
     pub fn release(&mut self) {
-        self.expander.release_cached_transformers();
+        self.expander.release_macros();
         self.repl.release();
         self.vm.eval_expander = None;
         self.vm.clear_code_pins();

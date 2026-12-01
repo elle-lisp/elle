@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! The per-variant answers of a heap object: its tag, its trait table, its value tag, its type name, and its debug form.
 //!
 //! docs/impl/values.md
@@ -35,6 +35,7 @@ impl HeapObject {
             HeapObject::LSet { .. } => HeapTag::LSet,
             HeapObject::LSetMut { .. } => HeapTag::LSetMut,
             HeapObject::ClosureTemplate(_) => HeapTag::ClosureTemplate,
+            HeapObject::Macro { .. } => HeapTag::Macro,
         }
     }
 
@@ -67,7 +68,8 @@ impl HeapObject {
             | HeapObject::ManagedPointer { traits, .. }
             | HeapObject::External { traits, .. }
             | HeapObject::Parameter { traits, .. }
-            | HeapObject::ThreadHandle { traits, .. } => *traits,
+            | HeapObject::ThreadHandle { traits, .. }
+            | HeapObject::Macro { traits, .. } => *traits,
             HeapObject::Pair(pair) => pair.traits,
             HeapObject::Float(_)
             | HeapObject::LibHandle(_)
@@ -84,8 +86,9 @@ impl HeapObject {
         use crate::value::repr::{
             TAG_ARRAY, TAG_ARRAY_MUT, TAG_BYTES, TAG_BYTES_MUT, TAG_CAPTURE_CELL, TAG_CLOSURE,
             TAG_CLOSURE_TEMPLATE, TAG_CONS, TAG_EXTERNAL, TAG_FFI_SIG, TAG_FFI_TYPE, TAG_FIBER,
-            TAG_LBOX, TAG_LIB_HANDLE, TAG_MANAGED_PTR, TAG_PARAMETER, TAG_SET, TAG_SET_MUT,
-            TAG_STRING, TAG_STRING_MUT, TAG_STRUCT, TAG_STRUCT_MUT, TAG_SYNTAX, TAG_THREAD,
+            TAG_LBOX, TAG_LIB_HANDLE, TAG_MACRO, TAG_MANAGED_PTR, TAG_PARAMETER, TAG_SET,
+            TAG_SET_MUT, TAG_STRING, TAG_STRING_MUT, TAG_STRUCT, TAG_STRUCT_MUT, TAG_SYNTAX,
+            TAG_THREAD,
         };
         match self {
             HeapObject::LString { .. } => TAG_STRING,
@@ -112,6 +115,7 @@ impl HeapObject {
             HeapObject::Parameter { .. } => TAG_PARAMETER,
             HeapObject::ThreadHandle { .. } => TAG_THREAD,
             HeapObject::ClosureTemplate(_) => TAG_CLOSURE_TEMPLATE,
+            HeapObject::Macro { .. } => TAG_MACRO,
             // Every float is an immediate (TAG_FLOAT, payload = f64::to_bits()),
             // so HeapObject::Float is never allocated.
             HeapObject::Float(_) => {
@@ -215,6 +219,7 @@ impl std::fmt::Debug for HeapObject {
                 None => write!(f, "LSetMut(<borrowed>)"),
             },
             HeapObject::ClosureTemplate(_) => write!(f, "<closure-template>"),
+            HeapObject::Macro { mac, .. } => write!(f, "#<macro {:?}>", mac.name()),
         }
     }
 }

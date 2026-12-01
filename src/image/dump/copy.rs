@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! The compacting copy: the value walk every seal runs, one arm per variant.
 //!
 //! docs/impl/send/walk.md
@@ -201,6 +201,21 @@ pub(super) fn copy_value(
             )
         }
         HeapObject::Float(f) => heap.alloc_in_region(HeapObject::Float(*f), region),
+        // A macro is its four values, each walked (docs/macros/values.md).
+        HeapObject::Macro { mac, .. } => {
+            let mut f = [Value::NIL; 4];
+            for (slot, v) in f.iter_mut().zip(mac.values()) {
+                *slot = copy_value(heap, region, v, walk)?;
+            }
+            let mac = crate::value::macroval::Macro::new(f[0], f[1], f[2], f[3]);
+            heap.alloc_in_region(
+                HeapObject::Macro {
+                    mac,
+                    traits: carried,
+                },
+                region,
+            )
+        }
         other => return super::mutable::copy_store(heap, region, v, other, traits, walk),
     };
     let at = copy.as_heap_ptr().expect("a copied object is heap") as usize;

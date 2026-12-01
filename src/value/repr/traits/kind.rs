@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-01
 //! The kind of a value: its place in the sequence the one order of all values ranks kinds by.
 //!
 //! docs/types.md
@@ -7,9 +7,9 @@ use crate::value::repr::{
     Value, TAG_ARRAY, TAG_ARRAY_MUT, TAG_BYTES, TAG_BYTES_MUT, TAG_CAPTURE_CELL, TAG_CLOSURE,
     TAG_CLOSURE_TEMPLATE, TAG_CONS, TAG_CPOINTER, TAG_EMPTY_LIST, TAG_EXTERNAL, TAG_FALSE,
     TAG_FFI_SIG, TAG_FFI_TYPE, TAG_FIBER, TAG_FLOAT, TAG_INT, TAG_KEYWORD, TAG_LBOX,
-    TAG_LIB_HANDLE, TAG_MANAGED_PTR, TAG_NATIVE_FN, TAG_NIL, TAG_PARAMETER, TAG_SET, TAG_SET_MUT,
-    TAG_STRING, TAG_STRING_MUT, TAG_STRUCT, TAG_STRUCT_MUT, TAG_SYMBOL, TAG_SYNTAX, TAG_THREAD,
-    TAG_TRUE,
+    TAG_LIB_HANDLE, TAG_MACRO, TAG_MANAGED_PTR, TAG_NATIVE_FN, TAG_NIL, TAG_PARAMETER, TAG_SET,
+    TAG_SET_MUT, TAG_STRING, TAG_STRING_MUT, TAG_STRUCT, TAG_STRUCT_MUT, TAG_SYMBOL, TAG_SYNTAX,
+    TAG_THREAD, TAG_TRUE,
 };
 
 /// A value's kind. The declaration order is the order of kinds, so the derived
@@ -43,6 +43,7 @@ pub(crate) enum Kind {
     External,
     Parameter,
     Set,
+    Macro,
     /// A closure template is never a value a program holds. It has a place so
     /// that a stray comparison is still total.
     ClosureTemplate,
@@ -81,6 +82,7 @@ impl Kind {
             TAG_PARAMETER => Kind::Parameter,
             TAG_SET | TAG_SET_MUT => Kind::Set,
             TAG_CLOSURE_TEMPLATE => Kind::ClosureTemplate,
+            TAG_MACRO => Kind::Macro,
             _ => Kind::Undefined,
         }
     }

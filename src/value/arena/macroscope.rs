@@ -1,5 +1,5 @@
-// audited: 2026-11-24
-//! The macro-expansion scope: its open, the transformer result's release, and the close that reclaims the scratch.
+// audited: 2026-12-01
+//! The macro-expansion scope: its open, the result's release, the close that reclaims the scratch, and the slot fill.
 //!
 //! docs/impl/region/macroscope.md
 //! docs/impl/region/template.md
@@ -42,23 +42,24 @@ impl MacroScope {
     }
 }
 
-/// Take the reference a transformer's compile left on `transformer`'s region
-/// for the transformer cell that keeps the closure. A scope's reclaim cannot
-/// see a holder in a Rust structure, so the hold is recorded, and a scope the
-/// compile ran inside leaves the region alone.
-pub fn hold_transformer(heap: &mut FiberHeap, transformer: Value) {
-    if let Some(region) = region_of(heap, transformer) {
-        heap.note_rust_hold(region);
-    }
-}
-
-/// Give back the transformer cell's reference to `transformer`'s region.
-pub fn release_transformer(heap: &mut FiberHeap, transformer: Value) {
-    let region = region_of(heap, transformer);
-    if let Some(r) = region {
-        heap.drop_rust_hold(r);
-    }
-    decref_region(heap, region);
+/// Write `closure` into the empty transformer slot of the macro `mac`.
+///
+/// The slot then holds a counted edge from the macro's region to the closure's,
+/// recorded beside its reference, as every mutable store records one. So the
+/// macro's region releases the closure when it frees, and a scope the compile
+/// ran inside reads the edge in the closure region's incoming table. The
+/// caller keeps its own reference to the closure. Panics if `mac` is not a
+/// macro (docs/macros/values.md).
+pub fn fill_macro_slot(heap: &mut FiberHeap, mac: Value, closure: Value) {
+    let fields = mac.as_macro().expect("fill_macro_slot: expected a macro");
+    debug_assert!(
+        fields.transformer().is_nil(),
+        "a transformer slot is filled once"
+    );
+    fields.set_transformer(closure);
+    rebind_stored_element(heap, mac, Value::NIL, closure);
+    let src = region_of(heap, mac);
+    heap.record_outgoing_edge(src, region_of(heap, closure));
 }
 
 /// Open a macro-expansion allocation scope. Every region minted until the
@@ -77,10 +78,10 @@ pub fn begin_macro_scope(heap: &mut FiberHeap) -> MacroScope {
 /// Close the scope opened by [`begin_macro_scope`] and reclaim the transformer's
 /// dead scratch, excluding every region whose sole owner is held Rust-side.
 ///
-/// The reclaim finds a region's holders through the heap-content in-degree
-/// scan, so an owner living in a Rust structure is invisible to it and its
-/// region reads as unreferenced scratch. Three owners are that, and a
-/// transformer reaches each of them mid-scope:
+/// The reclaim finds a region's holders through its recorded incoming edges
+/// and its Rust holds, so an owner living in a Rust structure that notes no
+/// hold is invisible to it, and its region reads as unreferenced scratch.
+/// Three owners are that, and a transformer reaches each of them mid-scope:
 ///
 /// - the process-root registry, which owns the trait method tables a
 ///   transformer's first trait dispatch (`append`'s `empty?`) allocates;

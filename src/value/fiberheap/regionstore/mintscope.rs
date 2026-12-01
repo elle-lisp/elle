@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-01
 //! The closed allocation scope of a macro expansion: its mint log, and the reclaim that balances each survivor's references.
 //!
 //! docs/impl/region/macroscope.md
@@ -45,23 +45,21 @@ impl RegionStore {
     /// scratch by RC. The pass visits every region minted in the scope that is
     /// still live: its generation still matches the mint record, so a recycled
     /// id whose region was already freed mid-scope is skipped. It balances each
-    /// such region's **unexplained** references, `rc − in_degree − held`.
-    /// `in_degree` counts the references the region receives from the contents
-    /// of the *other survivors*, the internal edges of the scratch DAG, and
-    /// `held` the references a Rust structure holds (`note_rust_hold`). The body
-    /// comment argues why scanning only the scope, not the whole heap, is both
-    /// fast and sufficient.
+    /// such region's **unexplained** references, `rc − incoming − held`.
+    /// `incoming` counts the stored references its incoming edge table
+    /// records, from any live region, and `held` the references a Rust
+    /// structure holds (`note_rust_hold`).
     ///
     /// The unexplained references are exactly the owner references the scope
     /// never released (the residue-census quantity). Decreffing them lets the
     /// ordinary cascade (Rule 7) reclaim the immutable scratch DAG. A region
-    /// whose RC is fully explained by survivor edges has `rc − in_degree == 0`
-    /// and is left untouched, so this is RC-driven, not a blanket free.
+    /// whose RC its recorded edges and holds explain is left untouched, so
+    /// this is RC-driven, not a blanket free.
     ///
     /// `protected` lists regions that must NOT be reclaimed even though they
     /// were minted in the scope. They are the process roots, the root region,
     /// and every code region a `CodeUnit` or `CodePin` holds. Each owner is
-    /// held Rust-side, invisible to the heap-content in-degree scan. A
+    /// held Rust-side and notes no hold, so no table explains it. A
     /// transformer allocates the first trait method table into the root region
     /// when it dispatches a trait method (for example `append`'s `empty?`), so
     /// the root region can land in the mint log. Reclaiming it would free the trait tables under the running
@@ -104,47 +102,18 @@ impl RegionStore {
         if survivors.is_empty() {
             return 0;
         }
-        // In-degree into each survivor from the contents of the OTHER survivors
-        // (the internal edges of the scratch DAG). Scanning only the survivor
-        // set, not every live region, keeps reclaim O(scratch) per expansion. A
-        // stdlib load runs thousands of expansions, and an all-regions scan per
-        // expansion turns a sub-second load into tens of seconds.
-        //
-        // This omits an edge from a *non-scratch* live region into the scratch:
-        // a persistent cell holding a freshly-built value. A macro transformer is
-        // a pure compile-time constructor that performs no such runtime
-        // mutation. The in-scope allocations that ARE held externally, the
-        // regions a Rust-side owner holds, are already excluded above. So every
-        // surviving scratch region's RC is explained by survivor edges plus the
-        // owner references the transformer never released, and
-        // `rc − internal_in_degree` is exactly the latter.
-        // Resolved by ownership (`owning_region`): a foreign pointer whose
-        // masked header bytes collide with a survivor id must not inflate that
-        // survivor's in-degree.
-        let in_scope = |ptr: *const ()| -> u32 {
-            let rid = self.owning_region(ptr);
-            if surv_set.contains(&rid) {
-                rid
-            } else {
-                0
-            }
-        };
-        let mut indeg: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();
-        let mut refs = Vec::new();
-        for &(id, _gen) in &survivors {
-            if let Some(e) = self.regions[id as usize].as_ref() {
-                refs.clear();
-                e.pool.find_region_cross_refs(id, &in_scope, &mut refs);
-                for &to in &refs {
-                    *indeg.entry(to).or_insert(0) += 1;
-                }
-            }
-        }
         // Escape count per survivor, snapshotted from the pre-reclaim RC. It is
         // taken before any decref, so a cascade that reduces one survivor's RC
         // mid-pass does not shrink another's target. Across the DAG the decrefs
-        // issued here (Σ escape) plus the cascades they trigger (Σ internal
-        // edges) sum to each region's full RC, so all dead scratch reaches zero.
+        // issued here (Σ escape) plus the cascades they trigger (Σ edges between
+        // survivors) sum to each region's full RC, so all dead scratch reaches
+        // zero.
+        //
+        // A survivor's recorded incoming edges explain the references stored
+        // into it, from another survivor or from a region outside the scope: a
+        // macro's transformer slot is one (docs/macros/values.md). The table is
+        // kept at every store, so reading it keeps the close O(scratch) and
+        // costs no scan of any region's contents.
         let escape: std::collections::HashMap<u32, u32> = survivors
             .iter()
             .map(|&(id, _)| {
@@ -152,9 +121,10 @@ impl RegionStore {
                 // owner's subtree drop, not this scope's RC balance, so it is
                 // never decref'd here (escape saturates to 0). For `Counted` it
                 // is the live count.
-                let rc = self.regions[id as usize].as_ref().map_or(0, |e| e.count());
-                let explained = indeg.get(&id).copied().unwrap_or(0)
-                    + self.rust_holds.get(&id).copied().unwrap_or(0);
+                let entry = self.regions[id as usize].as_ref();
+                let rc = entry.map_or(0, |e| e.count());
+                let stored: u32 = entry.map_or(0, |e| e.incoming.values().sum());
+                let explained = stored + self.rust_holds.get(&id).copied().unwrap_or(0);
                 (id, rc.saturating_sub(explained))
             })
             .collect();

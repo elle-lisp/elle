@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-12-01
 //! Heap-allocated value types for the tagged-union value system.
 //!
 //! docs/impl/values.md
@@ -149,6 +149,7 @@ pub enum HeapTag {
     LSetMut = 27,
     CaptureCell = 28,
     ClosureTemplate = 29,
+    Macro = 30,
 }
 
 /// All heap-allocated value types.
@@ -305,6 +306,13 @@ pub enum HeapObject {
     /// Never user-visible: it carries no `traits` and is never compared,
     /// hashed, or serialized as a user value.
     ClosureTemplate(crate::value::closure::ClosureTemplate) = HeapTag::ClosureTemplate as u64,
+
+    /// A macro: its name, parameter list, template and transformer slot, built
+    /// in a region of its own (docs/macros/values.md).
+    Macro {
+        mac: crate::value::macroval::Macro,
+        traits: Value,
+    } = HeapTag::Macro as u64,
 }
 
 // The thread handle and the outcome it reports.

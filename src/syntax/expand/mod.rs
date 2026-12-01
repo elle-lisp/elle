@@ -40,15 +40,10 @@ const MAX_MACRO_EXPANSION_DEPTH: usize = 200;
 pub struct Expander {
     /// Where the tree being expanded is born — the working arena of the
     /// compilation unit under expansion. Set per unit; a bare expander starts
-    /// on the template arena so a test that never sets one still allocates
+    /// on the heap's root region so a test that never sets one still allocates
     /// somewhere live.
     arena: SyntaxArena,
-    /// Where macro templates are copied to when a macro is defined. This is
-    /// the instance's process-root syntax arena: a `MacroDef` outlives the
-    /// unit that defined it and every unit that expands it
-    /// (docs/impl/syntax.md).
-    templates: SyntaxArena,
-    /// The macros, by the `SymbolId` of each name.
+    /// A handle on each macro, by the `SymbolId` of its name.
     macros: HashMap<SymbolId, MacroDef>,
     /// Compile-time values defined by `begin-for-syntax` blocks.
     /// Always starts empty — the manual `Clone` impl resets it so that
@@ -91,7 +86,6 @@ impl Clone for Expander {
     fn clone(&self) -> Self {
         Expander {
             arena: self.arena,
-            templates: self.templates,
             macros: self.macros.clone(),
             compile_time_env: HashMap::new(), // always fresh — never inherit compile-time defs
             core_env: self.core_env.clone(),  // persists — needed by macro bodies
@@ -107,15 +101,13 @@ impl Clone for Expander {
 }
 
 impl Expander {
-    /// Build an expander over `heap`'s process-root syntax arena.
+    /// Build an expander over `heap`, starting on its root region.
     ///
     /// # Safety
     /// `heap` must point at a live `FiberHeap` for the expander's whole life.
     pub unsafe fn new(heap: *mut crate::value::fiberheap::FiberHeap) -> Self {
-        let templates = SyntaxArena::templates(heap);
         Expander {
-            arena: templates,
-            templates,
+            arena: SyntaxArena::root(heap),
             macros: HashMap::new(),
             compile_time_env: HashMap::new(),
             core_env: HashMap::new(),
@@ -166,7 +158,7 @@ impl Expander {
     /// The pipeline does not call this directly. `CompileCtx`'s
     /// `with_macro_expansion` and `expander_and_meta` take the arena and hand
     /// out an expander already pointed at it. So an expansion cannot end up
-    /// allocating into the process-root template arena by omission. It is here
+    /// allocating into the process-root region by omission. It is here
     /// for the two expanders the pipeline does not own: the VM's cached `eval`
     /// expander and the bare one that loads core.lisp.
     pub fn set_arena(&mut self, arena: SyntaxArena) {
@@ -197,17 +189,17 @@ impl Expander {
         self.graft = graft;
     }
 
-    /// Define the macro `name` over `params` and `template`. Both trees are
-    /// copied into the template arena, because a macro outlives the unit that
-    /// defined it and every unit that expands it (docs/impl/syntax.md).
+    /// Define the macro `name` over `params` and `template`, copied into a
+    /// region of its own (docs/macros/values.md).
     pub fn define_macro(&mut self, name: &str, params: MacroParams, template: Syntax) {
-        let params = MacroParams::new(params.syntax().copy_into(&self.templates));
-        let template = template.copy_into(&self.templates);
-        self.insert_macro(MacroDef::new(name, params, template));
+        // Safe: `new`'s contract keeps the heap alive for the expander, and
+        // the instance drops the heap after every handle.
+        let heap = self.arena.heap_ptr();
+        self.insert_macro(unsafe { MacroDef::define(heap, name, params, template) });
     }
 
     /// Enter `def` in the table under its name, as it stands: a boot image's
-    /// macro, whose trees already live in the hydrated region.
+    /// macro, which lives in the hydrated region.
     pub(crate) fn insert_macro(&mut self, def: MacroDef) {
         self.macros.insert(SymbolId::of(&def.name), def);
     }
@@ -274,14 +266,11 @@ impl Expander {
         std::mem::take(&mut self.findings)
     }
 
-    /// Release the region reference each cached transformer holds, and leave
-    /// every cell empty. A cell releases on its own when its last clone drops,
-    /// but the instance's master expander drops after teardown has counted the
-    /// residue. `CompileCtx::release` calls this first, so the count sees none.
-    pub fn release_cached_transformers(&mut self) {
-        for def in self.macros.values() {
-            def.cell().release();
-        }
+    /// Drop every macro handle. The instance's master expander drops after
+    /// teardown has counted the residue, so `CompileCtx::release` calls this
+    /// first (docs/macros/values.md).
+    pub fn release_macros(&mut self) {
+        self.macros.clear();
     }
 
     /// Create a symbol syntax node

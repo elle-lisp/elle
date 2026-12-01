@@ -1,4 +1,4 @@
-// audited: 2026-10-23
+// audited: 2026-12-01
 //! The post-boot heap census: every live object in this instance's region
 //! store, and the graph a boot image must dump.
 //!
@@ -56,7 +56,7 @@ pub fn sealing(tag: HeapTag) -> Sealing {
     use HeapTag::*;
     match tag {
         LString | Pair | LStruct | Closure | LArray | LBytes | LSet | Syntax | Float
-        | Parameter | ClosureTemplate => Sealing::Sealed,
+        | Parameter | ClosureTemplate | Macro => Sealing::Sealed,
         CaptureCell => Sealing::Snapped,
         LArrayMut | LStructMut | LStringMut | LBytesMut | LSetMut | LBox | LibHandle
         | ThreadHandle | Fiber | FFISignature | FFIType | ManagedPointer | External => {
@@ -348,6 +348,7 @@ fn measure(obj: &HeapObject, seen: &mut FxHashSet<usize>) -> ObjStat {
         }
         HeapObject::Syntax { syntax, .. } => stat.bytes += syntax_bytes(syntax, seen),
         HeapObject::Parameter { default, .. } => heap_slot(default, &mut stat),
+        HeapObject::Macro { mac, .. } => mac.values().iter().for_each(|v| heap_slot(v, &mut stat)),
         HeapObject::LBox { cell, .. } | HeapObject::CaptureCell { cell, .. } => {
             heap_slot(&cell.get(), &mut stat);
         }

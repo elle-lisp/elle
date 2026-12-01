@@ -21,7 +21,7 @@ use super::super::ImageError;
 use super::{key, sources_digest};
 
 /// The boot root struct: the source digest, the two export structs, and the
-/// macro table.
+/// macros.
 pub(super) fn root(
     heap: &mut FiberHeap,
     symbols: &mut SymbolTable,
@@ -54,7 +54,8 @@ pub(super) fn root(
     ))
 }
 
-/// The macro table: one entry per macro, keyed by the macro's name.
+/// The macros, as an array of macro values in name order. Each carries its own
+/// name, so the array needs no keys (docs/macros/values.md).
 fn macro_table(
     heap: &mut FiberHeap,
     symbols: &mut SymbolTable,
@@ -66,24 +67,14 @@ fn macro_table(
     // file (docs/impl/image/dumping.md).
     let mut defs: Vec<&crate::syntax::MacroDef> = cctx.macros().values().collect();
     defs.sort_by(|a, b| a.name.cmp(&b.name));
-    let mut entries: Vec<(&str, Value)> = Vec::with_capacity(defs.len());
+    let mut macros: Vec<Value> = Vec::with_capacity(defs.len());
     for def in defs {
-        let params = build::syntax(heap, def.params.syntax(), region);
-        let template = build::syntax(heap, def.template, region);
-        let transformer = def.transformer().unwrap_or(Value::NIL);
-        let entry = structure(
-            heap,
-            symbols,
-            &[
-                (key::PARAMS, params),
-                (key::TEMPLATE, template),
-                (key::TRANSFORMER, transformer),
-            ],
-            region,
-        );
-        entries.push((def.name.as_str(), entry));
+        // A symbol payload is its name's hash, so recording the spelling is
+        // what puts the name in the image's name table.
+        symbols.intern(&def.name);
+        macros.push(def.value());
     }
-    structure(heap, symbols, &entries, region)
+    build::array(heap, macros, region)
 }
 
 /// An immutable struct over keyword keys, with each key's spelling recorded in

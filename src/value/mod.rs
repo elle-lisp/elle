@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Value representation: the 16-byte tagged union, the heap objects it points at, and the types around them.
 //!
 //! docs/impl/values.md
@@ -19,6 +19,7 @@ pub mod heap;
 #[cfg(test)]
 pub mod intern;
 pub mod keyword;
+pub mod macroval;
 pub(crate) mod parameter;
 pub mod region_slice;
 pub mod repr;

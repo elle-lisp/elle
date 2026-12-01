@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! Region-and-heap-explicit value construction, one constructor per heap type.
 //!
 //! docs/impl/region/ctx.md
@@ -20,9 +20,11 @@ use crate::value::Value;
 
 mod error;
 mod mutable;
+mod syntax;
 mod view;
 pub(crate) use error::{error, error_extra, match_fail};
 pub(crate) use mutable::*;
+pub(crate) use syntax::{macro_value, syntax, syntax_resident};
 pub(crate) use view::{bytes_view, string_view};
 
 /// Allocate a string (bytes inline in the arena) into `region` on `heap`.
@@ -173,44 +175,6 @@ fn lbytes(
 ) -> Value {
     let traits = default_traits_for(heap, HeapTag::LBytes);
     heap.alloc_in_region(HeapObject::LBytes { data, traits }, region)
-}
-
-/// Allocate a syntax object into `region` on `heap`, copying `s`'s tree into
-/// that same region.
-///
-/// The copy is what makes the object self-contained. The source tree lives in
-/// a compile-time arena whose life has nothing to do with this value's.
-/// Sharing its child slices would be a cross-region reference into a region
-/// that is free to die first (see `RegionSlice`'s module docs).
-#[inline]
-pub(crate) fn syntax(
-    heap: &mut FiberHeap,
-    s: crate::syntax::Syntax,
-    region: RuntimeRegion,
-) -> Value {
-    let arena = unsafe { crate::syntax::SyntaxArena::from_raw(heap as *mut FiberHeap, region) };
-    let owned = s.copy_into(&arena);
-    syntax_resident(heap, owned, region)
-}
-
-/// Allocate a syntax object over `s` into `region` on `heap`, with no copy.
-///
-/// `s`'s tree must already live in `region`: a child of a syntax object that
-/// region holds. The object is then self-contained as a copy is, at the cost
-/// of one header.
-#[inline]
-pub(crate) fn syntax_resident(
-    heap: &mut FiberHeap,
-    s: crate::syntax::Syntax,
-    region: RuntimeRegion,
-) -> Value {
-    heap.alloc_in_region(
-        HeapObject::Syntax {
-            syntax: s,
-            traits: Value::NIL,
-        },
-        region,
-    )
 }
 
 /// Allocate an immutable set (sorted elements inline) into `region` on `heap`.

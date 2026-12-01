@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-01
 //! The heap-object half of the layout probe: exemplars and field extents for
 //! every `HeapObject` variant the dumper can emit.
 //!
@@ -11,13 +11,16 @@ use crate::syntax::{Span, Syntax, SyntaxKind};
 use crate::value::closure::{Closure, ClosureTemplate, TemplateRef};
 use crate::value::fiber::SignalBits;
 use crate::value::heap::{HeapObject, HeapTag, Pair};
+use crate::value::macroval::Macro;
 use crate::value::region_slice::RegionSlice;
 use crate::value::Value;
 
 use super::{field_offset, probe, FieldExtent, Probed, VariantLayout};
 
+mod intact;
+
 /// The variants the dumper emits, and so the ones the verifier accepts.
-const PROBED: [HeapTag; 11] = [
+const PROBED: [HeapTag; 12] = [
     HeapTag::LString,
     HeapTag::Pair,
     HeapTag::LArray,
@@ -29,6 +32,7 @@ const PROBED: [HeapTag; 11] = [
     HeapTag::Parameter,
     HeapTag::Closure,
     HeapTag::ClosureTemplate,
+    HeapTag::Macro,
 ];
 
 impl Probed for HeapObject {
@@ -95,6 +99,10 @@ impl Probed for HeapObject {
             HeapTag::ClosureTemplate => {
                 HeapObject::ClosureTemplate(ClosureTemplate::new(RegionSlice::empty()))
             }
+            HeapTag::Macro => HeapObject::Macro {
+                mac: Macro::new(Value::int(1), Value::int(2), Value::int(3), Value::int(4)),
+                traits: Value::NIL,
+            },
             other => panic!("no exemplar for {other:?} (src/image/layout/heap.rs)"),
         }
     }
@@ -205,6 +213,18 @@ impl Probed for HeapObject {
                     FieldExtent::new("payload.len", base + slice_len, slice_len_size),
                 ]
             }
+            // A macro is five values (docs/macros/values.md).
+            HeapObject::Macro { mac, traits } => {
+                let names = ["name", "params", "template", "transformer"];
+                let at = |addr: *const Value| field_offset(self, addr as _);
+                let mut out: Vec<FieldExtent> = names
+                    .into_iter()
+                    .zip(mac.slots())
+                    .map(|(name, slot)| FieldExtent::new(name, at(slot), value))
+                    .collect();
+                out.push(FieldExtent::new("traits", at(traits), value));
+                out
+            }
             other => panic!(
                 "no exemplar for {:?} (src/image/layout/heap.rs)",
                 other.tag()
@@ -213,73 +233,7 @@ impl Probed for HeapObject {
     }
 
     fn fields_intact(original: &HeapObject, rebuilt: &HeapObject) -> bool {
-        let slice = |a: (*const u8, usize), b: (*const u8, usize)| a == b;
-        match (original, rebuilt) {
-            (HeapObject::LString { s: a, .. }, HeapObject::LString { s: b, .. }) => {
-                slice((a.as_ptr(), a.len()), (b.as_ptr(), b.len()))
-            }
-            (HeapObject::LBytes { data: a, .. }, HeapObject::LBytes { data: b, .. }) => {
-                slice((a.as_ptr(), a.len()), (b.as_ptr(), b.len()))
-            }
-            (HeapObject::LArray { elements: a, .. }, HeapObject::LArray { elements: b, .. }) => {
-                slice(
-                    (a.as_ptr() as *const u8, a.len()),
-                    (b.as_ptr() as *const u8, b.len()),
-                )
-            }
-            (HeapObject::LSet { data: a, .. }, HeapObject::LSet { data: b, .. }) => slice(
-                (a.as_ptr() as *const u8, a.len()),
-                (b.as_ptr() as *const u8, b.len()),
-            ),
-            (HeapObject::LStruct { data: a, .. }, HeapObject::LStruct { data: b, .. }) => slice(
-                (a.as_ptr() as *const u8, a.len()),
-                (b.as_ptr() as *const u8, b.len()),
-            ),
-            // Only `traits`, because that is all this variant's extents
-            // carry; the node's own read-back is the kind probe's.
-            (HeapObject::Syntax { traits: a, .. }, HeapObject::Syntax { traits: b, .. }) => a == b,
-            (HeapObject::Pair(a), HeapObject::Pair(b)) => {
-                a.first == b.first && a.rest == b.rest && a.traits == b.traits
-            }
-            (
-                HeapObject::Parameter {
-                    id: ia,
-                    default: da,
-                    traits: ta,
-                },
-                HeapObject::Parameter {
-                    id: ib,
-                    default: db,
-                    traits: tb,
-                },
-            ) => ia == ib && da == db && ta == tb,
-            (HeapObject::Float(a), HeapObject::Float(b)) => a.to_bits() == b.to_bits(),
-            // Compared as raw words and header fields: a probe exemplar's
-            // template names no object, so nothing behind it can be compared.
-            (
-                HeapObject::Closure {
-                    closure: a,
-                    traits: ta,
-                },
-                HeapObject::Closure {
-                    closure: b,
-                    traits: tb,
-                },
-            ) => {
-                let (av, bv) = (a.template.value(), b.template.value());
-                av.tag == bv.tag
-                    && av.payload == bv.payload
-                    && a.env.as_ptr() == b.env.as_ptr()
-                    && a.env.len() == b.env.len()
-                    && a.squelch_mask == b.squelch_mask
-                    && ta == tb
-            }
-            (HeapObject::ClosureTemplate(a), HeapObject::ClosureTemplate(b)) => {
-                a.payload_slice().as_ptr() == b.payload_slice().as_ptr()
-                    && a.payload_slice().len() == b.payload_slice().len()
-            }
-            _ => false,
-        }
+        intact::fields_intact(original, rebuilt)
     }
 }
 

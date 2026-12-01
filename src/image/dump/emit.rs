@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-01
 //! What the file gets from the copied graph: page bytes, the four relocation
 //! streams, the object index, and the parameter watermark.
 //!
@@ -193,6 +193,11 @@ pub(super) fn emit(
                 }
             }
             HeapObject::Float(_) => {}
+            HeapObject::Macro { mac, .. } => {
+                for v in mac.slots() {
+                    out.value_slot(v, at)?;
+                }
+            }
             other => {
                 // copy_value only allocates the variants above.
                 unreachable!("unexpected {:?} in dump scratch", other.tag());

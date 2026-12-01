@@ -61,8 +61,8 @@ impl ReplLayer {
             {
                 continue;
             }
-            // A definition this one replaces frees its transformer when its
-            // last clone drops.
+            // A macro this one replaces frees, with its transformer, when its
+            // last handle drops.
             self.macros.insert(*name, def.clone());
         }
     }
@@ -84,13 +84,9 @@ impl ReplLayer {
         };
     }
 
-    /// Release the region reference each REPL macro's transformer holds, and
-    /// leave every cell empty. A cell releases on its own when its last clone
-    /// drops, but this layer drops after teardown has counted the residue.
-    /// `CompileCtx::release` calls this, so the count sees none.
+    /// Drop every REPL macro's handle. This layer drops after teardown has
+    /// counted the residue, so `CompileCtx::release` calls this first.
     pub(super) fn release(&mut self) {
-        for def in self.macros.values() {
-            def.cell().release();
-        }
+        self.macros.clear();
     }
 }

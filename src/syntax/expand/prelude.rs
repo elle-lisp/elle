@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-01
 //! Loads the standard prelude: its own compilation unit, whose defmacro forms register the everyday macros.
 //!
 //! docs/macros.md
@@ -18,7 +18,7 @@ impl Expander {
         use crate::pipeline::sources::PRELUDE;
         // The prelude is a compilation unit like any other: its tree lives in
         // its own working region, and only the macro templates it registers
-        // (copied into the template arena by `handle_defmacro`) outlive it.
+        // (each built in a region of its own by `handle_defmacro`) outlive it.
         let heap = vm.heap_ptr;
         let work = SyntaxArena::mint(unsafe { &mut *heap });
         let previous = std::mem::replace(&mut self.arena, work);

@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-12-01
 //! Per-instance trait registry: default traitsets stamped at allocation.
 //!
 //! docs/traits.md
@@ -23,7 +23,8 @@ mod methods;
 use methods::*;
 
 /// Length of the per-tag table: every tag up to `CaptureCell` (28). A tag past
-/// it, `ClosureTemplate`, reads as nil through `FiberHeap::default_traits_for`.
+/// it, `ClosureTemplate` or `Macro`, reads as nil through
+/// `FiberHeap::default_traits_for`.
 const NUM_TAGS: usize = 29;
 
 /// Return the default traitset for a given HeapTag on `heap`. Returns

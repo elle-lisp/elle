@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! The 16-byte tagged-union `Value`: its tags, its immediate predicates, and its scalar serde.
 //!
 //! docs/impl/values.md
@@ -75,6 +75,10 @@ pub const TAG_THREAD: u64 = 33;
 // user-visible value; tag distinct from TAG_CLOSURE so the arena's tag/object
 // agreement check (UAF oracle) still fires on a template/instance confusion.
 pub const TAG_CLOSURE_TEMPLATE: u64 = 35;
+pub const TAG_MACRO: u64 = 36;
+/// The largest tag. A tag past it is malformed, and a table indexed by tag
+/// takes one entry more.
+pub const TAG_LAST: u64 = TAG_MACRO;
 
 // =============================================================================
 // Value Struct
@@ -223,7 +227,7 @@ impl Value {
     /// of valid values passes. The check catches torn or zeroed slots, and a
     /// slot a freed page's recycled bytes spell, not misplaced ones.
     pub fn malformed_reason(&self) -> Option<&'static str> {
-        if self.tag > TAG_CLOSURE_TEMPLATE {
+        if self.tag > TAG_LAST {
             return Some("tag out of range");
         }
         if self.is_heap() {
@@ -280,6 +284,7 @@ impl Value {
             TAG_THREAD => "thread",
             TAG_CAPTURE_CELL => "cell",
             TAG_CLOSURE_TEMPLATE => "template",
+            TAG_MACRO => "macro",
             _ => "invalid",
         }
     }

@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! Trait table primitives: attach a table, read it back, and resolve the method a collection operator dispatches through.
 //!
 //! docs/traits.md
@@ -26,7 +26,7 @@ use crate::value::Value;
 /// (with-traits value table) → new value with trait table attached
 ///
 /// - value must be a traitable heap type (every heap type but the
-///   infrastructure ones `clone_with_traits` refuses)
+///   infrastructure ones and the macro, which `clone_with_traits` refuses)
 /// - table must be a struct, immutable or mutable
 /// - returns a new heap object with the same data and traits = table
 /// - for mutable collections the store is COPIED, so the result is
@@ -92,7 +92,7 @@ pub(crate) fn prim_with_traits(
 /// two wrappers stay equal (src/value/repr/eq.rs).
 ///
 /// For infrastructure types (Float, LibHandle, FFISignature, FFIType,
-/// ClosureTemplate), returns Err.
+/// ClosureTemplate) and for a macro, returns Err.
 ///
 /// # Safety
 /// `value` must be a valid heap pointer.
@@ -214,6 +214,9 @@ unsafe fn clone_with_traits(
             "with-traits: cannot attach traits to infrastructure type {}",
             deref(value).type_name()
         )),
+        // A macro equals only itself, so a traited copy would be another macro
+        // (docs/macros/values.md).
+        HeapObject::Macro { .. } => Err("with-traits: a macro takes no traits".to_string()),
     }
 }
 
