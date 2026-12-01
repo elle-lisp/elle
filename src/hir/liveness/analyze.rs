@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-01
 //! The liveness transfer function: the bindings live before each HIR node, given the bindings live after it.
 //!
 //! docs/impl/region/anchors.md
@@ -142,15 +142,19 @@ impl LivenessAnalyzer {
             }
 
             HirKind::And(exprs) | HirKind::Or(exprs) => {
-                // Right to left, each operand's live-out is the live-in of
-                // the operand after it; the last operand's is `live_after`.
-                let mut live = live_after.clone();
+                // A short circuit leaves the form right after any operand. So,
+                // right to left, an operand's live-out is `live_after` joined
+                // with the live-in of the operand after it, and the last
+                // operand's is `live_after` alone. The form's live-in is the
+                // first operand's.
+                let mut live_out = live_after.clone();
+                let mut live_in = live_after.clone();
                 for e in exprs.iter().rev() {
-                    let live_e = self.analyze(e, &live);
-                    live.union_with(&live_e);
-                    live = live_e;
+                    live_in = self.analyze(e, &live_out);
+                    live_out = live_after.clone();
+                    live_out.union_with(&live_in);
                 }
-                live
+                live_in
             }
 
             HirKind::Cond {
