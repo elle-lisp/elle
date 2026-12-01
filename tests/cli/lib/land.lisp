@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # A scratch landing for the tests of tools/land: a bare origin, a clone to land from, and a stand-in GitHub client.
 # tests/cli/overview.md
 # tools/land/overview.md
@@ -81,6 +81,13 @@
 (defn clone-push [l branch]
   "Push the clone's BRANCH to the same name on origin."
   (clone-git l ["push" "-q" "-f" "origin" (string branch ":" branch)]))
+
+(defn origin-refuses-pushes [l]
+  "Make origin refuse every push from here on, as GitHub refuses a push to the
+   head branch of a queued pull request."
+  (let [hook (path/join l:origin "hooks/pre-receive")]
+    (file/write hook "#!/bin/sh\necho 'the branch is queued' >&2\nexit 1\n")
+    (subprocess/system "chmod" ["755" hook])))
 
 (defn origin-ref [l branch]
   "The commit origin's BRANCH names, or nil when origin has no such branch."

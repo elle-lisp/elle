@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # A stand-in for the GitHub client tools/land runs: it answers from a JSON state file, logs each call, and merges in a bare repository.
 # tools/land/overview.md
 #
@@ -9,7 +9,9 @@
 # head, base, labels, mergeable, checks, and :on-queue, which says what a queue
 # does with it: "merge", "dequeue", "conflict", "enter", or "wait". A pull
 # request that enters the queue loses its auto-merge, as on GitHub, and merges
-# at the second read that follows.
+# at the second read that follows. An open pull request's head commit is the
+# tip of its head branch in the bare repository, unless it carries :oid, which
+# stands for GitHub not yet having read a push.
 
 (def args (->array (sys/args)))
 (def state-path (get args 0))
@@ -27,9 +29,12 @@
     (when (= (get r :exit) 0) (string/trim (get r :stdout)))))
 
 (defn head-oid [pr]
-  (if (= (get pr :state) "MERGED")
-    (get pr :final-head)
-    (git "rev-parse" "--verify" "--quiet" (string "refs/heads/" (get pr :head)))))
+  (cond
+    (= (get pr :state) "MERGED") (get pr :final-head)
+    (get pr :oid) (get pr :oid)
+    true
+      (git "rev-parse" "--verify" "--quiet"
+           (string "refs/heads/" (get pr :head)))))
 
 (defn shape [pr]
   "PR as the GraphQL answer the tool reads."
