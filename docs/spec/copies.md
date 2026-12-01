@@ -23,17 +23,20 @@ has a copy for the first pass and one for the rest. In `bk2` and `l4` of
 state in each copy.
 
 In `nest`, the outer loop stores `v` into `acc`, and the inner loop reads it.
-The first pass gives the inner loop's back edge both states, so that edge
+The first pass gives the inner loop's back edge two states, so that edge
 stays in its copy, and the inner loop runs once in each copy of the outer one.
 In `pp`, `a` is stored on one arm and kept on the other, and the join hands it
 to `x`. So `x` waits for the round that splits `a`, and is split in the round
 after. In `mc`, `b` is stored into `a` on one inner arm and into `e` on the
-other. The edge out of their join carries both containers, which is one state,
-so `b` does not wait.
+other. The edge out of their join carries `a` and `e`, which is one state, so
+`b` does not wait.
 
 In `pa`, `r` is a new array on one path and the parameter `a` on the other, and
 in `fa` it is the free name `g` on the other. The copy where `r` is `a` or `g`
-holds no owner, so `r` is released in the other copy alone.
+holds no owner, so `r` is released in the other copy alone. In `pj`, `t` is
+such a value, and a jump hands it to `x`. The edge into the use of `x` carries
+the fiber beside `:itself`, so `x` waits for the round that splits `t`, as `x`
+waits in `pp`.
 
 `j` of [release](release.md) has no value in two states, so the split leaves
 its facts as they are, and a fact the split does not know stops it:
@@ -165,6 +168,21 @@ its facts as they are, and a fact the split does not know stops it:
                :alloc [[:v 1]]
                :pass  [[:v :r 2] [:g :r 3]]
                :use   [[:r 4]]}
-       :check (accepts [[:r (at 4 [:fiber]) 5]]))])
+       :check (accepts [[:r (at 4 [:fiber]) 5]]))
+     ; x sorts before t, so the rounds meet x first, as they do in pp.
+     (fence 'pj :doc "x waits for the split of t, and is released in the copy where t is fresh."
+       :source "(defn pj [a c]
+  (def t (if c         ; 0  the test
+           (array 1)   ; 1  v is made   2  v is handed to t
+           a))         ; 3  a is handed to t
+  (def @x t)           ; 4  t jumps to x
+  (length x))          ; 5  x is used
+                       ; 6  the exit"
+       :facts {:next  [[0 1] [1 2] [2 4] [0 3] [3 4] [4 5] [5 6]]
+               :param [[:a 0]]
+               :alloc [[:v 1]]
+               :pass  [[:v :t 2] [:a :t 3] [:t :x 4]]
+               :use   [[:x 5]]}
+       :check (accepts [[:x (at 5 [:fiber]) 6]]))])
   {:fences fences})
 ```
