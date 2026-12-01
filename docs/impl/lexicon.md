@@ -1,6 +1,6 @@
 # Lexicon: epoch-aware lexing
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 An epoch selects the lexer rules that tokenize a file, so a breaking change can
 reach below the syntax tree to the tokens themselves.
@@ -171,7 +171,7 @@ unit. The declaration sits above everything except a shebang and whitespace.
 | stdin program | prescan |
 | REPL input | always current epoch (`read_syntax_all_current`) |
 | `eval` / `read` of a string | prescan (a data string without a declaration is current-epoch) |
-| stdlib | must be current-epoch text, because the WASM backend concatenates the stdlib without migration |
+| stdlib | prescan; the WASM backend reads it apart from the program it compiles beside ([wasm](wasm.md)) |
 | prelude and core | prescan |
 
 `MigrationRule::Replace` templates are current-epoch syntax and are lexed
