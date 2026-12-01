@@ -1,6 +1,7 @@
-(elle/epoch 12)
-# A `@`-mutable local a closure captures costs one env cell per activation,
-# and that cell is released whichever binder introduced it.
+(elle/epoch 20)
+# audited: 2026-12-01
+# A captured @-mutable local costs one env cell per call, released whichever binder made it, and so is each value it displaces.
+# docs/impl/region/cells.md
 #
 # Such a local lives in the activation's environment: `populate_env` mints one
 # `CaptureCell` for it, in a region of its own, once per call. Nothing frees
@@ -63,6 +64,25 @@
     ((fn [] (assign v 2)))
     v))
 
+# ── subjects: a heap value the captured local displaces ─────────────
+#
+# The cell's store releases the value it displaces. Counter-factual: the
+# store kept it, so a reassigned local that held a heap value left one region
+# per call, in tail position or not, where an immediate left none.
+
+(defn reassigned-heap-tail []
+  (def @x (list 1 2))
+  (let [h (fn [] (length x))]
+    (assign x (list 3 4))
+    (h)))
+
+(defn reassigned-heap []
+  (def @x (list 1 2))
+  (let [h (fn [] (length x))]
+    (assign x (list 3 4))
+    (h)
+    nil))
+
 (defmacro drive [label form]
   `(begin
      (def @w0 0)
@@ -93,6 +113,8 @@
 (drive "let-bound         " (let-bound))
 (drive "let-bound-two     " (let-bound-two))
 (drive "let-bound-local   " (let-bound-local))
+(drive "reassigned-heap-tail" (reassigned-heap-tail))
+(drive "reassigned-heap   " (reassigned-heap))
 
 # The cell must still be readable and writable for the whole activation: a
 # release that fired early would be caught by section 4 of
