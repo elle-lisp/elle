@@ -63,8 +63,8 @@ reference to that region, and the macro lives until teardown.
 
 The first expansion compiles `(fn params template)` in a unit of its own and
 writes the closure into the slot ([the expander](../../src/syntax/expand/overview.md)).
-The slot is written once. Every later expansion, in any unit, calls the closure
-the slot holds. The fill is lazy because the transformer that a real expansion
+No later expansion writes the slot. Every later expansion, in any unit, calls
+the closure the slot holds. The fill is lazy because the transformer that a real expansion
 context compiles is the one every later compile reuses
 ([sealing.md](../impl/image/sealing.md)).
 
@@ -83,12 +83,19 @@ context compiles is the one every later compile reuses
   expander's, the REPL layer's, and the `eval` expanders'. The closure's region
   holds the root region through the default trait tables, so a handle left past
   the sweep leaves the macro, its transformer and the root region as residue.
+- Teardown empties the slot of each macro in the master expander's table before
+  it drops the handles. A macro the image carries lives in the hydrated region,
+  and a transformer filled after the boot calls code that lives there too. So
+  the slot's edge and the transformer's reference form a cycle that no count
+  frees. The master table holds every macro the image carries, so the emptying
+  breaks each such cycle.
 - A `defmacro` of the same name that runs while a transformer compiles builds a
   new macro with an empty slot. The compile fills the slot of the macro its
   expansion looked up.
 
-The slot is the one field written after the macro is built. No program reads
-it, so the macro is sealed for every reader except the expander.
+The slot is the one field written after the macro is built, by the first
+expansion and by the teardown that empties it. No program reads it, so the
+macro is sealed for every reader except the expander.
 
 ## The macro table
 

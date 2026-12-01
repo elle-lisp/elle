@@ -127,7 +127,9 @@ raise either.
 The expander reads a template and never writes one, because it copies as it
 stamps scopes ([the syntax tree](../syntax.md)). So a template's pages stay clean,
 and every process mapping the image shares them. The one write is the fill of
-an empty transformer slot, which dirties the page of that macro alone.
+an empty transformer slot, which dirties the page of that macro alone. Teardown
+empties that slot before it releases the region
+([the macro value](../../macros/values.md)).
 
 ## The embedded blob
 
