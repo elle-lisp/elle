@@ -1,34 +1,34 @@
-(elle/epoch 13)
-# audited: 2026-09-30
-## Closing *stdin* cancels a read in flight on it, and the program exits cleanly.
-## docs/io.md
-##
-## We spawn an elle child with `:stdin :pipe` and never write to that pipe.
-## Inside the child, a fiber blocks on `(port/read-line (*stdin*))`. After a
-## brief sleep the child calls `(port/close (*stdin*))`.
-## `StdinThread::shutdown` (src/io/threadpool/stdin.rs) wakes the worker thread
-## out of its blocking `libc::read(0, …)`, surfaces a `stdin closed` error to
-## the fiber, and lets the child reach `(sys/exit 0)` within ~200 ms.
-##
-## The counter-factual: a worker that sits in
-## `std::io::stdin().lock().read_line(…)` (which retries EINTR and has no
-## shutdown path) never resumes the fiber, so the child hangs at `ev/join`, the
-## parent's `subprocess/wait` hangs in turn, and the runner's deadline kills
-## the run.
+(elle/epoch 22)
+; audited: 2026-12-01
+;; Closing *stdin* cancels a read in flight on it, and the program exits cleanly.
+;; docs/io.md
+;;
+;; We spawn an elle child with `:stdin :pipe` and never write to that pipe.
+;; Inside the child, a fiber blocks on `(port/read-line (*stdin*))`. After a
+;; brief sleep the child calls `(port/close (*stdin*))`.
+;; `StdinThread::shutdown` (src/io/threadpool/stdin.rs) wakes the worker thread
+;; out of its blocking `libc::read(0, …)`, surfaces a `stdin closed` error to
+;; the fiber, and lets the child reach `(sys/exit 0)` within ~200 ms.
+;;
+;; The counter-factual: a worker that sits in
+;; `std::io::stdin().lock().read_line(…)` (which retries EINTR and has no
+;; shutdown path) never resumes the fiber, so the child hangs at `ev/join`, the
+;; parent's `subprocess/wait` hangs in turn, and the runner's deadline kills
+;; the run.
 
 (def elle (elle/executable))
 
-# The scratch dir is already unique per process, so the child script
-# needs no pid suffix.
+; The scratch dir is already unique per process, so the child script
+; needs no pid suffix.
 (def scratch (file/mktempdir))
 (def child-file (path/join scratch "stdin-close-child.lisp"))
 
 (def child-code
-  "## Spawn a fiber that blocks on stdin, close *stdin* from the main
-   ## fiber, observe the spawned fiber resume (with an error from the
-   ## cancelled read), and exit cleanly. If close-stdin doesn't wake
-   ## the worker thread, this child hangs forever and the parent
-   ## test's subprocess/system never returns.
+  ";; Spawn a fiber that blocks on stdin, close *stdin* from the main
+   ;; fiber, observe the spawned fiber resume (with an error from the
+   ;; cancelled read), and exit cleanly. If close-stdin doesn't wake
+   ;; the worker thread, this child hangs forever and the parent
+   ;; test's subprocess/system never returns.
    (def f (ev/spawn (fn [] (port/read-line (*stdin*)))))
    (ev/sleep 0.2)
    (eprintln \"child: closing stdin\")
