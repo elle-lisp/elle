@@ -93,7 +93,9 @@ layer, the capabilities the fiber a compile runs for withholds, the boot
 exports, and the graft policy. Its methods fall into six groups:
 
 - **Build**: `new`, `new_with_heap` (the macro VM shares the instance heap),
-  and `from_boot_image` (crate-internal).
+  `for_vm` (the macro VM shares the given VM's heap), and `from_boot_image`
+  (crate-internal). Each takes the instance's symbol table, and the boot
+  records in it every name that core.lisp and the prelude spell.
 - **Configure**: `set_graft` sets whether the units compiled from then on
   graft their calls, and the crate-internal `graft` reads it. The owning
   `Runtime` calls `set_graft` after its boot, so the boot's own units always
@@ -193,7 +195,8 @@ The other entry points leave this path:
 1. **Each instance owns one compile context, passed as a parameter.** The
    `RuntimeCore` owns it beside the VM and the symbol table. Two instances on
    one thread see neither the other's stdlib exports nor its REPL
-   definitions.
+   definitions. The context boots against the instance's table, so the table
+   spells each macro the boot defines, and the macro displays by name.
 
 2. **A call expands with clones.** `with_macro_expansion` and
    `expander_and_meta` clone the expander and the compile metadata, so a

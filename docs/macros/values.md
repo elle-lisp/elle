@@ -31,7 +31,9 @@ and set the size of every heap object.
 `type-of` answers `:macro`. A macro equals only itself, and it orders and
 hashes by identity, as a closure does. It displays as `#<macro when>`, because
 `defmacro` records the name's spelling in the symbol table its expansion uses.
-The JSON writer refuses a macro.
+A compile context boots against the table of the instance it serves. So a
+prelude macro displays by name after a source boot, as after an image boot,
+which replays the image's name table. The JSON writer refuses a macro.
 
 ## Where a macro lives
 
