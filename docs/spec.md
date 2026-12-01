@@ -136,6 +136,7 @@ test of when memory is released lives in the implementation suite.
 | Made again while live, in Datalog | [again](spec/again.md) |
 | Reads out of a kept container | [kept](spec/kept.md) |
 | Removal in Datalog | [removal](spec/removal.md) |
+| A removal inside a call, in Datalog | [removing](spec/removing.md) |
 | Made anew, in Datalog | [anew](spec/anew.md) |
 | Borrowing containers, in Datalog | [borrowing](spec/borrowing.md) |
 | Borrowing in view, in Datalog | [view](spec/view.md) |

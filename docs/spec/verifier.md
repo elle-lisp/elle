@@ -87,6 +87,7 @@ liveness the four checks read.
 | `:outlives` | `[x k q]` | Borrow before release, for a closure that outlives its capture | [closure](closure.md) |
 | `:crossing` | `[y p]` | Crossing a fiber | [crossing](crossing.md) |
 | `:borrowing` | `[c p]` | Borrowing in view | [view](view.md) |
+| `:removing` | `[x p]` | Removing call | [removing](removing.md) |
 
 ## What it answers
 
@@ -102,7 +103,7 @@ order:
 | `:stale` | `[v p]` for each use the No use after free rule refuses |
 | `:early` | `[v p]` for each release the Borrow before release rule refuses |
 | `:late` | `[v p q]` for each release the Prompt release rule finds missing |
-| `:unit`, `:again`, `:join`, `:outlives`, `:crossing`, `:borrowing` | each refusal of the ownership rules, as the table above gives it |
+| `:unit`, `:again`, `:join`, `:outlives`, `:crossing`, `:borrowing`, `:removing` | each refusal of the ownership rules, as the table above gives it |
 
 The verifier accepts a function where each of these keys but `:id` and `:name`
 holds nothing.

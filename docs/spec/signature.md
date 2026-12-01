@@ -63,6 +63,7 @@ the result borrows from the closure itself.
 | Owner not passed | Where a call passes borrows of a value and not the value, and the call is that value's last use, the call sinks the value as an extra argument of the instance it names, and the callee's code releases it at the last use of the parameters that borrow from it. |
 | Borrowing result | A function's result is borrowing where it returns a borrowing container, and a call to it then gives a borrowing container. |
 | Owning parameter | A parameter is owning where the callee removes from it, crosses it, takes it where a borrowing container is refused, or stores into it a value it made; a call refuses a borrowing container there. |
+| Removing call | Where a callee removes a value out of a parameter, a capture or a definition, the call removes it out of the argument, the callee or that definition, and holds no release for it. A value that may be the removed one and is live after the call is refused. |
 
 [The region IR](ir.md) says what an instance is. [Calls in Datalog](call.md)
 writes the Call and Returned itself rules, and [return](return.md) the Return
@@ -78,7 +79,8 @@ the Pending member rule. [Steps](steps.md) writes the Group stores rule.
 rule, where a parameter that a result borrows from counts as returned.
 [Aliased arguments](aliased.md) writes the Aliased arguments rule, and
 [Owner not passed](owner.md) the Owner not passed rule. [Owning](owning.md)
-writes the Borrowing result and Owning parameter rules.
+writes the Borrowing result and Owning parameter rules, and
+[removing](removing.md) the Removing call rule.
 
 A fresh result that borrows is what `keep-first` returns. The pair is new, and
 its head is borrowed from the owner of `xs`, so that owner waits for `r`.

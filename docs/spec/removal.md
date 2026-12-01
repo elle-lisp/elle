@@ -7,7 +7,8 @@ How the release of a value taken out of a container waits for each value and ref
 [Datalog](datalog.md) holds the facts, and how a step names a value no binding
 receives. [Liveness](liveness.md) holds `live`, and the rules here add to it.
 [Release](release.md) places each release at a value's last use.
-[The ownership rules](ownership.md) state each rule in words.
+[The ownership rules](ownership.md) state each rule in words, and
+[removing](removing.md) covers a removal inside a call.
 
 | Derived | Holds when |
 |---------|------------|

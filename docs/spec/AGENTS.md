@@ -47,6 +47,7 @@ Up: [..](../AGENTS.md)
 - [refused.md](refused.md) — **What the verifier refuses** The instructions of the region IR that have no rule yet, and why the verifier refuses each one.
 - [release.md](release.md) — **Release in Datalog** The rules that place each release at a value's last use, as Datalog that runs on proof.
 - [removal.md](removal.md) — **Removal in Datalog** How the release of a value taken out of a container waits for each value and reference that may reach it, as Datalog that runs on proof.
+- [removing.md](removing.md) — **A removal inside a call, in Datalog** How a call removes what its callee removes out of an argument, and refuses a value that may be removed and is live after it.
 - [replace.md](replace.md) — **Resume replaces, in Datalog** How a resume ends the fiber value's hold on each value it held, so the new payload waits for none of them, as Datalog on proof.
 - [return.md](return.md) — **Return in Datalog** How a result takes its kind from what the returned value reaches, and how a call reads it, as Datalog that runs on proof.
 - [signature.md](signature.md) — **Signatures and calls** What a function's signature says about each parameter and about its result, and how a call reads it.
