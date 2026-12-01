@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Which heap compiles a unit and which heap runs it, on every path a compiled unit reaches a VM.
 //!
 //! docs/impl/region/template.md
@@ -27,8 +27,7 @@ fn payload_on(heap: &FiberHeap, v: Value) -> bool {
     ))
 }
 
-/// A bare VM and a compile context of its own, the way the embedding API
-/// builds them (src/lib.rs).
+/// A bare VM, and a compile context on a heap of its own.
 fn standalone() -> (VM, SymbolTable, CompileCtx) {
     let mut vm = VM::new();
     let mut symbols = SymbolTable::new();
@@ -80,14 +79,23 @@ fn a_standalone_compile_context_compiles_on_a_heap_of_its_own() {
 }
 
 #[test]
-fn eval_runs_on_the_callers_heap_whatever_heap_compiled_it() {
-    // `eval` expands on the caller's VM and mints its syntax arena on the
-    // compile context's heap; the two differ in the standalone shape.
+fn an_expansion_on_the_callers_vm_refuses_a_heap_not_the_contexts() {
+    // A transformer an expansion compiles must live on the heap of its macro,
+    // which is the compile context's (docs/pipeline.md). Counter-factual: an
+    // entry point that expands on a VM of its own. A transformer then lands on
+    // that VM's heap, and the macro's slot holds a value whose heap nothing
+    // names, so no release reaches it.
+    use crate::pipeline::{analyze, analyze_file, eval};
     let (mut vm, mut symbols, mut cctx) = standalone();
-    let value = crate::pipeline::eval(LAMBDA, &mut symbols, &mut vm, &mut cctx, "<heaps>")
-        .expect("evaluates");
-    assert!(payload_on(vm.heap(), value));
-    assert!(!payload_on(unsafe { &*cctx.heap_ptr() }, value));
+    let s = &mut symbols;
+    assert!(eval(LAMBDA, s, &mut vm, &mut cctx, "<heaps>").is_err());
+    assert!(analyze(LAMBDA, s, &mut vm, &mut cctx, "<heaps>").is_err());
+    assert!(analyze_file(LAMBDA, s, &mut vm, &mut cctx, "<heaps>").is_err());
+
+    let mut shared = VM::new_with_heap(cctx.heap_ptr());
+    crate::register_primitives(&mut shared, s);
+    let value = eval(LAMBDA, s, &mut shared, &mut cctx, "<heaps>").expect("evaluates");
+    assert!(payload_on(shared.heap(), value));
 }
 
 #[test]

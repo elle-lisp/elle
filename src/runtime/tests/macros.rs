@@ -119,21 +119,18 @@ fn teardown_frees_the_transformers_the_eval_expander_holds() {
     );
 }
 
-// A standalone compile context expands `eval` on the caller's VM, so a
-// transformer that expansion compiles lives on the caller's heap, while the
-// definition belongs to the compile context. The release must reach the heap
-// the transformer is on.
+// `eval` expands on the caller's VM, which shares the compile context's heap
+// (docs/pipeline.md). So a transformer that expansion compiles lives on the
+// heap of its macro, and the context's release frees it there.
 //
-// The counter-factual is a release that decrefs on the compile context's own
-// heap: the caller's heap keeps the region, and the compile heap loses a
-// reference to some region of its own that happens to bear the same id.
+// The counter-factual is a release that skips a slot an `eval` filled: the
+// transformer's region outlives the release, and the teardown sweep meets it.
 #[test]
-fn a_transformer_is_released_on_the_heap_it_was_compiled_on() {
-    let mut vm = VM::new();
+fn a_release_frees_the_transformer_an_eval_compiled() {
+    let mut cctx = CompileCtx::new();
+    let mut vm = VM::new_with_heap(cctx.heap_ptr());
     let mut symbols = SymbolTable::new();
     crate::register_primitives(&mut vm, &mut symbols);
-    let mut cctx = CompileCtx::new();
-    let compile_heap = cctx.heap_ptr();
     assert!(
         cctx.macros()[&SymbolId::of("when")].transformer().is_none(),
         "the prelude compiles no transformer, so the eval below compiles `when`'s"
@@ -149,24 +146,20 @@ fn a_transformer_is_released_on_the_heap_it_was_compiled_on() {
     .expect("evaluates");
     let transformer = cctx.macros()[&SymbolId::of("when")]
         .transformer()
-        .expect("the eval filled the compile context's cell");
+        .expect("the eval filled the compile context's slot");
     assert!(
         vm.heap().value_in_region_store(transformer),
-        "the transformer lives on the caller's heap"
+        "the transformer lives on the heap the caller and the context share"
     );
 
     let regions = vm.heap().active_region_count();
-    let over_frees = unsafe { &*compile_heap }.over_frees();
-    drop(cctx);
+    let over_frees = vm.heap().over_frees();
+    cctx.release();
     assert!(
         vm.heap().active_region_count() < regions,
-        "dropping the compile context left the transformer's region on the caller's heap"
+        "the release left the transformer's region behind"
     );
-    assert_eq!(
-        unsafe { &*compile_heap }.over_frees(),
-        over_frees,
-        "the release reached the compile context's heap"
-    );
+    assert_eq!(vm.heap().over_frees(), over_frees, "a release ran twice");
 }
 
 // A transformer that runs `eval` compiles the inner macro's transformer while
