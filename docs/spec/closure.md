@@ -47,7 +47,10 @@ capture is not late. `x` is used after the join, so Hand-over at last use reads
 rule refuses `bh`.
 
 In `kept`, `acc` holds `k`, which borrows `x` out of `m`, and `k` runs through
-`e` after the release of `m`. So the rule refuses `kept` at steps 6 and 7:
+`e` after the release of `m`. So the rule refuses `kept` at steps 6 and 7.
+
+In `lk`, `acc` holds `k`, which runs through `e` after the last use of `a`. So
+the capture is late, and `a` dies with `acc`:
 
 ```lisp
 (fn []
@@ -57,7 +60,7 @@ In `kept`, `acc` holds `k`, which borrows `x` out of `m`, and `k` runs through
   (def {:reached-of reached-of} ((import "./liveness.md")))
   (def {:released-from released-from :two-states two-states} ((import "./release.md")))
   (def capture ((import "./capture.md")))
-  (def {:with-captures with-captures :live-all live-all :gone-of gone-of} capture)
+  (def {:with-captures with-captures :live-all live-all :gone-of gone-of :judged judged} capture)
 
   (defn outlived-from [all owned live-r]
     "refused(x, k, q) as [x k q], under the Borrow before release rule, from the facts ALL of
@@ -152,6 +155,24 @@ In `kept`, `acc` holds `k`, which borrows `x` out of `m`, and `k` runs through
             :use     [[:m 1] [:acc 4] [:k 4] [:m 5] [:acc 6] [:e 7]]}
     :check (fn [kept] (= [[:x :k 6] [:x :k 7]] (borrow-refusals kept)))))
 
+  (def lk (fence 'lk :doc "A capture is late where a container holds k past the last use of a."
+    :source "(defn lk []
+  (def a @[1])                ; 0  a is made
+  (def k (fn [] (length a)))  ; 1  k is made, and captures a
+  (def acc @[])               ; 2  acc is made
+  (push acc k)                ; 3  k is stored into acc
+  (length a)                  ; 4  a is used
+  ((get acc 0)))              ; 5  e is read out of acc   6  e is used
+                              ; 7  the exit"
+    :facts {:next    (steps 7)
+            :alloc   [[:a 0] [:k 1] [:acc 2]]
+            :capture [[:a :k 1]]
+            :store   [[:k :acc 3]]
+            :read    [[:e :acc 5]]
+            :use     [[:acc 3] [:k 3] [:a 4] [:acc 5] [:e 6]]}
+    :check (fn [lk] (and (= [[:k :acc 3] [:a :k 1]] ((with-captures lk) :store))
+                         (= [[:acc 6 7]] (judged lk))))))
+
   {:outlived-from outlived-from :borrow-refusals borrow-refusals
-   :fences [bb ...(map borrows-none ['c1 'c2 'c4 'lc 'l5]) ck bh kept]})
+   :fences [bb ...(map borrows-none ['c1 'c2 'c4 'lc 'l5]) ck bh kept lk]})
 ```

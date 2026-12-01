@@ -59,10 +59,7 @@ A value made again on the next pass of a loop is a new value, so `gone` stops
 at the step that makes it. In `lc`, `c1` is a loop body, and the release of `a`
 at the end of one pass does not reach `k` on the next, so `k` borrows `a`. In
 `l5`, `k` borrows `e`, which is read out of `m` on each pass. In `lc2`, `k` is
-used after the last use of `a` in the same pass, so the capture is late.
-
-In `lk`, `acc` holds `k`, which runs through `e` after the last use of `a`. So
-the capture is late, and `a` dies with `acc`:
+used after the last use of `a` in the same pass, so the capture is late:
 
 ```lisp
 (fn []
@@ -206,28 +203,10 @@ the capture is late, and `a` dies with `acc`:
             :use     [[:m 2] [:k 4] [:m 5]]}
     :check (fn [facts] (def l5 (with-captures facts)) (empty? (refusals l5 (ownership l5))))))
 
-  (def lk (fence 'lk :doc "A capture is late where a container holds k past the last use of a."
-    :source "(defn lk []
-  (def a @[1])                ; 0  a is made
-  (def k (fn [] (length a)))  ; 1  k is made, and captures a
-  (def acc @[])               ; 2  acc is made
-  (push acc k)                ; 3  k is stored into acc
-  (length a)                  ; 4  a is used
-  ((get acc 0)))              ; 5  e is read out of acc   6  e is used
-                              ; 7  the exit"
-    :facts {:next    (steps 7)
-            :alloc   [[:a 0] [:k 1] [:acc 2]]
-            :capture [[:a :k 1]]
-            :store   [[:k :acc 3]]
-            :read    [[:e :acc 5]]
-            :use     [[:acc 3] [:k 3] [:a 4] [:acc 5] [:e 6]]}
-    :check (fn [lk] (and (= [[:k :acc 3] [:a :k 1]] ((with-captures lk) :store))
-                         (= [[:acc 6 7]] (judged lk))))))
-
   (def lc2 (fence 'lc2 :doc "A capture late in its own pass is a store."
     :facts (put lc:facts :use [[:a 3] [:k 4]])   ; (length a) at 3, then (k) at 4
     :check (fn [lc2] (= [[:a :k 2]] ((with-captures lc2) :store)))))
 
   {:captured captured :live-all live-all :released-all released-all :gone-of gone-of
-   :with-captures with-captures :judged judged :fences [c1 c2 c3 c4 lc l5 lc2 lk]})
+   :with-captures with-captures :judged judged :fences [c1 c2 c3 c4 lc l5 lc2]})
 ```
