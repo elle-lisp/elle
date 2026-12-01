@@ -1,6 +1,6 @@
 # Elle Quickstart
 
-<!-- audited: 2026-11-26 -->
+<!-- audited: 2026-11-30 -->
 
 Elle is a Lisp with lexical scope, closures, and a signal system.
 
@@ -11,8 +11,8 @@ Read these first — they cause the most bugs.
 - **`nil` ≠ `()`** — `nil` is falsy; `()` is the empty list and is
   truthy. Use `empty?` to check end-of-list, not `nil?`.
   See [docs/empty-list.md](docs/empty-list.md) for why.
-- **`#` is comment, `;` is splice** — `;[1 2 3]` spreads into the
-  surrounding form.
+- **`...` is splice; `#` is reserved** — `...[1 2 3]` spreads into the
+  surrounding form, and `;` starts a comment.
 - **`assign` mutates; `set` creates a set** — `(assign x 10)` changes
   `x`; `(set x 10)` creates the set `|x 10|`.
 - **Only `nil` and `false` are falsy** — `0`, `""`, and `()` are truthy.

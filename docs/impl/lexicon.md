@@ -1,12 +1,21 @@
 # Lexicon: epoch-aware lexing
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-30 -->
 
 An epoch selects the lexer rules that tokenize a file, so a breaking change can
 reach below the syntax tree to the tokens themselves.
 
-Epoch 13 is the first epoch whose lexicon differs from its predecessor's. It
-changes which escapes a string literal accepts
+Four lexicons cover the registered epochs:
+
+| Epochs | Comment | Splice | String escapes |
+|--------|---------|--------|----------------|
+| 0 to 12 | `#` | `;` | `Lenient` |
+| 13 to 20 | `#` | `;` | `Strict` |
+| 21 | `#` | `...` | `Strict` |
+| 22 | `;` | `...` | `Strict` |
+
+Under epoch 21, `;` has no meaning, so it is a read error. Under epoch 22, a
+`#` that starts a token is a read error, reserved for dispatch
 ([syntax](../syntax.md)).
 
 Epochs rewrite parsed syntax trees ([epochs](../epochs.md)). This
@@ -28,8 +37,8 @@ different comment character, a removed reader token — breaks that assumption.
 An old file misreads before migration ever runs, and the `(elle/epoch N)`
 promise stops at the token boundary.
 
-The failure can be silent. This text is legal under both a splice-`;` grammar
-and a comment-`;` grammar, with different values:
+The failure can be silent. Epochs 20 and 22 both read this text, with
+different values:
 
 ```text
 [1 ;xs
@@ -85,8 +94,9 @@ agree where it matters:
 - If `Lexicon::for_epoch(declared) == Lexicon::for_epoch(prescanned)`, any
   disagreement is harmless and allowed. A file that declares the current
   epoch below a comment therefore still reads. Epochs 0 to 12 share one
-  lexicon, and every epoch from 13 on shares another, so a file that declares
-  epoch 12 or earlier must put the declaration first.
+  lexicon and epochs 13 to 20 another, and epochs 21 and 22 each have their
+  own. So a file that declares any epoch before 22 must put the declaration
+  first.
 - If the two lexicons differ, compilation fails with an error telling the
   author to move the declaration above everything except the shebang. A
   declaration the prescan cannot see cannot have selected the lexer that read
@@ -101,9 +111,10 @@ a comment above its declaration.
 
 ## The Lexicon
 
-`Lexicon` is a struct of the epoch-gated lexer rules — the comment
-introducer, whether `;` lexes as `Splice`, whether `,;` fuses into
-`UnquoteSplicing`, and which escapes a string literal accepts.
+`Lexicon` is a struct of the epoch-gated lexer rules: the comment
+introducer, the spelling of the splice (`;` or `...`), and which escapes a
+string literal accepts. A `,` written before the splice's spelling fuses with it
+into `UnquoteSplicing`.
 `Lexicon::for_epoch(n)` builds it, and it lives in
 [src/epoch/rules.rs](../../src/epoch/rules.rs) next to the `MigrationRule`
 tables, so one file describes everything an epoch changed.
@@ -132,8 +143,13 @@ carries the decoded string, and the spelling of its escapes is gone from it.
 The respelling walks the source text escape by escape. It keeps each escape
 that both lexicons decode alike. It writes each other escape as the character
 the source lexicon read from it, spelled the way the printer spells a string
-(see "Printing a string" below). Under that rule `"\x41\n"`, read under epoch
+(see "Printing a node" below). Under that rule `"\x41\n"`, read under epoch
 12, becomes `"x41\n"`.
+
+A comment's introducer is its whole leading run of the comment character, so
+`##` becomes `;;`, not `;#`. A splice spelled `;` becomes `...`, and `,;`
+becomes `,...`. Under a lexicon whose splice is `;`, a symbol may start with
+`...`, and no later lexicon can spell that symbol, so `respell` refuses it.
 
 Each lexical change also gets a `LexicalChange` descriptor (a name and a
 summary) in the epoch's `Migration` entry, so `elle rewrite --list-rules` can
@@ -153,7 +169,8 @@ unit. The declaration sits above everything except a shebang and whitespace.
 | stdin program | prescan |
 | REPL input | always current epoch (`read_syntax_all_current`) |
 | `eval` / `read` of a string | prescan (a data string without a declaration is current-epoch) |
-| stdlib / prelude | must be current-epoch text, because the WASM backend concatenates the stdlib without migration |
+| stdlib | must be current-epoch text, because the WASM backend concatenates the stdlib without migration |
+| prelude and core | prescan |
 
 `MigrationRule::Replace` templates are current-epoch syntax and are lexed
 with the current lexicon.
@@ -168,16 +185,19 @@ make this formatting-preserving by construction, matching the tool's existing
 contract. `--check`, `--dry-run`, and `--list-rules` cover lexical changes
 the same way they cover tree rules.
 
-Two shapes fall outside a respelling. The shebang line is not Elle text, so
-no token inside it is respelled, however the lexer happened to tokenize it.
-And a token the target lexicon cannot spell at all is not a byte-span
-rewrite: `respell` refuses it, the rewriter names the position, and the
-epoch that removed the spelling carries a `MigrationRule::Desugar` for it.
+Three shapes fall outside a respelling. The shebang line is not Elle text, so
+no token inside it is respelled, however the lexer happened to tokenize it. A
+respelled `...` that would touch the atom before it gets a space in front, so
+`a;b` becomes `a ...b` and not the symbol `a...b`. And a token the target
+lexicon cannot spell at all is not a byte-span rewrite: `respell` refuses it,
+and the rewriter names the position. The author renames such a symbol, and an
+epoch that removes a shorthand's spelling carries a `MigrationRule::Desugar`
+for it.
 
 ## Desugaring a reader shorthand
 
 A reader shorthand is a prefix token that wraps the form written after it.
-`;expr` stands for `(splice expr)`, and `,;expr` stands for
+`...expr` stands for `(splice expr)`, and `,...expr` stands for
 `(unquote-splicing expr)`. An epoch can take the spelling away without
 touching the form, so the migration replaces the prefix with the form.
 
@@ -198,7 +218,7 @@ whole shorthand, so a shorthand nested inside another shorthand's form
 rewrites on its own instead of overlapping the outer edit.
 
 The compiler's tree transform has no arm for this rule. The shorthand and
-the form read to the same tree, so an old file already compiles: `;x` reads
+the form read to the same tree, so an old file already compiles: `...x` reads
 to `SyntaxKind::Splice`, and `Analyzer::unwrap_splice` accepts `(splice x)`
 in every position that node reaches. Only the file's text needs migrating,
 and text is `elle rewrite`'s job.
@@ -208,26 +228,29 @@ before declaring one. A `Desugar` whose form does not read back to the same
 tree changes what programs mean, which is a language change, not a
 migration.
 
-`,;` meets the condition, and so do `'`, `` ` `` and `,`. The reader builds
+`,...` meets the condition, and so do `'`, `` ` `` and `,`. The reader builds
 one node for the prefix and for the list it stands for
-([syntax.md](syntax.md)), so `(unquote-splicing x)` splices where `,;x` does.
+([syntax.md](syntax.md)), so `(unquote-splicing x)` splices where `,...x` does.
 
 **`elle fmt`** runs the epoch rewrite before it formats, unless `--no-epoch`
 skips it ([src/formatter/run.rs](../../src/formatter/run.rs)), so the file it writes is current-epoch text
 under a current tag. It lexes its input under the epoch that input declares,
-exactly as `elle rewrite` does. It emits comment text verbatim, so a file
-formatted with `--no-epoch` keeps the spelling it arrived with.
+exactly as `elle rewrite` does. It emits comment text verbatim, and it copies
+each reader prefix from the source bytes, so a file formatted with `--no-epoch`
+keeps the spelling it arrived with. A node with no source text takes the
+current spelling.
 
 **Diagnostics.** When lexing fails at text that an older lexicon reads, the
 error names the newest such epoch N. It appends: "if this file targets epoch
 N or earlier, declare `(elle/epoch N)` as its first form, then run `elle
 rewrite`". The declaration restores the old reading, and the rewrite then
 migrates the file to the current epoch. This is the loud path for untagged
-old files; the declaration requirement exists for the silent ones. A string
-escape is the one rule that differs today, so the escape error is the one
-error that carries the hint.
+old files; the declaration requirement exists for the silent ones. Three
+refusals carry the hint: a string escape that epoch 12 reads, a `;` under epoch
+21, whose hint names epoch 20, and a `#` that starts a token under epoch 22,
+whose hint names epoch 21.
 
-## Printing a string
+## Printing a node
 
 `Syntax`'s `Display` prints a string node, and so does the formatter when a
 node has no source text to copy. The printed text is read again, and not
@@ -240,6 +263,10 @@ So the printer writes only the escapes every lexicon reads — `\n`, `\t`,
 string, every lexicon takes any other character literally, so the printed
 text reads back to the same string under each of them. One function in
 [src/reader/escape.rs](../../src/reader/escape.rs) does this for both printers.
+
+A splice and an unquote-splicing print as their long forms, `(splice x)` and
+`(unquote-splicing x)`, because their short spellings differ between lexicons
+and the long forms read alike under each of them.
 
 ## Why the epoch is declared
 
@@ -280,12 +307,8 @@ makes to code outside this repository.
 | The shorthand desugar pass | `collect_desugar_edits` in [src/rewrite/run/edits.rs](../../src/rewrite/run/edits.rs) |
 
 Epoch 13 reaches the prescan, the mismatch check, the string respelling and
-the diagnostic through registered epochs, and its tests go through
-`Lexicon::for_epoch`. No registered epoch changes the comment character or
-the splice, and no epoch declares a `Desugar` rule yet, so those paths cannot
-be reached through `Lexicon::for_epoch` or the migration table. Tests build the
-differing pair and the rule directly: `Lexicon::divergent`,
-`Lexicon::no_semicolon`, and a rule slice passed to `collect_desugar_edits`.
-So those paths do not run for the first time on the epoch that needs them. The
-comment/splice swap proposed in #983 reaches them through a registered epoch,
-and lands with its own migration tests.
+the diagnostic through registered epochs, and epochs 21 and 22 reach the
+splice spelling and the comment character the same way. So the tests build
+every lexicon through `Lexicon::for_epoch`. No epoch declares a `Desugar` rule
+yet, so its tests pass a rule slice to `collect_desugar_edits` directly, and
+that path does not run for the first time on the epoch that needs it.

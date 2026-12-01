@@ -1,6 +1,6 @@
 # Reader
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-30 -->
 
 The reader transforms s-expression source, or the code fences of a literate document, into syntax trees.
 
@@ -48,9 +48,9 @@ AtBytesBracket     @b[
 Quote              '
 Quasiquote         `
 Unquote            ,
-UnquoteSplicing    ,;
-Splice             ;
-Comment            # to the end of the line
+UnquoteSplicing    , before the splice's spelling: ,...
+Splice             ... (; before epoch 21)
+Comment            ; to the end of the line (# before epoch 22)
 ```
 
 The parser skips `Comment` tokens, and the formatter reads them.

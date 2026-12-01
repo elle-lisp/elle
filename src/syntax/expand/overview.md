@@ -79,7 +79,7 @@ the code that builds its value:
 | Template | Code |
 |----------|------|
 | `` `,x `` | `x` |
-| `` `(a ,;xs) `` | `(list a ;xs)`, and `[...]` and `@[...]` call `array` and `@array` |
+| `` `(a ,...xs) `` | `(list a ...xs)`, and `[...]` and `@[...]` call `array` and `@array` |
 | `` `42 `` | `(quote 42)` |
 | `` `sym `` | A `SyntaxLiteral` while `in_transformer`, which keeps the symbol's scopes; `(quote sym)` elsewhere |
 | `` `{:a ,x} `` | The code of `` `(struct :a ,x) ``: a struct, set or bytes template is the template of its call ([syntax](../../../docs/syntax.md)) |

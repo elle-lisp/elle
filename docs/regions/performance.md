@@ -1,6 +1,6 @@
 # Region performance — merging and the cost model
 
-<!-- audited: 2026-11-25 -->
+<!-- audited: 2026-11-30 -->
 
 This is the consumer's view of where region performance comes from and what you
 can and cannot affect. The implementor's account of the page pool is in
@@ -113,7 +113,7 @@ comparing every argument with every other. A tail call that writes out 4000
 arguments is a 4000-step operation, not a 16-million-step one
 ([apply-tail-linear.lisp](../../tests/impl/apply-tail-linear.lisp)).
 
-A spliced call, `(apply f xs)` or `(f ;xs)`, moves nothing. Its arguments come
+A spliced call, `(apply f xs)` or `(f ...xs)`, moves nothing. Its arguments come
 out of an array the calling convention owns, so the callee takes a reference of
 its own to each, and no reference is surplus
 ([mechanism.md](../impl/region/mechanism.md)).

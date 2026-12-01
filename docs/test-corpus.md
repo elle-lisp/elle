@@ -1,6 +1,6 @@
 # The test corpus
 
-<!-- audited: 2026-11-28 -->
+<!-- audited: 2026-11-30 -->
 
 What a test is to `elle test`: a form in a flat corpus of files, or an ad-hoc form a run keeps until it is promoted.
 
@@ -61,6 +61,6 @@ prerequisite.
 
 The runner reads a file's forms as data, to count them, to take a label from
 the first `assert` message, and to hash a file of one form. A form that has no
-datum, such as a struct template that splices, `` `{,;kvs :b ,x} ``, stays a
+datum, such as a struct template that splices, `` `{,...kvs :b ,x} ``, stays a
 syntax object for those three reads. Such a form gives no label, and the file
 runs as any other file does.

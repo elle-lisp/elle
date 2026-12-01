@@ -17,7 +17,7 @@ replaces the call. The body usually builds its result with quasiquote.
 
 ```lisp
 (defmacro my-when (test & body)
-  `(if ,test (begin ,;body) nil))
+  `(if ,test (begin ,...body) nil))
 
 (assert (= (my-when true 1 2) 2))
 (assert (= (expand-macro '(my-when ok (f))) '(if ok (begin (f)) nil)))
@@ -55,11 +55,11 @@ of the place the template was written, as the hygiene section below states. A
 quasiquote anywhere else builds data, and its symbols are symbols
 ([syntax.md](syntax.md)).
 
-In such a template, `,;` spreads a syntax object's children, so an argument
+In such a template, `,...` spreads a syntax object's children, so an argument
 written as a list or an array spreads as its forms:
 
 ```lisp
-(defmacro let-all [bindings & body] `(let [,;bindings] ,;body))
+(defmacro let-all [bindings & body] `(let [,...bindings] ,...body))
 (assert (= (let-all [a 1 b 2] (+ a b)) 3))
 ```
 
@@ -189,8 +189,8 @@ needs `:fs` for it.
 (assert (string/contains? (compile-error shout) "macro 'shout'") "printing is an effect")
 
 (def peek '(begin (defmacro peek [] (file/read "/etc/hostname")) (peek)))
-# file/read is a standard library function, and the primitive it calls first
-# is port/open, so the denial names port/open.
+; file/read is a standard library function, and the primitive it calls first
+; is port/open, so the denial names port/open.
 (assert (string/contains? (compile-error peek) "port/open") "a fiber that withholds nothing")
 (let [f (fiber/new (fn [] (eval peek)) |:fs :error| :deny |:fs|)]
   (assert (= (get (fiber/resume f) :error) :eval-error) "no denial escapes the compile"))
@@ -224,7 +224,7 @@ scopes, and each expansion mints a fresh *intro* scope.
 (def @x 1)
 (def @y 2)
 (my-swap x y)
-(assert (= [x y tmp] [2 1 100]))   # the macro's tmp is not the caller's
+(assert (= [x y tmp] [2 1 100]))   ; the macro's tmp is not the caller's
 ```
 
 The expansion stamps the intro scope on the arguments, then flips it on the
@@ -251,7 +251,7 @@ call-site `let` therefore cannot shadow a name the template uses:
 (defmacro scaled (e) `(helper ,e))
 
 (let [helper (fn [x] :shadowed)]
-  (assert (= (scaled 2) 20)))   # the template's helper is the top-level one
+  (assert (= (scaled 2) 20)))   ; the template's helper is the top-level one
 ```
 
 `gensym` is still available for a unique name that has nothing to do with

@@ -1,6 +1,6 @@
 # Grafting a call
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 A call into another unit's function becomes that function's body, and the proven types delete every branch its operands cannot take.
 
@@ -360,7 +360,7 @@ and compares through the op as a value. `=`
 is a stdlib wrapper of the same shape over `%eq`. The number test stays in both
 until the WASM tier compares strings by content (#1268). `apply` is a macro, so
 a comparison's general arm compares the operands past the first pair through
-the spliced call `(< b ;more)`. That call does not count as recursion, so the
+the spliced call `(< b ...more)`. That call does not count as recursion, so the
 general arm grafts, and it leaves the one spliced call, which stays a call.
 `not` takes `%not` for one operand, so a guard written with it narrows as one
 written with `%not` does. The container wrappers

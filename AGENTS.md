@@ -273,8 +273,9 @@ primitive belongs in that primitive's docstring, where `(doc name)` finds it.
   is truthy. Use `empty?` for end-of-list, and `nil?` for nil. **Getting this
   wrong causes infinite recursion.** See
   [docs/empty-list.md](docs/empty-list.md) for the rationale.
-- **`#` is comment, `;` is splice.** `;[1 2 3]` spreads into the surrounding
-  form.
+- **`...` is splice, and `#` is reserved.** `...[1 2 3]` spreads into the
+  surrounding form. `;` starts a comment, and a `#` that starts a token is a
+  read error.
 - **`assign` mutates; `set` builds a set.** `(set x val)` evaluates to `|x
   val|`.
 

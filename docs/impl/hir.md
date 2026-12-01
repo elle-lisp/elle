@@ -1,6 +1,6 @@
 # HIR — High-level IR
 
-<!-- audited: 2026-11-26 -->
+<!-- audited: 2026-11-30 -->
 
 The HIR pass converts expanded syntax trees into a typed intermediate
 representation. It resolves bindings, computes captures, and infers
@@ -219,8 +219,8 @@ stay module bindings, which a graft in another unit can name. The target is the
 ordinary body: a file's forms compile through the path a function body takes. A
 user-replaceable top-level wrapper (Racket `#%module-begin`-style) would be a
 macro named in valid Elle, such as `body*`, whose default expansion is exactly
-that body. It cannot be `#%body`, because `#` is the comment character and `%`
-the intrinsic prefix.
+that body. It cannot be `#%body`, because a `#` that starts a token is reserved
+for dispatch, and `%` is the intrinsic prefix.
 
 ## Files
 

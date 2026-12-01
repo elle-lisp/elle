@@ -54,7 +54,10 @@ tokenization itself. The reader therefore reads the declaration before it
 lexes, with a frozen micro-grammar, and tokenizes under the lexer rules that
 epoch selects — see [`impl/lexicon.md`](impl/lexicon.md). Epoch 13 is the
 first epoch whose lexer rules differ from its predecessor's: it changes what a
-string escape means.
+string escape means. Epoch 21 spells the splice `...` in place of `;`, and
+epoch 22 makes `;` the comment character and reserves `#`. The change takes two
+epochs, so that a file at epoch 21 holds no `;` that epoch 22 reads as a
+comment.
 
 ## Migration rule types
 
@@ -156,7 +159,7 @@ by `elle rewrite` (see below).
 ### Desugar
 
 Replaces a reader shorthand with the form it stands for. A shorthand is a
-prefix token that wraps the form written after it — `;expr` stands for
+prefix token that wraps the form written after it — `...expr` stands for
 `(splice expr)`:
 
 ```rust
@@ -243,6 +246,8 @@ rewritten in place alongside the tree rules.
 - `--dry-run` — Show what would change without writing.
 - `--list-rules` — Print every migration rule, tree rules and lexical changes
   alike, under the epoch that adds it and that epoch's summary.
+- `--from N` — Read a file that declares no epoch as epoch N. The rewritten
+  file still declares none, so it reads as the current epoch.
 
 **Example workflow:**
 
@@ -260,6 +265,11 @@ elle rewrite --check tests/*.lisp
 After rewriting, the file's `(elle/epoch N)` tag is updated to the current epoch.
 Files without an epoch tag get one added. A form a rule leaves for its author
 is named on standard error, by file, line and column.
+
+A `.md` file is a program of its `lisp` fences, and `elle rewrite` rewrites the
+code inside them alone. The prose stays as it is, and the document is never
+folded into a module. A tag the rewrite adds goes at the start of the first
+fence.
 
 ## Adding a new migration
 

@@ -1,6 +1,6 @@
 # Elle
 
-<!-- audited: 2026-11-26 -->
+<!-- audited: 2026-11-30 -->
 
 A Lisp whose compiler infers what each function does and where each value dies,
 and runs on those facts.
@@ -49,10 +49,10 @@ running that text:
           (defn apply-to [f x] (f x))")
 (def facts (compile/analyze src {:file "example.lisp"}))
 
-(assert (get (compile/signal facts :pick) :silent))    # raises nothing
-(assert (get (compile/signal facts :fetch) :yields))   # suspends its caller
+(assert (get (compile/signal facts :pick) :silent))    ; raises nothing
+(assert (get (compile/signal facts :fetch) :yields))   ; suspends its caller
 (assert (not (get (compile/signal facts :apply-to) :silent)))
-# apply-to raises whatever its argument f raises
+; apply-to raises whatever its argument f raises
 ```
 
 The same queries answer which bindings a closure captures, what a function
@@ -92,11 +92,11 @@ called, and that check may raise:
 
 ```lisp
 (def refused (protect (eval '(defn tight [f x] (silent!) (f x)))))
-(assert (not (first refused)))                 # a compile error
+(assert (not (first refused)))                 ; a compile error
 
 (def bounded
   (protect (eval '(defn tight [f x] (attune! :error) (bound f ||) (f x)))))
-(assert (first bounded))                       # f is bounded, so it compiles
+(assert (first bounded))                       ; f is bounded, so it compiles
 ```
 
 The [signal documents](docs/signals/index.md) cover inference, user signals,
@@ -120,7 +120,7 @@ its own call site:
                     [:refused (not ok?) err]))
                 |:fs :error|
                 :deny |:fs|)]
-    (fiber/resume child)                # the child asks to write; it is denied
+    (fiber/resume child)                ; the child asks to write; it is denied
     (fiber/refuse child :not-permitted)
     (assert (= (fiber/value child) [:refused true :not-permitted]))))
 ```
@@ -181,17 +181,17 @@ and the bytes stay in the pages where they were born. `arena/page-bytes`
 counts the bytes of every page the heap claims, so a copy shows in it:
 
 ```lisp
-(def blob (string/repeat "x" 100000))    # 100 KB, born in one region
+(def blob (string/repeat "x" 100000))    ; 100 KB, born in one region
 (def inbox @[])
 (def child (fiber/new (fn [] (emit :yield blob)) |:yield|))
 
 (def before (arena/page-bytes))
-(push inbox blob)                        # a store into a container
-(fiber/resume child)                     # a yield out of another fiber
+(push inbox blob)                        ; a store into a container
+(fiber/resume child)                     ; a yield out of another fiber
 (assert (= (fiber/value child) blob))
-(assert (< (- (arena/page-bytes) before) 1024))   # neither one copied the blob
+(assert (< (- (arena/page-bytes) before) 1024))   ; neither one copied the blob
 
-(def copy (string blob "!"))             # a copy the program asks for
+(def copy (string blob "!"))             ; a copy the program asks for
 (assert (> (- (arena/page-bytes) before) 100000))
 ```
 
@@ -258,7 +258,7 @@ macro introduces cannot capture a name at its call site:
 (def @x 1)
 (def @y 2)
 (my-swap x y)
-(assert (= [x y tmp] [2 1 100]))   # the macro's tmp is not the caller's tmp
+(assert (= [x y tmp] [2 1 100]))   ; the macro's tmp is not the caller's tmp
 ```
 
 The [macro guide](docs/macros.md) covers the rest.
@@ -313,9 +313,9 @@ make release                            # the release binary, its boot image ins
 ```
 
 Read the [quickstart](QUICKSTART.md) before you write Elle. It lists the traps:
-`nil` is not `()`, `#` starts a comment, and `assign` mutates while `set` builds
-a set. [Coming from another language](docs/coming-from.md) maps Elle onto the
-language you know.
+`nil` is not `()`, `#` does not start a comment, and `assign` mutates while
+`set` builds a set. [Coming from another language](docs/coming-from.md) maps
+Elle onto the language you know.
 
 The tools ship in the same binary: `elle fmt` formats source, `elle lint` runs
 the compiler's diagnostics, `elle lsp` serves an editor over the Language

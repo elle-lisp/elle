@@ -1,6 +1,6 @@
 # Warts
 
-<!-- audited: 2026-11-18 -->
+<!-- audited: 2026-11-30 -->
 
 Where Elle surprises a programmer from another Lisp: the intentional differences,
 then the known limitations.
@@ -14,8 +14,8 @@ The three that shape whole programs are in [AGENTS.md](../AGENTS.md) and
   truthy. Use `empty?` for end-of-list. [empty-list.md](empty-list.md) gives the
   rationale.
 - **Only `nil` and `false` are falsy.** `0`, `""` and `()` are truthy.
-- **`#` starts a comment, and `;` splices.** `;[1 2 3]` spreads into the
-  surrounding form.
+- **`...` splices, and `#` is reserved for dispatch.** `...[1 2 3]` spreads
+  into the surrounding form. `;` starts a comment, as in other Lisps.
 - **`assign` mutates; `set` builds a set.**
 - **`let` is sequential.** Bindings are flat pairs, and each sees the ones
   before it.
@@ -34,6 +34,7 @@ The three that shape whole programs are in [AGENTS.md](../AGENTS.md) and
 (assert (= (+ 9223372036854775807 1) -9223372036854775808))
 (assert (= (/ 7 2) 3))
 (assert (= (set 1 2) |1 2|))
+(assert (= [0 ...[1 2]] [0 1 2]))
 (let [a 1 b (+ a 1)] (assert (= b 2)))
 ```
 
