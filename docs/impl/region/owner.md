@@ -1,6 +1,6 @@
 # Owner nodes — an activation as a forest root
 
-<!-- audited: 2026-11-11 -->
+<!-- audited: 2026-11-30 -->
 
 The pages-less region that realizes an activation or a fiber as a forest root, the two cuts that fill it, and what frees it.
 
@@ -257,6 +257,12 @@ it one decref. That obligation answers to the same three moments the node's does
 reach the activation's normal completion across however many parks the activation takes
 on the way, and it must be discharged where the activation is abandoned instead.
 
+Each tail call a frame builds strands a reference of its own, since the release past it
+runs once on every other path. A tail-recursive callee read through a 1-slot container
+takes a counted reference on each trip ([reads.md](reads.md)), so an activation can owe
+one region many times. The record keeps one entry per region, and a repeat releases its
+new reference at once: the entry already owed holds the region until the activation ends.
+
 The two are therefore **one** per-activation record (`ActivationDues`: the node plus the
 deferred set), and one record means one move discipline. The slot is pushed and popped with
 the region-remap frame and MOVED into the parked `BytecodeFrame` at a suspend.
@@ -264,11 +270,8 @@ the region-remap frame and MOVED into the parked `BytecodeFrame` at a suspend.
 teardown release it as a unit. Split into two carriers, a park could move one and drop the
 other. That is a leak on one side and a strand on the other, and nothing would fail on it.
 
-Held in the trampoline loop's own Rust local instead, the set would be lost at every exit
-that is not the clean break, and the ordinary one is the **park**. The loop returns, the
-local dies, and the resumed body re-enters through a *fresh* loop with an empty set. A fiber
-that yields once inside a tail-called closure would then strand the callee's region even
-when it was resumed to completion.
+A set in the trampoline loop's own Rust local would die at a **park**, since the resumed
+body re-enters through a fresh loop, and strand the callee's region of a completed fiber.
 
 The record on the activation slot also carries the deferral to a tail call the interpreter
 trampoline never sees. The JIT sentinel arms and the top-level driver each consume the

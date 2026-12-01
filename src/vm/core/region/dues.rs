@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-30
 //! The per-activation region-remap frame and the dues slot beside it: what
 //! an activation owes the region system, and who discharges it.
 //!
@@ -72,12 +72,16 @@ impl VM {
             .expect("dues stack must be non-empty (a base slot covers the top level)")
     }
     /// Take over one release a frame-replacing tail call stranded, recorded on the
-    /// activation that owes it (docs/impl/region/owner.md). Called from
-    /// `tail_call_inner`, where the current activation is still the caller's — which is
-    /// the activation the frame replacement hands the obligation to.
+    /// activation that owes it (docs/impl/region/owner.md). A region the
+    /// activation already owes is released now, since its entry holds it to the
+    /// activation's end. Called from `tail_call_inner`, where the current
+    /// activation is still the caller's — which is the activation the frame
+    /// replacement hands the obligation to.
     #[inline]
     pub(crate) fn defer_activation_release(&mut self, region: RuntimeRegion) {
-        self.activation_dues().defer(region);
+        if let Some(surplus) = self.activation_dues().defer(region) {
+            self.heap().decref_region_if_present(surplus);
+        }
     }
     /// Take everything the current activation owes, leaving the slot empty: the
     /// owner node (`None` if it never adopted) and the deferred set (empty if it
