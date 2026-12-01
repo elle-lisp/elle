@@ -64,7 +64,7 @@ jobs:
       TABLEGEN_220_PREFIX: /usr/lib/llvm-22
       LIBCLANG_PATH: /usr/lib/llvm-22/lib
       # `make tree-producers` records its run here (docs/analysis/ci.md).
-      ELLE_STATE: ${{ github.workspace }}/target/elle-state
+      XDG_STATE_HOME: ${{ github.workspace }}/target/elle-state
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -136,8 +136,8 @@ jobs:
         with:
           name: session-qa
           path: |
-            target/elle-state/elle-tests.db
-            target/elle-state/cas
+            target/elle-state/elle/elle-tests.db
+            target/elle-state/elle/cas
           retention-days: 14
       # Last, so the store's upload above finishes before the cancel stops it.
       - name: Cancel the run
@@ -191,7 +191,7 @@ jobs:
       # (docs/analysis/ci.md).
       CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: "true"
       # The language suite records every file's verdict here (docs/analysis/ci.md).
-      ELLE_STATE: ${{ github.workspace }}/target/elle-state
+      XDG_STATE_HOME: ${{ github.workspace }}/target/elle-state
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -222,8 +222,8 @@ jobs:
         with:
           name: session-default-elle
           path: |
-            target/elle-state/elle-tests.db
-            target/elle-state/cas
+            target/elle-state/elle/elle-tests.db
+            target/elle-state/elle/cas
           retention-days: 14
 
   # The default build's passes on its rig but the charge: the producer pass
@@ -238,7 +238,7 @@ jobs:
       # The io_uring half of the region-check coverage, as in `default-elle`.
       CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: "true"
       # Both suites record every file's verdict here (docs/analysis/ci.md).
-      ELLE_STATE: ${{ github.workspace }}/target/elle-state
+      XDG_STATE_HOME: ${{ github.workspace }}/target/elle-state
     steps:
       - uses: actions/checkout@v4
       # The commit hook's tests in `make smoke-impl` call rustfmt and clippy
@@ -274,8 +274,8 @@ jobs:
         with:
           name: session-default-rig
           path: |
-            target/elle-state/elle-tests.db
-            target/elle-state/cas
+            target/elle-state/elle/elle-tests.db
+            target/elle-state/elle/cas
           retention-days: 14
 
   # The default build's charge pass on its rig, the longest pass of the build,
@@ -288,7 +288,7 @@ jobs:
     env:
       # The io_uring half of the region-check coverage, as in `default-elle`.
       CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: "true"
-      ELLE_STATE: ${{ github.workspace }}/target/elle-state
+      XDG_STATE_HOME: ${{ github.workspace }}/target/elle-state
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -318,8 +318,8 @@ jobs:
         with:
           name: session-default-charge
           path: |
-            target/elle-state/elle-tests.db
-            target/elle-state/cas
+            target/elle-state/elle/elle-tests.db
+            target/elle-state/elle/cas
           retention-days: 14
 
   # The interpreter alone. Every other build compiles hot functions, so a defect
@@ -330,7 +330,7 @@ jobs:
     runs-on: ubuntu-latest
     if: needs.changes.outputs.source == 'true'
     env:
-      ELLE_STATE: ${{ github.workspace }}/target/elle-state
+      XDG_STATE_HOME: ${{ github.workspace }}/target/elle-state
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -356,8 +356,8 @@ jobs:
         with:
           name: session-nojit
           path: |
-            target/elle-state/elle-tests.db
-            target/elle-state/cas
+            target/elle-state/elle/elle-tests.db
+            target/elle-state/elle/cas
           retention-days: 14
 
   # The language suite booted from source, where every other job hydrates an
@@ -374,7 +374,7 @@ jobs:
       CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: "true"
       # Where this job's session DB and CAS are written, so the upload step can
       # name them (docs/analysis/ci.md).
-      ELLE_STATE: ${{ github.workspace }}/target/elle-state
+      XDG_STATE_HOME: ${{ github.workspace }}/target/elle-state
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -398,8 +398,8 @@ jobs:
         with:
           name: session-source-boot
           path: |
-            target/elle-state/elle-tests.db
-            target/elle-state/cas
+            target/elle-state/elle/elle-tests.db
+            target/elle-state/elle/cas
           retention-days: 14
 
   # Both suites against the thread-pool I/O backend, on a build without the
@@ -424,7 +424,7 @@ jobs:
       CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: "true"
       # The one record of how the suites behave on the pool from a Linux runner
       # (docs/analysis/ci.md).
-      ELLE_STATE: ${{ github.workspace }}/target/elle-state
+      XDG_STATE_HOME: ${{ github.workspace }}/target/elle-state
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -454,8 +454,8 @@ jobs:
         with:
           name: session-pool
           path: |
-            target/elle-state/elle-tests.db
-            target/elle-state/cas
+            target/elle-state/elle/elle-tests.db
+            target/elle-state/elle/cas
           retention-days: 14
 
   # The Rust suite, under the `ci` profile: the dev profile with the workspace
@@ -493,7 +493,7 @@ jobs:
       LIBCLANG_PATH: /usr/lib/llvm-22/lib
       # This job is the only one that records the mlir-cpu tier's verdicts, so
       # its store is the only place they can be read from.
-      ELLE_STATE: ${{ github.workspace }}/target/elle-state
+      XDG_STATE_HOME: ${{ github.workspace }}/target/elle-state
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -526,8 +526,8 @@ jobs:
         with:
           name: session-mlir
           path: |
-            target/elle-state/elle-tests.db
-            target/elle-state/cas
+            target/elle-state/elle/elle-tests.db
+            target/elle-state/elle/cas
           retention-days: 14
 
   wasm:
@@ -630,7 +630,7 @@ jobs:
       # The AArch64 runs of both suites, in this job and the two below, so their
       # stores are the only record of how the suites behave on this
       # architecture.
-      ELLE_STATE: ${{ github.workspace }}/target/elle-state
+      XDG_STATE_HOME: ${{ github.workspace }}/target/elle-state
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -661,8 +661,8 @@ jobs:
         with:
           name: session-aarch64-elle
           path: |
-            target/elle-state/elle-tests.db
-            target/elle-state/cas
+            target/elle-state/elle/elle-tests.db
+            target/elle-state/elle/cas
           retention-days: 14
 
   # The passes of the AArch64 tier that run on the rig, but the charge.
@@ -672,7 +672,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     if: needs.changes.outputs.source == 'true'
     env:
-      ELLE_STATE: ${{ github.workspace }}/target/elle-state
+      XDG_STATE_HOME: ${{ github.workspace }}/target/elle-state
     steps:
       - uses: actions/checkout@v4
       # The commit hook's tests in `make smoke-impl` call rustfmt and clippy
@@ -707,8 +707,8 @@ jobs:
         with:
           name: session-aarch64-rig
           path: |
-            target/elle-state/elle-tests.db
-            target/elle-state/cas
+            target/elle-state/elle/elle-tests.db
+            target/elle-state/elle/cas
           retention-days: 14
 
   # The AArch64 tier's charge pass, in a job of its own as on x86_64.
@@ -718,7 +718,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     if: needs.changes.outputs.source == 'true'
     env:
-      ELLE_STATE: ${{ github.workspace }}/target/elle-state
+      XDG_STATE_HOME: ${{ github.workspace }}/target/elle-state
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -745,8 +745,8 @@ jobs:
         with:
           name: session-aarch64-charge
           path: |
-            target/elle-state/elle-tests.db
-            target/elle-state/cas
+            target/elle-state/elle/elle-tests.db
+            target/elle-state/elle/cas
           retention-days: 14
 
   # The Rust half of the AArch64 tier, mirroring the x86_64 `tests-combined`
@@ -786,7 +786,7 @@ jobs:
     env:
       # The runner is the default build (docs/analysis/ci.md), so this job
       # records runs like every other suite job.
-      ELLE_STATE: ${{ github.workspace }}/target/elle-state
+      XDG_STATE_HOME: ${{ github.workspace }}/target/elle-state
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -811,8 +811,8 @@ jobs:
         with:
           name: session-aarch64-noffi
           path: |
-            target/elle-state/elle-tests.db
-            target/elle-state/cas
+            target/elle-state/elle/elle-tests.db
+            target/elle-state/elle/cas
           retention-days: 14
 
   android:
@@ -862,7 +862,7 @@ jobs:
       # This is the runner the suites wedge on, and the one nobody can log in
       # to. Its store carries what each file printed before it stalled, so the
       # upload below is how that evidence leaves the box.
-      ELLE_STATE: ${{ github.workspace }}/target/elle-state
+      XDG_STATE_HOME: ${{ github.workspace }}/target/elle-state
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -902,8 +902,8 @@ jobs:
         with:
           name: session-macos-elle
           path: |
-            target/elle-state/elle-tests.db
-            target/elle-state/cas
+            target/elle-state/elle/elle-tests.db
+            target/elle-state/elle/cas
           retention-days: 14
       # The symbol table is kept on this runner (CARGO_PROFILE_RELEASE_STRIP
       # above), so the frames of a crash report are readable.
@@ -925,7 +925,7 @@ jobs:
       # The region checks, as in `macos-elle`.
       CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: "true"
       # The evidence a wedged file leaves, as in `macos-elle`.
-      ELLE_STATE: ${{ github.workspace }}/target/elle-state
+      XDG_STATE_HOME: ${{ github.workspace }}/target/elle-state
     steps:
       - uses: actions/checkout@v4
       # The commit hook's tests in `make smoke-impl` call rustfmt and clippy
@@ -959,8 +959,8 @@ jobs:
         with:
           name: session-macos-rig
           path: |
-            target/elle-state/elle-tests.db
-            target/elle-state/cas
+            target/elle-state/elle/elle-tests.db
+            target/elle-state/elle/cas
           retention-days: 14
       - name: Crash reports
         if: failure()
@@ -984,7 +984,7 @@ jobs:
       # it (docs/impl/region/diagnostics.md).
       CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: "true"
       # The evidence a wedged file leaves, as in `macos-elle`.
-      ELLE_STATE: ${{ github.workspace }}/target/elle-state
+      XDG_STATE_HOME: ${{ github.workspace }}/target/elle-state
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -1018,8 +1018,8 @@ jobs:
         with:
           name: session-macos-charge
           path: |
-            target/elle-state/elle-tests.db
-            target/elle-state/cas
+            target/elle-state/elle/elle-tests.db
+            target/elle-state/elle/cas
           retention-days: 14
       - name: Crash reports
         if: failure()

@@ -1,5 +1,5 @@
-(elle/epoch 18)
-## audited: 2026-11-22
+(elle/epoch 20)
+## audited: 2026-12-01
 ## Where `elle test` keeps its session DB when no `--db` names one: a state directory, never the cache a reboot may clear.
 ## tests/runner/overview.md
 ## docs/test-store.md
@@ -19,9 +19,8 @@
      itself. Every variable the derivation reads is cleared, then VARS, a
      struct of names to values, sets the ones the case is about."
     (elle-run ["test" passes]
-              :env (merge (env-without "ELLE_STATE" "XDG_STATE_HOME"
-                                       "ELLE_CACHE" "HOME" "RUST_MIN_STACK")
-                          vars)))
+              :env (merge (env-without "XDG_STATE_HOME" "ELLE_CACHE" "HOME"
+                                       "RUST_MIN_STACK") vars)))
 
   (defn store-at [r db]
     "Require a green run that left a database, a CAS and a scratch directory
@@ -38,10 +37,14 @@
   (defn xdg-default [home]
     (path/join home ".local" "state" "elle" "elle-tests.db"))
 
-  (eprintln "scenario: ELLE_STATE names the store")
-  (let [state (path/join dir "state")]
-    (store-at (run-derived {"ELLE_STATE" state})
-              (path/join state "elle-tests.db")))
+  # XDG_STATE_HOME is the variable for state, so the runner reads no variable
+  # of its own. A runner that still read ELLE_STATE would put the store there.
+  (eprintln "scenario: ELLE_STATE names no store")
+  (let [home (path/join dir "home-and-elle-state")
+        state (path/join dir "state")]
+    (store-at (run-derived {"HOME" home "ELLE_STATE" state}) (xdg-default home))
+    (assert (not (file-exists? (path/join state "elle-tests.db")))
+            (string "ELLE_STATE must name no store, found one in " state)))
 
   (eprintln "scenario: XDG_STATE_HOME gets an elle directory")
   (let [xdg (path/join dir "xdg")]
@@ -69,10 +72,9 @@
               (path/join cache "elle-tests.db")))
 
   # An empty variable names no directory, so the derivation reads past it. A
-  # runner that took it literally would write to `/elle-tests.db`.
+  # runner that took it literally would write to `/elle/elle-tests.db`.
   (eprintln "scenario: an empty variable counts as unset")
   (let [home (path/join dir "home-empty")]
-    (store-at (run-derived {"ELLE_STATE" "" "XDG_STATE_HOME" "" "HOME" home})
-              (xdg-default home)))
+    (store-at (run-derived {"XDG_STATE_HOME" "" "HOME" home}) (xdg-default home)))
 
   (eprintln "all state-dir scenarios passed"))

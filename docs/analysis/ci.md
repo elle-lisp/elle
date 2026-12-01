@@ -1,6 +1,6 @@
 # CI and Triage
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 CI structure and failure diagnosis.
 
@@ -299,14 +299,14 @@ stdout, stderr and the rest of each result's assets in the CAS beside it
 query rather than a log. On a runner you cannot reach, that holds only once
 the store is uploaded.
 
-So each job that records runs points `ELLE_STATE` at a directory in the
-workspace, and uploads the session DB and the CAS beside it as an artifact,
-pass or fail, under a retention window. The scratch directory stays behind: a
-worker's redirect files are disposable, and the two the artifact carries are
-what `--import` reads. The state directory is named rather than left to
-default because the default sits under `HOME`, which moves with the runner
-image. A fresh runner has no history to accumulate, so nothing is lost by
-moving it.
+So each job that records runs points `XDG_STATE_HOME` at a directory in the
+workspace. It uploads the session DB and the CAS from the `elle` directory
+the runner makes there, as an artifact, pass or fail, under a retention
+window. The scratch directory stays behind: a worker's redirect files are
+disposable, and the two the artifact carries are what `--import` reads. The
+state directory is named rather than left to default because the default
+sits under `HOME`, which moves with the runner image. A fresh runner has no
+history to accumulate, so nothing is lost by moving it.
 
 Read one back by merging it into local history:
 

@@ -1,6 +1,6 @@
 # The test runner store
 
-<!-- audited: 2026-11-26 -->
+<!-- audited: 2026-12-01 -->
 
 Where `elle test` keeps a run, what every run and result records, and the
 queries that read them back.
@@ -45,7 +45,6 @@ The runner takes the first of these that names a directory:
 | Source | Location |
 |--------|----------|
 | `--db PATH` | that file, and its directory holds the CAS and the scratch files |
-| `ELLE_STATE` | `$ELLE_STATE/elle-tests.db` |
 | `XDG_STATE_HOME` | `$XDG_STATE_HOME/elle/elle-tests.db` |
 | `HOME` | `$HOME/.local/state/elle/elle-tests.db` |
 | `ELLE_CACHE` | `$ELLE_CACHE/elle-tests.db` |

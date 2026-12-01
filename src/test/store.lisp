@@ -1,5 +1,5 @@
 (elle/epoch 20)
-# audited: 2026-11-29
+# audited: 2026-12-01
 ## elle test — the session store: where a run is kept, its schema, the code
 ## state a run row records, and the CAS.
 ## docs/test-store.md
@@ -29,18 +29,17 @@
 # ── where the store lives ────────────────────────────────────────────
 # A variable names a directory only when it is set AND non-empty. An empty
 # ELLE_CACHE means "no disk cache" to the rest of the binary, and an empty
-# ELLE_STATE taken literally would name the filesystem root.
+# XDG_STATE_HOME taken literally would put the store at /elle.
 (defn env-dir [name]
   (let [v (sys/env name)]
     (if (and v (> (length v) 0)) v nil)))
 
 # Run history is a record, not a cache: nothing regenerates a run, and on a
 # box where ELLE_CACHE is a tmpfs a reboot erases every run ever recorded. So
-# the store follows the state variables first and reaches the cache only when
-# nothing else names a directory.
+# the store follows the XDG state directory first and reaches the cache only
+# when nothing else names a directory.
 (defn state-dir []
-  (or (env-dir "ELLE_STATE")
-      (let [xdg (env-dir "XDG_STATE_HOME")]
+  (or (let [xdg (env-dir "XDG_STATE_HOME")]
         (if xdg (string xdg "/elle") nil))
       (let [home (env-dir "HOME")]
         (if home (string home "/.local/state/elle") nil)) (env-dir "ELLE_CACHE")
