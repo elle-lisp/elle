@@ -2,7 +2,7 @@
 
 <!-- audited: 2026-12-01 -->
 
-Hand-built units in which a value read before a call that removes out of its container is live after it, each checked against the Removing call rule.
+Hand-built units in which a value read out of a container is live after a call that removes out of it, checked by the Removing call rule.
 
 [Removing](removing.md) states the Removing call rule and defines `drop1` and
 `pop-top`, the callees here. [Removal](removal.md) holds `u`, whose removal

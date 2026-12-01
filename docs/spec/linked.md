@@ -2,7 +2,7 @@
 
 <!-- audited: 2026-12-01 -->
 
-How a call through an immutable binding reads the signature of the function it holds, stamped once the binding is known, as Datalog on proof.
+How a call through an immutable binding reads the signature of the function it holds, stamped once the binding is known, in Datalog.
 
 [Signatures](signature.md) holds the Linked call rule in words.
 [Indirect](indirect.md) holds the Call to a parameter rule and `passing`, which

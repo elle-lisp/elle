@@ -32,7 +32,7 @@ Up: [..](../AGENTS.md)
 - [itself.md](itself.md) — **Returned itself, in Datalog** How a function's result is found to be one parameter itself on every path, as Datalog that runs on proof.
 - [judgment.md](judgment.md) — **The judgment** How the language decides that a program is accepted: Datalog rules over the core forms, a verifier for the IR, and leek as the exact judge.
 - [kept.md](kept.md) — **Reads out of a kept container** Hand-built units in which a loop reads out of a container, each checked against the Made again while live rule.
-- [linked.md](linked.md) — **A linked call, in Datalog (more...)**
+- [linked.md](linked.md) — **A linked call, in Datalog** How a call through an immutable binding reads the signature of the function it holds, stamped once the binding is known, in Datalog.
 - [liveness.md](liveness.md) — **Liveness in Datalog** The rules that keep a value live until its last use, and the waits that keep it live longer, as Datalog that runs on proof.
 - [memory.md](memory.md) — **The memory model** What Elle's memory model means by an owner, the states a heap value passes through, and which regions are counted.
 - [moves.md](moves.md) — **Moves in the region IR** A design, not yet built: a Move is the one instruction of the region IR that changes the owner of a value.
@@ -49,7 +49,7 @@ Up: [..](../AGENTS.md)
 - [refused.md](refused.md) — **What the verifier refuses** The instructions of the region IR that have no rule yet, and why the verifier refuses each one.
 - [release.md](release.md) — **Release in Datalog** The rules that place each release at a value's last use, as Datalog that runs on proof.
 - [removal.md](removal.md) — **Removal in Datalog** How the release of a value taken out of a container waits for each value and reference that may reach it, as Datalog that runs on proof.
-- [removers.md](removers.md) — **Calls to a function that removes (more...)**
+- [removers.md](removers.md) — **Calls to a function that removes** Hand-built units in which a value read out of a container is live after a call that removes out of it, checked by the Removing call rule.
 - [removing.md](removing.md) — **A removal inside a call, in Datalog** How a call removes what its callee removes out of an argument, and refuses a value that may be removed and is live after it.
 - [replace.md](replace.md) — **Resume replaces, in Datalog** How a resume ends the fiber value's hold on each value it held, so the new payload waits for none of them, as Datalog on proof.
 - [return.md](return.md) — **Return in Datalog** How a result takes its kind from what the returned value reaches, and how a call reads it, as Datalog that runs on proof.
