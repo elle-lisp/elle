@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-30
 //! Lexical scopes and name resolution over them.
 //!
 //! docs/bindings.md
@@ -88,6 +88,9 @@ impl<'a> Analyzer<'a> {
             self.arena.get_mut(entry.binding).is_macro_introduced = true;
         }
         let local = matches!(self.arena.get(entry.binding).scope, BindingScope::Local);
+        if local && self.in_loop_body() {
+            self.arena.get_mut(entry.binding).mark_loop_bound();
+        }
         if let Some(scope_frame) = self.scopes.last_mut() {
             scope_frame.bindings.entry(sym).or_default().push(entry);
             if local {

@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! The region walk's dispatch: the source regions each HIR node yields, and its literal, lambda, scope and branch arms.
 //!
 //! docs/impl/region/model.md
@@ -170,21 +170,30 @@ impl RegionInference {
             HirKind::Var(b) => self.binding_regions.get(b).cloned().unwrap_or_default(),
 
             HirKind::Let { bindings, body } => {
-                // One region PER capture cell the lowerer will emit at this
-                // Let (`lower_let` wraps each captured binding's init in a
-                // MakeCaptureCell when outside a lambda). A single shared
-                // region slot orphans all but the last minted physical
-                // region (docs/impl/region/model.md). The `!in_lambda` gate
-                // mirrors the lowerer exactly: inside a lambda a captured let
-                // binding goes through StoreCapture (no compiled cell), so a
-                // region here would be a phantom whose DecrefRegion never pairs
-                // with an allocation.
-                if !self.in_lambda() {
-                    for (b, _) in bindings {
-                        if self.arena().get(*b).needs_capture() {
-                            let cell_region = self.fresh_region(self.current_region);
-                            self.record_compiled_cell(hir.id, *b, cell_region);
-                        }
+                // One region PER compiled capture cell `lower_let` mints at
+                // this Let, from the one predicate it reads
+                // (`compiled_forward_cell`): every captured binding outside a
+                // lambda, and inside one a captured binding a loop binds. A
+                // single shared region slot orphans all but the last minted
+                // physical region (docs/impl/region/model.md). Any other
+                // captured let binding inside a lambda goes through StoreCapture
+                // (no compiled cell), so a region for it would be a phantom whose
+                // DecrefRegion never pairs with an allocation. An inline re-walk
+                // reaches a binding the structural walk already claimed, and the
+                // lowerer mints its cell once, so it mints no second region.
+                let in_lambda = self.in_lambda();
+                let mut minted = false;
+                for (b, init) in bindings {
+                    let init_is_lambda = matches!(init.kind, HirKind::Lambda { .. });
+                    if !self.compiled_cell_bindings.contains(b)
+                        && self
+                            .arena()
+                            .get(*b)
+                            .compiled_forward_cell(init_is_lambda, in_lambda)
+                    {
+                        minted = true;
+                        let cell_region = self.fresh_region(self.current_region);
+                        self.record_compiled_cell(hir.id, *b, cell_region);
                     }
                 }
 
@@ -204,17 +213,17 @@ impl RegionInference {
                     self.record_binder_init_site(*b, init.id);
                     // A captured local materialized as a `populate_env` env cell
                     // takes a cell placeholder, so the lowerer releases the CELL
-                    // at the binding's last use. Outside a lambda the arm head
-                    // minted a region for the compiled `MakeCaptureCell` instead
+                    // at the binding's last use. A compiled cell took its region
+                    // at the arm head instead
                     // (pinned by tests/impl/region-let-capture-cell-leak.lisp).
                     self.record_env_cell_placeholder(*b);
                 }
 
                 // `cell ⊇ content`: the cells minted above hold their init value by an
                 // uncounted compiled store the external-uniqueness scan cannot see. Record
-                // the containment now that `binding_regions` is known, keyed at the same
-                // `!in_lambda` gate the mint uses. (see `record_cell_content_edges`.)
-                if !self.in_lambda() {
+                // the containment now that `binding_regions` is known, for the cells
+                // this walk minted. (see `record_cell_content_edges`.)
+                if minted {
                     self.record_cell_content_edges(hir.id);
                 }
 

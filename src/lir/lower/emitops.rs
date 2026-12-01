@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-30
 //! Register and slot allocation, instruction emission, and block management for
 //! the LIR lowerer, written through the unit's `LirBuilder`.
 //!
@@ -143,30 +143,17 @@ impl<'a> Lowerer<'a> {
     /// shadow cell over it. Recording the binding is what lets `value_slot_for`
     /// name the same address space the allocation used.
     ///
-    /// The one site that mints such a cell, so the mint and the recording cannot
-    /// come apart. Both binder forms of a mutual-recursion cycle call it —
+    /// The one site that mints a forward cell, so the mint and the recording
+    /// cannot come apart. Both binder forms of a mutual-recursion cycle call it —
     /// `lower_letrec`'s pre-pass and `lower_begin`'s — which is the lowering half
     /// of one predicate answering for both (`BindingInner::compiled_forward_cell`).
-    /// The solver pairs the same two writes in `record_compiled_cell`.
+    /// The solver pairs the same two writes in `record_compiled_cell`. A `let`
+    /// cell is no forward cell: `lower_let` records it, then mints it after the
+    /// init through the same `emit_compiled_cell`.
     pub(super) fn allocate_compiled_cell_slot(&mut self, binding: Binding) -> Result<u16, String> {
         let slot = self.allocate_slot_routed(binding, false);
         self.compiled_cell_bindings.insert(binding);
-        // One region PER cell (`begin_cell_regions`). Emitting every cell of a
-        // scope against one region slot orphans all but the last minted physical
-        // region (docs/impl/region/model.md).
-        let region = self.cell_region_for(binding);
-        let nil_reg = self.emit_const(ConstRef::Nil)?;
-        let cell_reg = self.fresh_reg();
-        let bi = self.arena.get(binding);
-        let (name, mutated) = (bi.name, bi.is_mutated);
-        self.emit_alloc_in(region, |region| InstrRef::MakeCaptureCell {
-            region,
-            dst: cell_reg,
-            value: nil_reg,
-            name,
-            mutated,
-        });
-        self.emit_binding_store(slot, cell_reg);
+        self.emit_compiled_cell(binding, slot)?;
         Ok(slot)
     }
 

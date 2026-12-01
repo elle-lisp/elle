@@ -1,4 +1,4 @@
-// audited: 2026-11-09
+// audited: 2026-11-30
 //! The phantom placeholder regions: a value with no compiled allocation to
 //! name still needs a release, so it is given a region of its own.
 //!
@@ -90,9 +90,8 @@ impl RegionInference {
 
     /// A captured (`needs_capture`) binding introduced INSIDE a lambda body is
     /// materialized as a per-value env cell by `populate_env` (a `StoreCapture`
-    /// into a cell pre-allocated from `capture_locals_mask` — NOT a compiled
-    /// `MakeCaptureCell`, which the lowerer emits only at top level / outside a
-    /// lambda; see `lower_define`/`lower_let` `self.in_lambda` split). Such an
+    /// into a cell pre-allocated from `capture_locals_mask`), unless its cell is
+    /// a compiled `MakeCaptureCell` (`BindingInner::compiled_forward_cell`). Such an
     /// env cell has no compiled `DecrefRegion`, so without a release its initial
     /// rc=1 leaks (docs/impl/region/rules.md Rule 8 — the env region needs an explicit release).
     ///
@@ -106,12 +105,12 @@ impl RegionInference {
     /// env-cell hoist (`analyze::decref::cells::post_loop_placement`) lifts it
     /// to the outermost enclosing loop: the box is minted once per activation,
     /// so its release must fire once per activation — a binding-last-use
-    /// release that sits inside a loop frees the box on iteration 1 and the
-    /// next iteration reads the recycled cell (docs/impl/region/cells.md).
+    /// release that sits inside a loop frees the box on pass 1 and the next
+    /// pass reads the recycled cell (docs/impl/region/cells.md).
     /// This mirrors the captured-param treatment in the Lambda arm. Returns the
-    /// placeholder region iff the binding is such an env cell; `None` for
-    /// top-level captured defs (compiled `MakeCaptureCell`, already released)
-    /// and non-captured locals.
+    /// placeholder region iff the binding is such an env cell; `None` for a
+    /// compiled cell (released through its own region) and a non-captured
+    /// local.
     pub(super) fn env_cell_placeholder(&mut self, binding: Binding) -> Option<Region> {
         // A binding whose forward cell is COMPILED holds that cell in its own
         // slot, so `populate_env` mints none for it and a placeholder here would

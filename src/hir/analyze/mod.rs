@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-30
 //! The analyzer's state, and the entry points that turn expanded Syntax into HIR.
 //!
 //! src/hir/analyze/overview.md
@@ -132,6 +132,9 @@ struct Scope {
     bindings: HashMap<SymbolId, Vec<ScopedBinding>>,
     /// Is this a function scope (creates new capture boundary)
     is_function: bool,
+    /// Is this the scope of a loop's test and body, whose locals each pass
+    /// binds again?
+    is_loop: bool,
     /// Is this a definition-environment frame — the global frame or a file's
     /// top-level letrec frame? These hold the bindings a macro template's
     /// free variables resolve to, so they are exempt from the referential-
@@ -162,6 +165,7 @@ impl Scope {
         Scope {
             bindings: HashMap::new(),
             is_function,
+            is_loop: false,
             definition_env: false,
             intro_provenance,
             next_local: start_index,

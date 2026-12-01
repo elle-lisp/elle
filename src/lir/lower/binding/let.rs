@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! The recursive and scoped binding forms: `let` and `letrec`.
 //!
 //! docs/impl/region/cells.md
@@ -39,7 +39,19 @@ impl<'a> Lowerer<'a> {
             // hit `nil` and the real value's region would leak. Defer the init
             // node's decrefs, store the value, then emit them against the
             // now-populated slot.
-            let slot = self.allocate_slot(*binding);
+            //
+            // A compiled cell lives in the binding's stack slot, so it is
+            // registered before `record_region_slot` asks the slot's space
+            // (`value_slot_for`).
+            let bi = self.arena.get(*binding);
+            let needs_capture = bi.needs_capture();
+            let compiled_cell =
+                bi.compiled_forward_cell(matches!(init.kind, HirKind::Lambda(_)), self.in_lambda);
+            let env_celled = needs_capture && !(self.in_lambda && compiled_cell);
+            let slot = self.allocate_slot_routed(*binding, env_celled);
+            if compiled_cell {
+                self.compiled_cell_bindings.insert(*binding);
+            }
             // EXCEPTION — a captured AND reassigned binding. Its slot holds the
             // cell this binder is about to fill, and a later reassignment repoints
             // that cell. Routing the init's region through the slot makes its
@@ -64,9 +76,14 @@ impl<'a> Lowerer<'a> {
             self.emit_counted_cell_read_retain(init.id, init_reg);
             self.emit_counted_cell_init_retain(init.id, init_reg);
             self.note_borrowed_alias(*binding, init);
-            let needs_capture = self.arena.get(*binding).needs_capture();
 
-            if self.in_lambda && needs_capture {
+            if compiled_cell {
+                // One routine owns the cell store, the `cell ⊇ content` adopt
+                // and the init drop a reassigned binding owes, for every
+                // binder that mints a compiled cell.
+                self.emit_compiled_cell(*binding, slot)?;
+                self.store_captured_cell_init(*binding, slot, init_reg, init, captured_reassigned);
+            } else if needs_capture {
                 self.upvalue_bindings.insert(*binding);
                 // Captured local → a `populate_env` env cell (StoreCapture into a
                 // pre-allocated cell, no compiled MakeCaptureCell). Record its
@@ -75,52 +92,8 @@ impl<'a> Lowerer<'a> {
                 // exactly as `lower_define` does for the same cell.
                 self.record_env_cell_release_slot(*binding, slot);
                 self.store_env_cell_init(slot, init_reg, init, captured_reassigned);
-            } else if self.in_lambda {
-                self.emit_binding_store(slot, init_reg);
             } else {
-                if needs_capture {
-                    // One region PER cell, looked up by binding. Multiple
-                    // captured bindings in one Let must not share this node's
-                    // single slot (tests/impl/region-capture-cell-shared-slot-leak.lisp;
-                    // docs/impl/region/model.md: one allocation execution per slot
-                    // between drops).
-                    //
-                    // The cell is minted holding NIL and the init stored THROUGH
-                    // it. That is the shape the other two binders take, and the
-                    // reason this one can share their store routine. Minting the
-                    // cell with the init already in it is one instruction
-                    // shorter, but it leaves the init's register consumed.
-                    // `MakeCapture` pops its value and pushes the cell, so a
-                    // release naming that register afterwards finds it untracked,
-                    // and the emitter releases whatever sits on top instead.
-                    // `UpdateCapture` pushes the value back, so the init drop has
-                    // an operand.
-                    let region = self.cell_region_for(*binding);
-                    let nil_reg = self.emit_const(ConstRef::Nil)?;
-                    let cell_reg = self.fresh_reg();
-                    let bi = self.arena.get(*binding);
-                    let (name, mutated) = (bi.name, bi.is_mutated);
-                    self.emit_alloc_in(region, |region| InstrRef::MakeCaptureCell {
-                        region,
-                        dst: cell_reg,
-                        value: nil_reg,
-                        name,
-                        mutated,
-                    });
-                    self.emit_binding_store(slot, cell_reg);
-                    // One routine owns the cell store, the `cell ⊇ content` adopt
-                    // and the init drop a reassigned binding owes, for every
-                    // binder that mints a compiled cell.
-                    self.store_captured_cell_init(
-                        *binding,
-                        slot,
-                        init_reg,
-                        init,
-                        captured_reassigned,
-                    );
-                } else {
-                    self.emit_binding_store(slot, init_reg);
-                }
+                self.emit_binding_store(slot, init_reg);
             }
 
             // The slot now holds the init value (or its capture cell), so the

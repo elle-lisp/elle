@@ -1,5 +1,5 @@
-// audited: 2026-11-25
-//! The `Destructure` node's entry point, the cell delegations, and the store each bound name takes.
+// audited: 2026-11-30
+//! The `Destructure` node's entry point, the cell delegations, the compiled cell's mint, and the store each bound name takes.
 //!
 //! src/lir/lower/overview.md
 //! docs/impl/region/cells.md
@@ -75,6 +75,40 @@ impl<'a> Lowerer<'a> {
         }
     }
 
+    /// Mint `binding`'s COMPILED capture cell holding NIL into its stack slot
+    /// `slot`, in the cell region the solver gave the binding at the current
+    /// node (`cell_region_for`). One region PER cell: cells that share one
+    /// region slot orphan all but the last minted physical region
+    /// (docs/impl/region/model.md).
+    ///
+    /// The cell holds NIL and the binder stores the init THROUGH it, so every
+    /// binder shares one store routine (`store_captured_cell_init`). A cell
+    /// minted with the init in it is one instruction shorter, but
+    /// `MakeCapture` pops its value and pushes the cell. A release naming the
+    /// init's register afterwards finds it untracked, and the emitter releases
+    /// whatever sits on top instead. `UpdateCapture` pushes the value back, so
+    /// the init drop has an operand.
+    pub(in crate::lir::lower) fn emit_compiled_cell(
+        &mut self,
+        binding: Binding,
+        slot: u16,
+    ) -> Result<(), String> {
+        let region = self.cell_region_for(binding);
+        let nil_reg = self.emit_const(ConstRef::Nil)?;
+        let cell_reg = self.fresh_reg();
+        let bi = self.arena.get(binding);
+        let (name, mutated) = (bi.name, bi.is_mutated);
+        self.emit_alloc_in(region, |region| InstrRef::MakeCaptureCell {
+            region,
+            dst: cell_reg,
+            value: nil_reg,
+            name,
+            mutated,
+        });
+        self.emit_binding_store(slot, cell_reg);
+        Ok(())
+    }
+
     /// Store a value into a binding, consuming it from the stack.
     /// Used by lower_destructure.
     pub(super) fn lower_bind_value(
@@ -94,13 +128,17 @@ impl<'a> Lowerer<'a> {
 
         let needs_capture = self.arena.get(binding).needs_capture();
 
-        if self.in_lambda && needs_capture {
+        // A compiled cell sits in the slot already, put there by the `Begin`
+        // pre-pass; the value is stored THROUGH it.
+        let compiled_cell = self.compiled_cell_bindings.contains(&binding);
+
+        if self.in_lambda && needs_capture && !compiled_cell {
             self.upvalue_bindings.insert(binding);
             self.emit(InstrRef::StoreCapture {
                 index: slot,
                 src: value_reg,
             });
-        } else if self.in_lambda {
+        } else if self.in_lambda && !compiled_cell {
             self.emit_binding_store(slot, value_reg);
         } else if needs_capture {
             // cell was already created in Begin pre-pass
