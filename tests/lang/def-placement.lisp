@@ -1,11 +1,12 @@
-(elle/epoch 16)
-# audited: 2026-11-17
+(elle/epoch 20)
+# audited: 2026-11-30
 # A def binds only directly in a body; anywhere else it is a compile error naming the form that holds it.
 # docs/bindings.md
 #
-# The counter-factual: a def in a branch, a loop or an operand used to compile.
-# A read after it stood for whichever def had run, or nil. Each error subject
-# below compiles on that compiler, and its assertion fails.
+# The counter-factual: a def in a branch or an operand used to compile. A
+# read after it stood for whichever def had run, or nil. Each error subject
+# below compiles on that compiler, and its assertion fails. A compiler that
+# opens no scope for a loop body refuses each loop subject below.
 
 (defn compile-error [src]
   (let [[ok? err] (protect (compile/whole-module src "<p>"))]
@@ -29,17 +30,14 @@
          "the (cond ...) form at <p>:1:13")
 (refused "(defn f [c] (and c (def x 1)))" "the (and ...) form at <p>:1:13")
 (refused "(defn f [c] (or c (def x 1)))" "the (or ...) form at <p>:1:13")
-(refused "(defn f [] (while false (def x 1)))"
-         "the (while ...) form at <p>:1:12")
 (refused "(when true (def kept 1))" "the (if ...) form at <p>:1:1")
+(refused "(defn f [] (while (def x true) 1))" "the (while ...) form at <p>:1:12")
+(refused "(defn f [] (while false (when true (def x 1))))"
+         "the (if ...) form at <p>:1:25")
 
-(let [message (compile-error "(defn f [] (while false (var x 1)))")]
+(let [message (compile-error "(defn f [c] (and c (var x 1)))")]
   (assert (string/contains? message "a var binds only directly in a body")
           "a var names itself"))
-
-(let [message (compile-error "(defn f [] (forever (def y 1) (break)))")]
-  (assert (string/contains? message "a def binds only directly in a body")
-          "a forever body is a while body"))
 
 # ── A form that runs its operand once, but is no body ─────────────────
 
@@ -88,6 +86,75 @@
     0))
 (assert (= (branch-local true) 2) "a block in a branch holds its own def")
 (assert (= (branch-local false) 0) "and the other branch reads nothing of it")
+
+# ── A loop body is a body, on each pass ───────────────────────────────
+
+(defn per-pass []
+  (def readers @[])
+  (var i 0)
+  (while (< i 3)
+    (def square (* i i))
+    (push readers (fn [] square))
+    (assign i (+ i 1)))
+  (map (fn [read] (read)) (freeze readers)))
+(assert (= (per-pass) [0 1 4]) "each pass binds its def anew")
+
+(defn cell-per-pass []
+  (def bumps @[])
+  (var i 0)
+  (while (< i 2)
+    (var n (* i 10))
+    (push bumps
+          (fn []
+            (assign n (+ n 1))
+            n))
+    (assign i (+ i 1)))
+  (def [a b] (freeze bumps))
+  [(a) (a) (b)])
+(assert (= (cell-per-pass) [1 2 11]) "each pass binds its var anew")
+
+(defn outer-after []
+  (def x :outer)
+  (var i 0)
+  (while (< i 2)
+    (def x :inner)
+    (assign i (+ i 1)))
+  x)
+(assert (= (outer-after) :outer)
+        "a read after the loop finds the binding outside it")
+(assert (string/contains? (compile-error "(defn f [] (while false (def x 1)) x)")
+                          "undefined variable: x")
+        "a loop body's def ends with the loop")
+
+(defn through-loop-begin []
+  (var i 0)
+  (var sum 0)
+  (while (< i 3)
+    (begin
+      (def twice (* i 2)))
+    (assign sum (+ sum twice))
+    (assign i (+ i 1)))
+  sum)
+(assert (= (through-loop-begin) 6) "a begin in a loop body passes its def to it")
+
+(assert (= (forever
+             (def y 2)
+             (break y)) 2) "a forever body is a body")
+(defn repeated []
+  (var sum 0)
+  (repeat 3
+    (def one 1)
+    (assign sum (+ sum one)))
+  sum)
+(assert (= (repeated) 3) "a repeat body is a body")
+
+(def top-seen @[])
+(var top-i 0)
+(while (< top-i 2)
+  (def doubled (* top-i 2))
+  (push top-seen doubled)
+  (assign top-i (+ top-i 1)))
+(assert (= (freeze top-seen) [0 2]) "a top-level loop body is a body")
 
 # ── A parameterize body is a scope of its own ─────────────────────────
 
