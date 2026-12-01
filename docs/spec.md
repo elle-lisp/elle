@@ -138,6 +138,7 @@ test of when memory is released lives in the implementation suite.
 | Made anew, in Datalog | [anew](spec/anew.md) |
 | Borrowing containers, in Datalog | [borrowing](spec/borrowing.md) |
 | Borrowing in view, in Datalog | [view](spec/view.md) |
+| A borrowing container handed on | [carried](spec/carried.md) |
 | Captures in Datalog | [capture](spec/capture.md) |
 | A closure handed over, in Datalog | [closure](spec/closure.md) |
 | Recur, Break and Eval in Datalog | [recur](spec/recur.md) |

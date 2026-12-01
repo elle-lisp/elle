@@ -15,6 +15,7 @@ Up: [..](../AGENTS.md)
 - [call.md](call.md) — **Calls in Datalog** How a call reads its callee's signature to lend, store or hand over each argument, as Datalog that runs on proof.
 - [callees.md](callees.md) — **The callees of the region IR** How a call of the region IR names its callee, and the facts a native callee's signature gives at the call.
 - [capture.md](capture.md) — **Captures in Datalog** How a closure borrows or takes each value it captures, decided in one pass, as Datalog that runs on proof.
+- [carried.md](carried.md) — **A borrowing container handed on** Hand-built units in which a borrowing container keeps its class through a block parameter and through a call that returns it itself.
 - [closure.md](closure.md) — **A closure handed over, in Datalog** How a closure a jump hands on stays live for the checks of its captures, and is refused where it outlives a borrow, as Datalog on proof.
 - [crossing.md](crossing.md) — **Crossing a fiber, in Datalog** How an emit and a resume move a value to another fiber, and which crossings are refused, as Datalog that runs on proof.
 - [datalog.md](datalog.md) — **The rules in Datalog** The facts the ownership rules read from a function in kernel form, and the rules of who owns each value, as Datalog that runs on proof.

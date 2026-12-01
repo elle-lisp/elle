@@ -32,10 +32,14 @@ A value that is a borrowing container on one path and another heap value on
 another has no one class, under One state per name
 ([the principles](principles.md)).
 
-In `sv`, the store of the borrowing `a` into `w` is refused. In `mix`, `r` is
-`a` on one path and the fresh `b` on the other, so the pass of `a` is refused,
-and with nil in place of `b` it is not. `rx` returns `a` at one exit and `b`
-at the other, so the return of `a` is refused:
+In `sv`, the store of the borrowing `a` into `w` is refused. In `bb`, `w` is
+borrowing too, so it borrows `a`, and that borrow is refused. The list `v` in
+`ob` takes `a` as an operand, and the closure `k` in `cb` captures `a`, so
+each is refused.
+
+In `mix`, `r` is `a` on one path and the fresh `b` on the other, so the pass
+of `a` is refused, and with nil in place of `b` it is not. `rx` returns `a` at
+one exit and `b` at the other, so the return of `a` is refused:
 
 ```lisp
 (fn []

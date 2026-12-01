@@ -60,12 +60,16 @@ out of it, and nothing releases `e`.
 `drop1` removes from `a`, `sp` stores `a` into `w`, and `yp` crosses with `a`,
 so each one's parameter is owning. `fill1` stores a fresh array into `acc`, so
 `acc` is owning, and `keep1` stores its parameter `x` into `acc`, so `acc` is
-not.
+not. Nor is it in an instance that sinks `x`, where the fiber owns `x`. In
+`rd`, `acc` takes a value read out of `coll`, which `rd` did not make, so `acc`
+is not owning.
 
 In `gv`, `a` is borrowing and the parameter of `drop1` is owning, so the call
 is refused. In `hd`, the result of `head` is an alias of its argument, which may
 be the argument under another name, so the call is refused. Where `head`
-returns its argument itself, the call is accepted:
+returns its argument itself, the call is accepted. It is also accepted where
+the result of `head` is fresh, as the copy `%push-array` returns is: a new
+value is never the argument under another name:
 
 ```lisp
 (fn []
