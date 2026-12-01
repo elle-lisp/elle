@@ -44,7 +44,7 @@ one state:
 (fn []
   (def proof ((import "std/proof")))
   (def {:fence fence :fence-from fence-from} ((import "../spec.md")))
-  (def {:ownership ownership :fiber-held fiber-held} ((import "./datalog.md")))
+  (def {:ownership ownership :fiber-held fiber-held :steps steps} ((import "./datalog.md")))
   (def {:liveness liveness} ((import "./liveness.md")))
   (def return ((import "./return.md")))
   (def {:is-of is-of :returning returning} return)
@@ -81,6 +81,21 @@ one state:
     :check (fn [fresh-or] (and (= [[:r 4] [:r 5]] (itself-refusals (returning fresh-or)))
                                (empty? (itself-refusals (put fresh-or :return [])))))))
 
+  (def ra (fence 'ra
+    :doc "r is a until a new array is handed to it, so its later use meets one state."
+    :source "(defn ra [a]
+  (def @r a)                  ; 0  a is handed to r
+  (length r)                  ; 1  r is used
+  (assign r (array 1))        ; 2  v is made   3  v is handed to r
+  (length r))                 ; 4  r is used
+                              ; 5  the exit"
+    :facts {:next  (steps 5)
+            :param [[:a 0]]
+            :alloc [[:v 2]]
+            :pass  [[:a :r 0] [:v :r 3]]
+            :use   [[:r 1] [:r 4]]}
+    :check (fn [ra] (empty? (itself-refusals ra)))))
+
   {:itself-from itself-from :itself-refusals itself-refusals
-   :fences [fresh-or ...(map one-state ['either 'fill 'id])]})
+   :fences [fresh-or ra ...(map one-state ['either 'fill 'id])]})
 ```

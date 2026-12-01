@@ -50,14 +50,17 @@ its facts as they are, and a fact the split does not know stops it:
   (def {:removal removal} ((import "./removal.md")))
   (def {:captured captured :with-captures with-captures} ((import "./capture.md")))
   (def {:split split :at at} ((import "./split.md")))
+  (def {:itself-from itself-from} ((import "./states.md")))
 
   (defn accepts [want & waits]
-    "A check that once the split under WAITS has run, no value is in two states, and the
-     releases are WANT."
+    "A check that once the split under WAITS has run, neither Join clause finds a value in two
+     states, and the releases are WANT."
     (fn [facts]
       (def all (split facts ...waits))
       (def owned (ownership all))
-      (and (empty? (two-states all owned (liveness all owned ...waits)))
+      (def live-r (liveness all owned ...waits))
+      (and (empty? (two-states all owned live-r))
+           (empty? (itself-from all owned live-r))
            (= (set ...want) (set ...(releases all owned ...waits))))))
 
   (defn splits [module name doc want &named prep waits]
@@ -135,6 +138,33 @@ its facts as they are, and a fact the split does not know stops it:
                :alloc [[:a 0] [:e 1] [:b 2]]
                :store [[:b :a 5] [:b :e 6]]
                :use   [[:a 5] [:b 5] [:e 6] [:b 6] [:b 8] [:b 9] [:a 10] [:e 10]]}
-       :check (accepts [[:b (at 9 [:fiber]) 10] [:a 10 11] [:e 10 11]]))])
+       :check (accepts [[:b (at 9 [:fiber]) 10] [:a 10 11] [:e 10 11]]))
+     (fence 'pa :doc "r is released in the copy where it is fresh, and not in the copy where it is a."
+       :source "(defn pa [a c]
+  (def r (if c         ; 0  the test
+           (array 1)   ; 1  v is made   2  v is handed to r
+           a))         ; 3  a is handed to r
+  (length r))          ; 4  r is used
+                       ; 5  the exit"
+       :facts {:next  [[0 1] [1 2] [2 4] [0 3] [3 4] [4 5]]
+               :param [[:a 0]]
+               :alloc [[:v 1]]
+               :pass  [[:v :r 2] [:a :r 3]]
+               :use   [[:r 4]]}
+       :check (accepts [[:r (at 4 [:fiber]) 5]]))
+     (fence 'fa :doc "r is released in the copy where it is fresh, and not in the copy where it is g."
+       :source "(def g @[])
+(defn fa [c]
+  (def r (if c         ; 0  the test
+           (array 1)   ; 1  v is made   2  v is handed to r
+           g))         ; 3  g is handed to r
+  (length r))          ; 4  r is used
+                       ; 5  the exit"
+       :facts {:next  [[0 1] [1 2] [2 4] [0 3] [3 4] [4 5]]
+               :free  [:g]
+               :alloc [[:v 1]]
+               :pass  [[:v :r 2] [:g :r 3]]
+               :use   [[:r 4]]}
+       :check (accepts [[:r (at 4 [:fiber]) 5]]))])
   {:fences fences})
 ```
