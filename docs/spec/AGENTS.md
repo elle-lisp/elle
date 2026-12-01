@@ -10,7 +10,7 @@ Up: [..](../AGENTS.md)
 - [again.md](again.md) — **Made again while live, in Datalog** How a step that makes a value again while the value it made before is still live is refused, as Datalog that runs on proof.
 - [aliased.md](aliased.md) — **Aliased arguments, in Datalog** How a call sinks an argument that another argument borrows from, and the instance waits for each borrower, as Datalog that runs on proof.
 - [anew.md](anew.md) — **Made anew, in Datalog** How a step that makes a value ends each hold on the value made before under its name, as Datalog that runs on proof.
-- [borrowing.md](borrowing.md) — **Borrowing containers, in Datalog** How a container that holds only borrows takes its class, and where the rules let it go, as Datalog that runs on proof.
+- [borrowing.md](borrowing.md) — **Borrowing containers, in Datalog** How a container that holds only borrows takes its class, as Datalog that runs on proof.
 - [borrows.md](borrows.md) — **Results that borrow, in Datalog** How a result names each parameter or free name it borrows from, and how the caller's owner waits for it, as Datalog that runs on proof.
 - [call.md](call.md) — **Calls in Datalog** How a call reads its callee's signature to lend, store or hand over each argument, as Datalog that runs on proof.
 - [callees.md](callees.md) — **The callees of the region IR** How a call of the region IR names its callee, and the facts a native callee's signature gives at the call.
@@ -56,3 +56,4 @@ Up: [..](../AGENTS.md)
 - [through.md](through.md) — **Free-name borrows, in Datalog** How a caller reads a result borrowed through a callee's free name: from a definition it names, or from the callee, as Datalog on proof.
 - [unused.md](unused.md) — **An unused parameter, in Datalog** How a value handed to a block parameter that no later step uses is released after the jump, as Datalog that runs on proof.
 - [verifier.md](verifier.md) — **The verifier's checks, in Datalog** How the verifier checks each release in a function of the region IR against the spec, and refuses what the ownership rules refuse.
+- [view.md](view.md) — **Borrowing in view, in Datalog** Where a borrowing container may go and keep its class, as Datalog that runs on proof.

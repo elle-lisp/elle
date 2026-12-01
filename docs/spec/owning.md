@@ -5,8 +5,8 @@
 How a borrowing result and an owning parameter carry a container's class across a call, as Datalog that runs on proof.
 
 [Signatures](signature.md) state the Borrowing result and Owning parameter
-rules in words, and [borrowing](borrowing.md) the class they carry and the
-refusals a call reads them for.
+rules in words, [borrowing](borrowing.md) the class they carry, and
+[view](view.md) the refusals a call reads them for.
 
 | Fact | Holds when |
 |------|------------|
@@ -41,7 +41,7 @@ the value, and the callee refuses nothing the Borrowing in view rule would
 refuse for a borrowing container. So a parameter is owning where the callee
 removes from it, crosses it, takes it where that rule refuses a borrowing
 container, or stores into it a value it made. A call refuses a borrowing
-container at an owning parameter ([borrowing](borrowing.md)).
+container at an owning parameter ([view](view.md)).
 
 A store into a parameter of a value the callee received as another parameter
 is the caller's own store, under the Call rule, so the caller borrows the

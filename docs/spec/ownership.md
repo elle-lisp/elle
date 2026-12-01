@@ -34,7 +34,7 @@ refuses `(push acc item)` where `acc` is a parameter and `item` is
 region does not die with the region of `acc`. Where a step of the function
 builds `acc`, the Borrowing container rule makes it borrow `item` instead, as
 the Allocation operand rule makes `(pair (first c) acc)` borrow over a list.
-[Borrowing](borrowing.md) says why a borrowing container stays where its class
+[View](view.md) says why a borrowing container stays where its class
 is read.
 
 ## Closures and parameters

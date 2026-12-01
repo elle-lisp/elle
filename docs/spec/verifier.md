@@ -86,7 +86,7 @@ liveness the four checks read.
 | `:join` | `[v p]` | Join, its clause for a container and its clause for a parameter itself | [release](release.md), [states](states.md) |
 | `:outlives` | `[x k q]` | Borrow before release, for a closure that outlives its capture | [closure](closure.md) |
 | `:crossing` | `[y p]` | Crossing a fiber | [crossing](crossing.md) |
-| `:borrowing` | `[c p]` | Borrowing in view | [borrowing](borrowing.md) |
+| `:borrowing` | `[c p]` | Borrowing in view | [view](view.md) |
 
 ## What it answers
 

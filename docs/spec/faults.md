@@ -23,7 +23,7 @@ In `evaled`, an eval passes the parameter `env` as its environment, so
 
 The ownership rules refuse the rest, and each unit places its releases where
 the spec does. In `boxed`, the cell `c` borrows the parameter `x`, so the push
-of `c` into `w` is refused ([borrowing](borrowing.md)). In `again`, each pass
+of `c` into `w` is refused ([view](view.md)). In `again`, each pass
 makes `m` while `x` still carries the `h` read out of the last `m`, so the
 last `m` is live. In `joined`, the `then` arm stores `b` into the cell `k`,
 and `b` is used after the join. In `shared`, the closures `k1` and `k2` each
