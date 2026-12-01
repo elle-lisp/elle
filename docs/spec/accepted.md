@@ -19,7 +19,10 @@ after the last use of `f`. In `typed`, a List makes `x`, so the call to `first`
 reads the declaration for a list, and `x` is released after the use of the
 element `r`. In `celled`, the cell `c` borrows the parameter `x`, and in
 `thawed` the mutable copy `d` borrows `x` the same way
-([borrowing](borrowing.md)). A count instruction stays refused in `counted`:
+([borrowing](borrowing.md)). In `filtered`, each pass reads `x` out of the
+parameter `xs` and pushes it into `out`, which borrows it, and no pass makes
+`xs` again ([made again](again.md)). A count instruction stays refused in
+`counted`:
 
 ```lisp
 (fn []
