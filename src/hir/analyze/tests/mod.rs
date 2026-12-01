@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-12-01
 //! The analyzer's unit tests, and the syntax builders and analysis helpers they share.
 //!
 //! docs/impl/hir.md
@@ -16,6 +16,7 @@ mod messages;
 mod nested;
 mod qualified;
 mod selfedge;
+mod suggest;
 mod writer;
 mod written;
 

@@ -1,6 +1,6 @@
 # Bindings
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 Bindings associate names with values. Elle provides several binding forms,
 each with different scope and mutability rules.
@@ -164,6 +164,17 @@ same rule. A function cannot call a function defined after it.
 
 (assert (string/contains? (compile-error "(defn f [] (g)) (defn g [] 1)")
                           "undefined variable: g"))
+```
+
+The error names up to three names in scope that lie one or two edits from the
+unknown one. The nearest come first. Among names equally near, those of the
+innermost scope come first, and one scope's names sort by spelling. So a
+program gets the same list on every run.
+
+```lisp
+(assert (string/contains? (compile-error "(defn f [] (g)) (defn g [] 1)")
+                          "(did you mean: f, *, +?)")
+        "the file's f, then the nearest globals by spelling")
 ```
 
 A lambda in a `def`'s value reads the binding that `def` makes, so a function
