@@ -1,6 +1,6 @@
 # Faults the verifier refuses
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 A hand-built unit for each fault the verifier refuses, and the verdicts each one draws.
 
@@ -34,7 +34,9 @@ borrowing container, so that store stays refused.
 In `itself`, the result `r` is fresh on one path and the parameter `a` itself
 on the other. In `outlives`, the capture of `x` is late, so `k` holds `x` and
 is live after the release of `y`, which `k` borrows. In `crossing`, `w` is used
-after the Emit hands it to the parent:
+after the Emit hands it to the parent. In `removing`, `x` is read out of `c`
+before a call whose callee removes out of `c`, and is used after it; with no
+claim that the callee removes, nothing is refused:
 
 ```lisp
 (fn []
@@ -197,6 +199,20 @@ after the Emit hands it to the parent:
                                            :params [1])])]
                    {})))
 
+  ; c in 0, y in 1 pushed into c at 2; x in 3 read out of c; the closure k in 4 is called on c
+  ; at 5 and released at 6; x used at 7, c released at 8.
+  (def removing (fence 'removing :doc "A value live after a call that removes out of its container is refused."
+    :facts [{:removing [[3 5]]}]
+    :check (fn [want]
+             (def unit (alone [(made 0) (made 1) (step :array-mut-push 2 :array 0 :value 1)
+                               (step :array-mut-ref-or-nil 3 :src 0)
+                               (step :make-closure 4 :closure-id 1 :captures [])
+                               (step :call 5 :func 4 :args [0]) (release 4)
+                               (step :length 6 :src 3) (release 0)]
+                              (ret 6)))
+             (and ((judges unit {:removes [[[:closure 1] [:param 0]]]}) want)
+                  ((judges unit {}) [{}])))))
+
   {:fences [twice foreign stale early child late inner removed evaled boxed again joined
-            shared itself outlives crossing]})
+            shared itself outlives crossing removing]})
 ```

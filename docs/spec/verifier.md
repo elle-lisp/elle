@@ -1,6 +1,6 @@
 # The verifier's checks, in Datalog
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 How the verifier checks each release in a function of the region IR against the spec, and refuses what the ownership rules refuse.
 
@@ -131,9 +131,10 @@ the fiber comes to hold:
   (def {:outlived-from outlived-from} ((import "./closure.md")))
   (def {:classed classed} ((import "./borrowing.md")))
   (def {:in-view in-view} ((import "./view.md")))
+  (def {:removing-from removing-from} ((import "./removing.md")))
 
   (def verdicts [:refused :twice :foreign :stale :early :late :unit :again :join :outlives :crossing
-                 :borrowing])
+                 :borrowing :removing])
 
   (defn outs [fun facts]
     "FACTS with each [:out p] named by the :out register of FUN's step at p."
@@ -197,7 +198,8 @@ the fiber comes to hold:
      :join     (distinct (concat (two-states all owned live-r) (itself-from all owned live-r)))
      :outlives (outlived-from all owned live-r)
      :crossing (cross-refusals uncrossed (lent sigs))
-     :borrowing (in-view all sigs)})
+     :borrowing (in-view all sigs)
+     :removing (removing-from all sigs owned live-r)})
 
   (defn verify [unit sigs]
     "One struct per function of UNIT: its :id, :name, :refused and each check's verdicts,
