@@ -1,6 +1,6 @@
 # Made again while live, in Datalog
 
-<!-- audited: 2026-11-23 -->
+<!-- audited: 2026-11-30 -->
 
 How a step that makes a value again while the value it made before is still live is refused, as Datalog that runs on proof.
 
@@ -11,20 +11,43 @@ before.
 | Derived | Holds when |
 |---------|------------|
 | `refused(v, p)` | step `p` makes `v` while the value it made before is live |
+| `made(v, p)` | step `p` makes `v`, takes it out, or reads it out of a container made again |
+| `makes(c, q)` | step `q` gives the name `c` a value that the value before does not hold |
+| `path(p, q)` | a path of steps leads from step `p` to step `q` |
 
 ## The rule
 
 | Rule | Datalog |
 |------|---------|
-| Made again while live | `refused(v, p) :- made(v, p), live(v, p).` where `made` is `alloc`, `read` or `remove` |
+| Made again while live | `refused(v, p) :- made(v, p), live(v, p).` |
+| Made again while live | `made(v, p) :- alloc(v, p).` and `made(v, p) :- remove(v, c, p).` |
+| Made again while live | `made(v, p) :- read(v, c, p), path(p, q), makes(c, q), path(q, p).` |
+| Made again while live | `makes(c, q) :- made(c, q).` |
+| Made again while live | `makes(c, q) :- pass(y, c, q), not owned(y, c, q).` |
+| Made again while live | `path(p, q) :- next(p, q).` and `path(p, r) :- path(p, q), next(q, r).` |
 
 The refusal is a target ([the judgment](judgment.md)). A jump makes no value
 here: the new value it hands over may be read out of the old one, which then
-rightly stays live, as in a walk down a list. In `lb`, each pass makes `m`,
-reads `h` out of it and hands `y`, which borrows `h`, back to `x`. The next
-pass uses `x` after it makes `m` again, so the old `m` is live where the new
-one is made. `ga` builds a list whose new pair holds the old one and borrows
-from this pass's `parts`.
+rightly stays live, as in a walk down a list.
+
+A read makes a value only where a path from the read back to it makes the
+container again. The value read on the pass before then lies in the old
+container, so one name would hold values of two owners. Out of a container that
+no pass makes again, each pass reads a value of the same owner, and the name
+keeps one state ([the principles](principles.md)). A jump that hands the
+container a value read out of it makes nothing, since that value keeps the old
+one's owner under the Recur rule ([datalog](datalog.md)).
+
+So a filter that reads each element out of a parameter, as `fl` does, is not
+refused, and neither is a list reversal that walks down its list, as `rw` does.
+In `nr`, the container `r` is read out of a parameter, so no read is refused.
+In `wf` a jump hands `ys` a new array, in `rp` a removal makes `s`, and in `nm`
+a read takes `r` out of the `m` each pass makes. Each refuses its read of `h`.
+
+In `lb`, each pass makes `m`, reads `h` out of it and hands `y`, which borrows
+`h`, back to `x`. The next pass uses `x` after it makes `m` again, so the old
+`m` is live where the new one is made. `ga` builds a list whose new pair holds
+the old one and borrows from this pass's `parts`.
 
 The two loops differ in what a lowering could do. In `lb`, the value handed
 back borrows only from the `m` of its own pass. So the old `m` could travel the
