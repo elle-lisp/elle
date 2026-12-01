@@ -88,7 +88,7 @@ declaration for the list `x`. In `lr`, a link to `drop1` of
     :check (fn [lm]
              (defn after [links] ((after-calls (linking msigs links)) lm))
              (def sized (after {:mf :sized}))
-             (and (= [[:r 1]] (sized :alloc))
+             (and (= [[:acc 0] [:r 1]] (sized :alloc))
                   (empty? (refusals sized (ownership sized)))
                   (= [[:r :x 1]] ((after {:mf :head}) :read))
                   (empty? ((after {}) :read))))))
