@@ -116,3 +116,36 @@ fn the_linter_reports_a_returned_error_with_its_code_and_location() {
         error.message
     );
 }
+
+/// What the prompt writes to stderr for the lines of `input`.
+fn prompt_stderr(input: &str) -> String {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let mut child = Command::new(env!("CARGO_BIN_EXE_elle"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("run elle");
+    child
+        .stdin
+        .take()
+        .expect("stdin")
+        .write_all(input.as_bytes())
+        .expect("write stdin");
+    let out = child.wait_with_output().expect("elle output");
+    String::from_utf8(out.stderr).expect("utf-8")
+}
+
+/// The prompt prints a compile error as the error renders: its location on a
+/// line of its own, then one mark before what is wrong. The counter-factual
+/// marked the rendered text again, and the location line began with a mark.
+#[test]
+fn the_prompt_prints_a_compile_error_with_one_mark() {
+    let stderr = prompt_stderr("(+ 1 nosuch)\n");
+    assert!(
+        stderr.contains("  at <repl>:1:6\n✗ undefined variable: nosuch"),
+        "{stderr:?}"
+    );
+    assert_eq!(stderr.matches('✗').count(), 1, "{stderr:?}");
+}

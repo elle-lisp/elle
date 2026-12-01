@@ -1,4 +1,7 @@
-//! Unit tests (`super` is the parent impl module).
+// audited: 2026-12-01
+//! begin-for-syntax: the forms it refuses, the values it stores, and the error a failed value raises.
+//!
+//! docs/macros.md
 
 use crate::primitives::register_primitives;
 use crate::reader::read_syntax;
@@ -31,7 +34,7 @@ fn bfs_non_def_rejected() {
         assert!(result.is_err(), "non-def form should be rejected");
         let msg = result.unwrap_err();
         assert!(
-            msg.contains("begin-for-syntax"),
+            msg.message().contains("begin-for-syntax"),
             "error should mention begin-for-syntax: {}",
             msg
         );
@@ -89,6 +92,24 @@ fn bfs_clone_resets_env() {
         assert!(
             cloned.compile_time_env.is_empty(),
             "cloned Expander should have empty compile_time_env"
+        );
+    });
+}
+
+#[test]
+fn bfs_value_error_wraps_the_inner_description_without_its_location() {
+    crate::value::arena::with_test_region(|| {
+        // The inner error carries a location of its own. Wrapped by its
+        // `Display`, it would put "  at <loc>" and a newline into the message.
+        let (mut symbols, mut vm, mut expander, arena) = setup();
+        expander.load_prelude(&mut symbols, &mut vm).unwrap();
+
+        let src = "(begin-for-syntax (def v no-such-name))";
+        let syn = read_syntax(arena, src, "<test>").unwrap();
+        let err = expander.expand(syn, &mut symbols, &mut vm).unwrap_err();
+        assert_eq!(
+            err.message(),
+            "begin-for-syntax: error evaluating def v: undefined variable: no-such-name"
         );
     });
 }
