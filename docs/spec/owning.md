@@ -81,6 +81,7 @@ value is never the argument under another name:
   (def return ((import "./return.md")))
   (def {:classed classed :handed handed} ((import "./borrowing.md")))
   (def {:in-view in-view} ((import "./view.md")))
+  (def {:instance instance} ((import "./sink.md")))
 
   (defn borrower-of [f facts]
     "borrower(f) as [f], under the Borrowing result rule, from the FACTS of F that classed answers."
@@ -183,7 +184,16 @@ value is never the argument under another name:
   acc)                        ; 1  acc is returned   2  the exit"
     :facts {:next [[0 1] [1 2]] :param [[:acc 0] [:x 1]] :store [[:x :acc 0]]
             :use [[:acc 0] [:x 0]] :return [[:acc 1]]}
-    :check (fn [keep1] (= [[:keep1 1]] (owning-of :keep1 keep1 {})))))
+    :check (fn [keep1] (and (= [[:keep1 1]] (owning-of :keep1 keep1 {}))
+                            (= [[:keep1 1]] (owning-of :keep1 (instance keep1 [1]) {}))))))
+
+  (def rd (fence 'rd :doc "acc, which takes a value rd did not make, is not owning."
+    :source "(defn rd [acc coll]
+  (push acc (get coll 0))     ; 0  x is read out of coll   1  x is stored into acc
+  acc)                        ; 2  acc is returned   3  the exit"
+    :facts {:next (steps 3) :param [[:acc 0] [:coll 1]] :read [[:x :coll 0]]
+            :store [[:x :acc 1]] :use [[:coll 0] [:acc 1] [:x 1]] :return [[:acc 2]]}
+    :check (fn [rd] (empty? (owning-of :rd rd {})))))
 
   (defn passed-to [g] "The facts of a unit that passes the borrowing a to G at step 3."
     {:next   (steps 5)
@@ -208,7 +218,7 @@ value is never the argument under another name:
              (def sigs {:owning (owning-of :drop1 drop1:facts {})})
              (= [[:a 3]] (in-view (classed gv sigs) sigs)))))
 
-  (def hd (fence 'hd :doc "A borrowing container passed where its alias is returned is refused, and where it is returned itself it is not."
+  (def hd (fence 'hd :doc "A borrowing container passed where its alias is returned is refused, and where it is returned itself or the result is fresh it is not."
     :source (calling [(fence-of return 'head)] "(defn hd [coll]
   (def a @[])                 ; 0  a is made
   (def x (get coll 0))        ; 1  x is read out of coll
@@ -218,11 +228,13 @@ value is never the argument under another name:
     :check (fn [hd]
              (def alias {:returned [[:head 0]]})
              (def same (put alias :itself [[:head 0]]))
+             (def fresh (put alias :fresh [:head]))
              (and (= [[:a 3]] (in-view (classed hd alias) alias))
-                  (empty? (in-view (classed hd same) same))))))
+                  (empty? (in-view (classed hd same) same))
+                  (empty? (in-view (classed hd fresh) fresh))))))
 
   {:borrower-of borrower-of :owning-of owning-of
-   :fences [bw take drop1 sp yp fill1 keep1 gv hd]})
+   :fences [bw take drop1 sp yp fill1 keep1 rd gv hd]})
 ```
 
 ## Not written yet

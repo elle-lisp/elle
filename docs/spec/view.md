@@ -94,6 +94,54 @@ one exit and `b` at the other, so the return of `a` is refused:
             :use   [[:coll 1] [:a 2] [:x 2] [:w 4] [:a 4] [:w 5]]}
     :check (fn [sv] (= [[:a 4]] (refused-of sv)))))
 
+  (def bb (fence 'bb :doc "A borrowing container that borrows another is refused."
+    :source "(defn bb [coll]
+  (def a @[])                 ; 0  a is made
+  (def x (get coll 0))        ; 1  x is read out of coll
+  (push a x)                  ; 2  x is stored into a
+  (def w @[])                 ; 3  w is made
+  (push w x)                  ; 4  x is stored into w
+  (push w a)                  ; 5  a is stored into w
+  (length w))                 ; 6  w is used   7  the exit"
+    :facts {:next  (steps 7)
+            :param [[:coll 0]]
+            :alloc [[:a 0] [:w 3]]
+            :built [[:a 0] [:w 3]]
+            :read  [[:x :coll 1]]
+            :store [[:x :a 2] [:x :w 4] [:a :w 5]]
+            :use   [[:coll 1] [:a 2] [:x 2] [:w 4] [:x 4] [:w 5] [:a 5] [:w 6]]}
+    :check (fn [bb] (= [[:a 5]] (refused-of bb)))))
+
+  (defn held-by [kind tuple] "The facts of a unit whose step 3 holds the borrowing a, as the fact KIND gives TUPLE."
+    {:next  (steps 5)
+     :param [[:coll 0]]
+     :alloc [[:a 0] [(get tuple 1) 3]]
+     :built [[:a 0]]
+     :read  [[:x :coll 1]]
+     :store [[:x :a 2]]
+     kind   [tuple]
+     :use   [[:coll 1] [:a 2] [:x 2] [(get tuple 1) 4]]})
+
+  (def ob (fence 'ob :doc "A borrowing container made an operand is refused."
+    :source "(defn ob [coll]
+  (def a @[])                 ; 0  a is made
+  (def x (get coll 0))        ; 1  x is read out of coll
+  (push a x)                  ; 2  x is stored into a
+  (def v (list a))            ; 3  v is made, with a as an operand
+  (length v))                 ; 4  v is used   5  the exit"
+    :facts (put (held-by :operand [:a :v 3]) :immutable [:v])
+    :check (fn [ob] (= [[:a 3]] (refused-of ob)))))
+
+  (def cb (fence 'cb :doc "A borrowing container captured is refused."
+    :source "(defn cb [coll]
+  (def a @[])                 ; 0  a is made
+  (def x (get coll 0))        ; 1  x is read out of coll
+  (push a x)                  ; 2  x is stored into a
+  (def k (fn [] (length a)))  ; 3  k is made, and captures a
+  (k))                        ; 4  k is used   5  the exit"
+    :facts (held-by :capture [:a :k 3])
+    :check (fn [cb] (= [[:a 3]] (refused-of cb)))))
+
   (def mix (fence 'mix :doc "A borrowing container handed on beside a fresh value is refused, and beside nil it is not."
     :source "(defn mix [coll c]
   (def a @[])                 ; 0  a is made
@@ -131,5 +179,5 @@ one exit and `b` at the other, so the return of `a` is refused:
             :return [[:a 4] [:b 6]]}
     :check (fn [rx] (= [[:a 4]] (refused-of rx)))))
 
-  {:in-view in-view :fences [sv mix rx]})
+  {:in-view in-view :fences [sv bb ob cb mix rx]})
 ```
