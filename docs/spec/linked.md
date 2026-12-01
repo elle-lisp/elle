@@ -42,6 +42,107 @@ binding holds it. A call through any of these is a call whose callee's
 signature the compiler cannot read. A field that holds no function gives no
 link, and the call errors when it runs, before it hands anything over.
 
+In `lm`, the field value `mf` is linked. Where it holds `sized`, whose result
+is fresh, the fiber holds `r` and the store moves it. Where it holds `head`,
+`r` is read out of `x`, and with no link the call reads no signature. In `ln`,
+a link to `note` of [stored](stored.md) stores `x` into `journal`, and `lo`,
+which calls `ln`, stores `y` there too. In `lt`, a link to `first` reads the
+declaration for the list `x`. In `lr`, a link to `drop1` of
+[owning](owning.md) removes out of `a`, so `x` is refused
+([removing](removing.md)):
+
+```lisp
+(fn []
+  (def {:fence fence :fence-of fence-of :calling calling} ((import "../spec.md")))
+  (def {:steps steps :ownership ownership :refusals refusals} ((import "./datalog.md")))
+  (def {:calls calls} ((import "./call.md")))
+  (def {:after-calls after-calls} ((import "./borrows.md")))
+  (def {:passing passing} ((import "./indirect.md")))
+  (def stored ((import "./stored.md")))
+  (def {:stored-of stored-of} stored)
+  (def {:removing-refusals removing-refusals} ((import "./removing.md")))
+
+  (defn linking [sigs links]
+    "SIGS with each signature fact of the function each value of LINKS holds read as a fact
+     of that value, under the Linked call rule."
+    sigs)
+
+  (def msigs {:fresh [:sized] :returned [[:head 0]]})
+
+  (def lm (fence 'lm :doc "A link to sized makes r fresh, a link to head reads r out of x, and no link reads nothing."
+    :source "(def m {:f (fn [c] (get c 0))})
+(defn lm [x]
+  (def acc @[])               ; 0  acc is made
+  (def r (m:f x))             ; 1  x is lent to mf, and r is its result
+  (push acc r)                ; 2  r is stored into acc
+  acc)                        ; 3  acc is returned   4  the exit"
+    :facts {:next   (steps 4)
+            :param  [[:x 0]]
+            :alloc  [[:acc 0]]
+            :built  [[:acc 0]]
+            :call   [[:r :mf 1]]
+            :arg    [[:x 0 1]]
+            :store  [[:r :acc 2]]
+            :use    [[:x 1] [:acc 2] [:r 2]]
+            :return [[:acc 3]]}
+    :check (fn [lm]
+             (defn after [links] ((after-calls (linking msigs links)) lm))
+             (def sized (after {:mf :sized}))
+             (and (= [[:r 1]] (sized :alloc))
+                  (empty? (refusals sized (ownership sized)))
+                  (= [[:r :x 1]] ((after {:mf :head}) :read))
+                  (empty? ((after {}) :read))))))
+
+  (def nsigs {:stored (stored-of :note ((fence-of stored 'note) :facts))})
+
+  (def ln (fence 'ln :doc "A link to note stores x into journal."
+    :source "(def journal @[])
+(def m {:log (fn [x] (push journal x))})
+(defn ln [x] (m:log x) nil)   ; 0  x is passed to ml   1  z is returned   2  the exit"
+    :facts {:next [[0 1] [1 2]] :param [[:x 0]] :call [[:n :ml 0]] :arg [[:x 0 0]]
+            :use [[:x 0]] :return [[:z 1]]}
+    :check (fn [ln] (= [[:ln 0 [:free :journal]]]
+                       (stored-of :ln (calls ln (linking nsigs {:ml :note})))))))
+
+  (def lo (fence 'lo :doc "lo calls ln, which a link to note stores through, so lo stores y into journal."
+    :source (calling [ln] "(defn lo [y] (ln y) nil)  ; 0  y is passed to ln   1  z is returned   2  the exit")
+    :facts {:next [[0 1] [1 2]] :param [[:y 0]] :call [[:n :ln 0]] :arg [[:y 0 0]]
+            :use [[:y 0]] :return [[:z 1]]}
+    :check (fn [lo]
+             (def at-ln {:stored (stored-of :ln (calls ln:facts (linking nsigs {:ml :note})))})
+             (= [[:lo 0 [:free :journal]]] (stored-of :lo (calls lo at-ln))))))
+
+  (def lt (fence 'lt :doc "A link to first reads the declaration for the list x, so r is read out of x."
+    :source "(def m {:hd first})
+(defn lt []
+  (def x (list (array 1)))    ; 0  x is made
+  (def r (m:hd x))            ; 1  x is lent to mh, and r is its result
+  (length r))                 ; 2  r is used   3  the exit"
+    :facts {:next  (steps 3)
+            :alloc [[:x 0]]
+            :call  [[:r [:typed :mh :list] 1]]
+            :arg   [[:x 0 1]]
+            :use   [[:x 1] [:r 2]]}
+    :check (fn [lt]
+             (def fsigs {:returned [[[:typed :first :list] 0]]})
+             (= [[:r :x 1]] (((after-calls (linking fsigs {:mh :first})) lt) :read)))))
+
+  (def lr (fence 'lr :doc "A link to drop1 removes out of a, so x, used after the call, is refused."
+    :source "(def m {:drop (fn [a] (pop a) nil)})
+(defn lr []
+  (def a @[@[1]])             ; 0  a is made
+  (def x (get a 0))           ; 1  x is read out of a
+  (m:drop a)                  ; 2  a is passed to md
+  (length x))                 ; 3  x is used   4  the exit"
+    :facts {:next (steps 4) :alloc [[:a 0]] :read [[:x :a 1]] :call [[:r :md 2]]
+            :arg [[:a 0 2]] :use [[:a 1] [:a 2] [:x 3]]}
+    :check (fn [lr]
+             (def dsigs {:removes [[:drop1 [:param 0]]]})
+             (= [[:x 2]] (removing-refusals lr (linking dsigs {:md :drop1}))))))
+
+  {:linking linking :fences [lm ln lo lt lr]})
+```
+
 ## Not written yet
 
 - The name [the data form](form.md) gives a linked callee. Until it has one,
