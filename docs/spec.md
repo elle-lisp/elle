@@ -1,6 +1,6 @@
 # The language specification
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 What the specification of Elle holds, what it leaves to an implementation, and
 how a test says which of the two it checks.
@@ -137,6 +137,7 @@ test of when memory is released lives in the implementation suite.
 | Reads out of a kept container | [kept](spec/kept.md) |
 | Removal in Datalog | [removal](spec/removal.md) |
 | A removal inside a call, in Datalog | [removing](spec/removing.md) |
+| Calls to a function that removes | [removers](spec/removers.md) |
 | Made anew, in Datalog | [anew](spec/anew.md) |
 | Borrowing containers, in Datalog | [borrowing](spec/borrowing.md) |
 | Borrowing in view, in Datalog | [view](spec/view.md) |
