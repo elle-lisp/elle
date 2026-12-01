@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-01
 //! The entry points that analyze one form or a whole file to HIR, for the linter, the LSP and compile/analyze.
 //!
 //! docs/pipeline.md
@@ -40,7 +40,7 @@ fn analyze_in_arena(
     let syntax = read_syntax(arena, source, source_name)?;
 
     let unit = UnitTag::of(source_name, std::slice::from_ref(&syntax));
-    let (mut expander, meta) = cctx.expander_and_meta(arena, unit);
+    let (mut expander, meta) = cctx.expander_and_meta(vm, arena, unit)?;
 
     let expanded = expander.expand(syntax, symbols, vm)?;
     let expansion = expander.take_findings();
@@ -114,7 +114,7 @@ fn analyze_file_in_arena(
         crate::epoch::migrate_forms(&arena, &mut syntaxes, epoch)?;
     }
 
-    let (mut expander, meta) = cctx.expander_and_meta(arena, unit);
+    let (mut expander, meta) = cctx.expander_and_meta(vm, arena, unit)?;
 
     // Expand all forms, splicing each include where it stands.
     let expanded_forms = expander.expand_forms(syntaxes, symbols, vm)?;

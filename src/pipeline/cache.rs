@@ -23,8 +23,9 @@ use crate::value::fiber::SignalBits;
 use crate::vm::VM;
 use std::collections::HashMap;
 
-use super::bootstrap::{compile_core, install_core_exports, BootExports};
+use super::bootstrap::{compile_core, BootExports};
 
+mod boot;
 mod register;
 mod repl;
 pub use repl::Layer;
@@ -160,35 +161,6 @@ impl CompileCtx {
         Self::assemble(vm, expander, meta, core)
     }
 
-    /// Build a compile context out of a hydrated boot image instead of
-    /// compiling core.lisp and prelude.lisp.
-    ///
-    /// The primitives still register on the macro VM, because a native-fn is a
-    /// process-local id no image carries; everything else is installed from the
-    /// image. `symbols` is the instance's own table, which the hydration has
-    /// already taught the image's spellings — the throwaway table `on_vm` uses
-    /// would know none of them.
-    pub(crate) fn from_boot_image(
-        heap_ptr: *mut crate::value::fiberheap::FiberHeap,
-        boot: &crate::image::boot::Boot,
-        symbols: &mut SymbolTable,
-    ) -> Self {
-        let trace = crate::trace::boot();
-        let t = std::time::Instant::now();
-        let mut vm = VM::new_with_heap(heap_ptr);
-        let mut init_symbols = SymbolTable::new();
-        let mut meta = register_primitives(&mut vm, &mut init_symbols);
-        let mut expander = Expander::on_vm(&mut vm);
-        expander.set_eval_meta(build_primitive_meta(&mut init_symbols));
-        crate::phase!(trace, "boot", t, "primitives-macrovm");
-        let t = std::time::Instant::now();
-        install_core_exports(boot.core_exports(), symbols, &mut meta, &mut expander);
-        boot.install_macros(unsafe { &mut *heap_ptr }, &mut expander, symbols);
-        crate::phase!(trace, "boot", t, "image-core-and-macros");
-        vm.set_symbols(std::ptr::null_mut());
-        Self::assemble(vm, expander, meta, boot.core_exports())
-    }
-
     /// The context a boot leaves: its macro VM, expander and meta, and the
     /// core.lisp exports. Every other part starts empty.
     fn assemble(
@@ -244,13 +216,19 @@ impl CompileCtx {
     /// A cloned `Expander` — pointed at `arena` and begun on `unit`, as in
     /// [`with_macro_expansion`](Self::with_macro_expansion) — and compile
     /// `meta`, of the instance's layer, without borrowing the macro VM. Used by
-    /// `eval`/`analyze`, which run expansion on their own VM.
+    /// `eval`/`analyze`, which run expansion on the caller's `vm`. Refuses a
+    /// `vm` whose heap is not this context's, because a transformer the
+    /// expansion compiles lives on the heap of its macro (docs/pipeline.md).
     pub fn expander_and_meta(
         &self,
+        vm: &VM,
         arena: crate::syntax::SyntaxArena,
         unit: UnitTag,
-    ) -> (Expander, PrimitiveMeta) {
-        self.layered(Layer::Instance, arena, unit)
+    ) -> Result<(Expander, PrimitiveMeta), String> {
+        if vm.heap_ptr != self.vm.heap_ptr {
+            return Err("a compile context expands only on a VM that shares its heap".into());
+        }
+        Ok(self.layered(Layer::Instance, arena, unit))
     }
 
     /// Clones of the expander and the meta a compile of `layer` sees, the

@@ -1,4 +1,4 @@
-// audited: 2026-11-11
+// audited: 2026-12-01
 //! The entry points that compile source or a syntax tree and run it on the caller's VM.
 //!
 //! docs/pipeline.md
@@ -117,7 +117,7 @@ fn eval_in_arena(
 
     // The instance's expander + compile meta; expansion runs on the caller's vm.
     let unit = UnitTag::of(source_name, std::slice::from_ref(&syntax));
-    let (mut expander, meta) = cctx.expander_and_meta(arena, unit);
+    let (mut expander, meta) = cctx.expander_and_meta(vm, arena, unit)?;
 
     let scoped = if source_name.starts_with('<') {
         syntax
@@ -168,8 +168,8 @@ fn eval_in_arena(
         .with_type_info(types);
     let lir_module = lowerer.lower(&analysis.hir)?;
 
-    // The form runs on `vm`, whatever heap the compile context expands on,
-    // so its code lands on `vm`'s heap (docs/impl/region/template.md).
+    // The form runs on `vm`, so its code lands on `vm`'s heap
+    // (docs/impl/region/template.md).
     let code = crate::value::CodeArena::mint(vm.heap());
     let mut emitter = Emitter::new(code);
     let bytecode = emitter.emit_module(&lir_module).bytecode;

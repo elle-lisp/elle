@@ -40,6 +40,7 @@ on the VM it does, the REPL layer, and how a unit's signals settle.
 | [analyze.rs](analyze.rs) | `analyze` and `analyze_file` |
 | [eval.rs](eval.rs) | `eval`, `eval_all`, `eval_file` and `eval_syntax` |
 | [cache.rs](cache.rs) | `CompileCtx` |
+| [cache/boot.rs](cache/boot.rs) | `CompileCtx::from_boot_image`: a compile context out of a hydrated boot image |
 | [cache/register.rs](cache/register.rs) | What a host, a REPL line and the standard library register into a `CompileCtx` |
 | [cache/repl.rs](cache/repl.rs) | The REPL layer: the macros and definitions earlier REPL lines made |
 | [bootstrap.rs](bootstrap.rs) | The core.lisp compile, `install_core_exports`, and `BootExports` |
