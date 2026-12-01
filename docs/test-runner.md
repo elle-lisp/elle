@@ -19,6 +19,9 @@ analysis, run at runtime); testing through it would exercise a path real code
 never takes while *failing to exercise the file-compilation path we most need to
 protect*.
 
+A `.md` path is a literate document. The runner compiles the code in its
+`lisp` fences and none of its prose, as `elle FILE.md` runs it.
+
 With **one form per file** ([test-corpus](test-corpus.md)), `file == test == unit`, so
 per-form granularity and file-path fidelity coincide for free: compile the file,
 run it, record one result per tier. Isolation is inherent — separate files,

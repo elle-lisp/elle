@@ -107,6 +107,7 @@
 ["tests/runner/harness.lisp" :residue 0]
 ["tests/runner/import.lisp" :residue 0]
 ["tests/runner/isolation.lisp" :residue 0]
+["tests/runner/literate.lisp" :residue 0]
 ["tests/runner/no-build.lisp" :residue 0]
 ["tests/runner/reclaim-report.lisp" :residue 0]
 ["tests/runner/residue-reading.lisp" :residue 0]
