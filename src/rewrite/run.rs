@@ -41,10 +41,7 @@ pub fn run(args: &[String]) -> i32 {
                     }
                 }
             }
-            "--help" | "-h" => {
-                help::print_help();
-                return 0;
-            }
+            "--help" | "-h" => return help::write_out(help::print_help),
             other => {
                 if !other.starts_with('-') {
                     files.push(other.to_string());
@@ -58,13 +55,12 @@ pub fn run(args: &[String]) -> i32 {
     }
 
     if list_rules {
-        help::list_rules();
-        return 0;
+        return help::write_out(help::list_rules);
     }
 
     if files.is_empty() {
         eprintln!("Error: no files specified");
-        help::print_help();
+        help::write_out(help::print_help);
         return 1;
     }
 

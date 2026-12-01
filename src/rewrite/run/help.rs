@@ -1,28 +1,49 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! What `elle rewrite` prints about itself: its help, and every rule it applies (`--list-rules`).
 //!
 //! docs/epochs.md
 
 use crate::epoch::rules::{migrations_in_range, MigrationRule, CURRENT_EPOCH};
+use std::io::{self, Write};
 
-/// Print every migration rule up to the current epoch, tree rules and lexical
+/// Write what `f` writes to standard output, and answer the exit code. A
+/// reader that closed the pipe first, as `head` does, ends the output with
+/// no message; any other write error is reported.
+pub(super) fn write_out(f: impl FnOnce(&mut dyn Write) -> io::Result<()>) -> i32 {
+    let stdout = io::stdout();
+    let mut out = stdout.lock();
+    match f(&mut out).and_then(|()| out.flush()) {
+        Ok(()) => 0,
+        Err(e) if e.kind() == io::ErrorKind::BrokenPipe => 0,
+        Err(e) => {
+            eprintln!("elle rewrite: cannot write to standard output: {e}");
+            1
+        }
+    }
+}
+
+/// Write every migration rule up to the current epoch, tree rules and lexical
 /// changes alike, each under the epoch that adds it and that epoch's summary.
-pub(super) fn list_rules() {
-    println!("Epoch migration rules (current epoch: {}):", CURRENT_EPOCH);
+pub(super) fn list_rules(out: &mut dyn Write) -> io::Result<()> {
+    writeln!(
+        out,
+        "Epoch migration rules (current epoch: {}):",
+        CURRENT_EPOCH
+    )?;
     if CURRENT_EPOCH == 0 {
-        println!("  (none — epoch 0)");
-        return;
+        return writeln!(out, "  (none — epoch 0)");
     }
     for migration in migrations_in_range(0, CURRENT_EPOCH) {
-        println!();
-        println!("epoch {}: {}", migration.epoch, migration.summary);
+        writeln!(out)?;
+        writeln!(out, "epoch {}: {}", migration.epoch, migration.summary)?;
         for rule in migration.rules {
-            println!("  {}", describe(rule));
+            writeln!(out, "  {}", describe(rule))?;
         }
         for change in migration.lexical {
-            println!("  lexical: {} ({})", change.name, change.summary);
+            writeln!(out, "  lexical: {} ({})", change.name, change.summary)?;
         }
     }
+    Ok(())
 }
 
 /// One rule as `--list-rules` prints it: its kind, then what it rewrites.
@@ -61,30 +82,45 @@ fn describe(rule: &MigrationRule) -> String {
     }
 }
 
-pub(super) fn print_help() {
-    println!("elle rewrite - Source-to-source rewriting tool");
-    println!();
-    println!("Migrates Elle source files from older epochs to the current epoch");
-    println!(
+/// Write the help `--help` asks for.
+pub(super) fn print_help(out: &mut dyn Write) -> io::Result<()> {
+    writeln!(out, "elle rewrite - Source-to-source rewriting tool")?;
+    writeln!(out)?;
+    writeln!(
+        out,
+        "Migrates Elle source files from older epochs to the current epoch"
+    )?;
+    writeln!(
+        out,
         "(epoch {}). Applies symbol renames and structural replacements,",
         CURRENT_EPOCH
-    );
-    println!(
+    )?;
+    writeln!(
+        out,
         "updates the (elle/epoch N) tag to the current epoch, and reports removed forms that need"
-    );
-    println!("manual attention.");
-    println!();
-    println!("Usage: elle rewrite [OPTIONS] <file...>");
-    println!();
-    println!("Options:");
-    println!("  --check        Check if changes are needed (exit 1 if yes)");
-    println!("  --dry-run      Show what would change without modifying files");
-    println!("  --list-rules   List available rewrite rules");
-    println!("  --from N       Read a file that declares no epoch as epoch N");
-    println!("  --help, -h     Show this help message");
-    println!();
-    println!("Examples:");
-    println!("  elle rewrite script.lisp");
-    println!("  elle rewrite --check src/*.lisp");
-    println!("  elle rewrite --dry-run lib/*.lisp");
+    )?;
+    writeln!(out, "manual attention.")?;
+    writeln!(out)?;
+    writeln!(out, "Usage: elle rewrite [OPTIONS] <file...>")?;
+    writeln!(out)?;
+    writeln!(out, "Options:")?;
+    writeln!(
+        out,
+        "  --check        Check if changes are needed (exit 1 if yes)"
+    )?;
+    writeln!(
+        out,
+        "  --dry-run      Show what would change without modifying files"
+    )?;
+    writeln!(out, "  --list-rules   List available rewrite rules")?;
+    writeln!(
+        out,
+        "  --from N       Read a file that declares no epoch as epoch N"
+    )?;
+    writeln!(out, "  --help, -h     Show this help message")?;
+    writeln!(out)?;
+    writeln!(out, "Examples:")?;
+    writeln!(out, "  elle rewrite script.lisp")?;
+    writeln!(out, "  elle rewrite --check src/*.lisp")?;
+    writeln!(out, "  elle rewrite --dry-run lib/*.lisp")
 }

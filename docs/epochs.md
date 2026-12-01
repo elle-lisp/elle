@@ -1,6 +1,6 @@
 # Epochs
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 Epochs are Elle's mechanism for making breaking changes to the language while
 preserving backwards compatibility. Each epoch is a numbered version of the
@@ -248,6 +248,10 @@ rewritten in place alongside the tree rules.
   alike, under the epoch that adds it and that epoch's summary.
 - `--from N` — Read a file that declares no epoch as epoch N. The rewritten
   file still declares none, so it reads as the current epoch.
+
+`--help` and `--list-rules` write to standard output and exit 0. When the
+reader closes the pipe first, as `head` does, each stops there with no
+message.
 
 **Example workflow:**
 
