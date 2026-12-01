@@ -75,7 +75,11 @@ fn the_boot_image_carries_its_macros_as_an_array_in_name_order() {
     names.sort();
     let path = image(&scratch).path().expect("this build names its image");
 
+    // The trap: the exports name this instance's default trait tables, which
+    // hydration looks up rather than carries. A bare heap has none, so it
+    // refuses the image before any macro is read.
     let mut heap = FiberHeap::new();
+    crate::primitives::traitregistry::init_default_traits(&mut heap);
     let mut symbols = SymbolTable::new();
     let boot = super::super::hydrate_path(&mut heap, &mut symbols, &path).expect("hydrates");
     let carried = boot.macros.as_array().expect("the macros are an array");
