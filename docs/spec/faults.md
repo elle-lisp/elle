@@ -19,7 +19,8 @@ In `inner`, `e` is read out of `c`, so its region ends with the release of
 region ends with the release of `r`, and `r` waits for `x`.
 
 In `evaled`, an eval passes the parameter `env` as its environment, so
-[refused](refused.md) refuses the eval, and no check finds a fault.
+[refused](refused.md) refuses the eval, and no check finds a fault. `counted`
+holds a count instruction, which is refused the same way.
 
 The ownership rules refuse the rest, and each unit places its releases where
 the spec does. In `boxed`, the cell `c` borrows the parameter `x`, so the push
@@ -112,6 +113,14 @@ claim that the callee removes, nothing is refused:
     :check (judges [(function [(make-block 0 [(step :param 0 :index 0) (step :param 1 :index 1)
                                               (step :eval 2 :expr 0 :env 1)]
                                            (ret 2))] :params 2)]
+                   {})))
+
+  ; a in 0: used at 1, released at 2; the count instruction is at 3.
+  (def counted (fence 'counted :doc "A count instruction is refused."
+    :facts [{:refused [[:decref-region 3]]}]
+    :check (judges (alone [(made 0) (step :length 1 :src 0) (release 0)
+                           {:kind :decref-region :region-id 0}]
+                          (ret 1))
                    {})))
 
   ; x in 0 is the parameter; the cell c in 1 borrows x from step 1; w in 2; the push at 3 stores
@@ -213,6 +222,6 @@ claim that the callee removes, nothing is refused:
              (and ((judges unit {:removes [[[:closure 1] [:param 0]]]}) want)
                   ((judges unit {}) [{}])))))
 
-  {:fences [twice foreign stale early child late inner removed evaled boxed again joined
+  {:fences [twice foreign stale early child late inner removed evaled counted boxed again joined
             shared itself outlives crossing removing]})
 ```

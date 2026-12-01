@@ -1,6 +1,6 @@
 # Units the verifier accepts
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 Hand-built units whose releases each lie where the spec places them, so the verifier's checks refuse none of them.
 
@@ -8,7 +8,7 @@ Hand-built units whose releases each lie where the spec places them, so the veri
 `verify` and the helpers that build each unit below.
 
 In `clean`, each arm releases what it no longer uses on entry or after its
-last use, and the `then` arm releases two values in one run. In `edge`, the
+last use, and the `then` arm releases `a` and `b` in one run. In `edge`, the
 Branch hands `b` to each arm's parameter, and the `else` edge enters a block
 that takes one, so the release of `a` lies at that block's first step.
 
@@ -21,8 +21,7 @@ element `r`. In `celled`, the cell `c` borrows the parameter `x`, and in
 `thawed` the mutable copy `d` borrows `x` the same way
 ([borrowing](borrowing.md)). In `filtered`, each pass reads `x` out of the
 parameter `xs` and pushes it into `out`, which borrows it, and no pass makes
-`xs` again ([made again](again.md)). A count instruction stays refused in
-`counted`:
+`xs` again ([made again](again.md)):
 
 ```lisp
 (fn []
@@ -114,12 +113,5 @@ parameter `xs` and pushes it into `out`, which borrows it, and no pass makes
                                (make-block 3 [] (ret 2))] :params 2)]
                    {})))
 
-  (def counted (fence 'counted :doc "A count instruction stays refused."
-    :facts [{:refused [[:decref-region 3]]}]
-    :check (judges (alone [(made 0) (step :length 1 :src 0) (release 0)
-                           {:kind :decref-region :region-id 0}]
-                          (ret 1))
-                   {})))
-
-  {:fences [clean edge returned crossed spawned typed celled thawed filtered counted]})
+  {:fences [clean edge returned crossed spawned typed celled thawed filtered]})
 ```
