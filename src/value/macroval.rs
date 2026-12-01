@@ -9,8 +9,9 @@ use crate::value::Value;
 
 /// The fields of `HeapObject::Macro`, five values with `traits`.
 ///
-/// The slot is the one field written after the macro is built, and only
-/// `arena::fill_macro_slot` writes it, beside the edge the write records.
+/// The slot is the one field written after the macro is built.
+/// `arena::fill_macro_slot` fills it and `arena::empty_macro_slot` empties it,
+/// each beside the edge it records or removes.
 #[repr(C)]
 pub struct Macro {
     name: Value,

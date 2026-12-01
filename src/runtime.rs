@@ -1,4 +1,4 @@
-// audited: 2026-11-26
+// audited: 2026-12-01
 //! The process runtime: one compile-and-run lifecycle and one teardown sweep, shared by every entry path.
 //!
 //! docs/impl/region/rules.md
@@ -211,12 +211,11 @@ impl Runtime {
         self.torn_down = true;
 
         // (1) Release the per-instance compile-time state's resident references.
-        //     A macro transformer's cell holds a region reference, and it gives
-        //     it back when its definition drops. The master expander and the
-        //     program VM's `eval` expander would drop after the count below, so
-        //     both release here. The `CompileCtx` itself (macro VM, expander,
-        //     meta) drops with this core; the region pages its `Value`s alias
-        //     are reclaimed by the RC sweep below.
+        //     A macro handle holds a reference to its macro's region. The master
+        //     expander and the program VM's `eval` expander would drop after the
+        //     count below, so both release here. The `CompileCtx` itself (macro
+        //     VM, expander, meta) drops with this core; the region pages its
+        //     `Value`s alias are reclaimed by the RC sweep below.
         let heap_ptr = self.core.vm().heap_ptr;
         self.core.compile().release();
         self.core.vm().eval_expander = None;

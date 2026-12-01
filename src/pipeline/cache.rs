@@ -332,12 +332,16 @@ impl CompileCtx {
     /// process-teardown sweep. Each macro handle would release on its own when
     /// the context drops, which is after the sweep has counted the residue. So
     /// the master expander and the REPL layer drop their handles here, and the
-    /// macro VM drops the `eval` expander a macro body may have built
-    /// (docs/macros/values.md).
+    /// macro VM drops the `eval` expander a macro body may have built. Each
+    /// slot in the master table empties first, because a macro the image
+    /// carries and its transformer hold each other (docs/macros/values.md).
     ///
     /// The macro VM's JIT and SPIR-V caches pin code regions from Rust, so they
     /// go here too (docs/impl/jit.md).
     pub fn release(&mut self) {
+        for def in self.expander.macros().values() {
+            def.empty();
+        }
         self.expander.release_macros();
         self.repl.release();
         self.vm.eval_expander = None;

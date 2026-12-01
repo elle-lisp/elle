@@ -132,6 +132,13 @@ impl MacroDef {
         crate::value::arena::decref_region(heap, region);
     }
 
+    /// Empty the transformer slot, giving back the reference it holds. Teardown
+    /// alone calls it (docs/macros/values.md).
+    pub(crate) fn empty(&self) {
+        // Safe: `define`'s and `hold`'s contracts keep the heap alive.
+        crate::value::arena::empty_macro_slot(unsafe { &mut *self.heap }, self.value);
+    }
+
     /// Whether `other` holds the same macro: a clone of this handle, not a
     /// macro defined again under the same name.
     pub(crate) fn same_definition(&self, other: &MacroDef) -> bool {

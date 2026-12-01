@@ -1,5 +1,5 @@
 // audited: 2026-12-01
-//! The macro-expansion scope: its open, the result's release, the close that reclaims the scratch, and the slot fill.
+//! The macro-expansion scope: its open, the result's release, the close that reclaims the scratch, and the slot's two writes.
 //!
 //! docs/impl/region/macroscope.md
 //! docs/impl/region/template.md
@@ -60,6 +60,25 @@ pub fn fill_macro_slot(heap: &mut FiberHeap, mac: Value, closure: Value) {
     rebind_stored_element(heap, mac, Value::NIL, closure);
     let src = region_of(heap, mac);
     heap.record_outgoing_edge(src, region_of(heap, closure));
+}
+
+/// Empty the transformer slot of the macro `mac`, the inverse of
+/// [`fill_macro_slot`]. The edge goes before the slot's reference, whose
+/// release may free the closure's region. An empty slot stays as it is.
+///
+/// Teardown empties each slot before it drops the macro handles: a macro in the
+/// hydrated region and a transformer filled after the boot hold each other, and
+/// no count frees that cycle (docs/macros/values.md).
+pub fn empty_macro_slot(heap: &mut FiberHeap, mac: Value) {
+    let fields = mac.as_macro().expect("empty_macro_slot: expected a macro");
+    let closure = fields.transformer();
+    if closure.is_nil() {
+        return;
+    }
+    let src = region_of(heap, mac);
+    heap.unrecord_outgoing_edge(src, region_of(heap, closure));
+    fields.set_transformer(Value::NIL);
+    rebind_stored_element(heap, mac, closure, Value::NIL);
 }
 
 /// Open a macro-expansion allocation scope. Every region minted until the
