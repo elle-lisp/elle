@@ -1,9 +1,10 @@
 // audited: 2026-12-01
-//! A `defmacro` builds a heap value of type `:macro` in the template arena, which every expander clone shares.
+//! A `defmacro` builds a heap value of type `:macro` in a region of its own, which every expander clone shares.
 //!
 //! docs/macros/values.md
 
 use super::*;
+use crate::hir::region::RuntimeRegion;
 use crate::value::Value;
 
 /// Expand `src` on `expander`, answering the printed result.
@@ -101,18 +102,63 @@ fn every_clone_of_the_expander_holds_the_same_macro_value() {
     });
 }
 
-// The counter-factual is a macro built in the working arena of the unit that
-// defined it: the unit's region dies with the unit, and every later unit that
-// expands the macro reads freed pages.
+/// The region `value` lives in on `vm`'s heap.
+fn region(vm: &mut VM, value: Value) -> RuntimeRegion {
+    crate::value::arena::region_of(vm.heap(), value).expect("a macro lives in a region")
+}
+
+// Two counter-factuals. A macro built in the working arena of the unit that
+// defined it dies with the unit, and every later unit that expands it reads
+// freed pages. A macro built in the root region never frees.
 #[test]
-fn a_macro_lives_in_the_template_arena() {
+fn each_macro_lives_in_a_region_of_its_own() {
+    crate::value::arena::with_test_region(|| {
+        let (mut expander, mut symbols, mut vm, arena) = defined(DOUBLE);
+        expand(
+            &mut expander,
+            &mut symbols,
+            &mut vm,
+            arena,
+            "(defmacro twice (x) x)",
+        );
+        let double = region(&mut vm, value_of(&expander, "double"));
+        let twice = region(&mut vm, value_of(&expander, "twice"));
+        assert_ne!(double, twice, "two macros share a region");
+        assert_ne!(double, arena.region(), "a macro lives in the working arena");
+        let root = crate::value::arena::root_region(vm.heap());
+        assert_ne!(double, root, "a macro lives in the root region");
+    });
+}
+
+// A handle takes a reference to the macro's region. The counter-factual is a
+// handle that copies the value and counts nothing: a redefinition while an
+// expansion holds the macro frees the template the expansion reads.
+#[test]
+fn a_clone_of_a_definition_holds_the_macros_region() {
     crate::value::arena::with_test_region(|| {
         let (expander, _symbols, mut vm, _arena) = defined(DOUBLE);
-        let value = value_of(&expander, "double");
-        assert_eq!(
-            crate::value::arena::region_of(vm.heap(), value),
-            Some(expander.templates.region())
-        );
+        let def = expander.lookup_macro("double").expect("defined").clone();
+        let at = region(&mut vm, def.value());
+        let held = crate::value::arena::region_rc(vm.heap(), at);
+        let again = def.clone();
+        assert_eq!(crate::value::arena::region_rc(vm.heap(), at), held + 1);
+        drop(again);
+        assert_eq!(crate::value::arena::region_rc(vm.heap(), at), held);
+    });
+}
+
+// A redefinition drops the table's handle on the macro it replaces, and no
+// other handle holds it. The counter-factual is the root region, which keeps
+// every macro to teardown.
+#[test]
+fn a_redefinition_frees_the_macro_it_replaces() {
+    crate::value::arena::with_test_region(|| {
+        let (mut expander, mut symbols, mut vm, arena) = setup();
+        let src = "(defmacro m (x) x)";
+        expand(&mut expander, &mut symbols, &mut vm, arena, src);
+        let first = region(&mut vm, value_of(&expander, "m"));
+        expand(&mut expander, &mut symbols, &mut vm, arena, src);
+        assert_eq!(crate::value::arena::region_rc(vm.heap(), first), 0);
     });
 }
 
@@ -124,24 +170,5 @@ fn json_refuses_a_macro() {
         assert_eq!(value.type_name(), "macro");
         let written = crate::primitives::json::serialize_value(&value, Some(&symbols));
         assert!(written.is_err(), "JSON wrote a macro as {written:?}");
-    });
-}
-
-// Teardown empties each slot before the sweep, because the transformer's
-// region and the root region hold each other. The counter-factual is a release
-// that empties one clone's view alone: a clone made before it still reads the
-// transformer, and the sweep meets a region the slot still holds.
-#[test]
-fn a_release_empties_the_slot_every_clone_reads() {
-    crate::value::arena::with_test_region(|| {
-        let (mut expander, mut symbols, mut vm, arena) = defined(DOUBLE);
-        expand(&mut expander, &mut symbols, &mut vm, arena, "(double 1)");
-        let clone = expander.clone();
-        expander.release_cached_transformers();
-        assert!(clone
-            .lookup_macro("double")
-            .unwrap()
-            .transformer()
-            .is_none());
     });
 }

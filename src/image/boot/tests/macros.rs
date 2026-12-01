@@ -89,7 +89,7 @@ fn the_boot_image_carries_its_macros_as_an_array_in_name_order() {
 
 // A macro an image carries lives in the hydrated region, and so does the
 // transformer its slot holds. The counter-factual is an install that builds
-// each macro afresh in the template arena: the macro and its transformer then
+// each macro afresh in a region of its own: the macro and its transformer then
 // sit in two regions, and the slot holds a reference across them.
 #[test]
 fn a_hydrated_macro_shares_the_image_region_with_its_transformer() {
