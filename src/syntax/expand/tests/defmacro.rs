@@ -61,6 +61,7 @@ fn test_macro_predicate_true() {
 
         // Define a macro
         expander.define_macro(
+            &mut symbols,
             "my-macro",
             MacroParams::symbols(&arena, &["x"], span),
             Syntax::symbol(&arena, "x", span),

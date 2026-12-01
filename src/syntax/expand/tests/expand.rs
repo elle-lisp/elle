@@ -225,6 +225,7 @@ fn test_macro_arg_wrapping_does_not_leak() {
         // (defmacro idmac (x) x) — an identity template, so each expansion's only
         // per-call allocation is the syntax object that wraps the argument.
         expander.define_macro(
+            &mut symbols,
             "idmac",
             MacroParams::symbols(&arena, &["x"], span),
             Syntax::symbol(&arena, "x", span),

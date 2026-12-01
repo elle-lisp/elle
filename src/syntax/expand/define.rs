@@ -19,6 +19,7 @@ impl Expander {
         &mut self,
         items: &[Syntax],
         span: &Span,
+        symbols: &mut SymbolTable,
     ) -> Result<Syntax, String> {
         // Syntax: (defmacro name (params...) body)
         if items.len() != 4 {
@@ -61,7 +62,7 @@ impl Expander {
             ));
         }
 
-        self.define_macro(&name, MacroParams::new(items[2]), items[3]);
+        self.define_macro(symbols, &name, MacroParams::new(items[2]), items[3]);
 
         // Return nil - the macro definition itself doesn't produce code
         Ok(Syntax::new(SyntaxKind::Nil, *span))

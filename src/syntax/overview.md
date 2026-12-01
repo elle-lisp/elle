@@ -49,7 +49,7 @@ its own ([the macro value](../../docs/macros/values.md)):
 ```rust
 let mut expander = Expander::on_vm(&mut vm);
 // `params` is the syntax tree of `(test & body)`, and `template` the body's.
-expander.define_macro("my-when", MacroParams::new(params), template);
+expander.define_macro(&mut symbols, "my-when", MacroParams::new(params), template);
 let expanded = expander.expand(syntax, &mut symbols, &mut vm)?;
 ```
 

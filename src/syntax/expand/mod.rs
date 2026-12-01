@@ -190,8 +190,16 @@ impl Expander {
     }
 
     /// Define the macro `name` over `params` and `template`, copied into a
-    /// region of its own (docs/macros/values.md).
-    pub fn define_macro(&mut self, name: &str, params: MacroParams, template: Syntax) {
+    /// region of its own (docs/macros/values.md). The macro's name is a symbol,
+    /// which names a hash, so `symbols` learns its spelling here.
+    pub fn define_macro(
+        &mut self,
+        symbols: &mut SymbolTable,
+        name: &str,
+        params: MacroParams,
+        template: Syntax,
+    ) {
+        symbols.intern(name);
         // Safe: `new`'s contract keeps the heap alive for the expander, and
         // the instance drops the heap after every handle.
         let heap = self.arena.heap_ptr();
@@ -303,7 +311,9 @@ impl Expander {
             SyntaxKind::Symbol(_) => Ok(syntax),
             SyntaxKind::List(items) if !items.is_empty() => match items[0].as_symbol() {
                 // A definition registers and expands to nil.
-                Some("defmacro" | "define-macro") => self.handle_defmacro(items, &syntax.span),
+                Some("defmacro" | "define-macro") => {
+                    self.handle_defmacro(items, &syntax.span, symbols)
+                }
                 Some("macro?") => self.handle_macro_predicate(items, &syntax.span),
                 Some("expand-macro") => self.handle_expand_macro(items, &syntax.span, symbols, vm),
                 Some("begin-for-syntax") => {

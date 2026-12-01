@@ -53,8 +53,7 @@ fn a_defmacro_builds_a_value_of_type_macro() {
 #[test]
 fn a_macro_displays_as_its_name() {
     crate::value::arena::with_test_region(|| {
-        let (expander, mut symbols, ..) = defined(DOUBLE);
-        symbols.intern("double");
+        let (expander, symbols, ..) = defined(DOUBLE);
         let shown = value_of(&expander, "double")
             .display_with(Some(&symbols))
             .to_string();

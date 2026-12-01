@@ -335,9 +335,16 @@ fn test_expander_quote_not_expanded() {
 
 /// Define the macro `name` on `expander`, whose parameter list is the names
 /// `params`, born in `a`.
-fn define(expander: &mut Expander, a: &SyntaxArena, name: &str, params: &[&str], template: Syntax) {
+fn define(
+    expander: &mut Expander,
+    symbols: &mut crate::symbol::SymbolTable,
+    a: &SyntaxArena,
+    name: &str,
+    params: &[&str],
+    template: Syntax,
+) {
     let params = MacroParams::symbols(a, params, template.span);
-    expander.define_macro(name, params, template);
+    expander.define_macro(symbols, name, params, template);
 }
 
 #[test]
@@ -365,7 +372,7 @@ fn test_macro_definition_and_expansion() {
         );
         let template = Syntax::new(SyntaxKind::Quasiquote(a.node(body)), span);
 
-        define(&mut expander, &a, "double", &["x"], template);
+        define(&mut expander, &mut symbols, &a, "double", &["x"], template);
 
         // Expand (double 5)
         let call = Syntax::list(
@@ -397,7 +404,7 @@ fn test_macro_arity_check() {
         let span = Span::new(0, 5, 1, 1);
 
         let template = Syntax::symbol(&a, "x", span);
-        define(&mut expander, &a, "single", &["x"], template);
+        define(&mut expander, &mut symbols, &a, "single", &["x"], template);
 
         // Try to call with wrong arity
         let call = Syntax::list(

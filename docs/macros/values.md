@@ -29,8 +29,9 @@ makes no heap object larger. Two syntax nodes held inline would take 128 bytes
 and set the size of every heap object.
 
 `type-of` answers `:macro`. A macro equals only itself, and it orders and
-hashes by identity, as a closure does. It displays as `#<macro when>`, and the
-JSON writer refuses it.
+hashes by identity, as a closure does. It displays as `#<macro when>`, because
+`defmacro` records the name's spelling in the symbol table its expansion uses.
+The JSON writer refuses a macro.
 
 ## Where a macro lives
 
