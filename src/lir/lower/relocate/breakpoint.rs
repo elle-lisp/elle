@@ -1,9 +1,10 @@
-// audited: 2026-11-24
+// audited: 2026-12-01
 //! The point a `break` opens at the end of the block it leaves, the points that cover the break, and the scope that bounds their life.
 //!
 //! docs/impl/region/breakpoint.md
 
 use super::super::*;
+use crate::hir::region::Region;
 
 impl TailExitHoist {
     /// The labeled block whose lowering bounds this point's life: the block a
@@ -25,7 +26,7 @@ impl<'a> Lowerer<'a> {
     /// the index `blocks.len()` names.
     ///
     /// `exempt` is the value the break CARRIES, read the same two ways a tail
-    /// call's operands are.
+    /// call's operands are, and the cell of each binding the value reads.
     ///
     /// docs/impl/region/breakpoint.md
     pub(in crate::lir::lower) fn open_break_exit_hoist(
@@ -37,11 +38,75 @@ impl<'a> Lowerer<'a> {
         let loaded = self.loaded_from(|r| r == value_reg);
         let mut exempt = rustc_hash::FxHashSet::default();
         self.region_info.operand_value_regions(value, &mut exempt);
+        self.cells_read_by(value, &mut exempt);
         let block = super::HoistBlock::Finished(self.built().finished_len());
         let at = self.built().open_len();
         let point =
             super::TailExitHoist::new(PointKind::Break(block_id), block, at, loaded, exempt);
         self.tail_exit_hoist.push(point);
+    }
+
+    /// The compiled cell of each binding `h` reads, anywhere in its subtree. A
+    /// read through a cell borrows the content the cell's free cascade
+    /// releases.
+    fn cells_read_by(&self, h: &Hir, out: &mut rustc_hash::FxHashSet<Region>) {
+        if let HirKind::Var(b) = &h.kind {
+            let info = &self.region_info;
+            let cells = info.begin_cell_regions.values().flatten();
+            out.extend(
+                cells
+                    .filter(|(c, _)| c == b)
+                    .map(|&(_, r)| info.merged_root(r)),
+            );
+        }
+        h.for_each_child(|c| self.cells_read_by(c, out));
+    }
+
+    /// Whether `root` is the cell a loop's pass mints, and no merge joins it to
+    /// another region. A release of such a cell may take a copy at a `break`'s
+    /// point by region id (docs/impl/region/breakpoint.md).
+    pub(in crate::lir::lower) fn is_pass_cell(&self, root: Region) -> bool {
+        let info = &self.region_info;
+        if info.merged_root(root) != root || info.merged_parent.values().any(|&p| p == root) {
+            return false;
+        }
+        info.begin_cell_regions
+            .values()
+            .flatten()
+            .any(|&(b, r)| r == root && self.arena.get(b).is_loop_bound())
+    }
+
+    /// Emit `f`'s release of the pass cell `root`, and a copy of it at each
+    /// `break`'s point that admits it. The copy releases by region id, and
+    /// asks neither a self-cancelling run nor the frame-held admission.
+    pub(in crate::lir::lower) fn copy_to_break_points(
+        &mut self,
+        root: Region,
+        mut f: impl FnMut(&mut Self),
+    ) {
+        let start = self.built().open_len();
+        f(self);
+        if !self.id_release_run(start) {
+            return;
+        }
+        for i in 0..self.tail_exit_hoist.len() {
+            let h = &self.tail_exit_hoist[i];
+            let at_break = matches!(h.kind, PointKind::Break(_))
+                && matches!(h.block, super::HoistBlock::Finished(_));
+            if !at_break || !h.admits(root) {
+                continue;
+            }
+            let start = self.built().open_len();
+            f(self);
+            self.splice_at_finished_point(i, start);
+        }
+    }
+
+    /// Whether the open block's run from `start` on is one or more releases by
+    /// region id and nothing else.
+    fn id_release_run(&self, start: usize) -> bool {
+        let mut run = self.built().open_instrs(start).peekable();
+        run.peek().is_some() && run.all(|i| matches!(i, InstrRef::DecrefRegion { .. }))
     }
 
     /// Carry the points that cover a `break` to the block `block_id` it jumps

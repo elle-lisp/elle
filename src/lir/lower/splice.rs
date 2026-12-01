@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-01
 //! Placing a release so every path runs it once: a move ahead of a tail call,
 //! or a replica in each closed block that leaves before reaching it.
 //!
@@ -50,6 +50,14 @@ impl<'a> Lowerer<'a> {
         mut f: impl FnMut(&mut Self),
     ) {
         let root = self.region_info.merged_root(region);
+        let in_open_block = |s: &Self| {
+            matches!(s.tail_exit_hoist.first().map(|h| h.block),
+                Some(super::HoistBlock::Current(l)) if l == s.built().open_label())
+        };
+        if !self.tail_exit_hoist.is_empty() && !in_open_block(self) && self.is_pass_cell(root) {
+            self.copy_to_break_points(root, f);
+            return;
+        }
         // One admission, asked of the region: the frame holds it alone for as long
         // as the frame lives. The caller reads a region the callee hands BACK
         // afterwards, through the reference the tail callee's `Return` mints

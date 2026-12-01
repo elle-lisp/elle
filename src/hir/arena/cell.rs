@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Whether a binding needs a cell, which of the two cells it takes, and whether the cell's content is stored again.
 //!
 //! docs/impl/region/cells.md
@@ -67,6 +67,12 @@ impl BindingInner {
     /// function boundary.
     pub(in crate::hir) fn mark_loop_bound(&mut self) {
         self.is_loop_bound = true;
+    }
+
+    /// Does a loop bind this binding inside the function that holds it, so
+    /// that each pass binds it anew?
+    pub fn is_loop_bound(&self) -> bool {
+        self.is_loop_bound
     }
 
     /// Does this binding's cell lower as a COMPILED `MakeCaptureCell` held in
