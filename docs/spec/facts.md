@@ -157,10 +157,10 @@ fence below is a unit and its facts:
     {:param [[0 0]] :immediate [1] :alloc [[2 2] [4 5] [5 6] [6 7] [7 8]] :immutable [2 4 5]
      :operand [[0 2 2] [1 2 2] [3 4 5] [4 5 6] [5 6 7] [6 7 8]]
      :use [[0 2] [1 2] [2 4] [1 4] [3 5] [4 6] [5 7] [6 8] [2 9]]
-     :release [[0 3]] :return [[2 9]] :next (exits 9)
+     :release [[0 3]] :return [[2 9]] :next (exits 9) :built [[6 7] [7 8]]
      :call [[3 "%push-array-mut" 4]] :arg [[2 0 4] [1 1 4]] :store [[1 2 4]]})
   (def straight (fence 'straight
-    :doc "A Param names its parameter, a List makes an immutable value of its operands, a Release uses nothing, an ArrayMutPush is a call, and a Freeze, a Thaw and both slices copy."
+    :doc "A Param names its parameter, a List makes an immutable value of its operands, a Release uses nothing, an ArrayMutPush is a call, and each copy borrows or stores its source."
     :facts straight-facts
     :check (gives [(function [(make-block 0 [{:kind :param :dst 0 :index 0}
                                         {:kind :const :dst 1 :value nil}
@@ -175,7 +175,7 @@ fence below is a unit and its facts:
                   [straight-facts []])))
 
   (def resume-facts
-    {:param [[0 0]] :alloc [[1 1] [6 4]] :operand [[0 1 1]] :read [[2 1 2]] :store [[2 1 3]]
+    {:param [[0 0]] :alloc [[1 1] [6 4]] :built [[1 1]] :operand [[0 1 1]] :read [[2 1 2]] :store [[2 1 3]]
      :remove [[3 1 3]] :cross [[2 4]] :return [[7 6]] :next (exits 6)
      :use [[0 1] [1 2] [1 3] [2 3] [2 4] [6 5] [0 5] [7 6]]})
   (def resume (fence 'resume

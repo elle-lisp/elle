@@ -82,6 +82,22 @@ element `r`. In `celled`, the cell `c` borrows the parameter `x`, and in
                           (ret 4))
                    {:returned [[[:typed "first" :list] 0]]})))
 
+  ; x in 0 is the parameter; the cell c in 1 borrows x from step 1; c used at 2 and released at 3.
+  (def celled (fence 'celled :doc "A cell that borrows a parameter is accepted."
+    :facts [{}]
+    :check (judges (alone [(step :param 0 :index 0) (step :make-capture-cell 1 :value 0)
+                           (step :length 2 :src 1) (release 1)]
+                          (ret 2))
+                   {})))
+
+  ; x in 0 is the parameter; the copy d in 1 borrows x from step 1; d used at 2 and released at 3.
+  (def thawed (fence 'thawed :doc "A mutable copy of a parameter is accepted, and borrows it."
+    :facts [{}]
+    :check (judges (alone [(step :param 0 :index 0) (step :thaw 1 :src 0) (step :length 2 :src 1)
+                           (release 1)]
+                          (ret 2))
+                   {})))
+
   (def counted (fence 'counted :doc "A count instruction stays refused."
     :facts [{:refused [[:decref-region 3]]}]
     :check (judges (alone [(made 0) (step :length 1 :src 0) (release 0)
@@ -89,5 +105,5 @@ element `r`. In `celled`, the cell `c` borrows the parameter `x`, and in
                           (ret 1))
                    {})))
 
-  {:fences [clean edge returned crossed spawned typed counted]})
+  {:fences [clean edge returned crossed spawned typed celled thawed counted]})
 ```

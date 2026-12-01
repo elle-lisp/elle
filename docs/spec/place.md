@@ -41,6 +41,7 @@ into `r`, which is `a` or `b`:
   (def {:refusals refusals :ownership ownership :steps steps} ((import "./datalog.md")))
   (def {:instance instance :lends-of lends-of} ((import "./sink.md")))
   (def stored ((import "./stored.md")))
+  (def {:classed classed} ((import "./borrowing.md")))
   (def {:stored-of stored-of} stored)
 
   (defn one-place [stored]
@@ -59,16 +60,18 @@ into `r`, which is `a` or `b`:
                   (= [[:x :acc 0]] (refusals keep (ownership keep)))))))
 
   (def into-local (fence 'into-local
-    :doc "A local container is no place, so the call may lend x, which is refused, or sink it."
+    :doc "A local container is no place, so the call may lend x, which a borrows, or sink it."
     :source "(defn into-local [x]          ; 0  a is made   1  x is stored into a
   (def a @[]) (push a x) (length a))   ; 2  n is returned   3  the exit"
-    :facts {:next (steps 3) :param [[:x 0]] :alloc [[:a 0]] :store [[:x :a 1]]
+    :facts {:next (steps 3) :param [[:x 0]] :alloc [[:a 0]] :built [[:a 0]] :store [[:x :a 1]]
             :use [[:a 1] [:x 1]] :return [[:n 2]]}
     :check (fn [into-local]
              (def il (instance into-local [0]))
+             (def lent (classed into-local {}))
              (and (empty? (stored-of :into-local into-local))
                   (= [[:into-local 0]] (lends-of :into-local into-local {}))
                   (= [[:x :a 1]] (refusals into-local (ownership into-local)))
+                  (empty? (refusals lent (ownership lent)))
                   (empty? (refusals il (ownership il)))))))
 
   (def split (fence 'split :doc "split stores x into two places, and is refused."

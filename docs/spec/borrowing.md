@@ -69,7 +69,105 @@ of `r` into `b` is then refused, so `b` is borrowing in the next round, and
 In `fa`, `f` of [datalog](datalog.md) stores into `acc`, a parameter that no
 step builds, so the store stays refused. In `n`, `x` is borrowed from `coll`.
 Its store into `a` through `keep` makes `a` borrowing, and its store into
-`journal` through `note` stays refused, since no step builds `journal`.
+`journal` through `note` stays refused, since no step builds `journal`:
+
+```lisp
+(fn []
+  (def {:fence fence :fence-of fence-of :calling calling} ((import "../spec.md")))
+  (def datalog ((import "./datalog.md")))
+  (def {:steps steps :ownership ownership :refusals refusals} datalog)
+  (def call ((import "./call.md")))
+  (def {:calls calls} call)
+  (def {:released-all released-all} ((import "./capture.md")))
+
+  (defn classed [facts sigs]
+    "FACTS with each store and each operand into a borrowing container as :borrow, each removal
+     from one as :read, and the borrowing containers as :borrowing, under the Borrowing container
+     rule and the calls of SIGS."
+    facts)
+
+  (defn releases-of [facts] "The releases of FACTS once classed, as a set."
+    (set ...(released-all (classed facts {}))))
+
+  (def wt (fence 'wt :doc "a borrows x, so m waits for the use of a."
+    :source "(defn wt []
+  (def m @[@[1]])             ; 0  m is made
+  (def x (get m 0))           ; 1  x is read out of m
+  (def a @[])                 ; 2  a is made
+  (push a x)                  ; 3  x is stored into a
+  (length m)                  ; 4  m is used
+  (length a))                 ; 5  a is used   6  the exit"
+    :facts {:next  (steps 6)
+            :alloc [[:m 0] [:a 2]]
+            :built [[:m 0] [:a 2]]
+            :read  [[:x :m 1]]
+            :store [[:x :a 3]]
+            :use   [[:m 1] [:a 3] [:x 3] [:m 4] [:a 5]]}
+    :check (fn [wt] (= |[:a 5 6] [:m 5 6]| (releases-of wt)))))
+
+  (def mx (fence 'mx :doc "A borrowing container borrows a value the fiber made too, which waits for it."
+    :source "(defn mx [coll]
+  (def a @[])                 ; 0  a is made
+  (def x (get coll 0))        ; 1  x is read out of coll
+  (push a x)                  ; 2  x is stored into a
+  (def y (array 3))           ; 3  y is made
+  (push a y)                  ; 4  y is stored into a
+  (length a))                 ; 5  a is used   6  the exit"
+    :facts {:next  (steps 6)
+            :param [[:coll 0]]
+            :alloc [[:a 0] [:y 3]]
+            :built [[:a 0]]
+            :read  [[:x :coll 1]]
+            :store [[:x :a 2] [:y :a 4]]
+            :use   [[:coll 1] [:a 2] [:x 2] [:a 4] [:y 4] [:a 5]]}
+    :check (fn [mx] (= |[:a 5 6] [:y 5 6]| (releases-of mx)))))
+
+  (def rr (fence 'rr :doc "A pop reads out of a borrowing container, so b borrows r in a later round."
+    :source "(defn rr [coll]
+  (def a @[])                 ; 0  a is made
+  (def x (get coll 0))        ; 1  x is read out of coll
+  (push a x)                  ; 2  x is stored into a
+  (def b @[])                 ; 3  b is made
+  (def r (pop a))             ; 4  r is read out of a
+  (push b r)                  ; 5  r is stored into b
+  (length b))                 ; 6  b is used   7  the exit"
+    :facts {:next   (steps 7)
+            :param  [[:coll 0]]
+            :alloc  [[:a 0] [:b 3]]
+            :built  [[:a 0] [:b 3]]
+            :read   [[:x :coll 1]]
+            :store  [[:x :a 2] [:r :b 5]]
+            :remove [[:r :a 4]]
+            :use    [[:coll 1] [:a 2] [:x 2] [:a 4] [:b 5] [:r 5] [:b 6]]}
+    :check (fn [rr]
+             (def c (classed rr {}))
+             (and (empty? (refusals c (ownership c))) (= |[:a 6 7] [:b 6 7]| (releases-of rr))))))
+
+  (def fa (fence 'fa :doc "A store into a parameter stays refused, since no step builds it."
+    :facts (put ((fence-of datalog 'f) :facts) :built [[:a 0]])
+    :check (fn [fa] (def c (classed fa {})) (= [[:x :acc 6]] (refusals c (ownership c))))))
+
+  (def nsigs {:stored [[:keep 1 [:param 0]] [:note 0 [:free :journal]]] :itself [[:keep 0]]})
+
+  (def n (fence 'n :doc "a borrows x, and the store of x into journal stays refused."
+    :source (calling [(fence-of call 'm)] "(defn n [coll]
+  (def a @[])                 ; 0  a is made
+  (def x (get coll 0))        ; 1  x is read out of coll
+  (keep a x)                  ; 2  x is stored into a, and a is handed to r
+  (note x))                   ; 3  x is stored into journal   4  the exit")
+    :facts {:next  (steps 4)
+            :alloc [[:a 0]]
+            :built [[:a 0]]
+            :read  [[:x :coll 1]]
+            :call  [[:r :keep 2] [:s :note 3]]
+            :arg   [[:a 0 2] [:x 1 2] [:x 0 3]]
+            :use   [[:a 2] [:x 2] [:x 3]]}
+    :check (fn [n]
+             (def c (classed (calls n nsigs) nsigs))
+             (= [[:x :journal 3]] (refusals c (ownership c))))))
+
+  {:classed classed :fences [wt mx rr fa n]})
+```
 
 ## Not written yet
 

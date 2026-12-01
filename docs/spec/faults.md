@@ -112,20 +112,14 @@ after the Emit hands it to the parent:
                                            (ret 2))] :params 2)]
                    {})))
 
-  ; x in 0 is the parameter; the cell c in 1 holds x from step 1; c used at 2 and released at 3.
-  (def stored (fence 'stored :doc "A store of a value the fiber does not own is refused."
-    :facts [{:unit [[0 1 1]]}]
-    :check (judges (alone [(step :param 0 :index 0) (step :make-capture-cell 1 :value 0)
-                           (step :length 2 :src 1) (release 1)]
-                          (ret 2))
-                   {})))
-
-  ; x in 0 is the parameter; the copy d in 1 holds x from step 1; d used at 2 and released at 3.
-  (def thawed (fence 'thawed :doc "A mutable copy of a value the fiber does not own is refused."
-    :facts [{:unit [[0 1 1]]}]
-    :check (judges (alone [(step :param 0 :index 0) (step :thaw 1 :src 0) (step :length 2 :src 1)
-                           (release 1)]
-                          (ret 2))
+  ; x in 0 is the parameter; the cell c in 1 borrows x from step 1; w in 2; the push at 3 stores
+  ; c into w; w used at 4 and released at 5.
+  (def boxed (fence 'boxed :doc "A store of a borrowing container is refused."
+    :facts [{:borrowing [[1 3]]}]
+    :check (judges (alone [(step :param 0 :index 0) (step :make-capture-cell 1 :value 0) (made 2)
+                           (step :array-mut-push 3 :array 2 :value 1) (step :length 4 :src 2)
+                           (release 2)]
+                          (ret 4))
                    {})))
 
   ; x in 1 is nil, handed at 1, then h; each pass makes m in 2 at 2 and reads h in 3 out of it
@@ -203,6 +197,6 @@ after the Emit hands it to the parent:
                                            :params [1])])]
                    {})))
 
-  {:fences [twice foreign stale early child late inner removed evaled stored thawed again joined
+  {:fences [twice foreign stale early child late inner removed evaled boxed again joined
             shared itself outlives crossing]})
 ```

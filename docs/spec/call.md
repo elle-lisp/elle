@@ -160,20 +160,6 @@ of it. In `keep-a`, `a` is used after the call, so `r` is read out of `a`, and
             :use   [[:b 2] [:a 3] [:w 3] [:d 5] [:r 6]]}
     :check (called (fn [m] (= [[:a 6 7]] (releases m (ownership m) removal operand))))))
 
-  (def n (fence 'n :doc "A borrow cannot be stored."
-    :source (calling [m] "(defn n [coll]
-  (def a @[])                 ; 0  a is made
-  (def x (get coll 0))        ; 1  x is read out of coll
-  (keep a x)                  ; 2  x is stored into a
-  (note x))                   ; 3  x is stored into journal   4  the exit")
-    :facts {:next  (steps 4)
-            :alloc [[:a 0]]
-            :read  [[:x :coll 1]]
-            :call  [[:r :keep 2] [:s :note 3]]
-            :arg   [[:a 0 2] [:x 1 2] [:x 0 3]]
-            :use   [[:a 2] [:x 2] [:x 3]]}
-    :check (called (fn [n] (= [[:x :journal 3] [:x :a 2]] (refusals n (ownership n)))))))
-
   (def reset (fence 'reset :doc "A result handed over is the fiber's to store, and state holds it."
     :source (calling [m] "(defn reset [state]
   (def a (array 0 0))         ; 0  a is made
@@ -219,5 +205,5 @@ of it. In `keep-a`, `a` is used after the call, so `r` is read out of `a`, and
                                      (= [[:a 3 4]] (releases keep-a (ownership keep-a) removal operand)))))))
 
   {:call-args call-args :tag? tag? :call-facts call-facts :calls calls
-   :fences [h2 m n reset o keep-a]})
+   :fences [h2 m reset o keep-a]})
 ```

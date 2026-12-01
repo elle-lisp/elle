@@ -69,6 +69,7 @@ releases `xs` on the edge after the call:
   (def {:releases releases} ((import "./release.md")))
   (def {:removal removal} ((import "./removal.md")))
   (def {:operand operand} ((import "./liveness.md")))
+  (def {:classed classed} ((import "./borrowing.md")))
 
   (def ap (fence 'ap :doc "A call through g lends a, so ap releases a after the call."
     :source "(defn ap [g]
@@ -124,7 +125,7 @@ releases `xs` on the edge after the call:
 
   (def msigs {:fresh [:sized] :returned [[:head 0]]})
 
-  (def mp (fence 'mp :doc "A fresh result moves into acc, and a result borrowed from x is refused."
+  (def mp (fence 'mp :doc "A fresh result moves into acc, and acc borrows a result borrowed from x."
     :source "(defn mp [f x]
   (def acc @[])               ; 0  acc is made
   (def r (f x))               ; 1  x is lent to f, and r is its result
@@ -133,6 +134,7 @@ releases `xs` on the edge after the call:
     :facts {:next   (steps 4)
             :param  [[:f 0] [:x 1]]
             :alloc  [[:acc 0]]
+            :built  [[:acc 0]]
             :call   [[:r :f 1]]
             :arg    [[:x 0 1]]
             :store  [[:r :acc 2]]
@@ -140,9 +142,28 @@ releases `xs` on the edge after the call:
             :return [[:acc 3]]}
     :check (fn [mp]
              (def at-head (passing msigs :f :head))
+             (def after ((after-calls at-head) mp))
+             (def c (classed after at-head))
              (and (empty? (refused-under mp (passing msigs :f :sized)))
-                  (= [[:r :x 1]] (((after-calls at-head) mp) :read))
-                  (= [[:r :acc 2]] (refused-under mp at-head))))))
+                  (= [[:r :x 1]] (after :read))
+                  (empty? (refusals c (ownership c)))
+                  (= [[:r :acc 2]] (c :borrow))))))
+
+  (def tk (fence 'tk :doc "Where a call site passes bw, the result of g is a borrowing container, so the pop reads e out of it."
+    :source "(defn tk [g coll]
+  (def r (g coll))            ; 0  r is the result of g
+  (def e (pop r))             ; 1  e is read out of r
+  (length e)                  ; 2  e is used
+  (length r))                 ; 3  r is used   4  the exit"
+    :facts {:next   (steps 4)
+            :param  [[:g 0] [:coll 1]]
+            :call   [[:r :g 0]]
+            :arg    [[:coll 0 0]]
+            :remove [[:e :r 1]]
+            :use    [[:g 0] [:coll 0] [:r 1] [:e 2] [:r 3]]}
+    :check (fn [tk]
+             (def at-bw (passing {:fresh [:bw] :borrower [:bw]} :g :bw))
+             (= [[:e :r 1]] ((classed ((after-calls at-bw) tk) at-bw) :read)))))
 
   (def nsigs {:stored (stored-of :note ((fence-of stored 'note) :facts))})
 
@@ -181,5 +202,5 @@ releases `xs` on the edge after the call:
              (and (= [[:r :x 1]] (after :read))
                   (= [[:x 2 3]] (releases after (ownership after) removal operand))))))
 
-  {:passing passing :fences [ap ap2 mp apx outer mf]})
+  {:passing passing :fences [ap ap2 mp tk apx outer mf]})
 ```

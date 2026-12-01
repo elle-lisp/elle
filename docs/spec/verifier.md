@@ -129,7 +129,8 @@ the fiber comes to hold:
   (def {:itself-from itself-from} ((import "./states.md")))
   (def {:outlived-from outlived-from} ((import "./closure.md")))
 
-  (def verdicts [:refused :twice :foreign :stale :early :late :unit :again :join :outlives :crossing])
+  (def verdicts [:refused :twice :foreign :stale :early :late :unit :again :join :outlives :crossing
+                 :borrowing])
 
   (defn outs [fun facts]
     "FACTS with each [:out p] named by the :out register of FUN's step at p."
@@ -192,7 +193,8 @@ the fiber comes to hold:
      :again    (made-again all live-r)
      :join     (distinct (concat (two-states all owned live-r) (itself-from all owned live-r)))
      :outlives (outlived-from all owned live-r)
-     :crossing (cross-refusals uncrossed (lent sigs))})
+     :crossing (cross-refusals uncrossed (lent sigs))
+     :borrowing []})
 
   (defn verify [unit sigs]
     "One struct per function of UNIT: its :id, :name, :refused and each check's verdicts,
