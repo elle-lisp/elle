@@ -13,4 +13,5 @@ Up: [..](../AGENTS.md)
 - [static.md](static.md) — **Macros: static definitions** A static definition computes a sealed value while the unit compiles, and binds it for macro bodies and for run-time code alike.
 - [syntax.md](syntax.md) — **Macros: syntax as data** A transformer reads its arguments as syntax objects: each node's kind, children, span and binding, through the `syntax/` operations.
 - [types.md](types.md) — **Macros: types and signals** A macro reads no inferred type or signal: it places each argument once, writes the question as a dispatch, and the fold answers.
+- [values.md](values.md) — **Macros: the macro value** A macro is a heap value of type `:macro`: its name, parameter list, template, and a transformer slot its first expansion fills.
 - [walks.md](walks.md) — **Macros: body walks** A transformer may expand a subform until only special forms and calls remain, which a transform over a whole body needs.

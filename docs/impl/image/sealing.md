@@ -1,6 +1,6 @@
 # Sealing
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 What an image's body may hold, what the hydrating instance rebuilds for itself,
 and what fails the dump.
@@ -21,6 +21,7 @@ construction.
 |---------------------|-----|
 | `Pair`, `LString`, `LArray`, `LBytes`, `LSet`, `LStruct`, `Syntax`, `Parameter` | region-native payloads |
 | closure templates and closure instances | a closure's env is an inline `RegionSlice<Value>` |
+| `Macro` | five values, each of a kind this table admits |
 | keywords and symbols | a payload is a stable name hash |
 | native-fns | a dense `prim_id`, remapped by name |
 | ints and floats | immediates |
@@ -214,10 +215,8 @@ after boot ([bytes](../send/bytes.md)).
 
 ## Macros persist whole
 
-A manifest macro entry carries its parameter lists, its template syntax (a
-body value), and its transformer cache's body location. The filled caches —
-ordinary closures — hydrate without recompiling, preserving the hygiene
-property the lazy fill exists for. The persisted transformer is the one
-compiled in a real expansion context, which is exactly what later compiles
-reuse in a source boot. A cache the boot never filled stays empty and fills
-lazily as today.
+A macro value crosses as body data: its name, its parameter list, its template
+and its transformer slot ([the macro value](../../macros/values.md)). A filled
+slot hydrates without a recompile, so it keeps the transformer that a real
+expansion context compiled, which is what later compiles reuse under a source
+boot. An empty slot hydrates empty and fills lazily, as under a source boot.

@@ -1,6 +1,6 @@
 # Booting from an image
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-12-01 -->
 
 What the boot configuration carries, how `elle image dump-boot` writes it, and
 how a fresh instance starts from it.
@@ -19,8 +19,8 @@ without running the front end again:
 
 - core.lisp's exports, which reach user code through `PrimitiveMeta` and macro
   bodies through the expander's `core_env`;
-- prelude.lisp's macros, each a parameter list, a template tree and a lazily
-  filled transformer;
+- prelude.lisp's macros, each a macro value
+  ([the macro value](../../macros/values.md));
 - stdlib.lisp's exports, which reach user code through `PrimitiveMeta` and
   macro bodies through `eval_meta`.
 
@@ -29,22 +29,20 @@ part every process already rebuilds for itself. A native-fn is an immediate
 whose id hydration remaps by name ([the image file](format.md)).
 
 The [foundations](foundations.md) sealed all three: exports are
-closures and parameters over region-native code payloads, and a macro is its
-template tree. So the boot image's root is one immutable struct, and its fields
-are ordinary body data:
+closures and parameters over region-native code payloads, and a macro is a
+sealed value over its template tree. So the boot image's root is one immutable
+struct, and its fields are ordinary body data:
 
 | Key | Value |
 |-----|-------|
 | `:sources` | the digest of the three sources this image was built from |
 | `:core` | core.lisp's export struct |
 | `:stdlib` | stdlib.lisp's export struct |
-| `:macros` | a struct of macro name to macro entry |
+| `:macros` | an array of the macro values, in name order |
 
-A macro entry is a struct of its own: `:params` carries the parameter list as
-written, a syntax tree, `:template` carries the template tree, and
-`:transformer` carries the compiled transformer or nil. A transformer the boot never compiled
-hydrates absent and fills lazily, exactly as it does under a source boot
-([sealing](sealing.md)).
+Each macro carries its own name, so the array needs no keys. A transformer the
+boot never compiled hydrates as an empty slot and fills lazily, exactly as it
+does under a source boot ([sealing](sealing.md)).
 
 ## The manifest is body data
 
@@ -116,9 +114,9 @@ exists, and installs into the same structures a source boot writes:
 6. Install `:stdlib` into `PrimitiveMeta` and `eval_meta`.
 
 Steps 4 and 6 are the tails of `compile_core` and `init_stdlib`. Step 5 leaves
-the hydrated template trees where they are. The hydrated region is a process
-root, so it outlives every expansion that reads a template, and a copy into the
-expander's own template arena would buy nothing.
+the hydrated macros where they are. The hydrated region is a process root, so
+it outlives every expansion that reads a macro, and a copy into the expander's
+own template arena would buy nothing.
 
 Step 5 raises no counter. A scope id names the unit that minted it
 ([syntax.md](../syntax.md)), and a hydrating instance never expands the
@@ -128,7 +126,8 @@ raise either.
 
 The expander reads a template and never writes one, because it copies as it
 stamps scopes ([the syntax tree](../syntax.md)). So a template's pages stay clean,
-and every process mapping the image shares them.
+and every process mapping the image shares them. The one write is the fill of
+an empty transformer slot, which dirties the page of that macro alone.
 
 ## The embedded blob
 

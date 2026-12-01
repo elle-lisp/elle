@@ -1,6 +1,6 @@
 # Macros: a macro is a binding
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-12-01 -->
 
 A name binds a macro as it binds any value, and a form is a macro call when its head resolves to a static binding that holds a macro.
 
@@ -59,8 +59,9 @@ longer a local function of that spelling.
 
 ## A macro is a value
 
-A macro has a type of its own: `type-of` answers `:macro`. The value holds the
-parameter lists, the template and the compiled transformer. In value position,
+A macro has a type of its own: `type-of` answers `:macro`. The value holds its
+name, its parameter list, its template and its compiled transformer
+([values.md](values.md)). In value position,
 a macro's name evaluates to the macro, so a program stores it, passes it,
 returns it and exports it in a module's struct.
 
