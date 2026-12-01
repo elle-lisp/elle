@@ -1,4 +1,4 @@
-// audited: 2026-11-22
+// audited: 2026-12-01
 //! The core.lisp bootstrap: compile and run the core module before any compile context exists, and the exports a boot leaves.
 //!
 //! src/pipeline/overview.md
@@ -214,9 +214,9 @@ pub(super) fn compile_core(
 
     install_core_exports(exports_val, symbols, meta, expander);
 
-    // core.lisp's tree has done its work: nothing beyond this point reads it,
-    // and the macros it might have defined were copied to the template arena
-    // as they were registered.
+    // core.lisp's tree has done its work: nothing beyond this point reads it.
+    // A macro core.lisp defined would live in a region of its own, which
+    // frees when `bare_expander`, its one holder, drops.
     unsafe { (*heap_ptr).decref_region_if_present(syntax_arena.region()) };
     exports_val
 }

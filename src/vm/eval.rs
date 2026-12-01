@@ -1,4 +1,4 @@
-// audited: 2026-11-11
+// audited: 2026-12-01
 //! Runtime eval instruction handler.
 //!
 //! Compiles and executes a datum (quoted value) at runtime.
@@ -123,9 +123,9 @@ fn eval_in_arena(
             e
         }
     };
-    // Point the cached expander at THIS eval's working arena; its macro
-    // templates stay in the instance's template arena. A macro body it
-    // compiles grafts as this form does.
+    // Point the cached expander at THIS eval's working arena; each of its
+    // macros lives in a region of its own, which its handle holds. A macro
+    // body it compiles grafts as this form does.
     expander.set_arena(arena);
     expander.set_graft(graft);
 

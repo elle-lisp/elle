@@ -43,8 +43,8 @@ so a walk states its own logic and not a match over every kind.
 [The expander](expand/overview.md) rewrites macro calls until no macro heads a
 form. It is built over the heap of the VM its transformers run on, and the
 pipeline calls `Expander::expand`. A macro comes from a `defmacro` form, or
-from `Expander::define_macro`, which builds the macro value in the template
-arena ([the macro value](../../docs/macros/values.md)):
+from `Expander::define_macro`, which builds the macro value in a region of
+its own ([the macro value](../../docs/macros/values.md)):
 
 ```rust
 let mut expander = Expander::on_vm(&mut vm);

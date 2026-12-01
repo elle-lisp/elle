@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! The syntax node: a region-resident, `Copy` tree node.
 //!
 //! docs/impl/syntax.md owns the model. Every payload here is a
@@ -201,9 +201,8 @@ impl Syntax {
     /// Every node, child slice, string payload, and scope set is rebuilt in
     /// the destination, so the copy shares nothing with the source and
     /// outlives it. This is what lets a tree cross an arena boundary: out of
-    /// a macro transformer's scratch into the working arena, out of the
-    /// working arena into the template arena, and out of either into a
-    /// `Value`'s own region.
+    /// a macro transformer's scratch into the working arena, and out of either
+    /// into a `Value`'s own region, such as a macro's.
     pub fn copy_into(&self, arena: &SyntaxArena) -> Syntax {
         let kind = match &self.kind {
             SyntaxKind::Symbol(s) => SyntaxKind::Symbol(arena.text(s)),

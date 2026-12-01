@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-01
 // Where a syntax tree lives and how long: a unit's tree dies with the unit, and a macro template outlives its unit.
 //
 // docs/impl/syntax.md
@@ -50,7 +50,7 @@ fn a_units_syntax_arena_is_freed_with_the_unit() {
 }
 
 /// A macro defined in one unit expands correctly in a later one. Its template
-/// was copied into the instance's template arena as it was registered, so it
+/// was copied into the macro's own region as the macro was defined, so it
 /// survives the death of the working arena the `defmacro` form was read into.
 ///
 /// The REPL path is the one that persists a macro across units:
