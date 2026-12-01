@@ -1,6 +1,6 @@
 # Loops
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 Elle's loop forms are `while`, `forever`, `repeat`, and `each`. All
 support early exit via `break`. See [control.md](control.md) for the
@@ -9,7 +9,8 @@ full control flow picture.
 ## while
 
 Loops while the test is truthy. Returns `nil` unless you `break` with
-a value. The implicit block is named `:while`.
+a value. The implicit block is named `:while`. The body of every loop form is
+a body, so a `def` there binds on each pass ([bindings](bindings.md)).
 
 ```lisp
 (var i 0)

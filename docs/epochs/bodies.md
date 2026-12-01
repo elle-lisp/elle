@@ -32,6 +32,18 @@ after expansion, at every epoch, and the author moves it into a `let` or a
   (assert (string/contains? (get err :message) "a def binds only directly in a body")))
 ```
 
+A loop body is a body at every epoch, so a `def` there compiles and binds on
+each pass. In a file of epoch 16 or earlier, a read before that `def` in the
+loop, or after the loop, finds the binding outside the loop, or none:
+
+```lisp
+(def old-loop "(elle/epoch 16)
+               (defn f [] (while false (def x 1)) x)")
+(let [[ok? err] (protect (compile/whole-module old-loop "<doc>"))]
+  (assert (not ok?) "the read after the loop finds no x")
+  (assert (string/contains? (get err :message) "undefined variable: x")))
+```
+
 ## DefsBeforeReads
 
 Refuses a body whose meaning epoch 18 changes. Epoch 18 binds a name from its
