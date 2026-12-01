@@ -19,6 +19,7 @@ copies each signature fact of a function to a name, and
 |------|---------|
 | Linked call | `s(v, …) :- links(v, g), s(g, …).` for each signature fact `s`: `stored`, `returned`, `itself`, `fresh`, `borrows`, `through`, `borrower`, `owning` and `removes` |
 | Linked call | `s([:typed v t], …) :- links(v, g), s([:typed g t], …).` where `g` is a native that declares by type |
+| Linked call | `links(x, f) :- capture(x, k, a), param(x, i), passes(x, f).` for the instance of the closure `k` that step `a` makes |
 
 `m:f` reads the field `:f` out of `m`, as `(get m :f)` does. A call through it
 is a call through a value, as is a call to a closure that another compilation
@@ -27,6 +28,12 @@ is known before the code that calls through it runs. A closure that captures
 `m` is stamped when it is made, and the body that binds `m` from the binding
 on, when `m` receives its value. The link reads the signature that the code of
 `g` carries, wherever `g` was compiled.
+
+A parameter that its function does not declare mutable is an immutable
+binding. In an instance stamped for the function a call site passes there, the
+parameter holds that function ([indirect](indirect.md)). So a closure that
+captures the parameter is stamped with a link to that function, where the
+closure is made.
 
 A function whose call is linked has a signature that its links decide. A call
 to it names the instance stamped for its links, so its callers link it in turn.
@@ -41,6 +48,12 @@ mutable container. Nor does one name a value that a call returns where no
 binding holds it. A call through any of these is a call whose callee's
 signature the compiler cannot read. A field that holds no function gives no
 link, and the call errors when it runs, before it hands anything over.
+
+In `wrap`, the closure `lw` captures the parameter `g` and calls it. Where a
+call site passes `sized` as `g`, `lw` holds a link from `g` to `sized`, so its
+`r` is fresh. Where a call site passes `head`, `r` is read out of `x`. Where no
+call site passes a function there, `lw` holds no link, and its call reads no
+signature.
 
 In `lm`, the field value `mf` is linked. Where it holds `sized`, whose result
 is fresh, the fiber holds `r` and the store moves it. Where it holds `head`,
@@ -151,3 +164,5 @@ declaration for the list `x`. In `lr`, a link to `drop1` of
   refuses a call to a parameter until that call names its instance
   ([verifier](verifier.md)).
 - A stamp at run time, and the verifier's check of each stamp after the flip.
+- A fact that says a binding is mutable. The clause for a captured parameter
+  reads each parameter as immutable until the facts hold one.
