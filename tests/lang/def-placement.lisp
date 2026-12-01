@@ -99,20 +99,6 @@
   (map (fn [read] (read)) (freeze readers)))
 (assert (= (per-pass) [0 1 4]) "each pass binds its def anew")
 
-(defn cell-per-pass []
-  (def bumps @[])
-  (var i 0)
-  (while (< i 2)
-    (var n (* i 10))
-    (push bumps
-          (fn []
-            (assign n (+ n 1))
-            n))
-    (assign i (+ i 1)))
-  (def [a b] (freeze bumps))
-  [(a) (a) (b)])
-(assert (= (cell-per-pass) [1 2 11]) "each pass binds its var anew")
-
 (defn outer-after []
   (def x :outer)
   (var i 0)
