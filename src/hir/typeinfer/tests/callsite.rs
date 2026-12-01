@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! What a call proves about its callee's parameters when operands and
 //! parameters do not line up, and when the program rebinds a name.
 //!
@@ -52,13 +52,26 @@ fn an_operand_at_or_after_a_splice_proves_nothing() {
 /// A parameter named `length` holds the function the caller passed. The
 /// counter-factual: the result rule matched the primitive table by name, so
 /// the call was typed an int.
+///
+/// The trap: a direct call of `h` grafts its body with the operand in place of
+/// `length`, so the call is typed by that lambda and the name rule never runs.
+/// The value use keeps `h` a call.
 #[test]
 fn a_parameter_named_like_a_primitive_is_an_unknown_function() {
     let err = rejected(
         "(defn h [length s] (%bit-and (length s) 1)) \
-         (h (fn [s] \"x\") \"abc\")",
+         (def f h) (f (fn [s] \"x\") \"abc\")",
     );
     assert!(err.contains("%bit-and"), "{err}");
+}
+
+/// The same for a stdlib wrapper's name: a parameter named `+` holds the
+/// function the caller passed, which answers a string. The counter-factual
+/// typed the call a number, so `%lt` compared a string with an int.
+#[test]
+fn a_parameter_named_like_a_stdlib_wrapper_is_an_unknown_function() {
+    let err = rejected("(defn k [+] (%lt (+ 1 2) 5)) (def f k) (f (fn [a b] \"zz\"))");
+    assert!(err.contains("%lt"), "{err}");
 }
 
 /// A call whose callee reads a 1-slot container calls through a binding of its
