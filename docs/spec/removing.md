@@ -62,7 +62,8 @@ refused. In `rz2`, `z` is read out of `x`, so either may be the removed one. In
 `ps`, `x` is read out of the definition `stack`, and in `pk` out of the
 closure `k`, before a call that removes out of it. In `rf`, `c` refers to `e`,
 which `d` holds, so `c` is refused while it lives, as `u` of
-[removal](removal.md) waits:
+[removal](removal.md) waits. Where nothing reads `c` after the call, it still
+lives while `w`, which it dies with, is used:
 
 ```lisp
 (fn []
@@ -194,7 +195,13 @@ which `d` holds, so `c` is refused while it lives, as `u` of
             :arg   [[:d 0 9]]
             :use   [[:w 2] [:c 2] [:c 4] [:d 4] [:d 6] [:x 6] [:d 7] [:c 8] [:e 8] [:d 9]
                     [:c 10] [:g 11] [:w 12]]}
-    :check (fn [rf] (= [[:c 9]] (removing-refusals rf sigs)))))
+    :check (fn [rf]
+             ; rf with no read of g: c dies with w, which is used at 12.
+             (def unread (merge rf {:read [[:e :d 7]]
+                                    :use (filter (fn [u] (not (contains? |[:c 10] [:g 11]| u)))
+                                                 (rf :use))}))
+             (and (= [[:c 9]] (removing-refusals rf sigs))
+                  (= [[:c 9]] (removing-refusals unread sigs))))))
 
   {:removes-of removes-of :removing-from removing-from :removing-refusals removing-refusals
    :fences [drop1 dig onto pop-top ps pk rz rz2 rf]})
