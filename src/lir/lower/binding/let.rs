@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! The recursive and scoped binding forms: `let` and `letrec`.
 //!
 //! docs/impl/region/cells.md
@@ -40,18 +40,18 @@ impl<'a> Lowerer<'a> {
             // node's decrefs, store the value, then emit them against the
             // now-populated slot.
             //
-            // A compiled cell lives in the binding's stack slot, so it is
-            // registered before `record_region_slot` asks the slot's space
-            // (`value_slot_for`).
+            // A compiled cell lives in the binding's stack slot, so its slot is
+            // claimed before `record_region_slot` asks the slot's space
+            // (`value_slot_for`). The cell itself is minted after the init.
             let bi = self.arena.get(*binding);
             let needs_capture = bi.needs_capture();
             let compiled_cell =
                 bi.compiled_forward_cell(matches!(init.kind, HirKind::Lambda(_)), self.in_lambda);
-            let env_celled = needs_capture && !(self.in_lambda && compiled_cell);
-            let slot = self.allocate_slot_routed(*binding, env_celled);
-            if compiled_cell {
-                self.compiled_cell_bindings.insert(*binding);
-            }
+            let slot = if compiled_cell {
+                self.claim_compiled_cell_slot(*binding)
+            } else {
+                self.allocate_slot(*binding)
+            };
             // EXCEPTION — a captured AND reassigned binding. Its slot holds the
             // cell this binder is about to fill, and a later reassignment repoints
             // that cell. Routing the init's region through the slot makes its
