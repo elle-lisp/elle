@@ -151,6 +151,7 @@
 ["tests/lang/pass-capture.lisp" :residue 0]
 ["tests/lang/views.lisp" :residue 2]
 ["tests/lang/datum.lisp" :residue 0]
+["tests/lang/describe.lisp" :residue 0]
 ["tests/lang/docgen.lisp" :residue 0]
 ["tests/runner/no-datum.lisp" :residue 0]
 ["tests/runner/promote.lisp" :residue 0]
