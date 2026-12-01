@@ -50,6 +50,9 @@ the slot holds. The fill is lazy because the transformer that a real expansion
 context compiles is the one every later compile reuses
 ([sealing.md](../impl/image/sealing.md)).
 
+- The closure lives on the macro's heap. The slot holds a value and names no
+  heap, and nothing finds a value's heap from the value, so a compile context
+  expands only on a VM that shares its heap ([pipeline.md](../pipeline.md)).
 - The slot owns one reference to the closure's region when that region is not
   the macro's own. The macro-scope reclaim counts that reference as held
   ([macroscope.md](../impl/region/macroscope.md)).

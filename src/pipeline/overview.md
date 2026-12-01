@@ -1,6 +1,6 @@
 # Pipeline
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-12-01 -->
 
 The compilation entry points, from source text to bytecode, LIR, HIR or a value, and the compile context they share.
 
@@ -51,8 +51,10 @@ on the VM it does, the REPL layer, and how a unit's signals settle.
 Unless the table says otherwise, an entry point takes
 `(source, symbols, cctx, source_name)` and returns `Result<_, String>`. The
 `analyze` and `eval` families also take the caller's `vm`, between `symbols`
-and `cctx`. `analyze`, `analyze_file` and `eval` expand on that VM, while
-`eval_file` and `eval_all` only run the bytecode on it.
+and `cctx`. `analyze`, `analyze_file` and `eval` expand on that VM, and refuse
+one whose heap is not the compile context's
+([docs/pipeline.md](../../docs/pipeline.md)). `eval_file` and `eval_all` only
+run the bytecode on it.
 
 | Function | Answers | Purpose |
 |----------|---------|---------|
@@ -103,7 +105,8 @@ exports, and the graft policy. Its methods fall into six groups:
   `expander_and_meta` answers the clones alone. Both take the unit's syntax
   arena and its tag, and hand out clones of the expander and the compile
   metadata, the expander begun on the unit. `with_macro_expansion` also takes
-  the `Layer`.
+  the `Layer`. `expander_and_meta` also takes the VM the clones will expand
+  on, and refuses one whose heap is not the context's.
 - **Register**: `register_host_binding` and `register_primitive` reach every
   compile in the instance. `register_stdlib_exports` installs the standard
   library's exports. `register_repl_binding` and `register_repl_macros` reach

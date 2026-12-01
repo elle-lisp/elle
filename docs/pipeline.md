@@ -1,6 +1,6 @@
 # Compilation pipeline
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-12-01 -->
 
 Which VM each entry point expands macros on, why no compile reads another file, and how signal inference settles over a unit.
 
@@ -23,9 +23,12 @@ fiber's withheld capabilities with `CompileCtx::on_behalf_of`, and the macro
 VM's fresh fiber withholds them too.
 
 **The caller's VM.** `eval`, `analyze` and `analyze_file` expand on the VM the
-caller passes, with the clones `CompileCtx::expander_and_meta` answers. `eval`
-then runs the bytecode on that VM as well, so a macro's side effects and the
-program's share one VM. The module loaders compile through `eval`, so a module
+caller passes, with the clones `CompileCtx::expander_and_meta` answers. That VM
+shares the compile context's heap, and `expander_and_meta` refuses a VM on
+another heap, because a transformer the expansion compiles must live on the
+heap of its macro ([the macro value](macros/values.md)). `eval` then runs the
+bytecode on that VM as well, so a macro's side effects and the program's share
+one VM. The module loaders compile through `eval`, so a module
 compiles on the fiber that loads it. `eval` regularizes the form and lowers it
 with the types it inferred, as `compile` does, so a module compiles as its form
 would in a file.
