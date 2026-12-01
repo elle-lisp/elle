@@ -19,7 +19,7 @@ copies each signature fact of a function to a name, and
 |------|---------|
 | Linked call | `s(v, …) :- links(v, g), s(g, …).` for each signature fact `s`: `stored`, `returned`, `itself`, `fresh`, `borrows`, `through`, `borrower`, `owning` and `removes` |
 | Linked call | `s([:typed v t], …) :- links(v, g), s([:typed g t], …).` where `g` is a native that declares by type |
-| Linked call | `links(x, f) :- capture(x, k, a), param(x, i), passes(x, f).` for the instance of the closure `k` that step `a` makes |
+| Linked call | `links(x, f) :- capture(x, k, a), passes(x, f).` for the instance of the closure `k` that step `a` makes |
 
 `m:f` reads the field `:f` out of `m`, as `(get m :f)` does. A call through it
 is a call through a value, as is a call to a closure that another compilation
