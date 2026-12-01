@@ -62,7 +62,66 @@ path and handed `w` on the other, and `r` is released in the copy that holds
 `w`. In `lv`, each pass after the first hands `x` a fresh value, so the head
 has a copy for the first pass and one for the rest. In `bk2` and `l4` of
 [recur](recur.md), and `ck` of [closure](closure.md), each value is in one
-state in each copy.
+state in each copy. `j` of [release](release.md) has no value in two states, so
+the split leaves its facts as they are:
+
+```lisp
+(fn []
+  (def {:fence fence :fence-of fence-of :fence-from fence-from} ((import "../spec.md")))
+  (def {:ownership ownership} ((import "./datalog.md")))
+  (def {:liveness liveness :operand operand} ((import "./liveness.md")))
+  (def release ((import "./release.md")))
+  (def {:releases releases :two-states two-states} release)
+  (def handover ((import "./handover.md")))
+  (def {:handed-over handed-over} handover)
+  (def {:removal removal} ((import "./removal.md")))
+  (def {:captured captured :with-captures with-captures} ((import "./capture.md")))
+
+  (defn split [facts & waits]
+    "FACTS with the steps after each join where a value is live in two states run once per
+     state, under the Split per state rule and each of WAITS."
+    facts)
+
+  (defn at [q s] "The copy of step Q for the state S, a sorted array of owners." [:split q s])
+
+  (defn splits [module name doc want &named prep waits]
+    "The fence NAME of MODULE, built here with the claim DOC: once PREP and the split under
+     WAITS have run, no value is in two states, and the releases are WANT."
+    (def ws (or waits []))
+    (fence-from module name :doc doc
+                :check (fn [facts]
+                         (def all (split ((or prep identity) facts) ...ws))
+                         (def owned (ownership all))
+                         (and (empty? (two-states all owned (liveness all owned ...ws)))
+                              (= (set ...want) (set ...(releases all owned ...ws)))))))
+
+  (def recur-md ((import "./recur.md")))
+  (def held (at 5 [:a]))
+  (def free (at 5 [:fiber]))
+  (def fences
+    [(splits release 'j2 "b is released after the copy of step 5 that the fiber holds it in."
+             [[:a held 6] [:a free 6] [:b free 6]])
+     (splits release 'l "The first pass is peeled, and v is released on the exit from it alone."
+             [[:v (at 2 [:fiber]) 5]])
+     (splits handover 'kv "r is released in the copy where w is handed to it."
+             [[:w 2 3] [:r (at 5 [:fiber]) 6] [:v 6 7]] :prep handed-over)
+     (splits handover 'lv "x is released in the copy of the head for the passes after the first."
+             [[:x (at 3 [:fiber]) 4] [:x (at 3 [:fiber]) 6] [:v 7 8]] :prep handed-over)
+     (splits recur-md 'bk2 "r is released in the copy where the fresh b is handed to it."
+             [[:r (at 5 [:fiber]) 6]])
+     (splits recur-md 'l4 "The first pass is peeled, and xs is released on the exit from it alone."
+             [[:xs (at 7 [:fiber]) 8]])
+     (splits ((import "./closure.md")) 'ck "k and r are released in each copy where the fiber holds them."
+             [[:k (at 6 [:fiber]) (at 7 [:fiber])] [:k (at 7 [:k]) 8] [:r (at 7 [:fiber]) 8]]
+             :prep with-captures :waits [removal operand captured])
+     (fence-from release 'j :doc "With no value in two states, the split changes nothing."
+                 :check (fn [facts] (= facts (split facts))))
+     (fence 'mystery :doc "A fact the split does not know stops it."
+            :facts (put ((fence-of release 'j2) :facts) :mystery [[:b 5]])
+            :check (fn [facts] (not (get (protect (split facts)) 0))))])
+
+  {:split split :fences fences})
+```
 
 ## Not written yet
 

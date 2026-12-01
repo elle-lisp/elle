@@ -120,13 +120,13 @@ pass a value it stored on the last:
     :check (fn [j] (= [[:a 5 6] [:b 4 5]] (releases j (ownership j))))))
 
   (def j2 (fence 'j2
-    :doc "A value live after a join in two states is refused, and the value dead after it is not."
+    :doc "The Join clause finds a value live after a join in two states, and not the value dead after it."
     :facts (put j:facts :use [[:a 3] [:b 3] [:b 4] [:a 5] [:b 5]])   ; (length b) at 5
     :check (fn [j2] (and (= [[:b 5]] (two-states j2 (ownership j2) (liveness j2 (ownership j2))))
                          (empty? (two-states j:facts (ownership j:facts)
                                              (liveness j:facts (ownership j:facts))))))))
 
-  (def l (fence 'l :doc "A loop that stores a value and uses it again is refused at its head."
+  (def l (fence 'l :doc "A loop that stores a value and uses it again has it in two states at its head."
     :source "(defn l [xs]
   (def acc @[])        ; 0  acc is made
   (def v (array 1))    ; 1  v is made

@@ -113,7 +113,7 @@ value. [Split](split.md) runs the steps after each such join once per state:
                  handed-over)))
 
   (def lv (fence 'lv
-    :doc "A loop that starts from a value used after it is refused at its head."
+    :doc "A loop that starts from a value used after it has two states at its head."
     :source "(defn lv [c]
   (def v (array 1))           ; 0  v is made
   (def @x v)                  ; 1  v jumps to x
