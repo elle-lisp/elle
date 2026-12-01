@@ -81,6 +81,11 @@ declaration for the list `x`. In `lr`, a link to `drop1` of
     ; s(v, ...) :- links(v, g), s(g, ...).  s([:typed v t], ...) :- links(v, g), s([:typed g t], ...).
     (reduce (fn [acc v] (passing acc v (get links v))) sigs (keys links)))
 
+  (defn links-at [maker passes k]
+    "The links of the closure K that MAKER makes: a struct from each parameter K captures to
+     the function that PASSES, a struct, holds for it, under the Linked call rule."
+    {})
+
   (def msigs {:fresh [:sized] :returned [[:head 0]]})
 
   (def lm (fence 'lm :doc "A link to sized makes r fresh, a link to head reads r out of x, and no link reads nothing."
@@ -105,6 +110,45 @@ declaration for the list `x`. In `lr`, a link to `drop1` of
              (and (= [[:acc 0] [:r 1]] (sized :alloc))
                   (empty? (refusals sized (ownership sized)))
                   (= [[:r :x 1]] ((after {:mf :head}) :read))
+                  (empty? ((after {}) :read))))))
+
+  (def wrapped "(defn wrap [g]
+  (defn lw [x]                ; wrap 0  lw is made, and captures g
+    (def acc @[])             ; lw 0  acc is made
+    (def r (g x))             ; lw 1  x is lent to g, and r is its result
+    (push acc r)              ; lw 2  r is stored into acc
+    acc)                      ; lw 3  acc is returned   lw 4  the exit
+  lw)                         ; wrap 1  lw is returned   wrap 2  the exit")
+
+  (def wrap (fence 'wrap :doc "Where a call site passes sized as g, the closure lw links g to sized, and no other closure does."
+    :source wrapped
+    :facts {:next [[0 1] [1 2]] :param [[:g 0]] :alloc [[:lw 0]] :capture [[:g :lw 0]]
+            :return [[:lw 1]]}
+    :check (fn [wrap]
+             (and (= {:g :sized} (links-at wrap {:g :sized} :lw))
+                  (= {} (links-at wrap {} :lw))
+                  (= {} (links-at wrap {:g :sized} :other))))))
+
+  (def lw (fence 'lw :doc "A link from the captured g to sized makes r fresh, a link to head reads r out of x, and no link reads nothing."
+    :source wrapped
+    :facts {:next     (steps 4)
+            :param    [[:x 0]]
+            :free     [:g]
+            :captured [:g]
+            :alloc    [[:acc 0]]
+            :built    [[:acc 0]]
+            :call     [[:r :g 1]]
+            :arg      [[:x 0 1]]
+            :store    [[:r :acc 2]]
+            :use      [[:x 1] [:acc 2] [:r 2]]
+            :return   [[:acc 3]]}
+    :check (fn [lw]
+             (defn after [passes]
+               ((after-calls (linking msigs (links-at wrap:facts passes :lw))) lw))
+             (def sized (after {:g :sized}))
+             (and (= [[:acc 0] [:r 1]] (sized :alloc))
+                  (empty? (refusals sized (ownership sized)))
+                  (= [[:r :x 1]] ((after {:g :head}) :read))
                   (empty? ((after {}) :read))))))
 
   (def nsigs {:stored (stored-of :note ((fence-of stored 'note) :facts))})
@@ -154,7 +198,7 @@ declaration for the list `x`. In `lr`, a link to `drop1` of
              (def dsigs {:removes [[:drop1 [:param 0]]]})
              (= [[:x 2]] (removing-refusals lr (linking dsigs {:md :drop1}))))))
 
-  {:linking linking :fences [lm ln lo lt lr]})
+  {:linking linking :links-at links-at :fences [wrap lw lm ln lo lt lr]})
 ```
 
 ## Not written yet
