@@ -1,6 +1,6 @@
 # Macros: syntax as data
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 A transformer reads its arguments as syntax objects: each node's kind, children, span and binding, through the `syntax/` operations.
 
@@ -114,7 +114,8 @@ the node under `:syntax`.
 (def src "(defmacro named [form]\n  (if (= (syntax/kind form) :symbol) form (syntax/error form \"wants a name\")))\n(named (f 1))")
 (let [[ok? err] (protect (compile/whole-module src "<doc>"))]
   (assert (not ok?))
-  (assert (string/contains? (get err :message) "<doc>:3:8: macro 'named': wants a name")))
+  (assert (= (get err :message) "macro 'named': wants a name"))
+  (assert (= [(get err :line) (get err :col)] [3 8])))
 
 (defmacro caught (form)
   (let [[_ err] (protect (syntax/error form "no"))]

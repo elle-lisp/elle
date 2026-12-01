@@ -50,7 +50,10 @@ on the VM it does, the REPL layer, and how a unit's signals settle.
 ## Interface
 
 Unless the table says otherwise, an entry point takes
-`(source, symbols, cctx, source_name)` and returns `Result<_, String>`. The
+`(source, symbols, cctx, source_name)` and returns `LResult<_>`. A compile
+that fails answers its first error with the error's kind and location
+([errors](../error/overview.md)). A run that fails answers an
+`ExecutionError` that holds the VM's report. The
 `analyze` and `eval` families also take the caller's `vm`, between `symbols`
 and `cctx`. `analyze`, `analyze_file` and `eval` expand on that VM, and refuse
 one whose heap is not the compile context's
@@ -146,7 +149,7 @@ expanded forms
     │  classify_form: Def, Var, Signal or Expr
     ▼
 Analyzer: bind_primitives, core_env, analyze_file
-    │  the first collected error ends the compile, as file:line:col: message
+    │  the first collected error ends the compile, as that LError
     ▼
 HIR: one Letrec
     │  hir::regularize, in this order:

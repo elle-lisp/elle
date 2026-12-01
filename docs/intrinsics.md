@@ -1,6 +1,6 @@
 # Intrinsics
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-12-01 -->
 
 Intrinsics are silent bytecode operations prefixed with `%`. A `%`-intrinsic
 in **call position** is a compile-time type-checked request for the fast
@@ -61,11 +61,12 @@ through the file front end and returns the error it reports:
 ```
 
 `eval` compiles a form as a file compiles it, so it refuses the same misuse,
-with an `:eval-error`:
+with a `:compile-error` ([errors](errors.md)):
 
 ```lisp
 (let [[ok? err] (protect (eval (quote (%add "a" 3))))]
   (assert (not ok?) "eval refuses the site")
+  (assert (= (get err :error) :compile-error))
   (assert (string/contains? (get err :message)
                             "%add: operand 1 is not a proven number")))
 ```

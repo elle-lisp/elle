@@ -1,6 +1,6 @@
 # Error Handling
 
-<!-- audited: 2026-11-28 -->
+<!-- audited: 2026-12-01 -->
 
 Errors in Elle are values signaled via fibers. By convention, error values
 are structs `{:error :keyword :message "string"}`, but `(error val)` accepts
@@ -118,10 +118,11 @@ form is anything else does not compile, and the error points at that form:
 ```lisp
 (defn compile-error [src]
   (let [[ok? err] (protect (compile/whole-module src "<doc>"))]
-    (if ok? nil (get err :message))))
+    (if ok? nil err)))
 
-(assert (string/contains? (compile-error "(try (/ 1 0)\n  (rescue e :caught))")
-                          "<doc>:2:3: macro 'try'"))
+(let [err (compile-error "(try (/ 1 0)\n  (rescue e :caught))")]
+  (assert (string/starts-with? err:message "macro 'try'"))
+  (assert (= [err:line err:col] [2 3])))
 (assert (compile-error "(try 42)") "a body with no catch clause")
 ```
 
@@ -167,7 +168,8 @@ expression succeeds, and returns `nil` when the expression errors.
 The binding is one `[name expr]` pair. Any other shape does not compile:
 
 ```lisp
-(assert (string/contains? (compile-error "(when-ok [x] x)") "macro 'when-ok'"))
+(assert (string/contains? (get (compile-error "(when-ok [x] x)") :message)
+                          "macro 'when-ok'"))
 ```
 
 ## defer — guaranteed cleanup
@@ -269,6 +271,54 @@ Errors bubble up through the call stack until caught.
 (assert (= person-err:error :invalid))
 (assert (= person-err:reason :negative-age))
 (assert (= person-err:value -5))
+```
+
+## Compile errors
+
+A form that does not compile raises an error at the call that compiled it:
+`eval`, a module load, or a `compile/` primitive. The error states its
+position in fields, never in `:message`:
+
+| Field | Holds |
+|-------|-------|
+| `:error` | `:compile-error` |
+| `:message` | What is wrong, with no position and no prefix |
+| `:code` | The code `elle lint` reports for the same failure, such as `"E004"` |
+| `:file`, `:line`, `:col` | Where the form at fault starts |
+
+`compile/read-forms` reads source text into forms that keep their positions,
+and `eval` compiles such a form where the text placed it:
+
+```lisp
+(def probe (first (compile/read-forms "(+ 1\n  (letrec [x 1 x 2] x))" "probe.lisp")))
+(def [probe-ok? probe-err] (protect (eval probe)))
+(assert (not probe-ok?))
+(assert (= probe-err:error :compile-error))
+(assert (= [probe-err:file probe-err:line probe-err:col] ["probe.lisp" 2 16]))
+(assert (= probe-err:code "E004"))
+(assert (string/starts-with? probe-err:message "duplicate binding 'x'"))
+```
+
+A module that does not compile fails its load the same way:
+
+```lisp
+(def [load-ok? load-err]
+  (protect (import/load-source "broken.lisp" "(fn []\n  (nosuch 1))")))
+(assert (not load-ok?))
+(assert (= load-err:error :compile-error))
+(assert (= [load-err:file load-err:line load-err:col] ["broken.lisp" 2 4]))
+(assert (= load-err:code "E001"))
+(assert (= load-err:message "undefined variable: nosuch"))
+```
+
+A datum that `quote` or `read` built carries no position, so an error in it
+has no `:file`, `:line` or `:col`:
+
+```lisp
+(def [_ datum-err] (protect (eval '(nosuch 1))))
+(assert (= datum-err:error :compile-error))
+(assert (= datum-err:message "undefined variable: nosuch"))
+(assert (nil? datum-err:line))
 ```
 
 ## protect vs try/catch vs defer
