@@ -1,4 +1,4 @@
-(elle/epoch 19)
+(elle/epoch 20)
 # audited: 2026-11-29
 ## elle test — what the runner keeps of a form that missed its deadline: a
 ## photograph of every thread, the last line it printed, and its output.

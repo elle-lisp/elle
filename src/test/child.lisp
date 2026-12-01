@@ -1,4 +1,4 @@
-(elle/epoch 19)
+(elle/epoch 20)
 # audited: 2026-11-29
 ## elle test — a file as its own process: the child's argv, the run to its end
 ## or its deadline, the row its exit status becomes, and the file with a sidecar

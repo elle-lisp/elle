@@ -1,4 +1,4 @@
-(elle/epoch 19)
+(elle/epoch 20)
 # audited: 2026-11-29
 ## elle test — --promote: render an ad-hoc form's syntax into <corpus>/<name>.lisp.
 ## docs/test-cli.md
