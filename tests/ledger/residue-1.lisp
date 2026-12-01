@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # The runner's residue ledger, part 1 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/cli/argv.lisp" :residue 0]
@@ -56,6 +56,7 @@
 ["tests/impl/caps-spawn-gpu.lisp" :residue 0]
 ["tests/impl/compile-analyze-model.lisp" :residue 0]
 ["tests/impl/compile-captures.lisp" :residue 0]
+["tests/impl/compile-kinds.lisp" :residue 21]
 ["tests/impl/compile-lir.lisp" :residue 5]
 ["tests/impl/compile-primitives.lisp" :residue 0]
 ["tests/impl/concat-linear.lisp" :residue 30]
@@ -91,6 +92,8 @@
 ["tests/impl/graft-off.lisp" :residue 0]
 ["tests/impl/graph-bench.lisp" :residue 0]
 ["tests/impl/hoist-slot-limit.lisp" :residue 0]
+["tests/impl/image-bytes.lisp" :residue 0]
+["tests/impl/image-bytes-signal.lisp" :residue 0]
 ["tests/impl/intrinsics-freeze-region.lisp" :residue 0]
 ["tests/impl/io-backend-drop-pending.lisp" :residue 0]
 ["tests/impl/io-cancel-workers.lisp" :residue 6]
@@ -107,4 +110,5 @@
 ["tests/impl/jit-error-park.lisp" :residue 2]
 ["tests/impl/jit-lbox-param-noyield.lisp" :residue 0]
 ["tests/impl/jit-lbox-param-repro.lisp" :residue 0]
+["tests/impl/jit-registry-syncjit.lisp" :residue 0]
 ["tests/impl/jit.lisp" :residue 0]

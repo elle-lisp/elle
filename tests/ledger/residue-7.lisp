@@ -1,5 +1,5 @@
 (elle/epoch 20)
-# audited: 2026-11-29
+# audited: 2026-11-30
 # The runner's residue ledger, part 7 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/lang/gun-mesh-reads.lisp" :residue 2336 :note
@@ -61,6 +61,7 @@
 ["tests/lang/http.lisp" :residue 148]
 ["tests/lang/http-sse.lisp" :residue 457]
 ["tests/lang/hygiene.lisp" :residue 2]
+["tests/lang/iflet.lisp" :residue 3]
 ["tests/lang/import-again.lisp" :residue 0]
 ["tests/lang/import-answer.lisp" :residue 8]
 ["tests/lang/import-cache.lisp" :residue 0]
@@ -92,11 +93,14 @@
 ["tests/lang/literal-fresh.lisp" :residue 0]
 ["tests/lang/literal-macro.lisp" :residue 0]
 ["tests/lang/literal-var.lisp" :residue 9]
+["tests/lang/loop-alias-reread.lisp" :residue 0]
 ["tests/lang/macro-effects.lisp" :residue 0]
+["tests/lang/macro-params.lisp" :residue 0]
 ["tests/lang/macro-purity.lisp" :residue 0]
 ["tests/lang/macro-rest.lisp" :residue 0]
 ["tests/lang/macros.lisp" :residue 6]
 ["tests/lang/mask-exec-routes.lisp" :residue 0]
+["tests/lang/match-array-overlap.lisp" :residue 5]
 ["tests/lang/match-guards.lisp" :residue 2]
 ["tests/lang/matching.lisp" :residue 5]
 ["tests/lang/match-or.lisp" :residue 0]
