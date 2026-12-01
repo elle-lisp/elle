@@ -174,7 +174,22 @@ leaves its facts as they are:
                :store [[:a :acc 3]]
                :pass  [[:a :x 4]]
                :use   [[:acc 3] [:a 3] [:x 5] [:acc 6]]}
-       :check (accepts [[:x (at 5 [:fiber]) 6] [:acc 6 7]]))])
+       :check (accepts [[:x (at 5 [:fiber]) 6] [:acc 6 7]]))
+     (fence 'mc :doc "Two containers on one edge are one state, so b is split, and released where the fiber holds it."
+       :source "(defn mc [c d]
+  (def a @[])                      ; 0  a is made
+  (def e @[])                      ; 1  e is made
+  (def b (array 1))                ; 2  b is made
+  (if c                            ; 3  the test
+    (if d (push a b) (push e b))   ; 4  the test   5  b is stored into a   6  into e   7  the join
+    (length b))                    ; 8  b is used
+  (length b)                       ; 9  b is used, where the paths join
+  (+ (length a) (length e)))       ; 10  a and e are used   11  the exit"
+       :facts {:next  [[0 1] [1 2] [2 3] [3 4] [4 5] [4 6] [5 7] [6 7] [3 8] [7 9] [8 9] [9 10] [10 11]]
+               :alloc [[:a 0] [:e 1] [:b 2]]
+               :store [[:b :a 5] [:b :e 6]]
+               :use   [[:a 5] [:b 5] [:e 6] [:b 6] [:b 8] [:b 9] [:a 10] [:e 10]]}
+       :check (accepts [[:b (at 9 [:fiber]) 10] [:a 10 11] [:e 10 11]]))])
 
   {:split split :fences fences})
 ```
