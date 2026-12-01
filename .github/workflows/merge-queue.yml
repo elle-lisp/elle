@@ -205,20 +205,10 @@ jobs:
     runs-on: ubuntu-latest
     if: always()
     steps:
-      - name: Check QA
-        if: needs.qa.result == 'failure'
-        run: exit 1
-      - name: Check the producers
-        if: needs.producers.result == 'failure'
-        run: exit 1
-      - name: Check the charge
-        if: needs.charge.result == 'failure'
-        run: exit 1
-      - name: Check the language suite
-        if: needs.lang.result == 'failure'
-        run: exit 1
-      - name: Check the implementation suite
-        if: needs.impl.result == 'failure'
+      # A job a cancel stops reports `cancelled` rather than `failure`
+      # (docs/analysis/ci.md).
+      - name: Fail on a job that failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
       - name: Success
         run: echo "All checks passed"

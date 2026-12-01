@@ -1,4 +1,4 @@
-// audited: 2026-11-28
+// audited: 2026-11-30
 //! The CI workflow files, the jobs in them, and the steps in a job.
 //!
 //! docs/analysis/ci.md
@@ -44,12 +44,44 @@ pub fn job_needs(body: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// The jobs a gate job fails on, from its `needs.NAME.result` conditions.
+/// The jobs a gate job reads one at a time, from its `needs.NAME.result`
+/// conditions. `needs.*.result` names no job, so it is not one of them.
 #[allow(dead_code)]
 pub fn enforced_results(gate: &str) -> BTreeSet<String> {
     gate.split("needs.")
         .skip(1)
         .filter_map(|rest| rest.split_once(".result").map(|(name, _)| name.to_string()))
+        .filter(|name| name != "*")
+        .collect()
+}
+
+/// The results a gate fails on, over every job it waits for: a job that
+/// failed, and a job a cancel stopped. A job a `source` gate skipped passes.
+#[allow(dead_code)]
+pub const GATE_FAILS_ON: [&str; 2] = ["cancelled", "failure"];
+
+/// The results that fail a gate job through `needs.*`: each
+/// `contains(needs.*.result, 'R')` in the condition of a step that runs
+/// `exit 1`.
+#[allow(dead_code)]
+pub fn failing_results(gate: &str) -> BTreeSet<String> {
+    const OPEN: &str = "contains(needs.*.result, '";
+    job_steps(gate)
+        .iter()
+        .filter(|step| step.lines().any(|l| l.trim() == "run: exit 1"))
+        .filter_map(|step| {
+            step.lines()
+                .map(|l| l.trim().trim_start_matches("- "))
+                .find_map(|l| l.strip_prefix("if:"))
+                .map(str::to_string)
+        })
+        .flat_map(|condition| {
+            condition
+                .split(OPEN)
+                .skip(1)
+                .filter_map(|rest| rest.split_once('\'').map(|(r, _)| r.to_string()))
+                .collect::<Vec<_>>()
+        })
         .collect()
 }
 

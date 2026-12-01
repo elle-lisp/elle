@@ -1,6 +1,6 @@
 # CI and Triage
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-11-30 -->
 
 CI structure and failure diagnosis.
 
@@ -54,6 +54,11 @@ Every job starts with QA, and QA's last step cancels the run when an earlier
 step fails. A change that fails QA holds the matrix's runners for QA's minutes,
 not for the matrix's hour. A gate that held the matrix until QA passed would add
 QA's length to every run that passes.
+
+The cancel stops every unfinished job, QA included, and each reports
+`cancelled`. So `All Checks Passed` fails on a job that failed or was
+cancelled, and passes one a `source` gate skipped
+([workflows.rs](../../tests/integration/workflows.rs)).
 
 The prose checks run first inside QA. [prose.rs](../../tests/prose.rs) holds
 every stamped file to the parts of [the policy](../../DOCUMENTATION.md) a
@@ -240,8 +245,7 @@ too.
 
 The suites run in `$(JOBS)` batches side by side. On CI the
 Makefile reads that count from the runner — `nproc`, or `getconf
-_NPROCESSORS_ONLN` where `nproc` is absent, which is every macOS runner. It does
-not write a number down.
+_NPROCESSORS_ONLN` where `nproc` is absent, which is every macOS runner.
 
 GitHub does not give every runner the same machine, and it re-sizes them
 without notice. A constant chosen for one runner over-subscribes another.
@@ -285,9 +289,7 @@ Every other corpus job boots from an image: the blob, or the warm cache on a
 build that carries none. The source boot is what writes the blob, and no other
 job runs a suite on it or compares its bytecode with an image boot's. So
 `Source Boot Tests` runs `make smoke-source-boot`
-([boot.md](../impl/image/boot.md) owns the gate). It sets
-`CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS` for the reason the two backend jobs
-do: the region checks are compiled out of a release build without the flag.
+([boot.md](../impl/image/boot.md) owns the gate).
 
 ### A corpus job's results leave the runner
 
@@ -326,11 +328,11 @@ standing check that every job recording a run uploads its store.
 `All Checks Passed` is the only status check branch protection requires
 ([BRANCH_PROTECTION.md](../../.github/BRANCH_PROTECTION.md)). A new job that
 is missing from that job's `needs` list runs, reports, and cannot block a
-merge. Add the job to `needs` and give it a check step. Leave `qa` out of the
-new job's own `needs`: the job starts with QA, and a failed QA cancels it.
-[workflows.rs](../../tests/integration/workflows.rs) fails when either of the
-first two is missing, and [qa_gate.rs](../../tests/integration/qa_gate.rs) when
-the job waits for QA.
+merge. Add the job to `needs`, and give it no step in the gate: the gate's one
+step reads every job there. Leave `qa` out of the new job's own `needs`: the
+job starts with QA, and a failed QA cancels it. [workflows.rs](../../tests/integration/workflows.rs) fails when the
+job is missing from `needs`, and
+[qa_gate.rs](../../tests/integration/qa_gate.rs) when the job waits for QA.
 
 
 ## Failure triage
