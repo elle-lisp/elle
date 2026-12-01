@@ -1,6 +1,6 @@
 # The relocation point a break opens
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-12-01 -->
 
 A `break` leaves its block early, so its path pays its releases at the break and past the block's exit label.
 
@@ -74,6 +74,35 @@ The pins:
   the soundness complement. Each of these must survive the replica: a value the
   break carries out, one it carries a borrow out of, one a container outside the
   loop still holds, and one a closure captured.
+
+## A pass's cell
+
+A captured binding a loop binds takes a compiled cell on each pass, and the
+pass releases it ([capture cells](cells.md)). A `break` out of the pass jumps
+over that release, and the break window's loop barrier keeps the release in
+the loop. So the break's point takes a copy of it.
+
+The copy releases by region id, as the cell's own release does. Two admissions
+that bind every other copy do not bind it:
+
+| Admission | Why the cell's copy does not need it |
+|-----------|--------------------------------------|
+| A self-cancelling run ([the relocation point](replicate.md)) | No path runs both the copy and the placed release, as the point's own argument says. |
+| The frame-held admission ([held](held.md)) | Nothing reads the cell's box as a value. The frame's slot and the closures that capture the cell hold the box, and each capture is a counted edge. |
+
+A read through the cell borrows the cell's content, and the cell's free
+cascade releases that content. So the point exempts a cell whose binding the
+break's value reads, and that pass's cell strands. The copy also refuses a cell
+that a merge joins to another region, because a later allocation can map that
+region's slot again.
+
+The pins:
+
+- [region-loop-pass-cell-leak.lisp](../../../tests/impl/region-loop-pass-cell-leak.lisp),
+  the reclamation, in its `break` rows.
+- The placement pins in `lir::lower::tests::loops`.
+- [region-capture-cell-loop-uaf.lisp](../../../tests/impl/region-capture-cell-loop-uaf.lisp),
+  the soundness complement: a `break` that carries a read of the pass's cell.
 
 ## The points that cover a break
 

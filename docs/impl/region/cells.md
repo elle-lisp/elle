@@ -1,6 +1,6 @@
 # Capture cells
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 How a captured binding's cell is realized, what a read through one borrows, and where the cell's own release lands.
 
@@ -139,7 +139,8 @@ So a captured binding that a loop's test or body binds takes a compiled cell.
 The analyzer marks it as it binds it, up to the nearest function boundary
 (`BindingInner::is_loop_bound`). Its binder mints the cell on each pass, and
 the cell's release runs on each pass, as the release of any value the pass makes
-does. A closure that outlives the pass holds the cell by its capture incref. A
+does. A `break` out of the pass jumps over that release, and
+[the break's point](breakpoint.md) pays it. A closure that outlives the pass holds the cell by its capture incref. A
 binding inside a lambda that a loop builds is bound once per call of that
 lambda, and keeps the env cell.
 
