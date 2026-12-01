@@ -282,8 +282,10 @@ body of a function, `let`, `letrec`, `block`, `parameterize`, `while` or a
 ```
 
 A loop body is a body on each pass. Each `def` there makes a new binding every
-pass, and the name ends with the pass. `forever` and `repeat` expand to
-`while`, and `each` holds its body in a `let` ([loops](loops.md)).
+pass, and the name ends with the pass. A closure keeps the binding of its own
+pass, a mutable one included, so closures from two passes share nothing.
+`forever` and `repeat` expand to `while`, and `each` holds its body in a `let`
+([loops](loops.md)).
 
 ```lisp
 (defn per-pass []
@@ -295,6 +297,17 @@ pass, and the name ends with the pass. `forever` and `repeat` expand to
     (assign i (+ i 1)))
   (map (fn [read] (read)) (freeze readers)))
 (assert (= (per-pass) [0 1 4]) "each reader keeps the square of its own pass")
+
+(defn counters []
+  (def bumps @[])
+  (var i 0)
+  (while (< i 2)
+    (var n (* i 10))
+    (push bumps (fn [] (assign n (+ n 1)) n))
+    (assign i (+ i 1)))
+  (def [a b] (freeze bumps))
+  [(a) (a) (b)])
+(assert (= (counters) [1 2 11]) "each counter counts its own pass's n")
 
 (assert (string/contains? (compile-error "(defn f [] (while false (def x 1)) x)")
                           "undefined variable: x")

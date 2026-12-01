@@ -1,6 +1,6 @@
 # Capture cells
 
-<!-- audited: 2026-11-18 -->
+<!-- audited: 2026-11-30 -->
 
 How a captured binding's cell is realized, what a read through one borrows, and where the cell's own release lands.
 
@@ -8,10 +8,12 @@ A captured binding lives in a **cell**, and the cell has two realizations. A
 compiled `MakeCaptureCell` sits in the binding's own stack slot. A
 `populate_env` env cell sits in the closure environment, and the code reaches it
 by `StoreCapture`/`LoadCapture`. `BindingInner::compiled_forward_cell` chooses
-the realization for `def`, `var` and `letrec`; `let` takes a compiled cell
-outside a lambda and an env cell inside one. The two realizations differ in
-everything below: where the cell's region comes from, what releases it, and what
-a nested closure loads when it captures the binding.
+the realization for every binder. Outside a function every captured binding
+takes a compiled cell. Inside one, a captured binding that a loop binds and the
+recursive-closure shape take one, and every other captured local an env cell.
+The two realizations differ in everything below: where the cell's region comes
+from, what releases it, and what a nested closure loads when it captures the
+binding.
 
 A cell realizes the 1-slot container of [bindings.md](bindings.md); read that
 first.
@@ -123,95 +125,76 @@ with scrub armed, and
 [region-capture-cell-borrow.lisp](../../../tests/impl/region-capture-cell-borrow.lisp)
 holds them for the implementation suite.
 
-**Env cells in loops: release once per activation, not per iteration.** A
-captured local (a `needs_capture` binding defined inside a lambda) and a captured
-param each get a per-value env cell from `populate_env`, NOT a compiled
-`MakeCaptureCell`. `populate_env` mints a captured local's cell holding NIL,
-under `capture_locals_mask`, and the binder stores the init with `StoreCapture`.
-It wraps a captured param's argument directly in its cell, under
-`capture_params_mask`, with no `StoreCapture`. `populate_env` runs once, when the
-VM creates the activation, so it mints the cell **exactly once per activation**,
-whatever loop binds it. A `let [@s …]` that a loop runs again each iteration
-only re-stores the cell's *content* (`StoreCapture`: incref the new
-content's region, decref the displaced prior).
+**An env cell is minted once per activation, so a loop never binds one.** A
+captured local and a captured param each get a per-value env cell from
+`populate_env`. It mints a captured local's cell holding NIL, under
+`capture_locals_mask`, and the binder stores the init with `StoreCapture`. It
+wraps a captured param's argument directly in its cell, under
+`capture_params_mask`. `populate_env` runs once, when the VM creates the
+activation, so a binder that ran again would only re-store the cell's content.
+Closures made on two passes of a loop would then share one cell, though each
+pass makes a binding of its own ([bindings](../../bindings.md)).
 
-The cell's `DecrefCellRegion`, the release of the cell box's own region, must
-therefore also fire **exactly once per activation**. One carve-out applies. An
-immutable, never-mutated, lambda-initialized `letrec` binding or local `defn` —
-the recursive-closure shape — compiles its forward cell as a `MakeCaptureCell`
-in a plain stack slot, even inside a lambda. That is the top-level route, and it
-lets the closure-cycle merge collapse the cell ([letrec.md](letrec.md)).
-`BindingInner::compiled_forward_cell` is the predicate, and such a binding never
-has an env cell to release.
+So a captured binding that a loop's test or body binds takes a compiled cell.
+The analyzer marks it as it binds it, up to the nearest function boundary
+(`BindingInner::is_loop_bound`). Its binder mints the cell on each pass, and
+the cell's release runs on each pass, as the release of any value the pass makes
+does. A closure that outlives the pass holds the cell by its capture incref. A
+binding inside a lambda that a loop builds is bound once per call of that
+lambda, and keeps the env cell.
 
-The binder that introduced the local decides nothing here; what the binding IS
-decides. Inside a lambda, `def @s`, `let [@s …]` and a `letrec` binding a
-sibling captures are outside the carve-out above, unless the `letrec` init is a
-closure. A `letrec` binding is prebound, so it needs the cell even when
-immutable. All three are the same env cell, minted and released alike.
-Each binder records the cell placeholder that arms the release: the `Let` and
-`Letrec` arms of [`region::infer::walk`](../../../src/hir/region/infer/walk.rs),
-`lower_let` and `lower_letrec`, beside their `Define` twins. A binder that skips
-it leaks the cell and its content per activation. The closure-as-module idiom
-pays it per field, per construction
+A `def` or `var` in a loop body mints its cell in the pre-pass of the `Begin`
+that holds the pass. Functionalization ends that `Begin` with the jump back to
+the loop's head, so a release at the `Begin`'s own node never runs. Such a cell
+takes the end of the pass's body as its base instead.
+
+One more carve-out takes a compiled cell inside a function. An immutable,
+never-mutated, lambda-initialized `letrec` binding or local `defn`, the
+recursive-closure shape, compiles its forward cell as a `MakeCaptureCell` in a
+plain stack slot. That is the top-level route, and it lets the closure-cycle
+merge collapse the cell ([letrec.md](letrec.md)).
+
+The binder decides nothing else here; what the binding IS decides. Inside a
+lambda, `def @s`, `let [@s …]` and a `letrec` binding a sibling captures are
+the same env cell, minted and released alike, unless a loop binds them or the
+carve-out above holds. A `letrec` binding is prebound, so it needs the cell
+even when immutable. Each binder records the cell placeholder that arms the
+release: the `Let` and `Letrec` arms of
+[`region::infer::walk`](../../../src/hir/region/infer/walk.rs), `lower_let` and
+`lower_letrec`, beside their `Define` twins. A binder that skips it leaks the
+cell and its content per activation. The closure-as-module idiom pays it per
+field, per construction
 ([region-let-capture-cell-leak.lisp](../../../tests/impl/region-let-capture-cell-leak.lisp),
 [region-letrec-capture-cell-leak.lisp](../../../tests/impl/region-letrec-capture-cell-leak.lisp)).
 
-The binding-chain `decref_point` extension places a cell-release region's
-release at the binding's last use. When the only use is a capture by a closure
-built inside a loop, that last use sits *inside the loop body*, so the release
-fires every iteration. Take a closure that is **called in place and dies within
-the iteration**. Each iteration nets the cell box region `-1`: `+1` for the
-closure's capture-incref, `-1` for the closure's free-time cascade, `-1` for the
-per-iteration `DecrefCellRegion`. `populate_env` allocates the box once (`+1`),
-so the box dies at the end of iteration 1, and iteration 2 reads the freed and
-recycled cell.
+The env cell's `DecrefCellRegion`, the release of the cell box's own region,
+must fire **exactly once per activation**, as its mint does. The binding-chain
+`decref_point` extension places it at the binding's last use, and a capture by
+a closure built inside a loop puts that use inside the loop body. Take a closure
+called in place that dies within the pass. Each pass then nets the box region
+`-1`: `+1` for the capture incref, `-1` for the closure's free cascade, `-1` for
+the release. The box dies at the end of pass 1, and pass 2 reads the freed and
+recycled cell. That shows as a deref tag mismatch at `capture_cell_get`, and as
+a cascade free under `--trace=guardfree`
+([region-capture-cell-loop-uaf.lisp](../../../tests/impl/region-capture-cell-loop-uaf.lisp)).
 
-That use-after-free shows as a deref tag mismatch at the cell's read
-(`capture_cell_get`) under the plain VM, and as a cascade free under
-`--trace=guardfree`, in a single loop or a nested one. A binding bound
-*between* two nested loops (the `(cap2)` shape,
-[region-capture-cell-loop-uaf.lisp](../../../tests/impl/region-capture-cell-loop-uaf.lisp))
-is one instance. An *escaping* closure does not fault, but only because its
-capture-incref outlives the iteration and masks the over-release as an
-accidental balance.
-
-The rule is a release placement and needs no new mechanism. A cell-release
-region's `decref_point` moves to the **outermost enclosing `While`/`Loop`
-node**, which the lowerer emits *after* the loop. That is the post-loop emission
-point the bound-outside `capture_loop_ext` extension already uses. The hoist is
-sound for every env cell: `populate_env` never re-allocates the box per
-iteration, so a once-per-activation release can only over-keep until the loop
-exits, never mis-free. It composes with the closure-capture incref: an escaping
-closure's reference keeps the box alive past the post-loop `DecrefCellRegion`,
-so the box dies with the last surviving closure rather than at the loop.
-
-Contrast the ordinary value binding. A loop re-allocates a value *bound inside*
-it on every iteration, so that value's release must stay per-iteration. That is
-why the `capture_loop_ext` "bound outside" guard refuses to hoist non-cell
-regions. Env cells are the exception that guard does not cover, because their
-allocation does not depend on the loop.
+The rule is a release placement and needs no new mechanism. An env cell's
+`decref_point` moves to the **outermost enclosing `While`/`Loop` node**, which
+the lowerer emits *after* the loop. The bound-outside `capture_loop_ext`
+extension uses the same post-loop point. The hoist is sound for every env cell,
+because the box is never minted again in the loop. It composes with the capture
+incref: an escaping closure's reference keeps the box alive past the post-loop
+release, so the box dies with the last surviving closure.
 
 The rule is about how many times the release RUNS, so it binds every mechanism
 that places one. A branch whose arms each loop over the cell's holder gives the
 cell a second placement. The arms that do not hold the region's `decref_point`
 get a compensating release of their own, placed after that arm's last use
 ([`region::infer::compensate`](../../../src/hir/region/infer/compensate.rs)).
-Where the arm's use is inside a loop, that point is per-iteration and frees the
-once-per-activation box on iteration 1, exactly as the unhoisted `decref_point`
-does. So the compensating release takes the same hoist, to the outermost
-`While`/`Loop` **contained in that arm**.
-
-A loop that encloses the whole branch is not a point the arm can host, and it
-never reaches this route. The loop-invariant guard refuses such a loop only where
-the loop does not also enclose the holder's def. For an env cell the guard reads the anchor
-set, which holds that def, so a loop around both the def and the branch passes
-the guard. The env-cell loop hoist above excludes that case instead: it moves the
-cell's `decref_point` to the loop's own node, outside every arm of the branch, so
-compensation finds no arm that holds it. `each` splices its body into one arm per
-sequence type, which is how ordinary code reaches this shape;
-[region-capture-cell-loop-uaf.lisp](../../../tests/impl/region-capture-cell-loop-uaf.lisp)
-pins both the direct form and the `each` form.
+Where the arm's use is inside a loop, that point is per-pass and frees the box
+on pass 1, exactly as the unhoisted `decref_point` does. So the compensating
+release takes the same hoist, to the outermost `While`/`Loop` **contained in
+that arm**.
 
 The same fact, that the box is not the slot, decides the other placement rule the
 cell's release meets. A frame that ends in a closure tail call runs nothing the
@@ -279,7 +262,8 @@ moves out to the node of each such arm and loop, by the hoist a 1-slot
 container's content drop takes ([bindings.md](bindings.md)). Last, the release
 lands at or after the value release routed through the cell's slot, which
 loads the cell to unwrap it. Inside a function, a `letrec` mints a compiled
-cell only for the closure-cycle shape ([letrec.md](letrec.md)), and those cells
-keep their scope's base. `region::infer::tests::toplevel` pins the placement, and
+cell only for the closure-cycle shape ([letrec.md](letrec.md)) and for a binding
+a loop binds, and those cells keep their scope's base.
+`region::infer::tests::toplevel` pins the placement, and
 [region-toplevel-capture-release-uaf.lisp](../../../tests/impl/region-toplevel-capture-release-uaf.lisp)
 reads each shape through what still holds it.
