@@ -109,8 +109,8 @@ the split leaves its facts as they are:
              [[:x (at 3 [:fiber]) 4] [:x (at 3 [:fiber]) 6] [:v 7 8]] :prep handed-over)
      (splits recur-md 'bk2 "r is released in the copy where the fresh b is handed to it."
              [[:r (at 5 [:fiber]) 6]])
-     (splits recur-md 'l4 "The first pass is peeled, and xs is released on the exit from it alone."
-             [[:xs (at 7 [:fiber]) 8]])
+     (splits recur-md 'l4 "The first pass is peeled: xs is released on the exit from it alone, and acc in each copy."
+             [[:xs (at 7 [:fiber]) 8] [:acc (at 3 [:fiber]) (at 7 [:fiber])] [:acc (at 7 [:acc]) 8]])
      (splits ((import "./closure.md")) 'ck "k and r are released in each copy where the fiber holds them."
              [[:k (at 6 [:fiber]) (at 7 [:fiber])] [:k (at 7 [:k]) 8] [:r (at 7 [:fiber]) 8]]
              :prep with-captures :waits [removal operand captured])
