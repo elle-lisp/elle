@@ -1,4 +1,4 @@
-// audited: 2026-10-26
+// audited: 2026-12-01
 //! CLI entry point for `elle lint`: the options, the paths a directory holds, and the exit status.
 //!
 //! src/lint/README.md
@@ -88,7 +88,7 @@ pub fn run(args: &[String]) -> i32 {
         }
     }
 
-    println!("{}", linter.format_output());
+    print!("{}", linter.format_output());
 
     if had_errors {
         1

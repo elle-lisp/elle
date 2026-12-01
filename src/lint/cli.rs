@@ -101,21 +101,7 @@ impl Linter {
         self.findings.iter().map(|f| &f.diagnostic).collect()
     }
 
-    /// Check if there are any errors
-    pub fn has_errors(&self) -> bool {
-        self.findings
-            .iter()
-            .any(|f| f.diagnostic.severity == Severity::Error)
-    }
-
-    /// Check if there are any warnings
-    pub fn has_warnings(&self) -> bool {
-        self.findings
-            .iter()
-            .any(|f| f.diagnostic.severity == Severity::Warning)
-    }
-
-    /// Format diagnostics for output
+    /// The text `elle lint` prints, each line ended by a newline.
     pub fn format_output(&self) -> String {
         match self.config.format {
             OutputFormat::Human => self.format_human(),
@@ -162,20 +148,17 @@ impl Linter {
             )
             .collect();
 
-        serde_json::to_string_pretty(&serde_json::json!({
-            "diagnostics": diagnostics
-        }))
-        .unwrap_or_default()
+        let json = serde_json::json!({ "diagnostics": diagnostics });
+        format!("{:#}\n", json)
     }
 
-    /// Get exit code (0 = no errors, 1 = errors, 2 = warnings)
+    /// The exit status, from the findings at or above the configured level:
+    /// 1 for an error, 2 for warnings alone, 0 otherwise.
     pub fn exit_code(&self) -> i32 {
-        if self.has_errors() {
-            1
-        } else if self.has_warnings() {
-            2
-        } else {
-            0
+        match self.shown().map(|f| f.diagnostic.severity).max() {
+            Some(Severity::Error) => 1,
+            Some(Severity::Warning) => 2,
+            _ => 0,
         }
     }
 }
