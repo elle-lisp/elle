@@ -1,6 +1,6 @@
 # Types
 
-<!-- audited: 2026-11-18 -->
+<!-- audited: 2026-12-01 -->
 
 Elle values are 16-byte tagged unions. Every value carries a type keyword
 returned by `type-of` (alias: `type`).
@@ -194,14 +194,14 @@ equivalence* rather than `=`. It agrees with `=` on numbers and on
 mutability: `1` and `1.0` are the same set element, and so are `[1]` and
 `@[1]`. It is reflexive for NaN (by bit pattern) and distinguishes `-0.0`
 from `0.0`, so a collection holding a NaN stays findable in a set that
-contains it. `distinct` raises on a mutable element today
-([#1506](https://github.com/elle-lisp/elle/issues/1506)).
+contains it.
 
 ```lisp
 (assert (= (length (set 1 1.0)) 1))       ; coercion dedups
 (assert (has? (set nan) nan))             ; keys are NaN-reflexive
 (assert (= (hash [1 2]) (hash @[1 2])))   ; mutability is not part of a key
 (assert (= (hash (set 1 2)) (hash (apply set (range 1 3)))) "two sets built apart")
+(assert (identical? (distinct [[1] @[1] 1 1.0]) [[1] 1]) "distinct keeps the first of each key")
 ```
 
 Floats are not permitted as struct keys:
