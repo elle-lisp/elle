@@ -1,7 +1,8 @@
-// audited: 2026-11-19
+// audited: 2026-11-30
 //! The control-flow forms, and the quoted-datum, intrinsic and primitive helpers other forms share.
 //!
 //! docs/impl/hir.md
+//! docs/bindings.md
 
 use super::*;
 use crate::hir::expr::CallArg;
@@ -305,16 +306,16 @@ impl<'a> Analyzer<'a> {
         ))
     }
 
-    /// The `While` node of a loop.
+    /// The `While` node of a loop. The test and the body stand in a loop scope,
+    /// and the body is a body of its own, so a `def` there binds on each pass
+    /// and ends with it.
     fn analyze_loop(&mut self, cond: &Syntax, body: &[Syntax], span: Span) -> Result<Hir, String> {
-        let cond = self.analyze_expr(cond)?;
-        let body = if body.len() == 1 {
-            self.analyze_expr(&body[0])?
-        } else {
-            // Multiple body forms: wrap in implicit begin
-            let (exprs, signal) = self.analyze_each(body)?;
-            Hir::new(HirKind::Begin(exprs), span, signal)
-        };
+        self.push_loop_scope();
+        let parts = self
+            .analyze_expr(cond)
+            .and_then(|cond| Ok((cond, self.analyze_body(body, span)?)));
+        self.pop_scope();
+        let (cond, body) = parts?;
         let signal = cond.signal.combine(body.signal);
         Ok(Hir::new(
             HirKind::While {
@@ -324,6 +325,30 @@ impl<'a> Analyzer<'a> {
             span,
             signal,
         ))
+    }
+
+    /// Open the scope of a loop's test and body. Every local bound inside it
+    /// is bound again on each pass (docs/impl/region/cells.md).
+    fn push_loop_scope(&mut self) {
+        self.push_scope(false);
+        if let Some(scope) = self.scopes.last_mut() {
+            scope.is_loop = true;
+        }
+    }
+
+    /// Whether a loop's scope stands between the current scope and the
+    /// nearest function boundary. A lambda a loop builds is bound once per
+    /// call, so the search stops at the function.
+    pub(super) fn in_loop_body(&self) -> bool {
+        for scope in self.scopes.iter().rev() {
+            if scope.is_loop {
+                return true;
+            }
+            if scope.is_function {
+                return false;
+            }
+        }
+        false
     }
 
     pub(crate) fn analyze_and(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {

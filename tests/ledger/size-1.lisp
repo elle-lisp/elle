@@ -78,7 +78,7 @@
 ["src/hir/analyze/tests/basics.rs" :tokens 3500]
 ["src/hir/anf.rs" :tokens 3500]
 ["src/hir/anf/tests/positions.rs" :tokens 3000]
-["src/hir/arena.rs" :tokens 3500]
+["src/hir/arena.rs" :tokens 3000]
 ["src/hir/dead.rs" :tokens 3000]
 ["src/hir/decision/algo.rs" :tokens 4000]
 ["src/hir/decision/tests/compile.rs" :tokens 3000]

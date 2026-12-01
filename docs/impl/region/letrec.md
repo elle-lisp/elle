@@ -1,6 +1,6 @@
 # The letrec closure-cycle merge
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-11-30 -->
 
 Mutually recursive closures hold each other through forward cells, so RC never reaches zero; the merge collapses the cycle onto one arena.
 
@@ -190,13 +190,15 @@ compiled `MakeCaptureCell`, held in the binding's own stack slot.
 arms. So a cell region is never a phantom (a region with no allocation) and
 never missing (an allocation with no region). A binding **outside** that shape,
 mutated or not lambda-initialized, keeps the runtime `populate_env` env-cell
-route inside a lambda. It has no static slot and no `begin_cell_regions` cell,
-so it refuses the merge.
+route inside a lambda unless a loop binds it ([capture cells](cells.md)). An
+env cell has no static slot and no `begin_cell_regions` cell, so it refuses the
+merge.
 
 At top level every captured binding has a static-slot cell, a reassigned one
-included. An `assign` repoints that cell at a new value, so the cell stops
-holding its closure, and the cycle the merge collapses no longer exists. Gate 2
-therefore refuses a member whose binding is reassigned, wherever it sits.
+included, and so has a captured binding a loop binds inside a lambda. An
+`assign` repoints that cell at a new value, so the cell stops holding its
+closure, and the cycle the merge collapses no longer exists. Gate 2 therefore
+refuses a member whose binding is reassigned, wherever it sits.
 
 **One binding, one cell.** `lower_begin`'s pre-pass descends nested `Begin`s,
 so an inner one reaches a binding the outer one already claimed. It emits

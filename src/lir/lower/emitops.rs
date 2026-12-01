@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-01
 //! Register and slot allocation, instruction emission, and block management for
 //! the LIR lowerer, written through the unit's `LirBuilder`.
 //!
@@ -82,7 +82,7 @@ impl<'a> Lowerer<'a> {
     /// `env_celled` routes an in-lambda binding to the env address space (a
     /// `capture_locals_mask` bit + an env-relative slot, backed by the
     /// `populate_env` cell); `false` gives a plain stack slot.
-    /// [`allocate_compiled_cell_slot`](Self::allocate_compiled_cell_slot) passes
+    /// [`claim_compiled_cell_slot`](Self::claim_compiled_cell_slot) passes
     /// `false`: such a slot holds the `MakeCaptureCell` VALUE, so the env must
     /// not mint a shadow cell for it.
     pub(super) fn allocate_slot_routed(&mut self, binding: Binding, env_celled: bool) -> u16 {
@@ -138,36 +138,36 @@ impl<'a> Lowerer<'a> {
     /// `MakeCaptureCell` — the forward cell a sibling closure captures before
     /// the binding's initializer has run.
     ///
+    /// The one site that mints a forward cell. Both binder forms of a
+    /// mutual-recursion cycle call it — `lower_letrec`'s pre-pass and
+    /// `lower_begin`'s — which is the lowering half of one predicate answering
+    /// for both (`BindingInner::compiled_forward_cell`). A `let` cell is no
+    /// forward cell: `lower_let` claims the slot before its init and mints the
+    /// cell after it, through the same two halves.
+    pub(super) fn allocate_compiled_cell_slot(&mut self, binding: Binding) -> Result<u16, String> {
+        let slot = self.claim_compiled_cell_slot(binding);
+        self.emit_compiled_cell(binding, slot)?;
+        Ok(slot)
+    }
+
+    /// Allocate the slot of `binding`'s COMPILED cell and record the binding,
+    /// without minting the cell.
+    ///
     /// The slot is a plain stack local in every position, because it holds the
     /// cell itself: an env-routed slot would have `populate_env` mint a second,
     /// shadow cell over it. Recording the binding is what lets `value_slot_for`
-    /// name the same address space the allocation used.
+    /// name the same address space the allocation used, so the one site that
+    /// records a compiled cell is the one that routes its slot. The solver pairs
+    /// the same two writes in `record_compiled_cell`.
     ///
-    /// The one site that mints such a cell, so the mint and the recording cannot
-    /// come apart. Both binder forms of a mutual-recursion cycle call it —
-    /// `lower_letrec`'s pre-pass and `lower_begin`'s — which is the lowering half
-    /// of one predicate answering for both (`BindingInner::compiled_forward_cell`).
-    /// The solver pairs the same two writes in `record_compiled_cell`.
-    pub(super) fn allocate_compiled_cell_slot(&mut self, binding: Binding) -> Result<u16, String> {
+    /// A plain stack slot of a reassigned local joins `reassigned_local_slots`.
+    /// A compiled cell's never does: its binding is captured, and the walk
+    /// records a captured binding's writes as the cell's
+    /// (`record_top_level_reassign`).
+    pub(super) fn claim_compiled_cell_slot(&mut self, binding: Binding) -> u16 {
         let slot = self.allocate_slot_routed(binding, false);
         self.compiled_cell_bindings.insert(binding);
-        // One region PER cell (`begin_cell_regions`). Emitting every cell of a
-        // scope against one region slot orphans all but the last minted physical
-        // region (docs/impl/region/model.md).
-        let region = self.cell_region_for(binding);
-        let nil_reg = self.emit_const(ConstRef::Nil)?;
-        let cell_reg = self.fresh_reg();
-        let bi = self.arena.get(binding);
-        let (name, mutated) = (bi.name, bi.is_mutated);
-        self.emit_alloc_in(region, |region| InstrRef::MakeCaptureCell {
-            region,
-            dst: cell_reg,
-            value: nil_reg,
-            name,
-            mutated,
-        });
-        self.emit_binding_store(slot, cell_reg);
-        Ok(slot)
+        slot
     }
 
     /// If `binding` is immutable and `init` is a compile-time constant,

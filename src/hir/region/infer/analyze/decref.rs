@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-11-30
 //! `decref_point` population: the ordered passes that decide, for each region,
 //! the program point its release is emitted at.
 //!
@@ -80,14 +80,23 @@ pub(super) fn populate_decref_points(
     // the binding-chain extension below then lifts it over the binding's own
     // uses. The base matters for a captured-but-never-used binding: without
     // it the region has no `region_data` entry, so no `DecrefRegion` is ever
-    // emitted and the cell's initial reference leaks (Rule 8). A cell a letrec
-    // mints outside a function takes its stores as its base instead: that
-    // letrec can be the whole file (docs/impl/region/cells.md).
+    // emitted and the cell's initial reference leaks (Rule 8). A Begin that ends
+    // a loop's pass with its `recur` bases its cells on the pass's body: the
+    // lowerer emits the Begin's own releases after the jump, where none runs. A
+    // cell a letrec mints outside a function takes its stores as its base
+    // instead: that letrec can be the whole file (docs/impl/region/cells.md).
     let letrec_cells = letrec_cells(hir, info);
     let letrec_cell_regions: rustc_hash::FxHashSet<Region> =
         letrec_cells.iter().map(LetrecCell::region).collect();
+    let mut pass_ends = HashMap::new();
+    if !info.begin_cell_regions.is_empty() {
+        collect_pass_ends(hir, &mut pass_ends);
+    }
     for (begin_id, cells) in &info.begin_cell_regions {
-        let lu = last_use.get(begin_id).copied().unwrap_or(*begin_id);
+        let lu = match pass_ends.get(begin_id) {
+            Some(&body) => body,
+            None => last_use.get(begin_id).copied().unwrap_or(*begin_id),
+        };
         info.region_data.pin_all_to(
             cells
                 .iter()
@@ -484,6 +493,19 @@ pub(super) fn populate_decref_points(
     // release routed through it wherever that finally lands.
     place_letrec_cells(info, &letrec_cells, order, &branches, &iter_scopes);
     settle_exit_points(info, order, break_skip_blocks);
+}
+
+/// Map each `Begin` that ends a loop's pass with its `recur` to the form before
+/// the `recur`, the last that runs ahead of the jump back.
+fn collect_pass_ends(hir: &Hir, out: &mut HashMap<HirId, HirId>) {
+    if let HirKind::Begin(es) = &hir.kind {
+        if let [.., body, last] = es.as_slice() {
+            if matches!(last.kind, HirKind::Recur { .. }) {
+                out.insert(hir.id, body.id);
+            }
+        }
+    }
+    hir.for_each_child(|c| collect_pass_ends(c, out));
 }
 
 /// Raise `r`'s tight last use to `lu` where `lu` falls later.

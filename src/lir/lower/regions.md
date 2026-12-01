@@ -1,6 +1,6 @@
 # The region instructions
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-12-01 -->
 
 The retains and releases the lowerer emits where the region solver put them, and how it saves a release a tail call or a `break` strands.
 
@@ -90,7 +90,8 @@ A release moves or takes a copy only where the frame holds its region alone
 a run that releases a slot's value and stamps the slot `nil`
 (`self_cancelling_run`, [splice/run.rs](splice/run.rs)) is copied. A release
 that a copy will take reads the value route of its binder's slot
-(`replicating_release`).
+(`replicating_release`). A break's copy of a pass's cell is the one exception
+([the break's point](../../../docs/impl/region/breakpoint.md)).
 
 ## An emit
 

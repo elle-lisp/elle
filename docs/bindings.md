@@ -263,9 +263,9 @@ At the prompt, bind them in one `letrec` and destructure it:
 ## Where a def binds
 
 A `def` or `var` binds only where it stands directly in a body. A body is the
-body of a function, `let`, `letrec`, `block`, `parameterize` or a `match` arm,
-or the file. `begin` opens no scope ([control](control.md)), so a `begin` that
-stands directly in a body passes its forms to that body.
+body of a function, `let`, `letrec`, `block`, `parameterize`, `while` or a
+`match` arm, or the file. `begin` opens no scope ([control](control.md)), so a
+`begin` that stands directly in a body passes its forms to that body.
 
 ```lisp
 (defn through-begin []
@@ -281,18 +281,51 @@ stands directly in a body passes its forms to that body.
 (assert (= (scoped) 1) "a parameterize body is a scope of its own")
 ```
 
+A loop body is a body on each pass. Each `def` there makes a new binding every
+pass, and the name ends with the pass. A closure keeps the binding of its own
+pass, a mutable one included, so closures from two passes share nothing.
+`forever` and `repeat` expand to `while`, and `each` holds its body in a `let`
+([loops](loops.md)).
+
+```lisp
+(defn per-pass []
+  (def readers @[])
+  (var i 0)
+  (while (< i 3)
+    (def square (* i i))
+    (push readers (fn [] square))
+    (assign i (+ i 1)))
+  (map (fn [read] (read)) (freeze readers)))
+(assert (= (per-pass) [0 1 4]) "each reader keeps the square of its own pass")
+
+(defn counters []
+  (def bumps @[])
+  (var i 0)
+  (while (< i 2)
+    (var n (* i 10))
+    (push bumps (fn [] (assign n (+ n 1)) n))
+    (assign i (+ i 1)))
+  (def [a b] (freeze bumps))
+  [(a) (a) (b)])
+(assert (= (counters) [1 2 11]) "each counter counts its own pass's n")
+
+(assert (string/contains? (compile-error "(defn f [] (while false (def x 1)) x)")
+                          "undefined variable: x")
+        "a loop body's def ends with the loop")
+```
+
 A `def` anywhere else is a compile error. That is a branch of `if`, `cond` or
-`when`, a `while` body, an `and` or `or` operand, an argument, a binding's
-value, or a `begin` that stands in one of those. A `def` there could be skipped or
-repeated, and a reader could not tell which binding a later read finds. The
-message names the form that holds the `def` and where that form stands. Write
-a `let` or a `block` there instead. A file that declares epoch 16 or earlier
-meets the same error, because no rule moves the `def` ([bodies](epochs/bodies.md)).
+`when`, an `and` or `or` operand, an argument, a binding's value, or a `begin`
+that stands in one of those. A `def` there could be skipped, and a reader could
+not tell which binding a later read finds. The message names the form that
+holds the `def` and where that form stands. Write a `let` or a `block` there
+instead. A file that declares epoch 16 or earlier meets the same error, because
+no rule moves the `def` ([bodies](epochs/bodies.md)).
 
 ```lisp
 (assert (string/contains? (compile-error "(defn f [c] (when c (def x 1)) 2)")
                           "a def binds only directly in a body"))
-(assert (string/contains? (compile-error "(defn f [] (while true (var x 1)))")
+(assert (string/contains? (compile-error "(defn f [c] (and c (var x 1)))")
                           "a var binds only directly in a body"))
 (assert (string/contains? (compile-error "(def k (do (defn inner [] 1) (inner)))")
                           "a def binds only directly in a body"))

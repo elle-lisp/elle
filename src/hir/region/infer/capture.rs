@@ -1,4 +1,4 @@
-// audited: 2026-09-14
+// audited: 2026-12-01
 //! The COMPILED capture cells the walk mirrors from the lowerer's pre-pass, so
 //! each cell's region outlives the binding it holds.
 //!
@@ -9,8 +9,8 @@ use super::*;
 impl RegionInference {
     /// Mirror of `lower_begin`'s collect_preallocate_bindings: a Begin
     /// emits MakeCaptureCell at its HirId iff some reachable Define or
-    /// Destructure binding (reachable via Let/Begin/Loop/Block, NOT via
-    /// If/Match/Cond/Lambda) takes a COMPILED forward cell
+    /// Destructure binding (reachable via Let/Begin/Block and a Loop's inits,
+    /// NOT via If/Match/Cond/Lambda or a Loop's body) takes a COMPILED cell
     /// (`BindingInner::compiled_forward_cell`).
     pub(super) fn begin_has_capturable_binding(&self, exprs: &[Hir]) -> bool {
         let mut capturable = Vec::new();
@@ -24,8 +24,9 @@ impl RegionInference {
     }
 
     /// Mirror of `lower_begin`'s collect_preallocate_bindings: collect
-    /// every Define/Destructure binding reachable via Let/Begin/Loop/Block
-    /// (NOT via If/Match/Cond/Lambda) that takes a COMPILED forward cell.
+    /// every Define/Destructure binding reachable via Let/Begin/Block and a
+    /// Loop's inits (NOT via If/Match/Cond/Lambda or a Loop's body) that takes
+    /// a COMPILED cell. A Loop's body binds its own on each pass.
     /// Each of these gets a MakeCaptureCell at the Begin's HirId during
     /// lowering, so the Begin's alloc region must outlive each binding's
     /// last use. This populates `binding_regions[b]` with the Begin's
@@ -67,11 +68,10 @@ impl RegionInference {
                     }
                     walk(arena, in_lambda, body, out);
                 }
-                HirKind::Loop { bindings, body } => {
+                HirKind::Loop { bindings, .. } => {
                     for (_, init) in bindings {
                         walk(arena, in_lambda, init, out);
                     }
-                    walk(arena, in_lambda, body, out);
                 }
                 HirKind::Begin(es) => {
                     for e in es {

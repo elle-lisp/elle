@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-12-01
 //! `Begin` lowering, and the pre-pass that allocates its bindings' slots before any expression is lowered.
 //!
 //! src/lir/lower/overview.md
@@ -13,13 +13,14 @@ use super::*;
 
 impl<'a> Lowerer<'a> {
     /// Collect Define and Destructure bindings reachable through
-    /// structural wrappings (Let, Begin, Loop, Block) without crossing
-    /// Lambda or branching boundaries (If, Match, Cond). Used by the
+    /// structural wrappings (Let, Begin, Block, a Loop's inits) without
+    /// crossing Lambda or branching boundaries (If, Match, Cond). Used by the
     /// Begin pre-pass to pre-allocate slots for mutual recursion.
     ///
-    /// Only scans through Let/Begin/Loop/Block — these are structural
-    /// wrappers. Does NOT scan into If/Match/Cond because different
-    /// branches may define bindings with overlapping slot allocation.
+    /// Does NOT scan into If/Match/Cond because different branches may define
+    /// bindings with overlapping slot allocation. Does NOT scan a Loop's body,
+    /// whose bindings the `Begin` holding the pass binds on each pass
+    /// (docs/impl/region/cells.md).
     fn collect_preallocate_bindings(hir: &Hir, out: &mut Vec<(Binding, bool)>) {
         match &hir.kind {
             HirKind::Define { binding, value } => {
@@ -40,11 +41,10 @@ impl<'a> Lowerer<'a> {
                     Self::collect_preallocate_bindings(e, out);
                 }
             }
-            HirKind::Loop { bindings, body } => {
+            HirKind::Loop { bindings, .. } => {
                 for (_, init) in bindings {
                     Self::collect_preallocate_bindings(init, out);
                 }
-                Self::collect_preallocate_bindings(body, out);
             }
             HirKind::Block { body, .. } => {
                 for e in body {
@@ -57,8 +57,8 @@ impl<'a> Lowerer<'a> {
 
     pub(super) fn lower_begin(&mut self, hir_id: HirId, exprs: &[Hir]) -> Result<Reg, String> {
         // Pre-allocate slots for all local Define and Destructure bindings
-        // reachable from this Begin through Let, Letrec, Loop and Block, but
-        // NOT inside a branch or a Lambda. A lambda in a `def`'s own value
+        // reachable from this Begin through Let, Letrec, Block and a Loop's
+        // inits, but NOT inside a branch, a Loop's body or a Lambda. A lambda in a `def`'s own value
         // captures the binding before its Define has been lowered.
         let mut bindings_to_preallocate = Vec::new();
         for expr in exprs {

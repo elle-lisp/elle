@@ -1,6 +1,6 @@
 # The lowerer
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-11-30 -->
 
 How the lowerer turns HIR into LIR: each binding's slot, the capture cells, the inlined constants, and the blocks control flow becomes.
 
@@ -95,14 +95,16 @@ A binding a closure captures lives in a cell, and one of three sites makes it:
 |------|---------|----------|
 | the environment cell | the tier that builds the environment, as it builds it (`populate_env` in the VM) | the environment slot `allocate_slot` answered |
 | the forward cell | `allocate_compiled_cell_slot` ([emitops.rs](emitops.rs)), from the pre-pass of `lower_letrec` and of `lower_begin` | the binding's own stack slot |
-| a `let` cell outside a lambda | `lower_let` ([binding/let.rs](binding/let.rs)) | the binding's own stack slot |
+| a `let` cell outside a lambda, or one a loop binds | `lower_let` ([binding/let.rs](binding/let.rs)) | the binding's own stack slot |
 
 A forward cell is the cell a sibling closure captures before the binding's
 initializer runs (`BindingInner::compiled_forward_cell`). The one constructor
 mints the cell and records the binding in `compiled_cell_bindings`, so neither
 can happen without the other. A binding in that set is not an upvalue: it reads
 `LoadLocal`, then `LoadCaptureCell`. Nothing captures a `let` binding before its
-initializer runs, so `lower_let` does not record its cell.
+initializer runs, so a `let` cell is no forward cell. `lower_let` still records
+it in the set, because inside a lambda a `let` a loop binds keeps its cell on
+the stack too ([capture cells](../../../docs/impl/region/cells.md)).
 
 Every binder that stores an initializer into a cell does so through
 `store_captured_cell_init` or `store_env_cell_init` ([regionemit/cellstore.rs](regionemit/cellstore.rs)).
