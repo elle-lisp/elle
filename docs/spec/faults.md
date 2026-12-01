@@ -9,10 +9,10 @@ A hand-built unit for each fault the verifier refuses, and the verdicts each one
 
 `twice` releases `a` again, and `foreign` releases `x` after the push moved it
 into `c`. `stale` releases `a` before its use, so the use is stale, the release
-is early, and no release lies after the use. In `early`, the closure `k`
-borrows the immutable `a`, so `a` waits for `k`, and in `child` it waits for
-the fiber value that holds `k`. `late` releases `a` one step
-past the edge.
+is early, and no release lies after the use. In `early`, the late capture
+moves the immutable `a` into the closure `k`, so a release of `a` is foreign
+and early, and in `child` the fiber value holds `k`. `late` releases `a` one
+step past the edge.
 
 In `inner`, `e` is read out of `c`, so its region ends with the release of
 `c`. In `removed`, `x` may be the `r` that the pop takes out of `c`, so its

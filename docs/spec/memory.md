@@ -1,6 +1,6 @@
 # The memory model
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 What Elle's memory model means by an owner, the states a heap value passes through, and which regions are counted.
 
@@ -12,8 +12,10 @@ programs the language accepts.
 
 ## Owners
 
-An owner is a fiber or a container. A binding is not an owner, and neither is
-a function or a caller.
+An owner is a fiber or a container. A container is a heap value that holds
+heap values, and a closure value is one: it holds what it captures, as a pair
+holds its operands. A binding is not an owner, and neither is a function, a
+scope or a caller.
 
 "A fiber" and "a container" each mean a region here. An owning container's
 region owns its elements' regions, which die with it, and a borrowing container
@@ -26,7 +28,7 @@ fiber owns. So a value that a fiber still holds when its fiber value dies is
 released with the fiber value. The first fiber of a program has no fiber value
 that the program holds.
 
-At each point, each heap value is in one of three states:
+At each point, each heap value is in one of these states:
 
 | State | Meaning |
 |-------|---------|
@@ -51,16 +53,15 @@ At each point, each heap value is in one of three states:
 Until a class is counted, a container owns its elements or borrows them all,
 and a read borrows.
 
-Two classes are candidates, and neither is in the specification:
+These classes are candidates, and the specification holds none of them:
 
 - A mutable container with more than one owner is counted.
 - An immutable element of a mutable container may be counted where a reader
   can hold it across a point where another holder overwrites it.
 
-A counted class enters the specification with three things. It brings a hand
-proof that it keeps the two invariants of [leek](judgment.md), a clean run of
-leek over generated programs of the class, and the list of programs refused
-without it.
+A counted class enters the specification with a hand proof that it keeps the
+invariants of [leek](judgment.md). It also brings a clean run of leek over
+generated programs of the class, and the list of programs refused without it.
 
 ## This implementation
 

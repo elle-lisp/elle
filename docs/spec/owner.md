@@ -1,6 +1,6 @@
 # Owner not passed, in Datalog
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 How a call passes the owner of what it lends at that owner's last use, so the callee releases it, as Datalog that runs on proof.
 
@@ -47,8 +47,8 @@ The Sink rule decides where a call passes no owner, in `o1b`, `o4` and `o5`.
 `keep-first` has no `lends` fact, so in `o6`, the result of `keep-first` keeps
 `xs` live.
 
-In `o2`, the closure `k` captures the immutable `xs`, so `xs` waits for `k`. In
-`o3`, the result of `keep-first` borrows from `xs`. `call-it` calls its
+In `o2`, the late capture moves the immutable `xs` into `k`, and the call
+sinks `k` alone. In `o3`, the result of `keep-first` borrows from `xs`. `call-it` calls its
 parameter, a target ([signatures](signature.md)), so its facts say only that it
 uses `k`.
 

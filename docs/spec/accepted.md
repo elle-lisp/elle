@@ -14,8 +14,8 @@ that takes one, so the release of `a` lies at that block's first step.
 
 `returned` holds no release of the array it returns, and `crossed` none of the
 array its Emit hands to the parent. In `spawned`, `fiber/new` stores `k` into
-the fiber value `f`, and `k` borrows the immutable `x`, so `x` is released
-after the last use of `f`. In `typed`, a List makes `x`, so the call to `first`
+the fiber value `f`, and the late capture moves the immutable `x` into `k`, so
+`x` has no release and dies with `f`. In `typed`, a List makes `x`, so the call to `first`
 reads the declaration for a list, and `x` is released after the use of the
 element `r`. In `celled`, the cell `c` borrows the parameter `x`, and in
 `thawed` the mutable copy `d` borrows `x` the same way

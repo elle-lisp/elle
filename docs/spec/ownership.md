@@ -41,7 +41,7 @@ is read.
 
 | Rule | Statement |
 |------|-----------|
-| Immutable capture | A closure borrows each immutable value it captures from that value's owner, and that owner's release waits for the closure's last use. |
+| Immutable capture | A closure borrows each immutable value it captures. Where the closure is live past the release of a value its fiber owns, the capture is a store under the Store rule, and elsewhere the value's owner waits for the closure's last use. |
 | Mutable capture | A closure borrows a mutable value it captures where that borrow ends before the value's owner releases it, and otherwise the capture is a store under the Store rule and the Store inside a unit rule. |
 | Closure handed over | Where a jump hands a closure k to x, the Mutable capture and Borrow before release rules count k live wherever x carries it and is live. |
 | Parameter inheritance | A fiber made in a parameterize body captures each value the body binds, under the Immutable capture and Mutable capture rules, and a read of the parameter borrows the value from its owner. |
@@ -101,9 +101,9 @@ fiber value, and a read that takes the payload out gives the payload to the
 reader's fiber ([moves](moves.md)).
 
 `fiber/new` stores its closure into the fiber value it makes, as its signature
-says. So the child borrows each immutable value the closure captures, and the
-value waits while the fiber value is live, under the Immutable capture and
-Waits follow a store rules.
+says. So the closure is live while the fiber value is, under the Waits follow a
+store rule, and the Immutable capture and Mutable capture rules read each
+capture against the fiber value's last use.
 
 [Payload](payload.md) writes the Payload rule as Datalog, and
 [replace](replace.md) the Resume replaces rule. No document writes the Fiber

@@ -1,6 +1,6 @@
 # Captures in Datalog
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 How a closure borrows or takes each value it captures, decided in one pass, as Datalog that runs on proof.
 
@@ -23,8 +23,9 @@ release, and [removal](removal.md) adds the waits a removal needs.
 | Mutable capture | `gone(x, q) :- dies(x, w, p), released(w, p, q).` |
 | Mutable capture | `gone(x, q) :- remove(r, c, p0), owned(x, c, p0), released(r, p, q).` |
 | Mutable capture | `gone(x, q2) :- gone(x, q), next(q, q2), not defined(x, q).` where `defined` is `alloc`, `read`, `remove` or `pass` |
-| Mutable capture | `late(x, k, a) :- capture(x, k, a), not immutable(x), gone(x, q), reached(k, q).` |
-| Mutable capture | `store(x, k, a) :- late(x, k, a).` |
+| Mutable capture | `late(x, k, a) :- capture(x, k, a), gone(x, q), reached(k, q).` |
+| Mutable capture | `store(x, k, a) :- late(x, k, a), not immutable(x).` |
+| Immutable capture | `store(x, k, a) :- late(x, k, a), immutable(x), owned(x, :fiber, a).` |
 
 The first pass runs every rule but these. `gone` reads its `released`, and
 `late` its `reached(k, q)` from [liveness](liveness.md), under
@@ -32,7 +33,9 @@ The first pass runs every rule but these. `gone` reads its `released`, and
 the stores that `late` adds and with the Immutable capture wait. Before that
 run, Hand-over at last use reads each jump whose value is live after it, in a
 pass of its own with those stores and waits. A mutable capture that is not
-late is a borrow, and its owner does not wait for the closure.
+late is a borrow, and its owner does not wait for the closure. A late immutable
+capture is a store too where the fiber owns the value, and elsewhere the wait
+holds the value's owner.
 [Closure](closure.md) refuses a closure that outlives a value it borrows.
 
 A store changes `owned`, and `live` reads `owned`, so a choice read from the
@@ -49,7 +52,8 @@ the order is the other way round, so the capture is late, and `a` moves into
 
 In `c3`, `x` is read out of `m`, and `k` is used after `m` is released. So the
 capture is late, and the Store inside a unit rule refuses its store. In `c4`,
-`a` is immutable, so `k` borrows it and `a` waits for `k`.
+`a` is immutable and its capture is late, so `a` moves into `k` as in `c2`. In
+`c5`, `m` holds the immutable `x`, so `m` waits for `k`.
 
 A value made again on the next pass of a loop is a new value, so `gone` stops
 at the step that makes it. In `lc`, `c1` is a loop body, and the release of `a`
