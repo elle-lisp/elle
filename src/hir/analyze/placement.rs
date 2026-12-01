@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! Where a `def` may stand: directly in a body, or in a `begin` that stands directly in one.
 //!
 //! docs/bindings.md
@@ -8,6 +8,7 @@
 //! operands. A `begin` passes its own mark on to its forms.
 
 use super::*;
+use crate::error::LResult;
 
 /// Where the form the analyzer is dispatching stands.
 #[derive(Default, Clone, Copy)]
@@ -26,7 +27,7 @@ pub(super) struct Standing {
 
 impl<'a> Analyzer<'a> {
     /// Analyze `item`, a form that stands directly in a body.
-    pub(super) fn analyze_in_body(&mut self, item: &Syntax) -> Result<Hir, String> {
+    pub(super) fn analyze_in_body(&mut self, item: &Syntax) -> LResult<Hir> {
         self.standing.next_in_body = true;
         self.analyze_expr(item)
     }
@@ -77,7 +78,7 @@ impl<'a> Analyzer<'a> {
 
     /// Refuse the `def` or `var` form being dispatched unless it stands
     /// directly in a body. The message names the form it stands in.
-    pub(super) fn check_placement(&self, form: &str, span: Span) -> Result<(), String> {
+    pub(super) fn check_placement(&self, form: &str, span: Span) -> LResult<()> {
         if self.standing.in_body {
             return Ok(());
         }
@@ -91,9 +92,9 @@ impl<'a> Analyzer<'a> {
             },
             None => "no body".to_string(),
         };
-        Err(format!(
-            "{}: a {} binds only directly in a body, and this one stands in {}",
-            span, form, place
-        ))
+        Err(span.compile_err(format!(
+            "a {} binds only directly in a body, and this one stands in {}",
+            form, place
+        )))
     }
 }

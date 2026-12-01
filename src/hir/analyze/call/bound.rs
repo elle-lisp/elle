@@ -1,10 +1,11 @@
-// audited: 2026-10-24
+// audited: 2026-12-01
 //! The check of a parameter bound at a call whose argument's signal the
 //! compiler knows, made once the unit's signals are solved.
 //!
 //! docs/signals/inference.md
 
 use super::*;
+use crate::error::LResult;
 
 /// An argument a bound at a call checks: a lambda literal, or a binding.
 #[derive(Debug, Clone, Copy)]
@@ -68,7 +69,7 @@ impl<'a> Analyzer<'a> {
     pub(in crate::hir::analyze) fn check_bound_calls(
         &self,
         known: impl Fn(BoundArg) -> Option<Signal>,
-    ) -> Result<(), String> {
+    ) -> LResult<()> {
         for call in &self.bound_calls {
             for (bound, arg) in &call.checks {
                 let Some(signal) = known(*arg) else {
@@ -81,21 +82,20 @@ impl<'a> Analyzer<'a> {
                     .unwrap_or("?");
                 let allowed = crate::signals::registry::format_bits(bound.allowed);
                 if signal.is_polymorphic() {
-                    return Err(format!(
-                        "{}: bound: argument passes on the signal of its arguments but \
+                    return Err(span.compile_err(format!(
+                        "bound: argument passes on the signal of its arguments but \
                          parameter {} is bounded to {}",
-                        span, name, allowed
-                    ));
+                        name, allowed
+                    )));
                 }
                 let excess = signal.bits.subtract(bound.allowed);
                 if !excess.is_empty() {
-                    return Err(format!(
-                        "{}: bound: argument may emit {} but parameter {} is bounded to {}",
-                        span,
+                    return Err(span.compile_err(format!(
+                        "bound: argument may emit {} but parameter {} is bounded to {}",
                         crate::signals::registry::format_bits(excess),
                         name,
                         allowed
-                    ));
+                    )));
                 }
             }
         }

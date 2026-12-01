@@ -1,10 +1,11 @@
-// audited: 2026-11-19
+// audited: 2026-12-01
 //! The pass over a file's top-level forms: each analyzed in order, into one letrec.
 //!
 //! docs/pipeline.md
 
 use super::super::def::DefBound;
 use super::*;
+use crate::error::LResult;
 
 impl<'a> Analyzer<'a> {
     /// Analyze a file's top-level forms in order, as one letrec. Each `def`
@@ -20,7 +21,7 @@ impl<'a> Analyzer<'a> {
         &mut self,
         forms: Vec<FileForm>,
         span: Span,
-    ) -> Result<Hir, String> {
+    ) -> LResult<Hir> {
         let mut forms = super::nested::splice_begins(forms);
         if forms.is_empty() {
             return Ok(Hir::silent(HirKind::Nil, span));
@@ -156,13 +157,12 @@ impl<'a> Analyzer<'a> {
 
     /// Declare the signal a file's `(signal :kw)` names. Declaring a keyword
     /// again keeps its bit.
-    fn declare_file_signal(&mut self, keyword_syntax: &Syntax) -> Result<(), String> {
+    fn declare_file_signal(&mut self, keyword_syntax: &Syntax) -> LResult<()> {
         let SyntaxKind::Keyword(keyword) = &keyword_syntax.kind else {
-            return Err(format!(
-                "{}: signal requires a keyword argument, got {}",
-                keyword_syntax.span,
+            return Err(keyword_syntax.span.compile_err(format!(
+                "signal requires a keyword argument, got {}",
                 keyword_syntax.kind_label()
-            ));
+            )));
         };
         self.declare_signal(keyword, &keyword_syntax.span)
     }

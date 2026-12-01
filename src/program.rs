@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-01
 //! What `elle` and the rig share: the run path of one `Runtime`, from a file, `-e`, stdin or the REPL, and the subcommands.
 //!
 //! docs/config.md
@@ -24,7 +24,7 @@ mod errors;
 mod image;
 mod semver;
 mod subcommand;
-use errors::{format_error_json, format_runtime_error, parse_compilation_error};
+use errors::{format_error_json, format_runtime_error};
 pub use subcommand::{subcommand, Test};
 
 /// Run a program as `elle` does, and answer the process exit code.
@@ -299,13 +299,12 @@ pub fn run_source(
     let result = match compile_file(contents, symbols, cctx, source_name) {
         Ok(r) => r,
         Err(e) => {
-            let lerr = parse_compilation_error(&e);
             if crate::config::get().json {
-                eprintln!("{}", format_error_json(&lerr));
+                eprintln!("{}", format_error_json(&e));
             } else {
-                eprintln!("{}", lerr.format_with_source());
+                eprintln!("{}", e.format_with_source());
             }
-            return Err(e);
+            return Err(e.description());
         }
     };
 

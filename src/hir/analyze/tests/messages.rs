@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! The wording of the analyzer's refusals: a bound, a ceiling, a bad spec, a wrong count, a stray splice.
 //!
 //! docs/signals/inference.md
@@ -12,7 +12,7 @@ fn refusal(source: &str) -> String {
     let (_, symbols, cctx) = rt.parts();
     match crate::pipeline::compile_file(source, symbols, cctx, "<messages>") {
         Ok(_) => panic!("{source} compiled"),
-        Err(message) => message,
+        Err(err) => err.message(),
     }
 }
 

@@ -14,7 +14,8 @@
 
 ; The message of the compile error SRC fails with, or nil when it compiles.
 (defn compile-error [src]
-  (get (compile-failure src) :message))
+  (let [err (compile-failure src)]
+    (if err (get err :message) nil)))
 
 ; The value of the one form SRC holds.
 (defn run [src]

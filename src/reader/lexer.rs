@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! The s-expression lexer: source text to tokens with spans, under the rules
 //! an epoch's lexicon selects.
 //!
@@ -7,6 +7,7 @@
 
 use super::token::{SourceLoc, Token, TokenWithLoc, UNKNOWN_FILE};
 use crate::epoch::rules::{Lexicon, Splice};
+use crate::error::{LError, LResult};
 
 /// Whether `c` is a Lisp delimiter: a character that ends a symbol.
 #[inline]
@@ -145,12 +146,13 @@ impl<'a> Lexer<'a> {
         text
     }
 
-    fn read_string(&mut self) -> Result<String, String> {
+    /// Read the string literal that opens at `start`.
+    fn read_string(&mut self, start: &SourceLoc) -> LResult<String> {
         self.advance(); // skip opening quote
         let mut s = String::new();
         loop {
             match self.current() {
-                None => return Err("Unterminated string".to_string()),
+                None => return Err(LError::syntax_error_at(start, "Unterminated string")),
                 Some('"') => {
                     self.advance();
                     return Ok(s);
@@ -185,7 +187,7 @@ impl<'a> Lexer<'a> {
     /// `after` is the text after its backslash. When an older epoch reads the
     /// escape, the message names the declaration that restores that reading
     /// (docs/impl/lexicon.md).
-    fn escape_error(&self, error: String, loc: &SourceLoc, after: &str) -> String {
+    fn escape_error(&self, error: String, loc: &SourceLoc, after: &str) -> LError {
         self.unread(loc, &error, |older| {
             older.string_escapes.decode(after).is_ok()
         })
@@ -206,9 +208,9 @@ impl<'a> Lexer<'a> {
     /// The error for text at `loc` that starts no token under this lexicon.
     /// When an older epoch `reads` it, the message names the declaration
     /// that restores that reading (docs/impl/lexicon.md).
-    fn unread(&self, loc: &SourceLoc, what: &str, reads: impl Fn(&Lexicon) -> bool) -> String {
+    fn unread(&self, loc: &SourceLoc, what: &str, reads: impl Fn(&Lexicon) -> bool) -> LError {
         let hint = self.lexicon.older_reading_hint(reads);
-        format!("{what} at {}{}", loc.position(), hint.unwrap_or_default())
+        LError::syntax_error_at(loc, format!("{what}{}", hint.unwrap_or_default()))
     }
 
     /// Read a symbol and return a slice of the original input.
@@ -235,7 +237,7 @@ impl<'a> Lexer<'a> {
         (start, self.pos)
     }
 
-    pub fn next_token_with_loc(&mut self) -> Result<Option<TokenWithLoc<'a>>, String> {
+    pub fn next_token_with_loc(&mut self) -> LResult<Option<TokenWithLoc<'a>>> {
         self.skip_whitespace();
         let loc = self.get_loc();
         let start_pos = self.pos;
@@ -342,7 +344,10 @@ impl<'a> Lexer<'a> {
                 // Read keyword - must be followed by symbol characters
                 let (start, end) = self.read_symbol();
                 if start == end {
-                    Err("Invalid keyword: expected symbol after :".to_string())
+                    Err(LError::syntax_error_at(
+                        &loc,
+                        "Invalid keyword: expected symbol after :",
+                    ))
                 } else {
                     let keyword = if at_prefix {
                         // The @ was already consumed, so we need to include it in the keyword name.
@@ -355,7 +360,7 @@ impl<'a> Lexer<'a> {
                 }
             }
             Some('"') => {
-                let token = Token::String(self.read_string()?);
+                let token = Token::String(self.read_string(&loc)?);
                 Ok(Some(self.spanned(token, loc, start_pos)))
             }
             Some(c) if c.is_ascii_digit() || c == '-' || c == '+' => {
@@ -366,7 +371,9 @@ impl<'a> Lexer<'a> {
                         let sym = self.slice(start, end);
                         Ok(Some(self.spanned(Token::Symbol(sym), loc, start_pos)))
                     } else {
-                        let token = self.read_number()?;
+                        let token = self
+                            .read_number()
+                            .map_err(|e| LError::syntax_error_at(&loc, e))?;
                         Ok(Some(self.spanned(token, loc, start_pos)))
                     }
                 } else if c == '-' || c == '+' {
@@ -374,7 +381,9 @@ impl<'a> Lexer<'a> {
                     let sym = self.slice(start, end);
                     Ok(Some(self.spanned(Token::Symbol(sym), loc, start_pos)))
                 } else {
-                    let token = self.read_number()?;
+                    let token = self
+                        .read_number()
+                        .map_err(|e| LError::syntax_error_at(&loc, e))?;
                     Ok(Some(self.spanned(token, loc, start_pos)))
                 }
             }
@@ -402,7 +411,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    pub fn next_token(&mut self) -> Result<Option<Token<'a>>, String> {
+    pub fn next_token(&mut self) -> LResult<Option<Token<'a>>> {
         self.next_token_with_loc()
             .map(|opt| opt.map(|twl| twl.token))
     }

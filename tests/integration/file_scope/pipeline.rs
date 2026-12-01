@@ -1,9 +1,9 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 // The file-as-letrec pipeline, and what `import/load-file` reports when the file
 // it loads fails.
 //
 // docs/modules.md
-//
+
 use super::*;
 
 // ============================================================================
@@ -285,7 +285,8 @@ fn a_module_that_failed_to_compile_reports_the_same_failure_on_the_next_load() {
         (let [first (protect (import/load-file "tests/modules/unbound-symbol.lisp"))
               second (protect (import/load-file "tests/modules/unbound-symbol.lisp"))]
           (assert (not (get first 0)) "the first load must fail to compile")
-          (get (get second 1) :message))
+          (let [err (get second 1)]
+            (string (get err :message) "|" (get err :file) ":" (get err :line))))
     "#,
     );
     assert!(
@@ -293,8 +294,8 @@ fn a_module_that_failed_to_compile_reports_the_same_failure_on_the_next_load() {
         "the second load reports the compile failure: {message}"
     );
     assert!(
-        message.contains("unbound-symbol.lisp:"),
-        "the failure names the file and line: {message}"
+        message.contains("|tests/modules/unbound-symbol.lisp:"),
+        "the failure names the file and line in its fields: {message}"
     );
 }
 

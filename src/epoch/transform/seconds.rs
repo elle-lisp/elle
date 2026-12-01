@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-12-01
 //! The epoch 14 rule applied to a syntax tree: a call's duration in milliseconds becomes a `:timeout` in seconds.
 //!
 //! docs/epochs.md
@@ -9,6 +9,7 @@
 use super::instantiate_template;
 use crate::epoch::rules::TimeArg;
 use crate::epoch::seconds::{Millis, Seconds, SecondsLiteral, Written};
+use crate::error::LResult;
 use crate::syntax::{Span, Syntax, SyntaxArena, SyntaxKind};
 
 /// Rewrite the millisecond duration the call `syntax` gave at `place` as a
@@ -18,7 +19,7 @@ pub(super) fn to_seconds(
     arena: &SyntaxArena,
     syntax: &mut Syntax,
     place: TimeArg,
-) -> Result<usize, String> {
+) -> LResult<usize> {
     let SyntaxKind::List(items) = &syntax.kind else {
         return Ok(0);
     };
@@ -74,7 +75,7 @@ fn written_node(
     written: Written,
     value: Syntax,
     span: Span,
-) -> Result<Syntax, String> {
+) -> LResult<Syntax> {
     match written {
         Written::Literal(SecondsLiteral::Int(n)) => Ok(Syntax::new(SyntaxKind::Int(n), value.span)),
         Written::Literal(SecondsLiteral::Float(x)) => {

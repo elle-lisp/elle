@@ -17,7 +17,7 @@ fn compile(
     source_name: &str,
 ) -> Result<elle::CodeUnit, String> {
     let mut cctx = elle::pipeline::CompileCtx::new(symbols);
-    elle::pipeline::compile(source, symbols, &mut cctx, source_name)
+    elle::pipeline::compile(source, symbols, &mut cctx, source_name).map_err(|e| e.message())
 }
 
 #[test]
@@ -39,8 +39,8 @@ fn test_parse_error_includes_location() {
 
     assert!(result.is_err());
     let error = result.unwrap_err();
-    assert!(error.contains("1:6")); // line:col should be present
-    assert!(error.contains("unterminated list"));
+    assert!(error.to_string().contains("1:6")); // line:col should be present
+    assert!(error.message().contains("unterminated list"));
 }
 
 #[test]
@@ -63,7 +63,7 @@ fn test_parse_error_column_tracking() {
     assert!(result.is_err());
     let error = result.unwrap_err();
     // Error should be at the position where EOF is reached
-    assert!(error.contains("1:8")); // EOF at position 8
+    assert!(error.to_string().contains("1:8")); // EOF at position 8
 }
 
 #[test]
@@ -85,8 +85,8 @@ fn test_unexpected_closing_paren_location() {
 
     assert!(result.is_err());
     let error = result.unwrap_err();
-    assert!(error.contains("1:1")); // Error at position 1:1
-    assert!(error.contains("unexpected closing parenthesis"));
+    assert!(error.to_string().contains("1:1")); // Error at position 1:1
+    assert!(error.message().contains("unexpected closing parenthesis"));
 }
 
 #[test]
@@ -108,8 +108,8 @@ fn test_unterminated_array_location() {
 
     assert!(result.is_err());
     let error = result.unwrap_err();
-    assert!(error.contains("1:6")); // EOF at position 6
-    assert!(error.contains("unterminated array"));
+    assert!(error.to_string().contains("1:6")); // EOF at position 6
+    assert!(error.message().contains("unterminated array"));
 }
 
 #[test]
@@ -131,7 +131,7 @@ fn test_unterminated_struct_location() {
 
     assert!(result.is_err());
     let error = result.unwrap_err();
-    assert!(error.contains("unterminated struct"));
+    assert!(error.message().contains("unterminated struct"));
 }
 
 #[test]
@@ -153,7 +153,7 @@ fn test_list_sugar_error_location() {
 
     assert!(result.is_err());
     let error = result.unwrap_err();
-    assert!(error.contains("@ must be followed by"));
+    assert!(error.message().contains("@ must be followed by"));
 }
 
 #[test]

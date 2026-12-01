@@ -1,4 +1,4 @@
-// audited: 2026-11-22
+// audited: 2026-12-01
 // File-scope compilation: a file is one letrec, and what its bindings capture
 // at runtime depends on whether they are mutable.
 //
@@ -27,7 +27,7 @@ fn eval_file_source<R>(input: &str, f: impl FnOnce(Result<Value, String>) -> R) 
     let mut rt = Runtime::without_stdlib();
     let result = {
         let (vm, symbols, cctx) = rt.parts();
-        elle::eval_file(input, symbols, vm, cctx, "<test>")
+        elle::eval_file(input, symbols, vm, cctx, "<test>").map_err(|e| e.message())
     };
     f(result)
 }
@@ -40,7 +40,9 @@ fn compile_file_source(input: &str) -> Result<(), String> {
 
     let mut rt = Runtime::without_stdlib();
     let (_, symbols, cctx) = rt.parts();
-    elle::compile_file(input, symbols, cctx, "<test>").map(drop)
+    elle::compile_file(input, symbols, cctx, "<test>")
+        .map(drop)
+        .map_err(|e| e.message())
 }
 
 /// Like `eval_file_source`, with the stdlib loaded. The stdlib exports are
@@ -54,7 +56,7 @@ fn eval_file_source_with_stdlib<R>(input: &str, f: impl FnOnce(Result<Value, Str
     let mut rt = Runtime::new();
     let result = {
         let (vm, symbols, cctx) = rt.parts();
-        elle::eval_file(input, symbols, vm, cctx, "<test>")
+        elle::eval_file(input, symbols, vm, cctx, "<test>").map_err(|e| e.message())
     };
     f(result)
 }

@@ -9,7 +9,7 @@
 //!
 //! docs/impl/region/park.md
 
-use crate::error::{LError, LResult};
+use crate::error::LError;
 use crate::hir::{Analyzer, BindingArena};
 use crate::lir::{Emitter, Lowerer};
 use crate::symbol::SymbolTable;
@@ -20,6 +20,20 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use super::core::VM;
+
+/// Why an eval answered no value: its datum did not compile, which a program
+/// catches as a `:compile-error` (src/error/overview.md), or the eval refused
+/// to run it.
+enum Failure {
+    Compile(LError),
+    Refused(String),
+}
+
+impl From<LError> for Failure {
+    fn from(err: LError) -> Self {
+        Failure::Compile(err)
+    }
+}
 
 /// Handle the Eval instruction from the dispatch loop.
 ///
@@ -58,8 +72,13 @@ pub(crate) fn handle_eval_instruction(vm: &mut VM) {
         Ok(result) => {
             vm.fiber.stack.push(result);
         }
-        Err(msg) => {
-            let err = vm.escaping_error("eval-error", msg);
+        Err(failure) => {
+            let err = match failure {
+                Failure::Compile(err) => {
+                    crate::primitives::ctx::Alloc::new(vm.heap()).error_from("compile-error", &err)
+                }
+                Failure::Refused(msg) => vm.escaping_error("eval-error", msg),
+            };
             vm.fiber.signal = Some((SIG_ERROR, err));
             vm.fiber.stack.push(Value::NIL);
         }
@@ -71,7 +90,7 @@ fn eval_inner(
     expr_value: Value,
     env_value: Value,
     symbols: &mut SymbolTable,
-) -> LResult<Value> {
+) -> Result<Value, Failure> {
     // This eval is one compilation unit, so it gets one working syntax arena,
     // released once the form has run (docs/impl/syntax.md). Every path out of
     // `eval_in_arena` comes back here, which frees it.
@@ -88,7 +107,7 @@ fn eval_in_arena(
     expr_value: Value,
     env_value: Value,
     symbols: &mut SymbolTable,
-) -> LResult<Value> {
+) -> Result<Value, Failure> {
     // Convert value to Syntax
     let span = Span::synthetic();
     let syntax = Syntax::from_value(&arena, &expr_value, symbols, span)?;
@@ -106,7 +125,7 @@ fn eval_in_arena(
             c.graft(),
         )
     }) else {
-        return Err(LError::generic(
+        return Err(Failure::Refused(
             "eval: no compile context (eval requires a Runtime instance)".to_string(),
         ));
     };
@@ -143,7 +162,7 @@ fn eval_in_arena(
             Err(e) => {
                 vm.fiber.stack = saved_stack;
                 vm.eval_expander = Some(expander);
-                return Err(LError::generic(format!("eval: prelude load failed: {}", e)));
+                return Err(Failure::Compile(e));
             }
         }
     }
@@ -159,7 +178,7 @@ fn eval_in_arena(
         Err(e) => {
             vm.fiber.stack = saved_stack;
             vm.eval_expander = Some(expander);
-            return Err(LError::generic(format!("eval: expansion failed: {}", e)));
+            return Err(Failure::Compile(e));
         }
     };
 
@@ -194,25 +213,19 @@ fn eval_in_arena(
         analyzer.bind_compile_time_env(env_map, false);
     }
 
-    let mut analysis = analyzer
-        .analyze(&expanded)
-        .map_err(|e| LError::generic(format!("eval: analysis failed: {}", e)))?;
+    let mut analysis = analyzer.analyze(&expanded)?;
     // Recoverable analysis errors (undefined variables, signal mismatches)
     // accumulate as poison nodes; unreported they reach the lowerer and die
-    // as "internal: error poison node in lowerer". The first one names the
-    // file and line a read form came from.
+    // as "internal: error poison node in lowerer".
     if let Some(err) = analysis.errors.first() {
-        return Err(LError::generic(format!(
-            "eval: analysis failed: {}",
-            err.located()
-        )));
+        return Err(err.clone().into());
     }
     let prim_values = analyzer.primitive_values().clone();
     drop(analyzer);
 
     // Regularize and lower with the types, as `compile` does.
-    let types = crate::hir::regularize(&mut analysis.hir, &mut arena, symbols, &prim_values, graft)
-        .map_err(|e| LError::generic(format!("eval: {}", e)))?;
+    let types =
+        crate::hir::regularize(&mut analysis.hir, &mut arena, symbols, &prim_values, graft)?;
 
     // Lower
     let pc = crate::lir::intrinsics::PrimitiveClassification::new(&eval_meta);
@@ -225,9 +238,7 @@ fn eval_in_arena(
         .with_symbols(symbols)
         .with_region_info(region_info)
         .with_type_info(types);
-    let lir_module = lowerer
-        .lower(&analysis.hir)
-        .map_err(|e| LError::generic(format!("eval: lowering failed: {}", e)))?;
+    let lir_module = lowerer.lower(&analysis.hir).map_err(LError::from)?;
 
     // Emit into a code region on the heap that runs the form.
     let code_arena = crate::value::CodeArena::mint(vm.heap());
@@ -257,13 +268,13 @@ fn eval_in_arena(
             // hold either, so it ends here before eval raises at its own call.
             vm.discard_hosted_error(bits, depth);
             let (_, err_value) = vm.fiber.signal.take().unwrap_or((SIG_ERROR, Value::NIL));
-            Err(LError::generic(vm.format_error_with_location(err_value)))
+            Err(Failure::Refused(vm.format_error_with_location(err_value)))
         }
         _ => {
             // eval cannot hold a park of the code it ran, so it refuses it and
             // raises at its own call.
             vm.refuse_hosted_park(bits, depth);
-            Err(LError::generic(format!(
+            Err(Failure::Refused(format!(
                 "eval: unexpected signal: {}",
                 bits
             )))
@@ -276,7 +287,7 @@ fn eval_in_arena(
 fn extract_env_bindings(
     env_value: Value,
     symbols: &SymbolTable,
-) -> LResult<HashMap<String, Value>> {
+) -> Result<HashMap<String, Value>, Failure> {
     // Try immutable struct first, then mutable struct
     if let Some(entries) = env_value.as_struct() {
         let mut map = HashMap::new();
@@ -301,7 +312,7 @@ fn extract_env_bindings(
         }
         return Ok(map);
     }
-    Err(LError::generic(format!(
+    Err(Failure::Refused(format!(
         "eval: env argument must be a struct or nil, got {}",
         env_value.type_name()
     )))

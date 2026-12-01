@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Epoch-based migration system.
 //!
 //! docs/epochs.md
@@ -44,6 +44,7 @@ pub mod transform;
 
 pub use rules::CURRENT_EPOCH;
 
+use crate::error::{LError, LResult};
 use crate::syntax::{Syntax, SyntaxKind};
 
 /// Extract the epoch declaration from parsed forms, if present.
@@ -51,22 +52,21 @@ use crate::syntax::{Syntax, SyntaxKind};
 /// Looks for `(elle/epoch N)` as the first form. If found, removes it from
 /// the list and returns the epoch number. If absent, returns `None`
 /// (the file targets the current epoch).
-pub fn extract_epoch(forms: &mut Vec<Syntax>) -> Result<Option<u64>, String> {
+pub fn extract_epoch(forms: &mut Vec<Syntax>) -> LResult<Option<u64>> {
     let Some(n) = forms.first().and_then(epoch_declaration) else {
         return Ok(None);
     };
     if n < 0 {
-        return Err(format!(
-            "invalid epoch at {}: {} (must be non-negative)",
-            forms[0].span, n
-        ));
+        return Err(forms[0]
+            .span
+            .compile_err(format!("invalid epoch: {} (must be non-negative)", n)));
     }
     let epoch = n as u64;
     if epoch > CURRENT_EPOCH {
-        return Err(format!(
-            "file at {} targets epoch {} but this compiler only supports up to epoch {}",
-            forms[0].span, epoch, CURRENT_EPOCH
-        ));
+        return Err(forms[0].span.compile_err(format!(
+            "file targets epoch {} but this compiler only supports up to epoch {}",
+            epoch, CURRENT_EPOCH
+        )));
     }
     forms.remove(0);
 
@@ -76,9 +76,8 @@ pub fn extract_epoch(forms: &mut Vec<Syntax>) -> Result<Option<u64>, String> {
     for form in forms.iter() {
         if let SyntaxKind::List(items) = &form.kind {
             if items.len() == 2 && items[0].is_symbol("elle/epoch") {
-                return Err(format!(
-                    "duplicate (elle/epoch) at {}; only one epoch declaration is allowed per file",
-                    form.span
+                return Err(form.span.compile_err(
+                    "duplicate (elle/epoch); only one epoch declaration is allowed per file",
                 ));
             }
         }
@@ -113,13 +112,13 @@ pub(crate) fn epoch_declaration(form: &Syntax) -> Option<i64> {
 /// comment is therefore invisible here — `extract_epoch` still sees it
 /// for tree migration, and the reader rejects the file only when the two
 /// epochs select different lexicons.
-pub fn prescan_epoch(source: &str) -> Result<u64, String> {
+pub fn prescan_epoch(source: &str) -> LResult<u64> {
     Ok(prescan_declared(source)?.unwrap_or(CURRENT_EPOCH))
 }
 
 /// The epoch the prescan finds declared, or `None` when it finds no
 /// declaration ([`prescan_epoch`]).
-pub fn prescan_declared(source: &str) -> Result<Option<u64>, String> {
+pub fn prescan_declared(source: &str) -> LResult<Option<u64>> {
     let rest = &source[crate::reader::shebang_len(source)..];
     let Some(rest) = rest.trim_start().strip_prefix('(') else {
         return Ok(None);
@@ -141,10 +140,10 @@ pub fn prescan_declared(source: &str) -> Result<Option<u64>, String> {
     match digits.parse::<u64>() {
         Ok(epoch) if epoch <= CURRENT_EPOCH => Ok(Some(epoch)),
         // Also the overflow case: an epoch too large for u64 is too new.
-        _ => Err(format!(
+        _ => Err(LError::compile_error(format!(
             "file targets epoch {} but this compiler only supports up to epoch {}",
             digits, CURRENT_EPOCH
-        )),
+        ))),
     }
 }
 
@@ -172,7 +171,7 @@ fn refuse_mismatch(
     declared: EpochLexicon,
     prescanned: EpochLexicon,
     source_name: &str,
-) -> Result<(), String> {
+) -> LResult<()> {
     // Lexicons, never epoch numbers. A declaration the prescan could not
     // see still tokenized correctly when both epochs lex alike, which is
     // every file today and every file that carries a comment above its
@@ -180,12 +179,13 @@ fn refuse_mismatch(
     if declared.lexicon == prescanned.lexicon {
         return Ok(());
     }
-    Err(format!(
-        "{}: this file declares (elle/epoch {}), but the reader tokenized it \
+    Err(LError::compile_error(format!(
+        "this file declares (elle/epoch {}), but the reader tokenized it \
          as epoch {}. The two epochs do not lex alike. Move the declaration \
          above everything except a shebang line.",
-        source_name, declared.epoch, prescanned.epoch
+        declared.epoch, prescanned.epoch
     ))
+    .with_location(crate::reader::SourceLoc::new(source_name, 1, 1)))
 }
 
 /// The epoch this tree declares, when the declaration is one the lexicon
@@ -202,11 +202,7 @@ fn declared_epoch(forms: &[Syntax]) -> Option<u64> {
 /// Reject a file whose epoch declaration the prescan could not see, when
 /// the declaration and the prescan select different lexicons
 /// (docs/impl/lexicon.md). Pass the source as the reader received it.
-pub fn check_lexicon_agreement(
-    forms: &[Syntax],
-    source: &str,
-    source_name: &str,
-) -> Result<(), String> {
+pub fn check_lexicon_agreement(forms: &[Syntax], source: &str, source_name: &str) -> LResult<()> {
     match declared_epoch(forms) {
         Some(declared) => check_declared_lexicon(declared, source, source_name),
         None => Ok(()),
@@ -216,11 +212,7 @@ pub fn check_lexicon_agreement(
 /// The same check for a caller that already knows the declared epoch and
 /// has no parsed tree — `elle rewrite`, which reads the declaration out of
 /// the source text.
-pub fn check_declared_lexicon(
-    declared: u64,
-    source: &str,
-    source_name: &str,
-) -> Result<(), String> {
+pub fn check_declared_lexicon(declared: u64, source: &str, source_name: &str) -> LResult<()> {
     let prescanned = crate::reader::prescanned_epoch_for(source, source_name)?;
     refuse_mismatch(
         EpochLexicon::of(declared),
@@ -249,10 +241,7 @@ pub struct EpochInfo {
 /// (docs/impl/lexicon.md), so the spans below name bytes of the file as its
 /// author wrote it. A source the prescan finds no declaration in reads under
 /// `fallback`'s lexicon, or the current one.
-pub fn detect_epoch_in_source(
-    source: &str,
-    fallback: Option<u64>,
-) -> Result<Option<EpochInfo>, String> {
+pub fn detect_epoch_in_source(source: &str, fallback: Option<u64>) -> LResult<Option<EpochInfo>> {
     // The reader strips shebang lines before parsing, so syntax spans are
     // relative to the post-strip input.  Compute the offset so we can
     // translate back to original-source byte positions.
@@ -273,14 +262,16 @@ pub fn detect_epoch_in_source(
         return Ok(None);
     };
     if n < 0 {
-        return Err(format!("invalid epoch: {} (must be non-negative)", n));
+        return Err(syntaxes[0]
+            .span
+            .compile_err(format!("invalid epoch: {} (must be non-negative)", n)));
     }
     let epoch = n as u64;
     if epoch > CURRENT_EPOCH {
-        return Err(format!(
+        return Err(syntaxes[0].span.compile_err(format!(
             "file targets epoch {} but this compiler only supports up to epoch {}",
             epoch, CURRENT_EPOCH
-        ));
+        )));
     }
     Ok(Some(EpochInfo {
         epoch,
@@ -298,7 +289,7 @@ pub fn migrate_forms(
     arena: &crate::syntax::SyntaxArena,
     forms: &mut Vec<Syntax>,
     from_epoch: u64,
-) -> Result<usize, String> {
+) -> LResult<usize> {
     if from_epoch >= CURRENT_EPOCH {
         return Ok(0);
     }
@@ -311,7 +302,7 @@ pub fn migrate_module_forms(
     arena: &crate::syntax::SyntaxArena,
     forms: &mut Vec<Syntax>,
     from_epoch: u64,
-) -> Result<usize, String> {
+) -> LResult<usize> {
     if from_epoch >= CURRENT_EPOCH {
         return Ok(0);
     }

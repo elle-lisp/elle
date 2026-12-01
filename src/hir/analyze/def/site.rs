@@ -1,10 +1,11 @@
-// audited: 2026-11-24
+// audited: 2026-12-01
 //! One `def` or `var` site: each name it binds is a new binding, visible from the site to the end of its body.
 //!
 //! docs/bindings.md
 
 use super::super::*;
 use super::NameKey;
+use crate::error::LResult;
 use crate::hir::pattern::HirPattern;
 use crate::syntax::Syntax;
 
@@ -25,7 +26,7 @@ impl<'a> Analyzer<'a> {
         items: &[Syntax],
         form_is_def: bool,
         span: Span,
-    ) -> Result<Hir, String> {
+    ) -> LResult<Hir> {
         let form = if form_is_def { "def" } else { "var" };
         self.check_placement(form, span)?;
         let in_function = self.scopes.iter().any(|s| s.is_function);
@@ -54,14 +55,14 @@ impl<'a> Analyzer<'a> {
         form_is_def: bool,
         prebound: bool,
         span: Span,
-    ) -> Result<DefBound, String> {
+    ) -> LResult<DefBound> {
         let pattern = Self::is_destructure_pattern(target);
         if !pattern && target.as_symbol().is_none() {
             let form = if form_is_def { "def" } else { "var" };
-            return Err(format!(
-                "{}: {} name must be a symbol or destructure pattern",
-                target.span, form
-            ));
+            return Err(target.span.compile_err(format!(
+                "{} name must be a symbol or destructure pattern",
+                form
+            )));
         }
         let mut fresh: Vec<(&str, &[ScopeId], Binding)> = Vec::new();
         for (name, scopes, at_mutable) in Self::def_names(target) {

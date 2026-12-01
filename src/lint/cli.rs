@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! The linter `elle lint` drives: its configuration, the diagnostics of each file it reads, and their output.
 //!
 //! src/lint/README.md
@@ -77,7 +77,7 @@ impl Linter {
                 found.extend(crate::lint::lint_analysis(&analysis, rt.symbols()));
             }
             // A fatal analysis error is a diagnostic, not a failure to lint.
-            Err(e) => found.push(Self::error_to_diagnostic(&e, source_name)),
+            Err(e) => found.push(Diagnostic::from_error(&e, source_name)),
         }
 
         self.findings
@@ -86,26 +86,6 @@ impl Linter {
                 diagnostic,
             }));
         Ok(())
-    }
-
-    fn error_to_diagnostic(error: &str, file: &str) -> Diagnostic {
-        if let Some((f, line, col, message)) = crate::error::parse_located_error(error) {
-            Diagnostic::new(
-                Severity::Error,
-                "E000",
-                "analysis-error",
-                message,
-                Some(crate::reader::SourceLoc::new(f, line, col)),
-            )
-        } else {
-            Diagnostic::new(
-                Severity::Error,
-                "E000",
-                "analysis-error",
-                error,
-                Some(crate::reader::SourceLoc::new(file, 0, 0)),
-            )
-        }
     }
 
     /// Lint a file

@@ -5,6 +5,7 @@
 //! docs/impl/wasm.md
 
 use super::*;
+use crate::error::LResult;
 
 /// A text that compiles ahead of a file, in the same letrec: the WASM
 /// backend's stdlib. It reads under its own lexicon, never the file's.
@@ -28,7 +29,7 @@ pub fn compile_file_to_lir(
     symbols: &mut SymbolTable,
     cctx: &mut CompileCtx,
     source_name: &str,
-) -> Result<crate::lir::FrozenModule, String> {
+) -> LResult<crate::lir::FrozenModule> {
     with_syntax_arena(cctx.heap_ptr(), |arena| {
         compile_file_to_lir_inner(arena, None, source, symbols, cctx, source_name)
     })
@@ -43,7 +44,7 @@ pub fn compile_file_to_lir_with_prelude(
     symbols: &mut SymbolTable,
     cctx: &mut CompileCtx,
     source_name: &str,
-) -> Result<crate::lir::FrozenModule, String> {
+) -> LResult<crate::lir::FrozenModule> {
     with_syntax_arena(cctx.heap_ptr(), |arena| {
         compile_file_to_lir_inner(arena, Some(prelude), source, symbols, cctx, source_name)
     })
@@ -51,7 +52,7 @@ pub fn compile_file_to_lir_with_prelude(
 
 /// A text's forms as read, once its declaration is shown to have chosen
 /// the lexicon that read it.
-fn read_checked(arena: SyntaxArena, text: &str, name: &str) -> Result<Vec<Syntax>, String> {
+fn read_checked(arena: SyntaxArena, text: &str, name: &str) -> LResult<Vec<Syntax>> {
     let forms = read_syntax_all_for(arena, text, name)?;
     crate::epoch::check_lexicon_agreement(&forms, text, name)?;
     Ok(forms)
@@ -59,7 +60,7 @@ fn read_checked(arena: SyntaxArena, text: &str, name: &str) -> Result<Vec<Syntax
 
 /// Strip a text's declarations from `forms` and migrate them from the epoch
 /// it declared. Answers that epoch.
-fn strip_and_migrate(arena: SyntaxArena, forms: &mut Vec<Syntax>) -> Result<Option<u64>, String> {
+fn strip_and_migrate(arena: SyntaxArena, forms: &mut Vec<Syntax>) -> LResult<Option<u64>> {
     let epoch = crate::epoch::extract_epoch(forms)?;
     crate::pipeline::directives::extract_semver_directives(forms)?;
     if let Some(epoch) = epoch {
@@ -76,7 +77,7 @@ fn compile_file_to_lir_inner(
     symbols: &mut SymbolTable,
     cctx: &mut CompileCtx,
     source_name: &str,
-) -> Result<crate::lir::FrozenModule, String> {
+) -> LResult<crate::lir::FrozenModule> {
     let mut syntaxes = Vec::new();
     if let Some(prelude) = prelude {
         syntaxes = read_checked(arena, prelude.text, prelude.name)?;
@@ -94,7 +95,7 @@ fn compile_file_to_lir_inner(
         unit,
         |macro_vm, mut expander, meta| {
             let expanded_forms = expander.expand_forms(syntaxes, symbols, macro_vm)?;
-            Ok::<_, String>((expanded_forms, meta, expander.core_env.clone()))
+            Ok::<_, crate::error::LError>((expanded_forms, meta, expander.core_env.clone()))
         },
     )?;
 
@@ -127,23 +128,11 @@ fn compile_file_to_lir_inner(
     let errors = analyzer.take_errors();
     drop(analyzer);
 
-    // If analysis collected undefined names, report the first one as
-    // "file:line:col: message".
+    // If analysis collected undefined names, report the first one.
     // Without this, the poison nodes those errors left reach the lowerer and
     // report the opaque "internal: error poison node in lowerer".
-    if !errors.is_empty() {
-        let err = &errors[0];
-        let msg = match &err.location {
-            Some(loc) => format!(
-                "{}:{}:{}: {}",
-                loc.file,
-                loc.line,
-                loc.col,
-                err.description()
-            ),
-            None => err.description(),
-        };
-        return Err(msg);
+    if let Some(err) = errors.into_iter().next() {
+        return Err(err);
     }
 
     let types = crate::hir::regularize(&mut hir, &mut arena, symbols, &prim_values, cctx.graft())?;
@@ -164,5 +153,5 @@ fn compile_file_to_lir_inner(
         .with_primitive_values(prim_values)
         .with_region_info(region_info)
         .with_type_info(types);
-    lowerer.lower(&hir)
+    Ok(lowerer.lower(&hir)?)
 }

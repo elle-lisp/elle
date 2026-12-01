@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! `syntax/e`, the `squelch` and `attune` boundaries, `meta/origin`, and the SPIR-V primitives git, fn/git? and disgit.
 //!
 //! docs/macros/syntax.md
@@ -30,7 +30,7 @@ pub(crate) fn prim_syntax_e(
         Ok(view) => (SIG_OK, view),
         Err(e) => (
             SIG_ERROR,
-            ctx.error("type-error", format!("syntax/e: {}", e)),
+            ctx.error("type-error", format!("syntax/e: {}", e.message())),
         ),
     }
 }

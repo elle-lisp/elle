@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Splice an include's file into the sequence that holds it, and the entry points that expand into a sequence.
 //!
 //! docs/include.md
@@ -17,6 +17,7 @@
 //! a transformer's result is spelled by that conversion.
 
 use super::*;
+use crate::error::LResult;
 use crate::pipeline::IncludeName;
 use crate::syntax::convert::learn_keywords;
 
@@ -29,7 +30,7 @@ impl Expander {
         syntax: Syntax,
         symbols: &mut SymbolTable,
         vm: &mut VM,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         learn_keywords(&syntax, symbols);
         self.expand_learned(syntax, symbols, vm)
     }
@@ -42,7 +43,7 @@ impl Expander {
         syntax: Syntax,
         symbols: &mut SymbolTable,
         vm: &mut VM,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         let mut out = Vec::with_capacity(1);
         self.expand_into(syntax, &mut out, symbols, vm)?;
         if let [one] = out[..] {
@@ -68,7 +69,7 @@ impl Expander {
         forms: Vec<Syntax>,
         symbols: &mut SymbolTable,
         vm: &mut VM,
-    ) -> Result<Vec<Syntax>, String> {
+    ) -> LResult<Vec<Syntax>> {
         let mut out = Vec::with_capacity(forms.len());
         for form in forms {
             learn_keywords(&form, symbols);
@@ -87,7 +88,7 @@ impl Expander {
         out: &mut Vec<Syntax>,
         symbols: &mut SymbolTable,
         vm: &mut VM,
-    ) -> Result<(), String> {
+    ) -> LResult<()> {
         let (read, mark) = self
             .includes
             .enter(&self.arena, &form, name, vm.fiber.withheld)?;

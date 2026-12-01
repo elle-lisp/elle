@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Lexical scopes and name resolution over them.
 //!
 //! docs/bindings.md
@@ -8,6 +8,7 @@
 //! records.
 
 use super::*;
+use crate::error::LResult;
 
 /// Duplicate-definition guard for an explicit `letrec`. Duplicates are judged
 /// by *binding identity* — the interned name plus the hygiene scope set the
@@ -28,14 +29,14 @@ impl DuplicateGuard {
         name: &str,
         scopes: &[ScopeId],
         span: &Span,
-    ) -> Result<(), String> {
+    ) -> LResult<()> {
         let mut key_scopes = scopes.to_vec();
         key_scopes.sort_unstable();
         if let Some(prev) = self.seen.insert((sym, key_scopes), *span) {
-            return Err(format!(
-                "{}: duplicate binding '{}' (previously defined at {})",
-                span, name, prev
-            ));
+            return Err(span.compile_err(format!(
+                "duplicate binding '{}' (previously defined at {})",
+                name, prev
+            )));
         }
         Ok(())
     }
@@ -251,12 +252,11 @@ impl<'a> Analyzer<'a> {
         binding: Binding,
         name: &str,
         span: &Span,
-    ) -> Result<(), String> {
+    ) -> LResult<()> {
         if self.uninitialized_here(binding) {
-            return Err(format!(
-                "{}: '{}' referenced before its initialization",
-                span, name
-            ));
+            return Err(
+                span.compile_err(format!("'{}' referenced before its initialization", name))
+            );
         }
         Ok(())
     }

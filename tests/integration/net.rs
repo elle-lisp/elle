@@ -1,4 +1,4 @@
-// audited: 2026-10-06
+// audited: 2026-12-01
 // TCP, UDP and Unix sockets round-trip through `execute_scheduled`, which
 // services the I/O a fiber parks on.
 //
@@ -26,7 +26,7 @@ fn setup_scheduled() -> Runtime {
 /// Compile and execute Elle source on an already-initialized runtime.
 fn run_scheduled(input: &str, rt: &mut Runtime) -> Result<Value, String> {
     let (vm, symbols, cctx) = rt.parts();
-    let result = compile_file(input, symbols, cctx, "<test>")?;
+    let result = compile_file(input, symbols, cctx, "<test>").map_err(|e| e.message())?;
     let value = vm.execute_scheduled(&result, cctx)?;
     Ok(value)
 }

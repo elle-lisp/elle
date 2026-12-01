@@ -21,7 +21,7 @@ fn compile(
     source_name: &str,
 ) -> Result<elle::CodeUnit, String> {
     let mut cctx = elle::pipeline::CompileCtx::new(symbols);
-    elle::pipeline::compile(source, symbols, &mut cctx, source_name)
+    elle::pipeline::compile(source, symbols, &mut cctx, source_name).map_err(|e| e.message())
 }
 
 mod errors {
@@ -31,5 +31,4 @@ mod closures {
     include!("thread_transfer/closures.rs");
 }
 // The worker-heap slope lives in tests/worker_heap.rs, its own binary, because
-// it reads a process-wide page counter (docs/analysis/testing.md
-// § "Process-global state needs its own binary").
+// it reads a process-wide page counter (docs/analysis/testing.md).

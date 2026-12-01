@@ -1,7 +1,8 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Library migration rules driving the edit engine: rename, replace and
 //! report rules supplied as data, applied to a fixpoint.
 //!
+//! docs/versioning.md
 //! docs/analysis/portrait.md
 
 use std::collections::HashMap;
@@ -79,7 +80,8 @@ pub(crate) fn apply_library_rules(
 /// The text under its own epoch's lexicon, like every rewrite pass
 /// (docs/impl/lexicon.md).
 fn source_text<'a>(text: &'a str, name: &'a str) -> Result<SourceText<'a>, String> {
-    let epoch = detect_epoch_in_source(text, None)?
+    let epoch = detect_epoch_in_source(text, None)
+        .map_err(|e| e.to_string())?
         .map(|info| info.epoch)
         .unwrap_or(CURRENT_EPOCH);
     Ok(SourceText::new(text, name, Lexicon::for_epoch(epoch)))

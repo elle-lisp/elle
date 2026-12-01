@@ -1,10 +1,11 @@
-// audited: 2026-11-17
+// audited: 2026-12-01
 //! A qualified symbol, `a:b:c`, desugared to the `get` calls it stands for.
 //!
 //! docs/impl/hir.md
 //! docs/impl/symbol.md
 
 use super::*;
+use crate::error::LResult;
 
 impl<'a> Analyzer<'a> {
     /// Desugar a qualified symbol like `a:b:c` to nested `get` calls:
@@ -24,10 +25,10 @@ impl<'a> Analyzer<'a> {
         name: &str,
         span: &Span,
         scopes: &[ScopeId],
-    ) -> Result<Hir, String> {
+    ) -> LResult<Hir> {
         let segments: Vec<&str> = name.split(':').collect();
-        // Reader guarantees: no empty segments, no leading colon (checked above),
-        // at least 2 segments (contains ':' is true).
+        // The reader leaves no empty segment, the caller no leading colon, and
+        // the name holds a colon, so there are at least two segments.
 
         // First segment: resolve as variable
         let first = segments[0];

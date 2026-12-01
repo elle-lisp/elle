@@ -1,4 +1,7 @@
+// audited: 2026-12-01
 //! Comment collection and attachment for the formatter.
+//!
+//! docs/fmt.md
 //!
 //! The lexer emits `Token::Comment(text)` tokens. The `SyntaxReader` skips
 //! them during parsing. This module collects those comment tokens with their
@@ -93,8 +96,8 @@ impl CommentMap {
         result
     }
 
-    /// Get comments that appear on the same line as a given byte offset.
-    /// These are trailing comments (after code on the same line).
+    /// Take the comments on `line`: the trailing comments after the code
+    /// there.
     pub fn take_trailing(&mut self, line: LineNum) -> Vec<SourceComment> {
         let mut result = Vec::new();
         self.comments.retain(|c| {
@@ -177,7 +180,7 @@ pub fn lex_for_format(
                 }
             },
             Ok(None) => break,
-            Err(e) => return Err(e),
+            Err(e) => return Err(e.to_string()),
         }
     }
 

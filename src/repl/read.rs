@@ -1,4 +1,4 @@
-// audited: 2026-09-20
+// audited: 2026-12-01
 //! Splitting accumulated prompt input into whole forms, and naming what each
 //! one binds.
 //!
@@ -62,13 +62,13 @@ pub(super) fn try_read(source: &str) -> ReadResult {
             ReadResult::Complete(forms)
         }
         Err(e) if is_incomplete_error(&e) => ReadResult::Incomplete,
-        Err(e) => ReadResult::Error(e),
+        Err(e) => ReadResult::Error(e.to_string()),
     }
 }
 
 /// Check whether a reader error indicates incomplete input.
-fn is_incomplete_error(msg: &str) -> bool {
-    let lower = msg.to_lowercase();
+fn is_incomplete_error(err: &crate::error::LError) -> bool {
+    let lower = err.message().to_lowercase();
     lower.contains("unterminated") || lower.contains("unexpected end of input")
 }
 

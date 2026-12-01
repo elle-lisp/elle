@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-01
 //! The rules a function body holds its `def` forms to: redefinition, mutability, and a read before the first `def`.
 //!
 //! docs/bindings.md
@@ -54,7 +54,10 @@ fn fn_body_mixed_mutability_errors() {
     let Err(err) = analyzer.analyze(&syntax) else {
         panic!("expected a mutability error");
     };
-    assert!(err.contains("both mutable and immutable"), "got: {err}");
+    assert!(
+        err.message().contains("both mutable and immutable"),
+        "got: {err}"
+    );
 }
 
 #[test]
@@ -142,7 +145,8 @@ fn fn_body_def_reading_its_own_name_directly_errors() {
         panic!("expected a use-before-init error");
     };
     assert!(
-        err.contains("'x' referenced before its initialization"),
+        err.message()
+            .contains("'x' referenced before its initialization"),
         "got: {err}"
     );
 }

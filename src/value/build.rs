@@ -22,7 +22,7 @@ mod error;
 mod mutable;
 mod syntax;
 mod view;
-pub(crate) use error::{error, error_extra, match_fail};
+pub(crate) use error::{error, error_extra, error_from, match_fail};
 pub(crate) use mutable::*;
 pub(crate) use syntax::{macro_value, syntax, syntax_resident};
 pub(crate) use view::{bytes_view, string_view};

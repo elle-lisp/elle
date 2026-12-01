@@ -1,7 +1,8 @@
 // audited: 2026-12-01
-// docs/impl/jit.md
 // The JIT integration corpus: hand-built LIR compiled to native code, run, and
 // held to the answer the interpreter gives.
+//
+// docs/impl/jit.md
 //
 // This root holds the shims and fixtures every submodule shares; each `mod`
 // below is one instruction family.
@@ -29,7 +30,7 @@ fn eval(
     source_name: &str,
 ) -> Result<Value, String> {
     let mut cctx = elle::pipeline::CompileCtx::for_vm(vm, symbols);
-    elle::pipeline::eval(source, symbols, vm, &mut cctx, source_name)
+    elle::pipeline::eval(source, symbols, vm, &mut cctx, source_name).map_err(|e| e.message())
 }
 
 // Sibling of `eval` above for parity; kept for tests that compile without
@@ -41,7 +42,7 @@ fn compile(
     source_name: &str,
 ) -> Result<elle::CodeUnit, String> {
     let mut cctx = elle::pipeline::CompileCtx::new(symbols);
-    elle::pipeline::compile(source, symbols, &mut cctx, source_name)
+    elle::pipeline::compile(source, symbols, &mut cctx, source_name).map_err(|e| e.message())
 }
 
 // `eval`/`compile` variants that load the stdlib first, so library functions
@@ -67,7 +68,7 @@ fn eval_with_stdlib(
     source_name: &str,
 ) -> Result<Value, String> {
     let mut cctx = stdlib_cctx(symbols, vm);
-    elle::pipeline::eval(source, symbols, vm, &mut cctx, source_name)
+    elle::pipeline::eval(source, symbols, vm, &mut cctx, source_name).map_err(|e| e.message())
 }
 
 // Compile-only variant (signature matches the bare `compile`): the stdlib must
@@ -82,7 +83,7 @@ fn compile_with_stdlib(
     let mut vm = elle::vm::VM::new();
     let _ = elle::register_primitives(&mut vm, symbols);
     let mut cctx = stdlib_cctx(symbols, &mut vm);
-    elle::pipeline::compile(source, symbols, &mut cctx, source_name)
+    elle::pipeline::compile(source, symbols, &mut cctx, source_name).map_err(|e| e.message())
 }
 
 // =============================================================================

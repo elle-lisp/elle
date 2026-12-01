@@ -1,4 +1,4 @@
-// audited: 2026-11-22
+// audited: 2026-12-01
 //! The file front end: source text or read forms to regularized HIR, shared by every file entry point but `compile_file_to_lir`.
 //!
 //! src/pipeline/overview.md
@@ -10,6 +10,7 @@
 //! rewrites them.
 
 use super::*;
+use crate::error::LResult;
 
 /// What the file front end produces, for `compile_file`, the FHIR entry
 /// points and the test-mode entry points alike.
@@ -26,7 +27,7 @@ pub(super) struct Frontend {
     pub types: crate::hir::TypeInfo,
 }
 
-pub(super) type FrontendResult = Result<Frontend, String>;
+pub(super) type FrontendResult = LResult<Frontend>;
 
 /// The front end for file compilation: read, epoch migration, macro expansion
 /// with file-scope stamping and include resolution, analysis, which fails with
@@ -159,7 +160,7 @@ fn compile_syntaxes_frontend_xform_inner(
                     .collect()
             };
             let expanded_forms = expander.expand_forms(forms, symbols, macro_vm)?;
-            Ok::<_, String>((expanded_forms, expander, meta))
+            Ok::<_, crate::error::LError>((expanded_forms, expander, meta))
         })?;
     crate::phase!(ct, "compile", t, "{} expand", source_name);
     let t = std::time::Instant::now();
@@ -200,7 +201,7 @@ fn compile_syntaxes_frontend_xform_inner(
     drop(analyzer);
 
     if let Some(err) = errors.first() {
-        return Err(err.located());
+        return Err(err.clone());
     }
 
     let types = crate::hir::regularize(&mut hir, &mut arena, symbols, &prim_values, cctx.graft())?;

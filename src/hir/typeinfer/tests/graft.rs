@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Which calls become their callee's body: a known, non-recursive function at
 //! an arity its body closes for, and nothing else.
 //!
@@ -262,7 +262,7 @@ fn compile_ungrafted(src: &str) -> Result<(Hir, BindingArena), String> {
     let mut rt = crate::runtime::Runtime::new();
     rt.compile().set_graft(crate::config::GraftPolicy::Off);
     let (_vm, symbols, cctx) = rt.parts();
-    crate::pipeline::compile_file_to_fhir(src, symbols, cctx, "<test>")
+    crate::pipeline::compile_file_to_fhir(src, symbols, cctx, "<test>").map_err(|e| e.message())
 }
 
 /// Under `GraftPolicy::Off` every call stays a call: to a function the unit

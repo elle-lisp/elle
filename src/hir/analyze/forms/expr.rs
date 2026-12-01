@@ -1,10 +1,11 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Expression dispatch: literals, variables, the collection literals, and the
 //! turn to a special form or a call.
 //!
 //! docs/signals/inference.md
 
 use super::*;
+use crate::error::LResult;
 
 /// What a collection literal does with a splice among its items.
 pub(crate) enum SpliceRule {
@@ -24,8 +25,8 @@ const STRUCT_SPLICE: SpliceRule =
 
 /// The refusal for a splice outside a call and a sequence literal, the places
 /// that spread one.
-pub(crate) fn stray_splice(span: Span) -> String {
-    format!("{span}: a splice spreads only into a call or a collection literal")
+pub(crate) fn stray_splice(span: Span) -> crate::error::LError {
+    span.compile_err("a splice spreads only into a call or a collection literal")
 }
 
 /// An element `bytes` accepts without a check: an integer literal in range.
@@ -69,14 +70,16 @@ impl<'a> Analyzer<'a> {
         items: &[Syntax],
         splice: SpliceRule,
         span: Span,
-    ) -> Result<Hir, String> {
+    ) -> LResult<Hir> {
         let mut args = Vec::new();
         let mut signal = Signal::silent();
         for item in items {
             let (inner, spliced) = Self::unwrap_splice(item);
             if spliced {
                 if let SpliceRule::Reject(what) = splice {
-                    return Err(format!("{}: splice is not supported in {what}", item.span));
+                    return Err(item
+                        .span
+                        .compile_err(format!("splice is not supported in {what}")));
                 }
             }
             let hir = self.analyze_expr(inner)?;
@@ -106,7 +109,7 @@ impl<'a> Analyzer<'a> {
         ))
     }
 
-    pub(crate) fn analyze_expr(&mut self, syntax: &Syntax) -> Result<Hir, String> {
+    pub(crate) fn analyze_expr(&mut self, syntax: &Syntax) -> LResult<Hir> {
         // Publish this form's intro scopes for the duration of its analysis:
         // any scope frame its handler pushes snapshots them as the frame's
         // expansion provenance (`Scope::intro_provenance`), which the
@@ -128,7 +131,7 @@ impl<'a> Analyzer<'a> {
         result
     }
 
-    fn analyze_expr_dispatch(&mut self, syntax: &Syntax) -> Result<Hir, String> {
+    fn analyze_expr_dispatch(&mut self, syntax: &Syntax) -> LResult<Hir> {
         let span = syntax.span;
 
         match &syntax.kind {
@@ -229,10 +232,7 @@ impl<'a> Analyzer<'a> {
 
             // Quasiquote, Unquote, UnquoteSplicing should have been expanded
             SyntaxKind::Quasiquote(_) | SyntaxKind::Unquote(_) | SyntaxKind::UnquoteSplicing(_) => {
-                Err(format!(
-                    "{}: quasiquote forms should be expanded before analysis",
-                    span
-                ))
+                Err(span.compile_err("quasiquote forms should be expanded before analysis"))
             }
 
             SyntaxKind::Splice(_) => Err(stray_splice(span)),

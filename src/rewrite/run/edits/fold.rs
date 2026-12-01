@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! The epoch 16 fold over source text: an old module's forms move into its last fn form, by edits that keep the layout and the comments.
 //!
 //! docs/epochs.md
@@ -18,7 +18,7 @@ use crate::syntax::SyntaxHeap;
 /// the number of rewrites: one or none.
 pub(crate) fn fold_module(text: &str, name: &str) -> Result<(String, usize), String> {
     let mut home = SyntaxHeap::new();
-    let forms = read_syntax_all(home.arena(), text, name)?;
+    let forms = read_syntax_all(home.arena(), text, name).map_err(|e| e.to_string())?;
     // The epoch tag the rewrite wrote is no form of the module.
     let tagged = forms.first().and_then(epoch_declaration).is_some();
     let Some(fold) = fold::plan(&forms[usize::from(tagged)..]) else {

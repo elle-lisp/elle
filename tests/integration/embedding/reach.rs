@@ -1,4 +1,4 @@
-// audited: 2026-10-26
+// audited: 2026-12-01
 // Which compiles a registration reaches: a file a program imports, the next
 // load of a file, and a REPL binding's REPL lines alone.
 //
@@ -131,7 +131,7 @@ fn a_repl_binding_reaches_a_repl_line_and_no_file() {
     let err = compile_file("(+ repl-x 1)", symbols, cctx, "<file>")
         .expect_err("a file must not resolve the REPL binding");
     assert!(
-        err.contains("undefined variable: repl-x"),
+        err.message().contains("undefined variable: repl-x"),
         "the file fails on the unbound name: {err}"
     );
 }

@@ -1,4 +1,4 @@
-// audited: 2026-11-19
+// audited: 2026-12-01
 //! The special forms that desugar in the analyzer: `environment`, `parameterize` and `cond`.
 //!
 //! docs/impl/hir.md
@@ -6,6 +6,7 @@
 //! docs/impl/symbol.md
 
 use super::*;
+use crate::error::LResult;
 
 impl<'a> Analyzer<'a> {
     /// `(environment)` — reify the current lexical scope as a struct.
@@ -20,13 +21,9 @@ impl<'a> Analyzer<'a> {
     ///   `is_synthetic` flag (never by name — a user binding spelled
     ///   `__anything` is an ordinary binding);
     /// - primitives are excluded (eval binds those itself).
-    pub(crate) fn analyze_environment(
-        &mut self,
-        items: &[Syntax],
-        span: Span,
-    ) -> Result<Hir, String> {
+    pub(crate) fn analyze_environment(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         if items.len() != 1 {
-            return Err(format!("{}: environment takes no arguments", span));
+            return Err(span.compile_err("environment takes no arguments"));
         }
 
         // The scope set a user-written reference at this site would carry.
@@ -102,29 +99,23 @@ impl<'a> Analyzer<'a> {
             Signal::silent(),
         ))
     }
-    pub(crate) fn analyze_parameterize(
-        &mut self,
-        items: &[Syntax],
-        span: Span,
-    ) -> Result<Hir, String> {
+    pub(crate) fn analyze_parameterize(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         // (parameterize ((param1 val1) (param2 val2) ...) body ...)
         if items.len() < 3 {
-            return Err(format!(
-                "{}: parameterize requires bindings and at least one body expression",
-                span
-            ));
+            return Err(
+                span.compile_err("parameterize requires bindings and at least one body expression")
+            );
         }
 
         let bindings_syntax = items[1]
             .as_list_or_tuple()
-            .ok_or_else(|| format!("{}: parameterize bindings must be a list", span))?;
+            .ok_or_else(|| span.compile_err("parameterize bindings must be a list"))?;
 
         if bindings_syntax.len() > 255 {
-            return Err(format!(
-                "{}: parameterize supports at most 255 bindings, got {}",
-                span,
+            return Err(span.compile_err(format!(
+                "parameterize supports at most 255 bindings, got {}",
                 bindings_syntax.len()
-            ));
+            )));
         }
 
         let mut bindings = Vec::new();
@@ -132,18 +123,16 @@ impl<'a> Analyzer<'a> {
 
         for pair_syntax in bindings_syntax {
             let pair = pair_syntax.as_list_or_tuple().ok_or_else(|| {
-                format!(
-                    "{}: parameterize binding must be (param value), got {}",
-                    pair_syntax.span,
+                pair_syntax.span.compile_err(format!(
+                    "parameterize binding must be (param value), got {}",
                     pair_syntax.kind_label()
-                )
+                ))
             })?;
             if pair.len() != 2 {
-                return Err(format!(
-                    "{}: parameterize binding must be (param value), got {} elements",
-                    pair_syntax.span,
+                return Err(pair_syntax.span.compile_err(format!(
+                    "parameterize binding must be (param value), got {} elements",
                     pair.len()
-                ));
+                )));
             }
             let param = self.analyze_expr(&pair[0])?;
             let value = self.analyze_expr(&pair[1])?;
@@ -172,7 +161,7 @@ impl<'a> Analyzer<'a> {
             signal,
         ))
     }
-    pub(crate) fn analyze_cond(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_cond(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         if items.len() < 2 {
             return Ok(Hir::silent(HirKind::Nil, span));
         }

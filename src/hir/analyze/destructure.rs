@@ -1,7 +1,11 @@
-// audited: 2026-11-09
+// audited: 2026-12-01
 //! Destructuring: pattern analysis and helpers for binding forms.
+//!
+//! docs/destructuring.md
+//! docs/functions.md
 
 use super::*;
+use crate::error::LResult;
 use crate::hir::pattern::{HirPattern, PatternKey};
 use crate::syntax::{ScopeId, Syntax, SyntaxKind};
 
@@ -129,9 +133,8 @@ impl<'a> Analyzer<'a> {
     /// Estimate arity from syntax-level parameter list (before analysis).
     /// Detects `&opt`, `&`, `&keys`, `&named` for variadic/optional functions.
     pub(super) fn arity_from_syntax_params(params: &[Syntax]) -> Arity {
-        // Use parse_params for accurate arity.
-        // If parsing fails, fall back to Exact (the error will be caught later
-        // during actual lambda analysis).
+        // A list `parse_params` refuses counts each item as required, and
+        // `analyze_lambda` reports the refusal.
         let span = if let Some(first) = params.first() {
             first.span
         } else {
@@ -145,11 +148,7 @@ impl<'a> Analyzer<'a> {
 
                 Arity::for_lambda(has_collector, num_required, num_required + num_optional)
             }
-            Err(_) => {
-                // Fall back to old logic for error cases
-                // (the real error will surface during analyze_lambda)
-                Arity::Exact(params.len())
-            }
+            Err(_) => Arity::Exact(params.len()),
         }
     }
 
@@ -158,7 +157,7 @@ impl<'a> Analyzer<'a> {
     pub(super) fn split_rest_pattern<'s>(
         items: &'s [Syntax],
         span: &Span,
-    ) -> Result<(&'s [Syntax], Option<&'s Syntax>), String> {
+    ) -> LResult<(&'s [Syntax], Option<&'s Syntax>)> {
         let amp_pos = items.iter().position(
             |s| matches!(&s.kind, SyntaxKind::Symbol(n) if crate::syntax::is_rest_marker(n)),
         );
@@ -170,14 +169,11 @@ impl<'a> Analyzer<'a> {
                     .iter()
                     .any(|s| matches!(&s.kind, SyntaxKind::Symbol(n) if crate::syntax::is_rest_marker(n)));
                 if second {
-                    return Err(format!("{}: multiple & in pattern", span));
+                    return Err(span.compile_err("multiple & in pattern"));
                 }
                 let remaining = &items[pos + 1..];
                 if remaining.len() != 1 {
-                    return Err(format!(
-                        "{}: & must be followed by exactly one pattern",
-                        span
-                    ));
+                    return Err(span.compile_err("& must be followed by exactly one pattern"));
                 }
                 Ok((&items[..pos], Some(&remaining[0])))
             }
@@ -197,10 +193,7 @@ impl<'a> Analyzer<'a> {
     /// - &opt must precede any collector
     /// - At most one collector (& / &keys / &named are mutually exclusive)
     /// - No markers may follow the collector
-    pub(super) fn parse_params<'s>(
-        items: &'s [Syntax],
-        span: &Span,
-    ) -> Result<ParsedParams<'s>, String> {
+    pub(super) fn parse_params<'s>(items: &'s [Syntax], span: &Span) -> LResult<ParsedParams<'s>> {
         // Find positions of all markers. The collector kinds share one
         // mutually-exclusive slot: a second collector of ANY kind is an
         // error, enforced once here instead of per-spelling.
@@ -211,15 +204,12 @@ impl<'a> Analyzer<'a> {
             if let SyntaxKind::Symbol(name) = &s.kind {
                 if name == "&opt" {
                     if opt_pos.is_some() {
-                        return Err(format!("{}: duplicate &opt", span));
+                        return Err(span.compile_err("duplicate &opt"));
                     }
                     opt_pos = Some(i);
                 } else if let Some(kind) = CollectorKind::of(name) {
                     if collector_marker.is_some() {
-                        return Err(format!(
-                            "{}: multiple collectors (& / &keys / &named)",
-                            span
-                        ));
+                        return Err(span.compile_err("multiple collectors (& / &keys / &named)"));
                     }
                     collector_marker = Some((kind, i));
                 }
@@ -231,10 +221,7 @@ impl<'a> Analyzer<'a> {
         // Validate ordering: &opt must come before collector
         if let (Some(opt), Some(coll)) = (opt_pos, collector_pos) {
             if opt > coll {
-                return Err(format!(
-                    "{}: &opt must appear before & / &keys / &named",
-                    span
-                ));
+                return Err(span.compile_err("&opt must appear before & / &keys / &named"));
             }
         }
 
@@ -248,10 +235,7 @@ impl<'a> Analyzer<'a> {
             let end = collector_pos.unwrap_or(items.len());
             let slice = &items[start..end];
             if slice.is_empty() {
-                return Err(format!(
-                    "{}: &opt must be followed by at least one parameter",
-                    span
-                ));
+                return Err(span.compile_err("&opt must be followed by at least one parameter"));
             }
             slice
         } else {
@@ -263,39 +247,29 @@ impl<'a> Analyzer<'a> {
             Some((CollectorKind::Rest, pos)) => {
                 let remaining = &items[pos + 1..];
                 if remaining.len() != 1 {
-                    return Err(format!(
-                        "{}: & must be followed by exactly one pattern",
-                        span
-                    ));
+                    return Err(span.compile_err("& must be followed by exactly one pattern"));
                 }
                 Some(CollectorParams::Rest(&remaining[0]))
             }
             Some((CollectorKind::Keys, pos)) => {
                 let remaining = &items[pos + 1..];
                 if remaining.len() != 1 {
-                    return Err(format!(
-                        "{}: &keys must be followed by exactly one binding (symbol or destructure pattern)",
-                        span
-                    ));
+                    return Err(span.compile_err("&keys must be followed by exactly one binding (symbol or destructure pattern)"));
                 }
                 Some(CollectorParams::Keys(&remaining[0]))
             }
             Some((CollectorKind::Named, pos)) => {
                 let remaining = &items[pos + 1..];
                 if remaining.is_empty() {
-                    return Err(format!(
-                        "{}: &named must be followed by at least one symbol",
-                        span
-                    ));
+                    return Err(span.compile_err("&named must be followed by at least one symbol"));
                 }
                 // Validate all are symbols
                 for s in remaining {
                     if s.as_symbol().is_none() {
-                        return Err(format!(
-                            "{}: &named parameters must be symbols, got {}",
-                            span,
+                        return Err(span.compile_err(format!(
+                            "&named parameters must be symbols, got {}",
                             s.kind_label()
-                        ));
+                        )));
                     }
                 }
                 Some(CollectorParams::Named(remaining))
@@ -319,7 +293,7 @@ impl<'a> Analyzer<'a> {
         scope: BindingScope,
         immutable: bool,
         span: &Span,
-    ) -> Result<HirPattern, String> {
+    ) -> LResult<HirPattern> {
         match &syntax.kind {
             SyntaxKind::Symbol(name) if name == "_" => Ok(HirPattern::Wildcard),
             SyntaxKind::Symbol(raw_name) => {
@@ -396,17 +370,11 @@ impl<'a> Analyzer<'a> {
                                 PatternKey::Symbol(self.symbols.intern(name))
                             }
                             _ => {
-                                return Err(format!(
-                                    "{}: struct destructuring key must be a keyword or quoted symbol, got {}",
-                                    span, pair[0]
-                                ))
+                                return Err(span.compile_err(format!("struct destructuring key must be a keyword or quoted symbol, got {}", pair[0])))
                             }
                         },
                         _ => {
-                            return Err(format!(
-                                "{}: struct destructuring key must be a keyword or quoted symbol, got {}",
-                                span, pair[0]
-                            ))
+                            return Err(span.compile_err(format!("struct destructuring key must be a keyword or quoted symbol, got {}", pair[0])))
                         }
                     };
                     let pattern =
@@ -421,14 +389,8 @@ impl<'a> Analyzer<'a> {
                 };
                 Ok(HirPattern::Struct { entries, rest })
             }
-            SyntaxKind::Set(_) | SyntaxKind::SetMut(_) => Err(format!(
-                "{}: sets cannot be destructured (unordered collection)",
-                span
-            )),
-            _ => Err(format!(
-                "{}: destructuring pattern element must be a symbol, list, tuple, array, struct, or table",
-                span
-            )),
+            SyntaxKind::Set(_) | SyntaxKind::SetMut(_) => Err(span.compile_err("sets cannot be destructured (unordered collection)")),
+            _ => Err(span.compile_err("destructuring pattern element must be a symbol, list, tuple, array, struct, or table")),
         }
     }
 
@@ -439,7 +401,7 @@ impl<'a> Analyzer<'a> {
     pub(super) fn split_struct_rest<'s>(
         items: &'s [Syntax],
         span: &Span,
-    ) -> Result<(&'s [Syntax], Option<&'s Syntax>), String> {
+    ) -> LResult<(&'s [Syntax], Option<&'s Syntax>)> {
         let amp_pos = items.iter().position(
             |s| matches!(&s.kind, SyntaxKind::Symbol(n) if crate::syntax::is_rest_marker(n)),
         );
@@ -451,20 +413,18 @@ impl<'a> Analyzer<'a> {
                     .iter()
                     .any(|s| matches!(&s.kind, SyntaxKind::Symbol(n) if crate::syntax::is_rest_marker(n)));
                 if has_second {
-                    return Err(format!("{}: multiple & in struct pattern", span));
+                    return Err(span.compile_err("multiple & in struct pattern"));
                 }
                 // Items before & must be even-count pairs
                 if pos % 2 != 0 {
-                    return Err(format!(
-                        "{}: struct pattern: & must appear after complete keyword-pattern pairs",
-                        span
+                    return Err(span.compile_err(
+                        "struct pattern: & must appear after complete keyword-pattern pairs",
                     ));
                 }
                 let after_amp = &items[pos + 1..];
                 if after_amp.len() != 1 {
-                    return Err(format!(
-                        "{}: & in struct pattern must be followed by exactly one binding",
-                        span
+                    return Err(span.compile_err(
+                        "& in struct pattern must be followed by exactly one binding",
                     ));
                 }
                 Ok((&items[..pos], Some(&after_amp[0])))

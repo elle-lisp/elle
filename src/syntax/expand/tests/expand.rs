@@ -51,7 +51,10 @@ fn test_expand_macro_wrong_arity() {
 
         let result = expander.expand(expand_call, &mut symbols, &mut vm);
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("requires exactly 1 argument"));
+        assert!(result
+            .unwrap_err()
+            .message()
+            .contains("requires exactly 1 argument"));
     });
 }
 
@@ -68,7 +71,10 @@ fn test_expand_macro_unquoted_arg() {
         let err = expander
             .expand(expand_call, &mut symbols, &mut vm)
             .unwrap_err();
-        assert!(err.contains("expand-macro expects a quoted form"), "{err}");
+        assert!(
+            err.message().contains("expand-macro expects a quoted form"),
+            "{err}"
+        );
     });
 }
 
@@ -208,13 +214,12 @@ fn test_macro_cache_rest_params() {
     });
 }
 
-/// Counterfactual: macro-arg wrapping must not leak. The
-/// expansion wraps its args into an explicit per-expansion transient region
-/// (`expand_macro_call`) and the result is deep-copied to Syntax via
-/// `from_value` before that region frees, so each wrapped compound arg is an
-/// ordinary mortal allocation reclaimed with the transient region. After warming
-/// the transformer cache, repeated expansion must leave the live heap-object
-/// count flat; a leaking wrapping grows it by about one object per expansion.
+/// An expansion wraps its arguments in a transient region of its own
+/// (`expand_macro_call`), and `from_value` copies the result to Syntax before
+/// that region frees. So each wrapped compound argument goes with the region,
+/// and once the transformer cache is warm, repeated expansion leaves the live
+/// heap-object count flat. The counter-factual kept each wrapping alive, and
+/// the count grew by about one object per expansion.
 #[test]
 fn test_macro_arg_wrapping_does_not_leak() {
     crate::value::arena::with_test_region(|| {

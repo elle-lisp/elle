@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-01
 //! The read primitives, `read` and `read-all`: source text in, the data each form writes out.
 //!
 //! docs/syntax.md
@@ -32,7 +32,7 @@ fn data_of(
         match form.to_value(symbols, ctx) {
             Ok(value) => values.push(value),
             Err(e) => {
-                let msg = format!("{}: {}", prim, e);
+                let msg = format!("{}: {}", prim, e.message());
                 return Err((SIG_ERROR, ctx.error("type-error", msg)));
             }
         }
@@ -53,7 +53,7 @@ pub(crate) fn prim_read(
     let arena = ctx.syntax_arena();
     let syntax = match read_syntax(arena, &source, "<read>") {
         Ok(s) => s,
-        Err(e) => return (SIG_ERROR, ctx.error("read-error", e)),
+        Err(e) => return (SIG_ERROR, ctx.error_from("read-error", &e)),
     };
     match data_of(ctx, &[syntax], "read") {
         Ok(values) => (SIG_OK, values[0]),
@@ -72,7 +72,7 @@ pub(crate) fn prim_read_all(
     let arena = ctx.syntax_arena();
     let syntaxes = match read_syntax_all(arena, &source, "<read>") {
         Ok(s) => s,
-        Err(e) => return (SIG_ERROR, ctx.error("read-error", e)),
+        Err(e) => return (SIG_ERROR, ctx.error_from("read-error", &e)),
     };
     // Each form and the list that holds them share the call's region.
     match data_of(ctx, &syntaxes, "read-all") {

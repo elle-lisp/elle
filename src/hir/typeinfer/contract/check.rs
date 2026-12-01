@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-01
 //! Discharging one call-position site: its op's contract row, against the operand types the inference proved.
 //!
 //! docs/intrinsics.md
@@ -8,6 +8,7 @@
 //! div family carries the nonzero-divisor facts on top of its types.
 
 use super::*;
+use crate::error::LResult;
 
 /// The inferred type of an operand occurrence (post-narrowing, per occurrence).
 ///
@@ -40,15 +41,14 @@ fn proven_nonzero(h: &Hir, env: &NonzeroEnv) -> bool {
     }
 }
 
-fn reject(site: &Hir, op: IntrinsicOp, detail: String) -> Result<(), String> {
-    Err(format!(
-        "{}: {}: {} — a %-intrinsic in call position must prove its operands \
+fn reject(site: &Hir, op: IntrinsicOp, detail: String) -> LResult<()> {
+    Err(site.span.compile_err(format!(
+        "{}: {} — a %-intrinsic in call position must prove its operands \
          (docs/intrinsics.md); use the stdlib \
          wrapper for dynamic types",
-        site.span,
         op.name(),
         detail,
-    ))
+    )))
 }
 
 pub(super) fn check_op(
@@ -58,7 +58,7 @@ pub(super) fn check_op(
     hir_types: &NodeTypes,
     interner: &TypeInterner,
     env: &NonzeroEnv,
-) -> Result<(), String> {
+) -> LResult<()> {
     let ty = |i: usize| ty_of(args[i], hir_types);
     let all_subtype = |bound: TyId| -> Option<usize> {
         (0..args.len()).find(|&i| !interner.subtype(ty(i), bound))

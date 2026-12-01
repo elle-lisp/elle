@@ -18,7 +18,7 @@ fn eval_bare(source: &str) -> Result<Value, String> {
     register_primitives(&mut vm, &mut symbols);
     // Thread a fresh per-call compile context.
     let mut cctx = crate::pipeline::CompileCtx::new(&mut symbols);
-    eval_all(source, &mut symbols, &mut vm, &mut cctx, "<test>")
+    eval_all(source, &mut symbols, &mut vm, &mut cctx, "<test>").map_err(|e| e.message())
 }
 
 #[test]
@@ -86,10 +86,10 @@ fn if_phi_merge_with_continuation_still_works() {
 // ── An if in a non-begin context must not leak a branch rename ──────────
 //
 // A `let` tail is a non-begin context, so transform_begin_at emits no phi
-// there. A branch whose body is a `begin` used to fork a fresh SSA version of
-// an outer `var` anyway, and the rename escaped to code the branch does not
-// dominate. `(when c ...)` expands to `(if c (begin ...) nil)`, so every `when`
-// in a let tail hit this.
+// there. The counter-factual: a branch whose body is a `begin` forked a fresh
+// SSA version of an outer `var` anyway, and the rename escaped to code the
+// branch does not dominate. `(when c ...)` expands to `(if c (begin ...) nil)`,
+// so every `when` in a let tail would meet it.
 
 #[test]
 fn branch_begin_assign_does_not_escape_let_tail() {
@@ -154,8 +154,8 @@ fn branch_begin_assign_still_applies_when_taken() {
 
 #[test]
 fn cond_in_let_tail_is_unchanged() {
-    // The Cond arm already saved and restored. Guard that it still does, since
-    // the If arm now shares the treatment.
+    // The Cond arm saves and restores the renames around its branches, as the
+    // If arm does.
     let result = eval_bare(
         r#"(do
                     (var x 1)

@@ -1,4 +1,4 @@
-// audited: 2026-09-28
+// audited: 2026-12-01
 //! Parser that produces Syntax nodes instead of Value
 //!
 //! This parser is symbol-table-free and preserves source spans on every node.
@@ -10,6 +10,7 @@
 //! docs/impl/reader.md
 
 use super::token::{OwnedToken, SourceLoc};
+use crate::error::{LError, LResult};
 use crate::syntax::{Span, Syntax, SyntaxArena, SyntaxKind};
 
 mod collections;
@@ -165,14 +166,12 @@ impl SyntaxReader {
             .unwrap_or(0)
     }
 
-    /// Check if there are remaining tokens. Returns Some with error message if so.
-    pub fn check_exhausted(&self) -> Option<String> {
+    /// Check if there are remaining tokens. Returns Some with the error if so.
+    pub fn check_exhausted(&self) -> Option<LError> {
         self.current().map(|token| {
-            let loc = self.current_location();
-            format!(
-                "{}: unexpected token after expression: {:?}",
-                loc.position(),
-                token
+            LError::syntax_error_at(
+                &self.current_location(),
+                format!("unexpected token after expression: {:?}", token),
             )
         })
     }
@@ -183,7 +182,7 @@ impl SyntaxReader {
         token
     }
 
-    fn unterminated_collection(&self) -> String {
+    fn unterminated_collection(&self) -> LError {
         let first = self
             .open_forms
             .first()
@@ -207,11 +206,7 @@ impl SyntaxReader {
             format!("{depth} closing {} needed", first.kind.delimiter_plural())
         };
 
-        format!(
-            "{}: unterminated {} ({detail})",
-            first.loc.position(),
-            first.kind.name()
-        )
+        LError::unterminated_form(first.kind.name(), detail).with_location(first.loc.clone())
     }
 
     fn open_form(&mut self, kind: OpenFormKind, loc: &SourceLoc) {
@@ -231,7 +226,7 @@ impl SyntaxReader {
     }
 
     /// Try to read a single syntax form. Returns None at EOF.
-    pub fn try_read(&mut self) -> Option<Result<Syntax, String>> {
+    pub fn try_read(&mut self) -> Option<LResult<Syntax>> {
         // Skip any leading comment tokens
         while matches!(self.current(), Some(OwnedToken::Comment(_))) {
             self.advance();
@@ -243,18 +238,18 @@ impl SyntaxReader {
     }
 
     /// Read a single syntax form. Returns error at EOF.
-    pub fn read(&mut self) -> Result<Syntax, String> {
+    pub fn read(&mut self) -> LResult<Syntax> {
         match self.try_read() {
             Some(result) => result,
-            None => {
-                let loc = self.current_location();
-                Err(format!("{}: unexpected end of input", loc.position()))
-            }
+            None => Err(LError::syntax_error_at(
+                &self.current_location(),
+                "unexpected end of input",
+            )),
         }
     }
 
     /// Read all remaining forms
-    pub fn read_all(&mut self) -> Result<Vec<Syntax>, String> {
+    pub fn read_all(&mut self) -> LResult<Vec<Syntax>> {
         let mut results = Vec::new();
         while let Some(result) = self.try_read() {
             results.push(result?);
@@ -262,12 +257,7 @@ impl SyntaxReader {
         Ok(results)
     }
 
-    fn read_one(
-        &mut self,
-        token: &OwnedToken,
-        loc: &SourceLoc,
-        boff: usize,
-    ) -> Result<Syntax, String> {
+    fn read_one(&mut self, token: &OwnedToken, loc: &SourceLoc, boff: usize) -> LResult<Syntax> {
         match token {
             // Skip comment tokens inside compound forms
             OwnedToken::Comment(_) => {
@@ -362,14 +352,14 @@ impl SyntaxReader {
                 Ok(Syntax::new(SyntaxKind::Keyword(self.arena.text(s)), span))
             }
 
-            OwnedToken::RightParen => Err(format!(
-                "{}: unexpected closing parenthesis",
-                loc.position()
+            OwnedToken::RightParen => Err(LError::syntax_error_at(
+                loc,
+                "unexpected closing parenthesis",
             )),
             OwnedToken::RightBracket => {
-                Err(format!("{}: unexpected closing bracket", loc.position()))
+                Err(LError::syntax_error_at(loc, "unexpected closing bracket"))
             }
-            OwnedToken::RightBrace => Err(format!("{}: unexpected closing brace", loc.position())),
+            OwnedToken::RightBrace => Err(LError::syntax_error_at(loc, "unexpected closing brace")),
         }
     }
 }

@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! The `lower_expr` dispatch: one arm per `HirKind`, then the retains and releases the solver placed at the node.
 //!
 //! docs/impl/lir.md
@@ -48,7 +48,7 @@ impl<'a> Lowerer<'a> {
                 self.emit_const(ConstRef::Keyword(crate::value::keyword::keyword_hash(name)))
             }
 
-            HirKind::Var(binding) => self.lower_var(binding, &hir.span),
+            HirKind::Var(binding) => self.lower_var(binding),
             HirKind::Let { bindings, body } => self.lower_let(bindings, body, hir.id),
             HirKind::Letrec { bindings, body } => self.lower_letrec(bindings, body, hir.id),
             HirKind::Lambda(lambda) => self.lower_lambda_expr(lambda),

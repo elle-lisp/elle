@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Quasiquote lowering: a template becomes the code that builds its value.
 //!
 //! docs/syntax.md
@@ -6,6 +6,7 @@
 //! src/syntax/expand/overview.md
 
 use super::Expander;
+use crate::error::LResult;
 use crate::symbol::SymbolTable;
 use crate::syntax::{Span, Syntax, SyntaxKind};
 use crate::vm::VM;
@@ -20,7 +21,7 @@ impl Expander {
         span: &Span,
         symbols: &mut SymbolTable,
         vm: &mut VM,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         match &syntax.kind {
             // An unquote that reaches level zero is the expression itself.
             SyntaxKind::Unquote(inner) if depth == 1 => self.expand_learned(**inner, symbols, vm),
@@ -71,7 +72,7 @@ impl Expander {
         span: &Span,
         symbols: &mut SymbolTable,
         vm: &mut VM,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         let arena = self.arena();
         let mut items = vec![Syntax::symbol_scoped(
             &arena,
@@ -98,7 +99,7 @@ impl Expander {
         span: &Span,
         symbols: &mut SymbolTable,
         vm: &mut VM,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         let level = self.quasiquote_to_code(inner, depth, span, symbols, vm)?;
         let head = self.quoted(self.make_symbol(name, *span), span);
         Ok(self.make_list(vec![self.make_symbol("list", *span), head, level], *span))
@@ -145,7 +146,7 @@ impl Expander {
         span: &Span,
         symbols: &mut SymbolTable,
         vm: &mut VM,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         let mut call = vec![self.make_symbol(constructor, *span)];
         for item in items {
             call.push(match &item.kind {

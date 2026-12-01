@@ -16,7 +16,7 @@ fn compile(
     source_name: &str,
 ) -> Result<elle::CodeUnit, String> {
     let mut cctx = elle::pipeline::CompileCtx::new(symbols);
-    elle::pipeline::compile(source, symbols, &mut cctx, source_name)
+    elle::pipeline::compile(source, symbols, &mut cctx, source_name).map_err(|e| e.message())
 }
 
 /// Helper that compiles but doesn't execute (for testing compilation only)

@@ -1,9 +1,10 @@
-// audited: 2026-11-17
+// audited: 2026-12-01
 //! Special forms: the signal declarations, the assertions, emit, and match.
 //!
 //! docs/signals/inference.md
 
 use super::*;
+use crate::error::LResult;
 use crate::syntax::{Syntax, SyntaxKind};
 
 mod pattern;
@@ -15,32 +16,25 @@ impl<'a> Analyzer<'a> {
     /// lambda body, and it records into `current_param_bounds`, which
     /// `analyze_lambda` reads after analyzing the body. `spec` is a signal
     /// keyword or a literal set of them, `||` included.
-    pub(crate) fn analyze_bound(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_bound(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         if self.fn_depth == 0 {
-            return Err(format!(
-                "{}: bound must appear inside a function body",
-                span
-            ));
+            return Err(span.compile_err("bound must appear inside a function body"));
         }
         if items.len() != 3 {
-            return Err(format!(
-                "{}: bound requires a parameter name and a signal spec",
-                span
-            ));
+            return Err(span.compile_err("bound requires a parameter name and a signal spec"));
         }
         let Some(param_name) = items[1].as_symbol() else {
-            return Err(format!(
-                "{}: bound: expected parameter name, got {}",
-                items[1].span,
+            return Err(items[1].span.compile_err(format!(
+                "bound: expected parameter name, got {}",
                 items[1].kind_label()
-            ));
+            )));
         };
         let binding = self.find_current_param_binding(param_name, &items[1].span, "bound")?;
         if self.current_param_bounds.contains_key(&binding) {
-            return Err(format!(
-                "{}: bound: parameter {} is already bounded",
-                span, param_name
-            ));
+            return Err(span.compile_err(format!(
+                "bound: parameter {} is already bounded",
+                param_name
+            )));
         }
         let bits = self.resolve_static_signal("bound", &items[2])?;
         self.current_param_bounds.insert(binding, Signal::of(bits));
@@ -53,46 +47,38 @@ impl<'a> Analyzer<'a> {
         name: &str,
         span: &Span,
         form_name: &str,
-    ) -> Result<Binding, String> {
+    ) -> LResult<Binding> {
         for param in &self.current_lambda_params {
             if self.symbols.name(self.arena.get(*param).name) == Some(name) {
                 return Ok(*param);
             }
         }
-        Err(format!(
-            "{}: {}: '{}' is not a parameter of this function",
-            span, form_name, name
-        ))
+        Err(span.compile_err(format!(
+            "{}: '{}' is not a parameter of this function",
+            form_name, name
+        )))
     }
 
     /// Analyze an `(attune! signal-spec)` form.
     ///
     /// attune! is a compile-time declaration. It records a ceiling that
-    /// `analyze_lambda` checks the inferred signal against; the function's
-    /// signal stays the inferred one. A body that declares several ceilings
-    /// must fit each, so they intersect.
+    /// `check_ceilings` holds the solved signal to (src/hir/analyze/settle.rs);
+    /// the function's signal stays the inferred one. A body that declares
+    /// several ceilings must fit each, so they intersect.
     ///
     /// Forms:
     /// - `(attune! :keyword)` — ceiling = single signal
     /// - `(attune! |:kw1 :kw2|)` — ceiling = set of signals, `||` included
-    pub(crate) fn analyze_attune_assert(
-        &mut self,
-        items: &[Syntax],
-        span: Span,
-    ) -> Result<Hir, String> {
+    pub(crate) fn analyze_attune_assert(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         if self.fn_depth == 0 {
-            return Err(format!(
-                "{}: attune! must appear inside a function body",
-                span
-            ));
+            return Err(span.compile_err("attune! must appear inside a function body"));
         }
 
         let args = &items[1..];
         if args.len() != 1 {
-            return Err(format!(
-                "{}: attune! requires exactly one argument (signal keyword or set)",
-                span
-            ));
+            return Err(
+                span.compile_err("attune! requires exactly one argument (signal keyword or set)")
+            );
         }
 
         let bits = self.resolve_static_signal("attune!", &args[0])?;
@@ -101,15 +87,12 @@ impl<'a> Analyzer<'a> {
     }
 
     /// `(silent!)` — the empty ceiling, `(attune! ||)` by another name.
-    pub(crate) fn analyze_silent(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_silent(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         if self.fn_depth == 0 {
-            return Err(format!(
-                "{}: silent! must appear inside a function body",
-                span
-            ));
+            return Err(span.compile_err("silent! must appear inside a function body"));
         }
         if items.len() != 1 {
-            return Err(format!("{}: silent! takes no arguments", span));
+            return Err(span.compile_err("silent! takes no arguments"));
         }
         self.declare_ceiling(crate::value::fiber::SignalBits::EMPTY);
         Ok(Hir::silent(HirKind::Nil, span))
@@ -131,12 +114,9 @@ impl<'a> Analyzer<'a> {
     /// (`|:yield :io|`), or that set quoted (`is_static_emit_spec`). The
     /// analyzer extracts the signal bits at compile time and records them in
     /// the HIR node.
-    pub(crate) fn analyze_emit(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_emit(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         if items.len() < 2 || items.len() > 3 {
-            return Err(format!(
-                "{}: emit requires 1 or 2 arguments (signal [value])",
-                span
-            ));
+            return Err(span.compile_err("emit requires 1 or 2 arguments (signal [value])"));
         }
 
         // Extract signal bits from the first argument (must be literal keyword or set)
@@ -180,22 +160,22 @@ impl<'a> Analyzer<'a> {
         &self,
         form: &str,
         syntax: &Syntax,
-    ) -> Result<crate::value::fiber::SignalBits, String> {
+    ) -> LResult<crate::value::fiber::SignalBits> {
         use crate::syntax::SyntaxKind;
         use crate::value::fiber::SignalBits;
 
         let resolve = |name: &str, span: &Span| {
-            crate::signals::registry::with_registry(|r| r.to_signal_bits(name))
-                .ok_or_else(|| format!("{}: {}: unknown signal keyword :{}", span, form, name))
+            crate::signals::registry::with_registry(|r| r.to_signal_bits(name)).ok_or_else(|| {
+                span.compile_err(format!("{}: unknown signal keyword :{}", form, name))
+            })
         };
         let union = |elements: &[Syntax]| {
             let mut bits = SignalBits::EMPTY;
             for elem in elements {
                 let SyntaxKind::Keyword(name) = &elem.kind else {
-                    return Err(format!(
-                        "{}: {}: set elements must be keywords",
-                        elem.span, form
-                    ));
+                    return Err(elem
+                        .span
+                        .compile_err(format!("{}: set elements must be keywords", form)));
                 };
                 bits |= resolve(name, &elem.span)?;
             }
@@ -207,12 +187,11 @@ impl<'a> Analyzer<'a> {
             SyntaxKind::List(items) if items.first().and_then(Syntax::as_symbol) == Some("set") => {
                 union(&items[1..])
             }
-            _ => Err(format!(
-                "{}: {}: expected a signal keyword or keyword set, got {}",
-                syntax.span,
+            _ => Err(syntax.span.compile_err(format!(
+                "{}: expected a signal keyword or keyword set, got {}",
                 form,
                 syntax.kind_label()
-            )),
+            ))),
         }
     }
 
@@ -249,9 +228,9 @@ impl<'a> Analyzer<'a> {
         }
     }
 
-    pub(crate) fn analyze_match(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_match(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         if items.len() < 4 {
-            return Err(format!("{}: match requires value, pattern, and body", span));
+            return Err(span.compile_err("match requires value, pattern, and body"));
         }
 
         let value = self.analyze_expr(&items[1])?;
@@ -264,10 +243,10 @@ impl<'a> Analyzer<'a> {
         let mut i = 0;
         while i < args.len() {
             if i + 1 >= args.len() {
-                return Err(format!(
-                    "{}: match arm at position {} has pattern but no body",
-                    span, i
-                ));
+                return Err(span.compile_err(format!(
+                    "match arm at position {} has pattern but no body",
+                    i
+                )));
             }
 
             self.push_scope(false);
@@ -307,22 +286,14 @@ impl<'a> Analyzer<'a> {
         // Reachability check: an arm no value can reach is a compile-time error
         let dead = crate::hir::decision::unreachable_arms(&arms);
         if let Some(&idx) = dead.first() {
-            return Err(format!(
-                "{}: unreachable match arm {}: earlier arms already match every value this pattern matches",
-                arm_spans[idx],
-                idx + 1
-            ));
+            return Err(arm_spans[idx].compile_err(format!("unreachable match arm {}: earlier arms already match every value this pattern matches", idx + 1)));
         }
 
         // Redundancy check: an or-pattern alternative that earlier arms or
         // alternatives already cover is a compile-time error
         if let Some(dead) = crate::hir::decision::first_dead_alternative(&arms) {
-            return Err(format!(
-                "{}: unreachable or-pattern alternative {} in match arm {}: earlier arms or alternatives already match every value it matches",
-                arm_spans[dead.arm],
-                dead.alternative + 1,
-                dead.arm + 1
-            ));
+            return Err(arm_spans[dead.arm].compile_err(format!("unreachable or-pattern alternative {} in match arm {}: earlier arms or alternatives already match every value it matches", dead.alternative + 1,
+                dead.arm + 1)));
         }
 
         Ok(Hir::new(
@@ -339,19 +310,12 @@ impl<'a> Analyzer<'a> {
 
     /// `(numeric!)` — assert that the current function is GPU-eligible
     /// (all parameters are numeric, enabling type check elision).
-    pub(crate) fn analyze_numeric_assert(
-        &mut self,
-        items: &[Syntax],
-        span: Span,
-    ) -> Result<Hir, String> {
+    pub(crate) fn analyze_numeric_assert(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         if self.fn_depth == 0 {
-            return Err(format!(
-                "{}: numeric! must appear inside a function body",
-                span
-            ));
+            return Err(span.compile_err("numeric! must appear inside a function body"));
         }
         if items.len() != 1 {
-            return Err(format!("{}: numeric! takes no arguments", span));
+            return Err(span.compile_err("numeric! takes no arguments"));
         }
         self.current_numeric_assert = true;
         Ok(Hir::silent(HirKind::Nil, span))
@@ -365,7 +329,7 @@ impl<'a> Analyzer<'a> {
     /// the same HIR the literal `[major minor patch]` produces. The LSP and
     /// lint analyzers check against the process default, so a file meant
     /// for `--unicode=16` shows a conflict diagnostic there.
-    pub(crate) fn analyze_unicode(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_unicode(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         let locked = self.unicode_generation;
         if items.len() == 1 {
             let (major, minor, patch) = locked.version();
@@ -385,32 +349,27 @@ impl<'a> Analyzer<'a> {
             );
         }
         if items.len() > 4 {
-            return Err(format!(
-                "{}: unicode! takes at most 3 version components",
-                span
-            ));
+            return Err(span.compile_err("unicode! takes at most 3 version components"));
         }
         let mut request = Vec::new();
         for item in &items[1..] {
             match item.kind {
                 SyntaxKind::Int(n) if n >= 0 => request.push(n),
                 _ => {
-                    return Err(format!(
-                        "{}: unicode! components must be non-negative integer literals",
-                        item.span
-                    ))
+                    return Err(item
+                        .span
+                        .compile_err("unicode! components must be non-negative integer literals"))
                 }
             }
         }
-        let declared = crate::segment::Generation::from_request(&request)
-            .map_err(|e| format!("{}: {}", span, e))?;
+        let declared =
+            crate::segment::Generation::from_request(&request).map_err(|e| span.compile_err(e))?;
         if declared != locked {
-            return Err(format!(
-                "{}: unicode! declares Unicode {}, but this program runs under Unicode {}",
-                span,
+            return Err(span.compile_err(format!(
+                "unicode! declares Unicode {}, but this program runs under Unicode {}",
                 declared.version_string(),
                 locked.version_string()
-            ));
+            )));
         }
         Ok(Hir::silent(HirKind::Nil, span))
     }
@@ -420,29 +379,24 @@ impl<'a> Analyzer<'a> {
         &mut self,
         items: &[Syntax],
         span: Span,
-    ) -> Result<Hir, String> {
+    ) -> LResult<Hir> {
         if self.fn_depth == 0 {
-            return Err(format!(
-                "{}: immutable! must appear inside a function body",
-                span
-            ));
+            return Err(span.compile_err("immutable! must appear inside a function body"));
         }
         if items.len() != 2 {
-            return Err(format!(
-                "{}: immutable! requires exactly one argument (a symbol)",
-                span
-            ));
+            return Err(span.compile_err("immutable! requires exactly one argument (a symbol)"));
         }
         let name = items[1].as_symbol().ok_or_else(|| {
-            format!(
-                "{}: immutable! argument must be a symbol, got {}",
-                items[1].span,
+            items[1].span.compile_err(format!(
+                "immutable! argument must be a symbol, got {}",
                 items[1].kind_label()
-            )
+            ))
         })?;
         let binding = self
             .lookup(name, items[1].scopes.as_slice())
-            .ok_or_else(|| format!("{}: immutable!: undefined variable '{}'", span, name))?;
+            .ok_or_else(|| {
+                span.compile_err(format!("immutable!: undefined variable '{}'", name))
+            })?;
         self.current_immutability_asserts.insert(binding);
         Ok(Hir::silent(HirKind::Nil, span))
     }

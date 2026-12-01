@@ -42,13 +42,12 @@ pub(super) fn run_dump(
     // FHIR — functionalized HIR (s-expression dump before lowering)
     if cfg.dump.contains("fhir") {
         println!(";; ── fhir (functionalized HIR) ──────────────────────────────");
-        let (hir, arena) =
-            crate::pipeline::compile_file_to_fhir(contents, symbols, cctx, source_name).map_err(
-                |e| {
-                    eprintln!("{}", e);
-                    e
-                },
-            )?;
+        let (hir, arena) = reported(crate::pipeline::compile_file_to_fhir(
+            contents,
+            symbols,
+            cctx,
+            source_name,
+        ))?;
         println!(
             "{}",
             crate::hir::display::display_hir(&hir, &arena, Some(symbols))
@@ -57,13 +56,12 @@ pub(super) fn run_dump(
 
     if cfg.dump.contains("defuse") {
         println!(";; ── defuse (HIR dataflow) ──────────────────────────────────");
-        let (hir, arena) =
-            crate::pipeline::compile_file_to_fhir(contents, symbols, cctx, source_name).map_err(
-                |e| {
-                    eprintln!("{}", e);
-                    e
-                },
-            )?;
+        let (hir, arena) = reported(crate::pipeline::compile_file_to_fhir(
+            contents,
+            symbols,
+            cctx,
+            source_name,
+        ))?;
         let info = crate::hir::analyze_dataflow(&hir);
         print!(
             "{}",
@@ -73,13 +71,12 @@ pub(super) fn run_dump(
 
     if cfg.dump.contains("regions") {
         println!(";; ── regions (Tofte-Talpin region inference) ─────────────────");
-        let (hir, arena) =
-            crate::pipeline::compile_file_to_fhir(contents, symbols, cctx, source_name).map_err(
-                |e| {
-                    eprintln!("{}", e);
-                    e
-                },
-            )?;
+        let (hir, arena) = reported(crate::pipeline::compile_file_to_fhir(
+            contents,
+            symbols,
+            cctx,
+            source_name,
+        ))?;
         let info = crate::hir::analyze_regions(&hir, &arena);
         print!(
             "{}",
@@ -101,16 +98,25 @@ pub(super) fn run_dump(
     // writes when the file runs.
     if cfg.dump.contains("bytecode") {
         println!(";; ── bytecode ───────────────────────────────────────────────");
-        let result =
-            crate::pipeline::compile_file(contents, symbols, cctx, source_name).map_err(|e| {
-                eprintln!("{}", e);
-                e
-            })?;
+        let result = reported(crate::pipeline::compile_file(
+            contents,
+            symbols,
+            cctx,
+            source_name,
+        ))?;
         print!("{}", crate::dump::bytecode_unit(&result, Some(symbols)));
     }
 
     let _ = dump_bits::ALL; // keep import used even if a stage is added lazily
     Ok(())
+}
+
+/// The value of `result`, or its error rendered on stderr and answered as text.
+fn reported<T>(result: crate::error::LResult<T>) -> Result<T, String> {
+    result.map_err(|e| {
+        eprintln!("{}", e);
+        e.to_string()
+    })
 }
 
 /// The stages that share one lowered module: hir, lir, cfg, dfa, jit, git and
@@ -122,11 +128,12 @@ fn lowered_stages(
     cctx: &mut CompileCtx,
 ) -> Result<(), String> {
     let cfg = crate::config::get();
-    let module = crate::pipeline::compile_file_to_lir(contents, symbols, cctx, source_name)
-        .map_err(|e| {
-            eprintln!("{}", e);
-            e
-        })?;
+    let module = reported(crate::pipeline::compile_file_to_lir(
+        contents,
+        symbols,
+        cctx,
+        source_name,
+    ))?;
 
     if cfg.dump.contains("hir") {
         println!(";; ── hir ────────────────────────────────────────────────────");
@@ -163,13 +170,12 @@ fn lowered_stages(
         // Re-derive the front-end artifacts (run_dump compiles per kind) plus the
         // classification-aware region info — same inputs `render_all` feeds
         // `escape_module`, so the CLI and `compile/dumps :escape` agree.
-        let (hir, arena) =
-            crate::pipeline::compile_file_to_fhir(contents, symbols, cctx, source_name).map_err(
-                |e| {
-                    eprintln!("{}", e);
-                    e
-                },
-            )?;
+        let (hir, arena) = reported(crate::pipeline::compile_file_to_fhir(
+            contents,
+            symbols,
+            cctx,
+            source_name,
+        ))?;
         let pc = crate::lir::intrinsics::PrimitiveClassification::new(cctx.primitive_meta());
         let rinfo = crate::hir::analyze_regions_with(&hir, &arena, pc.call_classification.clone());
         let escape = crate::hir::analyze_escape(&hir, &arena, &pc.call_classification);

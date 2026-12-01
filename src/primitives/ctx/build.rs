@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! The ergonomic `ctx.*` allocation surface: one constructor per heap type,
 //! each born on the ctx's heap in the ctx's own region.
 //! docs/impl/region/ctx.md
@@ -103,6 +103,9 @@ ctx_ctors! {
     set_mut_with_traits (members: &[Value], traits: Value);
     /// Allocate a managed FFI pointer into the call's region (NULL ⇒ nil).
     managed_pointer (addr: usize);
+    /// The error value a program catches for an `LError`, its position and
+    /// its lint code in fields, born in the call's region.
+    error_from (kind: &str, err: &crate::error::LError);
 }
 
 impl<'h> Alloc<'h> {

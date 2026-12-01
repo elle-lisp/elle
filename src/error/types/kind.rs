@@ -1,7 +1,7 @@
-//! The categorized [`ErrorKind`] enum.
+// audited: 2026-12-01
+//! The categorized [`ErrorKind`] enum, each variant with the fields its message needs.
 //!
-//! Split from the module root so the large variant list lives apart from the
-//! `LError` wrapper, its rendering, and its builder methods.
+//! src/error/overview.md
 
 /// Categorized error kinds
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,9 +86,11 @@ pub enum ErrorKind {
         required_mask: String,
         actual_mask: String,
     },
+    /// Input that ends inside a form: the outermost open form's name, such as
+    /// `list`, and what would close every open form.
     UnterminatedForm {
-        delimiter: char,
-        depth: usize,
+        form: String,
+        detail: String,
     },
 
     // Runtime

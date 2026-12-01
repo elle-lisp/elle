@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! Meta-programming primitives: gensym, the syntax-object operations, squelch and attune, meta/origin, and git.
 //!
 //! docs/macros.md
@@ -131,7 +131,7 @@ pub(crate) fn prim_datum_to_syntax(
         Err(e) => {
             return (
                 SIG_ERROR,
-                ctx.error("type-error", format!("syntax/<-datum: {}", e)),
+                ctx.error("type-error", format!("syntax/<-datum: {}", e.message())),
             )
         }
     };
@@ -176,7 +176,7 @@ pub(crate) fn prim_syntax_to_datum(
         Ok(value) => (SIG_OK, value),
         Err(e) => (
             SIG_ERROR,
-            ctx.error("type-error", format!("syntax/->datum: {}", e)),
+            ctx.error("type-error", format!("syntax/->datum: {}", e.message())),
         ),
     }
 }

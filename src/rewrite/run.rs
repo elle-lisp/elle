@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! CLI entry point for `elle rewrite`.
 //!
 //! docs/epochs.md
@@ -165,12 +165,12 @@ pub(crate) fn rewrite_file_from(
     // lands at the same offset in the document.
     let code = crate::reader::sexp_text(source, file_path);
     let literate = file_path.ends_with(".md");
-    let epoch_info = detect_epoch_in_source(&code, fallback)?;
+    let epoch_info = detect_epoch_in_source(&code, fallback).map_err(|e| e.to_string())?;
     // The rules that read this file. A declaration the prescan cannot see
     // did not choose the lexer that tokenized the file, so when the two
     // disagree about the rules there is nothing safe to rewrite.
     if let Some(info) = &epoch_info {
-        check_declared_lexicon(info.epoch, source, file_path)?;
+        check_declared_lexicon(info.epoch, source, file_path).map_err(|e| e.to_string())?;
     }
     let from = epoch_info.as_ref().map(|info| info.epoch).or(fallback);
     let tag_at = if literate {

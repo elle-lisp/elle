@@ -1,4 +1,7 @@
+// audited: 2026-12-01
 //! Builder constructors for [`LError`], one per [`ErrorKind`] category.
+//!
+//! src/error/overview.md
 
 use super::{ErrorKind, LError};
 
@@ -107,6 +110,11 @@ impl LError {
         })
     }
 
+    /// A syntax error the reader raises at `loc`.
+    pub fn syntax_error_at(loc: &crate::reader::SourceLoc, message: impl Into<String>) -> Self {
+        LError::syntax_error(message, None).with_location(loc.clone())
+    }
+
     pub fn compile_error(message: impl Into<String>) -> Self {
         LError::new(ErrorKind::CompileError {
             message: message.into(),
@@ -137,8 +145,11 @@ impl LError {
         })
     }
 
-    pub fn unterminated_form(delimiter: char, depth: usize) -> Self {
-        LError::new(ErrorKind::UnterminatedForm { delimiter, depth })
+    pub fn unterminated_form(form: impl Into<String>, detail: impl Into<String>) -> Self {
+        LError::new(ErrorKind::UnterminatedForm {
+            form: form.into(),
+            detail: detail.into(),
+        })
     }
 
     // Runtime

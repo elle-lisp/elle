@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Conversion between Syntax and Value: source as data, a quote's constant, and macro results read back as syntax.
 //!
 //! docs/syntax.md
@@ -9,6 +9,7 @@
 //! round trip.
 
 use super::{Span, Syntax, SyntaxArena, SyntaxKind};
+use crate::error::LResult;
 use crate::primitives::ctx::NativeCtx;
 use crate::symbol::SymbolTable;
 use crate::value::region_slice::RegionSlice;
@@ -91,7 +92,7 @@ fn nodes_of<'v>(
     values: impl IntoIterator<Item = &'v Value>,
     symbols: &SymbolTable,
     span: Span,
-) -> Result<RegionSlice<Syntax>, String> {
+) -> LResult<RegionSlice<Syntax>> {
     let nodes: Vec<Syntax> = values
         .into_iter()
         .map(|v| Syntax::from_value(arena, v, symbols, span))
@@ -105,7 +106,7 @@ fn entry_nodes<'v>(
     entries: impl IntoIterator<Item = (&'v TableKey, &'v Value)>,
     symbols: &SymbolTable,
     span: Span,
-) -> Result<RegionSlice<Syntax>, String> {
+) -> LResult<RegionSlice<Syntax>> {
     let mut nodes = Vec::new();
     for (key, value) in entries {
         nodes.push(Syntax::from_value(arena, &key.to_value(), symbols, span)?);
@@ -136,11 +137,7 @@ impl Syntax {
     /// `ctx` is the allocation capability (docs/impl/region/ctx.md). The whole
     /// tree lands in the ctx's region, reclaimed at the caller's
     /// `decref_point`.
-    pub fn to_value(
-        &self,
-        symbols: &mut SymbolTable,
-        ctx: &mut NativeCtx,
-    ) -> Result<Value, String> {
+    pub fn to_value(&self, symbols: &mut SymbolTable, ctx: &mut NativeCtx) -> LResult<Value> {
         Ok(match &self.kind {
             SyntaxKind::Nil => Value::NIL,
             SyntaxKind::Bool(b) => Value::bool(*b),
@@ -241,7 +238,7 @@ impl Syntax {
         value: &Value,
         symbols: &SymbolTable,
         span: Span,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         // Syntax objects pass through directly, preserving scopes, because the
         // post-expansion hygiene FLIP (flip_scope_recursive) relies on them
         // arriving intact. Argument-origin nodes carry their use-site scopes
@@ -310,7 +307,7 @@ impl Syntax {
         } else if let Some(items) = value.struct_mut_read() {
             SyntaxKind::StructMut(entry_nodes(arena, items.iter(), symbols, span)?)
         } else {
-            return Err(format!("Cannot convert {:?} to Syntax", value));
+            return Err(span.compile_err(format!("Cannot convert {:?} to Syntax", value)));
         };
         Ok(Syntax::new(kind, span))
     }

@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! The `LError` wrapper, the `StackFrame` the VM builds, and the core constructors.
 //!
 //! src/error/overview.md
@@ -25,7 +25,7 @@ pub struct StackFrame {
 }
 
 /// Unified error type for Elle
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct LError {
     pub kind: ErrorKind,
     pub location: Option<SourceLoc>,

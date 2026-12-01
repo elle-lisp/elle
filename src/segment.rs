@@ -1,4 +1,4 @@
-// audited: 2026-09-29
+// audited: 2026-12-01
 //! Unicode grapheme segmentation: the vendored UAX #29 table generations and the `(unicode! …)` pre-scan.
 //!
 //! docs/strings.md
@@ -124,7 +124,7 @@ impl<'a> DoubleEndedIterator for Graphemes<'a> {
 pub fn scan_unicode_request(source: &str, source_name: &str) -> Result<Option<Vec<i64>>, String> {
     // Runs before any VM exists, so it brings its own heap.
     let mut home = crate::syntax::SyntaxHeap::new();
-    let forms = read_syntax_all(home.arena(), source, source_name)?;
+    let forms = read_syntax_all(home.arena(), source, source_name).map_err(|e| e.to_string())?;
     let mut agreed: Option<Vec<i64>> = None;
     for form in &forms {
         let SyntaxKind::List(items) = &form.kind else {

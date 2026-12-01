@@ -1,4 +1,4 @@
-// audited: 2026-10-13
+// audited: 2026-12-01
 //! The analyzer's ground floor: each form it recognizes, the binding metadata it
 //! records, scope-aware name resolution, and collection literals.
 //!
@@ -373,7 +373,8 @@ fn the_unordered_literals_reject_a_splice() {
             Ok(_) => panic!("a splice in {expected} must be rejected"),
         };
         assert!(
-            err.contains("splice is not supported in") && err.contains(expected),
+            err.message().contains("splice is not supported in")
+                && err.message().contains(expected),
             "the message must name the construct; got: {err}"
         );
     }

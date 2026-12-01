@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Syntax tree migration: every table rule in an epoch range in one walk, then a module's fold and the epoch 18 rule.
 //!
 //! docs/epochs.md
@@ -11,6 +11,7 @@
 //! rule reads each body of the folded tree, and changes nothing
 //! (`super::forward`).
 
+use crate::error::{LError, LResult};
 use crate::syntax::{Span, Syntax, SyntaxArena, SyntaxKind};
 use std::collections::HashMap;
 
@@ -91,7 +92,7 @@ pub fn migrate(
     forms: &mut Vec<Syntax>,
     from_epoch: u64,
     to_epoch: u64,
-) -> Result<usize, String> {
+) -> LResult<usize> {
     migrate_unit(arena, forms, from_epoch, to_epoch, Unit::Program)
 }
 
@@ -103,7 +104,7 @@ pub fn migrate_module(
     forms: &mut Vec<Syntax>,
     from_epoch: u64,
     to_epoch: u64,
-) -> Result<usize, String> {
+) -> LResult<usize> {
     migrate_unit(arena, forms, from_epoch, to_epoch, Unit::Module)
 }
 
@@ -120,7 +121,7 @@ fn migrate_unit(
     from_epoch: u64,
     to_epoch: u64,
     unit: Unit,
-) -> Result<usize, String> {
+) -> LResult<usize> {
     let rules = Rules::for_range(from_epoch, to_epoch);
     let mut count = 0;
     if !rules.is_empty() {
@@ -133,7 +134,7 @@ fn migrate_unit(
     }
     if super::forward::applies(from_epoch, to_epoch) {
         if let Some(refusal) = super::forward::refusals(forms).first() {
-            return Err(format!("{}: {}", refusal.span, refusal.message));
+            return Err(refusal.span.compile_err(refusal.message.clone()));
         }
     }
     Ok(count)
@@ -150,7 +151,7 @@ pub(super) fn rewrite_node(
     arena: &SyntaxArena,
     syntax: &mut Syntax,
     rules: &Rules<'_>,
-) -> Result<usize, String> {
+) -> LResult<usize> {
     let Rules {
         renames,
         removals,
@@ -295,10 +296,10 @@ pub(super) fn rewrite_node(
                     }
                 }
                 // Pattern didn't match — error like Remove
-                return Err(format!(
-                    "epoch migration error at {}: `{}` — {}",
-                    syntax.span, head_sym, message
-                ));
+                return Err(syntax.span.compile_err(format!(
+                    "epoch migration error: `{}` — {}",
+                    head_sym, message
+                )));
             }
         }
     }
@@ -344,10 +345,10 @@ pub(super) fn rewrite_node(
     match &mut syntax.kind {
         SyntaxKind::Symbol(name) => {
             if let Some(msg) = removals.get(name.as_str()) {
-                return Err(format!(
-                    "epoch migration error at {}: `{}` has been removed — {}",
-                    syntax.span, name, msg
-                ));
+                return Err(syntax.span.compile_err(format!(
+                    "epoch migration error: `{}` has been removed — {}",
+                    name, msg
+                )));
             }
             if let Some(new_name) = renames.get(name.as_str()) {
                 *name = arena.text(new_name);
@@ -389,7 +390,7 @@ fn instantiate_template(
     template: &str,
     args: &[Syntax],
     span: &Span,
-) -> Result<Syntax, String> {
+) -> LResult<Syntax> {
     // Build the instantiated source by replacing $N with Display output
     // of each argument. Iterate in reverse so $10 is replaced before $1.
     let mut source = template.to_string();
@@ -398,8 +399,11 @@ fn instantiate_template(
         source = source.replace(&placeholder, &arg.to_string());
     }
 
-    let mut parsed = crate::reader::read_syntax(*arena, &source, "<epoch-template>")
-        .map_err(|e| format!("epoch migration template error: {}", e))?;
+    let mut parsed =
+        crate::reader::read_syntax(*arena, &source, "<epoch-template>").map_err(|e| {
+            LError::compile_error(format!("epoch migration template error: {}", e.message()))
+                .with_location(span.to_source_loc())
+        })?;
 
     set_span_recursive(&mut parsed, span);
     Ok(parsed)

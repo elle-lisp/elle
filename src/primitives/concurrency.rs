@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! Thread primitives: `sys/spawn`, `sys/spawn-vm`, `sys/thread-id`, and
 //! `sys/unique`.
 //!
@@ -33,7 +33,7 @@ fn spawn_dispatch(args: &[Value], load_stdlib: bool, ctx: &mut NativeCtx) -> (Si
         };
         match worker::spawn_closure_impl(parcel, load_stdlib, ctx) {
             Ok(val) => (SIG_OK, val),
-            Err(e) => (SIG_ERROR, ctx.error("thread-error", e)),
+            Err(e) => (SIG_ERROR, ctx.error("thread-error", e.description())),
         }
     } else if args[0].as_native_fn().is_some() {
         (

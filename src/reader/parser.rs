@@ -1,4 +1,10 @@
+// audited: 2026-12-01
+//! The value reader: tokens to a `Value` tree for an embedder, each error an `LError` at the token at fault.
+//!
+//! docs/impl/reader.md
+
 use super::token::{OwnedToken, SourceLoc};
+use crate::error::{LError, LResult};
 use crate::primitives::ctx::Alloc;
 use crate::symbol::SymbolTable;
 use crate::value::repr::Value;
@@ -59,7 +65,7 @@ impl Reader {
         &mut self,
         ctx: &mut Alloc,
         symbols: &mut SymbolTable,
-    ) -> Option<Result<Value, String>> {
+    ) -> Option<LResult<Value>> {
         // Skip comment tokens
         while matches!(self.current(), Some(OwnedToken::Comment(_))) {
             self.advance();
@@ -74,7 +80,7 @@ impl Reader {
         ctx: &mut Alloc,
         symbols: &mut SymbolTable,
         token: &OwnedToken,
-    ) -> Result<Value, String> {
+    ) -> LResult<Value> {
         match token {
             // Skip comment tokens — they are handled before reaching here by try_read,
             // but may appear in recursive read() calls inside compound forms.
@@ -97,9 +103,9 @@ impl Reader {
                         match self.current() {
                             None => {
                                 let loc = self.current_location();
-                                return Err(format!(
-                                    "{}: unterminated list literal",
-                                    loc.position()
+                                return Err(LError::syntax_error_at(
+                                    &loc,
+                                    "unterminated list literal",
                                 ));
                             }
                             Some(OwnedToken::RightBracket) => {
@@ -131,9 +137,9 @@ impl Reader {
                     Ok(ctx.pair(sb_sym, inner))
                 } else {
                     let loc = self.current_location();
-                    Err(format!(
-                        "{}: @ must be followed by [...], {{...}}, or \"...\"",
-                        loc.position()
+                    Err(LError::syntax_error_at(
+                        &loc,
+                        "@ must be followed by [...], {...}, or \"...\"",
                     ))
                 }
             }
@@ -211,61 +217,61 @@ impl Reader {
             }
             OwnedToken::Pipe => {
                 let loc = self.current_location();
-                Err(format!(
-                    "{}: unexpected | (set literals not yet supported)",
-                    loc.position()
+                Err(LError::syntax_error_at(
+                    &loc,
+                    "unexpected | (set literals not yet supported)",
                 ))
             }
             OwnedToken::AtPipe => {
                 let loc = self.current_location();
-                Err(format!(
-                    "{}: unexpected @| (mutable set literals not yet supported)",
-                    loc.position()
+                Err(LError::syntax_error_at(
+                    &loc,
+                    "unexpected @| (mutable set literals not yet supported)",
                 ))
             }
             OwnedToken::BytesBracket => {
                 let loc = self.current_location();
-                Err(format!(
-                    "{}: bytes literals not supported in legacy parser",
-                    loc.position()
+                Err(LError::syntax_error_at(
+                    &loc,
+                    "bytes literals not supported in legacy parser",
                 ))
             }
             OwnedToken::AtBytesBracket => {
                 let loc = self.current_location();
-                Err(format!(
-                    "{}: bytes literals not supported in legacy parser",
-                    loc.position()
+                Err(LError::syntax_error_at(
+                    &loc,
+                    "bytes literals not supported in legacy parser",
                 ))
             }
             OwnedToken::RightParen => {
                 let loc = self.current_location();
-                Err(format!(
-                    "{}: unexpected closing parenthesis",
-                    loc.position()
+                Err(LError::syntax_error_at(
+                    &loc,
+                    "unexpected closing parenthesis",
                 ))
             }
             OwnedToken::RightBracket => {
                 let loc = self.current_location();
-                Err(format!("{}: unexpected closing bracket", loc.position()))
+                Err(LError::syntax_error_at(&loc, "unexpected closing bracket"))
             }
             OwnedToken::RightBrace => {
                 let loc = self.current_location();
-                Err(format!("{}: unexpected closing brace", loc.position()))
+                Err(LError::syntax_error_at(&loc, "unexpected closing brace"))
             }
         }
     }
 
-    pub fn read(&mut self, ctx: &mut Alloc, symbols: &mut SymbolTable) -> Result<Value, String> {
+    pub fn read(&mut self, ctx: &mut Alloc, symbols: &mut SymbolTable) -> LResult<Value> {
         match self.try_read(ctx, symbols) {
             Some(result) => result,
             None => {
                 let loc = self.current_location();
-                Err(format!("{}: unexpected end of input", loc.position()))
+                Err(LError::syntax_error_at(&loc, "unexpected end of input"))
             }
         }
     }
 
-    fn read_list(&mut self, ctx: &mut Alloc, symbols: &mut SymbolTable) -> Result<Value, String> {
+    fn read_list(&mut self, ctx: &mut Alloc, symbols: &mut SymbolTable) -> LResult<Value> {
         self.advance(); // skip (
         let mut elements = Vec::new();
 
@@ -273,10 +279,8 @@ impl Reader {
             match self.current() {
                 None => {
                     let loc = self.current_location();
-                    return Err(format!(
-                        "{}: unterminated list (missing closing paren)",
-                        loc.position()
-                    ));
+                    return Err(LError::unterminated_form("list", "missing closing paren")
+                        .with_location(loc));
                 }
                 Some(OwnedToken::RightParen) => {
                     self.advance();
@@ -294,7 +298,7 @@ impl Reader {
         }
     }
 
-    fn read_array(&mut self, ctx: &mut Alloc, symbols: &mut SymbolTable) -> Result<Value, String> {
+    fn read_array(&mut self, ctx: &mut Alloc, symbols: &mut SymbolTable) -> LResult<Value> {
         self.advance(); // skip [
         let mut elements = Vec::new();
 
@@ -302,10 +306,10 @@ impl Reader {
             match self.current() {
                 None => {
                     let loc = self.current_location();
-                    return Err(format!(
-                        "{}: unterminated array (missing closing bracket)",
-                        loc.position()
-                    ));
+                    return Err(
+                        LError::unterminated_form("array", "missing closing bracket")
+                            .with_location(loc),
+                    );
                 }
                 Some(OwnedToken::RightBracket) => {
                     self.advance();
@@ -320,7 +324,7 @@ impl Reader {
         }
     }
 
-    fn read_struct(&mut self, ctx: &mut Alloc, symbols: &mut SymbolTable) -> Result<Value, String> {
+    fn read_struct(&mut self, ctx: &mut Alloc, symbols: &mut SymbolTable) -> LResult<Value> {
         self.advance(); // skip {
         let mut elements = Vec::new();
 
@@ -328,10 +332,11 @@ impl Reader {
             match self.current() {
                 None => {
                     let loc = self.current_location();
-                    return Err(format!(
-                        "{}: unterminated struct literal (missing closing brace)",
-                        loc.position()
-                    ));
+                    return Err(LError::unterminated_form(
+                        "struct literal",
+                        "missing closing brace",
+                    )
+                    .with_location(loc));
                 }
                 Some(OwnedToken::RightBrace) => {
                     self.advance();
@@ -352,13 +357,18 @@ impl Reader {
         }
     }
 
-    fn read_table(&mut self, ctx: &mut Alloc, symbols: &mut SymbolTable) -> Result<Value, String> {
+    fn read_table(&mut self, ctx: &mut Alloc, symbols: &mut SymbolTable) -> LResult<Value> {
         self.advance(); // skip {
         let mut elements = Vec::new();
 
         loop {
             match self.current() {
-                None => return Err("Unterminated table literal".to_string()),
+                None => {
+                    return Err(LError::syntax_error_at(
+                        &self.current_location(),
+                        "Unterminated table literal",
+                    ))
+                }
                 Some(OwnedToken::RightBrace) => {
                     self.advance();
                     // Build (table k1 v1 k2 v2 ...)

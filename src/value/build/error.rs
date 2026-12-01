@@ -1,7 +1,8 @@
-// audited: 2026-11-25
+// audited: 2026-12-01
 //! The error constructors: a struct `{:error :kind :message msg}` and its extra fields, born in a named region.
 //!
 //! docs/impl/region/errors.md
+//! src/error/overview.md
 
 use std::collections::BTreeMap;
 
@@ -40,6 +41,28 @@ pub(crate) fn error_extra(
         fields.insert(TableKey::keyword(key), *val);
     }
     struct_from(heap, fields, region)
+}
+
+/// The value a program catches for `err`: `{:error kind :message … :code …}`,
+/// with `:line` and `:col` where `err` has a position, and `:file` where that
+/// position names a file (src/error/overview.md). Every field is born in
+/// `region`, the error's own.
+pub(crate) fn error_from(
+    heap: &mut FiberHeap,
+    kind: &str,
+    err: &crate::error::LError,
+    region: RuntimeRegion,
+) -> Value {
+    let code = crate::lint::diagnostics::LintCode::for_error_kind(&err.kind).code;
+    let mut extra = vec![("code", string(heap, code, region))];
+    if let Some(loc) = err.location.as_ref().filter(|loc| loc.line > 0) {
+        if !loc.is_unknown() {
+            extra.push(("file", string(heap, &loc.file, region)));
+        }
+        extra.push(("line", Value::int(loc.line as i64)));
+        extra.push(("col", Value::int(loc.col as i64)));
+    }
+    error_extra(heap, kind, err.message(), &extra, region)
 }
 
 /// The runtime no-match error for `match`, born in `region` on `heap`.

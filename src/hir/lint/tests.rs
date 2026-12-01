@@ -21,7 +21,7 @@ fn analyze(
     source_name: &str,
 ) -> Result<crate::pipeline::AnalyzeResult, String> {
     let mut cctx = CompileCtx::for_vm(vm, symbols);
-    crate::pipeline::analyze(source, symbols, vm, &mut cctx, source_name)
+    crate::pipeline::analyze(source, symbols, vm, &mut cctx, source_name).map_err(|e| e.message())
 }
 
 fn setup() -> (SymbolTable, VM) {

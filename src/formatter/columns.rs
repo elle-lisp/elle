@@ -1,4 +1,4 @@
-// audited: 2026-10-25
+// audited: 2026-12-01
 //! The column check of `elle fmt --check`: where each code delimiter of the
 //! formatted text sits.
 //!
@@ -16,7 +16,11 @@ use crate::reader::{lexicon_for, OwnedToken};
 /// character of a `b[` or `@b[` token.
 fn code_delimiters(text: &str) -> Result<Vec<(usize, usize)>, String> {
     let (stripped, shebang) = strip_shebang(text);
-    let lexed = lex_for_format(stripped, "<check>", lexicon_for(stripped)?)?;
+    let lexed = lex_for_format(
+        stripped,
+        "<check>",
+        lexicon_for(stripped).map_err(|e| e.to_string())?,
+    )?;
     let shebang_lines = shebang.lines().count();
     let opens = lexed
         .tokens

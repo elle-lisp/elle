@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! The language server's resident state: the open documents, and the instance they compile against.
 //!
 //! src/lsp/overview.md
@@ -9,9 +9,8 @@
 
 use crate::analyze_file;
 use crate::hir::extract_symbols_from_hir;
-use crate::lint::diagnostics::{Diagnostic, Severity};
+use crate::lint::diagnostics::Diagnostic;
 use crate::primitives::def::Doc;
-use crate::reader::SourceLoc;
 use crate::runtime::{BootFrom, RuntimeCore};
 use crate::symbol::SymbolTable;
 use crate::symbols::SymbolIndex;
@@ -26,21 +25,6 @@ use std::collections::HashMap;
 /// accepts. Non-`file:` URIs (for example `untitled:`) pass through unchanged.
 pub(crate) fn uri_to_source_name(uri: &str) -> &str {
     uri.strip_prefix("file://").unwrap_or(uri)
-}
-
-/// Extract a `SourceLoc` from a reader/analyzer error string.
-///
-/// Reader and analyzer errors are formatted as `file:line:col: message`, where
-/// `file` is the source name, which is the document's real path (for example
-/// `/home/u/foo.lisp`). Parses from the right so a message containing colons
-/// does not confuse the line/col fields.
-fn extract_location_from_error(msg: &str) -> Option<SourceLoc> {
-    let (prefix, _message) = msg.split_once(": ")?; // "file:line:col"
-    let (file_and_line, col_str) = prefix.rsplit_once(':')?;
-    let (file, line_str) = file_and_line.rsplit_once(':')?;
-    let line = line_str.parse::<usize>().ok()?;
-    let col = col_str.parse::<usize>().ok()?;
-    Some(SourceLoc::new(file.to_string(), line, col))
 }
 
 /// Document state: source + diagnostics + symbol index
@@ -128,20 +112,10 @@ impl CompilerState {
         let analysis = match analyze_file(&doc.source_text, symbols, vm, compile, &source_name) {
             Ok(result) => result,
             Err(e) => {
-                // Analysis error - add as diagnostic
-                let location = extract_location_from_error(&e);
-                // `analyze_file` hands back a message, not an `ErrorKind`, so
-                // the classification is fixed here rather than looked up. The
-                // code still comes from the registry, so the LSP reports the
-                // same one the lint CLI and `compile/diagnostics` do.
-                let syntax_error = crate::lint::diagnostics::SYNTAX_ERROR;
-                doc.diagnostics.push(Diagnostic::new(
-                    Severity::Error,
-                    syntax_error.code,
-                    syntax_error.rule,
-                    e,
-                    location,
-                ));
+                // A failed analysis is a diagnostic at the error's location, under
+                // the code its kind reports on every surface.
+                doc.diagnostics
+                    .push(Diagnostic::from_error(&e, &source_name));
                 return false;
             }
         };

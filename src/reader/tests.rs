@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Tests for the reader: the epoch prescan, the lexicon it selects, the tokens
 //! it builds, and the one syntax every source name reads as.
 //!
@@ -56,14 +56,14 @@ fn a_declaration_from_the_future_stops_the_reader() {
     // reader produced tokens it had no rules to produce.
     let src = format!("{}\n(def x 1)", too_new());
     let err = read_syntax_all(crate::syntax::thread_arena(), &src, "t.lisp").unwrap_err();
-    assert!(err.contains("only supports up to"), "{err}");
+    assert!(err.message().contains("only supports up to"), "{err}");
 }
 
 #[test]
 fn a_shebang_does_not_hide_the_declaration_from_the_reader() {
     let src = format!("#!/usr/bin/env elle\n{}\n(def x 1)", too_new());
     let err = read_syntax_all(crate::syntax::thread_arena(), &src, "t.lisp").unwrap_err();
-    assert!(err.contains("only supports up to"), "{err}");
+    assert!(err.message().contains("only supports up to"), "{err}");
 }
 
 #[test]
@@ -77,7 +77,7 @@ fn a_literate_document_prescans_the_stripped_text() {
         too_new()
     );
     let err = read_syntax_all_for(crate::syntax::thread_arena(), &src, "t.md").unwrap_err();
-    assert!(err.contains("only supports up to"), "{err}");
+    assert!(err.message().contains("only supports up to"), "{err}");
 }
 
 /// Names that the files of another language carry.
@@ -107,7 +107,10 @@ fn a_declaration_from_the_future_stops_the_reader_whatever_the_name() {
     let src = format!("{}\n(def x 1)", too_new());
     for name in OTHER_LANGUAGE_NAMES {
         let err = read_syntax_all_for(crate::syntax::thread_arena(), &src, name).unwrap_err();
-        assert!(err.contains("only supports up to"), "{name}: {err}");
+        assert!(
+            err.message().contains("only supports up to"),
+            "{name}: {err}"
+        );
     }
 }
 
@@ -117,7 +120,7 @@ fn read_str_stops_on_a_declaration_from_the_future() {
     let mut symbols = SymbolTable::new();
     let src = format!("{}\n(def x 1)", too_new());
     let err = read_str(&src, &mut heap, &mut symbols).unwrap_err();
-    assert!(err.contains("only supports up to"), "{err}");
+    assert!(err.message().contains("only supports up to"), "{err}");
 }
 
 #[test]
@@ -227,6 +230,6 @@ fn an_undeclared_file_reads_the_current_escapes() {
 fn an_undeclared_file_with_an_old_escape_names_the_declaration_that_reads_it() {
     let err =
         read_syntax_all(crate::syntax::thread_arena(), "(def s \"\\q\")", "t.lisp").unwrap_err();
-    assert!(err.contains("\\q"), "{err}");
-    assert!(err.contains("(elle/epoch 12)"), "{err}");
+    assert!(err.message().contains("\\q"), "{err}");
+    assert!(err.message().contains("(elle/epoch 12)"), "{err}");
 }

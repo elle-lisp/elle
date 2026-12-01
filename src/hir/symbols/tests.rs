@@ -17,7 +17,7 @@ fn analyze(
     source_name: &str,
 ) -> Result<crate::pipeline::AnalyzeResult, String> {
     let mut cctx = CompileCtx::for_vm(vm, symbols);
-    crate::pipeline::analyze(source, symbols, vm, &mut cctx, source_name)
+    crate::pipeline::analyze(source, symbols, vm, &mut cctx, source_name).map_err(|e| e.message())
 }
 
 fn setup() -> (SymbolTable, VM) {
@@ -112,7 +112,7 @@ fn test_extract_usages() {
     let index = extract_symbols_from_hir(&analysis.hir, &symbols, &analysis.arena);
 
     // Should have usages for x (used twice in the body). The index is keyed by
-    // per-binding DefId now, so resolve x's DefId from its definition first.
+    // the DefId of each binding, so resolve x's DefId from its definition first.
     let (x_id, _) = index
         .definitions
         .iter()

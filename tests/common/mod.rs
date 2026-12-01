@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Shared test helpers: the evals, the cached evals property tests use, and scratch directories and their files.
 //!
 //! tests/overview.md
@@ -64,7 +64,7 @@ pub fn eval_source_bare<R>(input: &str, f: impl FnOnce(Result<Value, String>) ->
     let mut rt = Runtime::without_stdlib();
     let result = {
         let (vm, symbols, cctx) = rt.parts();
-        eval_all(input, symbols, vm, cctx, "<test>")
+        eval_all(input, symbols, vm, cctx, "<test>").map_err(|e| e.message())
     };
     f(result)
 }
@@ -79,7 +79,7 @@ pub fn eval_source<R>(input: &str, f: impl FnOnce(Result<Value, String>) -> R) -
     let mut rt = Runtime::new();
     let result = {
         let (vm, symbols, cctx) = rt.parts();
-        eval_all(input, symbols, vm, cctx, "<test>")
+        eval_all(input, symbols, vm, cctx, "<test>").map_err(|e| e.message())
     };
     f(result)
 }
@@ -95,7 +95,7 @@ pub fn eval_source_unscheduled<R>(input: &str, f: impl FnOnce(Result<Value, Stri
     let result = {
         let (vm, symbols, cctx) = rt.parts();
         compile_file(input, symbols, cctx, "<test>")
-            .map_err(|e| e.to_string())
+            .map_err(|e| e.message())
             .and_then(|unit| vm.execute(&unit).map_err(|e| e.to_string()))
     };
     f(result)
@@ -176,7 +176,7 @@ fn eval_with_cache(
         vm.reset_fiber();
         vm.clear_code_pins();
 
-        eval_all(input, symbols, vm, cctx, "<test>")
+        eval_all(input, symbols, vm, cctx, "<test>").map_err(|e| e.message())
     })
 }
 

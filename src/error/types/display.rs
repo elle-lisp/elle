@@ -1,5 +1,5 @@
-// audited: 2026-11-29
-//! How an `LError` renders: its description, its location in front, its source context, and its conversions.
+// audited: 2026-12-01
+//! How an `LError` renders: its message, its description, its source context, and its conversions.
 //!
 //! src/error/overview.md
 
@@ -89,22 +89,8 @@ impl LError {
                     function, required_mask, actual_mask
                 )
             }
-            ErrorKind::UnterminatedForm { delimiter, depth } => {
-                let closer = match delimiter {
-                    '(' => "paren",
-                    '[' => "bracket",
-                    '{' => "brace",
-                    '|' => "pipe",
-                    _ => "delimiter",
-                };
-                if *depth > 1 {
-                    format!(
-                        "unterminated {} (missing {} closing {}s)",
-                        delimiter, depth, closer
-                    )
-                } else {
-                    format!("unterminated {} (missing closing {})", delimiter, closer)
-                }
+            ErrorKind::UnterminatedForm { form, detail } => {
+                format!("unterminated {} ({})", form, detail)
             }
             ErrorKind::RuntimeError { message } => format!("Runtime error: {}", message),
             ErrorKind::ExecutionError { message } => format!("Execution error: {}", message),
@@ -122,19 +108,21 @@ impl LError {
 }
 
 impl LError {
-    /// The description, after the `file:line:col` the error points at when it
-    /// has a location. A compile reports its first analysis error this way, so
-    /// the message names the file and line the form came from.
-    pub fn located(&self) -> String {
-        match &self.location {
-            Some(loc) => format!(
-                "{}:{}:{}: {}",
-                loc.file,
-                loc.line,
-                loc.col,
-                self.description()
-            ),
-            None => self.description(),
+    /// What is wrong, with no label and no location: the `:message` of the
+    /// value a program catches (src/error/overview.md). A kind whose
+    /// description adds no label answers its description.
+    pub fn message(&self) -> String {
+        match &self.kind {
+            ErrorKind::SyntaxError { message, .. }
+            | ErrorKind::CompileError { message }
+            | ErrorKind::MacroError { message }
+            | ErrorKind::PatternError { message }
+            | ErrorKind::RuntimeError { message }
+            | ErrorKind::ExecutionError { message }
+            | ErrorKind::UncaughtException { message }
+            | ErrorKind::ArgumentError { message }
+            | ErrorKind::Generic { message } => message.clone(),
+            _ => self.description(),
         }
     }
 
@@ -170,13 +158,8 @@ impl fmt::Display for LError {
 
 impl StdError for LError {}
 
-// Compatibility conversions
-impl From<LError> for String {
-    fn from(err: LError) -> String {
-        err.description()
-    }
-}
-
+// No conversion runs the other way: an `LError` turned into text loses its
+// kind and its location, so a caller that wants text asks for it by name.
 impl From<String> for LError {
     fn from(msg: String) -> Self {
         LError::new(ErrorKind::Generic { message: msg })

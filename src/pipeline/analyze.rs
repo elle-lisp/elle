@@ -5,6 +5,7 @@
 
 use super::AnalyzeResult;
 use super::CompileCtx;
+use crate::error::LResult;
 use crate::hir::{classify_form, Analyzer, BindingArena};
 use crate::reader::{read_syntax, read_syntax_all};
 use crate::symbol::SymbolTable;
@@ -20,7 +21,7 @@ pub fn analyze(
     vm: &mut VM,
     cctx: &mut CompileCtx,
     source_name: &str,
-) -> Result<AnalyzeResult, String> {
+) -> LResult<AnalyzeResult> {
     // One working arena per analysis, freed when the HIR is built: the result
     // carries spans, not nodes, so nothing in it points here.
     let arena = unsafe { crate::syntax::SyntaxArena::mint(&mut *cctx.heap_ptr()) };
@@ -36,7 +37,7 @@ fn analyze_in_arena(
     vm: &mut VM,
     cctx: &mut CompileCtx,
     source_name: &str,
-) -> Result<AnalyzeResult, String> {
+) -> LResult<AnalyzeResult> {
     let syntax = read_syntax(arena, source, source_name)?;
 
     let unit = UnitTag::of(source_name, std::slice::from_ref(&syntax));
@@ -86,7 +87,7 @@ pub fn analyze_file(
     vm: &mut VM,
     cctx: &mut CompileCtx,
     source_name: &str,
-) -> Result<AnalyzeResult, String> {
+) -> LResult<AnalyzeResult> {
     let arena = unsafe { crate::syntax::SyntaxArena::mint(&mut *cctx.heap_ptr()) };
     let out = analyze_file_in_arena(arena, source, symbols, vm, cctx, source_name);
     unsafe { (*cctx.heap_ptr()).decref_region_if_present(arena.region()) };
@@ -100,7 +101,7 @@ fn analyze_file_in_arena(
     vm: &mut VM,
     cctx: &mut CompileCtx,
     source_name: &str,
-) -> Result<AnalyzeResult, String> {
+) -> LResult<AnalyzeResult> {
     let mut syntaxes = read_syntax_all(arena, source, source_name)?;
     let unit = UnitTag::of(source_name, &syntaxes);
 
