@@ -65,7 +65,8 @@ declaration for the list `x`. In `lr`, a link to `drop1` of
   (defn linking [sigs links]
     "SIGS with each signature fact of the function each value of LINKS holds read as a fact
      of that value, under the Linked call rule."
-    sigs)
+    ; s(v, ...) :- links(v, g), s(g, ...).  s([:typed v t], ...) :- links(v, g), s([:typed g t], ...).
+    (reduce (fn [acc v] (passing acc v (get links v))) sigs (keys links)))
 
   (def msigs {:fresh [:sized] :returned [[:head 0]]})
 
