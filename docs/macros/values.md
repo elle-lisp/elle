@@ -34,12 +34,30 @@ JSON writer refuses it.
 
 ## Where a macro lives
 
-`defmacro` builds the macro in the template arena, the heap's root region,
-where its parameter list and template are copied ([syntax.md](../impl/syntax.md)).
-The root region is a process root, so a macro lives until teardown, and every
-unit that expands it reads it in place. A macro that a boot image carries lives
-in the hydrated region, which is a process root too
-([boot.md](../impl/image/boot.md)).
+`defmacro` mints a region for each macro and builds the macro there. It copies
+the parameter list and the template into that region as syntax objects
+([syntax.md](../impl/syntax.md)). The region is an ordinary counted region, and
+nothing else lives in it. So a macro lives while something holds it, and a
+dropped macro frees with its region.
+
+`MacroDef` is the Rust handle on a macro. A clone takes a reference to the
+macro's region, and a drop gives one back, as a `CodeUnit` does for a code
+region ([template.md](../impl/region/template.md)). The heap records each
+handle's reference as a Rust hold, because no edge table can see a holder in
+Rust ([macroscope.md](../impl/region/macroscope.md)).
+
+| Holder | Lets the macro go |
+|--------|-------------------|
+| The expander's table | When a `defmacro` of the same name replaces it, or the expander drops |
+| An expansion of the macro | When the expansion returns |
+| The REPL layer | When a later line defines the name again |
+
+So a macro a unit defines frees when the unit's expander drops. A redefined
+macro frees when the last expansion that looked it up returns.
+
+A macro that a boot image carries lives in the hydrated region, which is a
+process root ([boot.md](../impl/image/boot.md)). A handle on it counts a
+reference to that region, and the macro lives until teardown.
 
 ## The transformer slot
 
@@ -53,12 +71,18 @@ context compiles is the one every later compile reuses
 - The closure lives on the macro's heap. The slot holds a value and names no
   heap, and nothing finds a value's heap from the value, so a compile context
   expands only on a VM that shares its heap ([pipeline.md](../pipeline.md)).
-- The slot owns one reference to the closure's region when that region is not
-  the macro's own. The macro-scope reclaim counts that reference as held
-  ([macroscope.md](../impl/region/macroscope.md)).
-- Teardown empties the slot of every macro the instance holds before the sweep.
-  The closure's region holds the root region through the default trait tables,
-  so without this step the two regions hold each other.
+- The fill stores the closure through the mutable-store seam, so the slot holds
+  a counted edge from the macro's region to the closure's
+  ([ownership.md](../impl/region/ownership.md)). The compile's own reference
+  goes back once the slot holds the closure. When the macro's region frees, its
+  cascade releases the transformer.
+- The macro-scope reclaim reads that edge in the closure region's incoming
+  table. So a transformer compiled inside another expansion survives that
+  expansion's close ([macroscope.md](../impl/region/macroscope.md)).
+- Teardown drops every handle the instance holds before the sweep: the master
+  expander's, the REPL layer's, and the `eval` expanders'. The closure's region
+  holds the root region through the default trait tables, so a handle left past
+  the sweep leaves the macro, its transformer and the root region as residue.
 - A `defmacro` of the same name that runs while a transformer compiles builds a
   new macro with an empty slot. The compile fills the slot of the macro its
   expansion looked up.
@@ -68,10 +92,11 @@ it, so the macro is sealed for every reader except the expander.
 
 ## The macro table
 
-The expander maps a name, as a `SymbolId`, to a macro. A clone of the expander
-copies the map and shares each macro, so a fill through one clone serves every
-clone. The REPL layer keeps the macros a line defined, and tells a
-redefinition from the instance's own macro by identity. The one-walker part
+The expander maps a name, as a `SymbolId`, to a handle on a macro. A clone of
+the expander copies the map and takes a reference to each macro, so a fill
+through one clone serves every clone. The REPL layer keeps handles on the
+macros a line defined, and tells a redefinition from the instance's own macro
+by identity. The one-walker part
 replaces the table with bindings ([binding.md](binding.md)).
 
 ## In an image
@@ -85,6 +110,10 @@ The boot root holds the macros as an array in name order
 hydrated region counts no reference, because a region does not hold itself.
 
 ## Rejected alternatives
+
+**Every macro in the root region.** No macro would free before teardown, so
+each redefinition and each compile of a unit-local `defmacro` would strand a
+macro and its transformer.
 
 **A table from macro to transformer.** The macro would be immutable from
 birth, but the instance would keep a second structure keyed by address, and

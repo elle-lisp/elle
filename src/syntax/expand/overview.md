@@ -95,11 +95,11 @@ execution, through `ConstTemplate::SyntaxSymbol`.
 
 ## Arenas
 
-The expander holds two. `arena` is the working arena of the unit under
-expansion, which the pipeline sets per unit. `templates` is the instance's
-process-root arena, where `handle_defmacro` copies the parameter list and the
-template and builds the macro value, so the macro outlives the unit that made
-it.
+The expander holds one, `arena`: the working arena of the unit under
+expansion, which the pipeline sets per unit. A bare expander starts on the
+heap's root region, so a test that sets no arena allocates somewhere live.
+`handle_defmacro` builds each macro in a region of its own, so the macro
+outlives the unit that made it ([the macro value](../../../docs/macros/values.md)).
 `map_scope_recursive` in [scope.rs](scope.rs) copies every node it touches,
 because subtrees are shared by pointer: a walk that wrote through the source
 would stamp trees the caller still holds.
@@ -116,11 +116,10 @@ would stamp trees the caller still holds.
 4. A wrong argument count is an error that names the macro.
 5. A macro's transformer slot holds the compiled closure. Every clone of the
    expander shares the macro value, so the first compile to expand the macro
-   fills the slot and every later compile reuses it. `MacroDef` is a `Copy`
-   view over the value, and holds no state of its own. Teardown empties the
-   slot of every macro the instance and its REPL layer hold
-   (`release_cached_transformers`) and drops the `eval` expanders before the
-   sweep, so no transformer is left as residue.
+   fills the slot and every later compile reuses it. `MacroDef` is a counted
+   handle on the macro's region. Teardown drops every handle the instance, its
+   REPL layer and its `eval` expanders hold before the sweep
+   (`CompileCtx::release`), so no macro and no transformer is left as residue.
 6. An expansion fills the slot of the macro it looked up. A `defmacro` of the
    same name that runs while the transformer compiles builds a new macro with
    an empty slot.

@@ -114,9 +114,9 @@ exists, and installs into the same structures a source boot writes:
 6. Install `:stdlib` into `PrimitiveMeta` and `eval_meta`.
 
 Steps 4 and 6 are the tails of `compile_core` and `init_stdlib`. Step 5 leaves
-the hydrated macros where they are. The hydrated region is a process root, so
-it outlives every expansion that reads a macro, and a copy into the expander's
-own template arena would buy nothing.
+the hydrated macros where they are, and takes a handle on each. The hydrated
+region is a process root, so it outlives every expansion that reads a macro,
+and a copy of each into a region of its own would buy nothing.
 
 Step 5 raises no counter. A scope id names the unit that minted it
 ([syntax.md](../syntax.md)), and a hydrating instance never expands the

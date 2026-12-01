@@ -1,6 +1,6 @@
 # Code objects — a payload, a header and a code unit
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 A code object is a payload in a code region and a one-word header naming it, and a compile unit owns the region.
 
@@ -68,10 +68,10 @@ A debug build counts the live handles and checks the count at teardown.
 
 ## Every reference held from Rust is named on the heap
 
-A macro expansion reclaims its scratch by balancing the references a scan of
-heap contents cannot explain ([macroscope.md](macroscope.md)). A `CodeUnit` and a
-`CodePin` hold their references in
-Rust, where that scan cannot reach them. So the heap keeps a **code-hold
+A macro expansion reclaims its scratch by balancing the references its
+recorded edges cannot explain ([macroscope.md](macroscope.md)). A `CodeUnit`
+and a `CodePin` hold their references in Rust, where no edge table records
+them. So the heap keeps a **code-hold
 registry**: every code region a Rust handle holds, with the number of handles.
 The reclaim excludes those regions, exactly as it excludes the process roots.
 
