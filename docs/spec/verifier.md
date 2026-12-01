@@ -116,9 +116,8 @@ the fiber comes to hold:
 ```lisp
 (fn []
   (def proof ((import "std/proof")))
-  (def {:native native} ((import "./form.md")))
   (def {:ownership ownership :fiber-held fiber-held :refusals refusals} ((import "./datalog.md")))
-  (def {:function function :make-block make-block :points points} ((import "./points.md")))
+  (def {:points points} ((import "./points.md")))
   (def {:facts-of facts-of} ((import "./facts.md")))
   (def {:live-all live-all :released-all released-all :gone-of gone-of}
     ((import "./capture.md")))
@@ -224,29 +223,7 @@ the fiber comes to hold:
                          verdicts))
                  (range (length wants))))))
 
-  (defn step [kind dst & fields]
-    "An instruction of KIND that writes the register DST, with FIELDS."
-    (merge {:kind kind :dst dst} (struct ...fields)))
-
-  (defn release [v] "A Release of the value in V." {:kind :release :value v})
-  (defn ret [v] "A Return of the value in V." {:kind :return :value v})
-  (defn made [d] "A MakeArrayMut of no elements into D." (step :make-array-mut d :elements []))
-
-  (defn alone [instrs term]
-    "A unit of one function, of one block of INSTRS ended by TERM."
-    [(function [(make-block 0 instrs term)])])
-
-  (def fiber-new (get (native "fiber/new") :fn))
-  (defn spawn [instrs]
-    "The list x in 1 of the nil in 0, the closure k in 2 over x, fiber/new in 3 storing k into
-     the fiber value f in 4 with the mask in 0, then INSTRS."
-    (concat [(step :const 0 :value nil) (step :list 1 :head 0 :tail 0)
-             (step :make-closure 2 :closure-id 1 :captures [1])
-             (step :value-const 3 :value fiber-new) (step :call 4 :func 3 :args [2 0])]
-            instrs))
-
-  {:verify verify :judges judges :alone alone :step step :release release :ret ret :made made
-   :spawn spawn :fences []})
+  {:verify verify :judges judges :fences []})
 ```
 
 ## Not written yet

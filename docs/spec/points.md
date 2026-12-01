@@ -1,6 +1,6 @@
 # The points of the region IR
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-12-01 -->
 
 Where each step of the region IR lies, which step follows it, what it reads, and what a jump hands to a block's parameters.
 
@@ -12,7 +12,7 @@ Where each step of the region IR lies, which step follows it, what it reads, and
 A point is an instruction or a terminator, numbered in view order: the blocks
 in the order of `:blocks`, and each block's instructions before its
 terminator. `next` follows instruction order and each terminator's targets.
-Two kinds of point have no node of their own:
+These kinds of point have no node of their own:
 
 | Point | What it is |
 |-------|------------|
@@ -55,14 +55,16 @@ it from the Emit on.
 ## The module
 
 `points` answers a function's nodes in view order, each as `{:node n :term?
-b}`, beside its `:next`, `:use`, `:pass` and `:alloc` facts. `function` and
-`make-block` build a hand-built unit, and `same?` compares two sets of facts.
-The helper is not named `block`, because a call to that name runs the special
-form:
+b}`, beside its `:next`, `:use`, `:pass` and `:alloc` facts. `same?` compares
+two sets of facts. `function` and `make-block` build a hand-built unit, and
+`alone` a unit of one block. `step`, `release`, `ret` and `made` each build an
+instruction, and `spawn` the steps that make a fiber value. The helper is not
+named `block`, because a call to that name runs the special form:
 
 ```lisp
 (fn []
   (def {:fence fence} ((import "../spec.md")))
+  (def {:native native} ((import "./form.md")))
 
   ; The fields that hold a register, for each kind that reads one other than :src.
   (def fields
@@ -141,6 +143,27 @@ form:
     "A block of a hand-built unit, with the registers of its PARAMS."
     {:label label :params (or params []) :instrs instrs :term term})
 
+  (defn step [kind dst & fields]
+    "An instruction of KIND that writes the register DST, with FIELDS."
+    (merge {:kind kind :dst dst} (struct ...fields)))
+
+  (defn release [v] "A Release of the value in V." {:kind :release :value v})
+  (defn ret [v] "A Return of the value in V." {:kind :return :value v})
+  (defn made [d] "A MakeArrayMut of no elements into D." (step :make-array-mut d :elements []))
+
+  (defn alone [instrs term]
+    "A unit of one function, of one block of INSTRS ended by TERM."
+    [(function [(make-block 0 instrs term)])])
+
+  (def fiber-new (get (native "fiber/new") :fn))
+  (defn spawn [instrs]
+    "The list x in 1 of the nil in 0, the closure k in 2 over x, fiber/new in 3 storing k into
+     the fiber value f in 4 with the mask in 0, then INSTRS."
+    (concat [(step :const 0 :value nil) (step :list 1 :head 0 :tail 0)
+             (step :make-closure 2 :closure-id 1 :captures [1])
+             (step :value-const 3 :value fiber-new) (step :call 4 :func 3 :args [2 0])]
+            instrs))
+
   (defn flows [fun]
     "A check that FUN's points give the facts a fence holds."
     (fn [want]
@@ -179,5 +202,6 @@ form:
                                                        (make-block 1 [] {:kind :return :value 5} :params [5])]))
                                   :use)}))))
 
-  {:points points :same? same? :function function :make-block make-block :fences [edge exits reads]})
+  {:points points :same? same? :function function :make-block make-block :step step
+   :release release :ret ret :made made :alone alone :spawn spawn :fences [edge exits reads]})
 ```

@@ -5,7 +5,7 @@
 A hand-built unit for each fault the verifier refuses, and the verdicts each one draws.
 
 [The verifier's checks](verifier.md) states the rules, and its module holds
-`verify` and the helpers that build each unit below.
+`verify`. [The points](points.md) holds the helpers that build each unit below.
 
 `twice` releases `a` again, and `foreign` releases `x` after the push moved it
 into `c`. `stale` releases `a` before its use, so the use is stale, the release
@@ -42,9 +42,9 @@ claim that the callee removes, nothing is refused:
 ```lisp
 (fn []
   (def {:fence fence} ((import "../spec.md")))
-  (def {:function function :make-block make-block} ((import "./points.md")))
-  (def {:judges judges :alone alone :step step :release release :ret ret :made made :spawn spawn}
-    ((import "./verifier.md")))
+  (def {:function function :make-block make-block :alone alone :step step :release release
+        :ret ret :made made :spawn spawn} ((import "./points.md")))
+  (def {:judges judges} ((import "./verifier.md")))
 
   ; a in 0: used at 1, released at 2 and again at 3.
   (def twice (fence 'twice :doc "A second release of a value is refused."

@@ -5,7 +5,7 @@
 Hand-built units whose releases each lie where the spec places them, so the verifier's checks refuse none of them.
 
 [The verifier's checks](verifier.md) states the rules, and its module holds
-`verify` and the helpers that build each unit below.
+`verify`. [The points](points.md) holds the helpers that build each unit below.
 
 In `clean`, each arm releases what it no longer uses on entry or after its
 last use, and the `then` arm releases `a` and `b` in one run. In `edge`, the
@@ -29,9 +29,9 @@ no pass makes `xs` again ([made again](again.md)):
 (fn []
   (def {:fence fence} ((import "../spec.md")))
   (def {:native native} ((import "./form.md")))
-  (def {:function function :make-block make-block} ((import "./points.md")))
-  (def {:judges judges :alone alone :step step :release release :ret ret :made made :spawn spawn}
-    ((import "./verifier.md")))
+  (def {:function function :make-block make-block :alone alone :step step :release release
+        :ret ret :made made :spawn spawn} ((import "./points.md")))
+  (def {:judges judges} ((import "./verifier.md")))
 
   ; a in 1, b in 2; then: both used at 4, released at 5 and 6; else: a at 8, b used at 9.
   (def clean (fence 'clean :doc "Each release lies on the spec's edge, two in one run."

@@ -1,12 +1,12 @@
 # Values the fiber comes to hold, in the verifier
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 Hand-built units in which the fiber comes to hold a value that no step of the function makes, and the verdicts each one draws.
 
 [The verifier's checks](verifier.md) states the rules, and its module holds
-`verify` and the helpers that build each unit below. [The region IR](ir.md)
-says where a step writes a value it takes out.
+`verify`. [The points](points.md) holds the helpers that build each unit below,
+and [the region IR](ir.md) says where a step writes a value it takes out.
 
 In `claimed`, the callee's claim that its result is fresh makes the fiber hold
 `r`, and without the claim the release of `r` is not the fiber's. Each unit
@@ -31,8 +31,8 @@ Payload rule alone, `f` and `s` wait for `r`:
 (fn []
   (def {:fence fence} ((import "../spec.md")))
   (def {:native native} ((import "./form.md")))
-  (def {:judges judges :alone alone :step step :release release :ret ret :made made}
-    ((import "./verifier.md")))
+  (def {:alone alone :step step :release release :ret ret :made made} ((import "./points.md")))
+  (def {:judges judges} ((import "./verifier.md")))
 
   ; k in 0 is called at 1 into r in 1; k released at 2; r used at 3 and released at 4.
   (def claimed-unit
