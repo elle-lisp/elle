@@ -1,6 +1,6 @@
 # Type inference: what a guard's fact survives
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-12-01 -->
 
 Where a guard's fact about a binding holds, and the write, loop turn, call or closure that ends it.
 
@@ -120,6 +120,10 @@ found it. A fact from outside the loop then governs the first turn alone:
 The lattice has height four, so each binding moves at most three times, and the
 walks end. A binding the body introduces is bound again on every turn, so it
 carries nothing across the back edge and does not take part in the join.
+
+A binding that enters the loop unknown stays unknown at the head, so a test
+over it runs on every turn. Where the body gains,
+[peeling the first turn](peel.md) narrows the head to what the turns write.
 
 ## A call and an emit
 

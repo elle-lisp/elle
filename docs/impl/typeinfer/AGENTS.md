@@ -7,3 +7,4 @@ Up: [..](../AGENTS.md)
 ## Documents
 
 - [facts.md](facts.md) — **Type inference: what a guard's fact survives** Where a guard's fact about a binding holds, and the write, loop turn, call or closure that ends it.
+- [peel.md](peel.md) — **Type inference: peeling a loop's first turn** A loop whose later turns start from a narrower type than its first runs the first turn once ahead of the loop.
