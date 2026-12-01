@@ -68,15 +68,9 @@ leaves in two states at a join is refused ([the verifier](verifier.md)).
 
 ```lisp
 (fn []
-  (def {:fence fence :fence-of fence-of :fence-from fence-from} ((import "../spec.md")))
   (def {:ownership ownership} ((import "./datalog.md")))
-  (def {:liveness liveness :operand operand} ((import "./liveness.md")))
-  (def release ((import "./release.md")))
-  (def {:releases releases :two-states two-states} release)
-  (def handover ((import "./handover.md")))
-  (def {:handed-over handed-over} handover)
-  (def {:removal removal} ((import "./removal.md")))
-  (def {:captured captured :with-captures with-captures} ((import "./capture.md")))
+  (def {:liveness liveness} ((import "./liveness.md")))
+  (def {:two-states two-states} ((import "./release.md")))
 
   (defn split [facts & waits]
     "FACTS with the steps after each join where a value is live in two states run once per
@@ -85,93 +79,7 @@ leaves in two states at a join is refused ([the verifier](verifier.md)).
 
   (defn at [q s] "The copy of step Q for the state S, a sorted array of owners." [:split q s])
 
-  (defn accepts [want & waits]
-    "A check that once the split under WAITS has run, no value is in two states, and the
-     releases are WANT."
-    (fn [facts]
-      (def all (split facts ...waits))
-      (def owned (ownership all))
-      (and (empty? (two-states all owned (liveness all owned ...waits)))
-           (= (set ...want) (set ...(releases all owned ...waits))))))
-
-  (defn splits [module name doc want &named prep waits]
-    "The fence NAME of MODULE, built here with the claim DOC: once PREP has run, it accepts
-     WANT under WAITS."
-    (fence-from module name :doc doc :check (comp (accepts want ...(or waits [])) (or prep identity))))
-
-  (def recur-md ((import "./recur.md")))
-  (def held (at 5 [:a]))
-  (def free (at 5 [:fiber]))
-  (def fences
-    [(splits release 'j2 "b is released after the copy of step 5 that the fiber holds it in."
-             [[:a held 6] [:a free 6] [:b free 6]])
-     (splits release 'l "The first pass is peeled, and v is released on the exit from it alone."
-             [[:v (at 2 [:fiber]) 5]])
-     (splits handover 'kv "r is released in the copy where w is handed to it."
-             [[:w 2 3] [:r (at 5 [:fiber]) 6] [:v 6 7]] :prep handed-over)
-     (splits handover 'lv "x is released in the copy of the head for the passes after the first."
-             [[:x (at 3 [:fiber]) 4] [:x (at 3 [:fiber]) 6] [:v 7 8]] :prep handed-over)
-     (splits recur-md 'bk2 "r is released in the copy where the fresh b is handed to it."
-             [[:r (at 5 [:fiber]) 6]])
-     (splits recur-md 'l4 "The first pass is peeled: xs is released on the exit from it alone, and acc in each copy."
-             [[:xs (at 7 [:fiber]) 8] [:acc (at 3 [:fiber]) (at 7 [:fiber])] [:acc (at 7 [:acc]) 8]])
-     (splits ((import "./closure.md")) 'ck "k and r are released in each copy where the fiber holds them."
-             [[:k (at 6 [:fiber]) (at 7 [:fiber])] [:k (at 7 [:k]) 8] [:r (at 7 [:fiber]) 8]]
-             :prep with-captures :waits [removal operand captured])
-     (fence-from release 'j :doc "With no value in two states, the split changes nothing."
-                 :check (fn [facts] (= facts (split facts))))
-     (fence 'mystery :doc "A fact the split does not know stops it."
-            :facts (put ((fence-of release 'j2) :facts) :mystery [[:b 5]])
-            :check (fn [facts] (not (get (protect (split facts)) 0))))
-     (fence 'nest :doc "The inner loop runs once in each copy of the outer one, and v is released after the first."
-       :source "(defn nest [xs]
-  (def acc @[])        ; 0  acc is made
-  (def v (array 1))    ; 1  v is made
-  (each x in xs        ; 2  the outer loop head
-    (each y in xs      ; 3  the inner loop head
-      (length v))      ; 4  v is used
-    (push acc v))      ; 5  v is stored into acc
-  (length acc))        ; 6  acc is used
-                       ; 7  the exit"
-       :facts {:next  [[0 1] [1 2] [2 3] [3 4] [4 3] [3 5] [5 2] [2 6] [6 7]]
-               :alloc [[:acc 0] [:v 1]]
-               :store [[:v :acc 5]]
-               :use   [[:v 4] [:v 5] [:acc 5] [:acc 6]]}
-       :check (accepts [[:v (at 2 [:fiber]) 6] [:acc 6 7]]))
-     ; The rounds take values in sort order, by name hash, and x sorts before a. So the
-     ; split meets x first, which waits; were a met first, x would need no wait.
-     (fence 'pp :doc "x waits for the split of a, and is released in the copy the fiber holds it in."
-       :source "(defn pp [c]
-  (def acc @[])           ; 0  acc is made
-  (def a (array 1))       ; 1  a is made
-  (when c (push acc a))   ; 2  the test   3  a is stored into acc
-  (def @x a)              ; 4  a jumps to x
-  (length x)              ; 5  x is used
-  (length acc))           ; 6  acc is used
-                          ; 7  the exit"
-       :facts {:next  [[0 1] [1 2] [2 3] [2 4] [3 4] [4 5] [5 6] [6 7]]
-               :alloc [[:acc 0] [:a 1]]
-               :store [[:a :acc 3]]
-               :pass  [[:a :x 4]]
-               :use   [[:acc 3] [:a 3] [:x 5] [:acc 6]]}
-       :check (accepts [[:x (at 5 [:fiber]) 6] [:acc 6 7]]))
-     (fence 'mc :doc "Two containers on one edge are one state, so b is split, and released where the fiber holds it."
-       :source "(defn mc [c d]
-  (def a @[])                      ; 0  a is made
-  (def e @[])                      ; 1  e is made
-  (def b (array 1))                ; 2  b is made
-  (if c                            ; 3  the test
-    (if d (push a b) (push e b))   ; 4  the test   5  b is stored into a   6  into e   7  the join
-    (length b))                    ; 8  b is used
-  (length b)                       ; 9  b is used, where the paths join
-  (+ (length a) (length e)))       ; 10  a and e are used   11  the exit"
-       :facts {:next  [[0 1] [1 2] [2 3] [3 4] [4 5] [4 6] [5 7] [6 7] [3 8] [7 9] [8 9] [9 10] [10 11]]
-               :alloc [[:a 0] [:e 1] [:b 2]]
-               :store [[:b :a 5] [:b :e 6]]
-               :use   [[:a 5] [:b 5] [:e 6] [:b 6] [:b 8] [:b 9] [:a 10] [:e 10]]}
-       :check (accepts [[:b (at 9 [:fiber]) 10] [:a 10 11] [:e 10 11]]))])
-
-  {:split split :fences fences})
+  {:split split :at at :fences []})
 ```
 
 ## Not written yet
