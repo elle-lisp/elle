@@ -26,7 +26,7 @@ may still land by hand; the script asks nothing the pull request's jobs and
 The script changes the head branch only once QA has passed. Before that, a
 refusal or a failure leaves the branch as it found it, and names why. It works
 in the checkout it runs from, and leaves that checkout on the branch it started
-on.
+on, even when the remote refuses the push.
 
 ### The cut
 
@@ -79,6 +79,7 @@ The script exits 1 on a refusal and 2 on a command line it cannot read.
 | A head branch in another repository | The script pushes to the head branch |
 | A base that is another open pull request, without `--stack` | The pull request's commits need the base's, which main does not hold |
 | A local head branch that holds a commit the remote head does not | The rebuilt branch would drop it |
+| A head commit from GitHub that is not the tip of the remote's head branch | Just after a push, GitHub can still name the old head, and the replay would rebuild it |
 | A working tree that holds a change to a tracked file | `make qa` reads the working tree, so QA would pass a tree that is not the branch |
 | A replay that conflicts outside the ledger rule | Only a person can resolve it |
 | A QA run that fails | The pull request's QA job would fail the same way |

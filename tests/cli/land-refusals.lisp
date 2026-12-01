@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # tools/land refuses a pull request that is not ready, and leaves its branch, the queue and QA alone.
 # tests/cli/overview.md
 # tools/land/overview.md
@@ -72,6 +72,21 @@
       (untouched l head)
       (assert (= (clone-git l ["rev-parse" "feat"]) local)
               "the local commit is kept")))
+
+  # The counter-factual: GitHub still named the head from before a push, so
+  # the tool replayed the commits up to it, and ran QA on a tree older than
+  # the branch.
+  (eprintln "scenario: a head GitHub names that is not origin's tip is refused")
+  (let [[l head] (one-change dir "stale")]
+    (clone-checkout l "feat")
+    (let [tip (clone-commit l [["more.txt" "more\n"]] "feat: pushed later")]
+      (clone-push l "feat")
+      (clone-checkout l "main")
+      (gh-prs l [(pr 7 "feat" "main" ["bugfix"] {:oid head})])
+      (let [out (land l ["7"])]
+        (refused out (slice head 0 9))
+        (refused out (slice tip 0 9)))
+      (untouched l tip)))
 
   # The counter-factual: `make qa` read a working tree that held more than the
   # branch, and passed a branch that fails without it.

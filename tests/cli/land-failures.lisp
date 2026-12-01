@@ -1,6 +1,6 @@
-(elle/epoch 19)
-# audited: 2026-11-29
-# tools/land stops at a conflict it cannot resolve or a failed QA, pushes nothing, and leaves the clone as it was.
+(elle/epoch 20)
+# audited: 2026-11-30
+# tools/land stops at a conflict it cannot resolve, a failed QA or a refused push, and leaves the clone as it was.
 # tests/cli/overview.md
 # tools/land/overview.md
 
@@ -47,6 +47,24 @@
       (clone-checkout l "main")
       (gh-prs l [(pr 7 "feat" "main" ["bugfix"])])
       (refused (land l ["7"]) "qa")
+      (assert (not (= (qa-log l) "")) "QA ran")
+      (nothing-left l head)))
+
+  # The counter-factual: the push raised past the restore, and left the clone
+  # detached at the rebuilt commit, so the next commit there went to no
+  # branch. Main moves first, so the rebuilt commit differs from the head and
+  # the push reaches origin's hook.
+  (eprintln "scenario: a push origin refuses leaves the clone on its branch")
+  (let [l (landing dir "push")]
+    (clone-branch l "feat" "main")
+    (let [head (clone-commit l [["feat.txt" "feat\n"]] "feat: a change")]
+      (clone-push l "feat")
+      (clone-checkout l "main")
+      (clone-commit l [["main.txt" "main\n"]] "main: moves on")
+      (clone-push l "main")
+      (origin-refuses-pushes l)
+      (gh-prs l [(pr 7 "feat" "main" ["bugfix"])])
+      (refused (land l ["7"]) "push")
       (assert (not (= (qa-log l) "")) "QA ran")
       (nothing-left l head))))
 

@@ -1,5 +1,5 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-11-30
 # The steps of tools/land in order: read, refuse, cut, replay, QA, push, queue, and watch, for one pull request or a stack.
 # tools/land/overview.md
 
@@ -81,6 +81,13 @@
           (refuse (string "the working tree holds changes: "
                           (string/join dirty ", ")))))
       (repo:fetch)
+      (let [oid (get p :oid)
+            tip (repo:tip head)]
+        (unless (= tip oid)
+          (refuse (string "GitHub names " (slice oid 0 12) " as #" n
+                          "'s head, but " (get o :remote) "/" head " is "
+                          (if tip (slice tip 0 12) "absent")
+                          ": wait until GitHub reads the push"))))
       (let [[cut retarget?] (cut-of gh repo p)]
         (let [extra (repo:unpushed head)]
           (when extra
@@ -102,11 +109,11 @@
                                        (eprint (get qa :stderr))
                                        (refuse
                                          (string
-                                           "make qa failed on the rebuilt #" n))))))]
+                                           "make qa failed on the rebuilt #" n))))
+                                   (repo:publish head (get p :oid) to)))]
             (unless ok?
               (repo:restore to)
               (error e)))
-          (repo:publish head (get p :oid) to)
           (when retarget? (gh:retarget n))
           (gh:queue n)
           (say "#" n ": pushed " head " and queued it"))))
