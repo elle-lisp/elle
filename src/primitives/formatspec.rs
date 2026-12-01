@@ -1,7 +1,8 @@
-//! Format spec parser for `string/format`.
+// audited: 2026-12-01
+//! The format spec parser for `string/format`: fill, align, width, precision and type, as in `>10.2f`, `05d` or `*^20`.
 //!
-//! Parses format specification strings like `>10.2f`, `05d`, `*^20`.
-//! Used by `format.rs` to determine alignment, padding, precision, and type.
+//! src/primitives/format/overview.md
+
 use crate::primitives::ctx::NativeCtx;
 use crate::value::fiber::{SignalBits, SIG_ERROR};
 use crate::value::Value;
@@ -17,6 +18,9 @@ pub(super) struct FormatSpec {
     pub(super) width: Option<usize>,
     pub(super) precision: Option<usize>,
     pub(super) ty: FormatType,
+    /// The `0` before the width: zeros fill a number after its sign. A fill
+    /// written with an align character pads the whole rendered value instead.
+    pub(super) zero: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -49,22 +53,13 @@ pub(super) fn parse_format_spec(
     spec: &str,
     ctx: &mut NativeCtx,
 ) -> Result<FormatSpec, (SignalBits, Value)> {
-    if spec.is_empty() {
-        return Ok(FormatSpec {
-            fill: ' ',
-            align: Align::Default,
-            width: None,
-            precision: None,
-            ty: FormatType::None,
-        });
-    }
-
     let chars: Vec<char> = spec.chars().collect();
     let mut pos = 0;
 
     // --- Fill and align ---
     let mut fill = ' ';
     let mut align = Align::Default;
+    let mut zero = false;
 
     if chars.len() >= 2 && is_align_char(chars[1]) {
         // Two-char fill+align: e.g. `*^`, `0>`
@@ -79,7 +74,7 @@ pub(super) fn parse_format_spec(
         // Zero-padding shorthand: `05d` means fill='0', align=right, width=5
         fill = '0';
         align = Align::Right;
-        // Don't advance pos — the `0` is consumed as fill, digits parsed as width below
+        zero = true;
         pos = 1;
     }
 
@@ -174,6 +169,7 @@ pub(super) fn parse_format_spec(
         width,
         precision,
         ty,
+        zero,
     })
 }
 

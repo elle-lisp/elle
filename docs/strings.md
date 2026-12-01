@@ -65,20 +65,23 @@ A placeholder is `{name:spec}`, and either half may be absent. A spec is
 |------|---------|
 | align | `<` left, `>` right, `^` center. A number aligns right by default, and any other value left |
 | fill | The character before the align character. The default is a space |
-| width | The least number of characters. A `0` before the width fills with zeros and aligns right |
+| width | The least number of characters. A `0` before the width fills with zeros after the sign, and aligns right |
 | precision | The decimal places of a number under `f` or `e`, or of a float with no type. The most characters of a value that is not a number |
 | type | `d` decimal, `x` and `X` hex, `o` octal, `b` binary, `f` fixed point, `e` scientific, `s` string |
 
 A float under `d`, `x`, `X`, `o` or `b` loses its fraction. A string, or any
 value that is not a number, takes no type but `s`, and a number takes every
-type but `s`. The zero fill goes in front of a minus sign as well
-([#1634](https://github.com/elle-lisp/elle/issues/1634)).
+type but `s`. The `0` before a width keeps a minus sign in front of the zeros.
+A fill with an align character pads the whole number, sign and all.
 
 ```lisp
 (assert (= (string/format "{:.2f}" 3.14159) "3.14") "two decimal places")
 (assert (= (string/format "{:>4}|{:<4}|{:^6}|" "ab" 1 "ab") "  ab|1   |  ab  |")
         "align right, left and center")
 (assert (= (string/format "{:*^10}" "hi") "****hi****") "a fill character")
+(assert (= (string/format "{:05d} {:08.2f}" -3 -3.14159) "-0003 -0003.14")
+        "a zero fill goes after the sign")
+(assert (= (string/format "{:0>5}" -3) "000-3") "a fill pads in front of the sign")
 (assert (= (string/format "{:05d}" 42) "00042") "a zero fill")
 (assert (= (string/format "{:x} {:X} {:o} {:b}" 255 255 8 5) "ff FF 10 101")
         "the integer bases")

@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Formatting a single value: type dispatch, then width/alignment padding.
 //!
 //! src/primitives/format/overview.md
@@ -20,8 +20,8 @@ pub(super) fn format_value(
 
     // Resolve default alignment based on value type:
     // numbers default to right-align, everything else to left-align.
+    let is_numeric = value.as_int().is_some() || value.as_float().is_some();
     if spec.align == Align::Default {
-        let is_numeric = value.as_int().is_some() || value.as_float().is_some();
         spec.align = if is_numeric {
             Align::Right
         } else {
@@ -32,8 +32,9 @@ pub(super) fn format_value(
     // Get the raw formatted string (before width/align)
     let raw = format_raw(value, &spec, ctx)?;
 
-    // Apply width and alignment
-    apply_width_align(&raw, &spec)
+    // Apply width and alignment. The `0` before a width fills a number after
+    // its sign.
+    apply_width_align(&raw, &spec, spec.zero && is_numeric)
 }
 
 /// Format the value's content without width/alignment padding.
@@ -184,7 +185,13 @@ fn format_string(
     }
 }
 
-fn apply_width_align(s: &str, spec: &FormatSpec) -> Result<String, (SignalBits, Value)> {
+/// Pad `s` to the spec's width. Where `after_sign` holds, a leading minus
+/// stays in front of the padding.
+fn apply_width_align(
+    s: &str,
+    spec: &FormatSpec,
+    after_sign: bool,
+) -> Result<String, (SignalBits, Value)> {
     let width = match spec.width {
         Some(w) => w,
         None => return Ok(s.to_string()),
@@ -210,11 +217,16 @@ fn apply_width_align(s: &str, spec: &FormatSpec) -> Result<String, (SignalBits, 
         Align::Default => unreachable!(),
     };
 
+    let (sign, body) = match s.strip_prefix('-') {
+        Some(rest) if after_sign => ("-", rest),
+        _ => ("", s),
+    };
     let mut result = String::with_capacity(width);
+    result.push_str(sign);
     for _ in 0..left_pad {
         result.push(fill);
     }
-    result.push_str(s);
+    result.push_str(body);
     for _ in 0..right_pad {
         result.push(fill);
     }

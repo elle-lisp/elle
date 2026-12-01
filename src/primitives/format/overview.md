@@ -1,6 +1,6 @@
 # string/format
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 How the `string/format` primitive divides its work: parse the template, check the arguments, render each value, splice the output.
 
@@ -12,9 +12,9 @@ errors it raises, as examples that run. This file holds which file does what.
 | [format.rs](../format.rs) | The entry point: it reads the template, parses it, and picks the mode from the placeholders' names |
 | [parse.rs](parse.rs) | `parse_placeholders`: each placeholder's name, spec and byte span. It skips a doubled brace |
 | [dispatch.rs](dispatch.rs) | `format_positional` and `format_named`: the arguments checked against the placeholders, then each value rendered |
-| [value.rs](value.rs) | `format_value`: one value rendered under its spec, then padded to its width |
+| [value.rs](value.rs) | `format_value`: one value rendered under its spec, then padded to its width, after a number's sign where the spec's `0` asks |
 | [build.rs](build.rs) | `build_output`: the rendered values spliced between the literal segments |
-| [formatspec.rs](../formatspec.rs) | `parse_format_spec`: fill, align, width, precision and type |
+| [formatspec.rs](../formatspec.rs) | `parse_format_spec`: fill, align, width, precision, type, and the `0` before the width |
 
 ## Invariants
 
