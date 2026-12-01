@@ -1,6 +1,6 @@
 # Borrowing containers, in Datalog
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 How a container that holds only borrows takes its class, as Datalog that runs on proof.
 
@@ -18,6 +18,7 @@ holds the Store inside a unit rule, whose refusals choose the class, and
 |---------|------------|
 | `borrowing(c)` | the container `c` holds only borrows |
 | `borrow(x, c, p)` | step `p` makes the borrowing container `c` borrow the value `x` |
+| `borrowed(x, c, p)` | a path from a step that makes `c` borrow `x` reaches step `p` |
 
 ## The rules
 
@@ -27,6 +28,7 @@ holds the Store inside a unit rule, whose refusals choose the class, and
 | Borrowing container | `borrowing(x) :- pass(y, x, p), borrowing(y).` |
 | Borrowing container | `borrowing(r) :- call(r, f, p), arg(y, i, p), itself(f, i), borrowing(y).` |
 | Borrowing container | `borrow(x, c, p) :- store(x, c, p), borrowing(c).` |
+| Borrowing container | `borrowed(x, c, q) :- borrow(x, c, p), next(p, q).` and `borrowed(x, c, r) :- borrowed(x, c, q), next(q, r).` |
 | Borrowing container | `read(v, c, p) :- remove(v, c, p), borrowing(c).` |
 
 A container's class is fixed where it is made ([the memory model](memory.md)),
@@ -42,6 +44,11 @@ includes the one the Allocation operand rule derives for an operand. Every
 other rule reads neither a store into a borrowing container, nor a removal
 from one, nor an operand of one. A value the fiber owns keeps its own release
 when a borrowing container borrows it, so the container never owns a value.
+
+A borrow starts at the step that makes it. `borrowed` follows each path from
+that step, and the wait in [liveness](liveness.md) holds only where it reaches.
+So a value is not live where a step makes it for a container to borrow later,
+and [made again](again.md) does not refuse `mx`.
 
 A removal from a borrowing container reads, so the value it gives may make a
 store into another built container refused. The class is therefore chosen in

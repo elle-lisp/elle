@@ -1,6 +1,6 @@
 # Liveness in Datalog
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 The rules that keep a value live until its last use, and the waits that keep it live longer, as Datalog that runs on proof.
 
@@ -24,7 +24,7 @@ and [the ownership rules](ownership.md) state each rule in words.
 | Recur | `live(y, p) :- pass(y, x, p).` |
 | Container waits | `live(c, p) :- live-as(v, p), owned(v, c, p).` where `c` is a container |
 | Allocation operand | `live(x, p) :- share(x, v, a), reached(v, p).` |
-| [Borrowing container](borrowing.md) | `live(x, p) :- borrow(x, c, s), reached(c, p).` |
+| [Borrowing container](borrowing.md) | `live(x, p) :- borrowed(x, c, p), reached(c, p).` |
 | Waits follow a hand-over | `carries(x, y, q) :- pass(y, x, p), next(p, q).` |
 | Waits follow a hand-over | `carries(x, y, q) :- carries(x, y, p), next(p, q).` |
 | Waits follow a hand-over | `live-as(v, p) :- live(v, p).` |
