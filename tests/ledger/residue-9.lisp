@@ -153,6 +153,7 @@
 ["tests/lang/datum.lisp" :residue 0]
 ["tests/lang/docgen.lisp" :residue 0]
 ["tests/runner/no-datum.lisp" :residue 0]
+["tests/runner/promote.lisp" :residue 0]
 ["tests/lang/prelude-shapes.lisp" :residue 0]
 ["tests/impl/region-rest-match.lisp" :residue 421]
 ["tests/lang/pattern-unexpanded.lisp" :residue 0]

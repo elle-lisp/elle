@@ -1,6 +1,6 @@
 # The test corpus
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 What a test is to `elle test`: a form in a flat corpus of files, or an ad-hoc form a run keeps until it is promoted.
 
@@ -21,6 +21,11 @@ its syntax into `<corpus>/<name>.lisp`. Now it is durable: in git, diffable,
 distributed, and re-derived as a durable form on the next scan. The motion from
 throwaway probe to permanent regression test is one command, and identity is
 preserved across it because both sides key on the same syntax hash.
+
+The runner reads an ad-hoc form at the epoch of the `elle` that runs it, so
+the promoted file declares that epoch, and no migration rule rewrites the form
+on the next scan. A hash that names no ad-hoc form is refused: a durable form
+already has its file, at the epoch that file declares.
 
 An ad-hoc form stays in the index until `elle test --reset` removes the whole
 store. Durable forms always re-derive from the corpus.
