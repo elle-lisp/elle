@@ -55,10 +55,10 @@ step fails. A change that fails QA holds the matrix's runners for QA's minutes,
 not for the matrix's hour. A gate that held the matrix until QA passed would add
 QA's length to every run that passes.
 
-The cancel stops every job that has not finished, QA included, and each such
-job reports `cancelled` rather than `failure`. So `All Checks Passed` fails
-when a job it waits for failed or was cancelled. A job that a `source` gate
-skipped reports `skipped`, and the gate passes it.
+The cancel stops every unfinished job, QA included, and each reports
+`cancelled`. So `All Checks Passed` fails on a job that failed or was
+cancelled, and passes one a `source` gate skipped
+([workflows.rs](../../tests/integration/workflows.rs)).
 
 The prose checks run first inside QA. [prose.rs](../../tests/prose.rs) holds
 every stamped file to the parts of [the policy](../../DOCUMENTATION.md) a
@@ -87,8 +87,7 @@ QA runs on every pull request, with no `source` gate. A Markdown-only change
 can break a call-out or a link, and those are what the prose checks read.
 [qa_gate.rs](../../tests/integration/qa_gate.rs) is the standing check that QA
 runs always, that no job but the gate waits for it, and that a failed QA
-cancels the run. [workflows.rs](../../tests/integration/workflows.rs) is the
-standing check that the gate fails on a cancelled job.
+cancels the run.
 
 ### Each build is an implementation
 
@@ -246,8 +245,7 @@ too.
 
 The suites run in `$(JOBS)` batches side by side. On CI the
 Makefile reads that count from the runner — `nproc`, or `getconf
-_NPROCESSORS_ONLN` where `nproc` is absent, which is every macOS runner. It does
-not write a number down.
+_NPROCESSORS_ONLN` where `nproc` is absent, which is every macOS runner.
 
 GitHub does not give every runner the same machine, and it re-sizes them
 without notice. A constant chosen for one runner over-subscribes another.
@@ -291,9 +289,7 @@ Every other corpus job boots from an image: the blob, or the warm cache on a
 build that carries none. The source boot is what writes the blob, and no other
 job runs a suite on it or compares its bytecode with an image boot's. So
 `Source Boot Tests` runs `make smoke-source-boot`
-([boot.md](../impl/image/boot.md) owns the gate). It sets
-`CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS` for the reason the two backend jobs
-do: the region checks are compiled out of a release build without the flag.
+([boot.md](../impl/image/boot.md) owns the gate).
 
 ### A corpus job's results leave the runner
 
@@ -332,10 +328,9 @@ standing check that every job recording a run uploads its store.
 `All Checks Passed` is the only status check branch protection requires
 ([BRANCH_PROTECTION.md](../../.github/BRANCH_PROTECTION.md)). A new job that
 is missing from that job's `needs` list runs, reports, and cannot block a
-merge. Add the job to `needs`. The gate's one check step reads the result of
-every job in `needs`, so the new job needs no step of its own there. Leave `qa`
-out of the new job's own `needs`: the job starts with QA, and a failed QA
-cancels it. [workflows.rs](../../tests/integration/workflows.rs) fails when the
+merge. Add the job to `needs`, and give it no step in the gate: the gate's one
+step reads every job there. Leave `qa` out of the new job's own `needs`: the
+job starts with QA, and a failed QA cancels it. [workflows.rs](../../tests/integration/workflows.rs) fails when the
 job is missing from `needs`, and
 [qa_gate.rs](../../tests/integration/qa_gate.rs) when the job waits for QA.
 
