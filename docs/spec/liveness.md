@@ -129,7 +129,8 @@ of those waits reads `live-as`.
 
   (defn liveness [facts owned & waits]
     "live(v, p) as a relation of [v p], under the Unheld value, Container waits, Recur, Waits
-     follow a hand-over and Waits follow a store rules, and the rules each of WAITS adds."
+     follow a hand-over, Waits follow a store and Borrowing container rules, and the rules each
+     of WAITS adds."
     (def [next use pass] (map (fn [k] (get facts k [])) [:next :use :pass]))
     (def by-target (proof:relation (map (fn [[p q]] [q p]) next)))
     (def defined (defined-in facts))
@@ -142,6 +143,7 @@ of those waits reads `live-as`.
     (def live-before (proof:variable it "live-before"))   ; [[v p] true]
     (def live-by (proof:variable it "live-by"))           ; live-as(v, p) as [v p]
     (def [_ reach-by reach] (reaching it live-at (holding owned) carrier))
+    (def borrowed-by (proof:relation (map (fn [[x c s]] [c x]) (get facts :borrow []))))
     (def rounds (map (fn [w] (w facts owned it live live-by live-at reach-by)) waits))
     ; use(x, a) :- capture(x, k, a).  live(y, p) :- pass(y, x, p).
     (proof:extend live (map (fn [[v p]] [p v])
@@ -158,6 +160,8 @@ of those waits reads `live-as`.
       (proof:from-join live live-at held-by (fn [[v p] _ c] [p c]))
       (proof:from-map live-by live-at (fn [[[v p] _]] [v p]))
       (reach)
+      ; live(x, p) :- borrow(x, c, s), reached(c, p).
+      (proof:from-join live reach-by borrowed-by (fn [c p x] [p x]))
       (each round in rounds (round)))
     (proof:relation (map (fn [[p v]] [v p]) (proof:elements (proof:complete live)))))
 

@@ -128,6 +128,8 @@ the fiber comes to hold:
   (def {:two-states two-states} ((import "./release.md")))
   (def {:itself-from itself-from} ((import "./states.md")))
   (def {:outlived-from outlived-from} ((import "./closure.md")))
+  (def {:classed classed} ((import "./borrowing.md")))
+  (def {:in-view in-view} ((import "./view.md")))
 
   (def verdicts [:refused :twice :foreign :stale :early :late :unit :again :join :outlives :crossing
                  :borrowing])
@@ -164,7 +166,7 @@ the fiber comes to hold:
 
   (defn checks [fun facts sigs]
     "The verdicts of each check for the FACTS of the function FUN, under SIGS."
-    (def uncrossed (read-facts fun facts sigs))
+    (def uncrossed (classed (read-facts fun facts sigs) sigs))
     (def all (crossing uncrossed (lent sigs)))
     (def owned (ownership all))
     (def release (get facts :release []))
@@ -194,7 +196,7 @@ the fiber comes to hold:
      :join     (distinct (concat (two-states all owned live-r) (itself-from all owned live-r)))
      :outlives (outlived-from all owned live-r)
      :crossing (cross-refusals uncrossed (lent sigs))
-     :borrowing []})
+     :borrowing (in-view all sigs)})
 
   (defn verify [unit sigs]
     "One struct per function of UNIT: its :id, :name, :refused and each check's verdicts,

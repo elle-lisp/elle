@@ -106,9 +106,9 @@ releases `xs` on the edge after the call:
       (cond (= g f) x
             (and (array? g) (= :typed (get g 0)) (= f (get g 1))) [:typed x (get g 2)]
             true nil))
-    ; A :fresh row is a callee's name, and every other row starts with one.
+    ; A :fresh or a :borrower row is a callee's name, and every other row starts with one.
     (defn passed [k row]
-      (if (= k :fresh)
+      (if (has? |:fresh :borrower| k)
         (as-x row)
         (let [y (as-x (first row))] (when y [y ...(rest row)]))))
     ; s(x, ...) :- passes(x, f), s(f, ...).

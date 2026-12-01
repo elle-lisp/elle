@@ -70,20 +70,37 @@ returns its argument itself, the call is accepted:
 ```lisp
 (fn []
   (def {:fence fence :fence-of fence-of :calling calling} ((import "../spec.md")))
-  (def {:steps steps} ((import "./datalog.md")))
+  (def proof ((import "std/proof")))
+  (def {:steps steps :ownership ownership :fiber-held fiber-held} ((import "./datalog.md")))
   (def {:released-all released-all} ((import "./capture.md")))
   (def {:after-calls after-calls} ((import "./borrows.md")))
   (def return ((import "./return.md")))
-  (def {:classed classed} ((import "./borrowing.md")))
+  (def {:classed classed :handed handed} ((import "./borrowing.md")))
   (def {:in-view in-view} ((import "./view.md")))
 
   (defn borrower-of [f facts]
     "borrower(f) as [f], under the Borrowing result rule, from the FACTS of F that classed answers."
-    [])
+    ; borrower(f) :- return(v, p), borrowing(v).
+    (def borrowing (set ...(get facts :borrowing [])))
+    (if (any? (fn [[v p]] (contains? borrowing v)) (get facts :return [])) [f] []))
 
   (defn owning-of [f facts sigs]
     "owning(f, i) as [f i], under the Owning parameter rule, from the FACTS of F and the callees' SIGS."
-    [])
+    ; named(x, y), from each parameter x.  received(v) :- named(x, v).
+    (def named (map (fn [[x i]] [i (handed facts sigs |x|)]) (get facts :param [])))
+    (def received (reduce union || (map (fn [[i n]] n) named)))
+    (def fiber (set ...(proof:elements (fiber-held (ownership facts)))))
+    (defn into [k n] (filter (fn [t] (contains? n (get t 1))) (get facts k [])))
+    (defn owning? [n]
+      ; refused(y, p), with borrowing(y) read as named(x, y).
+      (or (nonempty? (in-view (put facts :borrowing (->array n)) sigs))
+          ; remove(v, y, p) and cross(y, p).
+          (nonempty? (into :remove n))
+          (any? (fn [[y p]] (contains? n y)) (get facts :cross []))
+          ; store(v, y, p), owned(v, :fiber, p), not received(v).
+          (any? (fn [[v y p]] (and (contains? fiber [v p]) (not (contains? received v))))
+                (into :store n))))
+    (map (fn [[i n]] [f i]) (filter (fn [[i n]] (owning? n)) named)))
 
   (defn owns? [f] "A check that the fence F's parameter 0 is owning."
     (fn [facts] (= [[f 0]] (owning-of f facts {}))))

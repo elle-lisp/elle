@@ -46,7 +46,29 @@ at the other, so the return of `a` is refused:
   (defn in-view [facts sigs]
     "refused(c, p) as [c p], under the Borrowing in view rule, from the FACTS classed answers and
      the callees' SIGS."
-    [])
+    (def borrowing (set ...(get facts :borrowing [])))
+    (def immediate (set ...(get facts :immediate [])))
+    (defn other? [v] (not (or (contains? borrowing v) (contains? immediate v))))
+    (def [owning returned itself fresh] (map (fn [k] (set ...(get sigs k []))) [:owning :returned :itself :fresh]))
+    (def callee (from-pairs (map (fn [[r f p]] [p f]) (get facts :call []))))
+    (defn mine [k] (filter (fn [t] (contains? borrowing (first t))) (get facts k [])))
+    ; refused(c, p) :- store(c, z, p), borrowing(c).  The same for borrow, operand and capture.
+    (def held (mapcat mine [:store :borrow :operand :capture]))
+    ; refused(c, p) :- call(r, f, p), arg(c, i, p), borrowing(c), owning(f, i).
+    ; refused(c, p) :- call(r, f, p), arg(c, i, p), borrowing(c), returned(f, i), not itself(f, i),
+    ;                  not fresh(f).
+    (def lost (filter (fn [[c i p]]
+                        (def f (get callee p))
+                        (or (contains? owning [f i])
+                            (and (contains? returned [f i]) (not (contains? itself [f i]))
+                                 (not (contains? fresh f)))))
+                      (mine :arg)))
+    ; refused(y, p) :- pass(y, x, p), borrowing(y), pass(z, x, q), not borrowing(z), not immediate(z).
+    (def passes (get facts :pass []))
+    (def mixed (filter (fn [[y x p]] (any? (fn [[z w q]] (and (= w x) (other? z))) passes)) (mine :pass)))
+    ; refused(v, p) :- return(v, p), borrowing(v), return(w, q), not borrowing(w), not immediate(w).
+    (def two (filter (fn [_] (any? (fn [[w q]] (other? w)) (get facts :return []))) (mine :return)))
+    (distinct (concat (map (fn [t] [(first t) (last t)]) (concat held lost mixed)) two)))
 
   (defn refused-of [facts] "The refusals of the Borrowing in view rule in FACTS, once classed."
     (in-view (classed facts {}) {}))

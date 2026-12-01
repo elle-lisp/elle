@@ -80,11 +80,55 @@ Its store into `a` through `keep` makes `a` borrowing, and its store into
   (def {:calls calls} call)
   (def {:released-all released-all} ((import "./capture.md")))
 
+  (defn handed [facts sigs seed]
+    "The set SEED, and each value that a pass in FACTS, or a call at an itself parameter of SIGS,
+     hands one of them to."
+    (def itself (set ...(get sigs :itself [])))
+    (def args (get facts :arg []))
+    ; borrowing(x) :- pass(y, x, p), borrowing(y).
+    ; borrowing(r) :- call(r, f, p), arg(y, i, p), itself(f, i), borrowing(y).
+    (def hands (concat (map (fn [[y x p]] [y x]) (get facts :pass []))
+                       (mapcat (fn [[r f p]] (map (fn [[y i q]] [y r])
+                                                  (filter (fn [[y i q]] (and (= q p) (contains? itself [f i])))
+                                                          args)))
+                               (get facts :call []))))
+    (defn more [b] (filter (fn [[y x]] (and (contains? b y) (not (contains? b x)))) hands))
+    (def @b seed)
+    (def @found (more b))
+    (while (nonempty? found)
+      (assign b (union b (set ...(map (fn [[y x]] x) found))))
+      (assign found (more b)))
+    b)
+
   (defn classed [facts sigs]
     "FACTS with each store and each operand into a borrowing container as :borrow, each removal
      from one as :read, and the borrowing containers as :borrowing, under the Borrowing container
      rule and the calls of SIGS."
-    facts)
+    (def built (set ...(map (fn [[c p]] c) (get facts :built []))))
+    (defn closed [seed] (handed facts sigs seed))
+    (defn split [k b]
+      "[in out]: the tuples of K whose container, its second item, is in B, and the rest."
+      (def ts (get facts k []))
+      [(filter (fn [t] (contains? b (get t 1))) ts) (filter (fn [t] (not (contains? b (get t 1)))) ts)])
+    (defn under [b]
+      (def [stores kept] (split :store b))
+      (def [operands rest] (split :operand b))
+      (def [removes taken] (split :remove b))
+      ; borrow(x, c, p) :- store(x, c, p), borrowing(c).  read(v, c, p) :- remove(v, c, p), borrowing(c).
+      (merge facts {:store kept :operand rest :remove taken :borrow (concat stores operands)
+                    :read (concat (get facts :read []) removes) :borrowing (->array b)}))
+    ; borrowing(r) :- call(r, f, p), borrower(f).
+    (def borrowers (set ...(get sigs :borrower [])))
+    (def @b (closed (set ...(map (fn [[r f p]] r)
+                               (filter (fn [[r f p]] (contains? borrowers f)) (get facts :call []))))))
+    (def @more [nil])
+    ; borrowing(c) :- refused(v, c, p), built(c, a), with the refusals of the round before.
+    (while (nonempty? more)
+      (let [f (under b)]
+        (assign more (filter (fn [c] (and (contains? built c) (not (contains? b c))))
+                             (map (fn [[v c p]] c) (refusals f (ownership f)))))
+        (assign b (closed (union b (set ...more))))))
+    (under b))
 
   (defn releases-of [facts] "The releases of FACTS once classed, as a set."
     (set ...(released-all (classed facts {}))))
@@ -166,7 +210,7 @@ Its store into `a` through `keep` makes `a` borrowing, and its store into
              (def c (classed (calls n nsigs) nsigs))
              (= [[:x :journal 3]] (refusals c (ownership c))))))
 
-  {:classed classed :fences [wt mx rr fa n]})
+  {:handed handed :classed classed :fences [wt mx rr fa n]})
 ```
 
 ## Not written yet
