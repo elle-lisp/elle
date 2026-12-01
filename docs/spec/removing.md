@@ -61,19 +61,79 @@ not. [Removers](removers.md) holds the calls to them that the rule refuses:
   (def proof ((import "std/proof")))
   (def {:fence fence :fence-of fence-of :fence-from fence-from :calling calling}
     ((import "../spec.md")))
-  (def {:ownership ownership :steps steps} ((import "./datalog.md")))
+  (def {:ownership ownership :units units :fiber-held fiber-held :operands operands :steps steps}
+    ((import "./datalog.md")))
   (def {:live-all live-all} ((import "./capture.md")))
+  (def {:live-as-of live-as-of} ((import "./liveness.md")))
+  (def {:is-of is-of :free-names free-names} ((import "./return.md")))
+  (def {:call-args call-args :tag? tag?} ((import "./call.md")))
   (def owning ((import "./owning.md")))
+
+  (defn taking [facts sigs]
+    "FACTS with inside(y, p) as :inside [y p], and each free name a callee removes out of."
+    (def removes (get sigs :removes []))
+    (defn of [keep] (filter (fn [[f t]] (keep t)) removes))
+    (def by-callee (proof:relation (map (fn [[r f p]] [f p]) (get facts :call []))))
+    ; inside(z, p) :- call(r, f, p), arg(z, j, p), removes(f, [:param j]).
+    (def at-param (proof:join (call-args facts)
+                              (proof:relation (map (fn [[f [_ j]]] [[f j] true]) (of (fn [t] (tag? :param t)))))
+                              (fn [_ [z r p] _] [z p])))
+    ; inside(n, p) :- call(r, f, p), removes(f, [:free n]).  free(n).
+    (def named (map (fn [[f [_ n]]] [f n]) (of (fn [t] (tag? :free t)))))
+    (def at-free (proof:join by-callee (proof:relation named) (fn [f p n] [n p])))
+    ; inside(f, p) :- call(r, f, p), removes(f, :closure).
+    (def at-closure (proof:join by-callee (proof:relation (map (fn [[f t]] [f true]) (of (fn [t] (= t :closure)))))
+                                (fn [f p _] [f p])))
+    (merge facts {:inside (distinct (concat (proof:elements at-param) (proof:elements at-free)
+                                            (proof:elements at-closure)))
+                  :free   (distinct (concat (get facts :free [])
+                                            (map (fn [[n p]] n) (proof:elements at-free))))}))
 
   (defn removes-of [f facts sigs]
     "removes(f, t) as [f t], under the Removing call rule, from the FACTS of F and the callees'
      SIGS."
-    [])
+    (def all (taking facts sigs))
+    ; takes(y, p) :- remove(v, y, p).  takes(y, p) :- inside(y, p).
+    (def takes (proof:relation (concat (map (fn [[v y p]] [[y p] true]) (get all :remove []))
+                                       (map (fn [yp] [yp true]) (all :inside)))))
+    (def is (is-of all))
+    ; under(y, z, p) :- is(y, z).  under(y, z, p) :- dies(y, w, p), is(w, z).
+    (def own (proof:join takes (proof:relation (units (ownership all))) (fn [_ _ w] [w true])))
+    (def under (proof:join (proof:merge (proof:map takes (fn [[[y p] _]] [y true])) own) is
+                           (fn [_ _ z] [z true])))
+    (defn to [r g] (proof:elements (proof:join under r g)))
+    (def [free captured] (free-names all))
+    (distinct (concat (to (proof:relation (get all :param [])) (fn [_ _ i] [f [:param i]]))
+                      (to free (fn [n _ _] [f [:free n]]))
+                      (to captured (fn [_ _ _] [f :closure])))))
 
   (defn removing-from [facts sigs owned live-r]
     "refused(x, p) as [x p], under the Removing call rule, from FACTS, the callees' SIGS, the
      OWNED that ownership returns and the relation LIVE-R that liveness returns."
-    [])
+    (def all (taking facts sigs))
+    (def dies (units owned))
+    ; inside(y, p), dies(x, y, p), as [p x]
+    (def may (proof:join (proof:relation (map (fn [yp] [yp true]) (all :inside)))
+                         (proof:relation (map (fn [[[x p] y]] [[y p] x]) dies))
+                         (fn [[y p] _ x] [p x])))
+    (def as (set ...(proof:elements (live-as-of all live-r))))
+    ; lives(c, q) :- live-as(c, q).  lives(c, q) :- dies(c, w, q), live-as(w, q).
+    (def lives (union as (set ...(map (fn [[[c q] w]] [c q])
+                                    (filter (fn [[[c q] w]] (contains? as [w q])) dies)))))
+    ; ref(e, c) :- store(e, c, s), not owned(e, :fiber, s).
+    (def ref (proof:antijoin (proof:relation (map (fn [[e c s]] [[e s] c]) (get (operands all) 1)))
+                             (fiber-held owned) (fn [[e s] c] [e c])))
+    (def refers (proof:join (proof:relation (map (fn [[p x]] [x p]) (proof:elements may))) ref
+                            (fn [e p c] [p c])))
+    (defn after [r live]
+      "Each [v p] of R, a relation of [p v], where next(p, q) and LIVE holds [v q]."
+      (def steps (proof:elements (proof:join r (proof:relation (get all :next)) (fn [p v q] [v p q]))))
+      (map (fn [[v p q]] [v p]) (filter (fn [[v p q]] (contains? live [v q])) steps)))
+    (distinct (concat
+                ; refused(x, p) :- inside(y, p), dies(x, y, p), next(p, q), live-as(x, q).
+                (after may as)
+                ; refused(c, p) :- inside(y, p), dies(e, y, p), ref(e, c), next(p, q), lives(c, q).
+                (after refers lives))))
 
   (defn removing-refusals [facts sigs]
     "refused(x, p) as [x p], under the Removing call rule, from FACTS and the callees' SIGS."
