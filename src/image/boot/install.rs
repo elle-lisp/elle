@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! Read a hydrated boot image's macro table back into an expander.
 //!
 //! docs/impl/image/boot.md
@@ -66,7 +66,7 @@ pub(super) fn macros(
         .collect();
     for (name, entry) in entries {
         if let Some(def) = macro_def(heap, &name, entry) {
-            expander.define_macro(def);
+            expander.insert_macro(def);
         }
     }
 }
@@ -81,7 +81,7 @@ fn macro_def(heap: &mut FiberHeap, name: &str, entry: Value) -> Option<MacroDef>
         crate::value::arena::incref_region(heap, region);
         // Safe: the transformer is in the image's region on `heap`, and the
         // instance this installs into owns that heap and drops it last.
-        unsafe { def.transformer().fill(heap, v) };
+        unsafe { def.cell().fill(heap, v) };
     }
     Some(def)
 }

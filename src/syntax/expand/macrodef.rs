@@ -1,9 +1,9 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! A macro definition: its name, its parameter list, its template, and the
 //! cell that caches its compiled transformer.
 //!
 //! src/syntax/expand/overview.md
-//! docs/macros.md
+//! docs/macros/values.md
 
 use super::{Span, Syntax, SyntaxArena};
 use crate::value::fiberheap::FiberHeap;
@@ -67,9 +67,20 @@ impl MacroDef {
         }
     }
 
+    /// The compiled transformer, once an expansion has compiled it.
+    pub fn transformer(&self) -> Option<Value> {
+        self.transformer.get()
+    }
+
+    /// The heap value of type `:macro` that holds this definition: nil, because
+    /// a definition is a Rust struct and no heap value holds it.
+    pub fn value(&self) -> Value {
+        Value::NIL
+    }
+
     /// The cell that caches this definition's compiled transformer. Every
     /// clone of the definition shares it.
-    pub(crate) fn transformer(&self) -> &TransformerCell {
+    pub(crate) fn cell(&self) -> &TransformerCell {
         &self.transformer
     }
 

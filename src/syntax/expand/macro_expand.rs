@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Expands one macro call by running its transformer closure on the VM and
 //! deep-copying the result back to owned `Syntax`.
 //!
@@ -77,7 +77,7 @@ impl Expander {
         symbols: &mut SymbolTable,
         vm: &mut VM,
     ) -> Result<Value, String> {
-        if let Some(v) = macro_def.transformer().get() {
+        if let Some(v) = macro_def.transformer() {
             return Ok(v);
         }
 
@@ -105,7 +105,7 @@ impl Expander {
         // Safe: the closure was compiled and run on `vm`. A VM's heap is leaked
         // for the process or owned by its instance, which drops it after every
         // VM and expander it holds, so the heap outlives the cell.
-        unsafe { macro_def.transformer().fill(vm.heap_ptr, closure_val) };
+        unsafe { macro_def.cell().fill(vm.heap_ptr, closure_val) };
         Ok(closure_val)
     }
 

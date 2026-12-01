@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Hygienic macro expansion: the macro table, the unit under expansion, and the
 //! walk that rewrites a form until no macro heads it.
 //!
@@ -28,6 +28,7 @@ pub use macrodef::{MacroDef, MacroParams};
 use super::{ScopeId, Span, Syntax, SyntaxArena, SyntaxKind, Unit, UnitTag};
 use crate::primitives::def::PrimitiveMeta;
 use crate::symbol::SymbolTable;
+use crate::value::SymbolId;
 use crate::vm::VM;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -47,7 +48,8 @@ pub struct Expander {
     /// unit that defined it and every unit that expands it
     /// (docs/impl/syntax.md).
     templates: SyntaxArena,
-    macros: HashMap<String, MacroDef>,
+    /// The macros, by the `SymbolId` of each name.
+    macros: HashMap<SymbolId, MacroDef>,
     /// Compile-time values defined by `begin-for-syntax` blocks.
     /// Always starts empty — the manual `Clone` impl resets it so that
     /// compile-time defs never leak between pipeline calls via the cache.
@@ -195,9 +197,24 @@ impl Expander {
         self.graft = graft;
     }
 
-    /// Register a macro definition
-    pub fn define_macro(&mut self, def: MacroDef) {
-        self.macros.insert(def.name.clone(), def);
+    /// Define the macro `name` over `params` and `template`. Both trees are
+    /// copied into the template arena, because a macro outlives the unit that
+    /// defined it and every unit that expands it (docs/impl/syntax.md).
+    pub fn define_macro(&mut self, name: &str, params: MacroParams, template: Syntax) {
+        let params = MacroParams::new(params.syntax().copy_into(&self.templates));
+        let template = template.copy_into(&self.templates);
+        self.insert_macro(MacroDef::new(name, params, template));
+    }
+
+    /// Enter `def` in the table under its name, as it stands: a boot image's
+    /// macro, whose trees already live in the hydrated region.
+    pub(crate) fn insert_macro(&mut self, def: MacroDef) {
+        self.macros.insert(SymbolId::of(&def.name), def);
+    }
+
+    /// The macro `name` names, if any.
+    pub(crate) fn lookup_macro(&self, name: &str) -> Option<&MacroDef> {
+        self.macros.get(&SymbolId::of(name))
     }
 
     /// Check if any macros are registered (used to detect if prelude is loaded)
@@ -207,7 +224,7 @@ impl Expander {
 
     /// Return the macro definitions. The REPL reads them to keep the macros a
     /// line defined for later lines (`CompileCtx::register_repl_macros`).
-    pub fn macros(&self) -> &HashMap<String, MacroDef> {
+    pub fn macros(&self) -> &HashMap<SymbolId, MacroDef> {
         &self.macros
     }
 
@@ -245,9 +262,9 @@ impl Expander {
     /// Merge macro definitions from another Expander. Existing macros
     /// with the same name are overwritten. A REPL line's expander takes the
     /// macros earlier lines defined this way.
-    pub fn merge_macros(&mut self, other: &HashMap<String, MacroDef>) {
-        for (name, def) in other {
-            self.macros.insert(name.clone(), def.clone());
+    pub fn merge_macros(&mut self, other: &HashMap<SymbolId, MacroDef>) {
+        for (&name, def) in other {
+            self.macros.insert(name, def.clone());
         }
     }
 
@@ -263,7 +280,7 @@ impl Expander {
     /// residue. `CompileCtx::release` calls this first, so the count sees none.
     pub fn release_cached_transformers(&mut self) {
         for def in self.macros.values() {
-            def.transformer().release();
+            def.cell().release();
         }
     }
 
@@ -311,7 +328,7 @@ impl Expander {
                     if let Some(include) = crate::pipeline::IncludeName::of(&syntax) {
                         return self.splice_include(syntax, include, out, symbols, vm);
                     }
-                    if let Some(macro_def) = self.macros.get(name).cloned() {
+                    if let Some(macro_def) = self.lookup_macro(name).cloned() {
                         let args = &items[1..];
                         return self.expand_macro_call(&macro_def, args, &syntax, out, symbols, vm);
                     }

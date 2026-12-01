@@ -1,4 +1,4 @@
-// audited: 2026-11-26
+// audited: 2026-12-01
 //! What a boot image carries that only this crate can see, and compile parity under either boot.
 //!
 //! docs/impl/image/boot.md
@@ -28,8 +28,8 @@ fn image(scratch: &ScratchDir) -> BootImage {
 fn macro_shape(rt: &mut Runtime) -> BTreeSet<(String, bool)> {
     rt.compile()
         .macros()
-        .iter()
-        .map(|(name, def)| (name.clone(), def.transformer().get().is_some()))
+        .values()
+        .map(|def| (def.name.clone(), def.transformer().is_some()))
         .collect()
 }
 

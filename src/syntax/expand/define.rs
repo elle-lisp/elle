@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! `defmacro`: check a definition's name and parameter list, and register it.
 //!
 //! docs/macros.md
@@ -61,13 +61,7 @@ impl Expander {
             ));
         }
 
-        // Copy the parameter list and the body template into the template
-        // arena: a `MacroDef` outlives the compilation unit that defined it,
-        // and the working arena these trees came from dies with that unit
-        // (docs/impl/syntax.md).
-        let params = MacroParams::new(items[2].copy_into(&self.templates));
-        let template = items[3].copy_into(&self.templates);
-        self.define_macro(MacroDef::new(name, params, template));
+        self.define_macro(&name, MacroParams::new(items[2]), items[3]);
 
         // Return nil - the macro definition itself doesn't produce code
         Ok(Syntax::new(SyntaxKind::Nil, *span))

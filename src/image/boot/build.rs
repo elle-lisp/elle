@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! Assemble a booted instance's boot state as one immutable struct, the root
 //! a boot image is dumped from.
 //!
@@ -64,14 +64,13 @@ fn macro_table(
     // The names come off a hash map, so they are sorted here rather than
     // wherever the map happened to put them: one boot state must write one
     // file (docs/impl/image/dumping.md).
-    let mut names: Vec<String> = cctx.macros().keys().cloned().collect();
-    names.sort();
-    let mut entries: Vec<(&str, Value)> = Vec::with_capacity(names.len());
-    for name in &names {
-        let def = &cctx.macros()[name];
+    let mut defs: Vec<&crate::syntax::MacroDef> = cctx.macros().values().collect();
+    defs.sort_by(|a, b| a.name.cmp(&b.name));
+    let mut entries: Vec<(&str, Value)> = Vec::with_capacity(defs.len());
+    for def in defs {
         let params = build::syntax(heap, def.params.syntax(), region);
         let template = build::syntax(heap, def.template, region);
-        let transformer = def.transformer().get().unwrap_or(Value::NIL);
+        let transformer = def.transformer().unwrap_or(Value::NIL);
         let entry = structure(
             heap,
             symbols,
@@ -82,7 +81,7 @@ fn macro_table(
             ],
             region,
         );
-        entries.push((name.as_str(), entry));
+        entries.push((def.name.as_str(), entry));
     }
     structure(heap, symbols, &entries, region)
 }

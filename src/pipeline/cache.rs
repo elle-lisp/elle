@@ -1,4 +1,4 @@
-// audited: 2026-11-22
+// audited: 2026-12-01
 //! `CompileCtx`, one instance's compile-time state: how it is built, how a compile expands on it, and what it answers.
 //!
 //! src/pipeline/overview.md
@@ -302,7 +302,7 @@ impl CompileCtx {
     /// This instance's macro table: every prelude macro, and every macro a
     /// boot image installed. The boot dump reads it, and so does the pin that
     /// a hydrated table carries the same entries.
-    pub(crate) fn macros(&self) -> &HashMap<String, crate::syntax::MacroDef> {
+    pub(crate) fn macros(&self) -> &HashMap<crate::value::SymbolId, crate::syntax::MacroDef> {
         self.expander.macros()
     }
 

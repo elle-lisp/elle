@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Macro introspection: `macro?` and `expand-macro`, answered at expansion.
 //!
 //! docs/macros.md
@@ -30,7 +30,7 @@ impl Expander {
 
         // The argument should be a symbol (not quoted - we check the raw symbol name)
         let is_macro = if let Some(name) = items[1].as_symbol() {
-            self.macros.contains_key(name)
+            self.lookup_macro(name).is_some()
         } else {
             // Not a symbol - return false
             false

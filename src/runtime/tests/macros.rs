@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! When a macro's compiled transformer is freed: with the last definition that holds it, on the heap it was compiled on.
 //!
 //! src/syntax/expand/overview.md
@@ -7,6 +7,7 @@ use super::ownership::{mid_run_discriminator, mid_run_growth};
 use super::*;
 use crate::pipeline::{compile_file, eval_all, CompileCtx};
 use crate::symbol::SymbolTable;
+use crate::value::SymbolId;
 use crate::vm::VM;
 
 /// An eval that defines `m` and expands it once: its compile fills a fresh
@@ -134,7 +135,7 @@ fn a_transformer_is_released_on_the_heap_it_was_compiled_on() {
     let mut cctx = CompileCtx::new();
     let compile_heap = cctx.heap_ptr();
     assert!(
-        cctx.macros()["when"].transformer().get().is_none(),
+        cctx.macros()[&SymbolId::of("when")].transformer().is_none(),
         "the prelude compiles no transformer, so the eval below compiles `when`'s"
     );
 
@@ -146,9 +147,8 @@ fn a_transformer_is_released_on_the_heap_it_was_compiled_on() {
         "<macros>",
     )
     .expect("evaluates");
-    let transformer = cctx.macros()["when"]
+    let transformer = cctx.macros()[&SymbolId::of("when")]
         .transformer()
-        .get()
         .expect("the eval filled the compile context's cell");
     assert!(
         vm.heap().value_in_region_store(transformer),
