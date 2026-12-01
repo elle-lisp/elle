@@ -14,6 +14,7 @@ mod collections;
 mod defmacro;
 mod expand;
 mod keywords;
+mod prelude;
 mod quasiquote;
 mod value;
 
