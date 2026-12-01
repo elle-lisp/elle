@@ -1,6 +1,6 @@
 # Documentation site generator
 
-<!-- audited: 2026-10-21 -->
+<!-- audited: 2026-11-30 -->
 
 An Elle program that renders the repository's markdown documents and an API reference as a static HTML site.
 
@@ -38,10 +38,14 @@ The API pages come from the running VM and from source:
 | Page | Source |
 |------|--------|
 | `primitives` | `vm/list-primitives` and `vm/primitive-meta`, grouped by category |
-| `prelude` | Each `(defmacro` in [src/prelude.lisp](../../src/prelude.lisp), described by the `## ` lines above it |
-| `stdlib` | Each `(defn` in [src/stdlib.lisp](../../src/stdlib.lisp), under its `## ── Name ──` section, with the signals `compile/analyze` infers |
-| `libraries` | Each `lib/*.lisp`, described by its first `## ` line, with its exports' signals |
+| `prelude` | Each `(defmacro` in [src/prelude.lisp](../../src/prelude.lisp), described by the doc comment lines above it |
+| `stdlib` | Each `(defn` in [src/stdlib.lisp](../../src/stdlib.lisp), under the doc comment `── Name ──` that opens its section, with the signals `compile/analyze` infers |
+| `libraries` | Each `lib/*.lisp`, described by its first doc comment line, with its exports' signals |
 | `plugins` | The README of each plugin under `plugins/`, rendered as markdown |
+
+A doc comment line is a comment ([syntax](../../docs/syntax.md)) that starts
+in the first column, with a space after its run of `;`. A file at an epoch
+before 22 writes one as `## `, and its `# ` lines are not doc comment lines.
 
 ## Output
 

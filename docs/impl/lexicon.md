@@ -146,8 +146,10 @@ the source lexicon read from it, spelled the way the printer spells a string
 (see "Printing a node" below). Under that rule `"\x41\n"`, read under epoch
 12, becomes `"x41\n"`.
 
-A comment's introducer is its whole leading run of the comment character, so
-`##` becomes `;;`, not `;#`. A splice spelled `;` becomes `...`, and `,;`
+A comment's introducer is its whole leading run of the comment character. The
+run's length means nothing to the lexer ([syntax](../syntax.md)), and `respell`
+keeps it so that the author's text keeps its shape: `##` becomes `;;`, not
+`;#`. A splice spelled `;` becomes `...`, and `,;`
 becomes `,...`. Under a lexicon whose splice is `;`, a symbol may start with
 `...`, and no later lexicon can spell that symbol, so `respell` refuses it.
 

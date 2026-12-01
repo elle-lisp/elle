@@ -96,8 +96,9 @@ See [empty-list.md](empty-list.md) for the full rationale.
 
 ## Comments
 
-`;` starts a line comment. Everything from `;` to end-of-line is ignored, and
-`;;` is a comment too.
+A run of one or more `;` starts a line comment, and everything from the run to
+end-of-line is ignored. The run's length means nothing: `;`, `;;` and
+`;;;;;;;;` each start the same comment.
 
 `#` is reserved for reader dispatch: a token that starts with `#` is a read
 error. A `#!` line at the very start of a file belongs to the operating system,
@@ -110,6 +111,7 @@ symbol.
   (assert (= (get err :error) :read-error)))
 (assert (= (read "a#b") 'a#b) "inside a symbol, # is a character of it")
 (assert (= (read-all "1 ; a comment\n2") '(1 2)))
+(assert (= (read-all "1 ;;;;;;;; a comment\n2") '(1 2)) "a run of ; is one comment")
 ```
 
 A file that declares epoch 21 or earlier comments with `#`, and its `;` is no
