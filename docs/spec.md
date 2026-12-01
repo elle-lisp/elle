@@ -133,6 +133,7 @@ test of when memory is released lives in the implementation suite.
 | Waits that follow a value | [follow](spec/follow.md) |
 | Release in Datalog | [release](spec/release.md) |
 | Split per state, in Datalog | [split](spec/split.md) |
+| Steps run once per state | [copies](spec/copies.md) |
 | An unused parameter, in Datalog | [unused](spec/unused.md) |
 | Made again while live, in Datalog | [again](spec/again.md) |
 | Reads out of a kept container | [kept](spec/kept.md) |
