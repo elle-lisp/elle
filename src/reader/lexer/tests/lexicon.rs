@@ -139,7 +139,10 @@ fn a_semicolon_under_epoch_21_is_an_error_that_names_epoch_20() {
     // reader would yield an empty symbol without advancing, which loops
     // forever, so the refusal is explicit. Epoch 20 read the `;` as a splice.
     let err = error_at(21, "(f\n  ;xs)");
-    let loc = err.location.as_ref().map(|l| (l.file.as_str(), l.line, l.col));
+    let loc = err
+        .location
+        .as_ref()
+        .map(|l| (l.file.as_str(), l.line, l.col));
     assert_eq!(loc, Some(("t.lisp", 2, 3)), "{err}");
     let message = err.message();
     assert!(message.contains("';'"), "{err}");
