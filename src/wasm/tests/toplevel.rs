@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-01
 //! Top-level `def` semantics, which must match the VM.
 //!
 //! docs/impl/wasm.md
@@ -7,7 +7,7 @@
 //! body does, so redefining a top-level `def` makes a new binding, not an
 //! error. The corpus relies on it (tests/lang/def-shadow.lisp).
 //!
-//! `build_full_source` branches on `has_toplevel_redefinition`. A program that
+//! `build_user_source` branches on `has_toplevel_redefinition`. A program that
 //! redefines a top-level name is restructured: definitions at the file top
 //! level, and expression runs under `ev/run` (`build_scheduled_toplevel`).
 //! Every other program keeps the single-thunk wrap, which runs the whole body

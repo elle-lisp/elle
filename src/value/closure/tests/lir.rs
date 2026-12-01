@@ -1,4 +1,4 @@
-// audited: 2026-10-12
+// audited: 2026-12-01
 //! A payload carries its function's LIR: the function freezing produced, in
 //! its compile unit's code region, gone when that region goes.
 //! docs/impl/region/template.md
@@ -18,8 +18,7 @@ use crate::value::CodeArena;
 fn frozen_and_emitted(rt: &mut Runtime, src: &str, file: &str) -> (FrozenModule, CodeUnit) {
     let module = {
         let (_vm, symbols, cctx) = rt.parts();
-        crate::pipeline::compile_file_to_lir(src, symbols, cctx, file, 0)
-            .expect("the source freezes")
+        crate::pipeline::compile_file_to_lir(src, symbols, cctx, file).expect("the source freezes")
     };
     let code = CodeArena::mint(rt.heap());
     let bytecode = Emitter::new(code).emit_module(&module).bytecode;

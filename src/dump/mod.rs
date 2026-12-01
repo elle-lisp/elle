@@ -1,4 +1,4 @@
-// audited: 2026-11-22
+// audited: 2026-12-01
 //! In-process rendering of the compiler's `--dump` artifacts.
 //!
 //! docs/test-runner.md
@@ -91,7 +91,7 @@ pub fn render_all(
 
     // hir / lir / cfg / dfa / jit / escape share the lowered-module compile.
     crate::signals::registry::restore_registry(registry_baseline.clone());
-    let module = crate::pipeline::compile_file_to_lir(contents, symbols, cctx, source_name, 0).ok();
+    let module = crate::pipeline::compile_file_to_lir(contents, symbols, cctx, source_name).ok();
     if let Some(module) = &module {
         out.insert("hir".to_string(), hir_module(module));
         out.insert("lir".to_string(), lir_module(module));

@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-01
 //! The compilation pipeline's entry points: source text to bytecode, or to HIR
 //! for a reader that wants the analysis alone.
 //!
@@ -28,7 +28,8 @@ pub use cache::{CompileCtx, Layer};
 pub(crate) use compile::compile_file_to_typed_fhir;
 pub use compile::{
     compile, compile_barrier_module, compile_file, compile_file_repl, compile_file_to_fhir,
-    compile_file_to_lir, compile_whole_module, compile_whole_module_forms, splice_includes,
+    compile_file_to_lir, compile_file_to_lir_with_prelude, compile_whole_module,
+    compile_whole_module_forms, splice_includes, Prelude,
 };
 pub(crate) use compile::{IncludeName, Includes};
 pub use eval::{eval, eval_all, eval_file, eval_syntax};

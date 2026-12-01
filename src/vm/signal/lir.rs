@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-12-01
 //! The `compile/lir` query: a unit compiled from source, answered in the data form.
 //!
 //! docs/spec/form.md
@@ -24,7 +24,7 @@ impl VM {
         };
         let baseline = crate::signals::registry::snapshot_registry();
         let answer = self.with_compiler(ctx, prim, |symbols, cctx| {
-            let module = crate::pipeline::compile_file_to_lir(&source, symbols, cctx, &name, 0)?;
+            let module = crate::pipeline::compile_file_to_lir(&source, symbols, cctx, &name)?;
             Ok::<_, String>(crate::dump::form::unit(ctx, symbols, &module))
         });
         crate::signals::registry::restore_registry(baseline);
