@@ -48,13 +48,46 @@ one state. In `rp`, the parameter `a` itself is made again at step 2, and in
   (def {:ownership ownership :fiber-held fiber-held :steps steps} ((import "./datalog.md")))
   (def {:liveness liveness} ((import "./liveness.md")))
   (def return ((import "./return.md")))
-  (def {:is-of is-of :returning returning} return)
+  (def {:returning returning} return)
+
+  (defn same-of [facts]
+    "same(v, x, p) as a relation of [[v p] x], under the Join rule."
+    (def [next pass] (map (fn [k] (get facts k [])) [:next :pass]))
+    ; start(p) :- next(p, q), not next(o, p).
+    (def targets (set ...(map (fn [[p q]] q) next)))
+    (def starts (distinct (filter (fn [p] (not (contains? targets p))) (map first next))))
+    (def names (concat (map first (get facts :param [])) (get facts :free [])))
+    (assert (or (empty? names) (nonempty? starts)) "a function with no start stops the Join clause")
+    ; defined(v, p), where defined is alloc, read, remove or pass.
+    (def defined (proof:relation (concat (get facts :alloc [])
+                                         (map (fn [[v c p]] [v p]) (concat (get facts :read [])
+                                                                           (get facts :remove [])))
+                                         (map (fn [[y x p]] [x p]) pass))))
+    (def next-r (proof:relation next))
+    (def handed (proof:relation (map (fn [[y x p]] [[y p] x]) pass)))
+    (def it (proof:iteration))
+    (def same (proof:variable it "same"))       ; [[v p] z]
+    (def by-step (proof:variable it "by-step")) ; [p [v z]]
+    (def kept (proof:variable it "kept"))       ; [[v p] [z q]]
+    (def passed (proof:variable it "passed"))   ; [p [x z]]
+    ; same(x, x, p) :- param(x, i), start(p).  same(n, n, p) :- free(n), start(p).
+    (proof:extend same (mapcat (fn [n] (map (fn [p] [[n p] n]) starts)) names))
+    (while (proof:changed? it)
+      ; same(v, z, q) :- same(v, z, p), next(p, q), not defined(v, p).
+      (proof:from-map by-step same (fn [[[v p] z]] [p [v z]]))
+      (proof:from-join kept by-step next-r (fn [p [v z] q] [[v p] [z q]]))
+      (proof:from-antijoin same kept defined (fn [[v p] [z q]] [[v q] z]))
+      ; same(x, z, q) :- pass(y, x, p), same(y, z, p), next(p, q).
+      (proof:from-join passed same handed (fn [[y p] z x] [p [x z]]))
+      (proof:from-join same passed next-r (fn [p [x z] q] [[x q] z])))
+    (proof:complete same))
 
   (defn itself-from [facts owned live-r]
     "refused(v, p) as [v p], under the Join rule, where v is a parameter or free name itself,
      from the OWNED that ownership returns and the relation LIVE-R that liveness returns."
-    ; refused(v, p) :- owned(v, :fiber, p), is(v, x), live(v, p).
-    (def named (proof:join (fiber-held owned) (is-of facts) (fn [v p x] [[v p] true])))
+    ; refused(v, p) :- owned(v, :fiber, p), same(v, x, p), live(v, p).
+    (def fiber (proof:map (fiber-held owned) (fn [vp] [vp true])))
+    (def named (proof:join fiber (same-of facts) (fn [vp _ x] [vp true])))
     (proof:elements (proof:join named (proof:map live-r (fn [vp] [vp true])) (fn [vp _ _] vp))))
 
   (defn itself-refusals [facts]

@@ -73,6 +73,7 @@ leaves in two states at a join is refused ([the verifier](verifier.md)).
   (def {:ownership ownership} ((import "./datalog.md")))
   (def {:liveness liveness} ((import "./liveness.md")))
   (def {:two-states two-states} ((import "./release.md")))
+  (def {:itself-from itself-from} ((import "./states.md")))
   (def proof ((import "std/proof")))
 
   (def unpointed |:param :immutable :immediate :free :captured :passes|)
@@ -174,7 +175,8 @@ leaves in two states at a join is refused ([the verifier](verifier.md)).
 
   (defn split [facts & waits]
     "FACTS with the steps after each join where a value is live in two states run once per
-     state, under the Split per state rule and each of WAITS: one value each round."
+     state, under the Split per state rule, the Join clauses and each of WAITS: one value each
+     round."
     (each k in (keys facts)
       (assert (or (= k :next) (contains? pointed k) (contains? unpointed k))
               (string "the split knows no fact " k)))
@@ -184,7 +186,8 @@ leaves in two states at a join is refused ([the verifier](verifier.md)).
     (while going
       (let [owned (ownership now)
             live-r (liveness now owned ...waits)
-            left (filter (fn [[v p]] (not (contains? done v))) (two-states now owned live-r))
+            refused (concat (two-states now owned live-r) (itself-from now owned live-r))
+            left (filter (fn [[v p]] (not (contains? done v))) refused)
             tried (map (fn [v] [v (split-value now v left live-r)]) (distinct (sort (map first left))))
             ready (filter (fn [[v split]] split) tried)]
         (if (empty? ready)
