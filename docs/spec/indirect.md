@@ -1,6 +1,6 @@
 # A call to a parameter, in Datalog
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 How a call to a parameter reads the signature its call site passes, and lends each argument, as Datalog that runs on proof.
 
@@ -15,14 +15,15 @@ How a call to a parameter reads the signature its call site passes, and lends ea
 
 | Rule | Datalog |
 |------|---------|
-| Call to a parameter | `s(x, …) :- passes(x, f), s(f, …).` for each signature fact `s`: `stored`, `returned`, `itself`, `fresh`, `borrows`, `through`, `borrower` and `owning` |
+| Call to a parameter | `s(x, …) :- passes(x, f), s(f, …).` for each signature fact `s`: `stored`, `returned`, `itself`, `fresh`, `borrows`, `through`, `borrower`, `owning` and `removes` |
 | Call to a parameter | `passes(x, f) :- passes(h, f).` where the call site passes the caller's parameter `h` as `x`, and the caller's instance holds `passes(h, f)` |
 | Call to a parameter | `s([:typed x t], …) :- passes(x, f), s([:typed f t], …).` where `f` is a native that declares by type |
 
 A call to `x` then reads the signature of `f` under the rules of
 [call](call.md), [return](return.md) and [borrows](borrows.md). A call site
 that passes no function there stamps no instance, and a call through a value
-that no parameter holds is refused ([refused](refused.md)).
+that no parameter holds is refused. The verifier refuses a call to a parameter
+too, until the call names its instance ([refused](refused.md)).
 
 Where `f` declares by type, a call to `x` names `[:typed x t]`, as a call to
 `f` names `[:typed f t]` ([the callees](callees.md)), `t` the type proven of

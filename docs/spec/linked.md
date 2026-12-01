@@ -147,7 +147,7 @@ declaration for the list `x`. In `lr`, a link to `drop1` of
 ## Not written yet
 
 - The name [the data form](form.md) gives a linked callee. Until it has one,
-  the verifier refuses a call through a register that no Param writes
-  ([refused](refused.md)), as it waits for the instance a call to a parameter
-  names ([verifier](verifier.md)).
+  the verifier refuses a call through a register ([refused](refused.md)), as it
+  refuses a call to a parameter until that call names its instance
+  ([verifier](verifier.md)).
 - A stamp at run time, and the verifier's check of each stamp after the flip.

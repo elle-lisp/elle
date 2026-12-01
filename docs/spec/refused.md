@@ -1,11 +1,11 @@
 # What the verifier refuses
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 The instructions of the region IR that have no rule yet, and why the verifier refuses each one.
 
 [The region IR](ir.md) refuses each count instruction, each slot instruction,
-and the five that store or allocate by a run-time tag. [The facts](facts.md)
+and those that store or allocate by a run-time tag. [The facts](facts.md)
 gives every other kind a rule, but for the kinds below, and
 [the principles](principles.md) refuse a kind with no rule. A refused kind
 gives `next` and `use` alone ([the points](points.md)), and the function
@@ -21,7 +21,8 @@ records the refusal.
 | PushParamFrame, PopParamFrame | no rule says what a parameter frame holds |
 | Eval whose environment register no Const of nil writes | the code it evaluates is a callee whose signature the compiler cannot read ([the ownership rules](ownership.md)) |
 | Call to a native with no declaration: no `:spec`, and no `:by-type` signature for the type proven of its first argument | [signatures](signature.md) refuse it |
-| Call whose callee is a register that no Param writes | the callee is a value whose signature the compiler cannot read ([signatures](signature.md)) |
+| Call whose callee is a register | the callee is a value whose signature the verifier cannot read ([signatures](signature.md)), and a call to a parameter waits for the instance it names ([indirect](indirect.md)) |
+| Call to a closure that no claim names | no signature says what the call does with its arguments or its result ([the verifier](verifier.md)) |
 | StoreCaptureCell, or a call at a resumed parameter, with no `:out` | the value it takes out has no register for a Release to name ([the region IR](ir.md)) |
 
 A refusal is `[what p]`: `what` is the kind, or the native's name for a call to

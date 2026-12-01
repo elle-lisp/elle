@@ -1,6 +1,6 @@
 # The callees of the region IR
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 How a call of the region IR names its callee, and the facts a native callee's signature gives at the call.
 
@@ -47,8 +47,12 @@ payload result `payload(d, y, p)`. A fresh result gives `alloc(d, p)`, and a
 fresh immutable result also gives `immutable(d)` and `operand(y, d, p)` for
 each argument at a returned parameter. A parameter stored into a place gives
 `store(y, c, p)`, `c` the argument `j` for `[:param j]` or `d` for `:result`.
-Every other mode and kind is the callee's signature, which [call](call.md)
-reads.
+
+A native's declaration also gives the signature rows that [call](call.md)
+reads under the callee's name, where no fact above covers them:
+`returned(f, i)` for each returned parameter of an alias result, and
+`itself(f, i)` for an itself result. The verifier reads these rows from the
+declaration, so no claim names a native ([the verifier](verifier.md)).
 
 ## The module
 

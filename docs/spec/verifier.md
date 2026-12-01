@@ -4,7 +4,7 @@
 
 How the verifier checks each release in a function of the region IR against the spec, and refuses what the ownership rules refuse.
 
-[The judgment](judgment.md) names the verifier's three checks, and
+[The judgment](judgment.md) names the verifier's checks, and
 [the facts](facts.md) gives `release(v, p)` for each Release. [Release](release.md)
 derives `released(v, p, q)`, [liveness](liveness.md) derives `live`, and
 [datalog](datalog.md) derives `owned`.
@@ -66,7 +66,8 @@ The verifier reads a function's facts after these rules, in this order:
 | 5 | the Crossing a fiber pass, after the first pass of captures | [crossing](crossing.md) |
 | 6 | every wait, and the Fresh result that borrows wait | [capture](capture.md) |
 
-Each claimed signature names its callee as [the callees](callees.md) do. The
+Each claimed signature names its callee as [the callees](callees.md) do, and
+`:claimed` lists each closure the claims cover ([refused](refused.md)). The
 verifier names the old payload that the Payload rule calls `[:out p]` by the
 `:out` register `o` of the resume at `p`:
 `remove(o, c, p) :- remove([:out p], c, p), out(o, p).`
@@ -77,7 +78,7 @@ A function is refused where the ownership rules refuse the facts the spec reads.
 
 Each refusal below is the function its document defines, as
 [the principles](principles.md) require, run on the facts, the owners and the
-liveness the four checks read.
+liveness the checks read.
 
 | Key | Value | Rule | Document |
 |-----|-------|------|----------|
