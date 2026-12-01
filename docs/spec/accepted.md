@@ -101,6 +101,19 @@ parameter `xs` and pushes it into `out`, which borrows it, and no pass makes
                           (ret 2))
                    {})))
 
+  ; xs in 0 and c in 1 are the parameters, out in 2; block 1 tests c; each pass reads x in 3 out
+  ; of xs at 5 and pushes it into out at 6; out is returned at 7.
+  (def filtered (fence 'filtered :doc "A loop that keeps each element of a parameter borrowed is accepted."
+    :facts [{}]
+    :check (judges [(function [(make-block 0 [(step :param 0 :index 0) (step :param 1 :index 1) (made 2)]
+                                           {:kind :jump :target 1})
+                               (make-block 1 [] {:kind :branch :cond 1 :then-label 2 :else-label 3})
+                               (make-block 2 [(step :array-mut-ref-or-nil 3 :src 0)
+                                              (step :array-mut-push 4 :array 2 :value 3)]
+                                           {:kind :jump :target 1})
+                               (make-block 3 [] (ret 2))] :params 2)]
+                   {})))
+
   (def counted (fence 'counted :doc "A count instruction stays refused."
     :facts [{:refused [[:decref-region 3]]}]
     :check (judges (alone [(made 0) (step :length 1 :src 0) (release 0)
@@ -108,5 +121,5 @@ parameter `xs` and pushes it into `out`, which borrows it, and no pass makes
                           (ret 1))
                    {})))
 
-  {:fences [clean edge returned crossed spawned typed celled thawed counted]})
+  {:fences [clean edge returned crossed spawned typed celled thawed filtered counted]})
 ```
