@@ -6,7 +6,8 @@ A loop whose later turns start from a narrower type than its first runs the firs
 
 [What a guard's fact survives](facts.md) owns the join at a loop's head, and
 [grafting a call](../graft.md) owns the fold. This document owns the peel: when
-a loop runs its first turn ahead of itself, and the shape that turn takes.
+a loop runs its first turn ahead of itself, and the shape that turn takes. The
+pass is [the peel](../../../src/hir/typeinfer/peel.rs).
 
 ## What a first turn costs every turn
 

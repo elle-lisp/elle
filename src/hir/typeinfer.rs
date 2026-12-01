@@ -1,4 +1,4 @@
-// audited: 2026-10-28
+// audited: 2026-12-01
 //! Type inference, the fold it drives, and the intrinsic operand proofs.
 //!
 //! The pass runs on functionalized HIR:
@@ -7,11 +7,13 @@
 //!    bound (the ascent in `infer/fixpoint.rs`).
 //! 3. Delete the branches and dispatch arms the inferred types decide, and
 //!    infer again until nothing more goes (`fold.rs`).
-//! 4. Check every call-position `%`-intrinsic against its operand contract
+//! 4. Run a loop's first turn ahead of it where the types its turns hand back
+//!    decide more, and run 1 to 3 again (`peel.rs`).
+//! 5. Check every call-position `%`-intrinsic against its operand contract
 //!    (`contract.rs`).
-//! 5. Narrow the signals of primitive calls whose operand types rule out the
+//! 6. Narrow the signals of primitive calls whose operand types rule out the
 //!    error (`narrow.rs`).
-//! 6. Re-propagate signals bottom-up after the narrowing.
+//! 7. Re-propagate signals bottom-up after the narrowing.
 //!
 //! A wrapper call reaches its `%`-op by being grafted before this pass runs
 //! (`graft.rs`). Nothing here rewrites a call by its callee's name.
@@ -35,6 +37,7 @@ pub(crate) use fuse::fuse_map_chains;
 pub(crate) mod graft;
 mod guard;
 mod infer;
+mod peel;
 use infer::*;
 mod prune;
 pub(crate) use prune::prune_typeof_match_arms;
@@ -55,21 +58,20 @@ pub struct TypeInfo {
 /// or unprovable (`contract::check_intrinsic_operand_proofs`).
 pub(crate) fn infer_and_rewrite(
     hir: &mut Hir,
-    arena: &BindingArena,
-    record: &graft::GraftRecord,
+    arena: &mut BindingArena,
+    record: &mut graft::GraftRecord,
 ) -> Result<TypeInfo, String> {
     let interner = TypeInterner::new();
 
-    // The ascent: one context collects the unit's program facts, then iterates
-    // the transfer function until the type environment stops moving. The fold
-    // then deletes what those types decide. A deletion can narrow a join, so
-    // the two alternate until a fold deletes nothing. Each round hands what it
-    // read off the graft record to the next, which never reads it wider.
-    let mut infer = Infer::new(hir, arena, record, graft::Readings::unread(record));
-    infer.solve(hir);
-    while fold::fold(hir, &infer.hir_types, arena) {
-        infer = Infer::new(hir, arena, record, infer.readings);
-        infer.solve(hir);
+    // The peel copies a loop's first turn ahead of it where the types the
+    // turns hand back let the fold decide more, and the rounds run again over
+    // the peeled tree, with the record following each copy.
+    let mut infer = solve_and_fold(hir, arena, record, graft::Readings::unread(record));
+    let planned = peel::plan(hir, &mut infer.hir_types, arena);
+    if !planned.is_empty() {
+        let mut readings = infer.readings;
+        peel::apply(hir, &planned, arena, record, &mut readings);
+        infer = solve_and_fold(hir, arena, record, readings);
     }
 
     // The prove-or-reject gate: every call-position %-intrinsic must discharge
@@ -91,6 +93,26 @@ pub(crate) fn infer_and_rewrite(
     Ok(TypeInfo {
         hir_types: infer.hir_types,
     })
+}
+
+/// The rounds: one context collects the unit's program facts, then iterates
+/// the transfer function until the type environment stops moving. The fold
+/// then deletes what those types decide. A deletion can narrow a join, so the
+/// two alternate until a fold deletes nothing. Each round hands what it read
+/// off the graft record to the next, which never reads it wider.
+fn solve_and_fold<'a>(
+    hir: &mut Hir,
+    arena: &'a BindingArena,
+    record: &'a graft::GraftRecord,
+    prior: graft::Readings,
+) -> Infer<'a> {
+    let mut infer = Infer::new(hir, arena, record, prior);
+    infer.solve(hir);
+    while fold::fold(hir, &infer.hir_types, arena) {
+        infer = Infer::new(hir, arena, record, infer.readings);
+        infer.solve(hir);
+    }
+    infer
 }
 
 /// Extract the binding from a callee expression.
