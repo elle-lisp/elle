@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-01
 // docs/impl/jit.md
 // The JIT integration corpus: hand-built LIR compiled to native code, run, and
 // held to the answer the interpreter gives.
@@ -28,7 +28,7 @@ fn eval(
     vm: &mut elle::vm::VM,
     source_name: &str,
 ) -> Result<Value, String> {
-    let mut cctx = elle::pipeline::CompileCtx::new();
+    let mut cctx = elle::pipeline::CompileCtx::for_vm(vm);
     elle::pipeline::eval(source, symbols, vm, &mut cctx, source_name)
 }
 
@@ -54,7 +54,7 @@ fn stdlib_cctx(
     symbols: &mut elle::symbol::SymbolTable,
     vm: &mut elle::vm::VM,
 ) -> elle::pipeline::CompileCtx {
-    let mut cctx = elle::pipeline::CompileCtx::new();
+    let mut cctx = elle::pipeline::CompileCtx::for_vm(vm);
     vm.set_symbols(symbols as *mut elle::symbol::SymbolTable);
     elle::init_stdlib(vm, symbols, &mut cctx);
     cctx

@@ -1,9 +1,7 @@
-// Tests verifying soundness of signal inference for unknown callees.
+// audited: 2026-12-01
+// A call whose callee the analysis cannot know takes Signal::unknown(), so no analysis claims silence it cannot prove.
 //
-// The signal system correctly marks calls to unknown/opaque callees as
-// Signal::unknown() (CAP_MASK — all user-producible signals). This ensures
-// static analysis doesn't claim code is pure when the callee's effects
-// are indeterminate.
+// docs/signals/inference.md
 
 use elle::primitives::register_primitives;
 use elle::signals::Signal;
@@ -17,17 +15,16 @@ fn setup() -> (SymbolTable, VM) {
     (symbols, vm)
 }
 
-// Local `analyze` shim preserving the pre-CompileCtx arity. These tests are
-// analyze-only and stdlib-free, so a fresh `CompileCtx` per call (primitives +
-// core + prelude) reproduces the old bare path; signal inference reads only
-// primitive/compile-time metadata, none of which is shared across calls.
+// Analyze `source` on `vm` with a fresh compile context over `vm`'s heap. The
+// tests are analyze-only and stdlib-free, and no analysis shares compile-time
+// state with another.
 fn analyze(
     source: &str,
     symbols: &mut SymbolTable,
     vm: &mut VM,
     source_name: &str,
 ) -> Result<elle::pipeline::AnalyzeResult, String> {
-    let mut cctx = elle::pipeline::CompileCtx::new();
+    let mut cctx = elle::pipeline::CompileCtx::for_vm(vm);
     elle::pipeline::analyze(source, symbols, vm, &mut cctx, source_name)
 }
 

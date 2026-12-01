@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-01
 // Signal inference across function boundaries: what a call to a direct, higher-order, reassigned or unknown callee signals.
 //
 // docs/signals/inference.md
@@ -30,7 +30,7 @@ fn analyze(
     vm: &mut VM,
     source_name: &str,
 ) -> Result<elle::pipeline::AnalyzeResult, String> {
-    let mut cctx = elle::pipeline::CompileCtx::new();
+    let mut cctx = elle::pipeline::CompileCtx::for_vm(vm);
     elle::pipeline::analyze(source, symbols, vm, &mut cctx, source_name)
 }
 
@@ -43,7 +43,7 @@ fn analyze_with_stdlib(
     vm: &mut VM,
     source_name: &str,
 ) -> Result<elle::pipeline::AnalyzeResult, String> {
-    let mut cctx = elle::pipeline::CompileCtx::new();
+    let mut cctx = elle::pipeline::CompileCtx::for_vm(vm);
     vm.set_symbols(symbols as *mut SymbolTable);
     elle::init_stdlib(vm, symbols, &mut cctx);
     elle::pipeline::analyze(source, symbols, vm, &mut cctx, source_name)

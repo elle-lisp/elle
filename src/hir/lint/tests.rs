@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-12-01
 //! The HIR linter's rules, each driven through analysis of real source.
 //!
 //! docs/cookbook/lint-rules.md
@@ -12,18 +12,15 @@ mod expansion;
 mod fiber;
 mod prelude;
 
-/// Analyze test source with a fresh per-call `CompileCtx` — each compile names
-/// its instance's compile state explicitly (docs/impl/region/ctx.md), so the
-/// compile context is threaded as a parameter rather than shared. A thin shim
-/// over `pipeline::analyze` so the call
-/// sites read exactly as the runtime entry point did.
+/// Analyze `source` on `vm` with a fresh compile context over `vm`'s heap. No
+/// analysis here shares compile-time state with another.
 fn analyze(
     source: &str,
     symbols: &mut SymbolTable,
     vm: &mut VM,
     source_name: &str,
 ) -> Result<crate::pipeline::AnalyzeResult, String> {
-    let mut cctx = CompileCtx::new();
+    let mut cctx = CompileCtx::for_vm(vm);
     crate::pipeline::analyze(source, symbols, vm, &mut cctx, source_name)
 }
 
@@ -79,7 +76,7 @@ fn lint_rule(source: &str, rule: &str) -> Vec<crate::lint::diagnostics::Diagnost
 /// than one top-level form (a function and a call to it are two).
 fn lint_file_rule(source: &str, rule: &str) -> Vec<crate::lint::diagnostics::Diagnostic> {
     let (mut symbols, mut vm) = setup();
-    let mut cctx = CompileCtx::new();
+    let mut cctx = CompileCtx::for_vm(&vm);
     let analysis = crate::analyze_file(source, &mut symbols, &mut vm, &mut cctx, "<test>")
         .expect("source should analyze");
     let mut linter = HirLinter::new();

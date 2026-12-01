@@ -1,4 +1,4 @@
-// audited: 2026-11-16
+// audited: 2026-12-01
 // Compile-time squelch: the signal algebra, and the analyzer narrowing a binding of a literal-mask squelch.
 //
 // docs/signals/squelch.md
@@ -25,7 +25,7 @@ fn analyze_file(
     vm: &mut VM,
     source_name: &str,
 ) -> Result<elle::pipeline::AnalyzeResult, String> {
-    let mut cctx = elle::pipeline::CompileCtx::new();
+    let mut cctx = elle::pipeline::CompileCtx::for_vm(vm);
     elle::pipeline::analyze_file(source, symbols, vm, &mut cctx, source_name)
 }
 

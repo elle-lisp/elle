@@ -87,6 +87,12 @@ impl CompileCtx {
         Self::on_vm(VM::new_with_heap(heap_ptr))
     }
 
+    /// Build a compile context over `vm`'s heap, for a caller that expands on
+    /// `vm` through `eval`, `analyze` or `analyze_file` (docs/pipeline.md).
+    pub fn for_vm(vm: &VM) -> Self {
+        Self::new_with_heap(vm.heap_ptr)
+    }
+
     /// The macro VM's heap pointer — the instance heap when this context was
     /// built with [`new_with_heap`](Self::new_with_heap). The compile pipeline
     /// allocates its per-compilation transient scratch into this heap so the
