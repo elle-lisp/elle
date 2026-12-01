@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-01
 //! What a call proves: the operand types it forwards to the callee's parameters, and its result's type.
 //!
 //! docs/impl/typeinfer.md
@@ -84,7 +84,7 @@ impl Infer<'_> {
             // the runtime supplies under a name, never for a parameter or a
             // local that shares the name. Any other callee's result is Top.
             let callee = self.arena.get(callee_binding);
-            if callee.is_primitive && callee.is_immutable && !callee.is_mutated {
+            if callee.is_supplied() {
                 let prim_ty = primitive_return_type(callee.name, &arg_types, &self.interner);
                 if prim_ty != TypeInterner::TOP {
                     return prim_ty;

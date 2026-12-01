@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-01
 //! What a condition or a `(type-of x)` dispatch evaluates to, read off the inferred types.
 //!
 //! docs/impl/graft.md
@@ -321,8 +321,7 @@ impl<'a> Decider<'a> {
                 let callee = self.arena.get(unwrap_callee_binding(func)?);
                 let is_type_of =
                     callee.name == SymbolId::of("type-of") || callee.name == SymbolId::of("type");
-                if !(is_type_of && callee.is_primitive && callee.is_immutable && !callee.is_mutated)
-                {
+                if !(is_type_of && callee.is_supplied()) {
                     return None;
                 }
                 &args[0].expr
@@ -335,7 +334,7 @@ impl<'a> Decider<'a> {
     /// A predicate named by a binding the runtime supplies.
     fn named_predicate(&self, func: &Hir) -> Option<TyId> {
         let callee = self.arena.get(unwrap_callee_binding(func)?);
-        if !callee.is_primitive || !callee.is_immutable || callee.is_mutated {
+        if !callee.is_supplied() {
             return None;
         }
         named_predicate_type(callee.name)

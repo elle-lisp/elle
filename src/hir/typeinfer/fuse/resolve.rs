@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-01
 //! Finds the body a HOF's function argument names: a lambda literal, this unit's function, or a function value's fragment.
 //!
 //! docs/impl/dissolution/inline.md
@@ -26,9 +26,9 @@ pub(super) struct FnResolver<'a> {
 
 impl FnResolver<'_> {
     /// The function a `Var` argument names, when its one body may be spliced
-    /// here: this unit's own, or — for an `is_primitive` binding — the one on
-    /// the code payload of the closure it holds. A user redefinition shadows
-    /// the export with a binding that is not `is_primitive`, so it never
+    /// here: this unit's own, or — for a binding the runtime supplies — the one
+    /// on the code payload of the closure it holds. A user redefinition shadows
+    /// the export with a binding the runtime does not supply, so it never
     /// reaches the export's body.
     ///
     /// The function takes one or two fixed parameters and no rest list. A body
@@ -39,8 +39,7 @@ impl FnResolver<'_> {
         let fragment = match self.unit.get(&b) {
             Some(f) => Rc::clone(&f.fragment),
             None => {
-                let inner = arena.get(b);
-                if !inner.is_primitive || !inner.is_immutable || inner.is_mutated {
+                if !arena.get(b).is_supplied() {
                     return None;
                 }
                 self.memo.fragment_of(self.values.get(&b)?)?

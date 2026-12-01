@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! What one test proves: a predicate, a zero comparison, `not`, or a `(type-of x)` dispatch answering booleans.
 //!
 //! docs/impl/typeinfer/facts.md
@@ -35,8 +35,8 @@ pub(in crate::hir::typeinfer) fn intrinsic_predicate_type(op: IntrinsicOp) -> Op
 }
 
 /// The type a *stdlib-named* predicate call proves when truthy. Recognition is
-/// by callee name, the same authority the `match (type-of x)` narrowing uses:
-/// these names are the language's stable predicate vocabulary.
+/// by callee name, and a caller asks first that the callee is the binding the
+/// runtime supplies (`BindingInner::is_supplied`).
 pub(in crate::hir::typeinfer) fn named_predicate_type(sym: SymbolId) -> Option<TyId> {
     // Const patterns, not `symbols.name(sym)`: the question is identity, and
     // `SymbolId::of` is a `const fn` over the name's hash, so these compile to
@@ -140,7 +140,7 @@ impl Guards<'_> {
                 let inner = self.arena.get(callee);
                 // `not` and a predicate prove a type only as the binding the
                 // runtime supplies, never as a parameter that shares its name.
-                let supplied = inner.is_primitive && inner.is_immutable && !inner.is_mutated;
+                let supplied = inner.is_supplied();
                 match (inner.name, args.len()) {
                     (NOT, 1) if supplied => self.facts_in(&args[0].expr, env).negate(),
                     (ZERO_P, 1) => proves_nonzero(subject(&args[0].expr), false),
