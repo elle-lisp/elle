@@ -35,7 +35,8 @@ Payload rule alone, `f` and `s` wait for `r`:
 (fn []
   (def {:fence fence} ((import "../spec.md")))
   (def {:native native} ((import "./form.md")))
-  (def {:alone alone :step step :release release :ret ret :made made} ((import "./points.md")))
+  (def {:alone alone :step step :release release :move move :ret ret :made made}
+    ((import "./points.md")))
   (def {:judges judges} ((import "./verifier.md")))
 
   ; k in 0 is called at 1 into r in 1; k released at 2; r used at 3 and released at 4.
@@ -50,13 +51,13 @@ Payload rule alone, `f` and `s` wait for `r`:
                   ((judges claimed-unit {:claimed [[:closure 1]]}) without)
                   ((judges claimed-unit {}) uncovered)))))
 
-  ; x in 0 is the cell c's value at 1; y in 2 overwrites it at 3, which takes x out into o in 3;
-  ; o released at 4, c at 5.
+  ; x in 0 is the cell c's value at 1, moved at 2; y in 2 overwrites it at 4, which takes x out
+  ; into o in 3; y and o moved at 5 and 6; o released at 7, c at 8.
   (def cell (fence 'cell :doc "A cell's old value lies in the overwrite's out register."
     :facts [{}]
-    :check (judges (alone [(made 0) (step :make-capture-cell 1 :value 0) (made 2)
-                           {:kind :store-capture-cell :cell 1 :value 2 :out 3} (release 3)
-                           (release 1) (step :const 4 :value nil)]
+    :check (judges (alone [(made 0) (step :make-capture-cell 1 :value 0) (move 0 :into 1) (made 2)
+                           {:kind :store-capture-cell :cell 1 :value 2 :out 3} (move 2 :into 1)
+                           (move 3) (release 3) (release 1) (step :const 4 :value nil)]
                           (ret 4))
                    {})))
 
@@ -67,31 +68,33 @@ Payload rule alone, `f` and `s` wait for `r`:
   (def opening [(step :make-closure 0 :closure-id 1 :captures []) (step :call 1 :func 0 :args [])
                 (release 0) (step :value-const 2 :value resume-fn)])
 
-  ; f resumed at 4 into r in 3, its old payload into o in 4; f released at 5, o at 6;
-  ; r used at 7 and released at 8.
+  ; f resumed at 4 into r in 3, its old payload into o in 4, both moved at 5 and 6; f released
+  ; at 7, o at 8; r used at 9 and released at 10.
   (def taken (fence 'taken :doc "A payload nothing reads again is the fiber's, and so is the old one."
     :facts [{}]
-    :check (judges (alone [...opening (step :call 3 :func 2 :args [1] :out 4) (release 1) (release 4)
-                           (step :length 5 :src 3) (release 3)]
+    :check (judges (alone [...opening (step :call 3 :func 2 :args [1] :out 4) (move 3) (move 4)
+                           (release 1) (release 4) (step :length 5 :src 3) (release 3)]
                           (ret 5))
                    fresh)))
 
   ; taken, with no release of o.
   (def kept (fence 'kept :doc "An old payload no release names is late."
     :facts [{:late [[4 4 5]]}]
-    :check (judges (alone [...opening (step :call 3 :func 2 :args [1] :out 4) (release 1)
-                           (step :length 5 :src 3) (release 3)]
+    :check (judges (alone [...opening (step :call 3 :func 2 :args [1] :out 4) (move 3) (move 4)
+                           (release 1) (step :length 5 :src 3) (release 3)]
                           (ret 5))
                    fresh)))
 
-  ; f resumed at 4 into r in 3, o1 in 4 released at 5; fiber/status in 5 called on f at 7;
-  ; f resumed at 8 into s in 7, o2 in 8; f released at 9, s at 10; r used at 11, o2 released at 12.
+  ; f resumed at 4 into r in 3, o1 in 4 moved at 5 and released at 6; fiber/status in 5 called on
+  ; f at 8; f resumed at 9 into s in 7, o2 in 8, both moved at 10 and 11; f released at 12, s at
+  ; 13; r used at 14, o2 released at 15.
   (def replaced (fence 'replaced :doc "A resume ends the fiber value's hold on the payload before it."
     :facts [{}]
-    :check (judges (alone [...opening (step :call 3 :func 2 :args [1] :out 4) (release 4)
+    :check (judges (alone [...opening (step :call 3 :func 2 :args [1] :out 4) (move 4) (release 4)
                            (step :value-const 5 :value (get (native "fiber/status") :fn))
                            (step :call 6 :func 5 :args [1]) (step :call 7 :func 2 :args [1] :out 8)
-                           (release 1) (release 7) (step :length 9 :src 3) (release 8)]
+                           (move 7) (move 8) (release 1) (release 7) (step :length 9 :src 3)
+                           (release 8)]
                           (ret 9))
                    fresh)))
 

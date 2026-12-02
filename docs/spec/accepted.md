@@ -42,7 +42,7 @@ pushes it into `out`, which borrows it, and no pass makes `xs` again
   (def {:fence fence} ((import "../spec.md")))
   (def {:native native} ((import "./form.md")))
   (def {:function function :make-block make-block :alone alone :step step :release release
-        :ret ret :made made :spawn spawn} ((import "./points.md")))
+        :move move :ret ret :made made :spawn spawn} ((import "./points.md")))
   (def {:judges judges} ((import "./verifier.md")))
 
   ; a in 1, b in 2; then: both used at 4, released at 5 and 6; else: a at 8, b used at 9.
@@ -83,30 +83,31 @@ pushes it into `out`, which borrows it, and no pass makes `xs` again
                                            :params [5])])]
                    {})))
 
-  ; x in 1 is a list; k in 2 captures x; fiber/new in 3 stores k into f in 4 at 4, with the
-  ; mask in 0; f used at 5 and released at 6, and x dies with it.
+  ; x in 1 is a list; k in 2 captures x, and the Move at 3 states the late capture; fiber/new in
+  ; 3 stores k into f in 4 at 5, with the mask in 0, and the Move at 6 states it; f used at 7
+  ; and released at 8, and x dies with it.
   (def spawned (fence 'spawned :doc "A value a fiber's closure holds dies with the fiber value."
     :facts [{}]
     :check (judges (alone (spawn [(step :length 5 :src 4) (release 4)]) (ret 5)) {})))
 
-  ; a in 0, b in 1; the push at 2 stores b into a, and the push at 3 stores a into b, a back
-  ; store; a used at 4 and released at 5.
+  ; a in 0, b in 1; the push at 2 stores b into a, moved at 3, and the push at 4 stores a into
+  ; b, a back store with no Move; a used at 5 and released at 6.
   (def knotted (fence 'knotted :doc "A store into a container that dies with the value leaves it the fiber's."
     :facts [{}]
     :check (judges (alone [(made 0) (made 1) (step :array-mut-push 2 :array 0 :value 1)
-                           (step :array-mut-push 3 :array 1 :value 0) (step :length 4 :src 0)
-                           (release 0)]
+                           (move 1 :into 0) (step :array-mut-push 3 :array 1 :value 0)
+                           (step :length 4 :src 0) (release 0)]
                           (ret 4))
                    {})))
 
-  ; knotted's first steps; r in 4 is popped from a, x in 5 is read out of r and used at 6; a and r
-  ; are released at 7 and 8.
+  ; knotted's first steps; r in 4 is popped from a at 5 and moved at 6, x in 5 is read out of r
+  ; and used at 8; a and r are released at 9 and 10.
   (def popped (fence 'popped :doc "A value waits while a removal that may hold its back container is reached."
     :facts [{}]
     :check (judges (alone [(made 0) (made 1) (step :array-mut-push 2 :array 0 :value 1)
-                           (step :array-mut-push 3 :array 1 :value 0) (step :pop 4 :src 0)
-                           (step :array-mut-ref-or-nil 5 :src 4) (step :length 6 :src 5)
-                           (release 0) (release 4)]
+                           (move 1 :into 0) (step :array-mut-push 3 :array 1 :value 0)
+                           (step :pop 4 :src 0) (move 4) (step :array-mut-ref-or-nil 5 :src 4)
+                           (step :length 6 :src 5) (release 0) (release 4)]
                           (ret 6))
                    {})))
 
@@ -119,12 +120,12 @@ pushes it into `out`, which borrows it, and no pass makes `xs` again
                           (ret 4))
                    {})))
 
-  ; a in 0, x in 1; the push at 2 stores x into a and hands a to r in 2; r used at 3 and released
-  ; at 4.
+  ; a in 0, x in 1; the push at 2 stores x into a, moved at 3, and hands a to r in 2; r used at
+  ; 4 and released at 5.
   (def pushed (fence 'pushed :doc "A push at its array's last use hands the array to its result."
     :facts [{}]
     :check (judges (alone [(made 0) (made 1) (step :array-mut-push 2 :array 0 :value 1)
-                           (step :length 3 :src 2) (release 2)]
+                           (move 1 :into 0) (step :length 3 :src 2) (release 2)]
                           (ret 3))
                    {})))
 

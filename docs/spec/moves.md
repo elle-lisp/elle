@@ -136,6 +136,61 @@ A removal gives its value to the fiber whatever held it, so a Move follows
 each removal. Where the fiber held the value already, that Move changes
 nothing.
 
+In `stored`, the Move at step 3 states the store of `x` into `a`. In `two`, a
+step stores both `x` and `y` into `a`, and the Move of `x` stands past the Move
+of `y`; where another step stands between them, the Move of `x` states nothing.
+In `shared`, an immutable list takes `x` as an operand, which moves it. In
+`held`, `e` is read out of `c` and `i` is an immediate, so neither store
+changes an owner, and a Move of `e` states none. In `removed`, the Move to the
+fiber follows the pop, and a Move of `a` to the fiber follows no removal:
+
+```lisp
+(fn []
+  (def {:fence fence} ((import "../spec.md")))
+  (def {:ownership ownership :steps steps} ((import "./datalog.md")))
+
+  (defn stated [facts owned]
+    "The refusals of the Stated move rule for FACTS under OWNED: :unmoved [v c p] and :stray [v c q]."
+    {:unmoved [] :stray []})
+
+  (defn gives [unmoved stray]
+    "A check that the facts a fence holds draw UNMOVED and STRAY."
+    (fn [facts]
+      (def got (stated facts (ownership facts)))
+      (and (= (sort unmoved) (sort (got :unmoved))) (= (sort stray) (sort (got :stray))))))
+
+  (def push-facts {:next (steps 4) :alloc [[:a 0] [:x 1]] :store [[:x :a 2]]})
+  (def stored (fence 'stored :doc "A store of a value the fiber holds is stated by the Move after it."
+    :facts push-facts
+    :check (fn [f] (and ((gives [] []) (merge f {:move [[:x :a 3]]}))
+                        ((gives [[:x :a 2]] []) f)))))
+
+  (def two (fence 'two :doc "A Move stands past the other Moves of its step, and past no other step."
+    :facts {:alloc [[:x 0] [:y 1] [:a 2]] :operand [[:x :a 2] [:y :a 2]]}
+    :check (fn [f] (and ((gives [] []) (merge f {:next (steps 5) :move [[:y :a 3] [:x :a 4]]}))
+                        ((gives [[:x :a 2]] [[:x :a 5]])
+                          (merge f {:next (steps 6) :move [[:y :a 3] [:x :a 5]]}))))))
+
+  (def shared (fence 'shared :doc "An immutable value moves an operand the fiber holds."
+    :facts {:next (steps 3) :alloc [[:x 0] [:l 1]] :immutable [:l] :operand [[:x :l 1]]}
+    :check (fn [f] (and ((gives [] []) (merge f {:move [[:x :l 2]]}))
+                        ((gives [[:x :l 1]] []) f)))))
+
+  (def held (fence 'held :doc "A store of a value the fiber does not hold needs no Move, and a Move of it is refused."
+    :facts {:next (steps 6) :param [[:c 0]] :read [[:e :c 1]] :alloc [[:a 2]] :immediate [:i]
+            :store [[:e :a 3] [:i :a 4]]}
+    :check (fn [f] (and ((gives [] []) f)
+                        ((gives [] [[:e :a 5]]) (merge f {:move [[:e :a 5]]}))))))
+
+  (def removed (fence 'removed :doc "A removal is stated by a Move to the fiber, and a Move to the fiber with no removal is refused."
+    :facts {:next (steps 4) :alloc [[:a 0]] :remove [[:r :a 1]]}
+    :check (fn [f] (and ((gives [] []) (merge f {:move [[:r :fiber 2]]}))
+                        ((gives [[:r :fiber 1]] []) f)
+                        ((gives [] [[:a :fiber 3]]) (merge f {:move [[:r :fiber 2] [:a :fiber 3]]}))))))
+
+  {:stated stated :fences [stored two shared held removed]})
+```
+
 ## Not written yet
 
 - A Move into a free name that a callee stores into ([free](free.md)).

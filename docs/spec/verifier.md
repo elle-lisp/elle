@@ -144,9 +144,10 @@ to hold:
   (def {:removed-refs removed-refs} ((import "./reference.md")))
   (def {:stranded-from stranded-from} ((import "./stranded.md")))
   (def {:removing-from removing-from} ((import "./removing.md")))
+  (def {:stated stated} ((import "./moves.md")))
 
   (def verdicts [:refused :twice :foreign :stale :early :late :unit :again :join :outlives :crossing
-                 :borrowing :removing :reference :stranded])
+                 :borrowing :removing :reference :stranded :unmoved :stray])
 
   (defn outs [fun facts]
     "FACTS with each [:out p] named by the :out register of FUN's step at p."
@@ -195,26 +196,27 @@ to hold:
     (def live-r (live-all all (lent sigs)))
     (def live (set ...(proof:elements live-r)))
     (def frees (frees-of facts))
-    ; twice(v, p) :- release(v, p), ended(v, p).
-    {:twice   (filter (fn [vp] (contains? ended vp)) release)
-     ; foreign(v, p) :- release(v, p), not owned(v, :fiber, p).
-     :foreign (filter (fn [vp] (not (contains? fiber vp))) release)
-     ; stale(v, p) :- use(v, p), ended(v, p).
-     :stale   (filter (fn [vp] (contains? ended vp)) (get all :use []))
-     ; early(v, p) :- release(v, p), next(p, q), live(v, q).
-     :early   (map (fn [[v p q]] [v p]) (filter (fn [[v p q]] (contains? live [v q])) after))
-     ; late(v, p, q) :- released(v, p, q), not frees(v, q).
-     :late    (filter (fn [[v p q]] (not (contains? frees [v q]))) (released-all all (lent sigs)))
-     ; The ownership refusals, each the spec's own.
-     :unit     (refusals all owned)
-     :again    (made-again all owned live-r)
-     :join     (distinct (concat (two-states all owned live-r) (itself-from all owned live-r)))
-     :outlives (outlived-from all owned live-r)
-     :crossing (cross-refusals uncrossed (lent sigs))
-     :borrowing (in-view all sigs)
-     :removing (removing-from all sigs owned live-r)
-     :reference (removed-refs all owned)
-     :stranded (stranded-from all owned live-r)})
+    (merge (stated all owned)
+           ; twice(v, p) :- release(v, p), ended(v, p).
+           {:twice   (filter (fn [vp] (contains? ended vp)) release)
+            ; foreign(v, p) :- release(v, p), not owned(v, :fiber, p).
+            :foreign (filter (fn [vp] (not (contains? fiber vp))) release)
+            ; stale(v, p) :- use(v, p), ended(v, p).
+            :stale   (filter (fn [vp] (contains? ended vp)) (get all :use []))
+            ; early(v, p) :- release(v, p), next(p, q), live(v, q).
+            :early   (map (fn [[v p q]] [v p]) (filter (fn [[v p q]] (contains? live [v q])) after))
+            ; late(v, p, q) :- released(v, p, q), not frees(v, q).
+            :late    (filter (fn [[v p q]] (not (contains? frees [v q]))) (released-all all (lent sigs)))
+            ; The ownership refusals, each the spec's own.
+            :unit     (refusals all owned)
+            :again    (made-again all owned live-r)
+            :join     (distinct (concat (two-states all owned live-r) (itself-from all owned live-r)))
+            :outlives (outlived-from all owned live-r)
+            :crossing (cross-refusals uncrossed (lent sigs))
+            :borrowing (in-view all sigs)
+            :removing (removing-from all sigs owned live-r)
+            :reference (removed-refs all owned)
+            :stranded (stranded-from all owned live-r)}))
 
   (defn verify [unit sigs]
     "One struct per function of UNIT: its :id, :name, :refused and each check's verdicts,

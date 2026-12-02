@@ -149,6 +149,9 @@ named `block`, because a call to that name runs the special form:
     (merge {:kind kind :dst dst} (struct ...fields)))
 
   (defn release [v] "A Release of the value in V." {:kind :release :value v})
+  (defn move [v &named into]
+    "A Move of the value in V into the container in INTO, or to the fiber without INTO."
+    (if (nil? into) {:kind :move :value v} {:kind :move :value v :into into}))
   (defn ret [v] "A Return of the value in V." {:kind :return :value v})
   (defn made [d] "A MakeArrayMut of no elements into D." (step :make-array-mut d :elements []))
 
@@ -158,11 +161,13 @@ named `block`, because a call to that name runs the special form:
 
   (def fiber-new (get (native "fiber/new") :fn))
   (defn spawn [instrs]
-    "The list x in 1 of the nil in 0, the closure k in 2 over x, fiber/new in 3 storing k into
-     the fiber value f in 4 with the mask in 0, then INSTRS."
-    (concat [(step :const 0 :value nil) (step :list 1 :head 0 :tail 0)
-             (step :make-closure 2 :closure-id 1 :captures [1])
-             (step :value-const 3 :value fiber-new) (step :call 4 :func 3 :args [2 0])]
+    "The list x in 1 of the :yield in 0, the closure k in 2 over x and the Move of x into k,
+     fiber/new in 3 storing k into the fiber value f in 4 with the mask in 0 and the Move of k
+     into f, then INSTRS."
+    (concat [(step :const 0 :value :yield) (step :list 1 :head 0 :tail 0)
+             (step :make-closure 2 :closure-id 1 :captures [1]) (move 1 :into 2)
+             (step :value-const 3 :value fiber-new) (step :call 4 :func 3 :args [2 0])
+             (move 2 :into 4)]
             instrs))
 
   (defn flows [fun]
@@ -191,18 +196,20 @@ named `block`, because a call to that name runs the special form:
                              (make-block 1 [] {:kind :unreachable} :params [2])]))))
 
   (def reads (fence 'reads
-    :doc "A step uses each register it reads, a callee included, and a Release and a jump's arguments use none."
-    :facts {:use [[0 2] [2 2] [1 3] [2 3] [5 6]]}
+    :doc "A step uses each register it reads, a callee included, and a Release, a Move and a jump's arguments use none."
+    :facts {:use [[0 2] [2 2] [1 3] [2 3] [5 7]]}
     :check (fn [want]
              (same? want {:use (get (points (function [(make-block 0 [{:kind :param :dst 0 :index 0}
                                                                      {:kind :const :dst 2 :value nil}
                                                                      {:kind :call :dst 1 :func 0 :args [2]}
                                                                      {:kind :store-capture-cell :cell 1 :value 2}
-                                                                     {:kind :release :value 1}]
+                                                                     {:kind :release :value 1}
+                                                                     {:kind :move :value 2 :into 1}]
                                                                     {:kind :jump :target 1 :args [2]})
                                                        (make-block 1 [] {:kind :return :value 5} :params [5])]))
                                   :use)}))))
 
   {:points points :same? same? :function function :make-block make-block :step step
-   :release release :ret ret :made made :alone alone :spawn spawn :fences [edge exits reads]})
+   :release release :move move :ret ret :made made :alone alone :spawn spawn
+   :fences [edge exits reads]})
 ```

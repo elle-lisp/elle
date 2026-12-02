@@ -127,7 +127,7 @@ fences of [datalog](datalog.md) key them, and its `:refused` holds each refusal
           :eval (made)
           :return (add :return [(g :value) p])
           :emit (add :cross [(g :value) p])
-          (or :check-signal-bound :jump :branch :unreachable) nil)))
+          (or :check-signal-bound :jump :branch :unreachable :move) nil)))
     {:id (get fun :id) :name (get fun :name) :refused (freeze refused)
      :facts (from-pairs (map (fn [[k v]] [k (freeze v)]) (pairs facts)))})
 
@@ -174,20 +174,21 @@ fences of [datalog](datalog.md) key them, and its `:refused` holds each refusal
                   [straight-facts []])))
 
   (def resume-facts
-    {:param [[0 0]] :alloc [[1 1] [6 4]] :built [[1 1]] :operand [[0 1 1]] :read [[2 1 2]] :store [[2 1 3]]
-     :remove [[3 1 3]] :cross [[2 4]] :return [[7 6]] :next (exits 6)
-     :use [[0 1] [1 2] [1 3] [2 3] [2 4] [6 5] [0 5] [7 6]]})
+    {:param [[0 0]] :alloc [[1 1] [6 6]] :built [[1 1]] :operand [[0 1 1]] :read [[2 1 2]] :store [[2 1 3]]
+     :remove [[3 1 3]] :move [[2 1 4] [3 :fiber 5]] :cross [[2 6]] :return [[7 8]] :next (exits 8)
+     :use [[0 1] [1 2] [1 3] [2 3] [2 6] [6 7] [0 7] [7 8]]})
   (def resume (fence 'resume
-    :doc "A cell is a container of one value, an Emit's resume block makes its parameter, and a Get is refused."
+    :doc "A cell holds one value, a Move gives a move fact and no use, an Emit's resume block makes its parameter, and a Get is refused."
     :facts resume-facts
     :check (gives [(function [(make-block 0 [{:kind :param :dst 0 :index 0}
                                         {:kind :make-capture-cell :dst 1 :value 0}
                                         {:kind :load-capture-cell :dst 2 :cell 1}
-                                        {:kind :store-capture-cell :cell 1 :value 2 :out 3}]
+                                        {:kind :store-capture-cell :cell 1 :value 2 :out 3}
+                                        {:kind :move :value 2 :into 1} {:kind :move :value 3}]
                                      {:kind :emit :signal |:yield| :value 2 :resume-label 1})
                               (make-block 1 [{:kind :get :dst 7 :obj 6 :key 0}]
                                      {:kind :return :value 7} :params [6])] :params 1)]
-                  [resume-facts [[:get 5]]])))
+                  [resume-facts [[:get 7]]])))
 
   (def one (fn [] 1))
   (def free-facts
