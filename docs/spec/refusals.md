@@ -146,5 +146,15 @@ at the exit, and the fiber still holds it ([stranded](stranded.md)):
                           (ret 5))
                    {})))
 
-  {:fences [boxed again joined shared itself outlives crossing removing referred]})
+  ; nil in 0; the @array in 1 is the head of the list a in 2; x in 3 is read out of a; the pair r
+  ; in 4 is made with x as its head, and returned at 5.
+  (def strands (fence 'strands :doc "A value the fiber holds that is live at the exit is refused."
+    :facts [{:stranded [[2 [:exit 5]]]}]
+    :check (judges (alone [(step :const 0 :value nil) (step :make-array-mut 1 :elements [])
+                           (step :list 2 :head 1 :tail 0) (step :first 3 :pair 2)
+                           (step :list 4 :head 3 :tail 0)]
+                          (ret 4))
+                   {})))
+
+  {:fences [boxed again joined shared itself outlives crossing removing referred strands]})
 ```

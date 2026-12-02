@@ -35,3 +35,96 @@ borrows `y` too, which stays the fiber's.
 `inner` of [return](return.md) returns a value read out of `a`, which dies
 with `a`, so nothing is stranded. In `closed`, the late capture moves `x` into
 `k`. In `dead`, `a` is not live at the exit.
+
+```lisp
+(fn []
+  (def proof ((import "std/proof")))
+  (def {:fence fence :fence-from fence-from} ((import "../spec.md")))
+  (def {:ownership ownership :units units :steps steps} ((import "./datalog.md")))
+  (def {:with-captures with-captures :live-all live-all} ((import "./capture.md")))
+  (def return ((import "./return.md")))
+  (def {:returning returning} return)
+  (def {:classed classed} ((import "./borrowing.md")))
+
+  (defn stranded-from [facts owned live-r]
+    "stranded(v, q) as [v q], under the Nothing stranded rule, from FACTS with the Return rule's
+     use at each exit, the OWNED that ownership returns and the relation LIVE-R of live."
+    [])
+
+  (defn strands [facts]
+    "The values FACTS strand at an exit, once the Return rule's uses and the late captures are in."
+    (def all (with-captures (returning facts)))
+    (stranded-from all (ownership all) (live-all all)))
+
+  (def part (fence 'part :doc "A local that a returned pair borrows from is stranded."
+    :source "(defn part []
+  (def a (list @[1]))         ; 0  a is made
+  (pair (first a) ()))        ; 1  x is read out of a   2  r is made, with x as an operand
+                              ; 3  r is returned   4  the exit"
+    :facts {:next      (steps 4)
+            :alloc     [[:a 0] [:r 2]]
+            :read      [[:x :a 1]]
+            :operand   [[:x :r 2]]
+            :immutable [:r]
+            :use       [[:a 1] [:x 2]]
+            :return    [[:r 3]]}
+    :check (fn [part] (= [[:a 4]] (strands part)))))
+
+  (def held (fence 'held :doc "A local that a returned closure borrows through its capture is stranded."
+    :source "(defn held []
+  (def m (list (list 1)))     ; 0  m is made
+  (def x (first m))           ; 1  x is read out of m
+  (fn [] x))                  ; 2  k is made, and captures x   3  k is returned   4  the exit"
+    :facts {:next      (steps 4)
+            :alloc     [[:m 0] [:k 2]]
+            :read      [[:x :m 1]]
+            :capture   [[:x :k 2]]
+            :immutable [:m :x]
+            :use       [[:m 1]]
+            :return    [[:k 3]]}
+    :check (fn [held] (= [[:m 4]] (strands held)))))
+
+  (def bag (fence 'bag :doc "A value a returned borrowing container borrows from the fiber is stranded."
+    :source "(defn bag [coll]
+  (def y @[1])                ; 0  y is made
+  (def a @[])                 ; 1  a is made
+  (push a (get coll 0))       ; 2  x is read out of coll   3  x is stored into a
+  (push a y)                  ; 4  y is stored into a
+  a)                          ; 5  a is returned   6  the exit"
+    :facts {:next   (steps 6)
+            :param  [[:coll 0]]
+            :alloc  [[:y 0] [:a 1]]
+            :built  [[:y 0] [:a 1]]
+            :read   [[:x :coll 2]]
+            :store  [[:x :a 3] [:y :a 4]]
+            :use    [[:coll 2] [:a 3] [:x 3] [:a 4] [:y 4]]
+            :return [[:a 5]]}
+    :check (fn [bag] (= [[:y 6]] (strands (classed bag {}))))))
+
+  (def inner (fence-from return 'inner :doc "A returned value read out of a local dies with it, and strands nothing."
+    :check (fn [inner] (empty? (strands inner)))))
+
+  (def closed (fence 'closed :doc "A late capture moves the value into the returned closure."
+    :source "(defn closed []
+  (def x (list 1 2))          ; 0  x is made
+  (fn [] x))                  ; 1  k is made, and captures x   2  k is returned   3  the exit"
+    :facts {:next      (steps 3)
+            :alloc     [[:x 0] [:k 1]]
+            :capture   [[:x :k 1]]
+            :immutable [:x]
+            :return    [[:k 2]]}
+    :check (fn [closed] (empty? (strands closed)))))
+
+  (def dead (fence 'dead :doc "A value that is not live at the exit is not stranded."
+    :source "(defn dead []
+  (def a @[1])                ; 0  a is made
+  (length a)                  ; 1  a is used
+  @[2])                       ; 2  r is made   3  r is returned   4  the exit"
+    :facts {:next   (steps 4)
+            :alloc  [[:a 0] [:r 2]]
+            :use    [[:a 1]]
+            :return [[:r 3]]}
+    :check (fn [dead] (empty? (strands dead)))))
+
+  {:stranded-from stranded-from :fences [part held bag inner closed dead]})
+```
