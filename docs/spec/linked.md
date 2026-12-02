@@ -1,6 +1,6 @@
 # A linked call, in Datalog
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-02 -->
 
 How a call through an immutable binding reads the signature of the function it holds, stamped once the binding is known, in Datalog.
 
@@ -86,7 +86,13 @@ declaration for the list `x`. In `lr`, a link to `drop1` of
   (defn links-at [maker passes k]
     "The links of the closure K that MAKER makes: a struct from each parameter K captures to
      the function that PASSES, a struct, holds for it, under the Linked call rule."
-    {})
+    ; links(x, f) :- capture(x, k, a), passes(x, f).
+    (def links @{})
+    (each cap in (get maker :capture [])
+      (def x (get cap 0))
+      (when (and (= k (get cap 1)) (has? passes x))
+        (put links x (get passes x))))
+    (freeze links))
 
   (def msigs {:fresh [:sized] :returned [[:head 0]]})
 
