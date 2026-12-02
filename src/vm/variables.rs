@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-12-02
 //! The variable opcodes: local stores, the self-reference, and the upvalue loads and stores.
 //!
 //! docs/impl/vm.md
@@ -6,6 +6,14 @@
 use super::core::VM;
 use crate::value::Value;
 
+#[cfg(test)]
+mod tests;
+
+/// Store the operand on top into local `idx` of the running frame, and push
+/// it back. The entry block reserves every local before the body runs, so the
+/// slot lies inside the stack. A slot past the stack's end means an operand
+/// pop fell into the locals, which only an emitter fault does, so the store
+/// panics as `LoadLocal` does.
 pub(crate) fn handle_store_local(vm: &mut VM, bytecode: &[u8], ip: &mut usize) {
     let idx = vm.read_u16(bytecode, ip) as usize;
     let value = vm
@@ -16,10 +24,13 @@ pub(crate) fn handle_store_local(vm: &mut VM, bytecode: &[u8], ip: &mut usize) {
     let frame_base = vm.current_frame_base();
     let abs_idx = frame_base + idx;
     if abs_idx >= vm.fiber.stack.len() {
-        // Need to extend stack if storing to a new local
-        while vm.fiber.stack.len() <= abs_idx {
-            vm.fiber.stack.push(Value::NIL);
-        }
+        panic!(
+            "VM bug: StoreLocal index out of bounds: {} (frame_base={}, idx={}, stack_len={})",
+            abs_idx,
+            frame_base,
+            idx,
+            vm.fiber.stack.len()
+        );
     }
     vm.fiber.stack[abs_idx] = value;
     vm.fiber.stack.push(value);
