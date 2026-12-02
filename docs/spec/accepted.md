@@ -7,7 +7,9 @@ Hand-built units whose releases and Moves each lie where the spec places them, s
 [The verifier's checks](verifier.md) states the rules, and its module holds
 `verify`. [The points](points.md) holds the helpers that build each unit below.
 A Move follows each store of a value the fiber holds, and each removal
-([moves](moves.md)).
+([moves](moves.md)). The module answers each unit under `:units`, and
+[leek-accepted](../../tests/lang/leek-accepted.lisp) runs each one under
+[leek](../../src/leek/overview.md), where it draws no verdict.
 
 In `clean`, each arm releases what it no longer uses on entry or after its
 last use, and the `then` arm releases `a` and `b` in one run. In `edge`, the
@@ -17,12 +19,13 @@ that takes one, so the release of `a` lies at that block's first step.
 `returned` holds no release of the array it returns, and `crossed` none of the
 array its Emit hands to the parent. In `spawned`, `fiber/new` stores `k` into
 the fiber value `f`, and the late capture moves the immutable `x` into `k`, so
-`x` has no release and dies with `f`. In `knotted`, the push at step 4 stores
-`a` into `b`, which `a` holds, so it is a back store ([back](back.md)) with no
-Move, and the fiber keeps `a` and releases it after its use at step 5. In
-`popped`, the pop at step 5 takes `r` out of `a`, and `r` may be `b`, which
-refers to `a`. So `a` waits while `r` is reached, and both are released after
-the use of `x`.
+`x` has no release and dies with `f`. The unit holds the function `k` runs.
+
+In `knotted`, the push at step 4 stores `a` into `b`, which `a` holds, so it is
+a back store ([back](back.md)) with no Move. The fiber keeps `a` and releases
+it after its use at step 5. In `popped`, the pop at step 5 takes `r` out of
+`a`, and `r` may be `b`, which refers to `a`. So `a` waits while `r` is
+reached, and both are released after the use of `x`.
 
 In `typed`, a List makes `x`, so the call to `first` reads the declaration for
 a list, which no claim names, and `x` is released after the use of the element
@@ -35,7 +38,8 @@ In `mixed`, `a` borrows an element of the parameter and then `y`, which a
 later step makes, so `y` waits for `a` from the push on and is not live where
 it is made. In `filtered`, each pass reads `x` out of the parameter `xs` and
 pushes it into `out`, which borrows it, and no pass makes `xs` again
-([made again](again.md)):
+([made again](again.md)). Each pass hands false to the block parameter `c`, so
+the loop ends after one pass:
 
 ```lisp
 (fn []

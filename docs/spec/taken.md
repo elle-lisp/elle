@@ -7,14 +7,23 @@ Hand-built units in which the fiber comes to hold a value that no step of the fu
 [The verifier's checks](verifier.md) states the rules, and its module holds
 `verify`. [The points](points.md) holds the helpers that build each unit below,
 and [the region IR](ir.md) says where a step writes a value it takes out. A
-Move gives each value taken out to the fiber ([moves](moves.md)).
+Move gives each value taken out to the fiber ([moves](moves.md)). Under
+`:units`, the module also answers each unit by its name, and
+[leek-accepted](../../tests/lang/leek-accepted.lisp) runs it under
+[leek](../../src/leek/overview.md), where no unit draws a verdict.
 
 In `claimed`, the claims cover the closure that `k` holds, and their claim that
 its result is fresh makes the fiber hold `r`. Where the claims cover the
 closure and do not claim its result fresh, the release of `r` is not the
 fiber's. Where they do not cover the closure, the call is refused, so `r` has
-no owner and its release is foreign. Each unit below that resumes a fiber
-value gets it from a callee claimed fresh.
+no owner and its release is foreign. The unit holds function 1, which returns
+a value it makes.
+
+Each unit below that resumes a fiber value gets it from function 1, claimed
+fresh. Function 1 makes a closure over function 2, moves it into the fiber value
+`fiber/new` makes, and returns that value. Function 2 emits a value it makes.
+After each resume, it releases the value the resume hands it, then makes a
+value and emits it the first time, and returns it the second.
 
 In `cell`, the overwrite at step 4 takes `x` out of the cell `c` into `o`. `o`
 has no use, so it is released after the Moves of the overwrite, beside `c`.
@@ -22,7 +31,9 @@ has no use, so it is released after the Moves of the overwrite, beside `c`.
 In `taken`, nothing reads the payload of `f` after the resume at step 4, so `r`
 takes it out, and the fiber releases `r` after its use. The resume also takes
 the old payload out into `o`, which is released at once. In `kept`, no release
-names `o`, so the release the spec places after the resume is missing.
+names `o`, so the release the spec places after the resume is missing. Leek
+gives `kept` no verdict, because a fiber value holds nil before its first
+resume, so `o` holds no value of the heap.
 
 In `replaced`, the call of `fiber/status` at step 8 uses `f`, so `r` borrows
 the payload the resume at step 4 leaves, and has no release. That resume takes
