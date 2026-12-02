@@ -15,7 +15,9 @@ that takes one, so the release of `a` lies at that block's first step.
 `returned` holds no release of the array it returns, and `crossed` none of the
 array its Emit hands to the parent. In `spawned`, `fiber/new` stores `k` into
 the fiber value `f`, and the late capture moves the immutable `x` into `k`, so
-`x` has no release and dies with `f`.
+`x` has no release and dies with `f`. In `knotted`, the push at step 3 stores
+`a` into `b`, which `a` holds, so it is a back store ([back](back.md)), and the
+fiber keeps `a` and releases it after its use at step 4.
 
 In `typed`, a List makes `x`, so the call to `first` reads the declaration for
 a list, which no claim names, and `x` is released after the use of the element

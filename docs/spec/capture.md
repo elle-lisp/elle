@@ -5,7 +5,8 @@
 How a closure borrows or takes each value it captures, decided in one pass, as Datalog that runs on proof.
 
 [Datalog](datalog.md) holds the facts, [release](release.md) places each
-release, and [removal](removal.md) adds the waits a removal needs.
+release, [removal](removal.md) adds the waits a removal needs, and
+[back](back.md) the wait on a back store.
 [Hand-over at last use](handover.md) decides where a jump hands its value over.
 [The ownership rules](ownership.md) state each rule in words.
 

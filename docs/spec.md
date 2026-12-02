@@ -10,7 +10,7 @@ parts that are written, and decides where every test lives. It replaces the
 design in
 [#1272](https://github.com/elle-lisp/elle/issues/1272).
 
-## Two suites
+## Language tests and implementation tests
 
 One corpus used to hold two kinds of test. A file that pinned a calling
 convention ran beside a file that pinned what `+` returns, and both passed. When
@@ -19,7 +19,7 @@ nothing. Each proposed repair added a second language: a parameter that changes
 nothing, a form that keeps a call a call, a declaration, a flag. A green result
 under a second language is evidence about a runtime that no user runs.
 
-So the tests split in two.
+So each test is a language test or an implementation test.
 
 **A language test** asserts what the specification promises: values, errors,
 signals, fiber states, and whether a program compiles. The claim holds for
@@ -57,7 +57,7 @@ AArch64 and macOS. Every build must give the same verdict on every language
 test. A disagreement is a defect in the build that disagrees
 ([ci](analysis/ci.md) lists the jobs).
 
-## Three categories of surface
+## Categories of surface
 
 | Category | Documented | Portable | Example |
 |---|---|---|---|
@@ -88,7 +88,7 @@ inference: an unproven `%`-intrinsic and a loud `(silent!)` body are compile
 errors. So the specification defines the inference over the core, and no
 language test reads an implementation's HIR.
 
-**The code layer enters the specification when three conditions hold.** Each
+**The code layer enters the specification when these conditions hold.** Each
 instruction means something in the specification's own terms, with region
 operations defined against its region model. A validator the specification
 defines decides whether code is valid, so a proof such as `OperandProof::Int`
@@ -139,6 +139,7 @@ test of when memory is released lives in the implementation suite.
 | Made again while live, in Datalog | [again](spec/again.md) |
 | Reads out of a kept container | [kept](spec/kept.md) |
 | Removal in Datalog | [removal](spec/removal.md) |
+| Back reference, in Datalog | [back](spec/back.md) |
 | A removal inside a call, in Datalog | [removing](spec/removing.md) |
 | Calls to a function that removes | [removers](spec/removers.md) |
 | Made anew, in Datalog | [anew](spec/anew.md) |
@@ -250,7 +251,7 @@ grafts no function from another unit, and each call to one stays a call.
 The features list is not written. Of the static semantics of the core, the
 ownership rules are written in words. Their Datalog form is begun in
 [datalog](spec/datalog.md) and the documents it names, and every other
-inference is not written. The code layer has a design and waits on its three
+inference is not written. The code layer has a design and waits on its
 conditions. The language documents and the language suite move to a
 repository of their own once an implementation other than this one needs
 them.

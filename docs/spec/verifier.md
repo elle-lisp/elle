@@ -65,7 +65,8 @@ The verifier reads a function's facts after these rules, in this order:
 | 3 | the Payload and Resume replaces rules | [payload](payload.md), [replace](replace.md) |
 | 4 | the Borrowing container and Borrowing result rules | [borrowing](borrowing.md), [owning](owning.md) |
 | 5 | the Crossing a fiber pass, after the first pass of captures | [crossing](crossing.md) |
-| 6 | every wait, and the Fresh result that borrows wait | [capture](capture.md) |
+| 6 | the rounds of the Back reference rule | [back](back.md) |
+| 7 | every wait, and the Fresh result that borrows wait | [capture](capture.md) |
 
 Each claimed signature names its callee as [the callees](callees.md) do, and
 `:claimed` lists each closure the claims cover ([refused](refused.md)). The
