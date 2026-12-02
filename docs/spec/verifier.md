@@ -6,8 +6,9 @@ How the verifier checks each release in a function of the region IR against the 
 
 [The judgment](judgment.md) names the verifier's checks, and
 [the facts](facts.md) gives `release(v, p)` for each Release. [Release](release.md)
-derives `released(v, p, q)`, [liveness](liveness.md) derives `live`, and
-[datalog](datalog.md) derives `owned`.
+derives `released(v, p, q)`, [liveness](liveness.md) derives `live`,
+[datalog](datalog.md) derives `owned`, and [removal](removal.md) derives
+`unit`.
 
 | Derived | Holds when |
 |---------|------------|
@@ -27,7 +28,7 @@ derives `released(v, p, q)`, [liveness](liveness.md) derives `live`, and
 |------|---------|
 | Freed once | `ended(v, q) :- release(v, p), next(p, q).` |
 | Freed once | `ended(x, q) :- dies(x, w, p), release(w, p), next(p, q).` |
-| Freed once | `ended(x, q) :- remove(r, c, p0), owned(x, c, p0), release(r, p), next(p, q).` |
+| Freed once | `ended(x, q) :- remove(r, c, p0), unit(x, c, p0), release(r, p), next(p, q).` |
 | Freed once | `ended(x, q2) :- ended(x, q), next(q, q2), not defined(x, q).` where `defined` is `alloc`, `read`, `remove` or `pass` |
 | Freed once | `twice(v, p) :- release(v, p), ended(v, p).` |
 | Freed once | `foreign(v, p) :- release(v, p), not owned(v, :fiber, p).` |

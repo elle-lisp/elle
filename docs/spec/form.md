@@ -1,6 +1,6 @@
 # The data form
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 How Elle code reads the IR as data: one struct per function of a unit, one per block, and one per instruction.
 
@@ -75,9 +75,9 @@ instruction kind of this implementation's LIR, then every terminator kind.
 
 ## The region IR's additions
 
-[The region IR](ir.md) adds three instructions, block parameters and the out
-register. A hand-built unit holds them, and `compile/lir` answers none of them
-yet.
+[The region IR](ir.md) adds the Release, Param and Move instructions, block
+parameters and the out register. A hand-built unit holds them, and
+`compile/lir` answers none of them yet.
 
 | Where | Key | Value |
 |-------|-----|-------|
@@ -87,7 +87,7 @@ yet.
 | a Release | `:kind :release`, `:value` | the register of the value it releases |
 | a Param | `:kind :param`, `:dst`, `:index` | the register it writes, and the parameter's index |
 | a Move | `:kind :move`, `:value`, `:into` | the register of the value it moves, and the register of its container |
-| a StoreCaptureCell, a call at a resumed parameter | `:out` | the register of the value it takes out |
+| a StoreCaptureCell, a call at a resumed parameter, a call to a native that takes a value out and does not return it | `:out` | the register of the value it takes out |
 
 A block without `:params` takes no parameter, and a Jump or a Branch without
 an arguments key hands none. A Move without `:into` gives its value to the
@@ -108,18 +108,20 @@ is an element taken out of an argument.
 native that declares none. It is a struct: `:params` holds one mode per fixed
 parameter, `:rest` the mode of each argument past them or nil, and `:result`
 the kind. `:mutable` is true where the native declares its fresh result
-mutable, and false otherwise. For a native that declares by type, `:spec` is
-nil, and `:by-type` holds a struct from each type keyword that `type-of`
-answers to a signature in the same layout. It is nil for any other native.
+mutable, and false otherwise. `:takes` holds the index of the parameter the
+native takes a value out of, or nil. For a native that declares by type,
+`:spec` is nil, and `:by-type` holds a struct from each type keyword that
+`type-of` answers to a signature in the same layout. It is nil for any other
+native.
 
 | Mode | Written |
 |------|---------|
-| borrowed, returned, crosses, resumed | `:borrowed`, `:returned`, `:crosses`, `:resumed` |
+| borrowed, returned, copied, crosses, resumed | `:borrowed`, `:returned`, `:copied`, `:crosses`, `:resumed` |
 | stored into another parameter or into the fresh result | `[:stored [:param j]]`, `[:stored :result]` |
 
 | Kind | Written |
 |------|---------|
-| immediate, fresh, alias | `:immediate`, `:fresh`, `:alias` |
+| immediate, fresh, alias, taken | `:immediate`, `:fresh`, `:alias`, `:taken` |
 | itself, the payload of a parameter | `[:itself i]`, `[:payload i]` |
 
 ```lisp

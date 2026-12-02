@@ -23,7 +23,7 @@ records the refusal.
 | Call to a native with no declaration: no `:spec`, and no `:by-type` signature for the type proven of its first argument | [signatures](signature.md) refuse it |
 | Call whose callee is a register | the callee is a value whose signature the verifier cannot read ([signatures](signature.md)), and a call to a parameter waits for the choice it names ([indirect](indirect.md)) |
 | Call to a closure that no claim names | no signature says what the call does with its arguments or its result ([the verifier](verifier.md)) |
-| StoreCaptureCell, or a call at a resumed parameter, with no `:out` | the value it takes out has no register for a Release to name ([the region IR](ir.md)) |
+| StoreCaptureCell, a call at a resumed parameter, or a call to a native that takes a value out and does not return it, with no `:out` | the value it takes out has no register for a Release to name ([the region IR](ir.md)) |
 
 A refusal is `[what p]`: `what` is the kind, or the native's name for a call to
 a native with no declaration.

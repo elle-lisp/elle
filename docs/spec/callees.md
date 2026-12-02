@@ -47,9 +47,12 @@ payload result `payload(d, y, p)`. A fresh result gives `alloc(d, p)`, and a
 fresh immutable result also gives `immutable(d)` and `operand(y, d, p)` for
 each argument at a returned parameter. A parameter stored into a place gives
 `store(y, c, p)`, `c` the argument `j` for `[:param j]` or `d` for `:result`.
+A copied parameter gives `copy(y, d, p)`. A parameter the native takes a value
+out of gives `remove(v, y, p)`, `v` being `d` for a taken result and the call's
+`:out` register for any other.
 
 A native's declaration also gives the signature rows that [call](call.md)
-reads under the callee's name, where no fact above covers them:
+reads under the callee's name, where no fact above covers them. They are
 `returned(f, i)` for each returned parameter of an alias result, and
 `itself(f, i)` for an itself result. The verifier reads these rows from the
 declaration, so no claim names a native ([the verifier](verifier.md)).

@@ -6,7 +6,7 @@ How a call removes what its callee removes out of an argument, and refuses a val
 
 [Signatures](signature.md) state the Removing call rule in words, and
 [call](call.md) the other facts a call gives. [Removal](removal.md) holds the
-waits for a removal inside one function and derives `ref` and `lives`.
+waits for a removal inside one function and derives `unit`, `ref` and `lives`.
 [Return](return.md) derives `is`, [datalog](datalog.md) `dies`, and
 [liveness](liveness.md) `live-as`.
 
@@ -33,8 +33,8 @@ before the call.
 | Removing call | `inside(z, p) :- call(r, f, p), arg(z, j, p), removes(f, [:param j]).` |
 | Removing call | `inside(n, p) :- call(r, f, p), removes(f, [:free n]).` and `free(n)` |
 | Removing call | `inside(f, p) :- call(r, f, p), removes(f, :closure).` |
-| Removing call | `refused(x, p) :- inside(y, p), dies(x, y, p), next(p, q), live-as(x, q).` |
-| Removing call | `refused(c, p) :- inside(y, p), dies(e, y, p), ref(e, c), next(p, q), lives(c, q).` |
+| Removing call | `refused(x, p) :- inside(y, p), unit(x, y, p), next(p, q), live-as(x, q).` |
+| Removing call | `refused(c, p) :- inside(y, p), unit(e, y, p), ref(e, c), next(p, q), lives(c, q).` |
 
 A function removes out of its parameter where a step of it, or a call it makes,
 removes out of the parameter or out of a value under it. So a function that
@@ -43,9 +43,9 @@ too. A removal out of a capture is a removal out of the closure, as a store
 into one is ([free](free.md)). A removal out of a definition makes that
 definition a free name of the caller.
 
-The callee releases what it removes at its last use there, or hands it on, and
-no wait in the caller can move that release. A read names a new value, so each
-value under the argument at the call may be the one removed
+A callee that keeps what it removes releases it at its last use there, or
+hands it on, and no wait in the caller can move that release. Each value in the
+unit of the argument at the call may be the one removed, or lie under it
 ([removal](removal.md)). The Borrow before release rule therefore refuses each
 such value that is live after the call. It also refuses each container that
 refers to one, under the Internal reference rule, while that container lives.
@@ -181,8 +181,12 @@ not. [Removers](removers.md) holds the calls to them that the rule refuses:
 
 ## Not written yet
 
-- A callee that returns what it removes. Its call could remove the result out
-  of the argument, so the Removal rule's waits would hold in the caller, as
-  they hold for a `pop` inside one function.
+- The Taken result rule of [signatures](signature.md). A callee that returns
+  what it takes out gives its caller a removal of the result out of the
+  argument. The Removal waits rule then holds in the caller, as it holds for a
+  `pop` inside one function. The module here reads such a callee as one that
+  keeps the value.
+- The refusal of a value that borrows from the unit and is no member of it
+  ([removal](removal.md)).
 - The rounds of a group for `removes`, as [steps](steps.md) writes them for
   `stored`.

@@ -1,6 +1,6 @@
 # The facts of the region IR
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 The facts each instruction of the region IR gives, beside its point, its uses and its call.
 
@@ -29,8 +29,8 @@ scrutinee it reads, `c` a cell, and `i` an index.
 | MakeClosure | `alloc(d, p)`, and `capture(x, d, p)` for each capture `x` |
 | List | `alloc(d, p)`, `immutable(d)`, and `operand(x, d, p)` for its head and its tail |
 | MakeArrayMut | `alloc(d, p)`, `built(d, p)`, and `operand(x, d, p)` for each element |
-| Freeze, StructRest, ArraySliceFrom | `alloc(d, p)`, `immutable(d)` and `operand(s, d, p)`: a fresh immutable copy borrows what it holds from `s`, as `%freeze`'s signature says at a call |
-| Thaw, ArrayMutSliceFrom | `alloc(d, p)`, `built(d, p)` and `operand(s, d, p)`: a fresh mutable copy stores what it holds from `s`, as `%thaw`'s signature says at a call |
+| Freeze, StructRest, ArraySliceFrom | `alloc(d, p)`, `immutable(d)` and `copy(s, d, p)` |
+| Thaw, ArrayMutSliceFrom | `alloc(d, p)`, `built(d, p)` and `copy(s, d, p)` |
 | MakeCaptureCell | `alloc(d, p)`, `built(d, p)` and `operand(x, d, p)` for its value |
 | LoadCaptureCell | `read(d, c, p)` |
 | StoreCaptureCell | `store(x, c, p)` and `remove(o, c, p)`, `o` its out register |
@@ -51,7 +51,9 @@ scrutinee it reads, `c` a cell, and `i` an index.
 A type check is a kind whose name starts with Is.
 
 A cell is a container of one value, so an overwrite takes the old value out,
-as `put` does in [datalog](datalog.md).
+as `put` does in [datalog](datalog.md). A copy holds what its source holds,
+and the Copy rule of [the ownership rules](ownership.md) reads
+`copy(s, d, p)`, as it does at a call to a native that copies.
 
 ## The module
 
@@ -227,5 +229,5 @@ fence below is a unit and its facts:
 
 ## Not written yet
 
-- The facts of the error exit of an instruction that raises, such as
+- The facts of the error exit of an instruction that emits an error, such as
   FirstDestructure on a value that is not a pair.

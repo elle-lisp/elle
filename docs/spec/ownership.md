@@ -20,12 +20,14 @@ The rules that say who owns each heap value at each point of a program, and whic
 | Store inside a unit | A store into a container of a value its fiber does not own is accepted only when the value's region already dies with that container's region, and any other such store is refused. |
 | Back reference | A store of a value its fiber owns into a container that dies with the value moves nothing. The container refers to the value inside the unit, and the value is released no earlier than the death of that container. |
 | Removal | A removal or an overwrite takes a value out of its container, and the fiber that does it then owns the value, so the value is released at its last use. |
+| Removal waits | A value taken out of a container is released no earlier than the last use of each value that borrowed from the container's unit at the removal. Values under a parameter, a capture or a definition count as one unit. |
 | Removed reference | A container that a store made refer to a value, under the Store inside a unit rule or the Back reference rule, holds a reference it does not own. A removal or an overwrite out of that container is refused, since the value taken out may be the reference. |
 | Made anew | A step that makes or takes out a value ends each hold on the value made before under its name. |
 | Internal reference | A reference that a store makes under the Store inside a unit rule is a borrow that lasts while its container lives, so a value removed from a unit is released no earlier than the death of every container that still refers to it. |
 | Container waits | A container is released no earlier than the last use of any value borrowed from it. |
 | Borrow before release | A borrow ends before its owner releases the value, and a program where a borrow can outlive that release is refused. |
 | Allocation operand | An immutable value borrows each heap operand its fiber does not own from that operand's owner, and that owner's release waits for the value's last use; every other heap operand is stored. |
+| Copy | A step that copies a container makes a value that holds what its source holds. Where the fiber holds the source and uses it no more, the copy takes what the source held and the source is no more. Elsewhere the copy borrows from the source: a removal out of the copy reads, and a removal out of the source waits for the copy. |
 | Waits follow a store | Where a container holds a value, each wait on what the value borrows holds while that container is live, or while a container that holds it is. |
 | Borrowing container | A container that a step builds from its operands is borrowing where the Store inside a unit rule would refuse a store into it. A store into it then borrows the value, whose owner waits for it, and a removal from it reads. |
 | Borrowing in view | A step that stores a borrowing container, makes it an operand or captures it is refused. So is a call that passes it to an owning parameter, or to one its callee may return under another name. A value that is a borrowing container on one path and another heap value on another is refused. |
@@ -40,6 +42,32 @@ builds `acc`, the Borrowing container rule makes it borrow `item` instead, as
 the Allocation operand rule makes `(pair (first c) acc)` borrow over a list.
 [View](view.md) says why a borrowing container stays where its class
 is read.
+
+A unit is a value its fiber holds, with each value that dies with it. A read
+names a new value, so the rules cannot say which member of a unit a removal
+takes out. Take `(def e1 (get a 0))`, `(def x (get e1 0))` and
+`(def e2 (get a 0))`. The value that `(pop e2)` takes out may be `x`, so it
+waits for the last use of `x`. Nor can a function say whether two values it did
+not make lie in one container, so those values count as one unit.
+
+A value borrows from a unit where a member of the unit would stay live if that
+value alone were used ([the principles](principles.md)). So the Removal waits
+rule covers a value read out of the unit, a copy of a member, an immutable
+value with an operand there, and a call's result that borrows from an argument
+there. The container itself holds the removed value no more, and neither does
+a container it dies with, so a use of either holds no release.
+
+`freeze`, `thaw` and a rest pattern over an array or a struct each make a copy,
+and so does a call to a native that declares one
+([signatures](signature.md)). The Copy rule chooses once, in a first pass, as
+the Hand-over at last use rule does. A mutable copy that borrows is a borrowing
+container, and an immutable one borrows as the Allocation operand rule says.
+So after `(def s (freeze m))`, the value that `(pop m)` takes out waits for the
+last use of `s`.
+
+[Removal](removal.md) writes the Removal waits rule for each member of the
+unit. No document writes the Copy rule as Datalog yet, nor the wait for a value
+that borrows from the unit and is no member of it.
 
 ## Closures and parameters
 

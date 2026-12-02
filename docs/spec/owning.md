@@ -1,6 +1,6 @@
 # Borrowing across a call, in Datalog
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 How a borrowing result and an owning parameter carry a container's class across a call, as Datalog that runs on proof.
 
@@ -49,9 +49,11 @@ value where the container is borrowing. A store of a value the callee made
 would put a value the container owns beside its borrows, so it makes the
 parameter owning.
 
-No native's parameter is owning. A native that removes from an argument has no
-declaration ([signatures](signature.md)), and a stored or a crossing mode gives
-the caller a store or a crossing of its own.
+No native's parameter is owning. A native that takes a value out of an
+argument gives the caller a removal of its own ([signatures](signature.md)).
+A stored or a crossing mode gives the caller a store or a crossing of its own
+in the same way. A callee that returns what it takes out still reads the
+parameter as owning, since its caller releases the result.
 
 `bw` returns `a`, which borrows from `coll`, so its result is a borrowing
 container. In `take`, the result `r` of `bw` is one too, so the pop reads `e`

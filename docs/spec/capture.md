@@ -21,7 +21,7 @@ release, and [removal](removal.md) adds the waits a removal needs.
 | Immutable capture | `live(x, p) :- capture(x, k, a), immutable(x), reached(k, p).` |
 | Mutable capture | `gone(x, q) :- released(x, p, q).` |
 | Mutable capture | `gone(x, q) :- dies(x, w, p), released(w, p, q).` |
-| Mutable capture | `gone(x, q) :- remove(r, c, p0), owned(x, c, p0), released(r, p, q).` |
+| Mutable capture | `gone(x, q) :- remove(r, c, p0), unit(x, c, p0), released(r, p, q).` where `unit` is [removal](removal.md)'s |
 | Mutable capture | `gone(x, q2) :- gone(x, q), next(q, q2), not defined(x, q).` where `defined` is `alloc`, `read`, `remove` or `pass` |
 | Mutable capture | `late(x, k, a) :- capture(x, k, a), gone(x, q), reached(k, q).` |
 | Mutable capture | `store(x, k, a) :- late(x, k, a), not immutable(x).` |

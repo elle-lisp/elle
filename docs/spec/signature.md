@@ -32,6 +32,7 @@ A result has one of these kinds, and a fresh result may also borrow:
 | Itself | the value is one parameter's argument, which the callee returns on every path and does not store |
 | Alias of a parameter | the value is borrowed from that argument's owner |
 | Borrow through a free name | the value is borrowed from an owner the function reaches through a free name |
+| Taken out of a place | the callee took the value out of a parameter, a capture or a definition, and the caller's fiber owns it |
 
 A free name is a name the function does not bind: a module-level definition
 or a capture. The closure that `make` returns, in the examples after the rules,
@@ -65,7 +66,8 @@ the result borrows from the closure itself.
 | Closure called | A closure value holds an instance of its code for each choice a call through it makes, and the site that passes the closure names those instances. Sink, Aliased arguments and Owner not passed cover the closure being called as they cover an argument. |
 | Borrowing result | A function's result is borrowing where it returns a borrowing container, and a call to it then gives a borrowing container. |
 | Owning parameter | A parameter is owning where the callee removes from it, crosses it, takes it where a borrowing container is refused, or stores into it a value it made; a call refuses a borrowing container there. |
-| Removing call | Where a callee removes a value out of a parameter, a capture or a definition, the call removes it out of the argument, the callee or that definition, and holds no release for it. A value that may be the removed one and is live after the call is refused. |
+| Taken result | Where a callee returns a value it took out of a parameter, a capture or a definition, the call is a removal out of the argument, the callee or that definition. The caller's fiber owns the result, and the Removal waits rule holds its release. |
+| Removing call | Where a callee keeps a value it takes out of a parameter, a capture or a definition, the callee's code holds that value's release. The call refuses each value that borrowed from the unit of the argument, the callee or that definition, and is live after the call. |
 
 [The region IR](ir.md) says what an instance is. [Calls in Datalog](call.md)
 writes the Call and Returned itself rules, and [return](return.md) the Return
@@ -83,7 +85,20 @@ rule, where a parameter that a result borrows from counts as returned.
 [Owner not passed](owner.md) the Owner not passed rule. [Owning](owning.md)
 writes the Borrowing result and Owning parameter rules, and
 [removing](removing.md) the Removing call rule. No document writes the Nothing
-stranded rule or the Closure called rule as Datalog yet.
+stranded rule, the Closure called rule or the Taken result rule as Datalog yet.
+
+A callee keeps a value it takes out where a return hands back another value:
+the callee releases the value, stores it or passes it on. The Taken result
+rule holds where every return hands back a value taken out of one place
+([the principles](principles.md)). So `(defn take [q] (pop q))` hands the
+popped value to its caller. A value the caller read out of the queue before
+the call may be that value, so the caller releases the result after that
+value's last use.
+
+`drop1` of [owning](owning.md) pops and returns nil, so it keeps the popped
+value and releases it. A call to `drop1` refuses a value read out of the
+argument's unit that is live after the call, since no wait in the caller can
+move the callee's release ([the ownership rules](ownership.md)).
 
 A fresh result that borrows is what `keep-first` returns. The pair is new, and
 its head is borrowed from the owner of `xs`, so that owner waits for `r`. A
@@ -182,8 +197,10 @@ signature instead. A native holds no release, so no parameter of one is sunk.
 
 | Rule | Statement |
 |------|-----------|
-| Native modes | A native's spec signature gives each parameter one mode: borrowed, stored into a place, returned, crosses (passed to another fiber) or resumed (a fiber the call resumes). |
-| Native result | A native's result has one kind: immediate, fresh, alias, itself, or the payload of one parameter; a returned parameter is what an alias or a fresh result borrows from, and itself names exactly one returned parameter. |
+| Native modes | A native's spec signature gives each parameter one mode: borrowed, stored into a place, returned, copied, crosses (passed to another fiber) or resumed (a fiber the call resumes). |
+| Native result | A native's result has one kind: immediate, fresh, alias, itself, taken, or the payload of one parameter; a returned parameter is what an alias or a fresh result borrows from, and itself names exactly one returned parameter. |
+| Native copy | A native whose fresh result holds what a parameter holds declares that parameter copied, and its call is a copy of the argument under the Copy rule. |
+| Native takes | A native declares the parameter it takes a value out of. The call is a removal out of that argument in the caller: the value lands in the call's result where the native returns it, and in the call's `:out` register otherwise. |
 | Native mutable result | A native's fresh result is immutable unless the native declares it mutable, and only a fresh result is declared mutable. |
 | Mutable result borrows nothing | A fresh mutable result borrows from no parameter, so its native returns none. |
 | Native places | A native stores a parameter into another parameter, `[:param j]`, or into its fresh result, `:result`; a native that stores into anything else has no declaration. |
@@ -196,6 +213,10 @@ A crossing parameter moves its value to another fiber, as an emit does
 `fiber/resume` declares its fiber resumed, its value crossing, and its result
 the payload of its fiber, and `fiber/value` declares the same result.
 
+`pop` returns the value it takes out, so its result is taken. `put` and `del`
+take out a value that no result holds, so each such call carries an out
+register ([the region IR](ir.md)). `%freeze` and `%thaw` copy their argument.
+
 A native that dispatches runs the method its argument's traits name, and a value
 with traits of its own may run a closure there. So only the step that makes a
 value proves its type: that value carries its type's default traits, whose
@@ -204,6 +225,7 @@ argument has no proven type has no declaration, and is refused. `first`
 declares by type, and `rest`, `length` and `get` declare nothing, so a call to
 one is refused.
 
-## Not decided
+## Not written yet
 
-- What a signature says of a native that removes an element from an argument.
+- The declaration of each native that takes a value out or copies, and the
+  facts that [the callees](callees.md) read from one.

@@ -44,7 +44,8 @@ live is refused.
 fiber holds, and a name that still reaches the value then borrows it from the
 new owner. A jump, a call or a crossing hands a value on where the giver uses
 it no more. Elsewhere the same step lends the value, or its receiver reads out
-of it.
+of it. A copy takes what its source held where the fiber holds the source and
+uses it no more, and elsewhere borrows it from the source.
 
 **Every chain of owners ends at a fiber.** No value dies with itself. A step
 that would make a value its own owner moves nothing, and makes a reference
