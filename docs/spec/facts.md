@@ -78,8 +78,8 @@ fences of [datalog](datalog.md) key them, and its `:refused` holds each refusal
       :list (empty? v)
       _ (native-fn? v)))
 
-  (defn function-facts [fun constants]
-    "The struct facts-of answers for FUN, numbering closure constants in CONSTANTS."
+  (defn function-facts [fun constants claimed]
+    "facts-of's struct for FUN under the CLAIMED callees, numbering closure constants in CONSTANTS."
     (def {:nodes nodes :next next :use use :pass pass :alloc alloc} (points fun))
     (def facts @{})
     (defn add [k t] (if (has? facts k) (push (get facts k) t) (put facts k @[t])))
@@ -94,7 +94,7 @@ fences of [datalog](datalog.md) key them, and its `:refused` holds each refusal
       (defn g [k] (get node k))
       (def [d s c] [(g :dst) (g :src) (g :cell)])
       (defn made [& ks] (add :alloc [d p]) (each k in ks (add k (if (= k :built) [d p] d))))
-      (def why (refusal fun writer constants node))
+      (def why (refusal fun writer constants claimed node))
       (if why
         (push refused [why p])
         (match (g :kind)
@@ -135,15 +135,15 @@ fences of [datalog](datalog.md) key them, and its `:refused` holds each refusal
     {:id (get fun :id) :name (get fun :name) :refused (freeze refused)
      :facts (from-pairs (map (fn [[k v]] [k (freeze v)]) (pairs facts)))})
 
-  (defn facts-of [unit]
-    "One struct per function of UNIT: its :id, :name, :facts and :refused."
+  (defn facts-of [unit claimed]
+    "One struct per function of UNIT under the CLAIMED callees: its :id, :name, :facts and :refused."
     (def constants @[])
-    (->array (map (fn [fun] (function-facts fun constants)) unit)))
+    (->array (map (fn [fun] (function-facts fun constants claimed)) unit)))
 
   (defn gives [unit & wants]
-    "A check that UNIT's functions give WANTS, one [facts refused] per function."
+    "A check that UNIT's functions give WANTS, one [facts refused] per function, claiming constant 0."
     (fn [_]
-      (def answers (facts-of unit))
+      (def answers (facts-of unit [[:constant 0]]))
       (and (= (length wants) (length answers))
            (all? (fn [i]
                    (def [facts refused] (get wants i))

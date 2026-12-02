@@ -15,7 +15,7 @@ moves the immutable `a` into the closure `k`, so a release of `a` is foreign
 and early, and in `child` the fiber value holds `k`. `late` releases `a` one
 step past the edge.
 
-In `native`, the call to `first` on a list reads the declaration for a list,
+In `alias`, the call to `first` on a list reads the declaration for a list,
 and no claim names `first`. So `r` is read out of `x`, the release of `x`
 before the use of `r` is early, and that use is stale.
 
@@ -30,6 +30,7 @@ holds a count instruction, which is refused the same way:
 ```lisp
 (fn []
   (def {:fence fence} ((import "../spec.md")))
+  (def {:native native} ((import "./form.md")))
   (def {:function function :make-block make-block :alone alone :step step :release release
         :ret ret :made made :spawn spawn} ((import "./points.md")))
   (def {:judges judges} ((import "./verifier.md")))
@@ -59,7 +60,7 @@ holds a count instruction, which is refused the same way:
                            (step :make-closure 2 :closure-id 1 :captures [1])
                            (release 1) (step :call 3 :func 2 :args []) (release 2)]
                           (ret 3))
-                   {})))
+                   {:claimed [[:closure 1]]})))
 
   ; x in 1, held by k, which fiber/new stores into f in 4 at 4; x released at 5; f used at 6
   ; and released at 7.
@@ -72,6 +73,15 @@ holds a count instruction, which is refused the same way:
     :facts [{:late [[0 1 2]]}]
     :check (judges (alone [(made 0) (step :length 1 :src 0) (step :const 2 :value nil) (release 0)]
                           (ret 1))
+                   {})))
+
+  ; x in 1 is a list; first in 2 is called on x at 3 into r in 3; x released at 4, r used at 5.
+  (def alias (fence 'alias :doc "A native's declaration gives its alias row with no claim."
+    :facts [{:early [[1 4]] :stale [[3 5]] :late [[1 5 6]]}]
+    :check (judges (alone [(step :const 0 :value nil) (step :list 1 :head 0 :tail 0)
+                           (step :value-const 2 :value (get (native "first") :fn))
+                           (step :call 3 :func 2 :args [1]) (release 1) (step :length 4 :src 3)]
+                          (ret 4))
                    {})))
 
   ; c in 0, x in 1, pushed into c at 2; e in 3 is read out of c; c released at 4, e used at 5.
@@ -111,5 +121,5 @@ holds a count instruction, which is refused the same way:
                           (ret 1))
                    {})))
 
-  {:fences [twice foreign stale early child late inner removed evaled counted]})
+  {:fences [twice foreign stale early child late alias inner removed evaled counted]})
 ```

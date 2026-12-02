@@ -43,10 +43,11 @@ Payload rule alone, `f` and `s` wait for `r`:
             (release 0) (step :length 2 :src 1) (release 1)]
            (ret 2)))
   (def claimed (fence 'claimed :doc "A callee claimed fresh gives the fiber its result."
-    :facts [[{}] [{:foreign [[1 4]]}]]
-    :check (fn [[with without]]
-             (and ((judges claimed-unit {:fresh [[:closure 1]]}) with)
-                  ((judges claimed-unit {}) without)))))
+    :facts [[{}] [{:foreign [[1 4]]}] [{:refused [[:call 1]] :foreign [[1 4]]}]]
+    :check (fn [[with without uncovered]]
+             (and ((judges claimed-unit {:fresh [[:closure 1]] :claimed [[:closure 1]]}) with)
+                  ((judges claimed-unit {:claimed [[:closure 1]]}) without)
+                  ((judges claimed-unit {}) uncovered)))))
 
   ; x in 0 is the cell c's value at 1; y in 2 overwrites it at 3, which takes x out into o in 3;
   ; o released at 4, c at 5.
@@ -59,7 +60,7 @@ Payload rule alone, `f` and `s` wait for `r`:
                    {})))
 
   (def resume-fn (get (native "fiber/resume") :fn))
-  (def fresh {:fresh [[:closure 1]]})
+  (def fresh {:fresh [[:closure 1]] :claimed [[:closure 1]]})
   ; k in 0 is called at 1 into the fiber value f in 1, claimed fresh; k released at 2;
   ; fiber/resume in 2 at 3.
   (def opening [(step :make-closure 0 :closure-id 1 :captures []) (step :call 1 :func 0 :args [])

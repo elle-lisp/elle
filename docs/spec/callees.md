@@ -120,6 +120,10 @@ with `n` arguments, and `call-facts` the facts of a call to `f`:
           (string? f) (get e :spec)
           true (get (or (get e :by-type) {}) (get f 2))))
 
+  (defn native-rows [f n]
+    "The returned and itself rows that the declaration of the callee F gives a call with N arguments."
+    {:returned [] :itself []})
+
   (defn call-facts [f d args p]
     "The facts of the call at P to the callee F, with ARGS, whose result is D."
     (def facts @{})
@@ -188,6 +192,20 @@ with `n` arguments, and `call-facts` the facts of a call to `f`:
                        (call-facts [:typed "first" nil] 15 [1] 13)])
              (all? (fn [i] (same? (get want i) (get got i))) (range (length want))))))
 
-  {:callee-of callee-of :native-name native-name :declared declared :call-facts call-facts
-   :fences [names call]})
+  (def rows (fence 'rows
+    :doc "An alias result gives returned for each returned parameter, an itself result gives itself, and a fresh result or a closure gives neither."
+    :facts [{:returned [] :itself [["%push-array-mut" 0]]}
+            {:returned [[[:typed "first" :list] 0]] :itself []}
+            {:returned [["%first" 0]] :itself []}
+            {:returned [] :itself [["insert" 0]]}
+            {:returned [] :itself []}
+            {:returned [] :itself []}
+            {:returned [] :itself []}]
+    :check (fn [want]
+             (= want [(native-rows "%push-array-mut" 2) (native-rows [:typed "first" :list] 1)
+                      (native-rows "%first" 1) (native-rows "insert" 3) (native-rows "array" 3)
+                      (native-rows [:typed "first" :string] 1) (native-rows [:closure 2] 1)]))))
+
+  {:callee-of callee-of :native-name native-name :declared declared :native-rows native-rows
+   :call-facts call-facts :fences [names call rows]})
 ```

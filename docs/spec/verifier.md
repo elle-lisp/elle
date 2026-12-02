@@ -206,7 +206,7 @@ to hold:
   (defn verify [unit sigs]
     "One struct per function of UNIT: its :id, :name, :refused and each check's verdicts,
      under the callees' claimed signatures SIGS."
-    (def all (facts-of unit))
+    (def all (facts-of unit (get sigs :claimed [])))
     (->array (map (fn [i]
                     (def f (get all i))
                     (merge {:id (get f :id) :name (get f :name) :refused (get f :refused)}

@@ -87,7 +87,7 @@ pushes it into `out`, which borrows it, and no pass makes `xs` again
                            (step :value-const 2 :value (get (native "first") :fn))
                            (step :call 3 :func 2 :args [1]) (step :length 4 :src 3) (release 1)]
                           (ret 4))
-                   {:returned [[[:typed "first" :list] 0]]})))
+                   {})))
 
   ; x in 0 is the parameter; the cell c in 1 borrows x from step 1; c used at 2 and released at 3.
   (def celled (fence 'celled :doc "A cell that borrows a parameter is accepted."

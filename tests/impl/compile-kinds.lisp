@@ -1,5 +1,5 @@
 (elle/epoch 19)
-# audited: 2026-11-29
+# audited: 2026-12-01
 # compile/kinds names every kind compile/lir gives, and the spec's facts and glean each know every one of them.
 # docs/spec/form.md
 # docs/spec/facts.md
@@ -105,7 +105,7 @@
                (make-block 0 [param node] ret)) (make-block 1 [] ret)] :params 1))
 
 (each kind in kinds
-  (def [ok? _] (protect (facts-of [(one-of kind)])))
+  (def [ok? _] (protect (facts-of [(one-of kind)] [])))
   (assert ok? (string "facts-of gives the facts of " kind ", or its refusal"))
   (assert (known? kind) (string "glean knows " kind)))
 

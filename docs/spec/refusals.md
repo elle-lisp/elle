@@ -80,7 +80,7 @@ claims cover the callee and do not claim that it removes, nothing is refused:
                            (step :call 3 :func 2 :args []) (release 2)
                            (step :call 4 :func 1 :args []) (release 1)]
                           (ret 4))
-                   {})))
+                   {:claimed [[:closure 1] [:closure 2]]})))
 
   ; a in 0, c in 1; the then arm makes v in 2 and hands it to r in 3; the else arm hands a to r;
   ; r returned at 6.
@@ -106,7 +106,7 @@ claims cover the callee and do not claim that it removes, nothing is refused:
                                (make-block 2 [(step :call 6 :func 3 :args []) (release 3)
                                               (step :length 7 :src 2) (release 2)]
                                            (ret 7))] :params 1)]
-                   {})))
+                   {:claimed [[:closure 1]]})))
 
   ; w in 0 crosses at the Emit at 1; the resume value in 1 is released at 2; w used at 3.
   (def crossing (fence 'crossing :doc "A value used after it crosses is refused."
@@ -128,8 +128,8 @@ claims cover the callee and do not claim that it removes, nothing is refused:
                                (step :call 5 :func 4 :args [0]) (release 4)
                                (step :length 6 :src 3) (release 0)]
                               (ret 6)))
-             (and ((judges unit {:removes [[[:closure 1] [:param 0]]]}) want)
-                  ((judges unit {}) [{}])))))
+             (and ((judges unit {:removes [[[:closure 1] [:param 0]]] :claimed [[:closure 1]]}) want)
+                  ((judges unit {:claimed [[:closure 1]]}) [{}])))))
 
   {:fences [boxed again joined shared itself outlives crossing removing]})
 ```
