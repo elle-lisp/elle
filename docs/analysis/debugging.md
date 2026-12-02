@@ -1,6 +1,6 @@
 # Debugging and introspection
 
-<!-- audited: 2026-11-27 -->
+<!-- audited: 2026-12-02 -->
 
 How to print a program's values, inspect a closure, time work, read what the process cost, and trace a subsystem.
 
@@ -47,9 +47,10 @@ native primitive such as `clock/monotonic` is not a closure.
 capability, and a fiber denied `:inspect` cannot call it
 ([bits](../signals/bits.md)).
 
-The VM counts a closure's calls only while the JIT is on, or under `--wasm=N`.
-An `mlir` or `wasm` build starts with the JIT off ([config](../config.md)), so
-there `call-count` answers `0` for a closure the program has called. A call
+The VM counts a closure's calls only while the JIT or the MLIR tier is on, or
+under `--wasm=N`. An `mlir` build starts with its MLIR tier on and the JIT
+off, and a `wasm` build with the JIT off ([config](../config.md)). So a `wasm`
+build's `call-count` answers `0` for a closure the program has called. A call
 the compiler can see becomes the callee's body
 ([grafting a call](../impl/graft.md)), so the VM counts no call for it. A
 call through `apply`, or through a binding the compiler cannot resolve to the
@@ -83,8 +84,9 @@ function, reaches the closure and is counted.
 (assert (> (fn/bytecode-size add) 0))
 (apply add [1 2])
 (apply add [3 4])
-(assert (= (call-count add) (if (vm/config :jit) 2 0))
-        "the VM counted both calls through apply, if the JIT is on")
+(assert (= (call-count add)
+           (if (or (vm/config :jit) (vm/config :mlir)) 2 0))
+        "the VM counted both calls through apply, if a compiled tier is on")
 (assert (= (call-count 42) 0) "a value that is not a closure counts no calls")
 ```
 
