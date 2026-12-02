@@ -1,6 +1,6 @@
 // audited: 2026-12-01
 //! Tests for a source that opens with a shebang line: the lexer reads it as a
-//! comment, so every span and line below it names the file as it stands.
+//! comment, so a span below it indexes the file.
 //!
 //! docs/syntax.md
 //! docs/impl/reader.md
