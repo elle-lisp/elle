@@ -230,6 +230,14 @@ fn decimal_negative_integer() {
 }
 
 #[test]
+fn a_sign_starts_a_number_only_before_a_digit() {
+    assert!(matches!(lex_single("+7"), Token::Integer(7)));
+    for symbol in ["-", "+", "-x", "->", "+inf"] {
+        assert_eq!(lex_single(symbol), Token::Symbol(symbol));
+    }
+}
+
+#[test]
 fn decimal_zero() {
     assert!(matches!(lex_single("0"), Token::Integer(0)));
 }
