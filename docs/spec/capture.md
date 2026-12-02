@@ -65,7 +65,8 @@ used after the last use of `a` in the same pass, so the capture is late:
 (fn []
   (def proof ((import "std/proof")))
   (def {:fence fence} ((import "../spec.md")))
-  (def {:ownership ownership :units units :refusals refusals :steps steps}
+  (def {:ownership ownership :units units :refusals refusals :steps steps
+        :fiber-held fiber-held}
     ((import "./datalog.md")))
   (def {:liveness liveness :operand operand :defined-in defined-in :reached-of reached-of}
     ((import "./liveness.md")))
@@ -115,20 +116,28 @@ used after the last use of `a` in the same pass, so the capture is late:
     (map (fn [[q x]] [x q]) (proof:elements (proof:complete gone))))
 
   (defn with-captures [facts & waits]
-    "FACTS with a store for each late capture, read from the first pass with WAITS, and with
-     each jump whose value is live after it as a read."
+    "FACTS with the store each late capture makes, read from the first pass with WAITS, and
+     with each jump whose value is live after it as a read."
     (def owned (ownership facts))
     (def live-r (liveness facts owned removal operand ...waits))
     (def gone (proof:relation (map (fn [xq] [xq true])
                                    (gone-of facts owned (released-from facts owned live-r)))))
-    (def mutable (proof:antijoin (proof:relation (map (fn [[x k a]] [x [k a]]) (get facts :capture [])))
-                                 (proof:relation (get facts :immutable []))
-                                 (fn [x [k a]] [k [x a]])))
-    ; late(x, k, a) :- capture(x, k, a), not immutable(x), gone(x, q), reached(k, q).
-    (def k-live (proof:join mutable (reached-of facts owned live-r) (fn [k [x a] q] [[x q] [k a]])))
-    (def late (proof:join k-live gone (fn [[x q] [k a] _] [x k a])))
-    (handed-over (put facts :store (concat (get facts :store []) (proof:elements late)))
-                 removal operand captured ...waits))
+    (def caps (proof:relation (map (fn [[x k a]] [k [x a]]) (get facts :capture []))))
+    ; late(x, k, a) :- capture(x, k, a), gone(x, q), reached(k, q).
+    (def k-live (proof:join caps (reached-of facts owned live-r) (fn [k [x a] q] [[x q] [k a]])))
+    (def late (proof:join k-live gone (fn [[x q] [k a] _] [x [k a]])))
+    (def immutable (proof:relation (get facts :immutable [])))
+    ; store(x, k, a) :- late(x, k, a), not immutable(x).
+    (def mutable (proof:elements (proof:antijoin late immutable (fn [x [k a]] [x k a]))))
+    (def candidate (proof:join late (proof:map immutable (fn [x] [x true]))
+                               (fn [x [k a] _] [[x a] k])))
+    (defn storing [stores]
+      (put facts :store (concat (get facts :store []) mutable stores)))
+    ; store(x, k, a) :- late(x, k, a), immutable(x), owned(x, :fiber, a).
+    (def held (fiber-held (ownership (storing (map (fn [[[x a] k]] [x k a])
+                                                   (proof:elements candidate))))))
+    (def kept (proof:join candidate (proof:map held (fn [xa] [xa true])) (fn [[x a] k _] [x k a])))
+    (handed-over (storing (proof:elements kept)) removal operand captured ...waits))
 
   (defn judged [facts & waits]
     "The releases of FACTS under every rule and WAITS, once the late captures are stores."
