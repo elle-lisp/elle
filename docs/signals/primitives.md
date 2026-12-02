@@ -1,6 +1,6 @@
 # Fiber Primitives
 
-<!-- audited: 2026-11-21 -->
+<!-- audited: 2026-12-01 -->
 
 User-facing fiber operations and patterns.
 
@@ -218,7 +218,7 @@ code made, with its frames, so the code around the call runs on with its own:
 (assert (= (fiber/resume squelched 41) (list :got 41 0)))   ; the 9 is gone
 
 (def evaluated
-  (fiber/new (fn [] (list :got (eval '(bound) {'bound bound-yield}) (depth)))
+  (fiber/new (fn [] (list :got (eval '(inner) {'inner bound-yield}) (depth)))
              |:yield :error|))
 (assert (= (get (fiber/resume evaluated) :error) :eval-error))
 (assert (= (fiber/resume evaluated 41) (list :got 41 0)))

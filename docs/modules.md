@@ -1,6 +1,6 @@
 # Modules
 
-<!-- audited: 2026-11-28 -->
+<!-- audited: 2026-12-01 -->
 
 Elle's modules: one form per file, loaded by a request that the enclosing handler answers, with every loader written in Elle over `eval`.
 
@@ -129,7 +129,8 @@ body of a function, and calls that function in a fiber. The compile resolves
 the primitives, the prelude, the standard library and the bindings an
 embedder registers, never what a REPL session defined, and expands macros and
 includes as any compile does ([macros.md](macros.md)). A compile error names
-the file and line the form came from. The fiber withholds the effect
+the file and line the form came from in its `:file` and `:line` fields
+([errors.md](errors.md#compile-errors)). The fiber withholds the effect
 capabilities, `:ambient`, `:import` and `:inspect`, so a primitive the form
 calls that needs one fails the load, naming the primitive. A refusal of the
 loader's own is a `:module-error`:
@@ -141,7 +142,7 @@ loader's own is a `:module-error`:
 (let [[ok? err] (protect (import/load-source "<doc>" "(def a 1) (fn [] a)"))]
   (assert (and (not ok?) (= :module-error (get err :error))) "two forms"))
 (let [[ok? err] (protect (import/load-source "<doc>" "(fn [] (undefined-name))"))]
-  (assert (and (not ok?) (string/contains? (get err :message) "<doc>:1:"))
+  (assert (and (not ok?) (= ["<doc>" 1] [err:file err:line]))
           "a compile error names the file and line"))
 (let [[ok? err] (protect (import/load-syntax '(sys/env "HOME")))]
   (assert (and (not ok?) (string/contains? (get err :message) "sys/env"))
