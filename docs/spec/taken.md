@@ -1,12 +1,13 @@
 # Values the fiber comes to hold, in the verifier
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-02 -->
 
 Hand-built units in which the fiber comes to hold a value that no step of the function makes, and the verdicts each one draws.
 
 [The verifier's checks](verifier.md) states the rules, and its module holds
 `verify`. [The points](points.md) holds the helpers that build each unit below,
-and [the region IR](ir.md) says where a step writes a value it takes out.
+and [the region IR](ir.md) says where a step writes a value it takes out. A
+Move gives each value taken out to the fiber ([moves](moves.md)).
 
 In `claimed`, the claims cover the closure that `k` holds, and their claim that
 its result is fresh makes the fiber hold `r`. Where the claims cover the
@@ -15,18 +16,18 @@ fiber's. Where they do not cover the closure, the call is refused, so `r` has
 no owner and its release is foreign. Each unit below that resumes a fiber
 value gets it from a callee claimed fresh.
 
-In `cell`, the overwrite at step 3 takes `x` out of the cell `c` into `o`. `o`
-has no use, so it is released at once, beside `c`.
+In `cell`, the overwrite at step 4 takes `x` out of the cell `c` into `o`. `o`
+has no use, so it is released after the Moves of the overwrite, beside `c`.
 
 In `taken`, nothing reads the payload of `f` after the resume at step 4, so `r`
 takes it out, and the fiber releases `r` after its use. The resume also takes
 the old payload out into `o`, which is released at once. In `kept`, no release
 names `o`, so the release the spec places after the resume is missing.
 
-In `replaced`, the call of `fiber/status` at step 7 uses `f`, so `r` borrows
+In `replaced`, the call of `fiber/status` at step 8 uses `f`, so `r` borrows
 the payload the resume at step 4 leaves, and has no release. That resume takes
 the payload before it out into `o1`, which is released at once. The resume at
-step 8 takes `r` out into `o2`, and ends the hold of `f` on `r`. So `f` and the
+step 9 takes `r` out into `o2`, and ends the hold of `f` on `r`. So `f` and the
 new payload `s` are released at once, and `o2` after the use of `r`. Under the
 Payload rule alone, `f` and `s` wait for `r`:
 

@@ -1,6 +1,6 @@
 # The points of the region IR
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-02 -->
 
 Where each step of the region IR lies, which step follows it, what it reads, and what a jump hands to a block's parameters.
 
@@ -27,8 +27,8 @@ runs only for a native callee.
 ## Uses
 
 Every register a step reads gives `use(v, p)` for the value it holds, a callee
-and a branch's condition included. A Release gives no use, and an argument a
-jump hands to a block parameter gives `pass` and no use.
+and a branch's condition included. A Release and a [Move](moves.md) give no
+use, and an argument a jump hands to a block parameter gives `pass` and no use.
 
 ## Terminators and block parameters
 
@@ -57,8 +57,9 @@ it from the Emit on.
 `points` answers a function's nodes in view order, each as `{:node n :term?
 b}`, beside its `:next`, `:use`, `:pass` and `:alloc` facts. `same?` compares
 two sets of facts. `function` and `make-block` build a hand-built unit, and
-`alone` a unit of one block. `step`, `release`, `ret` and `made` each build an
-instruction, and `spawn` the steps that make a fiber value. The helper is not
+`alone` a unit of one block. `step`, `release`, `move`, `ret` and `made` each
+build an instruction, and `spawn` the steps that make a fiber value and state
+its Moves. The helper is not
 named `block`, because a call to that name runs the special form:
 
 ```lisp

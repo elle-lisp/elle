@@ -1,6 +1,6 @@
 # Faults the verifier refuses
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-02 -->
 
 A hand-built unit for each fault the verifier refuses, and the verdicts each one draws.
 
@@ -22,6 +22,11 @@ before the use of `r` is early, and that use is stale.
 In `inner`, `e` is read out of `c`, so its region ends with the release of
 `c`. In `removed`, `x` may be the `r` that the pop takes out of `c`, so its
 region ends with the release of `r`, and `r` waits for `x`.
+
+In `unmoved`, no [Move](moves.md) states the store of `x` into `a` at the
+push. In `stray`, a Move of `x` into `a` follows no store. In its second unit,
+a step stands between the push and the Move of `x`, so that Move states
+nothing, and the store stays unmoved.
 
 In `evaled`, an eval passes the parameter `env` as its environment, so
 [refused](refused.md) refuses the eval, and no check finds a fault. `counted`

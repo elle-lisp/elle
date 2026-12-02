@@ -1,6 +1,6 @@
 # The judgment
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-02 -->
 
 How the language decides that a program is accepted: Datalog rules over the core forms, a verifier for the IR, and leek as the exact judge.
 
@@ -43,8 +43,8 @@ the claimed signatures of its callees. It makes these checks:
 - No use is reachable after its free.
 - Each borrow ends before its owner does.
 
-[The verifier's checks](verifier.md) states them as Datalog, beside one more:
-each release lies where the spec places it.
+[The verifier's checks](verifier.md) states them as Datalog, beside the
+checks that each release and each Move lies where the spec places it.
 
 The verifier is written in Elle. It reads the IR as data, and it shares no
 code with the compiler.

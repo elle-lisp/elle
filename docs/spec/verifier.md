@@ -1,11 +1,12 @@
 # The verifier's checks, in Datalog
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-02 -->
 
 How the verifier checks each release in a function of the region IR against the spec, and refuses what the ownership rules refuse.
 
 [The judgment](judgment.md) names the verifier's checks, and
-[the facts](facts.md) gives `release(v, p)` for each Release. [Release](release.md)
+[the facts](facts.md) gives `release(v, p)` for each Release and `move(v, c, p)`
+for each Move. [Release](release.md)
 derives `released(v, p, q)`, [liveness](liveness.md) derives `live`,
 [datalog](datalog.md) derives `owned`, and [removal](removal.md) derives
 `unit`.
@@ -13,7 +14,7 @@ derives `released(v, p, q)`, [liveness](liveness.md) derives `live`,
 | Derived | Holds when |
 |---------|------------|
 | `ended(v, q)` | on some path to step `q`, a release has ended the region of `v` |
-| `frees(v, q)` | a release of `v` lies at step `q`, or past it across only releases and edge points |
+| `frees(v, q)` | a release of `v` lies at step `q`, or past it across only releases, Moves and edge points |
 
 ## The rules
 
@@ -22,7 +23,8 @@ derives `released(v, p, q)`, [liveness](liveness.md) derives `live`,
 | Freed once | A release is refused where the region of its value has already ended on some path to it, or where the fiber does not hold the value. |
 | No use after free | A use is refused where the region of its value has ended on some path to it. |
 | Borrow before release | A release is refused where the spec keeps its value live after it, so no borrow outlives the release of its owner. |
-| Prompt release | A value the spec releases on the edge from p to q is refused unless its release lies at q, or past q across only releases and edge points. |
+| Prompt release | A value the spec releases on the edge from p to q is refused unless its release lies at q, or past q across only releases, Moves and edge points. |
+| Stated move | A change of owner that no Move states, and a Move that states none, are refused ([moves](moves.md)). |
 
 | Rule | Datalog |
 |------|---------|
@@ -37,13 +39,12 @@ derives `released(v, p, q)`, [liveness](liveness.md) derives `live`,
 | Prompt release | `late(v, p, q) :- released(v, p, q), not frees(v, q).` |
 | Prompt release | `frees(v, q) :- release(v, q).` |
 | Prompt release | `frees(v, q) :- release(w, q), next(q, r), frees(v, r).` |
+| Prompt release | `frees(v, q) :- move(w, c, q), next(q, r), frees(v, r).` |
 | Prompt release | `frees(v, e) :- edge(e), next(e, r), frees(v, r).` where `edge(e)` holds for each point `[:edge p l]` |
 
 `ended` is the `gone` of [captures](capture.md), read from the function's own
 releases in place of the spec's. It holds where the region has ended on some
-path, so a release or a use that a rule refuses is wrong on that path. A value
-stored into a container dies with it, so its region ends with the container's
-release.
+path, so a release or a use that a rule refuses is wrong on that path.
 
 `released`, `live` and `owned` are the spec's own, derived from the function's
 other facts. A Release gives no use ([the points](points.md)), so the spec
@@ -108,6 +109,8 @@ order:
 | `:stale` | `[v p]` for each use the No use after free rule refuses |
 | `:early` | `[v p]` for each release the Borrow before release rule refuses |
 | `:late` | `[v p q]` for each release the Prompt release rule finds missing |
+| `:unmoved` | `[v c p]` for each change of owner the Stated move rule finds no Move for |
+| `:stray` | `[v c q]` for each Move the Stated move rule refuses |
 | each key of the table above | each refusal of the ownership rules |
 
 The verifier accepts a function where each of these keys but `:id` and `:name`

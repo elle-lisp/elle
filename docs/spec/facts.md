@@ -1,14 +1,14 @@
 # The facts of the region IR
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-02 -->
 
 The facts each instruction of the region IR gives, beside its point, its uses and its call.
 
 [The region IR](ir.md) says what the IR holds, [the data form](form.md) how
 Elle code reads it, and [the principles](principles.md) how a value is named.
-[Datalog](datalog.md) and the documents it names define each fact below. They
-write the facts of the kernel forms by hand, and this document derives the
-same facts from a function of the IR. [The callees](callees.md) gives a call's
+[Datalog](datalog.md) and the documents it names define each fact below over
+the kernel forms, and this document derives them from a function of the IR.
+[The callees](callees.md) gives a call's
 facts, and [refused](refused.md) lists the kinds the verifier refuses.
 
 ## The rules
@@ -21,17 +21,15 @@ scrutinee it reads, `c` a cell, and `i` an index.
 |------|-------|
 | Param | `param(d, i)`, and no other fact |
 | Release | `release(v, p)`, and no other fact |
+| Move | the facts of [a Move](moves.md) |
 | Const | `immediate(d)` |
 | ValueConst | `immediate(d)` for an immediate or a native, and `free(d)` for any other value |
 | MaterializeConst | `alloc(d, p)` and `immutable(d)` |
 | LoadCaptureRaw | `free(d)` and `captured(d)`, at an index below the capture count |
 | LoadSelf | `free(d)` |
 | MakeClosure | `alloc(d, p)`, and `capture(x, d, p)` for each capture `x` |
-| List | `alloc(d, p)`, `immutable(d)`, and `operand(x, d, p)` for its head and its tail |
-| MakeArrayMut | `alloc(d, p)`, `built(d, p)`, and `operand(x, d, p)` for each element |
-| Freeze, StructRest, ArraySliceFrom | `alloc(d, p)`, `immutable(d)` and `copy(s, d, p)` |
-| Thaw, ArrayMutSliceFrom | `alloc(d, p)`, `built(d, p)` and `copy(s, d, p)` |
-| MakeCaptureCell | `alloc(d, p)`, `built(d, p)` and `operand(x, d, p)` for its value |
+| List, Freeze, StructRest, ArraySliceFrom | `alloc(d, p)`, `immutable(d)`, and `operand(x, d, p)` for its head and its tail, or for its source |
+| MakeArrayMut, MakeCaptureCell, Thaw, ArrayMutSliceFrom | `alloc(d, p)`, `built(d, p)`, and `operand(x, d, p)` for each element, for its value, or for its source |
 | LoadCaptureCell | `read(d, c, p)` |
 | StoreCaptureCell | `store(x, c, p)` and `remove(o, c, p)`, `o` its out register |
 | First, Rest, FirstOrNil, RestOrNil, FirstDestructure, RestDestructure, ArrayMutRefDestructure, ArrayMutRefOrNil, StructGetOrNil, StructGetDestructure | `read(d, s, p)`, `s` the container |
@@ -51,9 +49,7 @@ scrutinee it reads, `c` a cell, and `i` an index.
 A type check is a kind whose name starts with Is.
 
 A cell is a container of one value, so an overwrite takes the old value out,
-as `put` does in [datalog](datalog.md). A copy holds what its source holds,
-and the Copy rule of [the ownership rules](ownership.md) reads
-`copy(s, d, p)`, as it does at a call to a native that copies.
+as `put` does in [datalog](datalog.md). A copy names its source as an operand.
 
 ## The module
 
@@ -231,3 +227,5 @@ fences of [datalog](datalog.md) key them, and its `:refused` holds each refusal
 
 - The facts of the error exit of an instruction that emits an error, such as
   FirstDestructure on a value that is not a pair.
+- The `copy(s, d, p)` a copy gives in place of its operand, which the Copy rule
+  of [the ownership rules](ownership.md) reads.

@@ -1,6 +1,6 @@
 # Units the ownership rules refuse
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-02 -->
 
 A hand-built unit for each refusal of the ownership rules that the verifier answers, with each release where the spec places it.
 
@@ -8,7 +8,8 @@ A hand-built unit for each refusal of the ownership rules that the verifier answ
 `verify`. [The points](points.md) holds the helpers that build each unit below,
 and [faults](faults.md) holds a unit for each fault of the checks.
 
-Each unit places its releases where the spec does, so no check finds a fault.
+Each unit places its releases and its [Moves](moves.md) where the spec does,
+so no check finds a fault.
 In `boxed`, the cell `c` borrows the parameter `x`, so the push
 of `c` into `w` is refused ([view](view.md)). In `again`, each pass
 makes `m` while `x` still carries the `h` read out of the last `m`, so the
@@ -25,8 +26,8 @@ after the Emit hands it to the parent. In `removing`, `x` is read out of `c`
 before a call whose callee removes out of `c`, and is used after it. Where the
 claims cover the callee and do not claim that it removes, nothing is refused.
 
-In `referred`, the push at step 3 is a back store, so `b` refers to `a`, and
-the pop out of `b` at step 4 is refused ([reference](reference.md)). In
+In `referred`, the push at step 4 is a back store, so `b` refers to `a`, and
+the pop out of `b` at step 5 is refused ([reference](reference.md)). In
 `strands`, the pair `r` borrows `x`, which is read out of `a`, so `a` is live
 at the exit, and the fiber still holds it ([stranded](stranded.md)):
 

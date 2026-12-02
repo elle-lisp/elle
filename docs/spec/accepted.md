@@ -1,11 +1,13 @@
 # Units the verifier accepts
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-02 -->
 
-Hand-built units whose releases each lie where the spec places them, so the verifier's checks refuse none of them.
+Hand-built units whose releases and Moves each lie where the spec places them, so the verifier's checks refuse none of them.
 
 [The verifier's checks](verifier.md) states the rules, and its module holds
 `verify`. [The points](points.md) holds the helpers that build each unit below.
+A Move follows each store of a value the fiber holds, and each removal
+([moves](moves.md)).
 
 In `clean`, each arm releases what it no longer uses on entry or after its
 last use, and the `then` arm releases `a` and `b` in one run. In `edge`, the
@@ -15,11 +17,12 @@ that takes one, so the release of `a` lies at that block's first step.
 `returned` holds no release of the array it returns, and `crossed` none of the
 array its Emit hands to the parent. In `spawned`, `fiber/new` stores `k` into
 the fiber value `f`, and the late capture moves the immutable `x` into `k`, so
-`x` has no release and dies with `f`. In `knotted`, the push at step 3 stores
-`a` into `b`, which `a` holds, so it is a back store ([back](back.md)), and the
-fiber keeps `a` and releases it after its use at step 4. In `popped`, the pop
-at step 4 takes `r` out of `a`, and `r` may be `b`, which refers to `a`. So `a`
-waits while `r` is reached, and both are released after the use of `x`.
+`x` has no release and dies with `f`. In `knotted`, the push at step 4 stores
+`a` into `b`, which `a` holds, so it is a back store ([back](back.md)) with no
+Move, and the fiber keeps `a` and releases it after its use at step 5. In
+`popped`, the pop at step 5 takes `r` out of `a`, and `r` may be `b`, which
+refers to `a`. So `a` waits while `r` is reached, and both are released after
+the use of `x`.
 
 In `typed`, a List makes `x`, so the call to `first` reads the declaration for
 a list, which no claim names, and `x` is released after the use of the element

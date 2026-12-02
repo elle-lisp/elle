@@ -1,6 +1,6 @@
 # Moves in the region IR
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-02 -->
 
 A design, not yet built: a Move is the one instruction of the region IR that changes the owner of a value.
 
@@ -8,7 +8,8 @@ A design, not yet built: a Move is the one instruction of the region IR that cha
 gives its fields. [The ownership rules](ownership.md) decide which programs
 the language accepts, from the core forms. The IR states each change of owner
 that the lowering makes, so [leek](../../src/leek/overview.md) runs it and
-[the verifier](judgment.md) checks it, and neither infers it.
+[the verifier](judgment.md) checks it against the rules, and leek infers no
+owner.
 
 ## The instruction
 
@@ -54,20 +55,17 @@ So the lowering writes a Move for each store that the ownership rules derive:
 
 A callee writes no Move of its own parameter. A parameter's owner is outside
 the function, so its caller writes the Move that the callee's signature asks
-for. A step that takes out a value no register receives, such as an
-overwrite, leaves the value with its old owner. The lowering reads such a value
-into a register first, and then moves it.
+for. A step that takes a value out, such as an overwrite, writes the value
+into its out register ([the region IR](ir.md)), and the Move to the fiber
+names that register.
 
 ## Where a Move stands
 
-A Move stands at any point after the step that makes its value and the step
-that makes its container. Until the Move, the container borrows the value. A
-value moved on one path into a join and not on another is in two states after
-the join, which the Join rule refuses.
-
-A Move uses its value and its container ([the points](points.md)). So the
-fiber keeps its hold on the value until the Move, and a release placed before
-the Move is a use after the free.
+A Move follows the step whose store or removal it states, past only other
+Moves. So no other step runs while a container holds a value that the rules
+make its own and that its region does not own yet. A Move gives no use, as a
+Release gives none ([the points](points.md)), because the step before it uses
+the value and the container.
 
 ## Across a fiber
 
@@ -84,7 +82,8 @@ value to that fiber, so no crossing needs an instruction of its own.
 
 The Move of a resume stands before the call, because the child may release
 the value while the call runs. A `move r` of the payload that `f` holds takes
-the payload out of `f`, so the fourth refusal below does not reach it. A read
+the payload out of `f`, so the refusal of a value still in the container that
+owns it does not reach it. A read
 that borrows the payload has no Move ([payload](payload.md)).
 
 ## What is refused
@@ -104,20 +103,41 @@ stands.
 
 | Form | Facts |
 |------|-------|
-| `move v into c` | `store(v, c, p)`, `use(v, p)`, `use(c, p)` |
-| `move v` | `take(v, p)` and `use(v, p)`: step `p` gives `v` to the fiber |
+| `move v into c` | `move(v, c, p)` |
+| `move v` | `move(v, :fiber, p)` |
 
-The facts of an allocation, a store and a removal state the pointer that step
-writes. Each gives a `hold`, a `read` or a `remove` fact, and none gives a
-`store`. So in the facts of the IR, `store` comes from a Move alone.
+A Move gives no `store` and no `remove`. Those facts come from the step the
+Move follows ([the facts](facts.md)), as the rules derive them from the steps
+alone, and the rule below checks each Move against them.
+
+## Stated move
+
+The rules change an owner at a store of a value the fiber holds, and at each
+removal. The store is each fact the verifier reads after its passes
+([the verifier](verifier.md)): a late capture's store and each operand the
+Allocation operand rule stores or shares are in it, and a back store and a
+store into a borrowing container are not. An immediate has no owner, so it
+needs no Move.
+
+| Rule | Statement |
+|------|-----------|
+| Stated move | Each change of owner the rules derive is refused unless a Move states it after its step, past only other Moves, and each Move that states none is refused. |
+
+| Rule | Datalog |
+|------|---------|
+| Stated move | `moves(v, c, p) :- store(v, c, p), owned(v, :fiber, p).` |
+| Stated move | `moves(v, :fiber, p) :- remove(v, c, p).` |
+| Stated move | `due(v, c, p, q) :- moves(v, c, p), next(p, q).` |
+| Stated move | `due(v, c, p, r) :- due(v, c, p, q), move(w, d, q), next(q, r).` |
+| Stated move | `unmoved(v, c, p) :- moves(v, c, p), not stated(v, c, p).` where `stated(v, c, p) :- due(v, c, p, q), move(v, c, q).` |
+| Stated move | `stray(v, c, q) :- move(v, c, q), not awaited(v, c, q).` where `awaited(v, c, q) :- due(v, c, p, q).` |
+
+A removal gives its value to the fiber whatever held it, so a Move follows
+each removal. Where the fiber held the value already, that Move changes
+nothing.
 
 ## Not written yet
 
-- The Datalog form of `take` and `hold`, and the rules of
-  [datalog](datalog.md) and [removal](removal.md) over them for the facts of
-  the IR.
-- The Move rule in `facts-of` ([facts](facts.md)), and the new facts of each
-  allocation, store and removal there.
 - A Move into a free name that a callee stores into ([free](free.md)).
-- The facts of a Move into a fiber value, beside the `cross` that its call
-  gives ([crossing](crossing.md)).
+- The Move into a fiber value of a value a resume passes. The rules derive no
+  store for it ([crossing](crossing.md)), so the Stated move rule checks none.
