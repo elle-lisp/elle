@@ -1,6 +1,6 @@
 # Capability bits
 
-<!-- audited: 2026-11-21 -->
+<!-- audited: 2026-12-01 -->
 
 What `:fs`, `:net`, `:ambient` and `:inspect` each gate, and how to tell which of them a primitive carries.
 
@@ -95,6 +95,8 @@ the values it was handed and nothing else:
 
 (assert (contains? (get (vm/primitive-meta "sys/env") :bits) :ambient)
         "a primitive's metadata names the bits it declares")
+(assert (= (get (vm/primitive-meta "sys/env") :signal) "{:error, :ambient}")
+        "its :signal text names the same bits")
 ```
 
 Every macro expansion withholds `:ambient`, so a macro body cannot read the

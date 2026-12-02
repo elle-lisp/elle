@@ -1,44 +1,28 @@
-// audited: 2026-10-04
-//! How a `Signal` prints: its class, then the capability flags it carries.
+// audited: 2026-12-01
+//! How a `Signal` prints: the parameters it passes on, then each bit it carries by name.
 //!
 //! docs/signals/protocol.md
 
-use super::{Signal, SIG_DEBUG, SIG_ERROR, SIG_FFI, SIG_HALT, SIG_IO, SIG_YIELD};
+use super::registry::format_bits;
+use super::Signal;
 use std::fmt;
 
+/// `silent` for a silent signal. Otherwise `polymorphic(0,2)` when it passes
+/// on parameters, then its bits as `format_bits` names them, which names a bit
+/// the registry does not carry by its mask.
 impl fmt::Display for Signal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.is_silent() {
+            return write!(f, "silent");
+        }
+        let mut parts = Vec::new();
         if self.propagates != 0 {
             let indices: Vec<_> = self.propagated_params().map(|i| i.to_string()).collect();
-            write!(f, "polymorphic({})", indices.join(","))?;
-        } else if self.bits.intersects(SIG_YIELD) {
-            write!(f, "yields")?;
-        } else if self.bits.intersects(SIG_IO) {
-            // An async primitive raises `:io` and no longer claims `:yield`, so
-            // without this arm every port and socket signal would print as
-            // "silent" — the one word it is not.
-            write!(f, "io")?;
-        } else {
-            write!(f, "silent")?;
+            parts.push(format!("polymorphic({})", indices.join(",")));
         }
-
-        // Append capability flags
-        let mut flags = Vec::new();
-        if self.bits.intersects(SIG_ERROR) {
-            flags.push("errors");
+        if !self.bits.is_empty() {
+            parts.push(format_bits(self.bits));
         }
-        if self.bits.intersects(SIG_HALT) {
-            flags.push("halts");
-        }
-        if self.bits.intersects(SIG_FFI) {
-            flags.push("ffi");
-        }
-        if self.bits.intersects(SIG_DEBUG) {
-            flags.push("debug");
-        }
-        if !flags.is_empty() {
-            write!(f, "+{}", flags.join("+"))?;
-        }
-        Ok(())
+        write!(f, "{}", parts.join(" "))
     }
 }

@@ -1,4 +1,4 @@
-// audited: 2026-11-23
+// audited: 2026-12-01
 //! `SIG_QUERY` dispatch: the questions a primitive asks the running VM.
 //!
 //! docs/runtime.md
@@ -211,8 +211,7 @@ impl VM {
                     // aliases as a list of strings
                     let aliases: Vec<Value> = doc.aliases.iter().map(|a| ctx.string(*a)).collect();
                     fields.insert(TableKey::keyword("aliases"), ctx.list(aliases));
-                    // The bits the primitive declares, as a keyword set. The
-                    // `:signal` string names no capability bit but `:ffi`.
+                    // The bits the primitive declares, as a keyword set.
                     let declared = crate::signals::registry::with_registry(|r| {
                         r.bits_to_keywords(doc.signal.bits, self.symbols())
                     });

@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-01
 //! The primitives that render a closure's compiled forms, and the two that read the primitive registry.
 //!
 //! docs/impl/jit.md
@@ -369,7 +369,7 @@ primitive! {
     "vm/primitive-meta" => prim_primitive_meta {
         signal: Signal::query_errors(),
         arity: Arity::Exact(1),
-        doc: "Get a primitive's metadata as a struct: :name, :doc, :params, :category, :example, :arity, :signal, :aliases, and :bits, the keyword set of the signal bits it declares.",
+        doc: "Get a primitive's metadata as a struct: :name, :doc, :params, :category, :example, :arity, :aliases, :bits, the keyword set of the signal bits it declares, and :signal, the same bits as text, or \"silent\" for none.",
         params: &["name"],
         category: "meta",
         example: "(get (vm/primitive-meta \"first\") :name) #=> \"first\"",
