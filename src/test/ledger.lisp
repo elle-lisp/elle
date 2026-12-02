@@ -1,14 +1,14 @@
-(elle/epoch 20)
-# audited: 2026-11-29
-## elle test — the readings a result printed, judged against the build's ledger
-## rows and recorded, and the rows nobody read.
-## docs/ratchet.md
-##
-## A fragment of one module (see store.lisp). `run-build` and `ledgers` are
-## settings store.lisp declares and main.lisp assigns.
+(elle/epoch 22)
+; audited: 2026-11-29
+;; elle test — the readings a result printed, judged against the build's ledger
+;; rows and recorded, and the rows nobody read.
+;; docs/ratchet.md
+;;
+;; A fragment of one module (see store.lisp). `run-build` and `ledgers` are
+;; settings store.lisp declares and main.lisp assigns.
 
-# The judge, the row reader and the line reader are the ledger module's: the
-# runner is the one judge (docs/ratchet.md).
+; The judge, the row reader and the line reader are the ledger module's: the
+; runner is the one judge (docs/ratchet.md).
 (def ledger ((import "std/ratchet/ledger")))
 
 (defn rows-for [file]
@@ -36,17 +36,17 @@
                [run-id result-id (get row :subject) (get row :axis)
                 (get row :bound) (get row :kind) :missing]))
 
-# Every reading --repin may act on, each with the file that printed it, kept
-# as it lands. A reading's class and floor are here and not in the table, and
-# a pin moves to the worst of every tier's readings.
+; Every reading --repin may act on, each with the file that printed it, kept
+; as it lands. A reading's class and floor are here and not in the table, and
+; a pin moves to the worst of every tier's readings.
 (def @repin-queue @[])
 
-# How many readings a run with no build left unrecorded, for the summary's
-# one line saying so (view.lisp).
+; How many readings a run with no build left unrecorded, for the summary's
+; one line saying so (view.lisp).
 (def @unrecorded-readings 0)
 
-# A judged reading carries its row's bound and kind and the verdict it earned;
-# an unjudged one carries the reading alone.
+; A judged reading carries its row's bound and kind and the verdict it earned;
+; an unjudged one carries the reading alone.
 (defn record [conn run-id result-id producer readings rows owed]
   "READINGS of PRODUCER, as the run's build decides. ROWS are the producer's
    rows of the build, and nil when no ledger names it. With no build, none is
@@ -75,18 +75,18 @@
               (insert-missing conn run-id result-id row))))))
   nil)
 
-# A result owes its file's rows only when it passed: a failed result already
-# says so, and a gated one skipped rather than fell silent (docs/test-store.md).
+; A result owes its file's rows only when it passed: a failed result already
+; says so, and a gated one skipped rather than fell silent (docs/test-store.md).
 (defn record-readings [conn run-id result-id file text status]
   "Every reading TEXT carries, for the producer FILE, recorded by `record`."
   (let [rows (rows-for file)]
     (record conn run-id result-id file (ledger:readings-in (if text text ""))
             rows (if (= status :pass) rows nil))))
 
-# ── the runner's own readings: a file's charge and its residue ───────
-# The runner is the producer of both, and the file is the subject. Each pass
-# reads one axis, and owes a file the rows of that axis alone: a row of the
-# other axis is the other pass's (docs/test-cost.md).
+; ── the runner's own readings: a file's charge and its residue ───────
+; The runner is the producer of both, and the file is the subject. Each pass
+; reads one axis, and owes a file the rows of that axis alone: a row of the
+; other axis is the other pass's (docs/test-cost.md).
 (def runner-producer "elle test")
 
 (defn rows-about [rows subject axis]

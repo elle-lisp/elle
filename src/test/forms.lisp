@@ -1,16 +1,16 @@
-(elle/epoch 20)
-# audited: 2026-11-29
-## elle test — a file's forms as data, and the label scavenged from the first
-## assert message among them.
-## docs/test-corpus.md
-##
-## A fragment of one module (see store.lisp).
+(elle/epoch 22)
+; audited: 2026-11-29
+;; elle test — a file's forms as data, and the label scavenged from the first
+;; assert message among them.
+;; docs/test-corpus.md
+;;
+;; A fragment of one module (see store.lisp).
 
-# ── label: scavenge the first assert message from a form's syntax ────
-# `scan-msg` reads one form, and `scan-children` the first message among a
-# list of forms. Each calls the other. A form with no datum is a syntax object,
-# which `list?` would convert whole, so the type decides, and it gives no
-# message.
+; ── label: scavenge the first assert message from a form's syntax ────
+; `scan-msg` reads one form, and `scan-children` the first message among a
+; list of forms. Each calls the other. A form with no datum is a syntax object,
+; which `list?` would convert whole, so the type decides, and it gives no
+; message.
 (def [scan-msg scan-children]
   (letrec [scan-msg (fn [x]
                       (if (= (type-of x) :list)
@@ -26,12 +26,12 @@
                                (if m m (scan-children (rest xs))))))]
     [scan-msg scan-children]))
 
-# The (elle/epoch N) declaration is file metadata, not a test — drop it.
+; The (elle/epoch N) declaration is file metadata, not a test — drop it.
 (defn epoch-form? [f]
   (and (list? f) (> (length f) 0) (= (first f) (quote elle/epoch))))
 
-# A form as data, or the syntax object itself when it has no datum: a struct
-# template that splices holds an odd count of forms.
+; A form as data, or the syntax object itself when it has no datum: a struct
+; template that splices holds an odd count of forms.
 (defn form-of [stx]
   (let [[ok? d] (protect (syntax/->datum stx))]
     (if ok? d stx)))

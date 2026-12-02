@@ -1,10 +1,10 @@
-(elle/epoch 20)
-# audited: 2026-12-01
-## elle test — --promote: render an ad-hoc form's syntax into <corpus>/<name>.lisp.
-## docs/test-corpus.md
-## docs/test-cli.md
-##
-## A fragment of one module (see store.lisp).
+(elle/epoch 22)
+; audited: 2026-12-01
+;; elle test — --promote: render an ad-hoc form's syntax into <corpus>/<name>.lisp.
+;; docs/test-corpus.md
+;; docs/test-cli.md
+;;
+;; A fragment of one module (see store.lisp).
 
 (defn do-promote [conn opts]
   (let [id (get (get opts :promote) 0)
@@ -17,7 +17,7 @@
       (begin
         (eprintln "promote: no ad-hoc form with id " id)
         (os/exit 1))
-      # The runner read the ad-hoc form at this elle's epoch.
+      ; The runner read the ad-hoc form at this elle's epoch.
       (let [src (get (get rows 0) :src)
             dir (get opts :corpus)
             out (string dir "/" name ".lisp")]

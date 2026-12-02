@@ -1,10 +1,10 @@
-(elle/epoch 20)
-# audited: 2026-11-29
-## elle test — what the runner keeps of a form that missed its deadline: a
-## photograph of every thread, the last line it printed, and its output.
-## docs/test-runner.md
-##
-## A fragment of one module (see store.lisp).
+(elle/epoch 22)
+; audited: 2026-11-29
+;; elle test — what the runner keeps of a form that missed its deadline: a
+;; photograph of every thread, the last line it printed, and its output.
+;; docs/test-runner.md
+;;
+;; A fragment of one module (see store.lisp).
 
 (defn last-output-line [text]
   "The last non-empty line of `text`, or nil when it has none. Long lines are
@@ -17,27 +17,27 @@
         (let [l (get lines (- (length lines) 1))]
           (if (> (length l) 200) (concat (slice l 0 200) "…") l))))))
 
-# A timed-out worker is ABANDONED, not killed — `sys/join` says so, because an
-# OS thread cannot be safely killed. So at the moment the deadline is declared
-# the wedged thread is still in THIS process, parked in whatever call stopped
-# it, and its stack is still readable. Photograph every thread here, while that
-# is true: after the run the process exits and the only account left is which
-# budget ran out.
-#
-# This is the difference between a stack and a guess for a form that hangs on
-# one machine and nowhere else. Re-running the file cannot stand in for it.
-# The runner puts each form on its own worker thread, so a hang that needs that
-# thread never reproduces under a plain run of the same file.
-#
-# stderr, because a terminal-only reader (a CI log) is who needs it, and the
-# problem list above is already too narrow to hold a backtrace. Best-effort by
-# construction: a box with no sampler prints nothing and the run is unaffected.
-# `$PPID` inside `sh` is this process. Both samplers bound their own runtime
-# (`sample` by its duration argument), so neither can wedge the run that is
-# already in trouble.
-#
-# The photograph is printed whole. The runner cannot tell which thread wedged,
-# and a cut at any length drops the threads the sampler happens to list last.
+; A timed-out worker is ABANDONED, not killed — `sys/join` says so, because an
+; OS thread cannot be safely killed. So at the moment the deadline is declared
+; the wedged thread is still in THIS process, parked in whatever call stopped
+; it, and its stack is still readable. Photograph every thread here, while that
+; is true: after the run the process exits and the only account left is which
+; budget ran out.
+;
+; This is the difference between a stack and a guess for a form that hangs on
+; one machine and nowhere else. Re-running the file cannot stand in for it.
+; The runner puts each form on its own worker thread, so a hang that needs that
+; thread never reproduces under a plain run of the same file.
+;
+; stderr, because a terminal-only reader (a CI log) is who needs it, and the
+; problem list above is already too narrow to hold a backtrace. Best-effort by
+; construction: a box with no sampler prints nothing and the run is unaffected.
+; `$PPID` inside `sh` is this process. Both samplers bound their own runtime
+; (`sample` by its duration argument), so neither can wedge the run that is
+; already in trouble.
+;
+; The photograph is printed whole. The runner cannot tell which thread wedged,
+; and a cut at any length drops the threads the sampler happens to list last.
 (defn photograph-threads []
   "A native backtrace of every thread in this process, or nil when the box has
    no sampler. `sample` is macOS's and always present there; `eu-stack` covers
@@ -70,19 +70,19 @@
       (when (and ok? shot)
         (eprintln "── threads at the deadline ──────────────────────────────")
         (eprintln shot)
-        # The photograph cannot symbolize JIT frames (anonymous Cranelift
-        # mappings). The registry is their symbol table — process-global, so
-        # it covers the wedged worker's compiles too. A sampled `???` address
-        # resolves to the nearest preceding entry (docs/impl/jit.md).
+        ; The photograph cannot symbolize JIT frames (anonymous Cranelift
+        ; mappings). The registry is their symbol table — process-global, so
+        ; it covers the wedged worker's compiles too. A sampled `???` address
+        ; resolves to the nearest preceding entry (docs/impl/jit.md).
         (let [[map-ok? jit-map] (protect (vm/query "jit/map" nil))]
           (when (and map-ok? (string? jit-map) (> (length jit-map) 0))
             (eprintln "── jit code map (addr name; match ??? frames to the nearest preceding addr) ──")
             (eprintln jit-map)))
-        # The words each sampled JIT frame is parked on. The map names the
-        # frame's function, and this shows the bytes its PC is executing.
-        # Those bytes decide whether the wedge is IN the emitted code or in
-        # what the core fetched (docs/impl/jit.md; on AArch64, `0x14000000` is
-        # a branch to itself).
+        ; The words each sampled JIT frame is parked on. The map names the
+        ; frame's function, and this shows the bytes its PC is executing.
+        ; Those bytes decide whether the wedge is IN the emitted code or in
+        ; what the core fetched (docs/impl/jit.md; on AArch64, `0x14000000` is
+        ; a branch to itself).
         (let [[a-ok? addrs] (protect (jit-frame-addrs shot))]
           (when (and a-ok? (> (length addrs) 0))
             (eprintln "── code around sampled jit frames (each line names its address) ──")
@@ -94,11 +94,11 @@
         (eprintln "── end threads ──────────────────────────────────────────"))))
   c)
 
-# A timeout's reason names the budget that ran out — `join: deadline exceeded`
-# — and says nothing about where the form was when it did. The last line the
-# form printed says exactly that, so carry it in the reason. The problem list
-# is what a terminal-only reader (a CI log) gets, and it should not need a
-# query to name the call that hung. The full output stays in the assets.
+; A timeout's reason names the budget that ran out — `join: deadline exceeded`
+; — and says nothing about where the form was when it did. The last line the
+; form printed says exactly that, so carry it in the reason. The problem list
+; is what a terminal-only reader (a CI log) gets, and it should not need a
+; query to name the call that hung. The full output stays in the assets.
 (defn note-last-output [c cap]
   (if (= (get c :status) :timeout)
     (let [tail (let [e (last-output-line (get cap :stderr))]
@@ -113,15 +113,15 @@
   (let [[ok? content] (protect (slurp path))]
     (if ok? content "")))
 
-# Recover the output of a run that never came back.
-#
-# `capture-run` slurps and deletes the redirect files once the tiered call
-# returns; a form killed by the join deadline never reaches that. Its output is
-# the only account of which call it was in when the deadline struck, and the
-# form wrote it before it wedged. So read the files here and record them
-# against the timeout. Deleting them also keeps an abandoned worker from
-# leaving its redirect pair in the scratch directory; the worker may still hold
-# its end open, which POSIX allows.
+; Recover the output of a run that never came back.
+;
+; `capture-run` slurps and deletes the redirect files once the tiered call
+; returns; a form killed by the join deadline never reaches that. Its output is
+; the only account of which call it was in when the deadline struck, and the
+; form wrote it before it wedged. So read the files here and record them
+; against the timeout. Deleting them also keeps an abandoned worker from
+; leaving its redirect pair in the scratch directory; the worker may still hold
+; its end open, which POSIX allows.
 (defn salvage-capture [result out-path err-path]
   (let [so (slurp-partial out-path)
         se (slurp-partial err-path)]

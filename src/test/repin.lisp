@@ -1,16 +1,16 @@
-(elle/epoch 20)
-# audited: 2026-11-29
-## elle test — --repin: after the run, move each ledger to what the run read,
-## adopt what it had no row for, and refuse what regressed.
-## docs/ratchet.md
-##
-## A fragment of one module (see store.lisp).
+(elle/epoch 22)
+; audited: 2026-11-29
+;; elle test — --repin: after the run, move each ledger to what the run read,
+;; adopt what it had no row for, and refuse what regressed.
+;; docs/ratchet.md
+;;
+;; A fragment of one module (see store.lisp).
 
 (def repin ((import "std/ratchet/repin")))
 
-# --repin moves the rows of the run's build, so a run with no build has none
-# to move. Refuse it before anything runs, rather than run the selection and
-# leave the ledger as it was (docs/test-cli.md).
+; --repin moves the rows of the run's build, so a run with no build has none
+; to move. Refuse it before anything runs, rather than run the selection and
+; leave the ledger as it was (docs/test-cli.md).
 (defn refuse-repin-without-build []
   (eprintln "elle test: no build, so --repin has nothing to move: run it under elle-rig test")
   (os/exit 2))
@@ -46,10 +46,10 @@
   (eprintln "  " verb "  " file "  " (get r :subject) "  "
             (string (get r :axis)) "  " what))
 
-# One subject on one axis, as every tier read it. A regression anywhere is
-# refused: a bound moves the worse way by hand, where the diff shows it beside
-# the change that needed it (docs/ratchet.md). A subject with no
-# row is adopted; a stale one moves to the worst of its readings.
+; One subject on one axis, as every tier read it. A regression anywhere is
+; refused: a bound moves the worse way by hand, where the diff shows it beside
+; the change that needed it (docs/ratchet.md). A subject with no
+; row is adopted; a stale one moves to the worst of its readings.
 (defn repin-group [file text row rs]
   "The ledger TEXT after this group's move, or TEXT itself when nothing moved."
   (let [r0 (first rs)]
@@ -81,9 +81,9 @@
               text)))
       true text)))
 
-# A producer's rows may span several files (docs/ratchet.md). A
-# row moves in the file that holds it, and an adopted row joins the rows of
-# its axis.
+; A producer's rows may span several files (docs/ratchet.md). A
+; row moves in the file that holds it, and an adopted row joins the rows of
+; its axis.
 (defn repin-file [file queued]
   "Move the ledger of FILE's producer to what QUEUED read, and write back each
    of its files that moved."
