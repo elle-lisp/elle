@@ -1,6 +1,6 @@
 # Documentation policy
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-02 -->
 <!-- policy: 2026-11-30 -->
 
 Every document and every source file says what is true now, names the document
@@ -161,9 +161,6 @@ holds when and why the design moved.
   paragraph is a table of contents the reader did not ask for.
 - **Cut words until the meaning is at risk**, then stop.
 
-A document is as long as its content, and the cap below is a ceiling rather than
-a target.
-
 ## Documents
 
 - Name files and directories in lowercase, one word where the word exists.
@@ -268,9 +265,9 @@ identifiers, or quoted text.
 9. Use articles ("the buffer"), not telegram style ("acquire lock").
 10. One topic per paragraph, six sentences maximum. Lead with what the reader
     needs first.
-11. Never count the items you name. "Eleven commits", "the three checks" and
-    "both rules" add a claim that goes stale when one item changes, and the
-    sum is often wrong. Name the items, or name the command that lists them.
+11. Never count the items you name. "The three checks" adds a claim that goes
+    stale when one item changes. Name the items, or the command that lists
+    them.
 
 ### Word choice — say this, not that
 
