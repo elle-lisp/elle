@@ -23,6 +23,7 @@
 ["tests/lang/compile-errors.lisp" :objects 0]
 ["tests/lang/describe.lisp" :objects 0]
 ["tests/lang/docgen.lisp" :objects 0]
+["tests/lang/http-close-framed.lisp" :objects 0]
 ["tests/lang/leek-plant.lisp" :objects 0]
 ["tests/lang/leek-raise.lisp" :objects 0]
 ["tests/lang/leek-cells.lisp" :objects 0]
