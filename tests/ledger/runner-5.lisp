@@ -7,6 +7,7 @@
 ["tests/impl/region-refused-call-args.lisp" :objects 0]
 ["tests/lang/leek-stale.lisp" :objects 0]
 ["tests/lang/leek-structs.lisp" :objects 0]
+["tests/lang/leek-taken.lisp" :objects 0]
 ["tests/lang/leek-unreached.lisp" :objects 0]
 ["tests/lang/pass-capture.lisp" :objects 0]
 ["tests/lang/toplevel-loop-var.lisp" :objects 0]

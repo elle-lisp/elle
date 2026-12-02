@@ -126,6 +126,7 @@
 ["tests/lang/leek-accepted.lisp" :residue 5]
 ["tests/lang/leek-fiber-new.lisp" :residue 8]
 ["tests/lang/leek-out.lisp" :residue 53]
+["tests/lang/leek-taken.lisp" :residue 0]
 ["tests/lang/views.lisp" :residue 2]
 ["tests/runner/no-datum.lisp" :residue 0]
 ["tests/runner/promote.lisp" :residue 0]

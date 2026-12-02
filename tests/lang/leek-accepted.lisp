@@ -1,18 +1,14 @@
 (elle/epoch 22)
 ; audited: 2026-12-02
-; Each unit the verifier accepts, and each unit in which the fiber comes to hold a value, runs under leek with no verdict.
+; Each unit the verifier accepts runs under leek with no verdict, a unit with a parameter or a fiber body from a driver.
 ; docs/spec/accepted.md
-; docs/spec/taken.md
 ; src/leek/overview.md
 ;
-; The counter-factuals: without its Move of r, `taken` draws :stale and
-; :twice, because the release of f frees the payload the fiber still uses;
-; without the Move of k into f, the maker leaves k unreached. A unit added to
-; either module and run nowhere here fails the last assertion.
+; The counter-factual: a unit added to accepted.md and run nowhere here fails
+; the last assertion.
 
 (def {:leek leek} ((import "../../src/leek/leek")))
-(def {:units accepted} ((import "../../docs/spec/accepted.md")))
-(def {:units taken} ((import "../../docs/spec/taken.md")))
+(def {:units units} ((import "../../docs/spec/accepted.md")))
 (def {:function function
       :make-block make-block
       :step step
@@ -21,10 +17,6 @@
       :ret ret
       :made made} ((import "../../docs/spec/points.md")))
 (def {:native native} ((import "../../docs/spec/form.md")))
-
-(def units (merge accepted taken))
-(assert (= (length units) (+ (length accepted) (length taken)))
-        "no unit of taken.md shares a name with one of accepted.md")
 
 (def ran @[])
 
@@ -95,15 +87,8 @@
 (runs (driven :filtered holding [(step :length 4 :src 3) (release 3)]) [] 1
       "filtered, from a driver")
 
-(runs (unit :claimed) [] 0 "claimed")
-(runs (unit :cell) [] nil "cell")
-(runs (unit :taken) [] 0 "taken")
-(runs (unit :kept) [] 0
-      "kept, whose o holds the nil a fiber value holds before its first resume")
-(runs (unit :replaced) [] 0 "replaced")
-
 (assert (= (->array (sort (keys units)))
            (->array (sort (distinct (freeze ran)))))
-        "each unit of accepted.md and taken.md runs here")
+        "each unit of accepted.md runs here")
 
 (println "leek-accepted: ok")
