@@ -1,6 +1,6 @@
 # Runtime Configuration (`vm/config`)
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-02 -->
 
 What a build decides, what the `elle` command line sets, and what a running
 program reads and changes through `vm/config`.
@@ -58,6 +58,11 @@ and the rest are its arguments. The pinning test is
 
 A program name that starts with `--` is a flag `elle` does not know, and
 `elle` refuses it rather than looking for a file of that name.
+
+`-e EXPR` gives the program as text instead of a file, and `elle` takes one.
+A second `-e` is a usage error. To run two expressions, write them in one
+`(begin …)`, so each backend compiles one program and a `def` reaches the
+forms after it.
 
 ### Where elle's flags stop
 

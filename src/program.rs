@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-02
 //! What `elle` and the rig share: the run path of one `Runtime`, from a file, `-e`, stdin or the REPL, and the subcommands.
 //!
 //! docs/config.md
@@ -51,11 +51,11 @@ pub fn runtime() -> Runtime {
     }
 }
 
-/// The source a command line names: a file, the `-e` expressions, stdin, or
+/// The source a command line names: a file, the `-e` expression, stdin, or
 /// none, and the arguments that belong to the program.
 pub struct Program {
     files: Vec<String>,
-    eval_exprs: Vec<String>,
+    eval_expr: Option<String>,
     read_stdin: bool,
     source_arg: String,
     user_args: Vec<String>,
@@ -63,7 +63,7 @@ pub struct Program {
 
 impl Program {
     /// Read the program out of `remaining_args`, what `Config::parse` handed
-    /// back: the `-e` expressions as `--eval:EXPR` entries, then the program
+    /// back: the `-e` expression as an `--eval:EXPR` entry, then the program
     /// name and its arguments. Then install `config` as the process
     /// configuration, once the main source has had its say about the Unicode
     /// generation. `Err` carries the exit code of a refused run.
@@ -81,19 +81,19 @@ impl Program {
 
         let mut program = Program {
             files: Vec::new(),
-            eval_exprs: Vec::new(),
+            eval_expr: None,
             read_stdin: false,
             source_arg: String::new(),
             user_args: Vec::new(),
         };
 
-        // Separate the eval expressions from the program name. This runs
+        // Separate the eval expression from the program name. This runs
         // before the runtime is built so the main source can select the
         // Unicode generation.
         for (i, arg) in remaining_args.iter().enumerate() {
             if let Some(expr) = arg.strip_prefix("--eval:") {
-                program.eval_exprs.push(expr.to_string());
-            } else if arg == "-" && program.files.is_empty() && program.eval_exprs.is_empty() {
+                program.eval_expr = Some(expr.to_string());
+            } else if arg == "-" && program.files.is_empty() && program.eval_expr.is_none() {
                 program.read_stdin = true;
                 program.source_arg = "-".to_string();
                 program.user_args = remaining_args[i + 1..].to_vec();
@@ -101,7 +101,7 @@ impl Program {
             } else if arg == "--" {
                 program.user_args = remaining_args[i + 1..].to_vec();
                 break;
-            } else if program.files.is_empty() && program.eval_exprs.is_empty() {
+            } else if program.files.is_empty() && program.eval_expr.is_none() {
                 program.source_arg = arg.clone();
                 program.files.push(arg.clone());
                 // Everything after the program name is the program's.
@@ -109,12 +109,12 @@ impl Program {
                 break;
             }
         }
-        if !program.eval_exprs.is_empty() && program.files.is_empty() && !program.read_stdin {
+        if program.eval_expr.is_some() && program.files.is_empty() && !program.read_stdin {
             program.source_arg = "<eval>".to_string();
         }
 
         // Resolve the Unicode generation before any VM exists: the main file
-        // (or the -e expressions) may declare it, and the CLI flag may select
+        // (or the -e expression) may declare it, and the CLI flag may select
         // it; the surfaces must agree. Stdin and the REPL select via the flag
         // only. A source that fails to parse here is ignored — the compiler
         // reports the parse error properly later. Literate .md sources are
@@ -125,10 +125,11 @@ impl Program {
             } else {
                 std::fs::read_to_string(f).ok().map(|src| (src, f.clone()))
             }
-        } else if !program.eval_exprs.is_empty() {
-            Some((program.eval_exprs.join("\n"), "<eval>".to_string()))
         } else {
-            None
+            program
+                .eval_expr
+                .clone()
+                .map(|src| (src, "<eval>".to_string()))
         };
         if let Some((src, name)) = scanned_source {
             if let Ok(Some(request)) = crate::segment::scan_unicode_request(&src, &name) {
@@ -159,7 +160,7 @@ impl Program {
 
     /// Whether the command line named no source, so `elle` starts its REPL.
     pub fn is_repl(&self) -> bool {
-        !self.read_stdin && self.files.is_empty() && self.eval_exprs.is_empty()
+        !self.read_stdin && self.files.is_empty() && self.eval_expr.is_none()
     }
 
     /// Run the program on `rt`, then tear `rt` down, and answer the process
@@ -178,12 +179,10 @@ impl Program {
             if run_stdin(vm, symbols, cctx).is_err() {
                 had_errors = true;
             }
-        } else if !self.eval_exprs.is_empty() {
-            for expr in &self.eval_exprs {
-                let (vm, symbols, cctx) = rt.parts();
-                if run_source(expr, "<eval>", vm, symbols, cctx).is_err() {
-                    had_errors = true;
-                }
+        } else if let Some(expr) = &self.eval_expr {
+            let (vm, symbols, cctx) = rt.parts();
+            if run_source(expr, "<eval>", vm, symbols, cctx).is_err() {
+                had_errors = true;
             }
         } else if !self.files.is_empty() {
             for filename in &self.files {

@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ;; elle test — the command line, the store it opens, and the run it drives.
 ;; docs/test-cli.md
 ;;
@@ -110,6 +110,14 @@
 (if (and host-program (not isolate-flags))
   (begin
     (eprintln "elle test: --host names the program each --isolate child runs, and there is no --isolate")
+    (os/exit 2))
+  nil)
+
+; One `-e` is one ad-hoc form, as one `-e` is one program under elle
+; (docs/config.md). Refuse a second before the store opens.
+(if (> (length (get opts :eval)) 1)
+  (begin
+    (eprintln "elle test: -e takes one form: write them in one (begin ...)")
     (os/exit 2))
   nil)
 

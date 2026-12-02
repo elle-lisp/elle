@@ -1,4 +1,4 @@
-// audited: 2026-11-27
+// audited: 2026-12-02
 //! `Config::parse`: read elle's own flags off the front of an argv, and hand back
 //! the program and its arguments. Every flag `elle --help` lists is recognized here.
 //!
@@ -12,13 +12,14 @@ impl Config {
     /// Elle's flags stop at the program name: the first argument that is not a
     /// flag (a path, or `-` for stdin), or `--`. That argument and every one after
     /// it come back unread as the second element, so a flag after the program
-    /// belongs to the program. `-e`/`--eval` expressions come back first, each as
-    /// a `--eval:EXPR` entry. A leading `--X` that is no flag of this build is an
-    /// error naming it: read as a program name it would run a missing file.
+    /// belongs to the program. An `-e`/`--eval` expression comes back first, as a
+    /// `--eval:EXPR` entry. A second one is an error, so every backend compiles
+    /// one program (docs/config.md). A leading `--X` that is no flag of this build
+    /// is an error naming it: read as a program name it would run a missing file.
     pub fn parse(args: &[String]) -> Result<(Config, Vec<String>), String> {
         let mut config = Config::default();
         let mut remaining = Vec::new();
-        let mut eval_exprs: Vec<String> = Vec::new();
+        let mut eval_expr: Option<String> = None;
         let mut i = 0;
 
         while i < args.len() {
@@ -27,20 +28,26 @@ impl Config {
                 remaining.extend_from_slice(&args[i..]);
                 break;
             }
-            if let Some(expr) = arg.strip_prefix("--eval:") {
-                eval_exprs.push(expr.to_string());
+            let expr = if let Some(expr) = arg.strip_prefix("--eval:") {
+                Some(expr)
             } else if arg == "--eval" || arg == "-e" {
                 i += 1;
-                let expr = args.get(i).ok_or("--eval requires an argument")?;
-                eval_exprs.push(expr.clone());
-            } else if !config.parse_flag(arg)? {
+                Some(args.get(i).ok_or("--eval requires an argument")?.as_str())
+            } else if config.parse_flag(arg)? {
+                None
+            } else {
                 return Err(format!("unknown option {arg}"));
+            };
+            if let Some(expr) = expr {
+                if eval_expr.replace(expr.to_string()).is_some() {
+                    return Err("-e takes one expression: write them in one (begin ...)".into());
+                }
             }
             i += 1;
         }
 
-        for expr in eval_exprs.into_iter().rev() {
-            remaining.insert(0, format!("--eval:{}", expr));
+        if let Some(expr) = eval_expr {
+            remaining.insert(0, format!("--eval:{expr}"));
         }
         Ok((config, remaining))
     }

@@ -1,4 +1,4 @@
-// audited: 2026-11-27
+// audited: 2026-12-02
 //! `elle --help`: the usage text, with the `--trace` and `--dump` keyword
 //! lists generated from the tables that define them.
 //!
@@ -63,7 +63,7 @@ pub(super) fn print_help() {
     println!("Options:");
     println!("  -h, --help            Show this help");
     println!("  --version             Show the version");
-    println!("  -e, --eval EXPR       Evaluate expression");
+    println!("  -e, --eval EXPR       Evaluate one expression");
     println!("  -                     Read from stdin");
     println!("  --dump=KW[,KW,...]    Dump compiler artifacts and exit. Keywords:");
     // Driven by DUMP_KEYWORDS, so a new stage appears here without a hand-kept
