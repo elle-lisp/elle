@@ -1,6 +1,5 @@
 // audited: 2026-12-01
-//! A write inside a narrowed branch outlives the branch, a block's type joins
-//! the values its `break`s carry, and a cond with no else may be nil.
+//! A narrowed branch's write outlives it, a block joins its `break` values, and a cond with no else may be nil.
 //!
 //! src/hir/overview.md
 //! docs/impl/typeinfer.md
