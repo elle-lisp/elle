@@ -26,7 +26,9 @@ before a call whose callee removes out of `c`, and is used after it. Where the
 claims cover the callee and do not claim that it removes, nothing is refused.
 
 In `referred`, the push at step 3 is a back store, so `b` refers to `a`, and
-the pop out of `b` at step 4 is refused ([reference](reference.md)):
+the pop out of `b` at step 4 is refused ([reference](reference.md)). In
+`strands`, the pair `r` borrows `x`, which is read out of `a`, so `a` is live
+at the exit, and the fiber still holds it ([stranded](stranded.md)):
 
 ```lisp
 (fn []

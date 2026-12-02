@@ -157,6 +157,7 @@ test of when memory is released lives in the implementation suite.
 | Free-name stores, in Datalog | [free](spec/free.md) |
 | Free-name borrows, in Datalog | [through](spec/through.md) |
 | Return in Datalog | [return](spec/return.md) |
+| Nothing stranded, in Datalog | [stranded](spec/stranded.md) |
 | A result in two states, in Datalog | [states](spec/states.md) |
 | Returned itself, in Datalog | [itself](spec/itself.md) |
 | Recursion, in Datalog | [recursion](spec/recursion.md) |

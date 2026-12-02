@@ -92,6 +92,7 @@ liveness the checks read.
 | `:borrowing` | `[c p]` | Borrowing in view | [view](view.md) |
 | `:removing` | `[x p]` | Removing call | [removing](removing.md) |
 | `:reference` | `[c p]` | Removed reference | [reference](reference.md) |
+| `:stranded` | `[v q]` | Nothing stranded | [stranded](stranded.md) |
 
 ## What it answers
 

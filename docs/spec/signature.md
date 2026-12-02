@@ -85,9 +85,9 @@ rule, where a parameter that a result borrows from counts as returned.
 [Aliased arguments](aliased.md) writes the Aliased arguments rule, and
 [Owner not passed](owner.md) the Owner not passed rule. [Owning](owning.md)
 writes the Borrowing result and Owning parameter rules, and
-[removing](removing.md) the Removing call rule. No document writes the Nothing
-stranded rule, the Closure called rule, the Taken result rule or the Borrowed
-capture rule as Datalog yet.
+[removing](removing.md) the Removing call rule, and [stranded](stranded.md)
+the Nothing stranded rule. No document writes the Closure called rule, the
+Taken result rule or the Borrowed capture rule as Datalog yet.
 
 Under the Borrowed capture rule, a function that returns such a result of a
 closure it was passed borrows from what that closure borrows, and its signature
