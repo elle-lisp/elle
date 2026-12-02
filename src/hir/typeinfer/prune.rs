@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-02
 //! Type-directed dead-arm pruning for `(match (type-of x) …)`.
 //!
 //! docs/impl/memory.md
@@ -100,7 +100,9 @@ fn keyword_of_rettype(ret: RetType) -> Option<&'static str> {
 /// What a binding's single initializer tells us about its `type-of` keyword: a
 /// resolved concrete keyword, or an alias to another binding whose keyword we
 /// must follow. Built only for immutable, unmutated, singly-bound
-/// `Let`/`Letrec`/`Define` bindings; everything else is absent (unknown).
+/// `Let`/`Letrec`/`Define` bindings; everything else is absent (unknown). A
+/// binding a destructuring pattern writes is bound twice: once to its `nil`
+/// placeholder, once by the pattern.
 #[derive(Clone, Copy)]
 enum InitKw {
     Concrete(&'static str),
@@ -158,6 +160,8 @@ pub(crate) fn prune_typeof_match_arms(hir: &mut Hir, arena: &BindingArena) {
 
 /// Walk every `Let`/`Letrec`/`Define` binding, recording its initializer keyword
 /// when the binding is a stable single value (immutable, unmutated, bound once).
+/// A `Destructure` binds each name its pattern writes, so a file-level
+/// `(def [n] [5])` binds `n` twice and proves no keyword from its placeholder.
 fn collect_inits(
     hir: &Hir,
     arena: &BindingArena,
@@ -185,6 +189,12 @@ fn collect_inits(
             }
         }
         HirKind::Define { binding, value } => record(*binding, value, init),
+        HirKind::Destructure { pattern, .. } => {
+            for b in pattern.bindings().bindings {
+                seen.insert(b);
+                init.remove(&b);
+            }
+        }
         _ => {}
     }
     hir.for_each_child(|c| collect_inits(c, arena, init, seen));
