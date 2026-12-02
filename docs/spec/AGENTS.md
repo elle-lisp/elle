@@ -47,6 +47,7 @@ Up: [..](../AGENTS.md)
 - [principles.md](principles.md) — **The principles of the memory specification** The rules every part of the memory specification follows: who owns, when a value is released, and how a rule is decided.
 - [recur.md](recur.md) — **Recur, Break and Eval in Datalog** How a loop hands each new value to its parameter, a block its value to its consumer, and an eval its result, as Datalog that runs on proof.
 - [recursion.md](recursion.md) — **Recursion, in Datalog** How functions that call each other derive their signatures in rounds, starting from their base cases, as Datalog that runs on proof.
+- [reference.md](reference.md) — **Removed reference, in Datalog** How a removal out of a container that refers to a value it does not own is refused, as Datalog that runs on proof.
 - [refusals.md](refusals.md) — **Units the ownership rules refuse** A hand-built unit for each refusal of the ownership rules that the verifier answers, with each release where the spec places it.
 - [refused.md](refused.md) — **What the verifier refuses** The instructions of the region IR that have no rule yet, and why the verifier refuses each one.
 - [release.md](release.md) — **Release in Datalog** The rules that place each release at a value's last use, as Datalog that runs on proof.

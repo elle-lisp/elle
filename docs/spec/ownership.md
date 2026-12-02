@@ -34,7 +34,8 @@ The rules that say who owns each heap value at each point of a program, and whic
 
 The Back reference rule is what admits a cycle inside one owner: after
 `(push a b)`, `(push b a)` leaves the fiber holding `a`, and `b` refers to it.
-[Back](back.md) writes it as Datalog.
+[Back](back.md) writes it as Datalog, and [reference](reference.md) the
+Removed reference rule.
 The Store inside a unit rule admits a reference from a container to a value
 that already dies with it, and no other. It refuses `(push acc item)` where
 `acc` is a parameter and `item` is `(get coll i)`, a heap value. The element is borrowed from `coll`, so its

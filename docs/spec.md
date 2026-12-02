@@ -140,6 +140,7 @@ test of when memory is released lives in the implementation suite.
 | Reads out of a kept container | [kept](spec/kept.md) |
 | Removal in Datalog | [removal](spec/removal.md) |
 | Back reference, in Datalog | [back](spec/back.md) |
+| Removed reference, in Datalog | [reference](spec/reference.md) |
 | A removal inside a call, in Datalog | [removing](spec/removing.md) |
 | Calls to a function that removes | [removers](spec/removers.md) |
 | Made anew, in Datalog | [anew](spec/anew.md) |
