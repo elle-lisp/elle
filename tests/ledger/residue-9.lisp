@@ -2,7 +2,6 @@
 ; audited: 2026-12-02
 ; The runner's residue ledger, part 9 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
-["tests/impl/mlir-adaptive.lisp" :residue 0 :build "mlir-uring-linux-x86_64"]
 ["tests/lang/socket-options.lisp" :residue 0]
 ["tests/lang/sorted-struct.lisp" :residue 0]
 ["tests/lang/spawn-copy.lisp" :residue 0]
