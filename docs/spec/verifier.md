@@ -137,10 +137,11 @@ to hold:
   (def {:classed classed} ((import "./borrowing.md")))
   (def {:in-view in-view} ((import "./view.md")))
   (def {:rooted rooted} ((import "./back.md")))
+  (def {:removed-refs removed-refs} ((import "./reference.md")))
   (def {:removing-from removing-from} ((import "./removing.md")))
 
   (def verdicts [:refused :twice :foreign :stale :early :late :unit :again :join :outlives :crossing
-                 :borrowing :removing])
+                 :borrowing :removing :reference])
 
   (defn outs [fun facts]
     "FACTS with each [:out p] named by the :out register of FUN's step at p."
@@ -214,7 +215,8 @@ to hold:
      :outlives (outlived-from all owned live-r)
      :crossing (cross-refusals uncrossed (lent sigs))
      :borrowing (in-view all sigs)
-     :removing (removing-from all sigs owned live-r)})
+     :removing (removing-from all sigs owned live-r)
+     :reference (removed-refs all owned)})
 
   (defn verify [unit sigs]
     "One struct per function of UNIT: its :id, :name, :refused and each check's verdicts,

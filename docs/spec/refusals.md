@@ -134,5 +134,15 @@ the pop out of `b` at step 4 is refused ([reference](reference.md)):
              (and ((judges unit {:removes [[[:closure 1] [:param 0]]] :claimed [[:closure 1]]}) want)
                   ((judges unit {:claimed [[:closure 1]]}) [{}])))))
 
-  {:fences [boxed again joined shared itself outlives crossing removing]})
+  ; a in 0, b in 1; the push at 2 stores b into a, and the push at 3 stores a into b, a back
+  ; store; r in 4 is popped from b and released at 5; a used at 6 and released at 7.
+  (def referred (fence 'referred :doc "A removal out of a container that refers is refused."
+    :facts [{:reference [[1 4]]}]
+    :check (judges (alone [(made 0) (made 1) (step :array-mut-push 2 :array 0 :value 1)
+                           (step :array-mut-push 3 :array 1 :value 0) (step :pop 4 :src 1)
+                           (release 4) (step :length 5 :src 0) (release 0)]
+                          (ret 5))
+                   {})))
+
+  {:fences [boxed again joined shared itself outlives crossing removing referred]})
 ```

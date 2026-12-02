@@ -44,3 +44,92 @@ the pop's release and again with the release of `a`.
 In `before`, the pop at step 3 comes before the store that makes `a` refer to
 `e`, and is accepted. In `fresh`, each pass makes `c` again at step 1, so the
 pop at step 2 reads a `c` that refers to nothing.
+
+```lisp
+(fn []
+  (def proof ((import "std/proof")))
+  (def {:fence fence} ((import "../spec.md")))
+  (def {:ownership ownership :operands operands :steps steps} ((import "./datalog.md")))
+  (def {:defined-in defined-in} ((import "./liveness.md")))
+  (def {:rooted rooted} ((import "./back.md")))
+
+  (defn removed-refs [facts owned]
+    "unsafe(c, p) as [c p], under the Removed reference rule, from FACTS after the Back reference
+     rounds and the OWNED that ownership returns."
+    [])
+
+  (defn refs-of [facts]
+    "The removals the Removed reference rule refuses in FACTS, after the Back reference rounds."
+    (def all (rooted facts))
+    (removed-refs all (ownership all)))
+
+  (def popback (fence 'popback :doc "A removal out of a container a back store made refer is refused."
+    :source "(defn popback []
+  (def a @[])          ; 0  a is made
+  (def b @[])          ; 1  b is made
+  (push a b)           ; 2  b is stored into a
+  (push b a)           ; 3  a is stored into b, a back store
+  (def r (pop b))      ; 4  r is taken out of b: refused
+  (length a))          ; 5  a is used
+                       ; 6  the exit"
+    :facts {:next   (steps 6)
+            :alloc  [[:a 0] [:b 1]]
+            :store  [[:b :a 2] [:a :b 3]]
+            :remove [[:r :b 4]]
+            :use    [[:a 2] [:b 2] [:b 3] [:a 3] [:b 4] [:a 5]]}
+    :check (fn [popback] (= [[:b 4]] (refs-of popback)))))
+
+  (def doubled (fence 'doubled :doc "A removal out of a container that refers inside its unit is refused."
+    :source "(defn doubled []
+  (def a @[])          ; 0  a is made
+  (def b (array 1))    ; 1  b is made
+  (push a b)           ; 2  b is stored into a
+  (def e (get a 0))    ; 3  e is read out of a
+  (push a e)           ; 4  e is stored into a, inside the unit
+  (def r (pop a))      ; 5  r is taken out of a: refused
+  (length a))          ; 6  a is used
+                       ; 7  the exit"
+    :facts {:next   (steps 7)
+            :alloc  [[:a 0] [:b 1]]
+            :store  [[:b :a 2] [:e :a 4]]
+            :read   [[:e :a 3]]
+            :remove [[:r :a 5]]
+            :use    [[:a 2] [:b 2] [:a 3] [:a 4] [:e 4] [:a 5] [:a 6]]}
+    :check (fn [doubled] (= [[:a 5]] (refs-of doubled)))))
+
+  (def before (fence 'before :doc "A removal before the store that makes its container refer is accepted."
+    :source "(defn before []
+  (def a @[])          ; 0  a is made
+  (def b (array 1))    ; 1  b is made
+  (push a b)           ; 2  b is stored into a
+  (def r (pop a))      ; 3  r is taken out of a
+  (def e (get a 0))    ; 4  e is read out of a
+  (push a e)           ; 5  e is stored into a, inside the unit
+  (length a))          ; 6  a is used
+                       ; 7  the exit"
+    :facts {:next   (steps 7)
+            :alloc  [[:a 0] [:b 1]]
+            :store  [[:b :a 2] [:e :a 5]]
+            :remove [[:r :a 3]]
+            :read   [[:e :a 4]]
+            :use    [[:a 2] [:b 2] [:a 3] [:a 4] [:a 5] [:e 5] [:a 6]]}
+    :check (fn [before] (empty? (refs-of before)))))
+
+  (def fresh (fence 'fresh :doc "A container made again refers to nothing."
+    :source "(defn fresh [xs]
+  (each x in xs              ; 0  the loop head
+    (def c @[@[1] @[2]])     ; 1  c is made
+    (pop c)                  ; 2  [:out 2] is taken out of c
+    (def e (get c 0))        ; 3  e is read out of c
+    (push c e)))             ; 4  e is stored into c, and the loop goes back to 0
+                             ; 5  the exit"
+    :facts {:next   [[0 1] [1 2] [2 3] [3 4] [4 0] [0 5]]
+            :alloc  [[:c 1]]
+            :remove [[[:out 2] :c 2]]
+            :read   [[:e :c 3]]
+            :store  [[:e :c 4]]
+            :use    [[:c 2] [:c 3] [:c 4] [:e 4]]}
+    :check (fn [fresh] (empty? (refs-of fresh)))))
+
+  {:removed-refs removed-refs :fences [popback doubled before fresh]})
+```
