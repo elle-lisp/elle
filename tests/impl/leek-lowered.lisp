@@ -1,15 +1,15 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# Each kind compile/kinds names has a rule of leek, is refused whatever its fields, or waits for a design to be built.
-# src/leek/overview.md
-# src/leek/rules.md
-# docs/spec/refused.md
-#
-# A case of a leek test that expects :no-rule passes as well where the kind
-# has no rule, so no such test sees a kind the lowerer gains with no rule of
-# leek. The counter-factuals: a leek with no rule for Eval, for SyntaxView or
-# for a kind of a struct fails here, naming that kind, and so does a kind that
-# gains a rule while it still waits.
+(elle/epoch 22)
+; audited: 2026-12-01
+; Each kind compile/kinds names has a rule of leek, is refused whatever its fields, or waits for a design to be built.
+; src/leek/overview.md
+; src/leek/rules.md
+; docs/spec/refused.md
+;
+; A case of a leek test that expects :no-rule passes as well where the kind
+; has no rule, so no such test sees a kind the lowerer gains with no rule of
+; leek. The counter-factuals: a leek with no rule for Eval, for SyntaxView or
+; for a kind of a struct fails here, naming that kind, and so does a kind that
+; gains a rule while it still waits.
 
 (def leek-kinds ((import "../../src/leek/kinds")))
 (def rules (get leek-kinds :rules))
@@ -21,9 +21,10 @@
 (assert (set? refused)
         "refused answers the kinds it refuses whatever their fields")
 
-# The kinds a design names that leek has no rule for yet. No design names one
-# today.
-(def waiting ||)
+; The kinds a design names that leek has no rule for yet: the facts of the
+; region IR (docs/spec/facts.md) give Thaw and ArrayMutSliceFrom a rule, so the
+; verifier no longer refuses them.
+(def waiting |:thaw :array-mut-slice-from|)
 
 (def lowered (seq->set (compile/kinds)))
 (def ruled (seq->set (concat (keys (or rules {})) (keys (or ends {})))))
