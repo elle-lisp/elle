@@ -213,5 +213,7 @@ a call site passes `count-up`, the call passes `xs` as the owner of `h`, and
 
 ## Not written yet
 
-- The rounds that stamp the instances of a function that passes a new closure
-  to itself, and the measure that ends them.
+- The rules of [the region IR](ir.md) that say who stamps an instance, as
+  Datalog. A function that passes a new closure to itself runs their rounds,
+  as `walk` does:
+  `(defn walk [xs k] (if (empty? xs) (k nil) (walk (rest xs) (fn [v] (k (pair (first xs) v))))))`.

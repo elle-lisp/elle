@@ -41,7 +41,9 @@ Each release lies in an instance stamped before the instance runs, so no
 release reads a tag ([the principles](principles.md)).
 
 A linked call runs the instance that the closure value holds for the call's
-choice, as a call to a parameter does ([indirect](indirect.md)).
+choice, as a call to a parameter does ([indirect](indirect.md)). The link
+names those instances, as the site that passes a closure does
+([the region IR](ir.md)).
 
 No link names a mutable binding, whose cell a step may change, or a field of a
 mutable container. Nor does one name a value that a call returns where no
@@ -208,8 +210,7 @@ declaration for the list `x`. In `lr`, a link to `drop1` of
   refuses a call to a parameter until that call names its choice
   ([verifier](verifier.md)).
 - A stamp at run time, and the verifier's check of each stamp after the flip.
-- Which instances a linked closure value holds. The link reads each call
-  through the binding, and no clause says how the closure's maker learns the
-  choices of those calls.
+- The link's stamp of the function its binding holds, for each choice a call
+  through the binding makes, as Datalog.
 - A fact that says a binding is mutable. The clause for a captured parameter
   reads each parameter as immutable until the facts hold one.

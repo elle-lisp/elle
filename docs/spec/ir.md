@@ -70,13 +70,13 @@ passes the function asks for it.
   each sunk one.
 - A choice says whether the instance holds the release of the closure it
   runs, under the Closure called rule ([signatures](signature.md)).
-- A choice for a function polymorphic in a parameter also names the signature
-  of the function a call site passes there, and never the function
+- A choice for a function polymorphic in a parameter also names the key of
+  the function a call site passes there, and never the function
   ([signatures](signature.md)).
 - A choice for a function that calls through an immutable binding names the
   function the binding holds, once the binding is known ([linked](linked.md)).
-  Where the binding is a captured parameter, the choice names the signature
-  that the maker's choice names.
+  Where the binding is a captured parameter, the choice names the key that
+  the maker's choice names.
 - An instance may take an argument the function does not declare, which
   exists to be released.
 - An instance holds plain releases and no mark. The verifier checks each
@@ -89,13 +89,40 @@ choice a call through it makes ([signatures](signature.md)). A call that names
 its callee by its code, as a closure constant or a closure id
 ([the callees](callees.md)), names an instance of that code. A call through any
 other value names the signature it reads and its choice, and runs the instance
-the value holds for that choice ([the principles](principles.md)). The site
-that passes a closure reads the calls of its receiver, so that site names the
-instances the closure holds.
+the value holds for that choice ([the principles](principles.md)).
 
-No rule says yet which instances a closure value of a function polymorphic in
-a parameter holds, so such a value is refused, a target
-([the judgment](judgment.md)).
+## Who stamps an instance
+
+| Rule | Statement |
+|------|-----------|
+| Asked choice | An instance asks, of each parameter it calls, each choice its calls make there. Where it passes the parameter on, or a closure it makes captures the parameter and calls it, the instance asks what that callee or that closure asks. |
+| Site stamps | The site that passes a closure whose code it knows stamps that code for each choice its receiver's calls make, and a choice names the key of each function the call passes. |
+| Key | A key is the flat signature the receiver's calls read, so a program holds finitely many keys and the rounds stop; a round that changes a key it already used is refused. |
+| Instance rounds | An instance names each instance its calls run, and each round stamps the instances named and not yet stamped. A call into one not yet stamped is a call into a pending member ([signatures](signature.md)). |
+
+A site knows the code of a closure the function makes, of a closure constant,
+of the function itself, and of the function a link holds. A link is such a
+site: it stamps the code of the function its binding holds for each choice a
+call through the binding makes ([linked](linked.md)). A site that passes its
+own parameter on stamps nothing, and its own callers do, under the Asked choice
+rule.
+
+A key holds the signature facts of the instance that each asked choice runs.
+Each fact names a parameter position, a place or a type, so the keys of one
+function are finitely many, and so are the instances a program can name. The
+instances named and not yet stamped therefore fall each round. A function that
+passes a new closure to itself names one instance for the key of each closure,
+and its rounds stop at a key already stamped ([indirect](indirect.md)).
+
+A site derives a closure's key in a first pass, where each call to a parameter
+whose key is not yet derived is a call into a pending member. The next pass
+derives the key again, under the instance that the first key names. Where the
+two differ, a round has changed a key it already used, and the site is refused,
+because a choice is made once ([the principles](principles.md)).
+
+A closure whose code no site, parameter or link names holds no instance a call
+can name. A call through it is refused, as a call through a closure read out of
+a container is ([signatures](signature.md)).
 
 ## A data form
 

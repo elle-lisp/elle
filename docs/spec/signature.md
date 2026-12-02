@@ -53,6 +53,7 @@ the result borrows from the closure itself.
 | One place | A function whose parameter is stored into two places is refused. |
 | Free-name store | A call that stores an argument into a definition makes that definition a free name of the caller, and a function that stores a parameter into one of its captures stores it into itself. |
 | Free-name borrow | A call whose result borrows through a definition makes that definition a free name of the caller, and a function whose result borrows through one of its captures borrows from itself. |
+| Borrowed capture | A result that borrows through a capture its closure borrows is borrowed from that capture's owner, and the site that made the closure names that owner. A result that reads through a capture the closure owns borrows from the closure, and so does one whose site cannot name the owner. |
 | Returned itself | Where a callee returns one parameter itself on every path and does not store it, a call at that argument's last use hands it to the result. |
 | Return | A returned value the call made, or borrowed from a container the call made, makes the result fresh; a value borrowed from a parameter makes it an alias of that parameter; and a value borrowed through a free name makes it a borrow from that owner. |
 | Fresh result that borrows | A fresh result may also borrow from a parameter, or from an owner the function reaches through a free name; the signature names each one, and that owner's release waits for the result's last use. |
@@ -85,7 +86,15 @@ rule, where a parameter that a result borrows from counts as returned.
 [Owner not passed](owner.md) the Owner not passed rule. [Owning](owning.md)
 writes the Borrowing result and Owning parameter rules, and
 [removing](removing.md) the Removing call rule. No document writes the Nothing
-stranded rule, the Closure called rule or the Taken result rule as Datalog yet.
+stranded rule, the Closure called rule, the Taken result rule or the Borrowed
+capture rule as Datalog yet.
+
+Under the Borrowed capture rule, a function that returns such a result of a
+closure it was passed borrows from what that closure borrows, and its signature
+says so of the parameter. Each site up the chain of calls reads the borrow the
+same way, until the site that made the closure names the owners. So the result
+of `walk` in [indirect](indirect.md) borrows from its list, and each
+continuation is sunk into the next call.
 
 A callee keeps a value it takes out where a return hands back another value:
 the callee releases the value, stores it or passes it on. The Taken result
