@@ -1,6 +1,6 @@
 # http
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-02 -->
 
 HTTP/1.1 client and server over TCP in pure Elle, with HTTPS and compression as opt-in module arguments.
 
@@ -58,23 +58,39 @@ neither `Content-Length` nor chunked framing:
 
 ```text
 {:method "GET" :path "/foo" :version "HTTP/1.1"
- :headers {:host "example.com"} :body "..."}
+ :headers {:host "example.com"} :body <bytes>}
 ```
 A client receives a response, `{:status :headers :body}`. A response with
 neither framing header runs until the server closes the connection, so its
 `:body` is every byte up to the close (RFC 9112). A response to `HEAD`, or
 one with status 1xx, 204 or 304, has no body, and its `:body` is nil.
 
+A body that arrives is immutable bytes, in a request and in a response alike,
+so a binary body comes back as it was sent. `http:text` decodes a message's
+body by its `Content-Type`, over the same bytes without a copy. A binary type,
+or no type, signals `:http-error` with `:reason :not-text`:
+
+```lisp
+(assert (= (http:text {:headers {:content-type "text/html; charset=utf-8"}
+                       :body (bytes "héllo")})
+           "héllo"))
+(let [[ok? err] (protect (http:text {:headers {:content-type "image/png"}
+                                     :body (bytes 137 80 78 71)}))]
+  (assert (not ok?) "a PNG is not text")
+  (assert (= err:reason :not-text)))
+```
 
 A handler returns a response, and `http:respond` builds one with
-`Content-Type` and `Content-Length` set. `http:parse-url` answers the
-URL shape:
+`Content-Type` and `Content-Length` set. A body to send is a string or bytes,
+and `Content-Length` counts its bytes. `http:parse-url` answers the URL shape:
 
 ```lisp
 (assert (= (http:respond 200 "hello")
            {:status 200
             :headers {:content-type "text/plain" :content-length "5"}
             :body "hello"}))
+(assert (= (get (get (http:respond 200 (bytes 0 255)) :headers) :content-length)
+           "2"))
 (assert (= (http:parse-url "http://example.com/foo?page=1")
            {:scheme "http" :host "example.com" :port 80 :path "/foo"
             :query "page=1"}))
@@ -110,4 +126,6 @@ event's `:id` and the `Last-Event-ID` of the next reconnect.
 elle tests/lang/http.lisp
 elle tests/lang/http-sse.lisp
 elle tests/lang/http-close-framed.lisp
+elle tests/lang/http-bytes.lisp
+elle tests/lang/http-text.lisp
 ```
