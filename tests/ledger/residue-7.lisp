@@ -60,8 +60,8 @@
 ["tests/lang/http-close-framed.lisp" :residue 26]
 ["tests/lang/http2.lisp" :residue 1077]
 ["tests/lang/http2-session-futex.lisp" :residue 0]
-["tests/lang/http.lisp" :residue 148]
-["tests/lang/http-sse.lisp" :residue 460 :note
+["tests/lang/http.lisp" :residue 151]
+["tests/lang/http-sse.lisp" :residue 510 :note
  "each closure the std/http modules export adds to the count"]
 ["tests/lang/hygiene.lisp" :residue 2]
 ["tests/lang/iflet.lisp" :residue 3]

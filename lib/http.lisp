@@ -104,10 +104,10 @@
   ;; ── Response construction ────────────────────────────────────────────
 
   (defn http-respond [status body &named headers]
-    "Build a response struct with Content-Type and Content-Length set.
-     Caller can override headers via :headers."
+    "Build a response struct with Content-Type and Content-Length set. The
+     body is a string or bytes. Caller can override headers via :headers."
     (let* [base-headers {:content-type "text/plain"
-                         :content-length (string (string/size-of body))}
+                         :content-length (string (wire:body-size body))}
            merged (if (nil? headers)
                     base-headers
                     (merge base-headers (freeze headers)))]

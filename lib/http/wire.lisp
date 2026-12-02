@@ -9,7 +9,7 @@
 ;; Exports: {:header->kw :kw->header :read-headers :write-headers
 ;;           :read-request-line :write-request-line :read-status-line
 ;;           :write-status-line :read-body :read-response-body :reason-phrases
-;;           :build-request-headers :test}
+;;           :body-size :build-request-headers :test}
 
 (fn [&named transport chunked]
   (def t-exact transport:exact)
@@ -64,6 +64,10 @@
     (each [key value] in (pairs headers)
       (t-write t (string/format "{}: {}\r\n" (kw->header key) value))))
 
+  (defn body-size [body]
+    "The Content-Length of BODY, a string or bytes: its size in bytes."
+    (if (string? body) (string/size-of body) (length body)))
+
   (defn build-request-headers [host extra-headers body keep-alive]
     "Build request headers. Sets Connection: keep-alive or close."
     (let [headers (merge {:host host
@@ -71,7 +75,7 @@
                          (freeze (or extra-headers {})))]
       (if (nil? body)
         headers
-        (merge headers {:content-length (string (string/size-of body))}))))
+        (merge headers {:content-length (string (body-size body))}))))
 
   ;; ── Request and status lines ─────────────────────────────────────────
 
@@ -121,21 +125,22 @@
   ;; ── Bodies ───────────────────────────────────────────────────────────
 
   (defn read-fixed-body [t n]
-    "Read exactly n bytes from transport and return them as a string."
+    "Read exactly n bytes from transport and return them as bytes."
     (let [body (t-exact t n)]
       (when (nil? body)
         (error {:error :http-error
                 :reason :unexpected-eof
                 :phase :body
                 :message "unexpected EOF reading body"}))
-      (string body)))
+      body))
 
   (defn read-body [t headers]
     "Read a request body from transport, or a framed response body.
      If Transfer-Encoding: chunked is set, reads chunks and reassembles
      (taking precedence over Content-Length per RFC 7230 §3.3.3).
-     Otherwise falls back to Content-Length. Returns body string, or nil
-     if neither framing header is present: a request then has no body."
+     Otherwise falls back to Content-Length. Returns the body as immutable
+     bytes, or nil if neither framing header is present: a request then has
+     no body."
     (cond
       (chunked:chunked? headers) (chunked:read-body t)
       headers:content-length
@@ -145,12 +150,12 @@
   (defn read-response-body [t headers status method]
     "Read the body of a response to method (RFC 9112 §6.3). A response to
      HEAD, or with status 1xx, 204 or 304, has none: nil. Without a framing
-     header, the body runs to the close."
+     header, the body runs to the close. A body is immutable bytes."
     (cond
       (or (= method "HEAD") (< status 200) (= status 204) (= status 304)) nil
       (or (chunked:chunked? headers) headers:content-length)
         (read-body t headers)
-      true (string (t-rest t))))
+      true (t-rest t)))
 
   ;; ── Reason phrases ───────────────────────────────────────────────────
 
@@ -333,5 +338,6 @@
    :read-body read-body
    :read-response-body read-response-body
    :reason-phrases reason-phrases
+   :body-size body-size
    :build-request-headers build-request-headers
    :test run-tests})

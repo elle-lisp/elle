@@ -35,7 +35,7 @@
   (defn read-chunked-body [t]
     "Read an HTTP/1.1 Transfer-Encoding: chunked body from transport.
      Reads chunks until the terminating 0-chunk, discards chunk extensions
-     and trailers, returns the reassembled body as a string."
+     and trailers, returns the reassembled body as immutable bytes."
     (def parts @[])
     (block :chunks
       (forever
@@ -55,9 +55,7 @@
             (push parts data))
           ; Consume the CRLF that terminates the chunk data.
           (t-read-line t))))
-    (if (empty? parts)
-      ""
-      (string (apply concat (freeze parts)))))
+    (if (empty? parts) (bytes) (apply concat (freeze parts))))
 
   (defn chunked? [headers]
     "True when headers indicate Transfer-Encoding: chunked."
