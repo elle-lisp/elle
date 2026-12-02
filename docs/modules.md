@@ -273,7 +273,7 @@ reason; the [MCP knowledge graph](mcp.md) gives cross-file visibility.
 | [fold.rs](../src/epoch/fold.rs) | The epoch 16 fold of an old module into its last `fn` form |
 | [modules.rs](../src/primitives/modules.rs) | `import/load-plugin` |
 | [plugin.rs](../src/plugin.rs) | `.so` plugin loading: `dlsym`, `elle_plugin_init`, the struct of primitives |
-| [special.rs](../src/hir/analyze/forms/special.rs) | Qualified symbol desugaring (`a:b` → `(get a :b)`) |
+| [qualified.rs](../src/hir/analyze/forms/qualified.rs) | Qualified symbol desugaring (`a:b` → `(get a :b)`) |
 | [lexer.rs](../src/reader/lexer.rs) | Qualified symbol lexing (`a:b` as a single token) |
 | [modules.lisp](../tests/lang/modules.lisp) | Behavioral tests for module patterns |
 | [import-loaders.lisp](../tests/lang/import-loaders.lisp) | The loaders, the request, the handler and the purity walk |

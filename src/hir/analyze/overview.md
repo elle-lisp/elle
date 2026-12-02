@@ -1,6 +1,6 @@
 # The analyzer
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-12-01 -->
 
 How the analyzer turns expanded Syntax into HIR: binding resolution, captures, signal inference and scope checks.
 
@@ -188,6 +188,13 @@ one binding ([the lint rules](../../lint/README.md)).
     holds an immediate before it analyzes the arguments. A call through a
     binding whose initializer is pending waits for `settle`, because a later
     `letrec` initializer may set it.
+
+11. **An undefined name does not end the analysis.** `accumulate_error`
+    ([mod.rs](mod.rs)) keeps the error and answers a poison node,
+    `HirKind::Error`, so one pass reports every undefined name. A macro may
+    place one body twice, so an error equal in kind and place to one kept
+    already is dropped. Every other error ends the analysis. A compile refuses
+    the first error kept ([the pipeline](../../pipeline/overview.md)).
 
 ## When to modify
 

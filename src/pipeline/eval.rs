@@ -45,9 +45,7 @@ pub fn eval_syntax(
         analyzer.bind_compile_time_env(&expander.compile_time_env, false);
     }
     let mut analysis = analyzer.analyze(&expanded)?;
-    if let Some(err) = analysis.errors.first() {
-        return Err(err.clone());
-    }
+    super::refuse_collected(&analysis.errors)?;
     let prim_values = analyzer.primitive_values().clone();
     drop(analyzer);
     let types = regularize(
@@ -144,9 +142,7 @@ fn eval_in_arena(
         analyzer.bind_compile_time_env(&expander.core_env, true);
     }
     let mut analysis = analyzer.analyze(&expanded)?;
-    if let Some(err) = analysis.errors.first() {
-        return Err(err.clone());
-    }
+    super::refuse_collected(&analysis.errors)?;
     let prim_values = analyzer.primitive_values().clone();
     drop(analyzer);
     let types = regularize(

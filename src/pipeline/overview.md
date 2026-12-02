@@ -31,7 +31,7 @@ on the VM it does, the REPL layer, and how a unit's signals settle.
 
 | File | Holds |
 |------|-------|
-| [mod.rs](mod.rs) | `AnalyzeResult`, and the re-exports |
+| [mod.rs](mod.rs) | `AnalyzeResult`, `refuse_collected`, and the re-exports |
 | [compile.rs](compile.rs) | The bytecode and FHIR entry points, and the lowering they share |
 | [compile/frontend.rs](compile/frontend.rs) | The file front end: source text or forms to regularized HIR |
 | [compile/lir.rs](compile/lir.rs) | `compile_file_to_lir` and `compile_file_to_lir_with_prelude`: a file to frozen LIR |
@@ -238,3 +238,12 @@ The other entry points leave this path:
 8. **A compile never compiles another file.** The analyzer reads nothing from
    the file an `import` names. The loader compiles that file when the import
    runs ([modules](../../docs/modules.md)).
+
+9. **A compile refuses an analysis that collected an error.** The analyzer
+   collects an error it can recover from and goes on, leaving a poison node
+   where the error stood ([the analyzer](../hir/analyze/overview.md)). Every
+   entry point that lowers hands the collected errors to `refuse_collected`,
+   which answers the first one with its kind and its location. Without it, the
+   lowerer meets the poison node and reports an internal error that names no
+   source. `analyze` and `analyze_file` answer the errors in `AnalyzeResult`
+   instead.

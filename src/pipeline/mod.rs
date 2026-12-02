@@ -61,3 +61,13 @@ pub struct AnalyzeResult {
     /// (`crate::lint::lint_analysis` reports them).
     pub expansion: Vec<crate::lint::Diagnostic>,
 }
+
+/// Refuse a compile whose analysis collected an error: the first one, with its
+/// kind and its location. Every entry point that lowers calls it before
+/// `regularize`, because a collected error leaves a poison node behind.
+fn refuse_collected(errors: &[crate::error::LError]) -> crate::error::LResult<()> {
+    match errors.first() {
+        Some(error) => Err(error.clone()),
+        None => Ok(()),
+    }
+}

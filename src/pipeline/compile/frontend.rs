@@ -200,9 +200,7 @@ fn compile_syntaxes_frontend_xform_inner(
     let errors = analyzer.take_errors();
     drop(analyzer);
 
-    if let Some(err) = errors.first() {
-        return Err(err.clone());
-    }
+    crate::pipeline::refuse_collected(&errors)?;
 
     let types = crate::hir::regularize(&mut hir, &mut arena, symbols, &prim_values, cctx.graft())?;
     crate::phase!(ct, "compile", t, "{} analyze", source_name);
