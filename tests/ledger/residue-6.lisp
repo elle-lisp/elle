@@ -1,6 +1,6 @@
-(elle/epoch 19)
-# audited: 2026-11-29
-# The runner's residue ledger, part 6 of 9: the regions each isolated child's teardown leaves alive.
+(elle/epoch 22)
+; audited: 2026-12-02
+; The runner's residue ledger, part 6 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/lang/chan-select-deadline.lisp" :residue 0]
 ["tests/lang/chan-select-fiber.lisp" :residue 2]
@@ -23,6 +23,7 @@
 ["tests/lang/compile-apply-rules.lisp" :residue 0]
 ["tests/lang/compile-as-written.lisp" :residue 0]
 ["tests/lang/compile-call-graph.lisp" :residue 0]
+["tests/lang/compile-errors.lisp" :residue 0]
 ["tests/lang/compile-exports.lisp" :residue 0]
 ["tests/lang/compile-extract.lisp" :residue 0]
 ["tests/lang/compile-handler.lisp" :residue 0]
@@ -39,12 +40,14 @@
 ["tests/lang/convert.lisp" :residue 0]
 ["tests/lang/core.lisp" :residue 0]
 ["tests/lang/cyclic-values.lisp" :residue 9]
+["tests/lang/datum.lisp" :residue 0]
 ["tests/lang/dead-binding.lisp" :residue 0]
 ["tests/lang/debugging.lisp" :residue 0]
 ["tests/lang/deep-recursion.lisp" :residue 0]
 ["tests/lang/defer-def.lisp" :residue 0]
 ["tests/lang/def-nested.lisp" :residue 0]
 ["tests/lang/defn.lisp" :residue 0]
+["tests/lang/describe.lisp" :residue 0]
 ["tests/lang/def-onward.lisp" :residue 0]
 ["tests/lang/def-placement.lisp" :residue 0]
 ["tests/lang/def-shadow.lisp" :residue 24]
@@ -52,11 +55,13 @@
 ["tests/lang/destructuring-rest-wildcard.lisp" :residue 0]
 ["tests/lang/determinism.lisp" :residue 0]
 ["tests/lang/dns.lisp" :residue 0]
+["tests/lang/docgen.lisp" :residue 0]
 ["tests/lang/dns-resolve.lisp" :residue 2]
 ["tests/lang/dns-server.lisp" :residue 18]
 ["tests/lang/docstrings.lisp" :residue 0]
 ["tests/lang/each.lisp" :residue 47 :note
  "the each template that places its body once strands these; the cause is not yet split"]
+["tests/lang/eachgrow.lisp" :residue 0]
 ["tests/lang/embedding.lisp" :residue 0]
 ["tests/lang/emit.lisp" :residue 7]
 ["tests/lang/emit-user-signal.lisp" :residue 0]

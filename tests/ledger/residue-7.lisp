@@ -1,6 +1,6 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# The runner's residue ledger, part 7 of 9: the regions each isolated child's teardown leaves alive.
+(elle/epoch 22)
+; audited: 2026-12-02
+; The runner's residue ledger, part 7 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/lang/gun-mesh-reads.lisp" :residue 2336 :note
  "the each template that places its body once strands these; the cause is not yet split"]
@@ -54,8 +54,10 @@
 ["tests/lang/h2-timeout-protect.lisp" :residue 1859]
 ["tests/lang/h2-timeout-recycle.lisp" :residue 4609]
 ["tests/lang/h2-timeout-serving.lisp" :residue 2874]
+["tests/lang/h2-tls-accept.lisp" :residue 1124]
 ["tests/lang/hash.lisp" :residue 6]
 ["tests/lang/host-refusal.lisp" :residue 0]
+["tests/lang/http-close-framed.lisp" :residue 26]
 ["tests/lang/http2.lisp" :residue 1077]
 ["tests/lang/http2-session-futex.lisp" :residue 0]
 ["tests/lang/http.lisp" :residue 148]

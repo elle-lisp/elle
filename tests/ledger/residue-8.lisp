@@ -1,6 +1,6 @@
-(elle/epoch 20)
-# audited: 2026-11-29
-# The runner's residue ledger, part 8 of 9: the regions each isolated child's teardown leaves alive.
+(elle/epoch 22)
+; audited: 2026-12-02
+; The runner's residue ledger, part 8 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/lang/operators.lisp" :residue 0]
 ["tests/lang/ordering.lisp" :residue 0]
@@ -12,6 +12,8 @@
 ["tests/lang/param-frame-balance.lisp" :residue 0]
 ["tests/lang/param-limit.lisp" :residue 0]
 ["tests/lang/park-abort.lisp" :residue 2]
+["tests/lang/pass-capture.lisp" :residue 0]
+["tests/lang/pattern-unexpanded.lisp" :residue 0]
 ["tests/lang/phi-result.lisp" :residue 0]
 ["tests/lang/pipeline.lisp" :residue 8]
 ["tests/lang/port-deadline.lisp" :residue 0]
@@ -32,6 +34,7 @@
 ["tests/lang/port-write-order.lisp" :residue 0]
 ["tests/lang/port-write-timeout.lisp" :residue 0]
 ["tests/lang/posix.lisp" :residue 0]
+["tests/lang/prelude-shapes.lisp" :residue 0]
 ["tests/lang/prelude.lisp" :residue 45 :note
  "a reassigned binding in top-level code keeps its final value (#1571)"]
 ["tests/lang/prim-ffi.lisp" :residue 0]
@@ -67,6 +70,7 @@
 ["tests/lang/proof-variables.lisp" :residue 0]
 ["tests/lang/property-eval.lisp" :residue 0]
 ["tests/lang/quasiquote-bracket.lisp" :residue 0]
+["tests/lang/quoting.lisp" :residue 3]
 ["tests/lang/raise-inference.lisp" :residue 2]
 ["tests/lang/ratchet.lisp" :residue 8]
 ["tests/lang/raylib.lisp" :residue 201]
@@ -93,8 +97,11 @@
 ["tests/lang/sched-abort-conformance.lisp" :residue 1655]
 ["tests/lang/scope-escape.lisp" :residue 0]
 ["tests/lang/scope-exit-values.lisp" :residue 0]
+["tests/lang/sdl3-pixfmt.lisp" :residue 27]
+["tests/lang/sdl3-text.lisp" :residue 27]
 ["tests/lang/sdl3-timeout.lisp" :residue 0]
 ["tests/lang/sdl3-wait.lisp" :residue 27]
+["tests/lang/sdl3-wav.lisp" :residue 27]
 ["tests/lang/self-reference-signal.lisp" :residue 0]
 ["tests/lang/semver-check.lisp" :residue 0]
 ["tests/lang/semver-diff.lisp" :residue 0]
