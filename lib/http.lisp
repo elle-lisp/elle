@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-01
+; audited: 2026-12-02
 ;; HTTP/1.1 client and server over TCP, with HTTPS and compression as module arguments.
 ;; docs/stdlib/http.md
 ;; docs/stdlib/http/overview.md
@@ -22,6 +22,7 @@
   (def transport ((import "std/http/transport") :tls tls))
   (def chunked ((import "std/http/chunked") :transport transport))
   (def wire ((import "std/http/wire") :transport transport :chunked chunked))
+  (def media ((import "std/http/media")))
   (def sse
     ((import "std/http/sse") :url url :transport transport :wire wire
                              :chunked chunked))
@@ -103,10 +104,10 @@
   ;; ── Response construction ────────────────────────────────────────────
 
   (defn http-respond [status body &named headers]
-    "Build a response struct with Content-Type and Content-Length set.
-     Caller can override headers via :headers."
+    "Build a response struct with Content-Type and Content-Length set. The
+     body is a string or bytes. Caller can override headers via :headers."
     (let* [base-headers {:content-type "text/plain"
-                         :content-length (string (string/size-of body))}
+                         :content-length (string (wire:body-size body))}
            merged (if (nil? headers)
                     base-headers
                     (merge base-headers (freeze headers)))]
@@ -342,6 +343,7 @@
     (transport:test)
     (chunked:test)
     (wire:test)
+    (media:test)
     (sse:test)
 
     ; https URL without :tls plugin: clear error
@@ -394,6 +396,9 @@
 
    ; Response construction
    :respond http-respond
+
+   ; A body decoded by its Content-Type
+   :text media:text
 
    ; Query-string encoding
    :query-encode url:query-encode

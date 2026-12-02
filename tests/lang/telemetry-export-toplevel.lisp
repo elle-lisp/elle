@@ -1,9 +1,9 @@
 #!/usr/bin/env elle
-(elle/epoch 14)
-# audited: 2026-10-06
-# telemetry:flush delivers an OTLP payload from bindings made at the top level of a program.
-# docs/libraries.md
-#
+(elle/epoch 22)
+; audited: 2026-12-02
+; telemetry:flush delivers an OTLP payload from bindings made at the top level of a program.
+; docs/libraries.md
+;
 
 (def http ((import "std/http")))
 (def telemetry ((import "std/telemetry")))
@@ -11,7 +11,7 @@
 (def received @[])
 
 (defn collector-handler [request]
-  (push received (json-parse request:body))
+  (push received (json-parse (http:text request)))
   (http:respond 200 ""))
 
 (def listener (tcp/listen "127.0.0.1" 0))

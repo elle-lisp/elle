@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-01
+; audited: 2026-12-02
 ; An HTTP client reads a response with no framing header to the close, and reads no body where the response has none.
 ; docs/stdlib/http.md
 ;
@@ -28,11 +28,12 @@
 ; An HTTP/1.0 server and a CGI stream frame a response by closing.
 (let [resp (http:get (serve-once "HTTP/1.0 200 OK\r\nContent-Type: text/plain\r\n\r\nread to the close\r\n, line two"))]
   (assert (= resp:status 200) "a response framed by close: status")
-  (assert (= resp:body "read to the close\r\n, line two")
+  (assert (= resp:body (bytes "read to the close\r\n, line two"))
           "a response framed by close reads every byte up to the close"))
 
 (let [resp (http:get (serve-once "HTTP/1.0 200 OK\r\n\r\n"))]
-  (assert (= resp:body "") "a response that closes at once has an empty body"))
+  (assert (= resp:body (bytes))
+          "a response that closes at once has an empty body"))
 
 ; A status with no body ends at its headers. The bytes after them are not a
 ; body, so a client that read to the close would answer them.
@@ -51,4 +52,4 @@
 
 ; Framing headers still decide where a body ends.
 (let [resp (http:get (serve-once "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi and more"))]
-  (assert (= resp:body "hi") "Content-Length still ends the body"))
+  (assert (= resp:body (bytes "hi")) "Content-Length still ends the body"))
