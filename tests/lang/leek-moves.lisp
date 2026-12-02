@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; Leek changes an owner at a Move alone, gives a popped value to the fiber at a Move, and stops at a Move the rules refuse.
 ; src/leek/overview.md
 ;
@@ -12,7 +12,25 @@
 ; that stopped at a Pop of an empty array would answer no :signal there, and
 ; one that swept at that raise would draw :unreached for the array.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :call-of call-of
+      :const-of const-of
+      :expect-raise expect-raise
+      :expect-run expect-run
+      :expect-stop expect-stop
+      :function function
+      :leek leek
+      :length-of length-of
+      :make-block make-block
+      :move-of move-of
+      :native-of native-of
+      :pop-of pop-of
+      :release release
+      :ret ret
+      :returning returning
+      :stop-of stop-of} ((import "./leek/helpers")))
+(def {:immediates immediates} ((import "./leek/units")))
+(def {:popped popped} ((import "./leek/natives")))
 
 (expect-run (leek [popped]) 0 [] "a popped value moved to the fiber")
 

@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-01
+; audited: 2026-12-02
 ; Leek runs each native that declares a :spec, but for the natives of a fiber, and finds that each of those calls fits.
 ; src/leek/natives.md
 ;
@@ -11,7 +11,18 @@
 ; `frozen-twin` for the array it copies. A row less than the declarations, or
 ; a name more, fails one of the last two assertions.
 
-(include-file "leek/helpers.lisp")
+(def {:expect-run expect-run :run-of run-of} ((import "./leek/helpers")))
+(def {:appended appended :head-twin head-twin :listed listed :paired paired}
+  ((import "./leek/declared")))
+(def {:cyclic cyclic} ((import "./leek/deep")))
+(def {:byted byted :set-made set-made :stringed stringed}
+  ((import "./leek/shapes")))
+(def {:keyed keyed} ((import "./leek/structs")))
+(def {:frozen-twin frozen-twin
+      :grown grown
+      :inserted inserted
+      :stored-twin stored-twin
+      :thawed-twin thawed-twin} ((import "./leek/natives")))
 
 (def natives (compile/primitives))
 

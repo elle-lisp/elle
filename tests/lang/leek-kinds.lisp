@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; Leek runs each kind it has a rule for to the value the kind gives, stops at a kind with none, and refuses two rules for one kind.
 ; src/leek/rules.md
 ;
@@ -20,7 +20,25 @@
 ; of an Eval passes where Eval has no rule, and tests/impl/leek-lowered.lisp
 ; fails there.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :const-of const-of
+      :expect-raise expect-raise
+      :expect-run expect-run
+      :expect-stop expect-stop
+      :function function
+      :identical-of identical-of
+      :kind-of kind-of
+      :leek leek
+      :length-of length-of
+      :make-block make-block
+      :refusal-of refusal-of
+      :release release
+      :ret ret
+      :returning returning
+      :run-of run-of
+      :stop-of stop-of} ((import "./leek/helpers")))
+(def {:chooses chooses :frees-nothing frees-nothing :pair-reader pair-reader}
+  ((import "./leek/units")))
 
 (expect-run (leek [(pair-reader :first)]) 1 [] "First reads the head")
 (expect-run (leek [(pair-reader :rest)]) () [] "Rest reads the tail")

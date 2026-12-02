@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; Leek runs a native on copies of its arguments; its :spec says which copy goes back and what the result is, and a Move who owns what.
 ; src/leek/natives.md
 ;
@@ -16,7 +16,26 @@
 ; `self`. A leek that knew a copy by its contents would read the two arrays of
 ; `equals` back as one region, and report the other unreached.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :call-of call-of
+      :const-of const-of
+      :expect-run expect-run
+      :function function
+      :leek leek
+      :length-of length-of
+      :make-block make-block
+      :move-of move-of
+      :native-of native-of
+      :pair-of pair-of
+      :release release
+      :ret ret} ((import "./leek/helpers")))
+(def {:equals equals
+      :frozen-twin frozen-twin
+      :grown grown
+      :inserted inserted
+      :itself itself
+      :self self
+      :stored-twin stored-twin} ((import "./leek/natives")))
 
 ; array stores x into a, and x moves into a, so the release of a frees x.
 (def stored

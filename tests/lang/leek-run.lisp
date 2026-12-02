@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; Leek takes its arguments as one array, stops a run at its step limit, and lists each region the run made.
 ; src/leek/overview.md
 ;
@@ -13,7 +13,17 @@
 ; for `mixed`, and one that kept the point of the last free would give [nil 3]
 ; for its first.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :const-of const-of
+      :expect-run expect-run
+      :expect-stop expect-stop
+      :function function
+      :leek leek
+      :make-block make-block
+      :refusal-of refusal-of
+      :release release
+      :ret ret} ((import "./leek/helpers")))
+(def {:picks picks :three-steps three-steps} ((import "./leek/units")))
 
 (expect-run (leek [picks] [7 8]) 8 [] "the arguments are one array")
 

@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; Leek gives :twice where a free reaches a region already freed, whether the Release names it or its owner's free does.
 ; src/leek/overview.md
 ;
@@ -8,7 +8,16 @@
 ; ignored the Move would report x unreached in `owner-twin`. A Release gives
 ; no use, so neither case is :stale.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :const-of const-of
+      :expect-run expect-run
+      :function function
+      :leek leek
+      :make-block make-block
+      :move-of move-of
+      :release release
+      :ret ret} ((import "./leek/helpers")))
+(def {:owner-twin owner-twin} ((import "./leek/units")))
 
 (def again
   (function [(make-block 0

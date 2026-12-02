@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; A step that raises makes its error value, and parks its fiber where the mask catches :error; a resume then writes into the step that raised.
 ; src/leek/fibers.md
 ; src/leek/rules.md
@@ -15,7 +15,20 @@
 ; raise would run past the mask :yield, and one that read a keyword mask
 ; alone would stop at the mask 1.
 
-(include-file "leek/helpers.lisp")
+(def {:call-of call-of
+      :const-of const-of
+      :expect-run expect-run
+      :expect-stop expect-stop
+      :has-of has-of
+      :kind-of kind-of
+      :leek leek
+      :native-of native-of
+      :refusal-of refusal-of
+      :run-of run-of} ((import "./leek/helpers")))
+(def {:pushes-frozen pushes-frozen
+      :raising raising
+      :reads-no-fiber reads-no-fiber
+      :recovers recovers} ((import "./leek/fibers")))
 
 (expect-run (run-of recovers) 9 []
             "a resume after a raise writes its value into the step that raised")

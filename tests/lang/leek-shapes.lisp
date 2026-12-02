@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; Leek holds the set and the leaf a native makes, hands a native a copy of a leaf, and stops at a leaf over an argument.
 ; src/leek/natives.md
 ;
@@ -13,11 +13,30 @@
 ; :bad-operand. A bytes that answered bytes handed to it would draw :bad-spec
 ; at the second call of `byted`. A leek that read no :embeds would run
 ; `(string b)` over the bytes b, and one that stopped at a region at any
-; argument would stop `string-borrows`. A leek that handed a native the leaf itself would see no change in
-; the @string that %string-push-mut writes into, and a leek that wrote no
-; leaf back would answer false for the stored push.
+; argument would stop `string-borrows`. A leek that handed a native the leaf
+; itself would see no change in the @string that %string-push-mut writes
+; into, and a leek that wrote no leaf back would answer false for the stored
+; push.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :call-of call-of
+      :const-of const-of
+      :expect-run expect-run
+      :expect-stop expect-stop
+      :has-of has-of
+      :kind-of kind-of
+      :native-of native-of
+      :op-of op-of
+      :release release
+      :returning returning
+      :run-of run-of
+      :stop-of stop-of
+      :template-of template-of} ((import "./leek/helpers")))
+(def {:byted byted
+      :set-holds set-holds
+      :set-made set-made
+      :string-borrows string-borrows
+      :stringed stringed} ((import "./leek/shapes")))
 
 (def natives (compile/primitives))
 (def leek-over (import "../../src/leek/leek"))

@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; Leek reads an element by an OrNil kind or its default, raises at a Destructure where the value holds none, and asks the host a Has of a leaf.
 ; src/leek/rules.md
 ;
@@ -16,7 +16,28 @@
 ; `text-holds`, where the host asks for a string. A leek that stopped where
 ; the host raises would answer no :signal for a Has of an immediate.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :cell-of cell-of
+      :const-of const-of
+      :expect-raise expect-raise
+      :expect-run expect-run
+      :expect-stop expect-stop
+      :function function
+      :has-of has-of
+      :kind-of kind-of
+      :leek leek
+      :length-of length-of
+      :make-block make-block
+      :move-of move-of
+      :pair-of pair-of
+      :ref-of ref-of
+      :release release
+      :ret ret
+      :returning returning
+      :stop-of stop-of
+      :template-of template-of} ((import "./leek/helpers")))
+(def {:template-reader template-reader} ((import "./leek/consts")))
+(def {:or-nil-twin or-nil-twin :text-holds text-holds} ((import "./leek/reads")))
 
 (def both (pair 1 2))
 

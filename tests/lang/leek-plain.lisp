@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; Leek runs each operation of a BinOp, a UnaryOp, a Convert and a Compare by the host's intrinsic, and reads identity by region.
 ; src/leek/rules.md
 ;
@@ -9,15 +9,30 @@
 ; for :int-to-float, and 2.7 for :float-to-int. A leek with one table of
 ; operations for the four kinds would answer true for a BinOp of :eq. A leek
 ; that stopped where the intrinsic raises would answer no :signal for a
-; division by zero. A leek
-; whose Identical ran :eq
-; would answer true for 7 and 7.0, one that compared two values would answer
-; true for `twins`, and one that ran `%identical?` on two pointers would answer
-; false for `same`. A leek whose Identical read no register, or one alone, would
-; give fewer than two verdicts in `same-stale`. A leek whose CheckSignalBound
+; division by zero. A leek whose Identical ran :eq would answer true for 7
+; and 7.0, one that compared two values would answer true for `twins`, and
+; one that ran `%identical?` on two pointers would answer false for `same`. A
+; leek whose Identical read no register, or one alone, would give fewer than
+; two verdicts in `same-stale`. A leek whose CheckSignalBound
 ; checked the signal of a closure would stop at `k`, which declares none.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :bound-of bound-of
+      :closure-of closure-of
+      :const-of const-of
+      :expect-raise expect-raise
+      :expect-run expect-run
+      :expect-stop expect-stop
+      :function function
+      :identical-of identical-of
+      :leek leek
+      :make-block make-block
+      :op-of op-of
+      :refusal-of refusal-of
+      :release release
+      :ret ret} ((import "./leek/helpers")))
+(def {:loads loads} ((import "./leek/cells")))
+(def {:bounded bounded :same same :twins twins} ((import "./leek/plain")))
 
 (defn op-unit [kind op operands]
   "A unit that loads the immediates OPERANDS, and returns what KIND gives for

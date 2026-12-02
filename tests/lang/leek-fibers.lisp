@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; Leek runs a fiber on a stack of its own: a resume, an Emit and a return move the run between fibers, and a fiber value owns what its fiber owns.
 ; src/leek/fibers.md
 ; src/leek/natives.md
@@ -18,7 +18,38 @@
 ; would let the mask 1 catch :yield. A leek that stopped where a native of a
 ; fiber refuses a value would answer no :signal for a resume of a dead fiber.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :call-of call-of
+      :const-of const-of
+      :emit-of emit-of
+      :expect-raise expect-raise
+      :expect-run expect-run
+      :expect-stop expect-stop
+      :function function
+      :leek leek
+      :length-of length-of
+      :make-block make-block
+      :native-of native-of
+      :refusal-of refusal-of
+      :release release
+      :ret ret
+      :returning returning
+      :run-of run-of} ((import "./leek/helpers")))
+(def {:abandoned-twin abandoned-twin
+      :body body
+      :emits-then-returns emits-then-returns
+      :first-param first-param
+      :frees-arg frees-arg
+      :gives-new gives-new
+      :handed handed
+      :parked parked
+      :parks parks
+      :released-inside released-inside
+      :spawning spawning
+      :staged staged
+      :taken taken
+      :tidy tidy
+      :typed typed} ((import "./leek/fibers")))
 
 (defn stopped [unit]
   "The error leek raises on UNIT."
@@ -51,36 +82,6 @@
 (expect-run (run-of [(spawning [(call-of 5 4 [3]) (release 3)] 5 :mask 2)
                      emits-then-returns]) 1 []
             "an integer mask that sets the bit of :yield")
-
-(defn making [value &named mask]
-  "The instructions of a fiber/new of the instruction VALUE, into 3, with the
-   mask :yield, or the instruction MASK into 1."
-  [value (if (nil? mask) (const-of 1 :yield) mask) (native-of 2 "fiber/new")
-   (call-of 3 2 [0 1])])
-
-(expect-stop (stop-of (making (value-of 0 (fn [] 1))) 3) :no-rule :call [nil 3]
-             "fiber/new" "a fiber/new of a closure of the host")
-(expect-raise (returning (making (const-of 0 7)) 3) [nil 3]
-              "a fiber/new of a value that is no closure")
-
-(defn masked [mask]
-  "A unit whose fiber/new over closure 0 takes the mask the instruction MASK
-   writes into 1."
-  (concat (returning (making (closure-of 0 0 []) :mask mask) 3)
-          [emits-then-returns]))
-
-(expect-raise (masked (const-of 1 nil)) [nil 3] "a mask of nil")
-(expect-raise (masked (const-of 1 :nonsense)) [nil 3]
-              "a mask that the registry does not hold")
-(expect-stop (stopped (masked (array-of 1 []))) :no-rule :call [nil 3]
-             "fiber/new" "a mask that points to a region")
-(expect-stop (stopped [(function [(make-block 0
-                                    [(closure-of 0 0 [])  ; 0
-                                     (const-of 1 :yield)  ; 1
-                                     (native-of 2 "fiber/new")  ; 2
-                                     (call-of 3 2 [0 1 1])]  ; 3
-                                    (ret 3))]) emits-then-returns]) :no-rule
-             :call [nil 3] "fiber/new" "a fiber/new with a :deny")
 
 (each name in ["fiber/resume" "fiber/value"]
   (expect-raise (returning [(const-of 0 7) (native-of 1 name) (call-of 2 1 [0])]

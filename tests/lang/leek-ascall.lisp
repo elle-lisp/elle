@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; Leek runs a Freeze, an ArrayMutPush and a SuspendingCall as a Call, and an ArraySliceFrom makes an array of the elements it reads.
 ; src/leek/rules.md
 ;
@@ -11,11 +11,35 @@
 ; A leek whose ArraySliceFrom ignored :index would answer 3 for `sliced`, and
 ; one that took a mutable array would run past the raise. A leek that stopped
 ; where a native raises would answer no :signal for a Freeze of an array. A
-; leek whose
-; ArraySliceFrom answered its operand would give `slice-twin` a :twice, and
-; would name a, not x, in `slice-borrows`.
+; leek whose ArraySliceFrom answered its operand would give `slice-twin` a
+; :twice, and would name a, not x, in `slice-borrows`.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :call-of call-of
+      :const-of const-of
+      :expect-raise expect-raise
+      :expect-run expect-run
+      :function function
+      :kind-of kind-of
+      :leek leek
+      :length-of length-of
+      :make-block make-block
+      :move-of move-of
+      :native-of native-of
+      :pair-of pair-of
+      :push-of push-of
+      :ref-of ref-of
+      :release release
+      :ret ret
+      :returning returning
+      :template-of template-of} ((import "./leek/helpers")))
+(def {:freeze-twin freeze-twin
+      :gives gives
+      :pushes pushes
+      :slice-twin slice-twin
+      :sliced sliced
+      :suspends suspends
+      :suspends-native suspends-native} ((import "./leek/ascall")))
 
 (expect-run (leek [freeze-twin]) 1 []
             "a Freeze makes a copy that borrows its items")

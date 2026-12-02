@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; Planting writes a deleted, a doubled and an early free at each Release that freed a region, and leek gives each plant its verdict.
 ; src/leek/plant.md
 ;
@@ -14,7 +14,18 @@
 ; unit with a verdict of its own would answer for `leaks`. A law that held
 ; each deleted free to :unreached would name the deleted free of `handed`.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :function function
+      :leek leek
+      :length-of length-of
+      :make-block make-block
+      :release release
+      :ret ret} ((import "./leek/helpers")))
+(def {:clean-units clean-units} ((import "./leek/clean")))
+(def {:handed handed} ((import "./leek/fibers")))
+(def {:again-twin again-twin
+      :dropped-twin dropped-twin
+      :frees-nothing frees-nothing} ((import "./leek/units")))
 (def {:plants plants :unmet unmet} ((import "../../src/leek/plant")))
 
 (defn instrs-of [plant]

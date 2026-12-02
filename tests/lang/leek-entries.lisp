@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; Leek reads a struct by its keys: the value of a key, whether the struct holds it, and the rest without some keys.
 ; src/leek/rules.md
 ;
@@ -14,7 +14,32 @@
 ; cell as no struct would run past each read of a cell. A leek that took any
 ; key would run past each key that is no keyword or symbol.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :call-of call-of
+      :cell-of cell-of
+      :const-of const-of
+      :expect-raise expect-raise
+      :expect-run expect-run
+      :expect-stop expect-stop
+      :key-of key-of
+      :kind-of kind-of
+      :leek leek
+      :native-of native-of
+      :refusal-of refusal-of
+      :rest-of rest-of
+      :returning returning
+      :run-of run-of
+      :stop-of stop-of} ((import "./leek/helpers")))
+(def {:by-key by-key
+      :error-key error-key
+      :error-rest error-rest
+      :gets gets
+      :on-array on-array
+      :on-seven on-seven
+      :rest-holds rest-holds
+      :rests rests
+      :rests-nothing rests-nothing} ((import "./leek/entries")))
+(def {:pushes-frozen pushes-frozen} ((import "./leek/fibers")))
 
 (expect-run (run-of [(gets :struct-get-or-nil :k)]) true []
             "a StructGetOrNil writes the value of its key")

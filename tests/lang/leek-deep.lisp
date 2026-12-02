@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; Leek hands a native a deep copy of each argument: one copy for each region, a cycle that ends, and a stop at a closure or a cell at any depth.
 ; src/leek/overview.md
 ;
@@ -11,7 +11,23 @@
 ; stop. A leek that refused a freed region would stop in `freed-inside`, where
 ; the read has given the verdict.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :call-of call-of
+      :cell-of cell-of
+      :closure-of closure-of
+      :const-of const-of
+      :expect-run expect-run
+      :expect-stop expect-stop
+      :function function
+      :kind-of kind-of
+      :leek leek
+      :make-block make-block
+      :native-of native-of
+      :pair-of pair-of
+      :refusal-of refusal-of
+      :release release
+      :ret ret} ((import "./leek/helpers")))
+(def {:cyclic cyclic :two-paths two-paths} ((import "./leek/deep")))
 
 ; Function 0 answers 1.
 (def inner (function [(make-block 0 [(const-of 0 1)] (ret 0))] :id 0))

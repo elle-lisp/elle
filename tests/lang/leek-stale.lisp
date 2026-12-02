@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; Leek gives :stale where a step reads a value that reaches a freed region, and no verdict where the free follows the read.
 ; src/leek/overview.md
 ;
@@ -10,7 +10,20 @@
 ; holds x. A leek that counted a jump's argument as a read would give a second
 ; verdict in `handed`, at the jump.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :const-of const-of
+      :expect-run expect-run
+      :function function
+      :leek leek
+      :length-of length-of
+      :make-block make-block
+      :move-of move-of
+      :pair-of pair-of
+      :part-of part-of
+      :release release
+      :ret ret} ((import "./leek/helpers")))
+(def {:owned-twin owned-twin :through-twin through-twin}
+  ((import "./leek/units")))
 
 ; x moves into m, so the release of m frees x, and the read of x is stale.
 (def owned

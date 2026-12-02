@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; Leek stops at a call under a :spec that lies: :bad-spec at each row of the check, and :no-rule where the :spec names a fiber.
 ; src/leek/natives.md
 ;
@@ -9,13 +9,25 @@
 ; item lost where an equal one replaced it. A check that took a copy for a new
 ; value would pass the head of `a-pair` as a fresh result, and one that took
 ; an immediate for one would pass `(list)`. A check that read no item of a
-; struct would pass a struct that holds a borrowed array. A check that held an immediate to
-; the rows of a copy would stop a call of `fits`. A check whose walk stopped
-; at a freed region would not find x below the freed p. A leek that read a
-; crossing, a resumed parameter or a payload result as any other mode would
-; run `%first` under each of `fibered`, and stop none of them.
+; struct would pass a struct that holds a borrowed array. A check that held
+; an immediate to the rows of a copy would stop a call of `fits`. A check
+; whose walk stopped at a freed region would not find x below the freed p. A
+; leek that read a crossing, a resumed parameter or a payload result as any
+; other mode would run `%first` under each of `fibered`, and stop none of
+; them.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :call-of call-of
+      :const-of const-of
+      :expect-stop expect-stop
+      :function function
+      :make-block make-block
+      :move-of move-of
+      :native-of native-of
+      :pair-of pair-of
+      :release release
+      :ret ret
+      :template-of template-of} ((import "./leek/helpers")))
 
 (def natives (compile/primitives))
 (def leek-over (import "../../src/leek/leek"))

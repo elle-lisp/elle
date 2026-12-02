@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; Leek runs each call to a closure in a frame of its own, and the frames on the stack and their closures are the roots.
 ; src/leek/overview.md
 ;
@@ -14,7 +14,25 @@
 ; frames would answer 3 from `walks`, the head of the innermost list. A leek
 ; that ignored a closure's parameter count would answer 1, not stop.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :call-of call-of
+      :closure-of closure-of
+      :const-of const-of
+      :expect-run expect-run
+      :expect-stop expect-stop
+      :function function
+      :leek leek
+      :make-block make-block
+      :param-of param-of
+      :refusal-of refusal-of
+      :ret ret} ((import "./leek/helpers")))
+(def {:drops-twin drops-twin
+      :ends ends
+      :heads heads
+      :holds holds
+      :native-tail native-tail
+      :tails tails
+      :walks walks} ((import "./leek/calls")))
 
 ; Closure 0 makes an array, and drops it.
 (def drops

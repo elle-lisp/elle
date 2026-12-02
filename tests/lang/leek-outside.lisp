@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; The outside owns the region of a heap constant: leek makes it once, reports it never, and refuses each step that would free or move it.
 ; src/leek/overview.md
 ;
@@ -19,7 +19,31 @@
 ; `%freeze` each answer a value that holds the closure, and leek stops with
 ; :no-rule at a heap value a native made, whatever it refused before the call.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :call-of call-of
+      :const-of const-of
+      :expect-run expect-run
+      :expect-stop expect-stop
+      :function function
+      :kind-of kind-of
+      :leek leek
+      :length-of length-of
+      :make-block make-block
+      :move-of move-of
+      :native-of native-of
+      :pair-of pair-of
+      :part-of part-of
+      :release release
+      :ret ret
+      :stop-of stop-of
+      :value-of value-of} ((import "./leek/helpers")))
+(def {:borrows-constant borrows-constant
+      :calls-constant calls-constant
+      :constant-pair constant-pair
+      :constant-reader constant-reader
+      :loads-text loads-text
+      :text text
+      :twin twin} ((import "./leek/outside")))
 
 (each [value read want what] in [[text (kind-of :type-of 1 0) :string
                                   "a string constant"]

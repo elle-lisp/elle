@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; Leek makes a cell that borrows its one value, reads and writes that value, and sweeps where a store takes a pointer out.
 ; src/leek/overview.md
 ;
@@ -19,7 +19,30 @@
 ; read a cell as an array would answer 1 for its Length, and one that copied
 ; a cell for a native would raise the host's match error at `array`.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :call-of call-of
+      :cell-of cell-of
+      :const-of const-of
+      :expect-run expect-run
+      :expect-stop expect-stop
+      :function function
+      :leek leek
+      :length-of length-of
+      :load-of load-of
+      :make-block make-block
+      :move-of move-of
+      :native-of native-of
+      :release release
+      :ret ret
+      :stop-of stop-of
+      :store-of store-of} ((import "./leek/helpers")))
+(def {:cell-borrows cell-borrows
+      :cell-owns-twin cell-owns-twin
+      :loads loads
+      :sets sets
+      :shares shares
+      :stores stores
+      :swapped swapped} ((import "./leek/cells")))
 
 (expect-run (leek [loads]) 7 []
             "a LoadCaptureCell reads the value its cell holds")

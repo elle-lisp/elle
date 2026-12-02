@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; Leek makes a closure that borrows its captures until a Move moves one into it, and reads each capture out of it.
 ; src/leek/overview.md
 ;
@@ -14,7 +14,28 @@
 ; that ran a MakeClosure it cannot match to a function would stop later, at a
 ; LoadCaptureRaw, or not at all.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :call-of call-of
+      :capture-of capture-of
+      :closure-of closure-of
+      :expect-run expect-run
+      :expect-stop expect-stop
+      :function function
+      :leek leek
+      :length-of length-of
+      :make-block make-block
+      :move-of move-of
+      :refusal-of refusal-of
+      :release release
+      :ret ret
+      :self-of self-of} ((import "./leek/helpers")))
+(def {:borrows borrows
+      :caller caller
+      :frees-self-twin frees-self-twin
+      :measures measures
+      :moved-in moved-in
+      :pairs-up pairs-up
+      :runs-k runs-k} ((import "./leek/calls")))
 
 (expect-run (leek [(caller :first) pairs-up]) 7 []
             "a LoadCaptureRaw reads the closure's capture")

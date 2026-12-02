@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; Leek holds the struct that struct or @struct makes: a region whose items are each key and each value, read through its copy.
 ; src/leek/natives.md
 ;
@@ -21,7 +21,19 @@
 ; a mutable struct, so no unit closes a cycle of mutable structs alone, and
 ; none shows that leek records such a copy before it fills it.
 
-(include-file "leek/helpers.lisp")
+(def {:call-of call-of
+      :const-of const-of
+      :expect-run expect-run
+      :expect-stop expect-stop
+      :key-of key-of
+      :kind-of kind-of
+      :leek leek
+      :native-of native-of
+      :run-of run-of
+      :stop-of stop-of
+      :template-of template-of} ((import "./leek/helpers")))
+(def {:boxed boxed :keyed keyed :read-by read-by :rested rested}
+  ((import "./leek/structs")))
 
 (expect-run (leek [(keyed :k)]) true []
             "a struct holds the key it was made with")

@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; Leek gives :unreached for a region nothing reaches that is not freed, where the last register lets go of it, once.
 ; src/leek/overview.md
 ;
@@ -9,7 +9,16 @@
 ; pass writes over it, and a leek that reported a region at each check would
 ; report it twice.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :const-of const-of
+      :expect-run expect-run
+      :function function
+      :leek leek
+      :length-of length-of
+      :make-block make-block
+      :ret ret} ((import "./leek/helpers")))
+(def {:again-twin again-twin :dropped-twin dropped-twin :returned returned}
+  ((import "./leek/units")))
 
 ; a is read and never freed, so nothing reaches it at the exit.
 (def dropped

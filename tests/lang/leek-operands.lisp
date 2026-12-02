@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; An operation and a Has of leek read the copy of each operand that points to a region, at any depth, and stop at an operand that has no copy.
 ; src/leek/rules.md
 ;
@@ -12,7 +12,23 @@
 ; the copy inside the guard of the intrinsic would raise at the :not of a
 ; closure.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :cell-of cell-of
+      :closure-of closure-of
+      :const-of const-of
+      :expect-raise expect-raise
+      :expect-run expect-run
+      :expect-stop expect-stop
+      :function function
+      :leek leek
+      :make-block make-block
+      :op-of op-of
+      :refusal-of refusal-of
+      :release release
+      :ret ret
+      :stop-of stop-of} ((import "./leek/helpers")))
+(def {:equal-inside equal-inside :text-compare text-compare}
+  ((import "./leek/plain")))
 
 (each [op other want] in [[:eq "abc" true] [:eq "abd" false] [:ne "abc" false]
                           [:lt "abd" true] [:ge "abd" false]]

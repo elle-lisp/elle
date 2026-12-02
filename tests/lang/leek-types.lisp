@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-02
 ; Leek answers a TypeOf, each type check and an ArrayMutLen for an immediate as the host does, and for a pointer by its region's shape.
 ; src/leek/rules.md
 ;
@@ -14,7 +14,21 @@
 ; stop its TypeOf with :bad-operand, and one with no witness of a mutable
 ; struct would stop each kind of the :struct-mut sample with :bad-operand.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :call-of call-of
+      :cell-of cell-of
+      :closure-of closure-of
+      :const-of const-of
+      :expect-stop expect-stop
+      :function function
+      :kind-of kind-of
+      :make-block make-block
+      :native-of native-of
+      :pair-of pair-of
+      :release release
+      :ret ret
+      :run-of run-of
+      :stop-of stop-of} ((import "./leek/helpers")))
 
 ; A sample is its name, the instructions that leave its value in the register
 ; 5, and whether a Release of that register follows the read.
