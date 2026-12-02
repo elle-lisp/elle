@@ -134,16 +134,16 @@
 ["tests/lang/gtk4-display.lisp" :residue 408]
 ["tests/lang/gtk4.lisp" :residue 24]
 ["tests/lang/guard-facts.lisp" :residue 5]
-["tests/lang/gun-content.lisp" :residue 160]
-["tests/lang/gun-content-refused.lisp" :residue 201 :note
+["tests/lang/gun-content.lisp" :residue 23]
+["tests/lang/gun-content-refused.lisp" :residue 52 :note
  "the each template that places its body once strands these; the cause is not yet split"]
 ["tests/lang/gun-graph.lisp" :residue 22 :note
  "the each template that places its body once strands these; the cause is not yet split"]
-["tests/lang/gun-link.lisp" :residue 795 :note
+["tests/lang/gun-link.lisp" :residue 349 :note
  "the each template that places its body once strands these; the cause is not yet split"]
-["tests/lang/gun.lisp" :residue 328 :note
+["tests/lang/gun.lisp" :residue 52 :note
  "the each template that places its body once strands these; the cause is not yet split"]
-["tests/lang/gun-map.lisp" :residue 773 :note
+["tests/lang/gun-map.lisp" :residue 443 :note
  "the each template that places its body once strands these; the cause is not yet split"]
 ["tests/lang/gun-mesh-errors.lisp" :residue 1110 :note
  "the each template that places its body once strands these; the cause is not yet split"]
