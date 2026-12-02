@@ -111,8 +111,9 @@ The verifier accepts a function where each of these keys but `:id` and `:name`
 holds nothing.
 
 [Accepted](accepted.md) holds units the checks accept, [faults](faults.md) a
-unit for each fault they refuse, and [taken](taken.md) a unit for each value
-the fiber comes to hold:
+unit for each fault they refuse, [refusals](refusals.md) a unit for each
+ownership refusal, and [taken](taken.md) a unit for each value the fiber comes
+to hold:
 
 ```lisp
 (fn []

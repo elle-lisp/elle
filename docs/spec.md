@@ -127,6 +127,7 @@ test of when memory is released lives in the implementation suite.
 | The verifier's checks, in Datalog | [verifier](spec/verifier.md) |
 | Units the verifier accepts | [accepted](spec/accepted.md) |
 | Faults the verifier refuses | [faults](spec/faults.md) |
+| Units the ownership rules refuse | [refusals](spec/refusals.md) |
 | Values the fiber comes to hold, in the verifier | [taken](spec/taken.md) |
 | The rules in Datalog | [datalog](spec/datalog.md) |
 | Liveness in Datalog | [liveness](spec/liveness.md) |
