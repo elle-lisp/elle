@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-12-01
 //! The `Binding` handle for the HIR phase, and what a closure's capture of one records.
 //!
 //! docs/impl/hir.md
@@ -88,8 +88,7 @@ pub enum CaptureKind {
     /// (`needs_capture() == false`) and its self-reference resolves to the
     /// currently-executing closure (`LoadSelf` in value position, a self-call
     /// re-dispatch in call position — `lir/lower/expr.rs`), never a cell load. The
-    /// lowerer reads this classified fact directly (via `current_self_binding`) instead
-    /// of re-deriving the self-edge from a `current_function_binding` heuristic. Carries
+    /// lowerer reads this classified fact directly (via `current_self_binding`). Carries
     /// **no** escape authority — the self-edge is inert in the escape fixpoint
     /// (docs/impl/escape.md). Where the binding also keeps a cell — because a *sibling*
     /// closure captures it (mutual recursion / a forward reference) — that cell is

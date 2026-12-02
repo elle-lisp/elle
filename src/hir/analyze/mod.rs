@@ -188,9 +188,8 @@ pub struct Analyzer<'a> {
     /// `analyze_expr`, save/restore bracketed). `push_scope` snapshots it
     /// into the new frame's `intro_provenance`.
     current_form_intros: Vec<ScopeId>,
-    /// The binding whose initializer, a `fn` form, is being analyzed — the
-    /// analyzer analogue of the lowerer's `current_function_binding`
-    /// (src/lir/lower/mod.rs). When a lookup inside that lambda resolves back to
+    /// The binding whose initializer, a `fn` form, is being analyzed. When a
+    /// lookup inside that lambda resolves back to
     /// this binding, the capture is classified `CaptureKind::Recursive` rather
     /// than a sibling `Local` (src/hir/analyze/scopes.rs). `analyze_initializer`
     /// saves and restores it. A reference is a self-edge only from directly

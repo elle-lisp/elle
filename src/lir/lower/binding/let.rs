@@ -178,11 +178,8 @@ impl<'a> Lowerer<'a> {
         }
         // Then initialize
         for (binding, init) in bindings.iter() {
-            // Name the lambda for `lower_lambda_body`, and record the binding
-            // and its parameters as the function context.
-            if let HirKind::Lambda(lambda) = &init.kind {
-                self.current_function_binding = Some(*binding);
-                self.current_function_params = Some(lambda.params.clone());
+            // Name the lambda for `lower_lambda_body`.
+            if matches!(init.kind, HirKind::Lambda(_)) {
                 self.pending_lambda_name = self.binder_name(*binding);
             }
             let slot = self.binding_to_slot[binding];
@@ -225,8 +222,6 @@ impl<'a> Lowerer<'a> {
             self.emit_counted_cell_read_retain(init.id, init_reg);
             self.emit_counted_cell_init_retain(init.id, init_reg);
             self.note_borrowed_alias(*binding, init);
-            self.current_function_binding = None;
-            self.current_function_params = None;
 
             // Seed immutable_values after init so subsequent bindings
             // and the body can use ValueConst for this constant.

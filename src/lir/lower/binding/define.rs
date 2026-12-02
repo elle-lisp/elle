@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! The non-scoped mutating binding forms: `define` (a local `def`) and `set` (`lower_assign`).
 //!
 //! docs/impl/region/bindings.md
@@ -34,11 +34,8 @@ impl<'a> Lowerer<'a> {
             self.upvalue_bindings.insert(binding);
         }
 
-        // Name the lambda for `lower_lambda_body`, and record the binding and
-        // its parameters as the function context.
-        if let HirKind::Lambda(lambda) = &value.kind {
-            self.current_function_binding = Some(binding);
-            self.current_function_params = Some(lambda.params.clone());
+        // Name the lambda for `lower_lambda_body`.
+        if matches!(value.kind, HirKind::Lambda(_)) {
             self.pending_lambda_name = self.binder_name(binding);
         }
 
@@ -70,8 +67,6 @@ impl<'a> Lowerer<'a> {
         self.emit_counted_cell_read_retain(value.id, value_reg);
         self.emit_counted_cell_init_retain(value.id, value_reg);
         self.note_borrowed_alias(binding, value);
-        self.current_function_binding = None;
-        self.current_function_params = None;
 
         // Self-recursive `def` nested in a lambda: lowering `value` above ran
         // `lower_lambda_expr`, which recorded this binding in

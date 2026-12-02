@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! Building a `Lowerer`: the constructor and the `with_*` builders that hand
 //! it the front end's analysis products before `lower` runs.
 //!
@@ -31,10 +31,8 @@ impl<'a> Lowerer<'a> {
             pending_free_regions: Vec::new(),
             discard_slot: None,
             closures: Vec::new(),
-            current_function_binding: None,
             pending_lambda_name: None,
             current_self_binding: None,
-            current_function_params: None,
             self_recursive_bindings: rustc_hash::FxHashSet::default(),
             stranded_self_bindings: rustc_hash::FxHashSet::default(),
             captured_bindings: rustc_hash::FxHashSet::default(),
