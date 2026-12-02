@@ -1,6 +1,6 @@
 # The rig
 
-<!-- audited: 2026-11-23 -->
+<!-- audited: 2026-12-02 -->
 
 `elle-rig` hosts the same compiler and runtime as `elle`, and configures them
 in ways a user build cannot.
@@ -115,6 +115,20 @@ test runner records the counts of each result under `elle-rig test` alone
 
 ```sh
 elle-rig -e '(println (jit/stats))'
+```
+
+## The MLIR counters
+
+The rig registers `(mlir/stats)` beside `(jit/stats)`, on the same two
+runtimes. It answers the compiles the calling VM's MLIR tier has run as
+`{:compiles :rejected}`: how many, and how many of them produced no engine
+([mlir](../docs/impl/mlir.md)). A build without the MLIR tier answers two
+zeros. The tier compiles on the calling thread, so no compile is in flight
+when the call reads the counts. A user build carries no tier counters, so
+`elle` has no such primitive.
+
+```sh
+elle-rig -e '(println (mlir/stats))'
 ```
 
 ## The sidecar

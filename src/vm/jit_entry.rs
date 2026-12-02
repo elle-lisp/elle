@@ -1,12 +1,7 @@
-// audited: 2026-11-24
+// audited: 2026-12-02
 //! Where a closure call meets the JIT: the hotness counter, the code cache, and the trampolines back into the interpreter.
 //!
 //! docs/impl/jit.md
-//!
-//! Both tiers promote through here. The interpreter arrives at `try_jit_call`
-//! and from `tail_call_inner`, compiled code at `profile_jit_candidate` from
-//! `elle_jit_call` and the tail-call helper, and a compiled callee's result
-//! comes back through `run_jit`.
 
 use crate::jit::{JitCode, JitValue, TAIL_CALL_SENTINEL, YIELD_SENTINEL};
 use crate::value::fiber::ParamDepth;
@@ -60,21 +55,9 @@ impl VM {
     }
 
     /// Count one call of `closure`, and hand back the compiled code to run it
-    /// with when the cache holds some.
-    ///
-    /// The promotion step of every call, and the only one. The interpreter
-    /// reaches it through `try_jit_call` and `tail_call_inner`, compiled code
-    /// through `elle_jit_call` and the tail-call helper, and a tail call hands
-    /// the code to the trampoline that runs its callee (docs/impl/jit.md). A
-    /// tier that counted only its own calls would stop promotion one level
-    /// below whatever has already compiled, because a compiled caller stops
-    /// reaching its callees through the other tier.
-    ///
-    /// A compile submitted here never runs this call. A hot function's LIR goes
-    /// to the background worker and the caller falls back meanwhile, so nothing
-    /// stalls the event loop and the next call picks the code up.
-    /// `--trace=syncjit` compiles on this thread instead, and is held to that
-    /// same schedule rather than given a second one.
+    /// with when the cache holds some. Every call that reaches the JIT counts
+    /// here but the interpreter's non-tail call, which `call_inner` counts once
+    /// for every compiled tier (docs/impl/jit.md).
     pub(crate) fn profile_jit_candidate(
         &mut self,
         closure: &crate::value::Closure,
@@ -82,8 +65,28 @@ impl VM {
         if !self.runtime_config.jit.enabled() {
             return None;
         }
+        let calls = self.count_closure_call(&closure.template);
+        self.jit_candidate(closure, calls)
+    }
+
+    /// The compiled code to run a call of `closure` with, when the cache holds
+    /// some, for a call counted already: `calls` includes it.
+    ///
+    /// A compile submitted here never runs this call. A hot function's LIR goes
+    /// to the background worker and the caller falls back meanwhile, so nothing
+    /// stalls the event loop and the next call picks the code up.
+    /// `--trace=syncjit` compiles on this thread instead, and is held to that
+    /// same schedule rather than given a second one.
+    pub(super) fn jit_candidate(
+        &mut self,
+        closure: &crate::value::Closure,
+        calls: usize,
+    ) -> Option<CachedCode> {
+        if !self.runtime_config.jit.enabled() {
+            return None;
+        }
         let bytecode_ptr = closure.template.bytecode().as_ptr();
-        let is_hot = self.record_closure_call(&closure.template);
+        let is_hot = calls >= self.runtime_config.jit.threshold();
 
         // Poll for completed background compilations (cheap: non-blocking recv)
         self.poll_jit_completions();
@@ -120,6 +123,7 @@ impl VM {
     /// call_depth on the `Some` path. `depth` is the parameter depth at the
     /// call, where a boundary's refusal truncates to. The callee takes the
     /// caller's reference for each position in `taken`, on the `Some` path only.
+    /// `calls` is the count `call_inner` took, this call included.
     pub(super) fn try_jit_call(
         &mut self,
         closure: &crate::value::Closure,
@@ -127,8 +131,9 @@ impl VM {
         func: Value,
         depth: ParamDepth,
         taken: Taken,
+        calls: usize,
     ) -> Option<Option<SignalBits>> {
-        let jit_code = self.profile_jit_candidate(closure)?;
+        let jit_code = self.jit_candidate(closure, calls)?;
         Some(self.run_jit(&jit_code, closure, args, func, depth, taken))
     }
 

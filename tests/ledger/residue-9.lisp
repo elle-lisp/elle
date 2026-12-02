@@ -10,6 +10,7 @@
 ["tests/cli/land-refusals.lisp" :residue 0]
 ["tests/cli/land-replay.lisp" :residue 0]
 ["tests/cli/land-watch.lisp" :residue 0]
+["tests/impl/mlir-adaptive.lisp" :residue 0 :build "mlir-uring-linux-x86_64"]
 ["tests/lang/socket-options.lisp" :residue 0]
 ["tests/lang/sorted-struct.lisp" :residue 0]
 ["tests/lang/spawn-copy.lisp" :residue 0]

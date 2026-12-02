@@ -1,6 +1,6 @@
 # JIT
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-12-02 -->
 
 The JIT compiles hot functions from LIR to native code using Cranelift.
 
@@ -100,12 +100,12 @@ increments a counter on each call; when it crosses the threshold, the function
 is compiled.
 
 **A call is counted by whichever tier makes it, in tail position or out of
-it.** The interpreter counts a non-tail call in `try_jit_call` and a tail call
-in `tail_call_inner`. Compiled code counts a non-tail call in `elle_jit_call`,
-on the arm that finds no compiled code for the callee, and a tail call in
-`jit_tail_call_inner`. All four reach the counter through
-`VM::profile_jit_candidate`, the one place a call is counted and a hot function
-is submitted.
+it.** The interpreter counts a non-tail call once in `call_inner`, before it
+asks the MLIR tier or the JIT, and a tail call in `tail_call_inner`. Compiled
+code counts a non-tail call in `elle_jit_call`, on the arm that finds no
+compiled code for the callee, and a tail call in `jit_tail_call_inner`. The
+last three count through `VM::profile_jit_candidate`, and all four submit a
+hot function through `VM::jit_candidate`.
 
 Counting the interpreter's calls alone stops promotion one level below whatever
 has already compiled. A compiled caller no longer reaches its callees through

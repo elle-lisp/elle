@@ -1,7 +1,7 @@
-// audited: 2026-10-06
-// docs/impl/mlir.md
-//! MLIR compilation cache for the VM: one shared context, and the compiled
-//! engines and the rejections, each pinning its key's code region.
+// audited: 2026-12-02
+//! MLIR compilation cache for the VM: one shared context, the compiled engines and the rejections, each pinning its key's code region.
+//!
+//! docs/impl/mlir.md
 //!
 //! The context is created once; subsequent compilations amortize the 4ms
 //! initialization cost. The SPIR-V compile borrows it, and the VM caches the
@@ -27,6 +27,25 @@ pub struct MlirSig {
 /// A table key: the bytecode address the pin names, and the signature.
 type Key = (*const u8, MlirSig);
 
+/// How many compiles the cache ran, and how many of them produced no engine.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MlirStats {
+    compiles: usize,
+    rejected: usize,
+}
+
+impl MlirStats {
+    /// The compiles run, the rejected ones included.
+    pub fn compiles(self) -> usize {
+        self.compiles
+    }
+
+    /// The compiles that produced no engine.
+    pub fn rejected(self) -> usize {
+        self.rejected
+    }
+}
+
 /// A compiled function, and the pin that keeps its key naming it.
 struct Engine {
     engine: ExecutionEngine,
@@ -46,6 +65,8 @@ pub struct MlirCache {
     engines: HashMap<Key, Engine>,
     /// Functions that failed MLIR compilation, so no call retries them.
     rejections: HashMap<Key, CodePin>,
+    /// The compiles this cache ran, which the rig reads.
+    stats: MlirStats,
 }
 
 // Safety: MlirCache is only used from the single-threaded VM.
@@ -65,12 +86,14 @@ impl MlirCache {
             context: create_context(),
             engines: HashMap::new(),
             rejections: HashMap::new(),
+            stats: MlirStats::default(),
         }
     }
 
     /// Record a compilation failure so we don't retry. The entry holds `pin`,
     /// which names its key.
     pub fn reject(&mut self, pin: CodePin, sig: MlirSig) {
+        self.stats.rejected += 1;
         self.rejections.entry((pin.key(), sig)).or_insert(pin);
     }
 
@@ -85,6 +108,11 @@ impl MlirCache {
         self.rejections.clear();
     }
 
+    /// The compiles this cache ran.
+    pub fn stats(&self) -> MlirStats {
+        self.stats
+    }
+
     /// Compile a GPU-eligible frozen function and cache the result under the
     /// key `pin` names. Returns the function name for subsequent invocation.
     pub fn compile(
@@ -94,6 +122,7 @@ impl MlirCache {
         num_captures: u16,
         sig: MlirSig,
     ) -> Result<&str, String> {
+        self.stats.compiles += 1;
         let (mut module, returns) =
             lower_to_module(&self.context, lir, num_captures, sig.captures, sig.params)?;
 

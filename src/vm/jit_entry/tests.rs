@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-02
 //! A cache entry pins its code and keeps the first, a compile in flight pins too, a count dies with its function, a settle ends the worker.
 //!
 //! docs/impl/jit.md
@@ -158,7 +158,7 @@ fn a_freed_functions_call_count_reads_as_zero() {
     let key = {
         let (_unit, template) = probe(&mut vm, 11, 375);
         for _ in 0..3 {
-            vm.record_closure_call(&template);
+            vm.count_closure_call(&template);
         }
         let key = template.bytecode().as_ptr();
         assert_eq!(vm.closure_call_count(key), 3, "three calls, counted");
@@ -184,12 +184,12 @@ fn dead_call_counts_leave_the_table() {
     let mut vm = VM::new();
     let first: Vec<_> = (0..N).map(|_| probe(&mut vm, 13, 64)).collect();
     for (_, template) in &first {
-        vm.record_closure_call(template);
+        vm.count_closure_call(template);
     }
     let second: Vec<_> = (0..N).map(|_| probe(&mut vm, 17, 64)).collect();
     drop(first);
     for (_, template) in &second {
-        vm.record_closure_call(template);
+        vm.count_closure_call(template);
     }
     assert!(
         vm.closure_call_counts.len() <= N,

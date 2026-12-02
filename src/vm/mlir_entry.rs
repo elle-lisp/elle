@@ -1,10 +1,10 @@
-// audited: 2026-10-07
+// audited: 2026-12-02
 //! MLIR tier-2 compilation entry point.
 //!
 //! docs/impl/mlir.md
 //!
-//! GPU-eligible closures that are already hot (past the JIT threshold)
-//! are compiled through MLIR → LLVM for optimized native execution.
+//! A GPU-eligible closure whose call count reaches the MLIR threshold
+//! compiles through MLIR → LLVM for optimized native execution.
 //! The MLIR cache is lazily initialized on first use.
 
 use crate::value::{Value, SIG_ERROR};
@@ -12,16 +12,26 @@ use crate::value::{Value, SIG_ERROR};
 use super::core::VM;
 
 impl VM {
+    /// The compiles this VM's MLIR tier has run, which the rig reads.
+    pub fn mlir_stats(&self) -> crate::mlir::MlirStats {
+        self.mlir_cache
+            .as_ref()
+            .map(|c| c.stats())
+            .unwrap_or_default()
+    }
+
     /// Try MLIR compilation/dispatch for a GPU-eligible closure.
     ///
     /// Returns `Some(())` if MLIR handled the call, or `None` to fall through
     /// to the Cranelift/interpreter path. A handled call leaves its result on
     /// the stack, or raises as any handler does: the error in `fiber.signal`
-    /// and a `nil` placeholder where the result goes.
+    /// and a `nil` placeholder where the result goes. `calls` is the count
+    /// `call_inner` took, this call included.
     pub(super) fn try_mlir_call(
         &mut self,
         closure: &crate::value::Closure,
         args: &[Value],
+        calls: usize,
     ) -> Option<()> {
         // Only GPU-eligible closures qualify for MLIR
         if !closure.template.is_gpu_candidate() {
@@ -66,10 +76,7 @@ impl VM {
             return None;
         }
 
-        // Check hotness without incrementing — the counter is owned
-        // by try_jit_call which runs after us. We just read it.
-        let count = self.closure_call_count(bytecode_ptr);
-        if count < self.runtime_config.mlir.threshold() {
+        if calls < self.runtime_config.mlir.threshold() {
             return None;
         }
 
