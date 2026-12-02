@@ -47,3 +47,60 @@ In `later`, `r` is taken out of `a` at step 4, and may be `b`, which refers to
 `a`. `x` is read out of `r`, so it may be `a` itself. `a` waits while `r` is
 reached, and both are released after the use of `x` at step 6. Without the
 wait, `a` is released after the removal.
+
+```lisp
+(fn []
+  (def proof ((import "std/proof")))
+  (def {:fence fence} ((import "../spec.md")))
+  (def {:ownership ownership :units units :steps steps} ((import "./datalog.md")))
+  (def {:operand operand} ((import "./liveness.md")))
+  (def {:releases releases} ((import "./release.md")))
+  (def {:removal removal} ((import "./removal.md")))
+
+  (defn rooted [facts]
+    "FACTS after the rounds of the Back reference rule, each back store moved from :store to :back."
+    (merge facts {:back []}))
+
+  (defn back [facts owned it live live-by live-at reach-by]
+    "The clause for live under the Back reference rule, for liveness."
+    (fn [] nil))
+
+  (def knot (fence 'knot :doc "A store into a container that dies with the value moves nothing."
+    :source "(defn knot []
+  (def a @[])          ; 0  a is made
+  (def b @[])          ; 1  b is made
+  (push a b)           ; 2  b is stored into a
+  (push b a)           ; 3  a is stored into b, a back store
+  (length a))          ; 4  a is used
+                       ; 5  the exit"
+    :facts {:next  (steps 5)
+            :alloc [[:a 0] [:b 1]]
+            :store [[:b :a 2] [:a :b 3]]
+            :use   [[:a 2] [:b 2] [:b 3] [:a 3] [:a 4]]}
+    :check (fn [facts]
+             (def knot (rooted facts))
+             (and (= [[:a :b 3]] (get knot :back))
+                  (= [[:a 4 5]] (releases knot (ownership knot) removal operand back))))))
+
+  (def later (fence 'later :doc "A value waits while a removal that may hold its back container is reached."
+    :source "(defn later []
+  (def a @[])          ; 0  a is made
+  (def b @[])          ; 1  b is made
+  (push a b)           ; 2  b is stored into a
+  (push b a)           ; 3  a is stored into b, a back store
+  (def r (pop a))      ; 4  r is taken out of a
+  (def x (get r 0))    ; 5  x is read out of r
+  (length x))          ; 6  x is used
+                       ; 7  the exit"
+    :facts {:next   (steps 7)
+            :alloc  [[:a 0] [:b 1]]
+            :store  [[:b :a 2] [:a :b 3]]
+            :remove [[:r :a 4]]
+            :read   [[:x :r 5]]
+            :use    [[:a 2] [:b 2] [:b 3] [:a 3] [:a 4] [:r 5] [:x 6]]}
+    :check (fn [facts]
+             (def later (rooted facts))
+             (= |[:a 6 7] [:r 6 7]| (set ...(releases later (ownership later) removal operand back))))))
+
+  {:rooted rooted :back back :fences [knot later]})
+```

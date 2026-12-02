@@ -84,6 +84,16 @@ pushes it into `out`, which borrows it, and no pass makes `xs` again
     :facts [{}]
     :check (judges (alone (spawn [(step :length 5 :src 4) (release 4)]) (ret 5)) {})))
 
+  ; a in 0, b in 1; the push at 2 stores b into a, and the push at 3 stores a into b, a back
+  ; store; a used at 4 and released at 5.
+  (def knotted (fence 'knotted :doc "A store into a container that dies with the value leaves it the fiber's."
+    :facts [{}]
+    :check (judges (alone [(made 0) (made 1) (step :array-mut-push 2 :array 0 :value 1)
+                           (step :array-mut-push 3 :array 1 :value 0) (step :length 4 :src 0)
+                           (release 0)]
+                          (ret 4))
+                   {})))
+
   ; x in 1 is a list; first in 2 is called on x at 3 into r in 3; r used at 4, x released at 5.
   (def typed (fence 'typed :doc "A call to first on a proven list reads its result out of the list."
     :facts [{}]
@@ -142,5 +152,5 @@ pushes it into `out`, which borrows it, and no pass makes `xs` again
                                (make-block 3 [] (ret 2))] :params 2)]
                    {})))
 
-  {:fences [clean edge returned crossed spawned typed pushed celled thawed mixed filtered]})
+  {:fences [clean edge returned crossed spawned knotted typed pushed celled thawed mixed filtered]})
 ```
