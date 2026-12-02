@@ -135,6 +135,7 @@ to hold:
   (def {:outlived-from outlived-from} ((import "./closure.md")))
   (def {:classed classed} ((import "./borrowing.md")))
   (def {:in-view in-view} ((import "./view.md")))
+  (def {:rooted rooted} ((import "./back.md")))
   (def {:removing-from removing-from} ((import "./removing.md")))
 
   (def verdicts [:refused :twice :foreign :stale :early :late :unit :again :join :outlives :crossing
@@ -182,7 +183,7 @@ to hold:
     "The verdicts of each check for the FACTS of the function FUN, under the CLAIMS and the natives' rows."
     (def sigs (with-natives facts claims))
     (def uncrossed (classed (read-facts fun facts sigs) sigs))
-    (def all (crossing uncrossed (lent sigs)))
+    (def all (rooted (crossing uncrossed (lent sigs))))
     (def owned (ownership all))
     (def release (get facts :release []))
     ; release(v, p), next(p, q), as [v p q]

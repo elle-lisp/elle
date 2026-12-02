@@ -63,13 +63,38 @@ hold, and the Store inside a unit rule still refuses it.
   (def {:releases releases} ((import "./release.md")))
   (def {:removal removal} ((import "./removal.md")))
 
+  (defn back-stores [facts]
+    "back(v, c, p) as [v c p]: each store of FACTS of a value the fiber holds into a container that dies with it."
+    (def owned (ownership facts))
+    (def held (set ...(map (fn [[p [v o]]] [v p]) (filter (fn [[p [v o]]] (= o :fiber)) owned))))
+    (def dies (set ...(map (fn [[[v p] c]] [v p c]) (units owned))))
+    (filter (fn [[v c p]] (and (contains? held [v p]) (contains? dies [c p v]))) (get facts :store [])))
+
   (defn rooted [facts]
     "FACTS after the rounds of the Back reference rule, each back store moved from :store to :back."
-    (merge facts {:back []}))
+    (def @now facts)
+    (def @found (back-stores now))
+    ; Each round reads the owners the stores left by the round before give; :store falls each round.
+    (while (nonempty? found)
+      (let [moved (set ...found)]
+        (assign now (merge now {:store (freeze (->array (filter (fn [s] (not (contains? moved s)))
+                                                                (get now :store []))))
+                                :back (freeze (->array (concat (get now :back []) found)))})))
+      (assign found (back-stores now)))
+    (merge now {:back (get now :back [])}))
 
   (defn back [facts owned it live live-by live-at reach-by]
     "The clause for live under the Back reference rule, for liveness."
-    (fn [] nil))
+    ; holds(c, r): r, taken out of d at p0, may be c or hold it, where c dies with d at p0.
+    (def holds (proof:join (proof:relation (map (fn [[r d p0]] [[d p0] r]) (get facts :remove [])))
+                           (proof:relation (map (fn [[[c p] d]] [[d p] c]) (units owned)))
+                           (fn [_ r c] [c r])))
+    ; [r v]: v waits while r is reached.
+    (def waits (proof:join (proof:relation (map (fn [[v c s]] [c v]) (get facts :back []))) holds
+                           (fn [c v r] [r v])))
+    (fn []
+      ; live(v, p) :- back(v, c, s), remove(r, d, p0), dies(c, d, p0), reached(r, p).
+      (proof:from-join live reach-by waits (fn [r p v] [p v]))))
 
   (def knot (fence 'knot :doc "A store into a container that dies with the value moves nothing."
     :source "(defn knot []

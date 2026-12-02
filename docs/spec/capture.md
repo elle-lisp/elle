@@ -74,6 +74,7 @@ used after the last use of `a` in the same pass, so the capture is late:
   (def {:releases releases :released-from released-from} ((import "./release.md")))
   (def {:removal removal} ((import "./removal.md")))
   (def {:handed-over handed-over} ((import "./handover.md")))
+  (def {:back back} ((import "./back.md")))
 
   (defn captured [facts owned it live live-by live-at reach-by]
     "The clause for live under the Immutable capture rule, for liveness."
@@ -86,11 +87,11 @@ used after the last use of `a` in the same pass, so the capture is late:
 
   (defn live-all [facts & waits]
     "live(v, p) as a relation of [v p], from FACTS under every wait rule and WAITS."
-    (liveness facts (ownership facts) removal operand captured ...waits))
+    (liveness facts (ownership facts) removal operand captured back ...waits))
 
   (defn released-all [facts & waits]
     "released(v, p, q) as [v p q], from FACTS under every wait rule and WAITS."
-    (releases facts (ownership facts) removal operand captured ...waits))
+    (releases facts (ownership facts) removal operand captured back ...waits))
 
   (defn gone-of [facts owned released]
     "gone(x, q) as [x q], from the relation RELEASED that releases returns."
