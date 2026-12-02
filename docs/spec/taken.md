@@ -8,9 +8,12 @@ Hand-built units in which the fiber comes to hold a value that no step of the fu
 `verify`. [The points](points.md) holds the helpers that build each unit below,
 and [the region IR](ir.md) says where a step writes a value it takes out.
 
-In `claimed`, the callee's claim that its result is fresh makes the fiber hold
-`r`, and without the claim the release of `r` is not the fiber's. Each unit
-below that resumes a fiber value gets it from a callee claimed fresh.
+In `claimed`, the claims cover the closure that `k` holds, and their claim that
+its result is fresh makes the fiber hold `r`. Where the claims cover the
+closure and do not claim its result fresh, the release of `r` is not the
+fiber's. Where they do not cover the closure, the call is refused, so `r` has
+no owner and its release is foreign. Each unit below that resumes a fiber
+value gets it from a callee claimed fresh.
 
 In `cell`, the overwrite at step 3 takes `x` out of the cell `c` into `o`. `o`
 has no use, so it is released at once, beside `c`.

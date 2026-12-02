@@ -22,8 +22,8 @@ In `itself`, the result `r` is fresh on one path and the parameter `a` itself
 on the other. In `outlives`, the capture of `x` is late, so `k` holds `x` and
 is live after the release of `y`, which `k` borrows. In `crossing`, `w` is used
 after the Emit hands it to the parent. In `removing`, `x` is read out of `c`
-before a call whose callee removes out of `c`, and is used after it; with no
-claim that the callee removes, nothing is refused:
+before a call whose callee removes out of `c`, and is used after it. Where the
+claims cover the callee and do not claim that it removes, nothing is refused:
 
 ```lisp
 (fn []

@@ -15,6 +15,10 @@ moves the immutable `a` into the closure `k`, so a release of `a` is foreign
 and early, and in `child` the fiber value holds `k`. `late` releases `a` one
 step past the edge.
 
+In `native`, the call to `first` on a list reads the declaration for a list,
+and no claim names `first`. So `r` is read out of `x`, the release of `x`
+before the use of `r` is early, and that use is stale.
+
 In `inner`, `e` is read out of `c`, so its region ends with the release of
 `c`. In `removed`, `x` may be the `r` that the pop takes out of `c`, so its
 region ends with the release of `r`, and `r` waits for `x`.

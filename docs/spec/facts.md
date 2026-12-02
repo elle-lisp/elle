@@ -57,10 +57,10 @@ and the Copy rule of [the ownership rules](ownership.md) reads
 
 ## The module
 
-`facts-of` answers one struct per function of a unit. Its `:facts` maps each
-fact's key to its tuples, keyed as the fences of [datalog](datalog.md) key
-them, and its `:refused` holds each refusal [refused](refused.md) names. Each
-fence below is a unit and its facts:
+`facts-of` answers one struct per function of a unit, given the callees the
+claims cover. Its `:facts` maps each fact's key to its tuples, keyed as the
+fences of [datalog](datalog.md) key them, and its `:refused` holds each refusal
+[refused](refused.md) names. Each fence below is a unit and its facts:
 
 ```lisp
 (fn []

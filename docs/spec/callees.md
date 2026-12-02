@@ -62,7 +62,8 @@ declaration, so no claim names a native ([the verifier](verifier.md)).
 `callee-of` names the callee of a call node, given the function, a struct from
 each register to the node that writes it, and the unit's closure constants.
 `native-name` answers the name of a native callee, `declared` its signature, or
-nil, and `call-facts` the facts of a call to the callee `f`:
+nil, `native-rows` the `returned` and `itself` rows of a call to the callee `f`
+with `n` arguments, and `call-facts` the facts of a call to `f`:
 
 ```lisp
 (fn []

@@ -15,15 +15,18 @@ that takes one, so the release of `a` lies at that block's first step.
 `returned` holds no release of the array it returns, and `crossed` none of the
 array its Emit hands to the parent. In `spawned`, `fiber/new` stores `k` into
 the fiber value `f`, and the late capture moves the immutable `x` into `k`, so
-`x` has no release and dies with `f`. In `typed`, a List makes `x`, so the call to `first`
-reads the declaration for a list, and `x` is released after the use of the
-element `r`. In `celled`, the cell `c` borrows the parameter `x`, and in
-`thawed` the mutable copy `d` borrows `x` the same way
-([borrowing](borrowing.md)). In `mixed`, `a` borrows an element of the
-parameter and then `y`, which a later step makes, so `y` waits for `a` from
-the push on and is not live where it is made. In `filtered`, each pass reads
-`x` out of the parameter `xs` and pushes it into `out`, which borrows it, and
-no pass makes `xs` again ([made again](again.md)):
+`x` has no release and dies with `f`.
+
+In `typed`, a List makes `x`, so the call to `first` reads the declaration for
+a list, which no claim names, and `x` is released after the use of the element
+`r`. In `celled`, the cell `c` borrows the parameter `x`, and in `thawed` the
+mutable copy `d` borrows `x` the same way ([borrowing](borrowing.md)).
+
+In `mixed`, `a` borrows an element of the parameter and then `y`, which a
+later step makes, so `y` waits for `a` from the push on and is not live where
+it is made. In `filtered`, each pass reads `x` out of the parameter `xs` and
+pushes it into `out`, which borrows it, and no pass makes `xs` again
+([made again](again.md)):
 
 ```lisp
 (fn []

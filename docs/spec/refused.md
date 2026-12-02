@@ -31,8 +31,9 @@ a native with no declaration.
 ## The module
 
 `refusal` answers what refuses a node of a function, or nil, given a struct
-from each register to the node that writes it and the unit's closure
-constants. `kinds` is the set of kinds it refuses whatever their fields:
+from each register to the node that writes it, the unit's closure constants
+and the callees the claims cover. `kinds` is the set of kinds it refuses
+whatever their fields:
 
 ```lisp
 (fn []
