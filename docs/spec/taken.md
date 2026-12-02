@@ -9,7 +9,7 @@ Hand-built units in which the fiber comes to hold a value that no step of the fu
 and [the region IR](ir.md) says where a step writes a value it takes out. A
 Move gives each value taken out to the fiber ([moves](moves.md)). Under
 `:units`, the module also answers each unit by its name, and
-[leek-accepted](../../tests/lang/leek-accepted.lisp) runs it under
+[leek-taken](../../tests/lang/leek-taken.lisp) runs it under
 [leek](../../src/leek/overview.md), where no unit draws a verdict.
 
 In `claimed`, the claims cover the closure that `k` holds, and their claim that
