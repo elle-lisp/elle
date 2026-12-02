@@ -3,7 +3,6 @@
 //!
 //! docs/epochs/bodies.md
 
-use super::*;
 use crate::epoch::forward;
 use crate::reader::read_syntax_all;
 use crate::syntax::SyntaxHeap;
@@ -19,13 +18,10 @@ pub(crate) struct Note {
 pub(crate) fn forward_notes(text: &str, name: &str) -> Result<Vec<Note>, String> {
     let mut home = SyntaxHeap::new();
     let forms = read_syntax_all(home.arena(), text, name).map_err(|e| e.to_string())?;
-    // The reader's spans start after a shebang line, and a note indexes the
-    // text whole.
-    let shebang = shebang_len(text);
     Ok(forward::refusals(&forms)
         .into_iter()
         .map(|refusal| Note {
-            at: refusal.span.start as usize + shebang,
+            at: refusal.span.start as usize,
             text: refusal.message,
         })
         .collect())

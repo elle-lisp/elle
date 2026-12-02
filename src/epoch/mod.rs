@@ -242,10 +242,6 @@ pub struct EpochInfo {
 /// author wrote it. A source the prescan finds no declaration in reads under
 /// `fallback`'s lexicon, or the current one.
 pub fn detect_epoch_in_source(source: &str, fallback: Option<u64>) -> LResult<Option<EpochInfo>> {
-    // The reader strips shebang lines before parsing, so syntax spans are
-    // relative to the post-strip input.  Compute the offset so we can
-    // translate back to original-source byte positions.
-    let shebang_offset = crate::reader::shebang_len(source);
     let epoch = prescan_declared(source)?
         .or(fallback)
         .unwrap_or(CURRENT_EPOCH);
@@ -275,8 +271,8 @@ pub fn detect_epoch_in_source(source: &str, fallback: Option<u64>) -> LResult<Op
     }
     Ok(Some(EpochInfo {
         epoch,
-        byte_start: syntaxes[0].span.start as usize + shebang_offset,
-        byte_end: syntaxes[0].span.end as usize + shebang_offset,
+        byte_start: syntaxes[0].span.start as usize,
+        byte_end: syntaxes[0].span.end as usize,
     }))
 }
 

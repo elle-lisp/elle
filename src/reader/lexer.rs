@@ -131,12 +131,10 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    /// Read a comment starting at the current comment character.
-    /// Returns the full comment text including its prefix character.
-    /// Leaves the lexer positioned after the newline (or at EOF).
+    /// Read the comment that starts at the cursor, prefix included, to the end
+    /// of its line. Leaves the lexer after the newline, or at EOF.
     fn read_comment(&mut self) -> String {
         let mut text = String::new();
-        // The caller guarantees current() == Some(self.lexicon.comment_char)
         while let Some(c) = self.advance() {
             text.push(c);
             if c == '\n' {
@@ -193,6 +191,12 @@ impl<'a> Lexer<'a> {
         })
     }
 
+    /// Whether the cursor stands at a comment: the lexicon's comment character,
+    /// or the `#!` of a shebang line at the first byte (docs/syntax.md).
+    fn at_comment(&self, c: char) -> bool {
+        c == self.lexicon.comment_char || (self.pos == 0 && super::shebang_len(self.input) > 0)
+    }
+
     /// Whether the lexicon's spelling of the splice starts at the cursor.
     fn at_splice(&self) -> bool {
         self.input[self.pos..].starts_with(self.lexicon.splice.spelling())
@@ -244,9 +248,9 @@ impl<'a> Lexer<'a> {
 
         match self.current() {
             None => Ok(None),
-            // Checked before every other arm, so the comment character
-            // shadows every other reading of it.
-            Some(c) if c == self.lexicon.comment_char => {
+            // Checked before every other arm, so a comment shadows every
+            // other reading of its first character.
+            Some(c) if self.at_comment(c) => {
                 let text = self.read_comment();
                 Ok(Some(self.spanned(Token::Comment(text), loc, start_pos)))
             }
@@ -363,29 +367,17 @@ impl<'a> Lexer<'a> {
                 let token = Token::String(self.read_string(&loc)?);
                 Ok(Some(self.spanned(token, loc, start_pos)))
             }
-            Some(c) if c.is_ascii_digit() || c == '-' || c == '+' => {
-                // Check if it's a number or symbol
-                if let Some(next) = self.peek(1) {
-                    if (c == '-' || c == '+') && !next.is_ascii_digit() {
-                        let (start, end) = self.read_symbol();
-                        let sym = self.slice(start, end);
-                        Ok(Some(self.spanned(Token::Symbol(sym), loc, start_pos)))
-                    } else {
-                        let token = self
-                            .read_number()
-                            .map_err(|e| LError::syntax_error_at(&loc, e))?;
-                        Ok(Some(self.spanned(token, loc, start_pos)))
-                    }
-                } else if c == '-' || c == '+' {
-                    let (start, end) = self.read_symbol();
-                    let sym = self.slice(start, end);
-                    Ok(Some(self.spanned(Token::Symbol(sym), loc, start_pos)))
-                } else {
-                    let token = self
-                        .read_number()
-                        .map_err(|e| LError::syntax_error_at(&loc, e))?;
-                    Ok(Some(self.spanned(token, loc, start_pos)))
-                }
+            // A sign starts a number only before a digit, so `-` and `-x` fall
+            // through to the symbol arm.
+            Some(c)
+                if c.is_ascii_digit()
+                    || (matches!(c, '-' | '+')
+                        && self.peek(1).is_some_and(|n| n.is_ascii_digit())) =>
+            {
+                let token = self
+                    .read_number()
+                    .map_err(|e| LError::syntax_error_at(&loc, e))?;
+                Ok(Some(self.spanned(token, loc, start_pos)))
             }
 
             // b[ → bytes literal

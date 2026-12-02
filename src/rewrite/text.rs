@@ -33,10 +33,9 @@ impl<'a> SourceText<'a> {
         }
     }
 
-    /// Whether `token` is part of the shebang line. That line is the
-    /// operating system's, not Elle's, however a lexicon happens to
-    /// tokenize it — a `#`-commenting one makes it a comment, another
-    /// makes it symbols. No rewrite may touch either reading.
+    /// Whether `token` is part of the shebang line. Every lexicon reads that
+    /// line as a comment, but its `#!` is the operating system's, so no
+    /// rewrite may respell it.
     pub(crate) fn in_shebang(&self, token: &TokenWithLoc<'_>) -> bool {
         token.byte_offset < crate::reader::shebang_len(self.text)
     }
