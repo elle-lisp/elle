@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-01
+; audited: 2026-12-02
 ; Each kind compile/kinds names has a rule of leek, is refused whatever its fields, or waits for a design to be built.
 ; src/leek/overview.md
 ; src/leek/rules.md
@@ -22,9 +22,9 @@
         "refused answers the kinds it refuses whatever their fields")
 
 ; The kinds a design names that leek has no rule for yet: the facts of the
-; region IR (docs/spec/facts.md) give Thaw and ArrayMutSliceFrom a rule, so the
-; verifier no longer refuses them.
-(def waiting |:thaw :array-mut-slice-from|)
+; region IR (docs/spec/facts.md) give ArrayMutSliceFrom a rule, so the
+; verifier no longer refuses it.
+(def waiting |:array-mut-slice-from|)
 
 (def lowered (seq->set (compile/kinds)))
 (def ruled (seq->set (concat (keys (or rules {})) (keys (or ends {})))))
