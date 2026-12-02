@@ -68,8 +68,10 @@ whatever their fields:
             (and spec (not (has? node :out))
                  (any? (fn [m] (= m :resumed)) (concat (get spec :params) [(get spec :rest)])))
               kind
-            ; A register that no Param writes holds a callee the compiler cannot read.
-            (not (or (string? f) (array? f) (= (get (get writer f {}) :kind) :param))) kind
+            ; A register holds a callee whose signature the verifier cannot read.
+            (not (or (string? f) (array? f))) kind
+            ; A closure no claim names has no signature.
+            (and (nil? name) (not (any? (fn [c] (= c f)) claimed))) kind
             true nil))
       true nil))
 

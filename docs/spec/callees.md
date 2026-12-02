@@ -122,7 +122,17 @@ with `n` arguments, and `call-facts` the facts of a call to `f`:
 
   (defn native-rows [f n]
     "The returned and itself rows that the declaration of the callee F gives a call with N arguments."
-    {:returned [] :itself []})
+    (def spec (declared f))
+    (defn mode [i]
+      (def params (get spec :params))
+      (if (< i (length params)) (get params i) (get spec :rest)))
+    (if (nil? spec)
+      {:returned [] :itself []}
+      ; returned(f, i) for each returned parameter of an alias result; itself(f, i) for an itself result.
+      {:returned (if (= (get spec :result) :alias)
+                   (freeze (->array (map (fn [i] [f i]) (filter (fn [i] (= (mode i) :returned)) (range n)))))
+                   [])
+       :itself (match (get spec :result) [:itself i] [[f i]] _ [])}))
 
   (defn call-facts [f d args p]
     "The facts of the call at P to the callee F, with ARGS, whose result is D."
