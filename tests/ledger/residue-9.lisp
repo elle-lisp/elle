@@ -51,8 +51,10 @@
 ["tests/lang/table-keys.lisp" :residue 0]
 ["tests/lang/tailcalls.lisp" :residue 0]
 ["tests/lang/task.lisp" :residue 0]
-["tests/lang/telemetry-export.lisp" :residue 627]
-["tests/lang/telemetry-export-toplevel.lisp" :residue 571]
+["tests/lang/telemetry-export.lisp" :residue 630 :note
+ "each closure the std/http modules export adds to the count"]
+["tests/lang/telemetry-export-toplevel.lisp" :residue 574 :note
+ "each closure the std/http modules export adds to the count"]
 ["tests/lang/telemetry.lisp" :residue 148]
 ["tests/lang/tempdir.lisp" :residue 0]
 ["tests/lang/threading.lisp" :residue 0]
