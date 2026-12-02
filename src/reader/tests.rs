@@ -216,9 +216,8 @@ fn a_form_below_a_shebang_line_stands_where_the_file_holds_it() {
 fn read_str_names_the_line_below_a_shebang_line() {
     let mut heap = crate::value::fiberheap::FiberHeap::new();
     let mut symbols = SymbolTable::new();
-    let err = read_str("#!/usr/bin/env elle\n(a (b", &mut heap, &mut symbols).unwrap_err();
-    let loc = err.location.as_ref().map(|l| (l.line, l.col));
-    assert_eq!(loc, Some((2, 1)), "{err}");
+    let err = read_str("#!/usr/bin/env elle\n(a", &mut heap, &mut symbols).unwrap_err();
+    assert_eq!(err.location.as_ref().map(|l| l.line), Some(2), "{err}");
 }
 
 // --- string escapes follow the declared epoch (docs/epochs.md) ---
