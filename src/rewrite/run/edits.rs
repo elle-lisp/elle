@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! The edit collectors behind `elle rewrite`: one per migration rule kind, each
 //! turning a rule into byte-span edits over the source text.
 //!
@@ -161,18 +161,14 @@ pub(super) fn collect_desugar_edits(
     if shorthands.is_empty() {
         return Ok(Vec::new());
     }
+    // Every lexicon reads a shebang line as a comment, so no token here
+    // stands inside one.
     let tokens = src.code_tokens()?;
-    let shebang = crate::reader::shebang_len(src.text);
 
     let mut edits = Vec::new();
     for i in 0..tokens.len() {
         let (token, offset, _) = &tokens[i];
         if !shorthands.contains(token) {
-            continue;
-        }
-        // The shebang line is the operating system's, however this lexicon
-        // tokenized it (`SourceText::in_shebang`).
-        if *offset < shebang {
             continue;
         }
         let Some(form) = token.shorthand_form() else {

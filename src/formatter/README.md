@@ -1,6 +1,6 @@
 # Formatter
 
-<!-- audited: 2026-10-27 -->
+<!-- audited: 2026-12-01 -->
 
 How `elle fmt` turns source into a Doc tree and renders it, and what keeps a
 second pass from moving anything.
@@ -12,7 +12,7 @@ command line. This document covers how the module produces that layout.
 
 `format_code` strips the shebang once, so the lexer, the parser and the trivia
 scan agree on every byte offset. It measures the shebang with
-`reader::shebang_len`, as the reader and the rewriter do. It then prescans the
+`reader::shebang_len`, as the prescan and the rewriter do. It then prescans the
 stripped source for its epoch and lexes under the rules that epoch declares
 ([lexicon](../../docs/impl/lexicon.md)). The lexer hands comments aside, and
 `SyntaxReader` parses the remaining tokens.

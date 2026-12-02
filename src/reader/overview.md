@@ -1,6 +1,6 @@
 # reader
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 The reader's entry points: source text becomes `Syntax` trees for the compiler, or a `Value` tree for an embedder.
 
@@ -43,14 +43,15 @@ in the tree. `read_syntax_all_current` skips the prescan, and the REPL is its
 one caller: a declaration pasted at the prompt is a form in the session, not
 a choice of lexer for the next prompt.
 
-`shebang_len` gives the byte length of a leading `#!` line. Everything that
-maps an offset in the original source to an offset in the lexer's text
-measures the gap with it: the reader, the prescan, the epoch detector, the
-rewriter and the formatter.
+`shebang_len` gives the byte length of a leading `#!` line. The prescan skips
+that many bytes, the rewriter writes an epoch tag after them, and the formatter
+sets them aside before it lexes.
 
 ## Invariants
 
-1. A shebang line never reaches the lexer.
+1. The lexer reads the whole source. A `#!` at its first byte opens a
+   `Token::Comment` under every lexicon, so a span after a shebang line
+   indexes the file as it stands.
 2. Empty input to a one-form entry point is an error, `"No input"`, and the
    `_all` entry points answer an empty `Vec`.
 3. `SyntaxReader::check_exhausted` reports any token after the form, and

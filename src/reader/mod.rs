@@ -30,22 +30,15 @@ use crate::value::Value;
 
 /// The byte length of a leading shebang line, including its newline.
 ///
-/// A shebang (`#!/usr/bin/env elle`) belongs to the operating system, not to
-/// Elle, so it never reaches the lexer. Everything that translates between
-/// original-source offsets and lexer offsets — the reader, the prescan, the
-/// epoch detector, the rewriter, the formatter — measures the gap with this,
-/// so they cannot disagree about where Elle's text begins.
+/// A shebang (`#!/usr/bin/env elle`) belongs to the operating system. The
+/// lexer reads it as a comment, the prescan skips it, and the rewriter writes
+/// an epoch tag after it, so all three measure it with this.
 pub fn shebang_len(input: &str) -> usize {
     if input.starts_with("#!") {
         input.find('\n').map(|i| i + 1).unwrap_or(input.len())
     } else {
         0
     }
-}
-
-/// The source the lexer sees: everything after a shebang line.
-fn strip_shebang(input: &str) -> &str {
-    &input[shebang_len(input)..]
 }
 
 /// The lexicon that tokenizes `input` (docs/impl/lexicon.md).
@@ -66,7 +59,7 @@ pub fn read_str(
     symbols: &mut SymbolTable,
 ) -> LResult<Value> {
     let lexicon = lexicon_for(input)?;
-    let mut lexer = Lexer::new(strip_shebang(input)).in_lexicon(lexicon);
+    let mut lexer = Lexer::new(input).in_lexicon(lexicon);
     let mut tokens = Vec::new();
     let mut locations = Vec::new();
 
@@ -108,7 +101,7 @@ fn lex_all(input: &str, source_name: &str) -> LResult<LexedTokens> {
 /// Lex source into tokens with source locations and byte offsets, under an
 /// explicit lexicon.
 fn lex_all_under(input: &str, source_name: &str, lexicon: Lexicon) -> LResult<LexedTokens> {
-    let mut lexer = Lexer::with_file(strip_shebang(input), source_name).in_lexicon(lexicon);
+    let mut lexer = Lexer::with_file(input, source_name).in_lexicon(lexicon);
     let mut tokens = Vec::new();
     let mut locations = Vec::new();
     let mut lengths = Vec::new();

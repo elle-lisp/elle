@@ -243,22 +243,18 @@ pub fn run_stdin(
     run_source(&contents, "<stdin>", vm, symbols, cctx)
 }
 
-/// Run the program in `filename`, less a leading shebang line.
+/// Run the program in `filename`.
 pub fn run_file(
     filename: &str,
     vm: &mut VM,
     symbols: &mut SymbolTable,
     cctx: &mut CompileCtx,
 ) -> Result<(), String> {
-    let mut contents = std::fs::read_to_string(filename).map_err(|e| {
+    let contents = std::fs::read_to_string(filename).map_err(|e| {
         let msg = format!("{}: {}", filename, e);
         eprintln!("✗ {}", msg);
         msg
     })?;
-    // Strip a shebang line (for example, #!/usr/bin/env elle).
-    if contents.starts_with("#!") {
-        contents = contents.lines().skip(1).collect::<Vec<_>>().join("\n");
-    }
     run_source(&contents, filename, vm, symbols, cctx)
 }
 

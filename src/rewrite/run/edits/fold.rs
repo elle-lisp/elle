@@ -24,10 +24,7 @@ pub(crate) fn fold_module(text: &str, name: &str) -> Result<(String, usize), Str
     let Some(fold) = fold::plan(&forms[usize::from(tagged)..]) else {
         return Ok((text.to_string(), 0));
     };
-    // The reader's spans start after a shebang line, and an edit indexes the
-    // text whole.
-    let shebang = shebang_len(text);
-    let at = |offset: u32| offset as usize + shebang;
+    let at = |offset: u32| offset as usize;
     let first = at(fold.lead[0].span.start);
     let start = at(fold.function.span.start);
     let mut edits = match &fold.shape {

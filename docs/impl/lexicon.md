@@ -55,7 +55,7 @@ Two additions: a frozen **epoch prescan** that finds the declaration before
 lexing, and a **`Lexicon`** value that carries the epoch-gated lexer rules.
 
 ```
-Source → [shebang strip] → [epoch prescan] → Lexer(Lexicon) → Parser
+Source → [epoch prescan] → Lexer(Lexicon) → Parser
        → [epoch tree migration] → Expander → …
 ```
 
@@ -70,8 +70,8 @@ one.
 The prescan answers one question — which lexicon tokenizes this source — with
 a fixed micro-grammar that no future epoch may change:
 
-1. If the source starts with `#!`, skip the first line (the reader already
-   strips shebangs before lexing).
+1. If the source starts with `#!`, skip the first line. Every lexicon reads
+   it as a comment.
 2. Skip whitespace.
 3. Match the literal shape `(elle/epoch <digits>)`: the character `(`,
    optional whitespace, the symbol `elle/epoch`, whitespace, decimal digits,
@@ -187,8 +187,8 @@ make this formatting-preserving by construction, matching the tool's existing
 contract. `--check`, `--dry-run`, and `--list-rules` cover lexical changes
 the same way they cover tree rules.
 
-Three shapes fall outside a respelling. The shebang line is not Elle text, so
-no token inside it is respelled, however the lexer happened to tokenize it. A
+Three shapes fall outside a respelling. The shebang line belongs to the
+operating system, so its comment keeps its `#!`. A
 respelled `...` that would touch the atom before it gets a space in front, so
 `a;b` becomes `a ...b` and not the symbol `a...b`. And a token the target
 lexicon cannot spell at all is not a byte-span rewrite: `respell` refuses it,

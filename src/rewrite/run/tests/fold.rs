@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Tests for the epoch 16 fold: a module of several forms folds into its last fn form, by `elle rewrite` and by a loader alike.
 //!
 //! docs/epochs.md
@@ -79,6 +79,19 @@ fn the_layout_and_comments_between_the_forms_stay() {
             "# header\n(def a 1)\n# the exports\n(fn []\n  {:a a})\n"
         ),
         "; header\n(fn [] (def a 1)\n; the exports\n{:a a})\n"
+    );
+}
+
+#[test]
+fn a_shebang_line_stays_above_the_folded_module() {
+    // The fold reads its spans off the rewritten text, shebang line and all.
+    // An edit that skipped those bytes, or counted them twice, would land
+    // 20 bytes from the form it names.
+    let source = "#!/usr/bin/env elle\n(elle/epoch 15)\n(def a 1) (fn [] {:a a})\n";
+    let (new_source, _) = rewrite_file(source, "<test>").unwrap().unwrap();
+    assert_eq!(
+        new_source,
+        format!("#!/usr/bin/env elle\n(elle/epoch {CURRENT_EPOCH})\n(fn [] (def a 1) {{:a a}})\n")
     );
 }
 

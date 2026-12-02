@@ -1,4 +1,4 @@
-// audited: 2026-10-26
+// audited: 2026-12-01
 //! Tests of `elle fmt`: the epoch rewrite, the left margin, and the exit status of --check.
 //!
 //! docs/fmt.md
@@ -41,6 +41,19 @@ fn test_fmt_no_epoch_gets_one() {
         result.contains(&format!("(elle/epoch {})", CURRENT_EPOCH)),
         "should inject epoch tag, got: {:?}",
         result
+    );
+}
+
+#[test]
+fn a_script_keeps_its_shebang_line_above_the_epoch_tag() {
+    // The counter-factual refused the `#` of the shebang line under the
+    // current lexicon, so `elle fmt` refused every current-epoch script.
+    let config = FormatterConfig::default();
+    let input = "#!/usr/bin/env elle\n(println \"hello\")\n";
+    let result = rewrite_and_format(input, "<test>", &config).unwrap();
+    assert_eq!(
+        result,
+        format!("#!/usr/bin/env elle\n(elle/epoch {CURRENT_EPOCH})\n(println \"hello\")\n")
     );
 }
 

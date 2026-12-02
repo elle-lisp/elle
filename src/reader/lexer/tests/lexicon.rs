@@ -164,3 +164,30 @@ fn a_hash_that_starts_a_token_under_epoch_22_is_an_error_that_names_epoch_21() {
 fn a_hash_inside_a_symbol_is_part_of_it() {
     assert_eq!(tokens_at(22, "a#b"), vec![Token::Symbol("a#b")]);
 }
+
+#[test]
+fn a_hash_bang_at_the_first_byte_is_a_comment_under_every_epoch() {
+    // A script's shebang line, which the operating system reads before Elle
+    // does. The counter-factual refused its `#` under epoch 22, so `elle
+    // rewrite` and `elle fmt` refused every current-epoch script.
+    for epoch in 0..=CURRENT_EPOCH {
+        assert_eq!(
+            tokens_at(epoch, "#!/usr/bin/env elle\n42"),
+            vec![
+                Token::Comment("#!/usr/bin/env elle\n".to_string()),
+                Token::Integer(42)
+            ],
+            "epoch {epoch}"
+        );
+    }
+}
+
+#[test]
+fn a_hash_bang_past_the_first_byte_is_refused() {
+    // The kernel reads `#!` at byte 0 alone, so a `#!` anywhere else is no
+    // shebang, and `#` stays reserved there.
+    for src in ["42\n#!x", " #!x", "(f #!x)"] {
+        let err = error_at(22, src).message();
+        assert!(err.contains("'#'"), "{src}: {err}");
+    }
+}

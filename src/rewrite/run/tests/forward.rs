@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Tests for the epoch 18 rule: a function that reads a later def is refused, in text and tree alike, and a macro call is not read.
 //!
 //! docs/epochs/bodies.md
@@ -123,6 +123,16 @@ fn a_var_that_binds_a_pattern_defines_each_name() {
     // The counter-factual read no name such a var binds, so the compiler
     // reported an undefined variable rather than the forward read.
     refused("(def f (fn [] a)) (var [a b] [1 2]) (f)", "a", 1, 15);
+}
+
+#[test]
+fn a_note_below_a_shebang_line_names_the_line_the_file_holds() {
+    // The shebang line, the new tag, then the body, so the read of `g`
+    // stands at 3:16 of the rewritten file.
+    let source =
+        "#!/usr/bin/env elle\n(elle/epoch 17)\n(def f (fn [] (g))) (def g (fn [] 1)) (f)\n";
+    let notes = rewrite_file_with_notes(source, "<test>").unwrap().notes;
+    assert!(notes.iter().any(|n| n.starts_with("3:16: ")), "{notes:?}");
 }
 
 #[test]
