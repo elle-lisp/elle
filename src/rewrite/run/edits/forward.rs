@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! The epoch 18 rule over source text: a note at each forward read the compiler refuses.
 //!
 //! docs/epochs/bodies.md
@@ -18,7 +18,7 @@ pub(crate) struct Note {
 /// rule has rewritten. The rule changes no form, so the notes are all it makes.
 pub(crate) fn forward_notes(text: &str, name: &str) -> Result<Vec<Note>, String> {
     let mut home = SyntaxHeap::new();
-    let forms = read_syntax_all(home.arena(), text, name)?;
+    let forms = read_syntax_all(home.arena(), text, name).map_err(|e| e.to_string())?;
     // The reader's spans start after a shebang line, and a note indexes the
     // text whole.
     let shebang = shebang_len(text);

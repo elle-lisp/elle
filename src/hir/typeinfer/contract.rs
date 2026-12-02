@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-01
 //! The intrinsic operand proofs: prove-or-reject, per docs/intrinsics.md.
 //!
 //! A `%`-intrinsic in call position is a compile-time type-checked request for
@@ -6,8 +6,9 @@
 //! its lowering actually trusts: the opcode handlers in `src/vm/`, where wrong
 //! operands compute garbage, never a catchable error. Every call-position use
 //! must discharge it from the inferred operand types. Proven ⇒ the site lowers
-//! and is silent; provably wrong **or unprovable** ⇒ compile error. Value-position uses are the registered `NativeFn`, which
-//! validates at runtime — nothing to prove there.
+//! and is silent; provably wrong **or unprovable** ⇒ compile error.
+//! Value-position uses are the registered `NativeFn`, which validates at
+//! runtime — nothing to prove there.
 //!
 //! Call-position sites appear in two HIR shapes, checked identically: the
 //! opcode `Intrinsic` node (non-storing ops) and the native funnel `Call`
@@ -27,6 +28,7 @@
 //! nonzero facts), and `check` (discharging one site's row).
 
 use super::*;
+use crate::error::LResult;
 use rustc_hash::FxHashSet;
 use std::collections::HashSet;
 
@@ -97,7 +99,7 @@ pub(super) fn check_intrinsic_operand_proofs(
     hir: &Hir,
     hir_types: &NodeTypes,
     arena: &BindingArena,
-) -> Result<(), String> {
+) -> LResult<()> {
     let interner = TypeInterner::new();
     let mut env = NonzeroEnv::default();
     walk(

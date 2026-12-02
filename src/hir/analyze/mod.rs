@@ -1,9 +1,10 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! The analyzer's state, and the entry points that turn expanded Syntax into HIR.
 //!
 //! src/hir/analyze/overview.md
 //! docs/impl/hir.md
 
+use crate::error::LResult;
 mod binding;
 mod call;
 mod def;
@@ -370,22 +371,22 @@ impl<'a> Analyzer<'a> {
     /// Declare a user signal `(signal :kw)`. A keyword that is already a user
     /// signal keeps its bit, whichever compile declared it first, so every
     /// declaration of a keyword names one signal; a builtin keyword is an
-    /// error. `span` prefixes the error message.
+    /// error, located at `span`.
     pub(crate) fn declare_signal(
         &mut self,
         keyword: &str,
         span: &crate::syntax::Span,
-    ) -> Result<(), String> {
+    ) -> LResult<()> {
         let mut reg = crate::signals::registry::global_registry()
             .lock()
             .unwrap_or_else(|e| e.into_inner());
         reg.register_or_get(keyword)
             .map(|_| ())
-            .map_err(|e| format!("{}: {}", span, e))
+            .map_err(|e| span.compile_err(e))
     }
 
     /// Analyze a syntax tree into HIR, and settle its signals.
-    pub fn analyze(&mut self, syntax: &crate::syntax::Syntax) -> Result<AnalysisResult, String> {
+    pub fn analyze(&mut self, syntax: &crate::syntax::Syntax) -> LResult<AnalysisResult> {
         // Keyword pre-pass: keywords reach HIR through many arms (literals,
         // pattern keys, struct literals, quoted data), so their spellings are
         // learned in one walk rather than per arm.
@@ -398,7 +399,7 @@ impl<'a> Analyzer<'a> {
 
     /// Analyze a file's top-level forms, each classified by `classify_form`,
     /// into one `HirKind::Letrec`, and settle its signals.
-    pub fn analyze_file(&mut self, forms: Vec<FileForm>, span: Span) -> Result<Hir, String> {
+    pub fn analyze_file(&mut self, forms: Vec<FileForm>, span: Span) -> LResult<Hir> {
         let mut hir = self.analyze_file_letrec(forms, span)?;
         self.settle(&mut hir)?;
         Ok(hir)
@@ -411,11 +412,7 @@ impl<'a> Analyzer<'a> {
     /// so the depth check keeps a further-nested lambda's reference a sibling
     /// capture of that lambda. Both are saved and restored, so a nested
     /// initializer names its own binding at its own depth.
-    pub(crate) fn analyze_initializer(
-        &mut self,
-        binding: Binding,
-        value: &Syntax,
-    ) -> Result<Hir, String> {
+    pub(crate) fn analyze_initializer(&mut self, binding: Binding, value: &Syntax) -> LResult<Hir> {
         if !facts::is_lambda_form(value) {
             return self.analyze_expr(value);
         }

@@ -27,6 +27,7 @@ fn analyze_file(
 ) -> Result<elle::pipeline::AnalyzeResult, String> {
     let mut cctx = elle::pipeline::CompileCtx::for_vm(vm, symbols);
     elle::pipeline::analyze_file(source, symbols, vm, &mut cctx, source_name)
+        .map_err(|e| e.message())
 }
 
 // ============================================================================

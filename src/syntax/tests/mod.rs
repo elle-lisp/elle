@@ -8,6 +8,7 @@ use super::*;
 
 mod convert;
 mod display;
+mod messages;
 mod region;
 pub(crate) mod units;
 
@@ -250,7 +251,10 @@ fn test_macro_arity_check() {
 
         let result = expander.expand(call, &mut symbols, &mut vm);
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("expects 1 arguments, got 2"));
+        assert!(result
+            .unwrap_err()
+            .message()
+            .contains("expects 1 arguments, got 2"));
     });
 }
 

@@ -1,9 +1,10 @@
-// audited: 2026-11-24
+// audited: 2026-12-01
 //! Parses collection forms and reports unfinished delimiters.
 //! docs/impl/reader.md
 
 use super::super::token::{OwnedToken, SourceLoc};
 use super::{OpenFormKind, SyntaxReader};
+use crate::error::{LError, LResult};
 use crate::syntax::{SeqCtor, Syntax, SyntaxKind};
 
 impl SyntaxReader {
@@ -22,7 +23,7 @@ impl SyntaxReader {
         make: SeqCtor,
         start_loc: &SourceLoc,
         start_boff: usize,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         let depth = self.open_forms.len();
         self.open_form(kind, start_loc);
         self.advance();
@@ -37,7 +38,7 @@ impl SyntaxReader {
         make: SeqCtor,
         start_loc: &SourceLoc,
         start_boff: usize,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         let mut elements = Vec::new();
         loop {
             match self.current() {
@@ -56,11 +57,7 @@ impl SyntaxReader {
         }
     }
 
-    pub(super) fn read_set(
-        &mut self,
-        start_loc: &SourceLoc,
-        start_boff: usize,
-    ) -> Result<Syntax, String> {
+    pub(super) fn read_set(&mut self, start_loc: &SourceLoc, start_boff: usize) -> LResult<Syntax> {
         self.read_delimited(
             OpenFormKind::Set,
             OwnedToken::Pipe,
@@ -74,7 +71,7 @@ impl SyntaxReader {
         &mut self,
         start_loc: &SourceLoc,
         start_boff: usize,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         self.read_delimited(
             OpenFormKind::Set,
             OwnedToken::Pipe,
@@ -88,7 +85,7 @@ impl SyntaxReader {
         &mut self,
         start_loc: &SourceLoc,
         start_boff: usize,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         self.read_delimited(
             OpenFormKind::Bytes,
             OwnedToken::RightBracket,
@@ -102,7 +99,7 @@ impl SyntaxReader {
         &mut self,
         start_loc: &SourceLoc,
         start_boff: usize,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         self.read_delimited(
             OpenFormKind::Bytes,
             OwnedToken::RightBracket,
@@ -118,7 +115,7 @@ impl SyntaxReader {
         &mut self,
         start_loc: &SourceLoc,
         start_boff: usize,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         self.read_delimited(
             OpenFormKind::List,
             OwnedToken::RightParen,
@@ -132,7 +129,7 @@ impl SyntaxReader {
         &mut self,
         start_loc: &SourceLoc,
         start_boff: usize,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         self.read_delimited(
             OpenFormKind::Array,
             OwnedToken::RightBracket,
@@ -146,7 +143,7 @@ impl SyntaxReader {
         &mut self,
         start_loc: &SourceLoc,
         start_boff: usize,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         self.read_delimited(
             OpenFormKind::Struct,
             OwnedToken::RightBrace,
@@ -162,7 +159,7 @@ impl SyntaxReader {
         &mut self,
         start_loc: &SourceLoc,
         start_boff: usize,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         self.advance(); // skip @
 
         match self.current() {
@@ -187,9 +184,9 @@ impl SyntaxReader {
                 let span = self.make_span(start_boff, end, start_loc);
                 Ok(Syntax::new(SyntaxKind::StringMut(string_val), span))
             }
-            _ => Err(format!(
-                "{}: @ must be followed by [...], {{...}}, |...|, or \"...\"",
-                start_loc.position()
+            _ => Err(LError::syntax_error_at(
+                start_loc,
+                "@ must be followed by [...], {...}, |...|, or \"...\"",
             )),
         }
     }

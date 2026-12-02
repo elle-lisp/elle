@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Tests for `elle rewrite`: the edits each rule kind makes to real source text,
 //! and the epoch tag the tool leaves behind.
 //!
@@ -181,7 +181,8 @@ fn rewritten_from(epoch: u64, body: &str) -> String {
 fn migrated_from(from: u64, source: &str) -> Result<String, String> {
     let arena = crate::syntax::thread_arena();
     let mut forms = crate::reader::read_syntax_all(arena, source, "<test>").unwrap();
-    crate::epoch::transform::migrate(&arena, &mut forms, from, CURRENT_EPOCH)?;
+    crate::epoch::transform::migrate(&arena, &mut forms, from, CURRENT_EPOCH)
+        .map_err(|e| e.to_string())?;
     Ok(forms
         .iter()
         .map(|f| f.to_string())

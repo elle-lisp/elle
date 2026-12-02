@@ -1,9 +1,10 @@
-// audited: 2026-11-09
+// audited: 2026-12-01
 //! `meta/location`: the form that answers the file, line and column it was written at.
 //!
 //! docs/modules.md
 
 use super::*;
+use crate::error::LResult;
 
 impl<'a> Analyzer<'a> {
     /// `(meta/location)`: `{:file :line :col}` for the form itself.
@@ -12,13 +13,9 @@ impl<'a> Analyzer<'a> {
     /// span of the macro call (src/syntax/convert.rs), so the `meta/location`
     /// in an expansion names the caller. The head symbol keeps the template's
     /// own span and would name the macro's file instead.
-    pub(crate) fn analyze_meta_location(
-        &mut self,
-        items: &[Syntax],
-        span: Span,
-    ) -> Result<Hir, String> {
+    pub(crate) fn analyze_meta_location(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         if items.len() != 1 {
-            return Err(format!("{}: meta/location takes no arguments", span));
+            return Err(span.compile_err("meta/location takes no arguments"));
         }
         let file = match span.source_path() {
             Some(path) => HirKind::String(path),

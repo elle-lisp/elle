@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-01
 // Embedding from a host's side: register a binding or a primitive, run code,
 // read values back, step the scheduler, and reach a worker.
 //
@@ -80,7 +80,9 @@ fn on_registered(src: &str) -> Result<i64, String> {
     let mut rt = Runtime::new();
     rt.register_primitive(&HOST_ADD_TEN);
     let (vm, symbols, cctx) = rt.parts();
-    eval_all(src, symbols, vm, cctx, "<test>").map(|v| v.as_int().expect("an integer"))
+    eval_all(src, symbols, vm, cctx, "<test>")
+        .map(|v| v.as_int().expect("an integer"))
+        .map_err(|e| e.message())
 }
 
 #[test]

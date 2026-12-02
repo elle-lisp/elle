@@ -1,4 +1,4 @@
-// audited: 2026-11-22
+// audited: 2026-12-01
 //! Settle a unit's signals after the pass: solve them, raise the HIR to the model, then check each ceiling and bound.
 //!
 //! docs/pipeline.md
@@ -6,6 +6,7 @@
 
 use super::call::BoundArg;
 use super::*;
+use crate::error::LResult;
 use crate::hir::expr::HirId;
 use crate::hir::solve::{self, Answers, Extractor, Model, Unit, VarKey};
 use crate::signals::registry;
@@ -28,7 +29,7 @@ impl<'a> Analyzer<'a> {
     /// Solve the signals of the unit the pass built as `hir`, and raise every
     /// call, node and lambda in it to the model. Then check each ceiling, and
     /// each bound a call meets, against the raised signals.
-    pub(super) fn settle(&mut self, hir: &mut Hir) -> Result<(), String> {
+    pub(super) fn settle(&mut self, hir: &mut Hir) -> LResult<()> {
         self.report_count_mismatches()?;
         self.report_immediate_calls()?;
         let fixed = self.fixed_signals();
@@ -74,11 +75,7 @@ impl<'a> Analyzer<'a> {
     /// first, and record each lambda's signal in `lambdas`. A ceiling checks
     /// and does not replace: a caller sees what the body does, not what the
     /// declaration admits.
-    fn check_ceilings(
-        &self,
-        hir: &Hir,
-        lambdas: &mut HashMap<HirId, Signal>,
-    ) -> Result<(), String> {
+    fn check_ceilings(&self, hir: &Hir, lambdas: &mut HashMap<HirId, Signal>) -> LResult<()> {
         let mut result = Ok(());
         hir.for_each_child(|c| {
             if result.is_ok() {
@@ -96,19 +93,17 @@ impl<'a> Analyzer<'a> {
         };
         let excess = inferred.bits.subtract(ceiling.bits);
         if !excess.is_empty() {
-            return Err(format!(
-                "{}: function restricted to {} but body may emit {}",
-                hir.span,
+            return Err(hir.span.compile_err(format!(
+                "function restricted to {} but body may emit {}",
                 registry::format_bits(ceiling.bits),
-                registry::format_bits(excess),
-            ));
+                registry::format_bits(excess)
+            )));
         }
         if ceiling.propagates == 0 && inferred.propagates != 0 {
-            return Err(format!(
-                "{}: function restricted to {} but body passes on the signal of its parameters",
-                hir.span,
-                registry::format_bits(ceiling.bits),
-            ));
+            return Err(hir.span.compile_err(format!(
+                "function restricted to {} but body passes on the signal of its parameters",
+                registry::format_bits(ceiling.bits)
+            )));
         }
         Ok(())
     }

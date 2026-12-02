@@ -5,6 +5,7 @@
 //! docs/impl/syntax.md
 
 use super::{Expander, ScopeId, SyntaxArena, UnitTag};
+use crate::error::LResult;
 use crate::symbol::SymbolTable;
 use crate::vm::VM;
 
@@ -14,7 +15,7 @@ impl Expander {
     /// Parses and expands `prelude.lisp`, which registers macro
     /// definitions in this Expander. Must be called after the VM
     /// has primitives registered but before user code expansion.
-    pub fn load_prelude(&mut self, symbols: &mut SymbolTable, vm: &mut VM) -> Result<(), String> {
+    pub fn load_prelude(&mut self, symbols: &mut SymbolTable, vm: &mut VM) -> LResult<()> {
         use crate::pipeline::sources::PRELUDE;
         // The prelude is a compilation unit like any other: its tree lives in
         // its own working region, and only the macro templates it registers
@@ -33,7 +34,7 @@ impl Expander {
         prelude: &str,
         symbols: &mut SymbolTable,
         vm: &mut VM,
-    ) -> Result<(), String> {
+    ) -> LResult<()> {
         let syntaxes = crate::reader::read_syntax_all(self.arena, prelude, "<internal>")?;
         self.in_unit(UnitTag::of("<internal>", &syntaxes), |this| {
             // The primitive scope lets a prelude template's symbols resolve to

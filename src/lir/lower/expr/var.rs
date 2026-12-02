@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-12-01
 //! Variable-reference lowering: the `HirKind::Var` arm of `lower_expr`, and the one reading of where a binding's value lives.
 //!
 //! src/lir/lower/overview.md
@@ -73,7 +73,7 @@ impl<'a> Lowerer<'a> {
         )
     }
 
-    pub(super) fn lower_var(&mut self, binding: &Binding, span: &Span) -> Result<Reg, String> {
+    pub(super) fn lower_var(&mut self, binding: &Binding) -> Result<Reg, String> {
         match self.var_read(binding) {
             VarRead::Constant(value) => self.emit_value_const(value),
             VarRead::SelfRef => {
@@ -111,7 +111,7 @@ impl<'a> Lowerer<'a> {
                     .and_then(|s| s.name(sym_id))
                     .map(|n| n.to_string())
                     .unwrap_or_else(|| format!("symbol #{:#x}", sym_id.0));
-                Err(format!("{}: undefined variable: {}", span, name))
+                Err(format!("undefined variable: {}", name))
             }
         }
     }

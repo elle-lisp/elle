@@ -1,4 +1,4 @@
-// audited: 2026-11-22
+// audited: 2026-12-01
 //! `include-file`: join each include's path, check the chain of files being included, and read the file.
 //!
 //! docs/include.md
@@ -9,6 +9,7 @@
 //! backend.
 
 use super::*;
+use crate::error::LResult;
 use crate::value::SignalBits;
 
 /// Splice include-file directives in source text.
@@ -17,11 +18,7 @@ use crate::value::SignalBits;
 /// with all included content inlined. Used by the WASM backend to resolve
 /// includes before wrapping user code in ev/run. The includes read under the
 /// capabilities `cctx` withholds.
-pub fn splice_includes(
-    source: &str,
-    source_name: &str,
-    cctx: &CompileCtx,
-) -> Result<String, String> {
+pub fn splice_includes(source: &str, source_name: &str, cctx: &CompileCtx) -> LResult<String> {
     // Text in, text out: the trees exist only to be re-rendered, so they get
     // their own heap and die with it.
     let mut home = crate::syntax::SyntaxHeap::new();
@@ -41,7 +38,7 @@ fn splice_text(
     withheld: SignalBits,
     includes: &mut Includes,
     parts: &mut Vec<String>,
-) -> Result<(), String> {
+) -> LResult<()> {
     for form in forms {
         let Some(name) = IncludeName::of(&form) else {
             parts.push(format!("{}", form));
@@ -128,23 +125,23 @@ impl Includes {
         form: &Syntax,
         name: IncludeName,
         withheld: SignalBits,
-    ) -> Result<(Vec<Syntax>, ChainMark), String> {
+    ) -> LResult<(Vec<Syntax>, ChainMark)> {
         let span = form.span;
         if withheld.intersects(crate::signals::SIG_FS) {
-            return Err(format!(
-                "{}: include: '{}' needs :fs, which the compiling fiber withholds",
-                span, name.path
-            ));
+            return Err(span.compile_err(format!(
+                "include: '{}' needs :fs, which the compiling fiber withholds",
+                name.path
+            )));
         }
         let path = name
             .resolve()
-            .ok_or_else(|| format!("{}: include: '{}' not found", span, name.path))?;
+            .ok_or_else(|| span.compile_err(format!("include: '{}' not found", name.path)))?;
         let own = span.source_path();
         if let Some(cycle) = self.cycle(&path, own.as_deref()) {
-            return Err(format!("{}: include: circular dependency: {}", span, cycle));
+            return Err(span.compile_err(format!("include: circular dependency: {}", cycle)));
         }
         let text = std::fs::read_to_string(&path)
-            .map_err(|e| format!("{}: include: failed to read '{}': {}", span, path, e))?;
+            .map_err(|e| span.compile_err(format!("include: failed to read '{}': {}", path, e)))?;
         let forms = read_syntax_all_for(*arena, &text, &path)?;
         let mark = ChainMark(self.chain.len());
         if self.chain.is_empty() {

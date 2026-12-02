@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! Unit tests for the LSP compiler state (`super` is the parent impl module).
 //! src/lsp/overview.md
 //! docs/impl/reader.md
@@ -165,32 +165,6 @@ fn test_compile_simple_expression() {
         let result = state.compile_document("file:///test.l");
         assert!(result);
     });
-}
-
-#[test]
-fn test_extract_location_from_error() {
-    // Standard reader error format
-    let loc = extract_location_from_error("<lsp>:1:4: unterminated list");
-    assert!(loc.is_some());
-    let loc = loc.unwrap();
-    assert_eq!(loc.file, "<lsp>");
-    assert_eq!(loc.line, 1);
-    assert_eq!(loc.col, 4);
-
-    // Multi-digit line/col
-    let loc = extract_location_from_error("<lsp>:12:34: some error");
-    assert!(loc.is_some());
-    let loc = loc.unwrap();
-    assert_eq!(loc.line, 12);
-    assert_eq!(loc.col, 34);
-}
-
-#[test]
-fn test_extract_location_from_error_invalid() {
-    // No angle brackets
-    assert!(extract_location_from_error("something went wrong").is_none());
-    // Missing colon-separated parts
-    assert!(extract_location_from_error("<lsp>: message").is_none());
 }
 
 #[test]

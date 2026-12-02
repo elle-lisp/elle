@@ -1,5 +1,5 @@
-(elle/epoch 18)
-# audited: 2026-11-20
+(elle/epoch 20)
+# audited: 2026-12-01
 # A macro expands without the effect capabilities, on a fiber that withholds nothing; the code it expands to runs with them.
 #
 # docs/signals/capabilities.md
@@ -28,11 +28,11 @@
     (assert (not ok?) (string/join [what ": the compile fails"] ""))
     err))
 
-# Assert that `v` is the error a failed compile raised: `:eval-error` from
-# `eval` and the loaders, `:compile-error` from `compile/analyze`.
+# Assert that `v` is the error a failed compile raised. `eval`, the loaders
+# and `compile/analyze` each raise a `:compile-error`.
 (defn assert-compile-error [v what]
   (assert (struct? v) (string/join [what ": the compile answers no value"] ""))
-  (assert (contains? |:eval-error :compile-error| (get v :error))
+  (assert (= :compile-error (get v :error))
           (string/join [what ": the compile fails, and no denial escapes it"] "")))
 
 (defn assert-denied [v primitive what]

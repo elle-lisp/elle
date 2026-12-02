@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! The walk that checks each call-position `%`-intrinsic in evaluation order, carrying nonzero-divisor facts.
 //!
 //! docs/intrinsics.md
@@ -6,6 +6,7 @@
 //! docs/impl/graft.md
 
 use super::*;
+use crate::error::LResult;
 
 /// Check every site in `h`. `env` holds the nonzero facts in force, and
 /// `captured` what the innermost lambda the walk stands in captures, which a
@@ -17,7 +18,7 @@ pub(super) fn walk(
     interner: &TypeInterner,
     env: &mut NonzeroEnv,
     captured: &FxHashSet<Binding>,
-) -> Result<(), String> {
+) -> LResult<()> {
     macro_rules! recurse {
         ($e:expr, $env:expr) => {
             walk($e, hir_types, arena, interner, $env, captured)
@@ -228,7 +229,7 @@ fn walk_sequence(
     interner: &TypeInterner,
     env: &mut NonzeroEnv,
     captured: &FxHashSet<Binding>,
-) -> Result<(), String> {
+) -> LResult<()> {
     for e in exprs {
         walk(e, hir_types, arena, interner, env, captured)?;
         if guard::diverges(e) {

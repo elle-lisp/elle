@@ -4,6 +4,7 @@
 //! docs/macros.md
 
 use super::*;
+use crate::error::LResult;
 
 /// The collectors a macro's parameter list may not name: each reads keyword
 /// arguments, and every argument of a macro call is a syntax object.
@@ -20,34 +21,31 @@ impl Expander {
         items: &[Syntax],
         span: &Span,
         symbols: &mut SymbolTable,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         // Syntax: (defmacro name (params...) body)
         if items.len() != 4 {
-            return Err(format!(
-                "{}: defmacro requires exactly 3 arguments (name, parameters, body)",
-                span
-            ));
+            return Err(
+                span.compile_err("defmacro requires exactly 3 arguments (name, parameters, body)")
+            );
         }
 
         // Get macro name
         let name = items[1]
             .as_symbol()
-            .ok_or_else(|| format!("{}: macro name must be a symbol", span))?
+            .ok_or_else(|| span.compile_err("macro name must be a symbol"))?
             .to_string();
 
         // Get parameter list
         let params_syntax = items[2].as_list_or_tuple().ok_or_else(|| {
             if matches!(items[2].kind, SyntaxKind::ArrayMut(_)) {
-                format!(
-                    "{}: macro parameters must use (...) or [...], not @[...]",
-                    items[2].span
-                )
+                items[2]
+                    .span
+                    .compile_err("macro parameters must use (...) or [...], not @[...]")
             } else {
-                format!(
-                    "{}: macro parameters must be a list (...) or [...], got {}",
-                    items[2].span,
+                items[2].span.compile_err(format!(
+                    "macro parameters must be a list (...) or [...], got {}",
                     items[2].kind_label()
-                )
+                ))
             }
         })?;
 
@@ -56,10 +54,10 @@ impl Expander {
             .filter_map(Syntax::as_symbol)
             .find(|p| KEYWORD_COLLECTORS.contains(p));
         if let Some(collector) = collector {
-            return Err(format!(
-                "{}: macro parameters take no {}, because each argument is a syntax object",
-                items[2].span, collector
-            ));
+            return Err(items[2].span.compile_err(format!(
+                "macro parameters take no {}, because each argument is a syntax object",
+                collector
+            )));
         }
 
         self.define_macro(symbols, &name, MacroParams::new(items[2]), items[3]);

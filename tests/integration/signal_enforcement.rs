@@ -31,7 +31,7 @@ fn analyze(
     source_name: &str,
 ) -> Result<elle::pipeline::AnalyzeResult, String> {
     let mut cctx = elle::pipeline::CompileCtx::for_vm(vm, symbols);
-    elle::pipeline::analyze(source, symbols, vm, &mut cctx, source_name)
+    elle::pipeline::analyze(source, symbols, vm, &mut cctx, source_name).map_err(|e| e.message())
 }
 
 // Like `analyze`, but with the stdlib loaded, for a source that names a stdlib
@@ -46,7 +46,7 @@ fn analyze_with_stdlib(
     let mut cctx = elle::pipeline::CompileCtx::for_vm(vm, symbols);
     vm.set_symbols(symbols as *mut SymbolTable);
     elle::init_stdlib(vm, symbols, &mut cctx);
-    elle::pipeline::analyze(source, symbols, vm, &mut cctx, source_name)
+    elle::pipeline::analyze(source, symbols, vm, &mut cctx, source_name).map_err(|e| e.message())
 }
 
 mod propagation {

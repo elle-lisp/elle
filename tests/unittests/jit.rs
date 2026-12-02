@@ -1,6 +1,8 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 // docs/impl/jit.md
 // Programs whose calls pass the JIT's hotness threshold answer as the interpreter would.
+//
+// docs/impl/jit.md
 
 mod jit_tests {
     use elle::value::Value;
@@ -14,7 +16,7 @@ mod jit_tests {
         rt.compile().set_graft(elle::config::GraftPolicy::Off);
         let result = {
             let (vm, symbols, cctx) = rt.parts();
-            elle::eval_all(input, symbols, vm, cctx, "<test>")
+            elle::eval_all(input, symbols, vm, cctx, "<test>").map_err(|e| e.message())
         };
         f(result)
     }

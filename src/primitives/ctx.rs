@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Allocation capabilities for native code: `Alloc` carries a call's region and heap, and `NativeCtx` adds the VM.
 //!
 //! docs/impl/region/ctx.md
@@ -347,6 +347,7 @@ impl<'h> NativeCtx<'h> {
 }
 
 mod build;
+mod error;
 mod parcel;
 mod scaffold;
 

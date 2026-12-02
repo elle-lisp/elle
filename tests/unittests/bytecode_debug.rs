@@ -18,7 +18,7 @@ fn compile(
     let mut cctx = elle::pipeline::CompileCtx::new(symbols);
     vm.set_symbols(symbols as *mut SymbolTable);
     elle::init_stdlib(&mut vm, symbols, &mut cctx);
-    elle::pipeline::compile(source, symbols, &mut cctx, source_name)
+    elle::pipeline::compile(source, symbols, &mut cctx, source_name).map_err(|e| e.message())
 }
 
 fn setup() -> (SymbolTable, elle::vm::VM) {

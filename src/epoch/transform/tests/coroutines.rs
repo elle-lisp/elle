@@ -1,4 +1,4 @@
-// audited: 2026-11-09
+// audited: 2026-12-01
 //! Tests for the epoch 12 migration: the coroutine names become fiber names,
 //! and the coroutine forms with no fiber counterpart are refused.
 //!
@@ -91,7 +91,7 @@ fn test_epoch_12_coro_iterator_removed() {
     let mut forms = vec![list(vec![sym("coro/>iterator"), sym("co")])];
     let result = migrate(&thread_arena(), &mut forms, 11, 12);
     assert!(result.is_err());
-    assert!(result.unwrap_err().contains("natively iterable"));
+    assert!(result.unwrap_err().message().contains("natively iterable"));
 }
 
 #[test]
@@ -99,5 +99,5 @@ fn test_epoch_12_coroutine_next_removed() {
     let mut forms = vec![list(vec![sym("coroutine-next"), sym("co")])];
     let result = migrate(&thread_arena(), &mut forms, 11, 12);
     assert!(result.is_err());
-    assert!(result.unwrap_err().contains("fiber/resume"));
+    assert!(result.unwrap_err().message().contains("fiber/resume"));
 }

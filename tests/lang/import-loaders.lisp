@@ -1,5 +1,5 @@
-(elle/epoch 18)
-# audited: 2026-11-20
+(elle/epoch 20)
+# audited: 2026-12-01
 # The loaders are functions: load-file reads, load-source reads one form, load-syntax evaluates it under the module deny set.
 # docs/modules.md
 
@@ -60,10 +60,10 @@
 
 # The counter-factual compiled the form as a datum, and the message lost the
 # name and the line.
-(let [msg (message-of (fn []
-                        (import/load-source "<named>"
-                          "\n(fn [] (undefined-name))")))]
-  (assert (string/contains? msg "<named>:2:")
+(let [[ok? err] (protect (import/load-source "<named>"
+                           "\n(fn [] (undefined-name))"))]
+  (assert (not ok?) "a module that does not compile fails its load")
+  (assert (= ["<named>" 2] [(get err :file) (get err :line)])
           "a compile error names the source and the line"))
 
 # ── import/load-syntax evaluates one form as a module ──────────────────

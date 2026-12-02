@@ -1,14 +1,15 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Call analysis: the signal each call raises across function boundaries.
 //!
 //! docs/signals/inference.md
 
 use super::*;
+use crate::error::LResult;
 use crate::hir::expr::CallArg;
 use crate::syntax::{Syntax, SyntaxKind};
 
 impl<'a> Analyzer<'a> {
-    pub(crate) fn analyze_call(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_call(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         let func = self.analyze_expr(&items[0])?;
         self.check_callee(&func, span)?;
         let mut signal = func.signal;

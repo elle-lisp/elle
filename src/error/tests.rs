@@ -1,18 +1,9 @@
-//! Unit tests (`super` is the parent impl module).
+// audited: 2026-12-01
+//! The error kinds' descriptions, their conversions, and how an error displays its location.
+//!
+//! src/error/overview.md
 
 use super::*;
-
-#[test]
-fn fileless_error_string_parses_to_the_unknown_file_sentinel() {
-    // "line:col: message" with no file part defaults the file to the same
-    // sentinel SourceLoc uses for unknown origin, so a parsed-back location
-    // is recognised as unknown rather than treated as a file literally
-    // named "<unknown>".
-    let (file, line, col, msg) = parse_located_error("12:5: oops").unwrap();
-    assert_eq!(file, crate::reader::UNKNOWN_FILE);
-    assert!(SourceLoc::new(file, line, col).is_unknown());
-    assert_eq!((line, col, msg), (12, 5, "oops"));
-}
 
 #[test]
 fn test_type_mismatch_error() {
@@ -144,7 +135,7 @@ fn test_error_display_trait() {
 #[test]
 fn test_error_to_string_conversion() {
     let err = LError::type_mismatch("int", "bool");
-    let s: String = err.into();
+    let s = err.description();
     assert_eq!(s, "Type error: expected int, got bool");
 }
 

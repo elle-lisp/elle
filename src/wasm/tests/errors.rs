@@ -1,7 +1,8 @@
-// audited: 2026-09-06
-// docs/impl/wasm.md
-//! The uncaught-error oracle: which programs must fail the run, and which
-//! must not.
+// audited: 2026-12-01
+//! The uncaught-error oracle: which programs must fail the run, which must not, and what a failed compile reports.
+//!
+//! docs/impl/wasm.md
+//! docs/impl/symbol.md
 //!
 //! An error that reaches the top of the program must make `eval_wasm` return
 //! `Err`, the way the VM exits nonzero. Returning the raised value as a normal
@@ -34,13 +35,12 @@ fn wasm_full_uncaught_error_fails() {
 fn wasm_full_uncaught_error_report_spells_the_names_it_carries() {
     // The report an uncaught error prints is all the author gets, and a keyword
     // in the raised value is a name hash: only the instance memo can spell it
-    // (docs/impl/symbol.md § "Reading a name, and not reading one"). The trap:
-    // the keywords the Rust runtime mints from fixed strings — `:error`,
-    // `:message` — resolve through the static vocabulary with no memo at all, so
-    // a test written with those names goes green while every name the program
-    // itself coined prints as `#<keyword:hash>`. The counter-factual: assert
-    // only that the report is an `Err`, and a report of raw hashes passes for
-    // the error the author named.
+    // (docs/impl/symbol.md). The trap: the keywords the Rust runtime mints from
+    // fixed strings — `:error`, `:message` — resolve through the static
+    // vocabulary with no memo at all, so a test written with those names goes
+    // green while every name the program itself coined prints as
+    // `#<keyword:hash>`. The counter-factual: assert only that the report is an
+    // `Err`, and a report of raw hashes passes for the error the author named.
     let report = super::super::eval_wasm_with_stdlib("(error {:sigil-wasm-kind 9})", "<uncaught>")
         .expect_err("an uncaught error must fail under --wasm=full");
     assert!(
@@ -82,6 +82,20 @@ fn wasm_full_caught_or_valued_error_does_not_fail() {
             eval_with_stdlib(src),
             expect,
             "a non-raising program must complete normally under --wasm=full: {src:?}"
+        );
+    }
+}
+
+#[test]
+fn wasm_full_compile_error_report_names_where_it_stands() {
+    // A compile error's message holds no position: the error carries it as a
+    // location, and the report renders it. Counter-factual: a report built from
+    // the description alone says what is wrong and not where.
+    for run in [super::super::eval_wasm, super::super::eval_wasm_with_stdlib] {
+        let report = run("(def x 1)\n(+ x", "<w>").expect_err("an unterminated form fails");
+        assert!(
+            report.contains("<w>:2:"),
+            "the report must name the place, got: {report}"
         );
     }
 }

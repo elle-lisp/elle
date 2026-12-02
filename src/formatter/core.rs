@@ -1,6 +1,9 @@
-//! Core formatting entry point.
+// audited: 2026-12-01
+//! The formatting pipeline from source text to formatted text.
 //!
-//! Implements the full formatting pipeline:
+//! docs/fmt.md
+//!
+//! The stages, in order:
 //!
 //! ```text
 //! Source → strip shebang → epoch prescan → lex (separate tokens + comments)
@@ -24,7 +27,11 @@ pub fn format_code(source: &str, config: &FormatterConfig) -> Result<String, Str
 
     // 2. Lex: separate regular tokens from comment tokens, under the rules
     //    this source's own epoch declares (docs/impl/lexicon.md)
-    let lexed = lex_for_format(stripped, "<format>", lexicon_for(stripped)?)?;
+    let lexed = lex_for_format(
+        stripped,
+        "<format>",
+        lexicon_for(stripped).map_err(|e| e.to_string())?,
+    )?;
 
     // 3. Parse regular tokens to Syntax tree. `elle fmt` runs without a
     //    runtime, so the tree gets its own heap, freed when this returns.
@@ -39,7 +46,7 @@ pub fn format_code(source: &str, config: &FormatterConfig) -> Result<String, Str
             lexed.byte_offsets,
             home.arena(),
         );
-        parser.read_all()?
+        parser.read_all().map_err(|e| e.to_string())?
     };
 
     // 4. Collect trivia: merge comments from lexer with blank lines from source

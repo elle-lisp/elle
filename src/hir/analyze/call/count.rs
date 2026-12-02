@@ -1,16 +1,17 @@
-// audited: 2026-10-25
+// audited: 2026-12-01
 //! The compile-time check of a call's argument count against its callee's known arity.
 //!
 //! docs/pipeline.md
 //! docs/signals/inference.md
 
 use super::*;
+use crate::error::LResult;
 
 /// A call through a binding whose count does not match the binding's arity
 /// as the pass knew it, and the error that reports it.
 pub(in crate::hir::analyze) struct CountMismatch {
     callee: Binding,
-    message: String,
+    error: crate::error::LError,
 }
 
 impl<'a> Analyzer<'a> {
@@ -19,48 +20,42 @@ impl<'a> Analyzer<'a> {
     /// binding's arity holds only if no `assign` reaches the binding, and an
     /// `assign` may stand after the call, so its mismatch waits for
     /// `report_count_mismatches`.
-    pub(super) fn check_count(
-        &mut self,
-        func: &Hir,
-        count: usize,
-        span: Span,
-    ) -> Result<(), String> {
+    pub(super) fn check_count(&mut self, func: &Hir, count: usize, span: Span) -> LResult<()> {
         let Some(arity) = self.get_callee_arity(func) else {
             return Ok(());
         };
         if arity.matches(count) {
             return Ok(());
         }
-        let message = format!(
-            "{}: arity error: {} expects {} argument{}, got {}",
-            span,
+        let error = span.compile_err(format!(
+            "arity error: {} expects {} argument{}, got {}",
             self.callee_name(func),
             arity,
             if arity == Arity::Exact(1) { "" } else { "s" },
-            count,
-        );
+            count
+        ));
         match &func.kind {
             HirKind::Var(callee) => {
                 self.count_mismatches.push(CountMismatch {
                     callee: *callee,
-                    message,
+                    error,
                 });
                 Ok(())
             }
-            _ => Err(message),
+            _ => Err(error),
         }
     }
 
     /// Report the first count mismatch whose callee binding no `assign`
     /// reaches. A call through an assigned binding checks its count when it
     /// runs, against the value it finds.
-    pub(in crate::hir::analyze) fn report_count_mismatches(&mut self) -> Result<(), String> {
+    pub(in crate::hir::analyze) fn report_count_mismatches(&mut self) -> LResult<()> {
         let mismatches = std::mem::take(&mut self.count_mismatches);
         match mismatches
             .into_iter()
             .find(|m| !self.arena.get(m.callee).is_mutated)
         {
-            Some(mismatch) => Err(mismatch.message),
+            Some(mismatch) => Err(mismatch.error),
             None => Ok(()),
         }
     }

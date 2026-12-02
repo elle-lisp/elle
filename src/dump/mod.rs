@@ -128,7 +128,8 @@ pub fn render_all(
 pub fn render_ast(contents: &str, source_name: &str) -> Result<String, String> {
     // A dump renders and discards: its own heap, freed when this returns.
     let mut home = crate::syntax::SyntaxHeap::new();
-    let forms = crate::reader::read_syntax_all_for(home.arena(), contents, source_name)?;
+    let forms = crate::reader::read_syntax_all_for(home.arena(), contents, source_name)
+        .map_err(|e| e.to_string())?;
     let mut s = String::new();
     for form in &forms {
         let _ = writeln!(s, "{}", form);

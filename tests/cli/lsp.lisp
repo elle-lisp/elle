@@ -1,12 +1,12 @@
-(elle/epoch 19)
-## audited: 2026-11-29
-## `elle lsp` speaks JSON-RPC on its standard streams: the lifecycle, diagnostics, hover, completion, and its version.
-## tests/cli/overview.md
-## src/lsp/overview.md
-##
-## Each message is a `Content-Length` header, a blank line, then that many
-## bytes of JSON. The server's stderr is discarded, so a chatty server cannot
-## fill a pipe that nobody reads.
+(elle/epoch 22)
+;; audited: 2026-12-01
+;; `elle lsp` speaks JSON-RPC on its standard streams: the lifecycle, diagnostics, hover, completion, and its version.
+;; tests/cli/overview.md
+;; src/lsp/overview.md
+;;
+;; Each message is a `Content-Length` header, a blank line, then that many
+;; bytes of JSON. The server's stderr is discarded, so a chatty server cannot
+;; fill a pipe that nobody reads.
 
 (include-file "../runner/lib/harness.lisp")
 
@@ -83,7 +83,7 @@
              "(") "completion triggers on an open paren")
   (shutdown s))
 
-# The version has one source, `[package] version` in Cargo.toml.
+; The version has one source, `[package] version` in Cargo.toml.
 (eprintln "scenario: the server names its version from the package version")
 (let [s (start)
       info (get (initialize s) "serverInfo")
@@ -106,17 +106,18 @@
             (string "a clean document has no diagnostics: " d)))
   (shutdown s))
 
-# The code is the one the lint CLI and `compile/diagnostics` read, so an editor
-# and `elle lint` agree about a file. The position is 0-based, and an underflow
-# would read 4294967295.
-(eprintln "scenario: a syntax error's diagnostic sits on its 0-based line")
+; The code is the one the error's kind reports under in the lint CLI and
+; `compile/diagnostics`, so an editor and `elle lint` agree about a file: an
+; unterminated form is E003, not the E005 of a syntax error. The position is
+; 0-based, and an underflow would read 4294967295.
+(eprintln "scenario: an unterminated form's diagnostic sits on its 0-based line")
 (let [s (start)]
   (initialize s)
   (let [d (open s "file:///bad.lisp" "((((")
         diags (get (get d "params") "diagnostics")
         [line character] (first-start d)]
-    (assert (not (empty? diags)) "a syntax error has a diagnostic")
-    (assert (= (get (first diags) "code") "E005") (string "got " diags))
+    (assert (not (empty? diags)) "an unterminated form has a diagnostic")
+    (assert (= (get (first diags) "code") "E003") (string "got " diags))
     (assert (and (= line 0) (< character 1000))
             (string "the error is on the first line, 0-based: " diags)))
   (shutdown s))
@@ -153,9 +154,9 @@
             "completion includes +"))
   (shutdown s))
 
-# The protocol answers a resolve with a CompletionItem. A client that reads
-# `resolveProvider` true sends each selected item back, and a null in its place
-# loses the item.
+; The protocol answers a resolve with a CompletionItem. A client that reads
+; `resolveProvider` true sends each selected item back, and a null in its place
+; loses the item.
 (eprintln "scenario: a server that advertises resolve answers it with the item")
 (let [s (start)
       caps (get (initialize s) "capabilities")
@@ -169,9 +170,9 @@
               (string "resolve answers the item it was sent: " r))))
   (shutdown s))
 
-# JSON-RPC answers a request for a method the server lacks with error -32601,
-# so a client can tell a missing method from an empty answer. A notification
-# takes no answer: the next message read answers the request.
+; JSON-RPC answers a request for a method the server lacks with error -32601,
+; so a client can tell a missing method from an empty answer. A notification
+; takes no answer: the next message read answers the request.
 (eprintln "scenario: an unknown request answers MethodNotFound")
 (let [s (start)]
   (initialize s)

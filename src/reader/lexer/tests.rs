@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Tests for the lexer: token spans, comments and string escapes. The
 //! lexicon seam has tests of its own, in `lexicon`.
 //!
@@ -20,9 +20,9 @@ fn first_span(input: &str) -> (usize, usize) {
 }
 
 // These pin the span the spanned() helper derives: byte_offset is where the
-// lexeme starts and len is exactly how many source bytes it spans. They
-// would have failed under the historical scheme this struct's doc records —
-// a width hardcoded per token variant, wrong for multi-digit ints/floats.
+// lexeme starts and len is exactly how many source bytes it spans. The
+// counter-factual is a width fixed per token variant, which is wrong for a
+// multi-digit int or float.
 
 #[test]
 fn integer_span_covers_every_digit() {
@@ -146,7 +146,7 @@ use crate::epoch::CURRENT_EPOCH;
 /// The string `literal` reads as under `lexicon`, or the lexer's error.
 fn string_under(literal: &str, lexicon: Lexicon) -> Result<String, String> {
     let mut lexer = Lexer::with_file(literal, "t.lisp").in_lexicon(lexicon);
-    match lexer.next_token()? {
+    match lexer.next_token().map_err(|e| e.message())? {
         Some(Token::String(s)) => Ok(s),
         other => panic!("{literal} lexed as {other:?}"),
     }
@@ -220,8 +220,8 @@ fn a_unicode_escape_names_a_scalar_value() {
 
 #[test]
 fn an_unknown_escape_is_refused_and_named() {
-    // Escapes other languages have and Elle does not. Each one used to read
-    // as the character after the backslash, and nothing said so.
+    // Escapes other languages have and Elle does not. The counter-factual read
+    // each as the character after the backslash, and nothing said so.
     for c in ['e', 'a', 'b', 'f', 'v', '\'', 'q', 'N', '1'] {
         let literal = format!("\"\\{c}\"");
         let err = current(&literal).unwrap_err();
@@ -269,7 +269,7 @@ fn an_escape_error_names_the_position_of_its_backslash() {
             Err(e) => break e,
         }
     };
-    assert!(err.contains("t.lisp:2:6"), "{err}");
+    assert!(err.to_string().contains("t.lisp:2:6"), "{err}");
 }
 
 #[test]

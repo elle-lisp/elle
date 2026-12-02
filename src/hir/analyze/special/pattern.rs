@@ -1,23 +1,24 @@
-// audited: 2026-11-25
+// audited: 2026-12-01
 //! Analyzes a `match` arm's pattern into a `HirPattern`, binding each name it introduces.
 //!
 //! docs/match.md
 
 use super::*;
+use crate::error::LResult;
 use crate::hir::pattern::{HirPattern, PatternKey, PatternLiteral};
 use crate::syntax::{Syntax, SyntaxKind};
 
 /// Callback type for resolving variable patterns.
 /// In normal mode, creates new bindings. In or-pattern reuse mode, looks up existing bindings.
 type ResolveVar<'a> =
-    dyn Fn(&mut Analyzer<'_>, &str, &[ScopeId], &Span) -> Result<HirPattern, String> + 'a;
+    dyn Fn(&mut Analyzer<'_>, &str, &[ScopeId], &Span) -> LResult<HirPattern> + 'a;
 
 /// The pattern after `&`, when a pattern has one.
 type Rest = Option<Box<HirPattern>>;
 
 impl<'a> Analyzer<'a> {
     /// Analyze a pattern, creating new bindings for variables.
-    pub(crate) fn analyze_pattern(&mut self, syntax: &Syntax) -> Result<HirPattern, String> {
+    pub(crate) fn analyze_pattern(&mut self, syntax: &Syntax) -> LResult<HirPattern> {
         self.analyze_pattern_inner(syntax, &|analyzer, name, scopes, _span| {
             let binding = analyzer.bind(name, scopes, BindingScope::Local);
             Ok(HirPattern::Var(binding))
@@ -25,13 +26,13 @@ impl<'a> Analyzer<'a> {
     }
 
     /// Analyze a pattern, reusing existing bindings (for or-pattern subsequent alternatives).
-    fn analyze_pattern_reuse(&mut self, syntax: &Syntax) -> Result<HirPattern, String> {
+    fn analyze_pattern_reuse(&mut self, syntax: &Syntax) -> LResult<HirPattern> {
         self.analyze_pattern_inner(syntax, &|analyzer, name, scopes, span| {
             let binding = analyzer.lookup(name, scopes).ok_or_else(|| {
-                format!(
-                    "{}: variable '{}' in or-pattern alternative not bound in first alternative",
-                    span, name
-                )
+                span.compile_err(format!(
+                    "variable '{}' in or-pattern alternative not bound in first alternative",
+                    name
+                ))
             })?;
             Ok(HirPattern::Var(binding))
         })
@@ -42,7 +43,7 @@ impl<'a> Analyzer<'a> {
         &mut self,
         syntax: &Syntax,
         resolve_var: &ResolveVar<'_>,
-    ) -> Result<HirPattern, String> {
+    ) -> LResult<HirPattern> {
         match &syntax.kind {
             SyntaxKind::Symbol(name) if name == "_" => Ok(HirPattern::Wildcard),
             SyntaxKind::Symbol(name) if name == "nil" => Ok(HirPattern::Nil),
@@ -59,10 +60,10 @@ impl<'a> Analyzer<'a> {
             }
             SyntaxKind::Quote(inner) => match self.quoted_symbol(syntax) {
                 Some(sym) => Ok(HirPattern::Literal(PatternLiteral::Symbol(sym))),
-                None => Err(format!(
-                    "{}: a quoted pattern must be a symbol, got {}",
-                    syntax.span, **inner
-                )),
+                None => Err(syntax.span.compile_err(format!(
+                    "a quoted pattern must be a symbol, got {}",
+                    **inner
+                ))),
             },
             SyntaxKind::List(items) => {
                 // Or-pattern check FIRST — before any other list pattern logic
@@ -91,12 +92,11 @@ impl<'a> Analyzer<'a> {
                 if items.len() >= 4 {
                     if let Some(dot_pos) = items.iter().position(|s| s.as_symbol() == Some(".")) {
                         if items.iter().filter(|s| s.as_symbol() == Some(".")).count() > 1 {
-                            return Err(format!("{}: multiple '.' in pattern", syntax.span));
+                            return Err(syntax.span.compile_err("multiple '.' in pattern"));
                         }
                         if dot_pos != items.len() - 2 {
-                            return Err(format!(
-                                "{}: '.' must be the second-to-last element in a dotted pattern",
-                                syntax.span
+                            return Err(syntax.span.compile_err(
+                                "'.' must be the second-to-last element in a dotted pattern",
                             ));
                         }
                         let elements = self.analyze_patterns(&items[..dot_pos], resolve_var)?;
@@ -132,9 +132,8 @@ impl<'a> Analyzer<'a> {
             SyntaxKind::Set(items) => {
                 // Set pattern |x| - matches sets (immutable)
                 if items.len() != 1 {
-                    return Err(format!(
-                        "{}: set pattern must contain exactly 1 element (the binding pattern)",
-                        syntax.span
+                    return Err(syntax.span.compile_err(
+                        "set pattern must contain exactly 1 element (the binding pattern)",
                     ));
                 }
                 let binding = self.analyze_pattern_inner(&items[0], resolve_var)?;
@@ -145,9 +144,8 @@ impl<'a> Analyzer<'a> {
             SyntaxKind::SetMut(items) => {
                 // Mutable set pattern @|x| - matches mutable sets
                 if items.len() != 1 {
-                    return Err(format!(
-                        "{}: mutable set pattern must contain exactly 1 element (the binding pattern)",
-                        syntax.span
+                    return Err(syntax.span.compile_err(
+                        "mutable set pattern must contain exactly 1 element (the binding pattern)",
                     ));
                 }
                 let binding = self.analyze_pattern_inner(&items[0], resolve_var)?;
@@ -155,7 +153,7 @@ impl<'a> Analyzer<'a> {
                     binding: Box::new(binding),
                 })
             }
-            _ => Err(format!("{}: invalid pattern", syntax.span)),
+            _ => Err(syntax.span.compile_err("invalid pattern")),
         }
     }
 
@@ -164,7 +162,7 @@ impl<'a> Analyzer<'a> {
         &mut self,
         items: &[Syntax],
         resolve_var: &ResolveVar<'_>,
-    ) -> Result<Vec<HirPattern>, String> {
+    ) -> LResult<Vec<HirPattern>> {
         items
             .iter()
             .map(|p| self.analyze_pattern_inner(p, resolve_var))
@@ -176,7 +174,7 @@ impl<'a> Analyzer<'a> {
         &mut self,
         rest: Option<&Syntax>,
         resolve_var: &ResolveVar<'_>,
-    ) -> Result<Rest, String> {
+    ) -> LResult<Rest> {
         rest.map(|r| self.analyze_pattern_inner(r, resolve_var).map(Box::new))
             .transpose()
     }
@@ -187,7 +185,7 @@ impl<'a> Analyzer<'a> {
         items: &[Syntax],
         span: &Span,
         resolve_var: &ResolveVar<'_>,
-    ) -> Result<(Vec<HirPattern>, Rest), String> {
+    ) -> LResult<(Vec<HirPattern>, Rest)> {
         let (fixed, rest) = Self::split_rest_pattern(items, span)?;
         Ok((
             self.analyze_patterns(fixed, resolve_var)?,
@@ -201,7 +199,7 @@ impl<'a> Analyzer<'a> {
         items: &[Syntax],
         span: &Span,
         resolve_var: &ResolveVar<'_>,
-    ) -> Result<(Vec<(PatternKey, HirPattern)>, Rest), String> {
+    ) -> LResult<(Vec<(PatternKey, HirPattern)>, Rest)> {
         let (pairs, rest) = Self::split_struct_rest(items, span)?;
         let mut entries = Vec::new();
         for pair in pairs.chunks(2) {
@@ -209,10 +207,10 @@ impl<'a> Analyzer<'a> {
                 (SyntaxKind::Keyword(k), _) => PatternKey::Keyword(k.to_string()),
                 (_, Some(sym)) => PatternKey::Symbol(sym),
                 _ => {
-                    return Err(format!(
-                        "{}: struct pattern key must be a keyword or quoted symbol, got {}",
-                        span, pair[0]
-                    ))
+                    return Err(span.compile_err(format!(
+                        "struct pattern key must be a keyword or quoted symbol, got {}",
+                        pair[0]
+                    )))
                 }
             };
             entries.push((key, self.analyze_pattern_inner(&pair[1], resolve_var)?));
@@ -235,14 +233,11 @@ impl<'a> Analyzer<'a> {
         alternatives: &[Syntax],
         span: &Span,
         resolve_var: &ResolveVar<'_>,
-    ) -> Result<HirPattern, String> {
+    ) -> LResult<HirPattern> {
         use crate::hir::pattern::validate_or_pattern_bindings;
 
         if alternatives.len() < 2 {
-            return Err(format!(
-                "{}: or-pattern requires at least two alternatives",
-                span
-            ));
+            return Err(span.compile_err("or-pattern requires at least two alternatives"));
         }
 
         let mut patterns = Vec::new();

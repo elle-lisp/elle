@@ -1,30 +1,29 @@
-// audited: 2026-11-24
+// audited: 2026-12-01
 //! The binding forms `let`, `def`, `var` and `assign`, and the analysis state a
 //! binding's initializer leaves for it.
 //!
 //! docs/bindings.md
 
 use super::*;
+use crate::error::LResult;
 use crate::syntax::{Syntax, SyntaxKind};
 
 impl<'a> Analyzer<'a> {
-    pub(crate) fn analyze_let(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_let(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         if items.len() < 2 {
-            return Err(format!("{}: let requires bindings list", span));
+            return Err(span.compile_err("let requires bindings list"));
         }
 
         let bindings_syntax = items[1].as_list_or_tuple().ok_or_else(|| {
             if matches!(items[1].kind, SyntaxKind::ArrayMut(_)) {
-                format!(
-                    "{}: let bindings must use (...) or [...], not @[...]",
-                    items[1].span
-                )
+                items[1]
+                    .span
+                    .compile_err("let bindings must use (...) or [...], not @[...]")
             } else {
-                format!(
-                    "{}: let bindings must be a list (...) or [...], got {}",
-                    items[1].span,
+                items[1].span.compile_err(format!(
+                    "let bindings must be a list (...) or [...], got {}",
                     items[1].kind_label()
-                )
+                ))
             }
         })?;
 
@@ -32,10 +31,8 @@ impl<'a> Analyzer<'a> {
         // previous bindings. Implemented by nesting single-binding lets.
         // (let [a 1 b (+ a 1)] body) → (let [a 1] (let [b (+ a 1)] body))
         if bindings_syntax.len() % 2 != 0 {
-            return Err(format!(
-                "{}: let bindings must have an even number of forms (name/value pairs)",
-                span
-            ));
+            return Err(span
+                .compile_err("let bindings must have an even number of forms (name/value pairs)"));
         }
 
         // A `let` with no bindings still opens a scope for its body's `def`
@@ -56,7 +53,7 @@ impl<'a> Analyzer<'a> {
         bindings: &[Syntax],
         body_items: &[Syntax],
         span: Span,
-    ) -> Result<Hir, String> {
+    ) -> LResult<Hir> {
         if bindings.is_empty() {
             // Base case: no more bindings — analyze body
             return if body_items.is_empty() {
@@ -102,10 +99,7 @@ impl<'a> Analyzer<'a> {
             )?;
             destructure = Some((pattern, tmp));
         } else {
-            return Err(format!(
-                "{}: let binding name must be a symbol, list, or array",
-                span
-            ));
+            return Err(span.compile_err("let binding name must be a symbol, list, or array"));
         }
 
         // Recursively analyze remaining bindings + body as the inner expression
@@ -133,11 +127,11 @@ impl<'a> Analyzer<'a> {
         ))
     }
 
-    pub(crate) fn analyze_define(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_define(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         self.analyze_define_or_const(items, span, false)
     }
 
-    pub(crate) fn analyze_const(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_const(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         self.analyze_define_or_const(items, span, true)
     }
 
@@ -148,10 +142,10 @@ impl<'a> Analyzer<'a> {
         items: &[Syntax],
         span: Span,
         immutable: bool,
-    ) -> Result<Hir, String> {
+    ) -> LResult<Hir> {
         if items.len() != 3 {
             let form = if immutable { "def" } else { "var" };
-            return Err(format!("{}: {} requires name and value", span, form));
+            return Err(span.compile_err(format!("{} requires name and value", form)));
         }
         self.analyze_def_site(items, immutable, span)
     }
@@ -168,7 +162,7 @@ impl<'a> Analyzer<'a> {
         &mut self,
         binding: Binding,
         value_syntax: &Syntax,
-    ) -> Result<Hir, String> {
+    ) -> LResult<Hir> {
         // A self-recursive call inside the lambda reads the seed, not the
         // unknown-callee fallback.
         self.seed_lambda_facts(binding, value_syntax);
@@ -180,19 +174,19 @@ impl<'a> Analyzer<'a> {
         Ok(value)
     }
 
-    pub(crate) fn analyze_assign(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_assign(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         if items.len() != 3 {
-            return Err(format!("{}: assign requires target and value", span));
+            return Err(span.compile_err("assign requires target and value"));
         }
 
         let name = items[1]
             .as_symbol()
-            .ok_or_else(|| format!("{}: assign target must be a symbol", span))?;
+            .ok_or_else(|| span.compile_err("assign target must be a symbol"))?;
 
         let target = match self.lookup(name, items[1].scopes.as_slice()) {
             Some(binding) => binding,
             None => {
-                return Err(format!("{}: undefined variable: {}", span, name));
+                return Err(span.undefined_var(name));
             }
         };
 
@@ -202,10 +196,10 @@ impl<'a> Analyzer<'a> {
                 .symbols
                 .name(self.arena.get(target).name)
                 .unwrap_or("?");
-            return Err(format!(
-                "{}: cannot assign immutable binding '{}' (use @{} to make it mutable)",
-                span, binding_name, binding_name
-            ));
+            return Err(span.compile_err(format!(
+                "cannot assign immutable binding '{}' (use @{} to make it mutable)",
+                binding_name, binding_name
+            )));
         }
 
         // Mark as mutated, and as written by a closure when this `assign`

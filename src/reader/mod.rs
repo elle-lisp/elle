@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! The reader's entry points: prescan a source's epoch, lex it under that
 //! epoch's lexicon, and parse the tokens into syntax trees or values.
 //!
@@ -23,6 +23,7 @@ pub use token::{OwnedToken, SourceLoc, Token, TokenWithLoc, UNKNOWN_FILE};
 use std::borrow::Cow;
 
 use crate::epoch::rules::Lexicon;
+use crate::error::{LError, LResult};
 use crate::symbol::SymbolTable;
 use crate::syntax::Syntax;
 use crate::value::Value;
@@ -52,7 +53,7 @@ fn strip_shebang(input: &str) -> &str {
 /// Pass the original source: the prescan skips a shebang itself, and it
 /// must read the declaration before any rule the declaration selects has
 /// been applied to the text.
-pub(crate) fn lexicon_for(input: &str) -> Result<Lexicon, String> {
+pub(crate) fn lexicon_for(input: &str) -> LResult<Lexicon> {
     Ok(Lexicon::for_epoch(crate::epoch::prescan_epoch(input)?))
 }
 
@@ -63,7 +64,7 @@ pub fn read_str(
     input: &str,
     heap: &mut crate::value::fiberheap::FiberHeap,
     symbols: &mut SymbolTable,
-) -> Result<Value, String> {
+) -> LResult<Value> {
     let lexicon = lexicon_for(input)?;
     let mut lexer = Lexer::new(strip_shebang(input)).in_lexicon(lexicon);
     let mut tokens = Vec::new();
@@ -75,7 +76,7 @@ pub fn read_str(
     }
 
     if tokens.is_empty() {
-        return Err("No input".to_string());
+        return Err(LError::syntax_error("No input", None));
     }
 
     let mut reader = Reader::with_locations(tokens, locations);
@@ -98,13 +99,15 @@ struct LexedTokens {
 
 /// Lex source into tokens with source locations and byte offsets, under the
 /// lexicon its own epoch declaration selects.
-fn lex_all(input: &str, source_name: &str) -> Result<LexedTokens, String> {
-    lex_all_under(input, source_name, lexicon_for(input)?)
+fn lex_all(input: &str, source_name: &str) -> LResult<LexedTokens> {
+    let lexicon =
+        lexicon_for(input).map_err(|e| e.with_location(SourceLoc::new(source_name, 1, 1)))?;
+    lex_all_under(input, source_name, lexicon)
 }
 
 /// Lex source into tokens with source locations and byte offsets, under an
 /// explicit lexicon.
-fn lex_all_under(input: &str, source_name: &str, lexicon: Lexicon) -> Result<LexedTokens, String> {
+fn lex_all_under(input: &str, source_name: &str, lexicon: Lexicon) -> LResult<LexedTokens> {
     let mut lexer = Lexer::with_file(strip_shebang(input), source_name).in_lexicon(lexicon);
     let mut tokens = Vec::new();
     let mut locations = Vec::new();
@@ -131,11 +134,11 @@ pub fn read_syntax(
     arena: crate::syntax::SyntaxArena,
     input: &str,
     source_name: &str,
-) -> Result<Syntax, String> {
+) -> LResult<Syntax> {
     let lex = lex_all(input, source_name)?;
 
     if lex.tokens.is_empty() {
-        return Err("No input".to_string());
+        return Err(LError::syntax_error("No input", None));
     }
 
     let mut parser = SyntaxReader::with_byte_offsets(
@@ -159,7 +162,7 @@ pub fn read_syntax_all(
     arena: crate::syntax::SyntaxArena,
     input: &str,
     source_name: &str,
-) -> Result<Vec<Syntax>, String> {
+) -> LResult<Vec<Syntax>> {
     parse_all(lex_all(input, source_name)?, arena)
 }
 
@@ -172,7 +175,7 @@ pub fn read_syntax_all_current(
     arena: crate::syntax::SyntaxArena,
     input: &str,
     source_name: &str,
-) -> Result<Vec<Syntax>, String> {
+) -> LResult<Vec<Syntax>> {
     read_syntax_all_in(arena, input, source_name, Lexicon::current())
 }
 
@@ -183,12 +186,12 @@ pub(crate) fn read_syntax_all_in(
     input: &str,
     source_name: &str,
     lexicon: Lexicon,
-) -> Result<Vec<Syntax>, String> {
+) -> LResult<Vec<Syntax>> {
     parse_all(lex_all_under(input, source_name, lexicon)?, arena)
 }
 
 /// Parse a lexed token stream into every form it holds.
-fn parse_all(lex: LexedTokens, arena: crate::syntax::SyntaxArena) -> Result<Vec<Syntax>, String> {
+fn parse_all(lex: LexedTokens, arena: crate::syntax::SyntaxArena) -> LResult<Vec<Syntax>> {
     if lex.tokens.is_empty() {
         return Ok(Vec::new());
     }
@@ -276,7 +279,7 @@ pub(crate) fn sexp_text<'a>(input: &'a str, source_name: &str) -> Cow<'a, str> {
 /// The epoch whose lexicon tokenizes `input` under `source_name` — the same
 /// choice [`read_syntax_all_for`] makes (docs/impl/lexicon.md). The pipeline
 /// compares this against the declaration in the parsed tree.
-pub fn prescanned_epoch_for(input: &str, source_name: &str) -> Result<u64, String> {
+pub fn prescanned_epoch_for(input: &str, source_name: &str) -> LResult<u64> {
     crate::epoch::prescan_epoch(&sexp_text(input, source_name))
 }
 
@@ -286,7 +289,7 @@ pub fn read_syntax_all_for(
     arena: crate::syntax::SyntaxArena,
     input: &str,
     source_name: &str,
-) -> Result<Vec<Syntax>, String> {
+) -> LResult<Vec<Syntax>> {
     read_syntax_all(arena, &sexp_text(input, source_name), source_name)
 }
 

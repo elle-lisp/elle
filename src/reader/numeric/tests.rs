@@ -1,4 +1,7 @@
-//! Unit tests (`super` is the parent impl module).
+// audited: 2026-12-01
+//! Numeric literals as the lexer reads them: each radix, underscores, scientific notation, and the errors.
+//!
+//! docs/syntax.md
 
 use super::*;
 
@@ -9,7 +12,7 @@ fn lex_single(input: &str) -> Token<'_> {
 
 fn lex_err(input: &str) -> String {
     let mut lexer = Lexer::new(input);
-    lexer.next_token_with_loc().unwrap_err()
+    lexer.next_token_with_loc().unwrap_err().message()
 }
 
 // ---- Radix contract ----
@@ -172,7 +175,7 @@ fn decimal_underscore_float() {
     assert!(matches!(lex_single("1_000.5_5"), Token::Float(f) if (f - 1000.55).abs() < 1e-9));
 }
 
-// ---- Scientific notation (bug fix) ----
+// ---- Scientific notation ----
 
 #[test]
 fn scientific_with_dot() {
@@ -209,7 +212,7 @@ fn scientific_positive_sign() {
     assert!(matches!(lex_single("+1.5e10"), Token::Float(f) if (f - 1.5e10).abs() < 1.0));
 }
 
-// ---- Backward compatibility ----
+// ---- Plain decimal ----
 
 #[test]
 fn decimal_plain_integer() {

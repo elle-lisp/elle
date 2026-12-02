@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Tests for the epoch declaration: extracting it, the prescan's frozen
 //! grammar, and the check that the declaration chose the lexicon.
 //!
@@ -54,7 +54,10 @@ fn test_extract_epoch_negative() {
     let mut forms = vec![list(vec![sym("elle/epoch"), int(-1)])];
     let result = extract_epoch(&mut forms);
     assert!(result.is_err());
-    assert!(result.unwrap_err().contains("must be non-negative"));
+    assert!(result
+        .unwrap_err()
+        .message()
+        .contains("must be non-negative"));
 }
 
 #[test]
@@ -62,7 +65,10 @@ fn test_extract_epoch_future() {
     let mut forms = vec![list(vec![sym("elle/epoch"), int(CURRENT_EPOCH as i64 + 1)])];
     let result = extract_epoch(&mut forms);
     assert!(result.is_err());
-    assert!(result.unwrap_err().contains("only supports up to"));
+    assert!(result
+        .unwrap_err()
+        .message()
+        .contains("only supports up to"));
 }
 
 #[test]
@@ -143,10 +149,10 @@ fn test_prescan_not_first_form() {
 #[test]
 fn test_prescan_too_new_is_an_error() {
     let err = prescan_epoch(&format!("(elle/epoch {})", CURRENT_EPOCH + 1)).unwrap_err();
-    assert!(err.contains("only supports up to"));
+    assert!(err.message().contains("only supports up to"));
     // An epoch too large for u64 is the same refusal, not a silent miss.
     let err = prescan_epoch("(elle/epoch 99999999999999999999)").unwrap_err();
-    assert!(err.contains("only supports up to"));
+    assert!(err.message().contains("only supports up to"));
 }
 
 #[test]
@@ -216,8 +222,8 @@ fn a_declaration_below_a_comment_is_refused_when_its_epoch_lexes_differently() {
     // refusal reached through two registered epochs.
     let source = "; what this file is\n(elle/epoch 20)\n(def x 1)";
     let err = check_lexicon_agreement(&forms_of(source), source, "t.lisp").unwrap_err();
-    assert!(err.contains("(elle/epoch 20)"), "{err}");
-    assert!(err.contains("shebang"), "{err}");
+    assert!(err.message().contains("(elle/epoch 20)"), "{err}");
+    assert!(err.message().contains("shebang"), "{err}");
 }
 
 #[test]
@@ -251,8 +257,15 @@ fn differing_lexicons_refuse_the_file_and_name_the_fix() {
         "t.lisp",
     )
     .unwrap_err();
-    assert!(err.contains("t.lisp"), "{err}");
-    assert!(err.contains("(elle/epoch 21)"), "{err}");
-    assert!(err.contains(&format!("epoch {}", CURRENT_EPOCH)), "{err}");
-    assert!(err.contains("shebang"), "{err}");
+    assert_eq!(
+        err.location.as_ref().map(|l| l.file.as_str()),
+        Some("t.lisp"),
+        "{err}"
+    );
+    assert!(err.message().contains("(elle/epoch 21)"), "{err}");
+    assert!(
+        err.message().contains(&format!("epoch {}", CURRENT_EPOCH)),
+        "{err}"
+    );
+    assert!(err.message().contains("shebang"), "{err}");
 }

@@ -25,7 +25,7 @@ fn analyze(
     source_name: &str,
 ) -> Result<elle::pipeline::AnalyzeResult, String> {
     let mut cctx = elle::pipeline::CompileCtx::for_vm(vm, symbols);
-    elle::pipeline::analyze(source, symbols, vm, &mut cctx, source_name)
+    elle::pipeline::analyze(source, symbols, vm, &mut cctx, source_name).map_err(|e| e.message())
 }
 
 /// After assign, signal tracking is invalidated and the call uses the sound

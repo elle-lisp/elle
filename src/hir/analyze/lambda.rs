@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-01
 //! Analyzes a `fn` form: binds its parameters, analyzes its body, and infers the signal a call to it emits.
 //!
 //! docs/functions.md
@@ -6,27 +6,26 @@
 //! docs/signals/inference.md
 
 use super::*;
+use crate::error::LResult;
 use crate::hir::expr::{Lambda, ParamBound};
 use crate::syntax::{Syntax, SyntaxKind};
 
 impl<'a> Analyzer<'a> {
-    pub(crate) fn analyze_lambda(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_lambda(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         if items.len() < 3 {
-            return Err(format!("{}: lambda requires parameters and body", span));
+            return Err(span.compile_err("lambda requires parameters and body"));
         }
 
         let params_syntax = items[1].as_list_or_tuple().ok_or_else(|| {
             if matches!(items[1].kind, SyntaxKind::ArrayMut(_)) {
-                format!(
-                    "{}: lambda parameters must use (...) or [...], not @[...]",
-                    items[1].span
-                )
+                items[1]
+                    .span
+                    .compile_err("lambda parameters must use (...) or [...], not @[...]")
             } else {
-                format!(
-                    "{}: lambda parameters must be a list (...) or [...], got {}",
-                    items[1].span,
+                items[1].span.compile_err(format!(
+                    "lambda parameters must be a list (...) or [...], got {}",
                     items[1].kind_label()
-                )
+                ))
             }
         })?;
 
@@ -83,10 +82,7 @@ impl<'a> Analyzer<'a> {
                 // Required params: strict — wrong type should error
                 param_destructures.push((pattern, tmp, true));
             } else {
-                return Err(format!(
-                    "{}: lambda parameter must be a symbol, list, or array",
-                    span
-                ));
+                return Err(span.compile_err("lambda parameter must be a symbol, list, or array"));
             }
         }
         let num_required = params.len();
@@ -113,10 +109,7 @@ impl<'a> Analyzer<'a> {
                 // Optional params: strict=false — absent (nil) produces nil, not error
                 param_destructures.push((pattern, tmp, false));
             } else {
-                return Err(format!(
-                    "{}: lambda parameter must be a symbol, list, or array",
-                    span
-                ));
+                return Err(span.compile_err("lambda parameter must be a symbol, list, or array"));
             }
         }
 
@@ -128,7 +121,7 @@ impl<'a> Analyzer<'a> {
             Some(CollectorParams::Rest(rest_syn)) => {
                 let raw_name = rest_syn
                     .as_symbol()
-                    .ok_or_else(|| format!("{}: rest parameter after & must be a symbol", span))?;
+                    .ok_or_else(|| span.compile_err("rest parameter after & must be a symbol"))?;
                 let (name, is_mutable) = super::strip_at_prefix(raw_name);
                 let binding = self.bind(name, rest_syn.scopes.as_slice(), BindingScope::Parameter);
                 if self.immutable_by_default && !is_mutable {
@@ -163,10 +156,8 @@ impl<'a> Analyzer<'a> {
                     param_destructures.push((pattern, tmp, true));
                     (Some(tmp), VarargKind::Struct)
                 } else {
-                    return Err(format!(
-                        "{}: &keys must be followed by a symbol or destructure pattern",
-                        span
-                    ));
+                    return Err(span
+                        .compile_err("&keys must be followed by a symbol or destructure pattern"));
                 }
             }
             Some(CollectorParams::Named(named_syms)) => {
@@ -208,12 +199,11 @@ impl<'a> Analyzer<'a> {
         // The parameter mask has one bit per parameter, in one word.
         let max_params = crate::value::closure::MAX_PARAMS;
         if params.len() > max_params {
-            return Err(format!(
-                "{}: a function takes at most {} parameters, got {}",
-                span,
+            return Err(span.compile_err(format!(
+                "a function takes at most {} parameters, got {}",
                 max_params,
                 params.len()
-            ));
+            )));
         }
 
         // Set current lambda params for signal source tracking
@@ -276,10 +266,10 @@ impl<'a> Analyzer<'a> {
                     .symbols
                     .name(self.arena.get(*binding).name)
                     .unwrap_or("?");
-                return Err(format!(
-                    "{}: immutable! assertion failed: '{}' is assigned in body",
-                    span, name
-                ));
+                return Err(span.compile_err(format!(
+                    "immutable! assertion failed: '{}' is assigned in body",
+                    name
+                )));
             }
         }
 

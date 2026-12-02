@@ -1,10 +1,11 @@
-// audited: 2026-11-24
+// audited: 2026-12-01
 //! The `letrec` binding form: pre-bind every name, then analyze the initializers in order and the body last.
 //!
 //! docs/bindings.md
 //! docs/pipeline.md
 
 use super::*;
+use crate::error::LResult;
 use crate::hir::pattern::HirPattern;
 use crate::syntax::{Syntax, SyntaxKind};
 
@@ -21,7 +22,7 @@ pub(super) struct LetrecGroup {
 }
 
 impl<'a> Analyzer<'a> {
-    pub(crate) fn analyze_letrec(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_letrec(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         let bindings_syntax = Self::letrec_bindings(items, span)?;
         self.push_scope(false);
         let group = self.bind_letrec(bindings_syntax, span)?;
@@ -56,28 +57,25 @@ impl<'a> Analyzer<'a> {
     }
 
     /// The bindings list of the `letrec` form `items`, which also holds a body.
-    pub(super) fn letrec_bindings(items: &[Syntax], span: Span) -> Result<&[Syntax], String> {
+    pub(super) fn letrec_bindings(items: &[Syntax], span: Span) -> LResult<&[Syntax]> {
         if items.len() < 3 {
-            return Err(format!("{}: letrec requires bindings and body", span));
+            return Err(span.compile_err("letrec requires bindings and body"));
         }
         let bindings = items[1].as_list_or_tuple().ok_or_else(|| {
             if matches!(items[1].kind, SyntaxKind::ArrayMut(_)) {
-                format!(
-                    "{}: letrec bindings must use (...) or [...], not @[...]",
-                    items[1].span
-                )
+                items[1]
+                    .span
+                    .compile_err("letrec bindings must use (...) or [...], not @[...]")
             } else {
-                format!(
-                    "{}: letrec bindings must be a list (...) or [...], got {}",
-                    items[1].span,
+                items[1].span.compile_err(format!(
+                    "letrec bindings must be a list (...) or [...], got {}",
                     items[1].kind_label()
-                )
+                ))
             }
         })?;
         if bindings.len() % 2 != 0 {
-            return Err(format!(
-                "{}: letrec bindings must have an even number of forms (name/value pairs)",
-                span
+            return Err(span.compile_err(
+                "letrec bindings must have an even number of forms (name/value pairs)",
             ));
         }
         Ok(bindings)
@@ -89,7 +87,7 @@ impl<'a> Analyzer<'a> {
         &mut self,
         bindings_syntax: &[Syntax],
         span: Span,
-    ) -> Result<LetrecGroup, String> {
+    ) -> LResult<LetrecGroup> {
         // Pass 1: Classify each binding. Pre-bind ALL names for mutual
         // visibility — simple symbols AND destructure leaf names.
         // Destructure leaf names are pre-bound so that other initializers
@@ -161,10 +159,9 @@ impl<'a> Analyzer<'a> {
                     leaf_bindings,
                 });
             } else {
-                return Err(format!(
-                    "{}: letrec binding name must be a symbol or destructure pattern",
-                    span
-                ));
+                return Err(
+                    span.compile_err("letrec binding name must be a symbol or destructure pattern")
+                );
             }
             i += 2;
         }

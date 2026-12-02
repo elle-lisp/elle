@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! `compile/analyze`, which builds the analysis handle, and `compile/diagnostics` and `compile/symbols`, which read it.
 //!
 //! docs/analysis/portrait.md
@@ -52,7 +52,7 @@ pub(in crate::primitives::compile) fn prim_compile_analyze(
     // Run analysis.
     let result = match analyze_file(&source, symbols, vm, cctx, &file_name) {
         Ok(r) => r,
-        Err(e) => return (SIG_ERROR, ctx.error("compile-error", e)),
+        Err(e) => return (SIG_ERROR, ctx.error_from("compile-error", &e)),
     };
 
     // Extract symbols and diagnostics.

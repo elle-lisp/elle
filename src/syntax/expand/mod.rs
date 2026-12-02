@@ -9,6 +9,7 @@
 //! begins its unit before it expands, and a transformer's compile runs in a
 //! unit of its own.
 
+use crate::error::LResult;
 mod collections;
 mod compiletime;
 mod define;
@@ -131,7 +132,7 @@ impl Expander {
         body: Syntax,
         symbols: &mut SymbolTable,
         vm: &mut VM,
-    ) -> Result<crate::value::Value, String> {
+    ) -> LResult<crate::value::Value> {
         let outer = std::mem::replace(&mut self.in_transformer, true);
         let out = crate::pipeline::eval_syntax(body, self, symbols, vm);
         self.in_transformer = outer;
@@ -300,7 +301,7 @@ impl Expander {
         out: &mut Vec<Syntax>,
         symbols: &mut SymbolTable,
         vm: &mut VM,
-    ) -> Result<(), String> {
+    ) -> LResult<()> {
         // Point the transformer-running VM at the table THIS expansion uses, so a
         // transformer's `gensym`/`syntax/->datum`/`read` (via `ctx.vm().symbols()`)
         // interns into the same table the expander threads. Idempotent across

@@ -4,6 +4,7 @@
 //! docs/macros.md
 
 use super::Expander;
+use crate::error::LResult;
 use crate::symbol::SymbolTable;
 use crate::syntax::{Span, Syntax, SyntaxKind};
 use crate::vm::VM;
@@ -14,18 +15,13 @@ impl Expander {
     /// This is handled at expansion time because:
     /// 1. The Expander knows which macros are defined
     /// 2. The symbol would otherwise be resolved as a variable by the analyzer
-    pub(super) fn handle_macro_predicate(
-        &self,
-        items: &[Syntax],
-        span: &Span,
-    ) -> Result<Syntax, String> {
+    pub(super) fn handle_macro_predicate(&self, items: &[Syntax], span: &Span) -> LResult<Syntax> {
         // Syntax: (macro? symbol)
         if items.len() != 2 {
-            return Err(format!(
-                "{}: macro? requires exactly 1 argument, got {}",
-                span,
+            return Err(span.compile_err(format!(
+                "macro? requires exactly 1 argument, got {}",
                 items.len() - 1
-            ));
+            )));
         }
 
         // The argument should be a symbol (not quoted - we check the raw symbol name)
@@ -49,25 +45,23 @@ impl Expander {
         span: &Span,
         symbols: &mut SymbolTable,
         vm: &mut VM,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         // Syntax: (expand-macro '(form ...))
         if items.len() != 2 {
-            return Err(format!(
-                "{}: expand-macro requires exactly 1 argument, got {}",
-                span,
+            return Err(span.compile_err(format!(
+                "expand-macro requires exactly 1 argument, got {}",
                 items.len() - 1
-            ));
+            )));
         }
 
         // The reader builds a quote node for `'form` and for `(quote form)`.
         let form = match &items[1].kind {
             SyntaxKind::Quote(inner) => **inner,
             _ => {
-                return Err(format!(
-                    "{}: expand-macro expects a quoted form, got {}",
-                    items[1].span,
+                return Err(items[1].span.compile_err(format!(
+                    "expand-macro expects a quoted form, got {}",
                     items[1].kind_label()
-                ))
+                )))
             }
         };
 

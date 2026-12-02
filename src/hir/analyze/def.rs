@@ -1,9 +1,10 @@
-// audited: 2026-11-19
+// audited: 2026-12-01
 //! The names a `def` form binds, and the rule that every `def` of a name in one scope agrees on mutability.
 //!
 //! docs/bindings.md
 
 use super::*;
+use crate::error::LResult;
 use crate::syntax::Syntax;
 
 mod site;
@@ -59,15 +60,15 @@ impl<'a> Analyzer<'a> {
         name: &str,
         mutable: bool,
         span: &Span,
-    ) -> Result<(), String> {
+    ) -> LResult<()> {
         let Some(scope) = self.scopes.last_mut() else {
             return Ok(());
         };
         match scope.declared.get(key) {
-            Some(&(first, at)) if first != mutable => Err(format!(
-                "{}: '{}' is defined both mutable and immutable in one scope (first at {})",
-                span, name, at
-            )),
+            Some(&(first, at)) if first != mutable => Err(span.compile_err(format!(
+                "'{}' is defined both mutable and immutable in one scope (first at {})",
+                name, at
+            ))),
             Some(_) => Ok(()),
             None => {
                 scope.declared.insert(key.clone(), (mutable, *span));

@@ -1,4 +1,4 @@
-// audited: 2026-11-16
+// audited: 2026-12-01
 //! The wording of the runtime's signal refusals: a bound's entry check, and the arguments of squelch and attune.
 //!
 //! docs/signals/inference.md
@@ -13,7 +13,7 @@ fn raised(source: &str) -> String {
     let (vm, symbols, cctx) = rt.parts();
     match crate::pipeline::eval_all(source, symbols, vm, cctx, "<messages>") {
         Ok(_) => panic!("{source} ran to completion"),
-        Err(message) => message,
+        Err(err) => err.message(),
     }
 }
 

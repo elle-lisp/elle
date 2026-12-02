@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 // Registers every integration test file, which is what makes one run.
 //
 // tests/overview.md
@@ -10,6 +10,9 @@ mod core {
 }
 mod error_reporting {
     include!("error_reporting.rs");
+}
+mod compile_errors {
+    include!("compile_errors.rs");
 }
 mod new_pipeline {
     include!("new_pipeline.rs");

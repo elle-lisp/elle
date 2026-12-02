@@ -1,10 +1,11 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Expand the code of a `match` form or a binding form, and leave each pattern as written.
 //!
 //! docs/match.md
 //! docs/destructuring.md
 
 use super::*;
+use crate::error::LResult;
 
 impl Expander {
     /// Expand `(match value pattern [when guard] body ...)`. A pattern is not
@@ -17,7 +18,7 @@ impl Expander {
         node: &Syntax,
         symbols: &mut SymbolTable,
         vm: &mut VM,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         let Some((value, arms)) = items[1..].split_first() else {
             return Ok(*node);
         };
@@ -50,7 +51,7 @@ impl Expander {
         node: &Syntax,
         symbols: &mut SymbolTable,
         vm: &mut VM,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         let Some((binder, body)) = items[1..].split_first() else {
             return Ok(*node);
         };
@@ -74,7 +75,7 @@ impl Expander {
         bindings: &Syntax,
         symbols: &mut SymbolTable,
         vm: &mut VM,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         let (SyntaxKind::List(items) | SyntaxKind::Array(items)) = &bindings.kind else {
             return Ok(*bindings);
         };

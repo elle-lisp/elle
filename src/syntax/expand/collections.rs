@@ -1,9 +1,10 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Expand the elements of a list, array, struct or set literal, and splice an include among them.
 //!
 //! docs/include.md
 
 use super::*;
+use crate::error::LResult;
 
 impl Expander {
     /// Expand every element of `node`, a list, array, struct or set literal,
@@ -14,7 +15,7 @@ impl Expander {
         node: &Syntax,
         symbols: &mut SymbolTable,
         vm: &mut VM,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         let items = node.kind.children();
         let mut expanded = Vec::with_capacity(items.len());
         for item in items {

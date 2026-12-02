@@ -1,4 +1,4 @@
-// audited: 2026-11-23
+// audited: 2026-12-01
 // Unicode segmentation generations: which tables each VM selects, and who may choose.
 //
 // docs/strings.md
@@ -28,7 +28,7 @@ fn eval_with_gen<R>(gen: Generation, input: &str, f: impl FnOnce(Result<Value, S
     let mut rt = Runtime::with_unicode(gen);
     let result = {
         let (vm, symbols, cctx) = rt.parts();
-        eval_all(input, symbols, vm, cctx, "<test>")
+        eval_all(input, symbols, vm, cctx, "<test>").map_err(|e| e.message())
     };
     f(result)
 }

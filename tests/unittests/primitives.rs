@@ -1,10 +1,14 @@
-use elle::value::fiber::SignalBits;
-// DEFENSE: Primitives are the building blocks - must be correct
+// audited: 2026-12-01
+// The primitives called directly through a test ctx, and through eval on a booted runtime.
+//
+// src/primitives/overview.md
+
 use elle::error::LError;
 use elle::pipeline::eval as pipeline_eval;
 use elle::primitives::def::PrimitiveMeta;
 use elle::primitives::register_primitives;
 use elle::symbol::SymbolTable;
+use elle::value::fiber::SignalBits;
 use elle::value::{Closure, Value};
 use elle::vm::VM;
 
@@ -83,7 +87,7 @@ fn eval_full<R>(input: &str, f: impl FnOnce(Result<Value, elle::error::LError>) 
     let mut rt = elle::runtime::Runtime::new();
     let result = {
         let (vm, symbols, cctx) = rt.parts();
-        pipeline_eval(input, symbols, vm, cctx, "<test>").map_err(elle::error::LError::from)
+        pipeline_eval(input, symbols, vm, cctx, "<test>")
     };
     f(result)
 }

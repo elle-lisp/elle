@@ -1,10 +1,11 @@
-// audited: 2026-11-22
+// audited: 2026-12-01
 //! The compile-time refusal of a call whose callee is an immediate the analyzer knows.
 //!
 //! docs/functions.md
 //! src/hir/analyze/overview.md
 
 use super::*;
+use crate::error::LResult;
 
 /// The value of each immutable binding whose initializer is a constant, and
 /// each call through a binding whose initializer the pass has not finished.
@@ -31,7 +32,7 @@ impl<'a> Analyzer<'a> {
     /// initializer is still pending may take its value later in the pass, from
     /// a later `letrec` initializer, so its call waits for
     /// `report_immediate_calls`.
-    pub(super) fn check_callee(&mut self, func: &Hir, span: Span) -> Result<(), String> {
+    pub(super) fn check_callee(&mut self, func: &Hir, span: Span) -> LResult<()> {
         if let HirKind::Var(binding) = &func.kind {
             if self.arena.get(*binding).init_pending {
                 self.constants.pending.push((*binding, span));
@@ -47,7 +48,7 @@ impl<'a> Analyzer<'a> {
 
     /// Report the first call that waited for its binding's initializer, when
     /// the binding's value is an immediate.
-    pub(in crate::hir::analyze) fn report_immediate_calls(&mut self) -> Result<(), String> {
+    pub(in crate::hir::analyze) fn report_immediate_calls(&mut self) -> LResult<()> {
         let pending = std::mem::take(&mut self.constants.pending);
         let refused = pending.into_iter().find_map(|(binding, span)| {
             let value = self.constants.values.get(&binding)?;
@@ -60,8 +61,8 @@ impl<'a> Analyzer<'a> {
     }
 
     /// The error for a call on `value`, spelled with this instance's names.
-    fn not_callable(&self, value: Value, span: Span) -> String {
+    fn not_callable(&self, value: Value, span: Span) -> crate::error::LError {
         let value = value.display_with(Some(&*self.symbols));
-        format!("{}: {} is not callable", span, value)
+        span.compile_err(format!("{} is not callable", value))
     }
 }

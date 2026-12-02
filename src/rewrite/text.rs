@@ -1,4 +1,8 @@
+// audited: 2026-12-01
 //! The text a rewrite reads, paired with the rules that tokenize it.
+//!
+//! src/rewrite/README.md
+//! docs/impl/lexicon.md
 
 use crate::epoch::rules::Lexicon;
 use crate::reader::{Lexer, Token, TokenWithLoc};
@@ -41,7 +45,7 @@ impl<'a> SourceText<'a> {
     pub(crate) fn tokens(&self) -> Result<Vec<TokenWithLoc<'a>>, String> {
         let mut lexer = Lexer::with_file(self.text, self.name).in_lexicon(self.lexicon);
         let mut tokens = Vec::new();
-        while let Some(token) = lexer.next_token_with_loc()? {
+        while let Some(token) = lexer.next_token_with_loc().map_err(|e| e.to_string())? {
             tokens.push(token);
         }
         Ok(tokens)

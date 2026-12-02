@@ -12,6 +12,7 @@ fn expand_str(src: &str) -> Result<String, String> {
     expander
         .expand(form, &mut symbols, &mut vm)
         .map(|s| s.to_string())
+        .map_err(|e| e.message())
 }
 
 #[test]

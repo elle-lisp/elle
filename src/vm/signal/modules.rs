@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-12-01
 //! The `compile/*` queries that compile a test file or dump its stages, and
 //! run the setup module of a test file on this VM.
 //!
@@ -74,7 +74,7 @@ impl VM {
             &mut crate::symbol::SymbolTable,
             &mut crate::pipeline::CompileCtx,
             &str,
-        ) -> Result<crate::value::CodeUnit, String>,
+        ) -> crate::error::LResult<crate::value::CodeUnit>,
     ) -> (SignalBits, Value) {
         let (source, name) = match Self::source_and_name(ctx, arg, prim) {
             Ok(pair) => pair,
@@ -85,7 +85,7 @@ impl VM {
         });
         let result = match compiled {
             Ok(Ok(r)) => r,
-            Ok(Err(msg)) => return (SIG_ERROR, ctx.error("compile-error", msg)),
+            Ok(Err(err)) => return (SIG_ERROR, ctx.error_from("compile-error", &err)),
             Err(refusal) => return refusal,
         };
 
@@ -230,7 +230,7 @@ impl VM {
         });
         let result = match compiled {
             Ok(Ok(r)) => r,
-            Ok(Err(msg)) => return (SIG_ERROR, ctx.error("compile-error", msg)),
+            Ok(Err(err)) => return (SIG_ERROR, ctx.error_from("compile-error", &err)),
             Err(refusal) => return refusal,
         };
 

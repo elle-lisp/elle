@@ -1,5 +1,5 @@
-(elle/epoch 15)
-# audited: 2026-10-26
+(elle/epoch 20)
+# audited: 2026-12-01
 # eval compiles and runs a datum or a syntax object, with the prelude, an env struct, and the errors it reports.
 # docs/compile-time.md
 
@@ -141,10 +141,11 @@
 
 # A syntax object keeps the spans its reader gave it, so a compile error names
 # the source and the line. The counter-factual dropped both.
-(assert-err-contains (fn ()
-                       (eval (first (compile/read-forms "\n(undefined-name)"
-                                    "<named>")))) "<named>:2:"
-                     "eval of a syntax object reports where the error is")
+(let [[ok? err] (protect (eval (first (compile/read-forms "\n(undefined-name)"
+                                        "<named>"))))]
+  (assert (not ok?) "eval of a syntax object fails to compile")
+  (assert (= ["<named>" 2] [(get err :file) (get err :line)])
+          "eval of a syntax object reports where the error is"))
 
 # ============================================================
 # Sequential evals (expander caching)
@@ -285,13 +286,12 @@
 # test_load_file_answers_the_form
 # The loader evaluates a module's form through eval, so it lives beside eval.
 (with-temp-dir scratch
-               (let [p (path/join scratch "m.lisp")]
-                 (spit p
-                       "(let [internal 42] {:answer internal :double (* internal 2)})")
-                 (let [m (import/load-file p)]
-                   (assert (= (get m :answer) 42)
-                           "load-file answers the form's value (:answer)")
-                   (assert (= (get m :double) 84)
-                           "load-file answers the form's value (:double)"))
-                 (let [{:answer a} (import/load-file p)]
-                   (assert (= a 42) "load-file's value destructures"))))
+  (let [p (path/join scratch "m.lisp")]
+    (spit p "(let [internal 42] {:answer internal :double (* internal 2)})")
+    (let [m (import/load-file p)]
+      (assert (= (get m :answer) 42)
+              "load-file answers the form's value (:answer)")
+      (assert (= (get m :double) 84)
+              "load-file answers the form's value (:double)"))
+    (let [{:answer a} (import/load-file p)]
+      (assert (= a 42) "load-file's value destructures"))))

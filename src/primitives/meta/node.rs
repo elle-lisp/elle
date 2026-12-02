@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-01
 //! The syntax/ operations that read one node: its kind, children and span, a rebuild over new children, and an error at it.
 //!
 //! docs/macros/syntax.md
@@ -72,7 +72,7 @@ pub(crate) fn prim_syntax_rebuild(ctx: &mut NativeCtx<'_>, args: &[Value]) -> (S
         return (SIG_ERROR, ctx.error("internal-error", msg));
     };
     let arena = ctx.syntax_arena();
-    let children: Result<Vec<Syntax>, String> = given
+    let children: crate::error::LResult<Vec<Syntax>> = given
         .iter()
         .map(|v| Syntax::from_value(&arena, v, symbols, stx.span))
         .collect();
@@ -83,7 +83,7 @@ pub(crate) fn prim_syntax_rebuild(ctx: &mut NativeCtx<'_>, args: &[Value]) -> (S
         }
         Err(e) => (
             SIG_ERROR,
-            ctx.error("type-error", format!("syntax/rebuild: {}", e)),
+            ctx.error("type-error", format!("syntax/rebuild: {}", e.message())),
         ),
     }
 }

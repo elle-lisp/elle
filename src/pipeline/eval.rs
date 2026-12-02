@@ -5,6 +5,7 @@
 
 use super::compile::compile_file;
 use super::CompileCtx;
+use crate::error::{LError, LResult};
 use crate::hir::{regularize, Analyzer, BindingArena};
 use crate::lir::{Emitter, Lowerer};
 use crate::reader::read_syntax;
@@ -22,7 +23,7 @@ pub fn eval_syntax(
     expander: &mut Expander,
     symbols: &mut SymbolTable,
     vm: &mut VM,
-) -> Result<crate::value::Value, String> {
+) -> LResult<crate::value::Value> {
     let expanded = expander.expand(syntax, symbols, vm)?;
 
     // The macro-body metadata (primitives + stdlib) rides on the expander, so
@@ -44,8 +45,8 @@ pub fn eval_syntax(
         analyzer.bind_compile_time_env(&expander.compile_time_env, false);
     }
     let mut analysis = analyzer.analyze(&expanded)?;
-    if !analysis.errors.is_empty() {
-        return Err(analysis.errors[0].description());
+    if let Some(err) = analysis.errors.first() {
+        return Err(err.clone());
     }
     let prim_values = analyzer.primitive_values().clone();
     drop(analyzer);
@@ -87,7 +88,12 @@ pub fn eval_syntax(
         &crate::value::CodeUnit::new(code, bytecode),
         expander.unit_mut(),
     )
-    .map_err(|fault| fault.describe())
+    .map_err(|fault| match fault {
+        crate::vm::expansion::CompileTimeFault::AtNode { span, message } => {
+            span.compile_err(message)
+        }
+        fault => LError::compile_error(fault.describe()),
+    })
 }
 
 /// Compile one form and run it. The caller's VM both expands the form and runs
@@ -98,7 +104,7 @@ pub fn eval(
     vm: &mut VM,
     cctx: &mut CompileCtx,
     source_name: &str,
-) -> Result<crate::value::Value, String> {
+) -> LResult<crate::value::Value> {
     let arena = unsafe { crate::syntax::SyntaxArena::mint(&mut *cctx.heap_ptr()) };
     let out = eval_in_arena(arena, source, symbols, vm, cctx, source_name);
     unsafe { (*cctx.heap_ptr()).decref_region_if_present(arena.region()) };
@@ -112,7 +118,7 @@ fn eval_in_arena(
     vm: &mut VM,
     cctx: &mut CompileCtx,
     source_name: &str,
-) -> Result<crate::value::Value, String> {
+) -> LResult<crate::value::Value> {
     let syntax = read_syntax(arena, source, source_name)?;
 
     // The instance's expander + compile meta; expansion runs on the caller's vm.
@@ -138,8 +144,8 @@ fn eval_in_arena(
         analyzer.bind_compile_time_env(&expander.core_env, true);
     }
     let mut analysis = analyzer.analyze(&expanded)?;
-    if !analysis.errors.is_empty() {
-        return Err(analysis.errors[0].description());
+    if let Some(err) = analysis.errors.first() {
+        return Err(err.clone());
     }
     let prim_values = analyzer.primitive_values().clone();
     drop(analyzer);
@@ -175,7 +181,7 @@ fn eval_in_arena(
     let bytecode = emitter.emit_module(&lir_module).bytecode;
 
     vm.execute(&crate::value::CodeUnit::new(code, bytecode))
-        .map_err(|e| e.to_string())
+        .map_err(LError::execution_error)
 }
 
 /// Compile and execute multiple top-level forms.
@@ -189,13 +195,13 @@ pub fn eval_all(
     vm: &mut VM,
     cctx: &mut CompileCtx,
     source_name: &str,
-) -> Result<crate::value::Value, String> {
+) -> LResult<crate::value::Value> {
     let result = compile_file(source, symbols, cctx, source_name)?;
     // Run inside `ev/run`, as the binary's `run_source` does, so a primitive
     // that cooperates with the scheduler works in a test. With no stdlib loaded
     // there is no `ev/run`, and `execute_scheduled` runs the bytecode directly.
     vm.execute_scheduled(&result, cctx)
-        .map_err(|e| e.to_string())
+        .map_err(LError::execution_error)
 }
 
 /// Compile and execute a file as a single synthetic letrec.
@@ -207,7 +213,7 @@ pub fn eval_file(
     vm: &mut VM,
     cctx: &mut CompileCtx,
     source_name: &str,
-) -> Result<crate::value::Value, String> {
+) -> LResult<crate::value::Value> {
     let result = super::compile::compile_file(source, symbols, cctx, source_name)?;
-    vm.execute(&result).map_err(|e| e.to_string())
+    vm.execute(&result).map_err(LError::execution_error)
 }

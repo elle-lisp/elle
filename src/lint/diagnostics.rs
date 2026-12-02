@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! A diagnostic's type, its severity, and the one table of codes each surface reports under.
 //!
 //! docs/cookbook/lint-rules.md
@@ -154,13 +154,7 @@ impl Diagnostic {
             .location
             .clone()
             .unwrap_or_else(|| SourceLoc::new(file, 0, 0));
-        Self::new(
-            Severity::Error,
-            code,
-            rule,
-            error.description(),
-            Some(location),
-        )
+        Self::new(Severity::Error, code, rule, error.message(), Some(location))
     }
 
     /// A warning built from its registry entry, which is how every rule raises

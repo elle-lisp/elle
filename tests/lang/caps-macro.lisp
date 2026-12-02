@@ -1,5 +1,5 @@
-(elle/epoch 15)
-# audited: 2026-10-26
+(elle/epoch 20)
+# audited: 2026-12-01
 # A macro expands without what the compiling fiber withholds, and a denied primitive fails the compile.
 #
 # docs/signals/capabilities.md
@@ -34,11 +34,11 @@
 (defn sandboxed [deny body]
   (fiber/resume (fiber/new body |:caps-macro/beat :fs :error| :deny deny)))
 
-# Assert that `v` is the error a failed compile raised: `:eval-error` from
-# `eval` and the loaders, `:compile-error` from `compile/analyze`.
+# Assert that `v` is the error a failed compile raised. `eval`, the loaders
+# and `compile/analyze` each raise a `:compile-error`.
 (defn assert-compile-error [v what]
   (assert (struct? v) (string/join [what ": the compile answers no value"] ""))
-  (assert (contains? |:eval-error :compile-error| (get v :error))
+  (assert (= :compile-error (get v :error))
           (string/join [what ": the compile fails, and no denial escapes it"] "")))
 
 (defn assert-denied [v primitive what]
@@ -50,46 +50,44 @@
             (string/join [what ": the error names " primitive ": " msg] ""))))
 
 (with-temp-dir root
-               # ── What the compiling fiber withholds ──────────────────────────────
+  # ── What the compiling fiber withholds ──────────────────────────────
 
-               # Each compile a fiber starts expands without the bits that fiber withholds.
-               # The counter-factual: the macro would emit, and the compile would report a
-               # suspension that named no primitive.
-               (def deny-beat |:caps-macro/beat|)
+  # Each compile a fiber starts expands without the bits that fiber withholds.
+  # The counter-factual: the macro would emit, and the compile would report a
+  # suspension that named no primitive.
+  (def deny-beat |:caps-macro/beat|)
 
-               # `eval` and `compile/analyze` expand on the calling fiber.
-               (assert-denied (sandboxed deny-beat
-                              (fn [] (eval (read (program beat-macro)))))
-                              "fiber/emit" "eval")
-               (assert-denied (sandboxed deny-beat
-                              (fn [] (compile/analyze (forms beat-macro))))
-                              "fiber/emit" "compile/analyze")
+  # `eval` and `compile/analyze` expand on the calling fiber.
+  (assert-denied (sandboxed deny-beat (fn [] (eval (read (program beat-macro)))))
+                 "fiber/emit" "eval")
+  (assert-denied (sandboxed deny-beat
+                            (fn [] (compile/analyze (forms beat-macro))))
+                 "fiber/emit" "compile/analyze")
 
-               # The loaders compile through `eval` on the calling fiber.
-               (assert-denied (sandboxed deny-beat
-                              (fn []
-                                (import/load-syntax (read (program beat-macro)))))
-                              "fiber/emit" "import/load-syntax")
-               (def module (path/join root "m.lisp"))
-               (file/write module (string/join [(program beat-macro) "\n"] ""))
-               (assert-denied (sandboxed deny-beat
-                              (fn [] (import/load-file module))) "fiber/emit"
-                              "import/load-file")
+  # The loaders compile through `eval` on the calling fiber.
+  (assert-denied (sandboxed deny-beat
+                            (fn []
+                              (import/load-syntax (read (program beat-macro)))))
+                 "fiber/emit" "import/load-syntax")
+  (def module (path/join root "m.lisp"))
+  (file/write module (string/join [(program beat-macro) "\n"] ""))
+  (assert-denied (sandboxed deny-beat (fn [] (import/load-file module)))
+                 "fiber/emit" "import/load-file")
 
-               # ── An include ──────────────────────────────────────────────────────
+  # ── An include ──────────────────────────────────────────────────────
 
-               # An include is an input of the compile, so it reads under the fiber's own
-               # capabilities. The counter-factual for the denial would splice the file in
-               # and answer 42.
-               (def included (path/join root "inc.lisp"))
-               (file/write included "42\n")
-               (defn load-include []
-                 (import/load-syntax (read (include-program included))))
-               (let [v (sandboxed |:fs| load-include)]
-                 (assert-compile-error v "include-file under :deny |:fs|")
-                 (assert (string/contains? (get v :message) "include")
-                         "the error names the include"))
-               (assert (= 42 (load-include))
-                       "the denial does not outlast its compile, and an unrestricted one includes"))
+  # An include is an input of the compile, so it reads under the fiber's own
+  # capabilities. The counter-factual for the denial would splice the file in
+  # and answer 42.
+  (def included (path/join root "inc.lisp"))
+  (file/write included "42\n")
+  (defn load-include []
+    (import/load-syntax (read (include-program included))))
+  (let [v (sandboxed |:fs| load-include)]
+    (assert-compile-error v "include-file under :deny |:fs|")
+    (assert (string/contains? (get v :message) "include")
+            "the error names the include"))
+  (assert (= 42 (load-include))
+          "the denial does not outlast its compile, and an unrestricted one includes"))
 
 (println "caps-macro: OK")

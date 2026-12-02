@@ -1,10 +1,11 @@
-// audited: 2026-11-22
+// audited: 2026-12-01
 //! The source transforms the test-runner compile modes apply to a file's forms.
 //!
 //! docs/test-runner.md
 //! src/pipeline/overview.md
 
 use super::*;
+use crate::error::LResult;
 use crate::syntax::{ScopeId, SyntaxArena};
 
 /// The fault-barrier transform (see `compile_barrier_module`). Runs on the
@@ -149,7 +150,7 @@ pub fn compile_whole_module(
     symbols: &mut SymbolTable,
     cctx: &mut CompileCtx,
     source_name: &str,
-) -> Result<CodeUnit, String> {
+) -> LResult<CodeUnit> {
     compile_module_with_transform(source, symbols, cctx, source_name, whole_module_transform)
 }
 
@@ -165,6 +166,6 @@ pub fn compile_whole_module_forms(
     symbols: &mut SymbolTable,
     cctx: &mut CompileCtx,
     source_name: &str,
-) -> Result<CodeUnit, String> {
+) -> LResult<CodeUnit> {
     compile_syntaxes_with_transform(syntaxes, symbols, cctx, source_name, whole_module_transform)
 }

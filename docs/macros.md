@@ -1,6 +1,6 @@
 # Macros
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 Elle's macros run as ordinary Elle code at expansion time, and are hygienic by
 sets of scopes; `syntax/<-datum` breaks hygiene on purpose.
@@ -193,7 +193,7 @@ needs `:fs` for it.
 ; is port/open, so the denial names port/open.
 (assert (string/contains? (compile-error peek) "port/open") "a fiber that withholds nothing")
 (let [f (fiber/new (fn [] (eval peek)) |:fs :error| :deny |:fs|)]
-  (assert (= (get (fiber/resume f) :error) :eval-error) "no denial escapes the compile"))
+  (assert (= (get (fiber/resume f) :error) :compile-error) "no denial escapes the compile"))
 
 (def peer '(begin (defmacro peer [] (fn/captures (fn [] 1))) (peer)))
 (assert (string/contains? (compile-error peer) "fn/captures") "a closure's captures stay closed")
@@ -302,8 +302,9 @@ strips the scopes and returns the plain value.
 
 ## Syntax objects
 
-[syntax.md](macros/syntax.md) states what a transformer receives, the
-`syntax/` operations that read and rebuild a node, and `syntax-case`.
+[syntax.md](macros/syntax.md) states what a transformer receives, and the
+`syntax/` operations that read and rebuild a node.
+[syntax-case.md](macros/syntax-case.md) states `syntax-case`.
 
 ## Macros in the prelude
 

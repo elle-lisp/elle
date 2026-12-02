@@ -6,6 +6,7 @@
 //! docs/impl/syntax.md
 
 use super::{CompileCtx, Layer};
+use crate::error::LResult;
 use crate::hir::{classify_form, Analyzer, BindingArena, FileForm};
 use crate::lir::{Emitter, Lowerer};
 use crate::reader::{read_syntax, read_syntax_all_for};
@@ -61,7 +62,7 @@ pub fn compile(
     symbols: &mut SymbolTable,
     cctx: &mut CompileCtx,
     source_name: &str,
-) -> Result<CodeUnit, String> {
+) -> LResult<CodeUnit> {
     with_syntax_arena(cctx.heap_ptr(), |arena| {
         compile_inner(arena, source, symbols, cctx, source_name)
     })
@@ -73,7 +74,7 @@ fn compile_inner(
     symbols: &mut SymbolTable,
     cctx: &mut CompileCtx,
     source_name: &str,
-) -> Result<CodeUnit, String> {
+) -> LResult<CodeUnit> {
     // Phase 1: Parse to Syntax
     let syntax = read_syntax(arena, source, source_name)?;
     let unit = UnitTag::of(source_name, std::slice::from_ref(&syntax));
@@ -85,7 +86,7 @@ fn compile_inner(
         unit,
         |macro_vm, mut expander, meta| {
             let expanded = expander.expand(syntax, symbols, macro_vm)?;
-            Ok::<_, String>((expanded, meta, expander.core_env.clone()))
+            Ok::<_, crate::error::LError>((expanded, meta, expander.core_env.clone()))
         },
     )?;
 
@@ -149,7 +150,7 @@ pub fn compile_file_to_fhir(
     symbols: &mut SymbolTable,
     cctx: &mut CompileCtx,
     source_name: &str,
-) -> Result<(crate::hir::Hir, BindingArena), String> {
+) -> LResult<(crate::hir::Hir, BindingArena)> {
     let f = compile_file_frontend(source, symbols, cctx, source_name, Layer::Instance)?;
     Ok((f.hir, f.arena))
 }
@@ -163,7 +164,7 @@ pub(crate) fn compile_file_to_typed_fhir(
     symbols: &mut SymbolTable,
     cctx: &mut CompileCtx,
     source_name: &str,
-) -> Result<(crate::hir::Hir, BindingArena, crate::hir::TypeInfo), String> {
+) -> LResult<(crate::hir::Hir, BindingArena, crate::hir::TypeInfo)> {
     let f = compile_file_frontend(source, symbols, cctx, source_name, Layer::Instance)?;
     Ok((f.hir, f.arena, f.types))
 }
@@ -176,7 +177,7 @@ pub fn compile_file(
     symbols: &mut SymbolTable,
     cctx: &mut CompileCtx,
     source_name: &str,
-) -> Result<CodeUnit, String> {
+) -> LResult<CodeUnit> {
     compile_file_inner(source, symbols, cctx, source_name, Layer::Instance).map(|file| file.unit)
 }
 
@@ -189,7 +190,7 @@ pub fn compile_file_repl(
     symbols: &mut SymbolTable,
     cctx: &mut CompileCtx,
     source_name: &str,
-) -> Result<(CodeUnit, crate::syntax::Expander), String> {
+) -> LResult<(CodeUnit, crate::syntax::Expander)> {
     compile_file_inner(source, symbols, cctx, source_name, Layer::Repl)
         .map(|file| (file.unit, file.expander))
 }
@@ -206,7 +207,7 @@ fn compile_file_inner(
     cctx: &mut CompileCtx,
     source_name: &str,
     layer: Layer,
-) -> Result<FileUnit, String> {
+) -> LResult<FileUnit> {
     let ct = crate::trace::compile();
     let Frontend {
         hir,
@@ -273,7 +274,7 @@ pub fn compile_barrier_module(
     symbols: &mut SymbolTable,
     cctx: &mut CompileCtx,
     source_name: &str,
-) -> Result<CodeUnit, String> {
+) -> LResult<CodeUnit> {
     compile_module_with_transform(source, symbols, cctx, source_name, barrier_transform)
 }
 
@@ -287,7 +288,7 @@ fn compile_module_with_transform(
     cctx: &mut CompileCtx,
     source_name: &str,
     xform: impl FnOnce(&SyntaxArena, Vec<Syntax>, crate::syntax::ScopeId) -> Vec<Syntax>,
-) -> Result<CodeUnit, String> {
+) -> LResult<CodeUnit> {
     let frontend =
         compile_file_frontend_xform(source, symbols, cctx, source_name, Layer::Instance, xform)?;
     lower_frontend(frontend, symbols, cctx)
@@ -303,7 +304,7 @@ fn compile_syntaxes_with_transform(
     cctx: &mut CompileCtx,
     source_name: &str,
     xform: impl FnOnce(&SyntaxArena, Vec<Syntax>, crate::syntax::ScopeId) -> Vec<Syntax>,
-) -> Result<CodeUnit, String> {
+) -> LResult<CodeUnit> {
     let frontend = compile_syntaxes_frontend_xform(syntaxes, symbols, cctx, source_name, xform)?;
     lower_frontend(frontend, symbols, cctx)
 }
@@ -314,7 +315,7 @@ fn lower_frontend(
     frontend: Frontend,
     symbols: &SymbolTable,
     cctx: &mut CompileCtx,
-) -> Result<CodeUnit, String> {
+) -> LResult<CodeUnit> {
     let Frontend {
         hir,
         arena,

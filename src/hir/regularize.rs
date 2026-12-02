@@ -10,6 +10,7 @@
 //! form that region inference, escape analysis and the lowerer consume.
 
 use crate::config::GraftPolicy;
+use crate::error::LResult;
 use crate::hir::arena::BindingArena;
 use crate::hir::binding::Binding;
 use crate::hir::expr::Hir;
@@ -55,7 +56,7 @@ pub(crate) fn regularize(
     symbols: &SymbolTable,
     values: &HashMap<Binding, Value>,
     graft: GraftPolicy,
-) -> Result<TypeInfo, String> {
+) -> LResult<TypeInfo> {
     prune_typeof_match_arms(hir, arena);
     let unit = close_lambdas(hir, arena);
     let memo = FragmentMemo::new();

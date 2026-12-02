@@ -1,10 +1,11 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! The control-flow forms, and the quoted-datum, intrinsic and primitive helpers other forms share.
 //!
 //! docs/impl/hir.md
 //! docs/bindings.md
 
 use super::*;
+use crate::error::LResult;
 use crate::hir::expr::CallArg;
 use crate::syntax::{Syntax, SyntaxKind};
 
@@ -32,7 +33,7 @@ impl<'a> Analyzer<'a> {
     /// `to_const_template` carries the scope set verbatim in a
     /// `ConstTemplate::SyntaxSymbol`, so it too lowers to an ordinary
     /// `MaterializeConst` allocation, hygiene intact.
-    fn analyze_quoted_datum(&mut self, inner: &Syntax, span: Span) -> Result<Hir, String> {
+    fn analyze_quoted_datum(&mut self, inner: &Syntax, span: Span) -> LResult<Hir> {
         let template = inner.to_const_template();
         match template.immediate_value(self.symbols) {
             Some(value) => Ok(Hir::silent(HirKind::Quote(value), span)),
@@ -54,43 +55,37 @@ impl<'a> Analyzer<'a> {
     }
 
     /// Analyze a %-prefixed intrinsic call.
-    fn analyze_intrinsic(
-        &mut self,
-        name: &str,
-        args: &[Syntax],
-        span: Span,
-    ) -> Result<Hir, String> {
+    fn analyze_intrinsic(&mut self, name: &str, args: &[Syntax], span: Span) -> LResult<Hir> {
         use crate::hir::expr::IntrinsicOp;
 
         let op = IntrinsicOp::from_name(name)
-            .ok_or_else(|| format!("{}: unknown intrinsic: {}", span, name))?;
+            .ok_or_else(|| span.compile_err(format!("unknown intrinsic: {}", name)))?;
 
         let (min, max) = op.arity();
         if args.len() < min || args.len() > max {
             if min == max {
-                return Err(format!(
-                    "{}: {} requires exactly {} argument{}, got {}",
-                    span,
+                return Err(span.compile_err(format!(
+                    "{} requires exactly {} argument{}, got {}",
                     name,
                     min,
                     if min == 1 { "" } else { "s" },
                     args.len()
-                ));
+                )));
             } else {
-                return Err(format!(
-                    "{}: {} requires {}-{} arguments, got {}",
-                    span,
+                return Err(span.compile_err(format!(
+                    "{} requires {}-{} arguments, got {}",
                     name,
                     min,
                     max,
                     args.len()
-                ));
+                )));
             }
         }
 
         let (hir_args, signal) = self.analyze_each(args)?;
 
-        // %-intrinsics are silent — they never yield, error, or perform IO
+        // An intrinsic adds no signal of its own: it never yields, raises or
+        // does I/O, so the node carries its operands' signal.
         Ok(Hir::new(
             HirKind::Intrinsic { op, args: hir_args },
             span,
@@ -98,9 +93,9 @@ impl<'a> Analyzer<'a> {
         ))
     }
 
-    pub(crate) fn analyze_if(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_if(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         if items.len() < 3 || items.len() > 4 {
-            return Err(format!("{}: if requires 2 or 3 arguments", span));
+            return Err(span.compile_err("if requires 2 or 3 arguments"));
         }
 
         let cond = self.analyze_expr(&items[1])?;
@@ -132,7 +127,7 @@ impl<'a> Analyzer<'a> {
     /// A `begin` form. It opens no scope, so one that stands directly in a
     /// body passes its forms to that body, and anywhere else its forms are
     /// operands (docs/bindings.md).
-    pub(crate) fn analyze_begin(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_begin(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         if self.in_body() {
             return self.analyze_sequence(items, span);
         }
@@ -144,7 +139,7 @@ impl<'a> Analyzer<'a> {
     }
 
     /// `items` as the forms of a body, in one `Begin` node.
-    fn analyze_sequence(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    fn analyze_sequence(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         if items.is_empty() {
             return Ok(Hir::silent(HirKind::Nil, span));
         }
@@ -158,7 +153,7 @@ impl<'a> Analyzer<'a> {
         Ok(Hir::new(HirKind::Begin(exprs), span, signal))
     }
 
-    pub(crate) fn analyze_block(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_block(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         // Check if the first item is a keyword (block name)
         let (name, body_items) = if let Some(first) = items.first() {
             if let SyntaxKind::Keyword(kw) = &first.kind {
@@ -197,7 +192,7 @@ impl<'a> Analyzer<'a> {
         ))
     }
 
-    pub(crate) fn analyze_break(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_break(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         // Parse arguments:
         //   (break)           → no name, nil value
         //   (break val)       → no name, has value
@@ -216,16 +211,14 @@ impl<'a> Analyzer<'a> {
                 if let SyntaxKind::Keyword(kw) = &items[0].kind {
                     (Some(*kw), Some(&items[1]))
                 } else {
-                    return Err(format!(
-                        "{}: break takes at most 2 arguments: optional :name and optional value",
-                        span
+                    return Err(span.compile_err(
+                        "break takes at most 2 arguments: optional :name and optional value",
                     ));
                 }
             }
             _ => {
-                return Err(format!(
-                    "{}: break takes at most 2 arguments: optional :name and optional value",
-                    span
+                return Err(span.compile_err(
+                    "break takes at most 2 arguments: optional :name and optional value",
                 ));
             }
         };
@@ -236,16 +229,18 @@ impl<'a> Analyzer<'a> {
                 .iter()
                 .rev()
                 .find(|ctx| ctx.name.as_deref() == Some(target_name))
-                .ok_or_else(|| format!("{}: no block named :{} in scope", span, target_name))?
+                .ok_or_else(|| {
+                    span.compile_err(format!("no block named :{} in scope", target_name))
+                })?
         } else {
             self.block_contexts
                 .last()
-                .ok_or_else(|| format!("{}: break outside of any block", span))?
+                .ok_or_else(|| span.compile_err("break outside of any block"))?
         };
 
         // Check function boundary
         if target.fn_depth != self.fn_depth {
-            return Err(format!("{}: break cannot cross function boundary", span));
+            return Err(span.compile_err("break cannot cross function boundary"));
         }
 
         let block_id = target.block_id;
@@ -269,16 +264,16 @@ impl<'a> Analyzer<'a> {
     }
 
     /// A body of one form is that form.
-    pub(crate) fn analyze_body(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_body(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         match items {
             [item] => self.analyze_in_body(item),
             _ => self.analyze_sequence(items, span),
         }
     }
 
-    pub(crate) fn analyze_while(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_while(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         if items.len() < 3 {
-            return Err(format!("{}: while requires condition and body", span));
+            return Err(span.compile_err("while requires condition and body"));
         }
 
         // Create an implicit named block so `(break :while val)` works
@@ -309,7 +304,7 @@ impl<'a> Analyzer<'a> {
     /// The `While` node of a loop. The test and the body stand in a loop scope,
     /// and the body is a body of its own, so a `def` there binds on each pass
     /// and ends with it.
-    fn analyze_loop(&mut self, cond: &Syntax, body: &[Syntax], span: Span) -> Result<Hir, String> {
+    fn analyze_loop(&mut self, cond: &Syntax, body: &[Syntax], span: Span) -> LResult<Hir> {
         self.push_loop_scope();
         let parts = self
             .analyze_expr(cond)
@@ -351,7 +346,7 @@ impl<'a> Analyzer<'a> {
         false
     }
 
-    pub(crate) fn analyze_and(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_and(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         if items.is_empty() {
             return Ok(Hir::silent(HirKind::Bool(true), span));
         }
@@ -359,7 +354,7 @@ impl<'a> Analyzer<'a> {
         Ok(Hir::new(HirKind::And(exprs), span, signal))
     }
 
-    pub(crate) fn analyze_or(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_or(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         if items.is_empty() {
             return Ok(Hir::silent(HirKind::Bool(false), span));
         }
@@ -368,7 +363,7 @@ impl<'a> Analyzer<'a> {
     }
 
     /// Each of `items` analyzed in order, and their combined signal.
-    fn analyze_each(&mut self, items: &[Syntax]) -> Result<(Vec<Hir>, Signal), String> {
+    fn analyze_each(&mut self, items: &[Syntax]) -> LResult<(Vec<Hir>, Signal)> {
         let mut exprs = Vec::new();
         let mut signal = Signal::silent();
         for item in items {
@@ -379,14 +374,13 @@ impl<'a> Analyzer<'a> {
         Ok((exprs, signal))
     }
 
-    pub(crate) fn analyze_eval(&mut self, items: &[Syntax], span: Span) -> Result<Hir, String> {
+    pub(crate) fn analyze_eval(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         // (eval expr) or (eval expr env)
         if items.len() < 2 || items.len() > 3 {
-            return Err(format!(
-                "{}: eval: expected 1 or 2 arguments, got {}",
-                span,
+            return Err(span.compile_err(format!(
+                "eval: expected 1 or 2 arguments, got {}",
                 items.len() - 1
-            ));
+            )));
         }
         let expr = self.analyze_expr(&items[1])?;
         let env = if items.len() == 3 {

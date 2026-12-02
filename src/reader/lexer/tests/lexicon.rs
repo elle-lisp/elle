@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Tests for the lexicon seam: one text lexes as each epoch says, and text
 //! only an older epoch reads names it.
 //!
@@ -18,7 +18,7 @@ fn tokens_at(epoch: u64, input: &str) -> Vec<Token<'_>> {
 }
 
 /// The error lexing `input` under `epoch`'s lexicon stops at.
-fn error_at(epoch: u64, input: &str) -> String {
+fn error_at(epoch: u64, input: &str) -> crate::error::LError {
     let mut lexer = Lexer::with_file(input, "t.lisp").in_lexicon(Lexicon::for_epoch(epoch));
     loop {
         match lexer.next_token() {
@@ -139,16 +139,21 @@ fn a_semicolon_under_epoch_21_is_an_error_that_names_epoch_20() {
     // reader would yield an empty symbol without advancing, which loops
     // forever, so the refusal is explicit. Epoch 20 read the `;` as a splice.
     let err = error_at(21, "(f\n  ;xs)");
-    assert!(err.contains("';'"), "{err}");
-    assert!(err.contains("t.lisp:2:3"), "{err}");
-    assert!(err.contains("(elle/epoch 20)"), "{err}");
-    assert!(err.contains("elle rewrite"), "{err}");
+    let loc = err
+        .location
+        .as_ref()
+        .map(|l| (l.file.as_str(), l.line, l.col));
+    assert_eq!(loc, Some(("t.lisp", 2, 3)), "{err}");
+    let message = err.message();
+    assert!(message.contains("';'"), "{err}");
+    assert!(message.contains("(elle/epoch 20)"), "{err}");
+    assert!(message.contains("elle rewrite"), "{err}");
 }
 
 #[test]
 fn a_hash_that_starts_a_token_under_epoch_22_is_an_error_that_names_epoch_21() {
     for src in ["#t", "(f #x)", "# a comment"] {
-        let err = error_at(22, src);
+        let err = error_at(22, src).message();
         assert!(err.contains("'#'"), "{src}: {err}");
         assert!(err.contains("dispatch"), "{src}: {err}");
         assert!(err.contains("(elle/epoch 21)"), "{src}: {err}");

@@ -221,7 +221,8 @@ fn build_user_source(
     // Splice include-file directives in user source BEFORE
     // wrapping in ev/run. The directives are top-level in user code
     // but would become nested (invisible) after the ev/run wrapper.
-    let body_spliced = crate::pipeline::splice_includes(source, source_name, cctx)?;
+    let body_spliced =
+        crate::pipeline::splice_includes(source, source_name, cctx).map_err(|e| e.to_string())?;
     // Wrap the user source in ev/run so the async scheduler is active
     // (needed for ev/spawn, fibers+I/O, TCP, etc.). I/O inside fibers
     // propagates SIG_IO to the scheduler; top-level I/O executes inline via
@@ -292,9 +293,11 @@ fn eval_wasm_raw(source: &str, source_name: &str, with_stdlib: bool) -> Result<S
             symbols,
             compile,
             source_name,
-        )?
+        )
+        .map_err(|e| e.to_string())?
     } else {
-        crate::pipeline::compile_file_to_lir(source, symbols, compile, source_name)?
+        crate::pipeline::compile_file_to_lir(source, symbols, compile, source_name)
+            .map_err(|e| e.to_string())?
     };
     let t1 = std::time::Instant::now();
 

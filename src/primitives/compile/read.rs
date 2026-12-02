@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-12-01
 //! `compile/read-forms`: a file's forms as a compile or a module loader sees them, read and migrated but not expanded.
 //!
 //! docs/modules.md
@@ -70,6 +70,6 @@ pub(super) fn prim_compile_read_forms(
             let vals: Vec<Value> = forms.into_iter().map(|s| ctx.syntax(s)).collect();
             (SIG_OK, ctx.list(vals))
         }
-        Err(e) => (SIG_ERROR, ctx.error("compile-error", e)),
+        Err(e) => (SIG_ERROR, ctx.error_from("compile-error", &e)),
     }
 }

@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-30
+; audited: 2026-12-01
 ; The runner's residue ledger, part 9 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/cli/aws-codegen-rest.lisp" :residue 0]
@@ -134,6 +134,7 @@
 ["tests/impl/sched-spawn-scaling.lisp" :residue 0]
 ["tests/impl/spawn-handle-copy.lisp" :residue 0]
 ["tests/impl/spawn-origin.lisp" :residue 0]
+["tests/lang/compile-errors.lisp" :residue 0]
 ["tests/impl/region-view-leak.lisp" :residue 0]
 ["tests/lang/quoting.lisp" :residue 3]
 ["tests/lang/sdl3-pixfmt.lisp" :residue 27]

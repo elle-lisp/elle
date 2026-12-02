@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-01
 //! Tests for the tree migration: each rule kind, and each epoch's rules, applied to syntax nodes.
 //!
 //! docs/epochs.md
@@ -27,7 +27,7 @@ fn list(items: Vec<Syntax>) -> Syntax {
 fn migrated_text(source: &str, from: u64, to: u64) -> Result<String, String> {
     let arena = thread_arena();
     let mut forms = crate::reader::read_syntax_all(arena, source, "<test>").unwrap();
-    migrate(&arena, &mut forms, from, to)?;
+    migrate(&arena, &mut forms, from, to).map_err(|e| e.to_string())?;
     Ok(forms
         .iter()
         .map(|f| f.to_string())
@@ -117,7 +117,7 @@ fn test_removal_errors() {
     let result = rewrite_node(&thread_arena(), &mut form, &rules);
 
     assert!(result.is_err());
-    assert!(result.unwrap_err().contains("has been removed"));
+    assert!(result.unwrap_err().message().contains("has been removed"));
 }
 
 #[test]

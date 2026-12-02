@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! The special-form registry: the single source of truth for the names the
 //! analyzer treats as special forms.
 //!
@@ -15,6 +15,7 @@
 //! - `lsp::rename` derives its reserved-word set from [`all_names`].
 
 use super::super::Analyzer;
+use crate::error::LResult;
 use crate::hir::expr::Hir;
 use crate::signals::Signal;
 use crate::syntax::{Span, Syntax};
@@ -25,7 +26,7 @@ use handlers::*;
 
 /// Uniform special-form handler: receives the whole form (`items[0]` is the
 /// form name) and the form's span.
-pub(crate) type FormHandler = fn(&mut Analyzer, &[Syntax], Span) -> Result<Hir, String>;
+pub(crate) type FormHandler = fn(&mut Analyzer, &[Syntax], Span) -> LResult<Hir>;
 
 pub(crate) struct SpecialForm {
     pub name: &'static str,
@@ -212,7 +213,7 @@ pub(crate) const SPECIAL_FORMS: &[SpecialForm] = &[
     SpecialForm {
         name: "eval",
         handler: Some(sf_eval),
-        doc: "Compile and execute an expression at runtime. The expression is a quoted datum that goes through the full compilation pipeline (expand, analyze, lower, emit, execute). It compiles against the primitives, the prelude, the standard library and the bindings an embedder registers; the enclosing program's own bindings are not visible. An optional second argument provides an environment struct — its symbol-keyed entries become immutable bindings visible to the expression; pass (environment) to hand over the caller's lexical scope. A name that resolves against none of these is an undefined-variable error, surfaced as an :eval-error. The signal is :error and nothing else: eval holds no park of the code it runs, so a yield, an I/O request or a halt inside it comes back as an :eval-error.",
+        doc: "Compile and execute an expression at runtime. The expression is a quoted datum that goes through the full compilation pipeline (expand, analyze, lower, emit, execute). It compiles against the primitives, the prelude, the standard library and the bindings an embedder registers; the enclosing program's own bindings are not visible. An optional second argument provides an environment struct — its symbol-keyed entries become immutable bindings visible to the expression; pass (environment) to hand over the caller's lexical scope. A name that resolves against none of these is an undefined-variable error, raised as a :compile-error. The signal is :error and nothing else: eval holds no park of the code it runs, so a yield, an I/O request or a halt inside it comes back as an :eval-error.",
         params: &["expr", "env?"],
         arity: Arity::Range(1, 2),
         signal: Signal::errors(),

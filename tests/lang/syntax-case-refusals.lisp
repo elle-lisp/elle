@@ -1,7 +1,7 @@
-(elle/epoch 19)
-# audited: 2026-11-29
+(elle/epoch 20)
+# audited: 2026-12-01
 # syntax-case refuses a malformed call, clause or pattern, and fails the compile at its node.
-# docs/macros/syntax.md
+# docs/macros/syntax-case.md
 
 (defn refusal [src]
   "The message of the compile error SRC draws."

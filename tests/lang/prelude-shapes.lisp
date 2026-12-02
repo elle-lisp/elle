@@ -7,10 +7,15 @@
 ; The trap: the formatter rewrites a list of bindings written in a file to an
 ; array, so each list case is source text, read and evaluated here.
 
+; The compile error SRC fails with, or nil when it compiles.
+(defn compile-failure [src]
+  (let [[ok? err] (protect (compile/whole-module src "<test>"))]
+    (if ok? nil err)))
+
 ; The message of the compile error SRC fails with, or nil when it compiles.
 (defn compile-error [src]
-  (let [[ok? err] (protect (compile/whole-module src "<test>"))]
-    (if ok? nil (get err :message))))
+  (let [err (compile-failure src)]
+    (if err (get err :message) nil)))
 
 ; The value of the one form SRC holds.
 (defn run [src]
@@ -36,9 +41,11 @@
 
 ; The counter-factual: try took the last form's second element as the
 ; binding whatever its head, so a misspelled catch caught.
-(assert (string/contains? (compile-error "(try (/ 1 0)\n  (rescue e :caught))")
-                          "<test>:2:3: macro 'try'")
-        "a last form that is no catch clause fails at that form")
+(let [err (compile-failure "(try (/ 1 0)\n  (rescue e :caught))")]
+  (assert (string/starts-with? (get err :message) "macro 'try'")
+          "a last form that is no catch clause fails naming try")
+  (assert (= [(get err :line) (get err :col)] [2 3])
+          "a last form that is no catch clause fails at that form"))
 (assert (compile-error "(try 42)") "a try with no catch clause")
 (assert (compile-error "(try)") "a try with no forms")
 

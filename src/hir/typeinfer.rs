@@ -26,6 +26,7 @@ use super::arena::BindingArena;
 use super::binding::Binding;
 use super::expr::{Hir, HirKind, IntrinsicOp};
 use super::types::{NodeTypes, TyId, TypeInterner};
+use crate::error::LResult;
 use crate::value::SymbolId;
 
 use std::collections::HashMap;
@@ -60,7 +61,7 @@ pub(crate) fn infer_and_rewrite(
     hir: &mut Hir,
     arena: &mut BindingArena,
     record: &mut graft::GraftRecord,
-) -> Result<TypeInfo, String> {
+) -> LResult<TypeInfo> {
     let interner = TypeInterner::new();
 
     // The peel copies a loop's first turn ahead of it where the types the

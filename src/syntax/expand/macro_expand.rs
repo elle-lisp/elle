@@ -48,6 +48,7 @@
 //!   `from_value()` conversion requires proper lists.
 
 use super::{Expander, MacroDef, MAX_MACRO_EXPANSION_DEPTH};
+use crate::error::LResult;
 use crate::symbol::SymbolTable;
 use crate::syntax::{Syntax, UnitTag};
 use crate::value::Value;
@@ -76,7 +77,7 @@ impl Expander {
         span: &crate::syntax::Span,
         symbols: &mut SymbolTable,
         vm: &mut VM,
-    ) -> Result<Value, String> {
+    ) -> LResult<Value> {
         if let Some(v) = macro_def.transformer() {
             return Ok(v);
         }
@@ -116,15 +117,15 @@ impl Expander {
         out: &mut Vec<Syntax>,
         symbols: &mut SymbolTable,
         vm: &mut VM,
-    ) -> Result<(), String> {
+    ) -> LResult<()> {
         // Recursion guard
         self.expansion_depth += 1;
         if self.expansion_depth > MAX_MACRO_EXPANSION_DEPTH {
             self.expansion_depth -= 1;
-            return Err(format!(
+            return Err(call_site.span.compile_err(format!(
                 "macro expansion depth exceeded {} (possible infinite expansion)",
                 MAX_MACRO_EXPANSION_DEPTH
-            ));
+            )));
         }
 
         let result = self.expand_macro_call_inner(macro_def, args, call_site, out, symbols, vm);
@@ -140,7 +141,7 @@ impl Expander {
         out: &mut Vec<Syntax>,
         symbols: &mut SymbolTable,
         vm: &mut VM,
-    ) -> Result<(), String> {
+    ) -> LResult<()> {
         let span = call_site.span;
 
         // --- Phase 1: Get or compile the transformer closure ---
@@ -157,12 +158,13 @@ impl Expander {
         // reclaimed together once `Syntax::from_value` has deep-copied the
         // result to owned Syntax (which builds owned Syntax, not Values).
         let Some(closure) = transformer.as_closure() else {
-            return Err(format!(
+            return Err(span.compile_err(format!(
                 "Macro '{}': transformer is not a closure",
                 macro_def.name
-            ));
+            )));
         };
-        check_arity(&macro_def.name, closure.template.arity(), args.len())?;
+        check_arity(&macro_def.name, closure.template.arity(), args.len())
+            .map_err(|message| span.compile_err(message))?;
 
         // Hygiene (sets of scopes): mint this expansion's intro scope and
         // PRE-STAMP it on every argument before the transformer runs. After
@@ -218,11 +220,13 @@ impl Expander {
             let call_result = vm.call_transformer(transformer, &arg_values, &mut self.unit);
             crate::syntax::set_current_macro_intro(prev_intro);
             let result_value = call_result.map_err(|fault| match fault {
-                CompileTimeFault::Raised(msg) => msg,
+                CompileTimeFault::Raised(msg) => span.compile_err(msg),
                 CompileTimeFault::AtNode { span: at, message } => {
-                    format!("{}: macro '{}': {}", at, macro_def.name, message)
+                    at.compile_err(format!("macro '{}': {}", macro_def.name, message))
                 }
-                fault => format!("{}: macro '{}': {}", span, macro_def.name, fault.describe()),
+                fault => {
+                    span.compile_err(format!("macro '{}': {}", macro_def.name, fault.describe()))
+                }
             })?;
             // The result still holds each argument as the value passed in, so
             // the copies are counted before the deep copy below loses them.

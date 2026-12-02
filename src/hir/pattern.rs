@@ -1,10 +1,11 @@
-// audited: 2026-11-25
+// audited: 2026-12-01
 //! The HIR pattern: every shape a `match` arm or a binding form can destructure,
 //! and the questions the passes downstream ask of one.
 //!
 //! docs/match.md
 //! docs/destructuring.md
 
+use crate::error::LResult;
 mod rest;
 
 use super::binding::Binding;
@@ -318,7 +319,7 @@ pub(crate) fn validate_or_pattern_bindings(
     alternatives: &[HirPattern],
     span: &crate::syntax::Span,
     arena: &BindingArena,
-) -> Result<(), String> {
+) -> LResult<()> {
     if alternatives.len() < 2 {
         return Ok(());
     }
@@ -326,11 +327,10 @@ pub(crate) fn validate_or_pattern_bindings(
     for (i, alt) in alternatives.iter().enumerate().skip(1) {
         let alt_names = alt.binding_names(arena);
         if alt_names != reference_names {
-            return Err(format!(
-                "{}: or-pattern alternative {} binds different variables than alternative 1",
-                span,
+            return Err(span.compile_err(format!(
+                "or-pattern alternative {} binds different variables than alternative 1",
                 i + 1
-            ));
+            )));
         }
     }
     Ok(())

@@ -118,7 +118,9 @@ use crate::hir::testkit::count_calls_to;
 fn compile_result(src: &str) -> Result<(), String> {
     let mut symbols = SymbolTable::new();
     let mut cctx = crate::pipeline::CompileCtx::new(&mut symbols);
-    crate::pipeline::compile_file_to_fhir(src, &mut symbols, &mut cctx, "<test>").map(|_| ())
+    crate::pipeline::compile_file_to_fhir(src, &mut symbols, &mut cctx, "<test>")
+        .map(|_| ())
+        .map_err(|e| e.message())
 }
 
 /// Compile `src` through the file front end of a runtime with the stdlib
@@ -127,7 +129,7 @@ fn compile_result(src: &str) -> Result<(), String> {
 fn compile_booted(src: &str) -> Result<(Hir, BindingArena), String> {
     let mut rt = crate::runtime::Runtime::new();
     let (_vm, symbols, cctx) = rt.parts();
-    crate::pipeline::compile_file_to_fhir(src, symbols, cctx, "<test>")
+    crate::pipeline::compile_file_to_fhir(src, symbols, cctx, "<test>").map_err(|e| e.message())
 }
 
 /// [`compile_booted`], for a source the test expects to compile.

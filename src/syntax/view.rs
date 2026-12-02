@@ -1,9 +1,10 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! One level of a syntax node as data: what `syntax/e` answers, what `match` reads a node as, and each step of `to_value`.
 //!
 //! docs/macros/syntax.md
 //! docs/impl/syntax.md
 
+use crate::error::LResult;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::convert::call_head;
@@ -25,7 +26,7 @@ impl Syntax {
         symbols: &mut SymbolTable,
         ctx: &mut NativeCtx,
         wrap: WrapChild,
-    ) -> Result<Value, String> {
+    ) -> LResult<Value> {
         self.level(symbols, ctx, |node, _, ctx| Ok(wrap(ctx, node)))
     }
 
@@ -42,9 +43,9 @@ impl Syntax {
         symbols: &mut SymbolTable,
         ctx: &mut NativeCtx<'c>,
         mut child: F,
-    ) -> Result<Value, String>
+    ) -> LResult<Value>
     where
-        F: FnMut(Syntax, &mut SymbolTable, &mut NativeCtx<'c>) -> Result<Value, String>,
+        F: FnMut(Syntax, &mut SymbolTable, &mut NativeCtx<'c>) -> LResult<Value>,
     {
         let kind = &self.kind;
         let items = kind.children();
@@ -98,24 +99,24 @@ fn struct_entries<'c, F>(
     symbols: &mut SymbolTable,
     ctx: &mut NativeCtx<'c>,
     child: &mut F,
-) -> Result<BTreeMap<TableKey, Value>, String>
+) -> LResult<BTreeMap<TableKey, Value>>
 where
-    F: FnMut(Syntax, &mut SymbolTable, &mut NativeCtx<'c>) -> Result<Value, String>,
+    F: FnMut(Syntax, &mut SymbolTable, &mut NativeCtx<'c>) -> LResult<Value>,
 {
     if !items.len().is_multiple_of(2) {
-        return Err(format!(
+        return Err(items[0].span.compile_err(format!(
             "a struct literal holds {} forms, which is no set of key-value pairs",
             items.len()
-        ));
+        )));
     }
     let mut entries = BTreeMap::new();
     for pair in items.chunks(2) {
         let key = pair[0].to_value(symbols, ctx)?;
         let key = TableKey::from_value(&key).ok_or_else(|| {
-            format!(
+            pair[0].span.compile_err(format!(
                 "a struct key must be an immutable value other than a float, got {}",
                 key.type_name()
-            )
+            ))
         })?;
         entries.insert(key, child(pair[1], symbols, ctx)?);
     }

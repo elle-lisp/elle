@@ -1,4 +1,4 @@
-// audited: 2026-11-09
+// audited: 2026-12-01
 //! The rules an explicit `letrec` holds its binders to: duplicates and use before initialization.
 //!
 //! docs/bindings.md
@@ -24,7 +24,10 @@ fn letrec_duplicate_same_identity_errors() {
     let Err(err) = analyzer.analyze(&syntax) else {
         panic!("expected a duplicate-binding error");
     };
-    assert!(err.contains("duplicate binding 'x'"), "got: {err}");
+    assert!(
+        err.message().contains("duplicate binding 'x'"),
+        "got: {err}"
+    );
 }
 
 #[test]
@@ -100,7 +103,8 @@ fn letrec_use_before_init_errors() {
         panic!("expected a use-before-init error");
     };
     assert!(
-        err.contains("'b' referenced before its initialization"),
+        err.message()
+            .contains("'b' referenced before its initialization"),
         "got: {err}"
     );
 }

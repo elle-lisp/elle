@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-01
 //! begin-for-syntax: compile-time definition evaluation.
 //!
 //! docs/macros.md
@@ -11,6 +11,7 @@
 //! forms, and bare expressions are rejected with a clear error.
 
 use super::Expander;
+use crate::error::LResult;
 use crate::symbol::SymbolTable;
 use crate::syntax::{Span, Syntax, SyntaxKind};
 use crate::vm::VM;
@@ -27,7 +28,7 @@ impl Expander {
         span: &Span,
         symbols: &mut SymbolTable,
         vm: &mut VM,
-    ) -> Result<Syntax, String> {
+    ) -> LResult<Syntax> {
         // items[0] is the `begin-for-syntax` symbol; items[1..] are the forms.
         for form in &items[1..] {
             self.process_bfs_form(form, span, symbols, vm)?;
@@ -41,35 +42,32 @@ impl Expander {
         outer_span: &Span,
         symbols: &mut SymbolTable,
         vm: &mut VM,
-    ) -> Result<(), String> {
+    ) -> LResult<()> {
         // Form must be a list starting with `def`.
         let parts = match form.as_list() {
             Some(p) => p,
             None => {
-                return Err(format!(
-                    "{}: begin-for-syntax: only (def <symbol> <expr>) is supported",
-                    form.span
-                ))
+                return Err(form
+                    .span
+                    .compile_err("begin-for-syntax: only (def <symbol> <expr>) is supported"))
             }
         };
 
         // Must be exactly (def <symbol> <expr>) — 3 elements.
         if parts.len() != 3 || parts[0].as_symbol() != Some("def") {
-            return Err(format!(
-                "{}: begin-for-syntax: only (def <symbol> <expr>) is supported",
-                form.span
-            ));
+            return Err(form
+                .span
+                .compile_err("begin-for-syntax: only (def <symbol> <expr>) is supported"));
         }
 
         // Name at position 1 must be a plain symbol (no destructuring).
         let name = match parts[1].as_symbol() {
             Some(n) => n.to_string(),
             None => {
-                return Err(format!(
-                    "{}: begin-for-syntax: binding name must be a plain symbol, got {}",
-                    parts[1].span,
+                return Err(parts[1].span.compile_err(format!(
+                    "begin-for-syntax: binding name must be a plain symbol, got {}",
                     parts[1].kind_label()
-                ))
+                )))
             }
         };
 
@@ -81,10 +79,11 @@ impl Expander {
         let value = self
             .eval_at_expansion(value_syntax, symbols, vm)
             .map_err(|e| {
-                format!(
-                    "{}: begin-for-syntax: error evaluating def {}: {}",
-                    outer_span, name, e
-                )
+                outer_span.compile_err(format!(
+                    "begin-for-syntax: error evaluating def {}: {}",
+                    name,
+                    e.description()
+                ))
             })?;
 
         // Store in compile-time environment.

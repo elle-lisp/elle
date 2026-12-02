@@ -1,6 +1,6 @@
 # Reader
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 The reader transforms s-expression source, or the code fences of a literate document, into syntax trees.
 
@@ -57,9 +57,10 @@ The parser skips `Comment` tokens, and the formatter reads them.
 
 ## Source locations
 
-`SourceLoc` tracks `file`, `line`, and `col` for every token. Error
-messages reference these positions back to the original source — even
-for `.md` files, where blank-line padding preserves line numbers.
+`SourceLoc` tracks `file`, `line`, and `col` for every token. A read error
+is an `LError` that carries the position of the token at fault, and the
+position matches the original source even for `.md` files, where blank-line
+padding preserves line numbers.
 
 ## Parser
 
@@ -71,19 +72,20 @@ builds ([impl/syntax.md](syntax.md)).
 
 At end of input inside an unfinished collection, the error points to the
 outermost unclosed collection, names its type, and counts every collection
-still open:
+still open. The `read` primitive raises it with the fields of a compile error
+([errors](../errors.md)):
 
 ```lisp
 (defn read-error [text] (get (protect (read text)) 1))
 (assert (= (read-error "(a (b (c")
-           {:error :read-error
-            :message "<read>:1:1: unterminated list (3 closing parens needed)"}))
+           {:error :read-error :code "E003" :file "<read>" :line 1 :col 1
+            :message "unterminated list (3 closing parens needed)"}))
 (assert (= (read-error "[1 2")
-           {:error :read-error
-            :message "<read>:1:1: unterminated array (missing closing bracket)"}))
+           {:error :read-error :code "E003" :file "<read>" :line 1 :col 1
+            :message "unterminated array (missing closing bracket)"}))
 (assert (= (read-error "(a [b")
-           {:error :read-error
-            :message "<read>:1:1: unterminated list (2 closing delimiters needed)"}))
+           {:error :read-error :code "E003" :file "<read>" :line 1 :col 1
+            :message "unterminated list (2 closing delimiters needed)"}))
 ```
 
 ## Dispatch

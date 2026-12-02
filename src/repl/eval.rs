@@ -1,4 +1,4 @@
-// audited: 2026-11-19
+// audited: 2026-12-01
 //! Running one prompt form: compile it, execute it, print what it answered,
 //! and register what it bound.
 //!
@@ -56,7 +56,7 @@ pub(super) fn try_eval_accumulated(
                             eprintln!("{}: deferred ({} undefined)", d.name, d.missing.join(", "));
                             deferred.push(d);
                         } else {
-                            eprintln!("✗ {}", e);
+                            eprintln!("{}", e);
                             had_errors = true;
                         }
                     }
@@ -66,7 +66,7 @@ pub(super) fn try_eval_accumulated(
         }
         ReadResult::Incomplete => {}
         ReadResult::Error(e) => {
-            eprintln!("✗ {}", e);
+            eprintln!("{}", e);
             accumulated.clear();
             had_errors = true;
         }
@@ -94,7 +94,8 @@ fn eval_form(
     if form.bindings.len() <= 1 {
         // No bindings or simple def: compile the form as-is. A simple def
         // answers the value it binds, so the return value IS the bound value.
-        let (result, expander) = compile_file_repl(&form.source, symbols, cctx, "<repl>")?;
+        let (result, expander) =
+            compile_file_repl(&form.source, symbols, cctx, "<repl>").map_err(|e| e.to_string())?;
         cctx.register_repl_macros(expander.macros());
         let value = vm.execute_scheduled(&result, cctx)?;
 
@@ -120,7 +121,8 @@ fn eval_form(
         let trailer = format!("[{}]", names.join(" "));
         let combined = format!("{} {}", form.source, trailer);
 
-        let (result, expander) = compile_file_repl(&combined, symbols, cctx, "<repl>")?;
+        let (result, expander) =
+            compile_file_repl(&combined, symbols, cctx, "<repl>").map_err(|e| e.to_string())?;
         cctx.register_repl_macros(expander.macros());
         let tuple_val = vm.execute_scheduled(&result, cctx)?;
 

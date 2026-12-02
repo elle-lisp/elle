@@ -1,4 +1,4 @@
-// audited: 2026-11-19
+// audited: 2026-12-01
 //! A file's top-level forms as one letrec: classifying each form, and the bindings the file adds of its own.
 //!
 //! docs/bindings.md
@@ -9,6 +9,7 @@
 //! body, and a later `def` of a name makes a new binding.
 
 use super::*;
+use crate::error::LResult;
 use crate::syntax::{Syntax, SyntaxKind};
 
 /// Classify a macro-expanded top-level form for `analyze_file_letrec`:
@@ -47,11 +48,7 @@ impl<'a> Analyzer<'a> {
     /// a real file gets, so its bindings live as long as a file's. Inserted by
     /// `pipeline::compile::transforms::whole_module_transform`; never written
     /// by users.
-    pub(crate) fn analyze_file_body(
-        &mut self,
-        items: &[Syntax],
-        span: Span,
-    ) -> Result<Hir, String> {
+    pub(crate) fn analyze_file_body(&mut self, items: &[Syntax], span: Span) -> LResult<Hir> {
         let forms: Vec<FileForm> = items.iter().map(classify_form).collect();
         self.analyze_file_letrec(forms, span)
     }

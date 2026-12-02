@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-12-01
 //! The program the compile passes build from an analyzed source, and the instance parts a compile reaches.
 //!
 //! docs/analysis/portrait.md
@@ -23,7 +23,7 @@ pub struct Compiled {
 /// An analysis's compiled program, built on first use. A source the compile
 /// front end refuses keeps the error it raised.
 #[derive(Default)]
-pub struct CompiledCell(OnceCell<Result<Compiled, String>>);
+pub struct CompiledCell(OnceCell<crate::error::LResult<Compiled>>);
 
 impl CompiledCell {
     /// The program the compile passes build from `source`, read as
@@ -43,10 +43,7 @@ impl CompiledCell {
         }
         match self.0.get().expect("the cell was filled above") {
             Ok(compiled) => Ok(compiled),
-            Err(e) => Err((
-                SIG_ERROR,
-                ctx.error("compile-error", format!("{}: {}", prim, e)),
-            )),
+            Err(e) => Err((SIG_ERROR, ctx.error_from("compile-error", e))),
         }
     }
 }
