@@ -107,7 +107,8 @@
 ["tests/lang/framing-records.lisp" :residue 116]
 ["tests/lang/fuel-apply-fold.lisp" :residue 0]
 ["tests/lang/fuel.lisp" :residue 0]
-["tests/lang/functional.lisp" :residue 21]
+["tests/lang/functional.lisp" :residue 25 :note
+ "distinct of a mutable element strands what a set freezes, #1471"]
 ["tests/lang/genserver-down.lisp" :residue 5]
 ["tests/lang/genserver.lisp" :residue 6]
 ["tests/lang/git.lisp" :residue 0]
