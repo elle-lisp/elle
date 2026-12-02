@@ -58,7 +58,8 @@
 ["tests/impl/string-push-value.lisp" :residue 11]
 ["tests/impl/sync-keys.lisp" :residue 0]
 ["tests/impl/tailcall-reclaim.lisp" :residue 0]
-["tests/impl/telemetry-jit-yield.lisp" :residue 575]
+["tests/impl/telemetry-jit-yield.lisp" :residue 578 :note
+ "each closure the std/http modules export adds to the count"]
 ["tests/impl/tier.lisp" :residue 0]
 ["tests/impl/trace.lisp" :residue 0]
 ["tests/impl/typed-int-ops.lisp" :residue 0]
