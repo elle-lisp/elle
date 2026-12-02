@@ -1,12 +1,11 @@
-// audited: 2026-10-12
+// audited: 2026-12-02
 //! `ArityRec`: a function's arity as a payload field with every byte written.
 //!
 //! docs/impl/region/template.md
 //!
-//! `Arity` is an enum whose shorter variants leave their payload bytes
-//! unwritten, and a code payload is copied whole into its code region, so the
-//! payload stores the arity as this record instead: two counts, a kind byte,
-//! and a pad written zero.
+//! `Arity` is an enum whose shorter variants leave payload bytes unwritten.
+//! A code payload is copied whole into its code region, so the payload stores
+//! this record instead: two counts, a kind byte, and a pad written zero.
 
 use crate::value::types::Arity;
 
