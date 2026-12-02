@@ -48,11 +48,17 @@ In `later`, `r` is taken out of `a` at step 4, and may be `b`, which refers to
 reached, and both are released after the use of `x` at step 6. Without the
 wait, `a` is released after the removal.
 
+In `twice`, the push at step 5 moves `a` into `b` while all the stores stand,
+so the push at step 6 is no back store in the first round. The second round
+reads `a` as the fiber's at step 6, and that push is a back store too. In
+`under`, `o` holds `a`, so the push at step 5 stores a value the fiber does not
+hold, and the Store inside a unit rule still refuses it.
+
 ```lisp
 (fn []
   (def proof ((import "std/proof")))
   (def {:fence fence} ((import "../spec.md")))
-  (def {:ownership ownership :units units :steps steps} ((import "./datalog.md")))
+  (def {:ownership ownership :units units :refusals refusals :steps steps} ((import "./datalog.md")))
   (def {:operand operand} ((import "./liveness.md")))
   (def {:releases releases} ((import "./release.md")))
   (def {:removal removal} ((import "./removal.md")))
@@ -102,5 +108,43 @@ wait, `a` is released after the removal.
              (def later (rooted facts))
              (= |[:a 6 7] [:r 6 7]| (set ...(releases later (ownership later) removal operand back))))))
 
-  {:rooted rooted :back back :fences [knot later]})
+  (def twice (fence 'twice :doc "A store the round before leaves the fiber's is a back store in the next round."
+    :source "(defn twice []
+  (def a @[])          ; 0  a is made
+  (def b @[])          ; 1  b is made
+  (def c @[])          ; 2  c is made
+  (push a b)           ; 3  b is stored into a
+  (push a c)           ; 4  c is stored into a
+  (push b a)           ; 5  a is stored into b, a back store
+  (push c a)           ; 6  a is stored into c, a back store in the second round
+  (length a))          ; 7  a is used
+                       ; 8  the exit"
+    :facts {:next  (steps 8)
+            :alloc [[:a 0] [:b 1] [:c 2]]
+            :store [[:b :a 3] [:c :a 4] [:a :b 5] [:a :c 6]]
+            :use   [[:a 3] [:b 3] [:a 4] [:c 4] [:b 5] [:a 5] [:c 6] [:a 6] [:a 7]]}
+    :check (fn [facts]
+             (def twice (rooted facts))
+             (and (= [[:a :b 5] [:a :c 6]] (get twice :back))
+                  (= [[:a 7 8]] (releases twice (ownership twice) removal operand back))))))
+
+  (def under (fence 'under :doc "A store of a value a container holds is no back store, and stays refused."
+    :source "(defn under []
+  (def o @[])          ; 0  o is made
+  (def a @[])          ; 1  a is made
+  (push o a)           ; 2  a is stored into o
+  (def b @[])          ; 3  b is made
+  (push a b)           ; 4  b is stored into a
+  (push b a)           ; 5  a is stored into b, which o holds: refused
+  (length o))          ; 6  o is used
+                       ; 7  the exit"
+    :facts {:next  (steps 7)
+            :alloc [[:o 0] [:a 1] [:b 3]]
+            :store [[:a :o 2] [:b :a 4] [:a :b 5]]
+            :use   [[:o 2] [:a 2] [:a 4] [:b 4] [:b 5] [:a 5] [:o 6]]}
+    :check (fn [facts]
+             (def under (rooted facts))
+             (and (empty? (get under :back)) (= [[:a :b 5]] (refusals under (ownership under)))))))
+
+  {:rooted rooted :back back :fences [knot later twice under]})
 ```

@@ -17,7 +17,9 @@ array its Emit hands to the parent. In `spawned`, `fiber/new` stores `k` into
 the fiber value `f`, and the late capture moves the immutable `x` into `k`, so
 `x` has no release and dies with `f`. In `knotted`, the push at step 3 stores
 `a` into `b`, which `a` holds, so it is a back store ([back](back.md)), and the
-fiber keeps `a` and releases it after its use at step 4.
+fiber keeps `a` and releases it after its use at step 4. In `popped`, the pop
+at step 4 takes `r` out of `a`, and `r` may be `b`, which refers to `a`. So `a`
+waits while `r` is reached, and both are released after the use of `x`.
 
 In `typed`, a List makes `x`, so the call to `first` reads the declaration for
 a list, which no claim names, and `x` is released after the use of the element
@@ -94,6 +96,17 @@ pushes it into `out`, which borrows it, and no pass makes `xs` again
                           (ret 4))
                    {})))
 
+  ; knotted's first steps; r in 4 is popped from a, x in 5 is read out of r and used at 6; a and r
+  ; are released at 7 and 8.
+  (def popped (fence 'popped :doc "A value waits while a removal that may hold its back container is reached."
+    :facts [{}]
+    :check (judges (alone [(made 0) (made 1) (step :array-mut-push 2 :array 0 :value 1)
+                           (step :array-mut-push 3 :array 1 :value 0) (step :pop 4 :src 0)
+                           (step :array-mut-ref-or-nil 5 :src 4) (step :length 6 :src 5)
+                           (release 0) (release 4)]
+                          (ret 6))
+                   {})))
+
   ; x in 1 is a list; first in 2 is called on x at 3 into r in 3; r used at 4, x released at 5.
   (def typed (fence 'typed :doc "A call to first on a proven list reads its result out of the list."
     :facts [{}]
@@ -152,5 +165,5 @@ pushes it into `out`, which borrows it, and no pass makes `xs` again
                                (make-block 3 [] (ret 2))] :params 2)]
                    {})))
 
-  {:fences [clean edge returned crossed spawned knotted typed pushed celled thawed mixed filtered]})
+  {:fences [clean edge returned crossed spawned knotted popped typed pushed celled thawed mixed filtered]})
 ```
