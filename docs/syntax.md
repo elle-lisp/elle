@@ -1,6 +1,6 @@
 # Syntax
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 The literals and reader-level constructs of Elle source, from numbers and
 string escapes to quoting and collections.
@@ -101,15 +101,18 @@ end-of-line is ignored. The run's length means nothing: `;`, `;;` and
 `;;;;;;;;` each start the same comment.
 
 `#` is reserved for reader dispatch: a token that starts with `#` is a read
-error. A `#!` line at the very start of a file belongs to the operating system,
-and the reader skips it. A `#` inside a symbol, as in `a#b`, is part of the
-symbol.
+error. `#!` at the first byte of a source is the one dispatch. It reads to the
+end of its line as a comment, so a script's shebang line reads under every
+epoch, and a position below it names the line the file holds. A `#` inside a
+symbol, as in `a#b`, is part of the symbol.
 
 ```lisp
 (let [[ok? err] (protect (read "#t"))]
   (assert (not ok?) "# starts no token")
   (assert (= (get err :error) :read-error)))
 (assert (= (read "a#b") 'a#b) "inside a symbol, # is a character of it")
+(assert (= (read-all "#!/usr/bin/env elle\n(f 1)") '((f 1))) "a shebang line is a comment")
+(assert (not (first (protect (read-all "1\n#!x")))) "only the first byte opens one")
 (assert (= (read-all "1 ; a comment\n2") '(1 2)))
 (assert (= (read-all "1 ;;;;;;;; a comment\n2") '(1 2)) "a run of ; is one comment")
 ```

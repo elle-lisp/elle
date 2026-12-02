@@ -7,7 +7,7 @@ The reader transforms s-expression source, or the code fences of a literate docu
 ## Pipeline
 
 ```text
-Source text → [shebang strip] → [epoch prescan] → Lexer(Lexicon) → Tokens
+Source text → [epoch prescan] → Lexer(Lexicon) → Tokens
             → Parser(SyntaxArena) → Vec<Syntax>
 ```
 
@@ -50,7 +50,7 @@ Quasiquote         `
 Unquote            ,
 UnquoteSplicing    , before the splice's spelling: ,...
 Splice             ... (; before epoch 21)
-Comment            ; to the end of the line (# before epoch 22)
+Comment            ; to the end of the line (# before epoch 22), or #! at byte 0
 ```
 
 The parser skips `Comment` tokens, and the formatter reads them.
@@ -61,6 +61,16 @@ The parser skips `Comment` tokens, and the formatter reads them.
 is an `LError` that carries the position of the token at fault, and the
 position matches the original source even for `.md` files, where blank-line
 padding preserves line numbers.
+
+The lexer reads the whole source, a shebang line included, so a line, a
+column and a byte offset name the same place in the file and in the token
+stream ([syntax](../syntax.md)).
+
+```lisp
+(assert (= (get (protect (read "#!/usr/bin/env elle\n(a (b")) 1)
+           {:error :read-error :code "E003" :file "<read>" :line 2 :col 1
+            :message "unterminated list (2 closing parens needed)"}))
+```
 
 ## Parser
 
