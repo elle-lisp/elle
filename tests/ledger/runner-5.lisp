@@ -19,6 +19,7 @@
 ["tests/lang/cases.lisp" :objects 0]
 ["tests/lang/compile-errors.lisp" :objects 0]
 ["tests/lang/docgen.lisp" :objects 0]
+["tests/lang/leek-accepted.lisp" :objects 0]
 ["tests/lang/leek-plant.lisp" :objects 0]
 ["tests/lang/leek-raise.lisp" :objects 0]
 ["tests/lang/leek-cells.lisp" :objects 0]

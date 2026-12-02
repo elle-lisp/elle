@@ -57,10 +57,10 @@ it from the Emit on.
 `points` answers a function's nodes in view order, each as `{:node n :term?
 b}`, beside its `:next`, `:use`, `:pass` and `:alloc` facts. `same?` compares
 two sets of facts. `function` and `make-block` build a hand-built unit, and
-`alone` a unit of one block. `step`, `release`, `move`, `ret` and `made` each
-build an instruction, and `spawn` the steps that make a fiber value and state
-its Moves. The helper is not
-named `block`, because a call to that name runs the special form:
+`alone` a unit of one block, whose function takes `:params` or no parameter.
+`step`, `release`, `move`, `ret` and `made` each build an instruction, and
+`spawn` the steps that make a fiber value and state its Moves. The helper is
+not named `block`, because a call to that name runs the special form:
 
 ```lisp
 (fn []
@@ -155,9 +155,9 @@ named `block`, because a call to that name runs the special form:
   (defn ret [v] "A Return of the value in V." {:kind :return :value v})
   (defn made [d] "A MakeArrayMut of no elements into D." (step :make-array-mut d :elements []))
 
-  (defn alone [instrs term]
-    "A unit of one function, of one block of INSTRS ended by TERM."
-    [(function [(make-block 0 instrs term)])])
+  (defn alone [instrs term &named params]
+    "A unit of one function of PARAMS parameters or none, of one block of INSTRS ended by TERM."
+    [(function [(make-block 0 instrs term)] :params params)])
 
   (def fiber-new (get (native "fiber/new") :fn))
   (defn spawn [instrs]
