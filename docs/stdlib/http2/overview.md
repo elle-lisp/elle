@@ -1,6 +1,6 @@
 # http2
 
-<!-- audited: 2026-11-12 -->
+<!-- audited: 2026-12-01 -->
 
 The submodules behind [http2.lisp](../../../lib/http2.lisp): HPACK, the frame codec, stream state, the session loops and the server.
 
@@ -107,6 +107,9 @@ handshake.
     shorter than the string. Otherwise it sends the string raw.
 16. A request that waits on a stream whose session closes raises an
     h2-error whose `:reason` is `:connection-closed`.
+17. `serve` and `serve-streaming` accept each connection once. With
+    `:tls-config`, `tls:accept` takes it from the listener and completes
+    the handshake; without it, `tcp/accept` does.
 
 Invariants 4 and 9, run against the session module:
 

@@ -148,6 +148,7 @@
 ["tests/lang/syntax-nodes.lisp" :residue 0]
 ["tests/lang/syntax-names.lisp" :residue 0]
 ["tests/lang/eachgrow.lisp" :residue 0]
+["tests/lang/h2-tls-accept.lisp" :residue 1124]
 ["tests/lang/http-close-framed.lisp" :residue 26]
 ["tests/lang/pass-capture.lisp" :residue 0]
 ["tests/lang/views.lisp" :residue 2]
