@@ -32,6 +32,31 @@ loop body wrote:
 (assert (= (walk 1 2 3) :walked) "cur is the empty list the body wrote")
 ```
 
+A `(type-of x)` arm narrows `x` only when the scrutinee calls the `type-of` the
+runtime supplies, or its alias `type`, on `x` itself. A parameter named
+`type-of` holds whatever the caller passed, and an operand spliced with `;`
+hands `type-of` an element of `x`. Neither proves a type of `x`, in an arm or
+through a condition, and neither lets dead-arm pruning delete an arm:
+
+```lisp
+(defn compiles? [src]
+  "Whether src compiles through the file front end."
+  (first (protect (compile/whole-module src "<doc>"))))
+
+(assert (not (compiles? "(defn f [type-of x] (match (type-of x) :integer (%add x 1) _ :other))
+                         (f (fn [v] :integer) \"s\")"))
+        "a parameter named type-of narrows no arm")
+(assert (not (compiles? "(defn f [x] (match (type-of ;x) :integer (%add x 1) _ :other))
+                         (f [1])"))
+        "type-of reads the element the splice hands it, not x")
+(defn arm-for [type-of]
+  "The arm a caller's type-of picks for an array."
+  (let [a [1 2]]
+    (match (type-of a) :string :string-arm :array :array-arm _ :other)))
+(assert (= (arm-for (fn [v] :string)) :string-arm)
+        "a parameter named type-of deletes no arm")
+```
+
 A fact holds only while the binding keeps the value the guard tested. A write
 in the branch is one way the value changes, and the pass sees it where it
 stands. The sections below are the ways the pass cannot see in walk order, and
@@ -48,10 +73,6 @@ are not two numbers signals unless `i` is a number, so both arms that answer
 prove `i` a number:
 
 ```lisp
-(defn compiles? [src]
-  "Whether src compiles through the file front end."
-  (first (protect (compile/whole-module src "<doc>"))))
-
 (assert (compiles? "(defn step [i n]
                       (when (%not (%int? n)) (error :n))
                       (if (< i n) (%add i 1) i))")
@@ -264,6 +285,26 @@ part of a condition ends a fact an earlier part proved:
         "with no call between, the guard proves d")
 ```
 
+`(zero? x)`, `(= x 0)` and a type predicate prove a fact about `x` only as the
+functions the runtime supplies, and only when `x` is not spliced. A parameter
+with the name holds what the caller passed, and `(int? ;x)` tests an element
+of `x`:
+
+```lisp
+(assert (not (compiles? "(defn h [zero? x]
+                           (when (%not (%int? x)) (error :x))
+                           (if (zero? x) 0 (%div 10 x)))
+                         (def g h) (g (fn [v] false) 0)"))
+        "a parameter named zero? proves no divisor")
+(assert (not (compiles? "(defn h [= x]
+                           (when (%not (%int? x)) (error :x))
+                           (if (= x 0) 0 (%div 10 x)))
+                         (def g h) (g (fn [a b] false) 0)"))
+        "a parameter named = proves no divisor")
+(assert (not (compiles? "(defn f [x] (if (int? ;x) (%add x 1) 0)) (def g f) (g [1])"))
+        "int? tests an element of x")
+```
+
 ## Pinning tests
 
 - `hir::typeinfer::tests::branch::a_write_in_a_guarded_branch_outlives_the_branch`
@@ -281,6 +322,13 @@ part of a condition ends a fact an earlier part proved:
   of a condition that may change a binding ends an earlier part's fact.
   The grafted `<` over an int bound proves a loop counter a number, so the
   counter's `inc` keeps no number guard.
+- `hir::typeinfer::tests::callsite::a_parameter_named_type_of_*`,
+  `…::a_spliced_type_of_operand_proves_nothing` and
+  `hir::typeinfer::tests::prune::typeof_match_does_not_prune_through_a_parameter_named_type_of`
+  — only the supplied `type-of`, on an operand not spliced, narrows or prunes.
+- `hir::typeinfer::tests::callsite::a_parameter_named_*_proves_no_divisor`
+  and `…::a_spliced_predicate_operand_proves_nothing` — the same for `zero?`,
+  `=` and a predicate.
 - `primitives::registration::tests::the_primitives_that_run_no_elle_*` — the
   declarants are `type-of` and the type predicates, and no primitive that
   calls a closure or answers with a resume declares it.

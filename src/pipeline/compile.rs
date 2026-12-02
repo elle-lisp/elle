@@ -103,6 +103,7 @@ fn compile_inner(
         analyzer.bind_compile_time_env(&core_env, true);
     }
     let mut analysis = analyzer.analyze(&expanded)?;
+    super::refuse_collected(&analysis.errors)?;
     let prim_values = analyzer.primitive_values().clone();
     drop(analyzer);
 
@@ -344,3 +345,6 @@ fn lower_frontend(
 
     Ok(CodeUnit::new(code, bytecode))
 }
+
+#[cfg(test)]
+mod tests;

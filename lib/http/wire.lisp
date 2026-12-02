@@ -1,23 +1,24 @@
-(elle/epoch 15)
-# audited: 2026-11-12
-## The HTTP/1.1 wire format: header lines, request and status lines, bodies, and reason phrases.
-## docs/stdlib/http/overview.md
-##
-## Loaded via:
-##   (def wire ((import "std/http/wire") :transport transport :chunked chunked))
-##
-## Exports: {:header->kw :kw->header :read-headers :write-headers
-##           :read-request-line :write-request-line :read-status-line
-##           :write-status-line :read-body :reason-phrases
-##           :build-request-headers :test}
+(elle/epoch 22)
+; audited: 2026-12-01
+;; The HTTP/1.1 wire format: header lines, request and status lines, bodies, and reason phrases.
+;; docs/stdlib/http/overview.md
+;;
+;; Loaded via:
+;;   (def wire ((import "std/http/wire") :transport transport :chunked chunked))
+;;
+;; Exports: {:header->kw :kw->header :read-headers :write-headers
+;;           :read-request-line :write-request-line :read-status-line
+;;           :write-status-line :read-body :read-response-body :reason-phrases
+;;           :build-request-headers :test}
 
 (fn [&named transport chunked]
   (def t-exact transport:exact)
+  (def t-rest transport:rest)
   (def t-read-line transport:read-line)
   (def t-write transport:write)
   (def t-flush transport:flush)
 
-  ## ── Header names ─────────────────────────────────────────────────────
+  ;; ── Header names ─────────────────────────────────────────────────────
 
   (defn header->kw [name]
     "Convert HTTP header name string to lowercase keyword.
@@ -37,7 +38,7 @@
            capitalized (map capitalize-segment parts)]
       (string/join capitalized "-")))
 
-  ## ── Headers ──────────────────────────────────────────────────────────
+  ;; ── Headers ──────────────────────────────────────────────────────────
 
   (defn read-headers [t]
     "Read HTTP headers from a transport until blank line. Returns an
@@ -72,7 +73,7 @@
         headers
         (merge headers {:content-length (string (string/size-of body))}))))
 
-  ## ── Request and status lines ─────────────────────────────────────────
+  ;; ── Request and status lines ─────────────────────────────────────────
 
   (defn read-request-line [t]
     "Read and parse HTTP request line: 'GET /path HTTP/1.1'.
@@ -117,7 +118,7 @@
     "Write HTTP status line: 'HTTP/1.1 status reason\\r\\n'."
     (t-write t (string/format "HTTP/1.1 {} {}\r\n" status reason)))
 
-  ## ── Bodies ───────────────────────────────────────────────────────────
+  ;; ── Bodies ───────────────────────────────────────────────────────────
 
   (defn read-fixed-body [t n]
     "Read exactly n bytes from transport and return them as a string."
@@ -130,18 +131,28 @@
       (string body)))
 
   (defn read-body [t headers]
-    "Read request/response body from transport.
+    "Read a request body from transport, or a framed response body.
      If Transfer-Encoding: chunked is set, reads chunks and reassembles
      (taking precedence over Content-Length per RFC 7230 §3.3.3).
      Otherwise falls back to Content-Length. Returns body string, or nil
-     if neither framing header is present."
+     if neither framing header is present: a request then has no body."
     (cond
       (chunked:chunked? headers) (chunked:read-body t)
       headers:content-length
         (read-fixed-body t (parse-int headers:content-length))
       true nil))
 
-  ## ── Reason phrases ───────────────────────────────────────────────────
+  (defn read-response-body [t headers status method]
+    "Read the body of a response to method (RFC 9112 §6.3). A response to
+     HEAD, or with status 1xx, 204 or 304, has none: nil. Without a framing
+     header, the body runs to the close."
+    (cond
+      (or (= method "HEAD") (< status 200) (= status 204) (= status 304)) nil
+      (or (chunked:chunked? headers) headers:content-length)
+        (read-body t headers)
+      true (string (t-rest t))))
+
+  ;; ── Reason phrases ───────────────────────────────────────────────────
 
   (def reason-phrases
     {200 "OK"
@@ -161,20 +172,20 @@
      502 "Bad Gateway"
      503 "Service Unavailable"})
 
-  ## ── Tests ─────────────────────────────────────────────────────────────
+  ;; ── Tests ─────────────────────────────────────────────────────────────
 
   (defn run-tests []
     "Sanity checks on header, line and body framing."
-    # Scratch files live in a fresh directory under the platform temp
-    # root (honors TMPDIR); with-temp-dir deletes the whole tree after
-    # the body, even when an assert fails, so runs never litter.
+    ; Scratch files live in a fresh directory under the platform temp
+    ; root (honors TMPDIR); with-temp-dir deletes the whole tree after
+    ; the body, even when an assert fails, so runs never litter.
     (with-temp-dir dir
       (defn scratch [name]
         "Path for a scratch file under this run's temp dir."
         (path/join dir name))
       (def with-file-transport transport:with-file)
 
-      # header->kw
+      ; header->kw
       (assert (= (header->kw "Content-Type") :content-type)
               "header->kw Content-Type")
       (assert (= (header->kw "Host") :host) "header->kw Host")
@@ -183,7 +194,7 @@
       (assert (= (header->kw "content-type") :content-type)
               "header->kw lowercase")
 
-      # kw->header
+      ; kw->header
       (assert (= (kw->header :content-type) "Content-Type")
               "kw->header content-type")
       (assert (= (kw->header :host) "Host") "kw->header host")
@@ -192,13 +203,13 @@
       (assert (= (kw->header :content-length) "Content-Length")
               "kw->header content-length")
 
-      # round-trip
+      ; round-trip
       (assert (= (kw->header (header->kw "Content-Type")) "Content-Type")
               "header round-trip Content-Type")
       (assert (= (kw->header (header->kw "Host")) "Host")
               "header round-trip Host")
 
-      # read-headers via file transport
+      ; read-headers via file transport
       (spit (scratch "headers")
             "Content-Type: text/plain\r\nHost: example.com\r\nContent-Length: 42\r\n\r\n")
       (with-file-transport (scratch "headers")
@@ -211,7 +222,7 @@
                                      (assert (= h:content-length "42")
                                        "read-headers content-length"))))
 
-      # read-headers trims whitespace
+      ; read-headers trims whitespace
       (spit (scratch "headers-ws") "X-Foo:   bar baz   \r\n\r\n")
       (with-file-transport (scratch "headers-ws")
                            :read (fn [t]
@@ -219,7 +230,7 @@
                                      (assert (= h:x-foo "bar baz")
                                        "read-headers trims whitespace"))))
 
-      # read-headers malformed
+      ; read-headers malformed
       (spit (scratch "headers-bad") "no-colon-here\r\n\r\n")
       (with-file-transport (scratch "headers-bad")
                            :read (fn [t]
@@ -227,7 +238,7 @@
                                      (assert (not ok?)
                                        "read-headers malformed signals error"))))
 
-      # write-headers
+      ; write-headers
       (with-file-transport (scratch "write-headers")
                            :write (fn [t]
                                     (write-headers t
@@ -241,7 +252,7 @@
         (assert (string/contains? content "Content-Length: 11")
                 "write-headers content-length"))
 
-      # read-request-line
+      ; read-request-line
       (spit (scratch "req-line") "GET /path HTTP/1.1\r\n")
       (with-file-transport (scratch "req-line")
                            :read (fn [t]
@@ -253,7 +264,7 @@
                                      (assert (= rl:version "HTTP/1.1")
                                        "request-line version"))))
 
-      # read-status-line
+      ; read-status-line
       (spit (scratch "status-200") "HTTP/1.1 200 OK\r\n")
       (with-file-transport (scratch "status-200")
                            :read (fn [t]
@@ -265,7 +276,7 @@
                                      (assert (= sl:reason "OK")
                                        "status-line reason"))))
 
-      # read-body with Content-Length
+      ; read-body with Content-Length
       (spit (scratch "body") "hello world")
       (with-file-transport (scratch "body")
                            :read (fn [t]
@@ -274,7 +285,7 @@
                                      (assert (= body "hello world")
                                        "read-body with content-length"))))
 
-      # read-body without Content-Length
+      ; read-body without Content-Length
       (spit (scratch "body-no-cl") "ignored")
       (with-file-transport (scratch "body-no-cl")
                            :read (fn [t]
@@ -282,7 +293,7 @@
                                      (assert (nil? body)
                                        "read-body without content-length is nil"))))
 
-      # read-body dispatches on Transfer-Encoding before Content-Length
+      ; read-body dispatches on Transfer-Encoding before Content-Length
       (spit (scratch "body-chunked") "5\r\nhello\r\n0\r\n\r\n")
       (with-file-transport (scratch "body-chunked")
                            :read (fn [t]
@@ -292,7 +303,7 @@
                                      (assert (= body "hello")
                                        "read-body prefers chunked over content-length"))))
 
-      # full request parse
+      ; full request parse
       (spit (scratch "full-req")
             "POST /submit HTTP/1.1\r\nHost: localhost\r\nContent-Length: 4\r\n\r\ndata")
       (let [out @[nil nil nil nil]]
@@ -320,6 +331,7 @@
    :read-status-line read-status-line
    :write-status-line write-status-line
    :read-body read-body
+   :read-response-body read-response-body
    :reason-phrases reason-phrases
    :build-request-headers build-request-headers
    :test run-tests})

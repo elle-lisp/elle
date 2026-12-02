@@ -1,10 +1,11 @@
-// audited: 2026-11-23
+// audited: 2026-12-02
 //! The rig's entry point: answer a subcommand, or read the sidecar and the profile, build the runtime, and run the program on it.
 //!
 //! rig/overview.md
 
 mod build;
 mod jit;
+mod mlir;
 mod settings;
 mod tokens;
 
@@ -73,6 +74,7 @@ fn main() {
         build::register(&mut rt);
         tokens::register(&mut rt);
         jit::register(&mut rt);
+        mlir::register(&mut rt);
         std::process::exit(test.drive(&mut rt));
     }
     // elle's other subcommands answer here as they do under `elle`, before any
@@ -90,6 +92,7 @@ fn main() {
         println!("(elle/build) answers the key of the build this rig is.");
         println!("(elle/tokens TEXT) answers what TEXT costs a reader in tokens.");
         println!("(jit/stats) answers the JIT compiles this VM has taken.");
+        println!("(mlir/stats) answers the compiles this VM's MLIR tier has run.");
         return;
     }
     if config.version {
@@ -129,6 +132,7 @@ fn main() {
     build::register(&mut rt);
     tokens::register(&mut rt);
     jit::register(&mut rt);
+    mlir::register(&mut rt);
     std::process::exit(program.drive(&mut rt));
 }
 

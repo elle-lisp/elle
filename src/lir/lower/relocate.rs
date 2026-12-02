@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! The relocation points that say which paths a release still has to cover.
 //! A frame-replacing tail call opens one, as do a `break` and each arm of a
 //! branch operand; a branch merge and a block's exit label inherit them.
@@ -242,9 +242,13 @@ impl<'a> Lowerer<'a> {
         // that exemption whatever an argument names.
         exempt.extend(regions);
         // This call dominates every position after it in the block, so it alone
-        // covers them and every earlier point is dropped. Dropping a licence to
-        // replicate can only over-keep.
-        self.tail_exit_hoist.clear();
+        // covers them and every earlier point is dropped, save a break's. The
+        // break's path left the block before this call, so the call dominates
+        // none of it (docs/impl/region/breakpoint.md).
+        let breaks: Vec<_> = std::mem::take(&mut self.tail_exit_hoist)
+            .into_iter()
+            .filter(|h| h.bound_block().is_some())
+            .collect();
         let kind = PointKind::TailCall {
             call: call_id,
             postponed: rustc_hash::FxHashMap::default(),
@@ -254,5 +258,6 @@ impl<'a> Lowerer<'a> {
         let point = super::TailExitHoist::new(kind, block, at, loaded, exempt);
         self.tail_exit_hoist.push(point);
         self.open_operand_arm_points(call_id, func, args, &fixed);
+        self.tail_exit_hoist.extend(breaks);
     }
 }

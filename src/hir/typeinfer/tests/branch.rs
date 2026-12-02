@@ -1,6 +1,5 @@
-// audited: 2026-11-22
-//! A write inside a narrowed branch outlives the branch, and a block's type
-//! joins the values its `break`s carry.
+// audited: 2026-12-01
+//! A narrowed branch's write outlives it, a block joins its `break` values, and a cond with no else may be nil.
 //!
 //! src/hir/overview.md
 //! docs/impl/typeinfer.md
@@ -77,4 +76,17 @@ fn a_break_adds_nothing_where_it_stands() {
                    (%bit-and v 1)))
                (f 5)";
     compile_booted(src).unwrap_or_else(|e| panic!("{src} must compile: {e}"));
+}
+
+/// A `cond` whose clauses all fail is nil, so its value is an int or nil, and
+/// `%bit-and` cannot prove it. The value use keeps `g` a call, so no graft
+/// decides the test for one operand. The counter-factual: the cond was typed
+/// by its clause bodies alone, an int, and `(h -1)` ran `%bit-and` on nil.
+#[test]
+fn a_cond_with_no_else_joins_nil() {
+    let src = "(defn g [y] (%bit-and (cond (> y 0) 1) 1)) (def h g) (h 1)";
+    let err = compile_booted(src).expect_err("the cond is nil when y is not positive");
+    assert!(err.contains("%bit-and"), "{src}: {err}");
+    let with_else = "(defn g [y] (%bit-and (cond (> y 0) 1 0) 1)) (def h g) (h 1)";
+    compile_booted(with_else).unwrap_or_else(|e| panic!("{with_else} must compile: {e}"));
 }

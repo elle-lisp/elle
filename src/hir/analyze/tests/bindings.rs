@@ -82,13 +82,11 @@ fn letrec_hygiene_distinct_scopes_resolve_to_their_own() {
     );
 }
 
+// Counter-factual: the read before initialization ended the analysis.
 #[test]
-fn letrec_use_before_init_errors() {
+fn letrec_use_before_init_is_collected() {
     // (letrec [a b b 7] a) — b's value is read before its initializer has
     // run.
-    let mut symbols = SymbolTable::new();
-    let mut arena = BindingArena::new();
-    let mut analyzer = Analyzer::new(&mut symbols, &mut arena);
     let syntax = make_list(vec![
         make_symbol("letrec"),
         make_array(vec![
@@ -99,13 +97,10 @@ fn letrec_use_before_init_errors() {
         ]),
         make_symbol("a"),
     ]);
-    let Err(err) = analyzer.analyze(&syntax) else {
-        panic!("expected a use-before-init error");
-    };
+    let error = collected_error(&syntax);
     assert!(
-        err.message()
-            .contains("'b' referenced before its initialization"),
-        "got: {err}"
+        error.contains("'b' referenced before its initialization"),
+        "got: {error}"
     );
 }
 

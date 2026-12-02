@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-01
 //! Type-directed dead-arm pruning: a `(match (type-of x) …)` over a statically
 //! known scrutinee keeps its live arm and loses the rest.
 //!
@@ -174,5 +174,27 @@ fn typeof_match_does_not_prune_through_a_user_shadowed_constructor() {
         has_keyword_arm(&hir, "fiber"),
         "a user-shadowed `array` is not the primitive; its RetType must not be \
          trusted, so the :fiber arm (the live one at runtime) must be kept"
+    );
+}
+
+/// A parameter named `type-of` holds the function the caller passed, which may
+/// answer `:string` for an array. The counter-factual: the pass knew the
+/// scrutinee by its callee's name, so it read `a`'s proven `:array` and deleted
+/// the `:string` arm such a call takes (#1275).
+#[test]
+fn typeof_match_does_not_prune_through_a_parameter_named_type_of() {
+    let mut symbols = SymbolTable::new();
+    let (hir, _arena) = compile_fhir(
+        "(defn f [type-of] \
+           (let [a [1 2]] \
+             (match (type-of a) \
+               :string 1 \
+               :array 2 \
+               _ 3)))",
+        &mut symbols,
+    );
+    assert!(
+        has_keyword_arm(&hir, "string"),
+        "the parameter is not the primitive, so no arm is dead"
     );
 }

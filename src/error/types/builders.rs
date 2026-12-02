@@ -152,6 +152,24 @@ impl LError {
         })
     }
 
+    pub fn misplaced_def(form: &'static str, place: impl Into<String>) -> Self {
+        LError::new(ErrorKind::MisplacedDef {
+            form,
+            place: place.into(),
+        })
+    }
+
+    pub fn read_before_init(name: impl Into<String>) -> Self {
+        LError::new(ErrorKind::ReadBeforeInit { name: name.into() })
+    }
+
+    pub fn mixed_mutability(name: impl Into<String>, first: crate::reader::SourceLoc) -> Self {
+        LError::new(ErrorKind::MixedMutability {
+            name: name.into(),
+            first,
+        })
+    }
+
     // Runtime
     pub fn runtime_error(message: impl Into<String>) -> Self {
         LError::new(ErrorKind::RuntimeError {

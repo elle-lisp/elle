@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-12-01
 //! The analyzer's unit tests, and the syntax builders and analysis helpers they share.
 //!
 //! docs/impl/hir.md
@@ -16,6 +16,7 @@ mod messages;
 mod nested;
 mod qualified;
 mod selfedge;
+mod suggest;
 mod writer;
 mod written;
 
@@ -91,5 +92,20 @@ fn unwrap_single(hir: &Hir) -> &Hir {
     match &hir.kind {
         HirKind::Begin(exprs) if exprs.len() == 1 => &exprs[0],
         _ => hir,
+    }
+}
+
+/// The description of the one error `syntax`'s analysis collected. The
+/// analysis itself succeeds: a collected error does not end it.
+fn collected_error(syntax: &Syntax) -> String {
+    let mut symbols = SymbolTable::new();
+    let mut arena = BindingArena::new();
+    let mut analyzer = Analyzer::new(&mut symbols, &mut arena);
+    let result = analyzer
+        .analyze(syntax)
+        .unwrap_or_else(|e| panic!("the analysis ended at the error: {e}"));
+    match &result.errors[..] {
+        [error] => error.description(),
+        errors => panic!("expected one collected error, got {errors:?}"),
     }
 }

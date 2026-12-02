@@ -1,6 +1,6 @@
 # Epochs
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 Epochs are Elle's mechanism for making breaking changes to the language while
 preserving backwards compatibility. Each epoch is a numbered version of the
@@ -249,6 +249,10 @@ rewritten in place alongside the tree rules.
 - `--from N` — Read a file that declares no epoch as epoch N. The rewritten
   file still declares none, so it reads as the current epoch.
 
+`--help` and `--list-rules` write to standard output and exit 0. When the
+reader closes the pipe first, as `head` does, each stops there with no
+message.
+
 **Example workflow:**
 
 ```sh
@@ -270,6 +274,10 @@ A `.md` file is a program of its `lisp` fences, and `elle rewrite` rewrites the
 code inside them alone. The prose stays as it is, and the document is never
 folded into a module. A tag the rewrite adds goes at the start of the first
 fence.
+
+Each changed file prints one line with its count of edits, as `N edit(s)
+applied`, `would be applied` under `--dry-run`, or `needed` under `--check`. A
+new epoch tag counts as one edit, whether it replaces an old tag or is added.
 
 ## Adding a new migration
 

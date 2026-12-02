@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-01
 //! Placement pins for the relocation point a `break` opens at the end of the block it leaves.
 //!
 //! docs/impl/region/breakpoint.md
@@ -153,18 +153,65 @@ fn a_break_out_of_a_plain_block_takes_no_replica() {
     // No loop, so the window's count argument holds and the release is hoisted
     // to the block's exit label — a point both paths reach. The point is dead by
     // then (the block has closed), so nothing is replicated and the release
-    // stays single.
+    // stays single. The trap: a call as the block's last form is a tail call,
+    // and a tail call on the fall-through makes the window decline the block.
     let module = compile_to_lir(
         "(begin (def mk (fn () {:type :data :n 1}))
                 (def f (fn (k)
                   (block (let [msg (mk)]
                            (if (= k 1) (break 1) nil)
-                           (get msg :n)))))
+                           (get msg :n)
+                           1))))
                 (f 1))",
     );
     assert!(
         replicated_slots(&module).is_empty(),
         "a release the break window already hoisted to the block's exit was \
          replicated as well — one release is owed, not two",
+    );
+}
+
+#[test]
+fn a_break_before_a_moving_tail_call_releases_what_the_call_moves() {
+    // The tail call after the break moves `a` and `b` into the callee, so their
+    // releases stay behind the call as the ownership move. The break leaves the
+    // block before the call, so on its path the frame still owns both. The
+    // unused `&opt` keeps the call a call: a grafted callee moves nothing.
+    // Counter-factual: the call dropped the break's point, each release ran
+    // behind the call alone, and every call that broke stranded both regions.
+    let module = compile_to_lir(
+        "(begin (def mk (fn () {:type :data :n 1}))
+                (def callee (fn (a b &opt _) 0))
+                (def lk (fn (a b n)
+                  (block (if (= n 1) (break 1) nil)
+                         (callee a b))))
+                (lk (mk) (mk) 1))",
+    );
+    let f = named(&module, "lk");
+    // `a` and `b` claim the local slots of their index.
+    let moved = [0u16, 1];
+    let behind: Vec<u16> = tail_call_blocks_of(f)
+        .flat_map(|(b, at)| {
+            value_releases(b.instrs())
+                .into_iter()
+                .filter(move |&(i, _)| i > at)
+        })
+        .map(|(_, slot)| slot)
+        .collect();
+    let elsewhere: Vec<u16> = released_slots_by_block(f)
+        .into_iter()
+        .filter(|(exits, _)| !exits)
+        .flat_map(|(_, slots)| slots)
+        .collect();
+    assert!(
+        moved.iter().all(|s| behind.contains(s)),
+        "the subject's tail call keeps no release of its moved arguments behind \
+         it (behind {behind:?})",
+    );
+    assert!(
+        moved.iter().all(|s| elsewhere.contains(s)),
+        "a release the tail call keeps behind it took no replica at the break — \
+         each call that breaks strands the argument's region \
+         (elsewhere {elsewhere:?})",
     );
 }

@@ -16,8 +16,6 @@ pub mod ffi;
 pub mod fiber;
 pub mod fiberheap;
 pub mod heap;
-#[cfg(test)]
-pub mod intern;
 pub mod keyword;
 pub mod macroval;
 pub(crate) mod parameter;

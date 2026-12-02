@@ -1,4 +1,4 @@
-// audited: 2026-11-19
+// audited: 2026-12-01
 //! Each Owned subtree's adopt edges: one owner per member, keyed by emit site, under the root's lifetime obligation.
 //!
 //! docs/impl/region/adopt.md
@@ -30,13 +30,11 @@ pub(in crate::hir::region::infer) struct AdoptEdges {
     /// by-value member emits as `AdoptRegion`.
     pub capture: HashMap<HirId, Vec<(Region, Region)>>,
     /// The bindings whose compiled capture cell adopts its stored **content** (a
-    /// `cell ⊇ content` edge, `RegionInfo::cell_content_adopt_bindings`). At each such
-    /// binding's cell-store site the lowerer emits `AdoptCellRegion(cell, content)`,
-    /// linking the content's runtime region into the cell's own region (never unwrapped).
-    /// Only immutable letrec cells reach here — a re-storable cell's content lives
-    /// per rebind, so it is refused. The cell itself is capture-adopted into the
-    /// holding closure via `capture` above, so the whole `closure ⊇ cell ⊇ content`
-    /// chain frees as one subtree.
+    /// `cell ⊇ content` edge, `RegionInfo::cell_content_adopt_bindings`). Only
+    /// immutable letrec cells reach here — a re-storable cell's content lives per
+    /// rebind, so it is refused. No lowerer emits this adopt yet (#1667), so the
+    /// content keeps its own release and reclaims by the cell's free cascade. The
+    /// cell itself is capture-adopted into the holding closure via `capture` above.
     pub cell_content: Vec<Binding>,
 }
 
@@ -265,7 +263,7 @@ pub(in crate::hir::region::infer) fn compute_adopt_edges(
         // because a hard may-store does not build the subtree. CAPTURE edges carry the
         // Lambda's HirId. FUNNEL edges carry their funnel call-site HirId, bucketed only
         // at a retaining store. CELL edges (`cell ⊇ content`) are the immutable letrec
-        // cells (`adoptable_cell`), adopted at the cell store keyed by its binding.
+        // cells (`adoptable_cell`), recorded against the cell's binding.
         let interior_store = store_by_root.get(&root).unwrap_or(&no_edges);
         let interior_capture = capture_by_root.get(&root).unwrap_or(&no_edges);
         let interior_funnel = funnel_by_root.get(&root).unwrap_or(&no_edges);
@@ -455,10 +453,10 @@ pub(in crate::hir::region::infer) fn compute_adopt_edges(
                 out.capture.entry(lambda).or_default().push((src, dst));
             }
         }
-        // A `cell ⊇ content` adopt is emitted at the cell's own store site (not a
-        // `cross_region_refs` node), keyed by the cell's binding: the lowerer emits
-        // `AdoptCellRegion(cell, content)` there. The holding closure capture-adopts the
-        // cell (dst) through `interior_capture` above, so the chain frees as one.
+        // A `cell ⊇ content` adopt is keyed by the cell's binding, because its site is
+        // the cell's own store, not a `cross_region_refs` node. No lowerer emits it yet
+        // (#1667). The holding closure capture-adopts the cell (dst) through
+        // `interior_capture` above.
         for &(_site, src, dst) in interior_cell {
             if owner_of.get(&src) == Some(&dst) && adopted.insert(src) {
                 if let Some(&binding) = cell_binding_of.get(&dst) {

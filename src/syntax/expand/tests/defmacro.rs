@@ -1,5 +1,5 @@
 // audited: 2026-12-01
-//! defmacro registration, the macro? predicate, and a macro body that branches.
+//! defmacro registration, the macro? predicate, a macro body that branches, and a transformer whose eval expands a macro.
 //!
 //! docs/macros.md
 
@@ -128,4 +128,22 @@ fn test_macro_with_conditional_body() {
         let result = expander.expand(call_false, &mut symbols, &mut vm).unwrap();
         assert_eq!(result.to_string(), "42");
     });
+}
+
+/// A transformer that calls `eval` on a form holding a macro call expands that
+/// macro inside its own expansion, so the inner allocation scope opens inside
+/// the outer one and its mint log nests (docs/impl/region/macroscope.md). The
+/// inner form is read from a string, so the outer expansion does not expand it
+/// first. Counter-factual: the mint log did not nest, and a debug build, which
+/// `cargo test` is, panicked with "nested mint log".
+#[test]
+fn a_transformer_eval_expands_a_macro_in_a_nested_scope() {
+    let mut rt = crate::runtime::Runtime::new();
+    let (vm, symbols, cctx) = rt.parts();
+    let src = r#"(eval '(begin (defmacro outer []
+                                (eval (read "(begin (defmacro inner [] 42) (inner))")))
+                              (outer)))"#;
+    let value = crate::pipeline::eval_all(src, symbols, vm, cctx, "<test>")
+        .unwrap_or_else(|e| panic!("{src} must run: {e}"));
+    assert_eq!(value, crate::value::Value::int(42));
 }

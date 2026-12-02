@@ -1,6 +1,6 @@
 # The emitter
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 How the emitter turns frozen LIR into stack bytecode, the sites it records for the JIT, and the operand depth each edge leaves.
 
@@ -138,18 +138,23 @@ target, so no path from the target reads it. Popping a dead cell is free.
 Two kinds of cell can be dead. An orphan is a cell the simulation's register
 map does not name: the residue `ensure_on_top` leaves when it copies a value up
 with `DupN` and the copy is then consumed. A named cell is dead when no later
-instruction reads its register, such as the value `UpdateCapture` pushes back
-for an `assign` whose result nobody uses. Neither kind is always dead. An
-orphan can be the only cell that holds a value a later block reads, such as the
-limit of a loop. So the emitter finds the registers live into each block
-(`live_in`), and the trim pops a cell only when the target does not read it.
+instruction reads its register. Neither kind is always dead. An orphan can be
+the only cell that holds a value a later block reads, such as the limit of a
+loop. So the emitter finds the registers live into each block (`live_in`), and
+the trim pops a cell only when the target does not read it.
 
-An arm that ends in such an `assign` shows why the trim must reach a named
-cell. The arm reaches the merge with an orphan and the pushed-back value on
-top, and the other arm reaches it with neither. If the trim stopped at the
-named cell, the `assign` arm would fix the merge two cells deeper than the other
-arm leaves it, and every later trim would pop two cells the other path never
-pushed.
+An arm that leaves an orphan under a named dead cell shows why the trim must
+reach a named cell. The arm reaches the merge with both cells, and the other
+arm reaches it with neither. If the trim stopped at the named cell, the first
+arm would fix the merge two cells deeper than the other arm leaves it, and
+every later trim would pop two cells the other path never pushed.
+
+`StoreLocal` and `StoreCapture` pop the value they store. `StoreCaptureCell`
+pops the cell, and its value keeps the one cell it held before the store.
+`UpdateCapture` pushes the value back, so where `ensure_on_top` copied the
+value up past the cell, the emitter pops the pushed-back copy and names the
+original again. The lowerer reads the value after the store to release it,
+then discards it, so a store into a cell leaves no cell behind.
 
 The simulation holds only cells the real stack holds. After a `TailCall` that
 is the cells below the call and the call's `dst`: a native callee that

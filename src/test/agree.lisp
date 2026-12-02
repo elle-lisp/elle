@@ -1,13 +1,13 @@
-(elle/epoch 20)
-# audited: 2026-11-29
-## elle test — when two tiers' values agree, and how a `diverge` row renders them.
-## docs/test-runner.md
-## docs/types.md
-##
-## A fragment of one module (see store.lisp).
+(elle/epoch 22)
+; audited: 2026-11-29
+;; elle test — when two tiers' values agree, and how a `diverge` row renders them.
+;; docs/test-runner.md
+;; docs/types.md
+;;
+;; A fragment of one module (see store.lisp).
 
-# The types `=` compares by content. Every other type is a reference type:
-# `=` compares its values by identity, and each tier builds its own.
+; The types `=` compares by content. Every other type is a reference type:
+; `=` compares its values by identity, and each tier builds its own.
 (def data-types
   |:nil :boolean :integer :float :symbol :keyword :native-fn :list :array
    :@array :struct :@struct :string :@string :bytes :@bytes :set :@set :box
@@ -22,8 +22,8 @@
       (= t :@struct) :struct
       t)))
 
-# Each container helper takes the element test as SAME?, so it reads no name
-# defined after it, and `agree?` hands itself down.
+; Each container helper takes the element test as SAME?, so it reads no name
+; defined after it, and `agree?` hands itself down.
 (defn array-agree? [xs ys same?]
   "Do arrays XS and YS hold one count of values that agree pair by pair?"
   (var i 0)

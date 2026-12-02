@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-02
 //! The interpreter's Call-position dispatch by callee kind: native, parameter,
 //! closure and collection, behind the capability gate.
 //!
@@ -171,6 +171,15 @@ impl VM {
                 }
             }
 
+            // One count of this call, which each tier below compares with its
+            // own threshold (docs/impl/jit.md).
+            #[cfg(any(feature = "jit", feature = "mlir"))]
+            let calls = if compiled_room && closure.template.has_lir() {
+                self.count_tier_call(&closure.template)
+            } else {
+                0
+            };
+
             // MLIR tier-2: GPU-eligible functions compiled through LLVM.
             // Checked before Cranelift — MLIR produces better optimized code
             // for numeric functions (LLVM vectorization, LICM, GVN).
@@ -178,7 +187,7 @@ impl VM {
             if compiled_room
                 && self.mlir_enabled
                 && closure.template.has_lir()
-                && self.try_mlir_call(closure, args).is_some()
+                && self.try_mlir_call(closure, args, calls).is_some()
             {
                 self.fiber.call_depth -= 1;
                 self.fiber.call_stack.pop();
@@ -191,7 +200,9 @@ impl VM {
             #[cfg(feature = "jit")]
             if compiled_room && closure.template.has_lir() {
                 let param_depth = self.fiber.param_depth();
-                if let Some(bits) = self.try_jit_call(closure, args, func, param_depth, taken) {
+                if let Some(bits) =
+                    self.try_jit_call(closure, args, func, param_depth, taken, calls)
+                {
                     // Stamped before a park below drains the caller's stack.
                     moves.discharge(taken, &mut self.fiber.stack, caller_base);
                     self.fiber.call_depth -= 1;

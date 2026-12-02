@@ -1,4 +1,4 @@
-// audited: 2026-11-16
+// audited: 2026-12-01
 //! Unit tests for `Signal`: combination, squelch, the named constructors, and the capability bits.
 //!
 //! docs/signals/design.md
@@ -121,19 +121,27 @@ fn test_is_polymorphic() {
     assert!(Signal::polymorphic(0).is_polymorphic());
 }
 
+/// A signal prints `silent` only when it is silent. Otherwise it prints the
+/// parameters it passes on, then its bits as the registry names them. The
+/// counter-factual is a capability bit: `:fs` alone printed `silent`.
 #[test]
-fn test_signal_display() {
-    assert_eq!(format!("{}", Signal::silent()), "silent");
-    assert_eq!(format!("{}", Signal::yields()), "yields");
-    assert_eq!(format!("{}", Signal::errors()), "silent+errors");
-    assert_eq!(format!("{}", Signal::yields_errors()), "yields+errors");
-    assert_eq!(format!("{}", Signal::polymorphic(0)), "polymorphic(0)");
+fn a_signal_prints_every_bit_it_carries() {
+    let shown = |s: Signal| s.to_string();
+    assert_eq!(shown(Signal::silent()), "silent");
+    assert_eq!(shown(Signal::yields()), "{:yield}");
+    assert_eq!(shown(Signal::errors()), "{:error}");
+    assert_eq!(shown(Signal::yields_errors()), "{:error, :yield}");
+    assert_eq!(shown(Signal::ffi_errors()), "{:error, :ffi}");
+    assert_eq!(shown(Signal::polymorphic(0)), "polymorphic(0)");
+    let both = Signal::polymorphic(0).combine(Signal::polymorphic(2));
     assert_eq!(
-        format!("{}", Signal::polymorphic_errors(0)),
-        "polymorphic(0)+errors"
+        shown(both.combine(Signal::errors())),
+        "polymorphic(0,2) {:error}"
     );
-    assert_eq!(format!("{}", Signal::ffi()), "silent+ffi");
-    assert_eq!(format!("{}", Signal::ffi_errors()), "silent+errors+ffi");
+    assert_eq!(shown(Signal::of(SIG_FS)), "{:fs}");
+    assert_eq!(shown(Signal::of(SIG_NET.union(SIG_EXEC))), "{:exec, :net}");
+    assert_eq!(shown(Signal::of(SIG_FUEL)), "{:fuel}");
+    assert_eq!(shown(Signal::of(SIG_TERMINAL)), "{0x400}");
 }
 
 #[test]

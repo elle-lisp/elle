@@ -1,5 +1,5 @@
-(elle/epoch 15)
-# audited: 2026-11-14
+(elle/epoch 20)
+# audited: 2026-12-01
 # A callee's error parks its chain, and every seam that ends the park runs what the frames owed: the leak gauge.
 # docs/impl/region/unwind.md
 #
@@ -115,6 +115,12 @@
 (defn c-allocs []
   (protect (arena/allocs (fn [] (bare 1)))))
 
+# What a host does with the error is a face of its own: arena/allocs passing
+# on a raise that holds nothing, against the same raise under protect alone.
+# The counter-factual leaked 3 objects and 2 regions per raise. The arena/allocs
+# face above measures against c-allocs, which leaked the same, so only this
+# face sees it.
+
 # measurement ──────────────────────────────────────────────────────────────────
 
 (def faces
@@ -123,7 +129,8 @@
    ["a chain under protect" w-protect c-protect]
    ["a cancelled chain" w-cancel c-cancel]
    ["a chain eval discards" w-eval c-eval]
-   ["a chain arena/allocs discards" w-allocs c-allocs]])
+   ["a chain arena/allocs discards" w-allocs c-allocs]
+   ["a raise arena/allocs passes on" c-allocs c-protect]])
 
 (def slack 50)
 

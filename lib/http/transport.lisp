@@ -1,26 +1,26 @@
-(elle/epoch 15)
-# audited: 2026-11-12
-## The TCP and TLS transports, each a framer and a gather over its connection, that every HTTP wire helper reads and writes.
-## docs/stdlib/http/overview.md
-##
-## Loaded via:
-##   (def transport ((import "std/http/transport") :tls tls))
-##
-## :tls is the std/tls module; without it, an https URL raises
-## :tls-not-configured.
-##
-## Exports: {:tcp :tls :open :read-line :exact :write :flush :close
-##           :with-file :test}
+(elle/epoch 22)
+; audited: 2026-12-01
+;; The TCP and TLS transports, each a framer and a gather over its connection, that every HTTP wire helper reads and writes.
+;; docs/stdlib/http/overview.md
+;;
+;; Loaded via:
+;;   (def transport ((import "std/http/transport") :tls tls))
+;;
+;; :tls is the std/tls module; without it, an https URL raises
+;; :tls-not-configured.
+;;
+;; Exports: {:tcp :tls :open :read-line :exact :rest :write :flush :close
+;;           :with-file :test}
 
 (fn [&named tls]
   (def framing ((import "std/framing")))
 
-  ## A transport is a struct of closures over one framer and one gather:
-  ## {:read-line :exact :write :flush :close}. Every wire helper takes a
-  ## transport, so the same code path serves plain TCP ports and TLS
-  ## connections. The framer holds the connection's unread bytes, so a
-  ## connection is read through its transport alone. A write queues its
-  ## value in the gather, and a flush sends the queue in one write.
+  ;; A transport is a struct of closures over one framer and one gather:
+  ;; {:read-line :exact :rest :write :flush :close}. Every wire helper takes a
+  ;; transport, so the same code path serves plain TCP ports and TLS
+  ;; connections. The framer holds the connection's unread bytes, so a
+  ;; connection is read through its transport alone. A write queues its
+  ;; value in the gather, and a flush sends the queue in one write.
 
   (defn read-line-of [f]
     "The next line of framer f as a string, or nil at the end."
@@ -32,6 +32,7 @@
      closes with close."
     {:read-line (fn [] (read-line-of f))
      :exact (fn [n] (framing:exact f n))
+     :rest (fn [] (framing:rest f))
      :write (fn [data] (framing:write g data))
      :flush (fn [] (framing:flush g))
      :close close})
@@ -71,6 +72,9 @@
     ((get t :read-line)))
   (defn t-exact [t n]
     ((get t :exact) n))
+  (defn t-rest [t]
+    "Every byte up to the end of the connection, as bytes."
+    ((get t :rest)))
   (defn t-write [t data]
     ((get t :write) data))
   (defn t-flush [t]
@@ -87,7 +91,7 @@
         (protect (port/close p))
         (thunk (tcp-transport p)))))
 
-  ## ── Tests ─────────────────────────────────────────────────────────────
+  ;; ── Tests ─────────────────────────────────────────────────────────────
 
   (defn run-tests []
     "Sanity checks on a transport's reads: a line, then bytes by count."
@@ -109,6 +113,7 @@
    :open open-transport
    :read-line t-read-line
    :exact t-exact
+   :rest t-rest
    :write t-write
    :flush t-flush
    :close t-close

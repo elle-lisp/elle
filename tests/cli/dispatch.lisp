@@ -1,5 +1,5 @@
-(elle/epoch 18)
-## audited: 2026-11-22
+(elle/epoch 20)
+## audited: 2026-12-01
 ## The binary dispatches its subcommands and its top level: lint, rewrite, --help, and a gated file.
 ## tests/cli/overview.md
 ## src/lint/AGENTS.md
@@ -9,6 +9,10 @@
 
 # A program whose one diagnostic is an error at 2:2: `g` is never bound.
 (def undefined "(elle/epoch 15)\n(g)\n")
+
+# A program whose one diagnostic is a warning: `y` is `@` and never assigned.
+(def warned
+  "(elle/epoch 20)\n(defn f [x]\n  (let [@y x]\n    y))\n(println (f 1))\n")
 
 (defn exits [args code what]
   (let [r (elle-run args)]
@@ -52,6 +56,17 @@
         diagnostics (get (json/parse r:out) "diagnostics")]
     (assert (= (length diagnostics) 1) (string "got " r:out))
     (assert (= (get (first diagnostics) "file") a) (string "got " r:out)))
+
+  # The counter-factual: the status counted the warning --level hid, and exited
+  # 2, and the empty output printed as one blank line.
+  (eprintln "scenario: lint's exit status counts what --level shows")
+  (let [w (write-fixture dir "w.lisp" warned)
+        shown (exits ["lint" w] 2 "lint of a warning")
+        hidden (exits ["lint" "--level" "error" w] 0 "lint --level error")]
+    (assert (not (string/ends-with? shown:out "\n\n"))
+            (string "the text ends in one newline: " shown:out))
+    (assert (= hidden:out "")
+            (string "nothing shown, nothing printed: " hidden:out)))
 
   # Eight names, written in reverse: a listing that happened to come back
   # sorted would pass for the wrong reason.

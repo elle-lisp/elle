@@ -1,6 +1,6 @@
 # Ownership adopts and the root's lifetime obligation
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 The owner edges no store site names, the capture and funnel adopts, and the lifetime obligation a root's single demise must meet.
 
@@ -41,10 +41,9 @@ how the captured binding is materialized (`ownership::capture`):
   sees the cell is held. The runtime realizes it with **`AdoptCellRegion`**,
   which resolves BOTH operands with `region_of`. It never uses
   `result_region_of`, which would unwrap the cell to its content, so a cell's OWN
-  region is named. A second `AdoptCellRegion` at the cell store links the
-  content into the cell (`cell ⊇ content`, `maybe_emit_cell_content_adopt`)
-  where the lifetime obligation admits. Elsewhere the content reclaims by the
-  cell's free-time RC cascade.
+  region is named. The forest also admits a `cell ⊇ content` adopt
+  (`cell_content_adopt_bindings`), which no emit realizes yet (#1667). So the
+  content reclaims by the cell's free-time RC cascade.
 
   Pinned by
   `region::infer::tests::cells::{walk_records_cell_contains_content_for_compiled_letrec_cell,

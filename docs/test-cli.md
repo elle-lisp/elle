@@ -1,6 +1,6 @@
 # Driving the test runner
 
-<!-- audited: 2026-11-23 -->
+<!-- audited: 2026-12-02 -->
 
 Why `elle test` exists, the command line it offers, what it refuses to
 offer, and what is still design.
@@ -99,7 +99,7 @@ an agent would rerun with special flags to obtain, such as `--dump=lir` or
 
 ```
 elle test [paths...]            # run each path, write DB
-  -e 'FORM'                     # run an ad-hoc form; persist it in the index
+  -e 'FORM'                     # run one ad-hoc form; persist it in the index; a second -e is refused
   --promote ID [name]           # render ad-hoc syntax to <corpus>/<name>.lisp (flat; name suggested from analysis)
   --corpus DIR                  # durable corpus root to scan and promote into (default tests/)
   --changed                     # incremental: skip unaffected forms

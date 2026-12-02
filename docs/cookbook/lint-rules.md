@@ -1,6 +1,6 @@
 # Adding a New Lint Rule
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-12-01 -->
 
 Linting operates on HIR trees. Rules live in [src/lint/rules.rs](../../src/lint/rules.rs); the
 tree walker lives in [src/hir/lint.rs](../../src/hir/lint.rs).
@@ -31,6 +31,7 @@ pub const WARNINGS: &[LintCode] = &[
     MUTABLE_BINDING_NEVER_ASSIGNED,
     UNUSED_BINDING,
     NON_TAIL_SELF_RECURSION,
+    ARGUMENT_PLACED_TWICE,
     MY_RULE,
 ];
 ```
@@ -160,6 +161,9 @@ them:
 | `E003` | `unterminated-form` | A form the reader reached end of input inside. |
 | `E004` | `compile-error` | A failure raised by a compiler pass. |
 | `E005` | `syntax-error` | Source the reader could not parse. |
+| `E006` | `misplaced-def` | A `def` or `var` that does not stand directly in a body. |
+| `E007` | `read-before-initialization` | A direct read of a binding whose initializer is still running. |
+| `E008` | `mixed-mutability` | A `def` of a name that another `def` in its scope binds with the other mutability. |
 
 `LintCode::for_error_kind` ([src/lint/diagnostics.rs](../../src/lint/diagnostics.rs)) maps an `ErrorKind` to
 one of these, and the lint CLI, `compile/diagnostics`, and the LSP all read it
@@ -167,22 +171,23 @@ one of these, and the lint CLI, `compile/diagnostics`, and the LSP all read it
 test holds this table and `diagnostics::ERRORS` in step.
 
 `W001` is unclaimed and no rule raises it, so the table has no row for it.
-Use `W007+` for new warnings, `E006+` for a new error, and `I003+` for a new
+Use `W007+` for new warnings, `E009+` for a new error, and `I003+` for a new
 hint.
 
 ### How linting runs
 
 1. `Linter::lint_str()` (in [src/lint/cli.rs](../../src/lint/cli.rs)) calls `analyze_file()` to
-   get the file's HIR.
-2. It creates a `HirLinter` and calls
-   `hir_linter.lint(&analysis.hir, symbols, &analysis.arena)`.
+   get the file's HIR and the errors the analysis collected. Each error becomes
+   a diagnostic under the code `LintCode::for_error_kind` gives it.
+2. It calls `lint::lint_analysis` ([src/lint/mod.rs](../../src/lint/mod.rs)), which creates a
+   `HirLinter` and calls `hir_linter.lint(&analysis.hir, symbols, &analysis.arena)`.
 3. `HirLinter::check()` recursively walks the HIR tree, calling rule
    functions that push `Diagnostic`s.
-4. The LSP ([src/lsp/state.rs](../../src/lsp/state.rs)) uses the same `HirLinter` for real-time
-   diagnostics.
+4. The LSP ([src/lsp/state.rs](../../src/lsp/state.rs)) calls the same `lint_analysis` for
+   real-time diagnostics.
 
-The expander's `W006` findings travel with the analysis, and the lint CLI,
-`compile/diagnostics` and the LSP report them beside the `HirLinter`'s.
+The expander's `W006` findings travel with the analysis, and `lint_analysis`
+reports them beside the `HirLinter`'s.
 
 ---
 

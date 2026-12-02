@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-02
 //! WASM backend: LIR → WASM emission and Wasmtime execution.
 //!
 //! docs/impl/wasm.md
@@ -122,10 +122,10 @@ fn has_toplevel_redefinition(source: &str, source_name: &str) -> bool {
 ///
 /// Order is preserved: the pending expression run is flushed (emitted as one
 /// `ev/run`) before each def, so a spawn and its join in the same expression run
-/// share one scheduler session. Definitions are detected conservatively (any
-/// `def*`/`var`/`signal`/`include`/`*/def*` head), so a macro that expands to a
-/// `def` is treated as one — better to leave a form at top level than to nest a
-/// binding wrongly. Unparseable source falls back to a single scheduled thunk.
+/// share one scheduler session. A form is a definition when its head is `signal`,
+/// starts with `def`, `var` or `include`, or holds `/def`. Leaving a macro so
+/// named at top level does less harm than nesting a binding wrongly.
+/// Unparseable source falls back to a single scheduled thunk.
 fn build_scheduled_toplevel(source: &str, source_name: &str) -> String {
     // Source text in, source text out: the tree only picks the split points,
     // so it gets its own heap and dies with it.

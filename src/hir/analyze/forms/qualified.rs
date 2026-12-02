@@ -11,7 +11,8 @@ impl<'a> Analyzer<'a> {
     /// Desugar a qualified symbol like `a:b:c` to nested `get` calls:
     /// `(get (get a :b) :c)`.
     ///
-    /// The first segment is resolved as a variable (local or global).
+    /// The first segment is resolved as a variable (local or global), and is a
+    /// read before initialization where a plain read of it would be one.
     /// Each subsequent segment becomes a keyword argument to `get`, and its
     /// spelling is recorded in the memo, because no keyword token spells it.
     /// All synthesized HIR nodes carry the original symbol's span.
@@ -36,11 +37,15 @@ impl<'a> Analyzer<'a> {
             .lookup(first, scopes)
             .or_else(|| self.lookup(first, &[]));
         let mut result = match found {
+            Some(binding) if self.uninitialized_here(binding) => {
+                self.collect_error(span.locate(LError::read_before_init(first)));
+                return Ok(Hir::error(*span));
+            }
             Some(binding) => Hir::silent(HirKind::Var(binding), *span),
             None => {
                 let suggestions = self.suggest_similar(first);
-                let error = span.undefined_var_suggest(first, suggestions);
-                return Ok(self.accumulate_error(error, span));
+                self.collect_error(span.undefined_var_suggest(first, suggestions));
+                return Ok(Hir::error(*span));
             }
         };
 

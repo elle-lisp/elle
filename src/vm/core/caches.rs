@@ -1,4 +1,4 @@
-// audited: 2026-11-23
+// audited: 2026-12-02
 //! The VM's caches keyed by a code object's bytecode address, and the pins that keep each key's code region alive.
 //!
 //! docs/impl/jit.md
@@ -210,11 +210,21 @@ impl VM {
         self.closure_call_counts.record(heap, t)
     }
 
-    /// Record a call of the code object `t` and return whether it is hot:
-    /// called at least the JIT threshold's number of times (ten by default;
-    /// `(vm/config-set :jit N)` sets it).
-    pub fn record_closure_call(&mut self, t: &crate::value::ClosureTemplate) -> bool {
-        self.count_closure_call(t) >= self.runtime_config.jit.threshold()
+    /// Count an interpreted non-tail call of the code object `t` once, for
+    /// every compiled tier this run has on, and answer the count. With no tier
+    /// on, nothing reads a count, so none is taken and the answer is 0. A
+    /// build with neither tier has no caller.
+    #[cfg(any(feature = "jit", feature = "mlir"))]
+    pub(crate) fn count_tier_call(&mut self, t: &crate::value::ClosureTemplate) -> usize {
+        #[cfg(feature = "mlir")]
+        let mlir = self.mlir_enabled;
+        #[cfg(not(feature = "mlir"))]
+        let mlir = false;
+        if mlir || self.runtime_config.jit.enabled() {
+            self.count_closure_call(t)
+        } else {
+            0
+        }
     }
 
     /// The call count of the function at `bytecode_ptr`, or 0 when no count

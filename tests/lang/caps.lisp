@@ -1,15 +1,12 @@
-(elle/epoch 13)
-# audited: 2026-09-28
-# ── Capability enforcement tests ───────────────────────────────────────
-#
-# Tests for the "capabilities down" model: fiber/new :deny, fiber/caps,
-# and runtime enforcement of withheld capabilities.
-#
-# Note: arithmetic (+, -, etc.) is stdlib closures over %-intrinsic
-# instructions, and no capability gate sees an instruction. Use primitives
-# like `length`, `type-of`, `first` for enforcement tests.
-#
+(elle/epoch 20)
+# audited: 2026-12-01
+# A fiber's :deny set withholds capabilities from it and from its children, and a call it withholds does not run.
 # docs/signals/capabilities.md
+# docs/signals/mediation.md
+#
+# Arithmetic is stdlib closures over %-intrinsic instructions, and no
+# capability gate sees an instruction. So each enforcement case calls a
+# primitive such as `length`.
 
 # ── Phase 1: Infrastructure ───────────────────────────────────────────
 
@@ -46,7 +43,7 @@
 # Narrowing composes transitively
 (let [outer (fiber/new (fn []
                          (let [inner (fiber/new (fn [] (fiber/caps)) |:error|
-                               :deny |:ffi|)]
+                                       :deny |:ffi|)]
                            (fiber/resume inner))) |:error| :deny |:io|)]
   (let [result (fiber/resume outer)]
     (assert (not (result :io)) "grandchild lacks :io (from parent)")
@@ -96,15 +93,32 @@
 # Mask-interaction: denied + not masked = denial propagates
 (let [outer (fiber/new (fn []
                          (let [inner (fiber/new (fn [] (length "x")) 0
-                               :deny |:error|)]
+                                       :deny |:error|)]
                            (fiber/resume inner))) |:error|)]
   (let [result (fiber/resume outer)]
     (assert (= (fiber/status outer) :paused) "denial propagates to grandparent")))
 
+# Mask-interaction: denied, and no mask on the way names the bit. The denial
+# reaches the scheduler, which refuses it at the call, so the refusal leaves
+# the child as an error that carries the denial. The counter-factual answers
+# the denial with nil: `subprocess/system` reads nil as the return of
+# `subprocess/exec` and raises a type error, which the parent sees instead.
+(defn exec-true []
+  (subprocess/system "true" []))
+(let [f (fiber/new exec-true |:error| :deny |:exec|)
+      result (fiber/resume f)]
+  (assert (= (fiber/status f) :paused) "the child waits at the refused call")
+  (assert (fiber/signaled? f :error)
+          "the refusal reaches the parent as an error")
+  (assert (= (get result :error) :capability-denied)
+          "the parent reads the denial, not a type error")
+  (assert (= (get result :primitive) "subprocess/exec")
+          "and it names the call the scheduler refused"))
+
 # Nesting: two levels of deny compose
 (let [outer (fiber/new (fn []
                          (let [inner (fiber/new (fn [] (length "x")) |:error|
-                               :deny |:error|)]
+                                       :deny |:error|)]
                            (fiber/resume inner))) |:error| :deny |:io|)]
   (let [result (fiber/resume outer)]
     (assert (= (fiber/status outer) :dead) "outer completes normally")

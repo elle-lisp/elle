@@ -1,0 +1,2 @@
+# Keep each call of the subject a call, so the call path counts it.
+graft = false

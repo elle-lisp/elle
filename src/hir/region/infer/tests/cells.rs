@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-01
 //! Capture cells: when a scope mints one, what a cell contains, and where its release lands.
 //!
 //! docs/impl/region/cells.md
@@ -184,8 +184,8 @@ fn capture_edge_points_at_cell_region_not_content() {
     // capture records NO `cross_region_refs` edge, so `capture_containment_edges`
     // re-derives it, and it must point at the CELL region, not `leaf`'s content.
     // Paired with the walk's `cell ⊇ content` edge, external uniqueness then sees the
-    // true chain `closure ⊇ cell ⊇ content`, which the emit realizes with
-    // `AdoptCellRegion`.
+    // true chain `closure ⊇ cell ⊇ content`. The emit realizes its `closure ⊇ cell`
+    // half with `AdoptCellRegion`.
     //
     // Counter-factual: resolving a capture through `binding_source_regions[leaf]` —
     // the CONTENT region — reads the edge `closure ⊇ content`, skipping the cell

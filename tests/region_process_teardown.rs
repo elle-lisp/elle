@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-12-01
 //! The process-teardown contract: after a run, every region frees by its count reaching zero.
 //!
 //! docs/impl/region/rules.md
@@ -165,21 +165,34 @@ fn region_class_histogram(
     hist
 }
 
-fn per_compile_growth_one(label: &str, src: &str) {
+/// The live-region histogram after one warm-up compile of `src`, and after `n`
+/// more compiles in the same runtime, which is then torn down. The warm-up
+/// absorbs any one-time lazy init, so the difference is steady-state
+/// per-compile residue, not first-call setup.
+fn histograms_over_compiles(
+    src: &str,
+    n: usize,
+) -> (
+    std::collections::BTreeMap<String, usize>,
+    std::collections::BTreeMap<String, usize>,
+) {
     let mut rt = Runtime::new();
-    let n: usize = 20;
-    let (base, after) = {
+    let histograms = {
         let (vm, symbols, cctx) = rt.parts();
-        // One warm-up compile absorbs any one-time lazy init, so the delta is
-        // steady-state per-compile residue, not first-call setup.
         let _ = compile_file(src, symbols, cctx, "<census>").expect("compiles");
         let base = region_class_histogram(vm.heap());
         for _ in 0..n {
             let _ = compile_file(src, symbols, cctx, "<census>").expect("compiles");
         }
-        let after = region_class_histogram(vm.heap());
-        (base, after)
+        (base, region_class_histogram(vm.heap()))
     };
+    let _ = rt.teardown();
+    histograms
+}
+
+fn per_compile_growth_one(label: &str, src: &str) {
+    let n: usize = 20;
+    let (base, after) = histograms_over_compiles(src, n);
 
     let mut total: i64 = 0;
     let mut classes: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
@@ -199,5 +212,4 @@ fn per_compile_growth_one(label: &str, src: &str) {
         total as f64 / n as f64,
         parts.join(", ")
     );
-    let _ = rt.teardown();
 }

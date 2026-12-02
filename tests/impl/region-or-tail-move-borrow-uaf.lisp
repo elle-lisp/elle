@@ -1,4 +1,8 @@
-(elle/epoch 12)
+(elle/epoch 20)
+# audited: 2026-12-01
+# A borrowed value behind an (or borrowed fresh) phi, passed as a tail-call argument, is released once on either arm.
+# docs/impl/region/rules.md
+#
 # Counterfactual: a BORROWED value behind an `(or borrowed fresh)` phi, passed as a
 # TAIL-CALL ARGUMENT to an owned-param callee, is over-released — use-after-free.
 #
@@ -32,8 +36,10 @@
 # ── subject A: the minimal witness (borrow arm always taken) ──────────
 # `sink` ignores its arg and returns an immediate, so the only region that can be
 # freed is the MOVED arg's. `v` is an owned param with no later use — released
-# value-based at the tail call, the release that over-frees a borrowed arg.
-(defn sink (v)
+# value-based at the tail call, the release that over-frees a borrowed arg. The
+# unused `&opt` keeps every call of `sink` a call: the graft refuses a callee
+# with one, and a grafted `sink` leaves no tail call to move an argument into.
+(defn sink (v &opt _)
   0)
 
 # `s` is captured BY VALUE into two closures. `tick` tail-moves `(or s @{})` into
@@ -116,5 +122,28 @@
   (assign m (%add m 1)))
 (assert (= (get shared :x) 42)
         "a struct passed through (protect (te (or state @{}))) was over-released")
+
+# ── subject E: a CAPTURED nil takes the fresh arm (balance from above) ──
+# Subject C's `s` is an owned local, so its call takes no mint. Here `s` is a
+# captured upvalue holding nil: the argument reads as borrowed, the call mints
+# it a reference, and the value-gated mint lands on the fresh `@{}`. The
+# callee's release consumes the mint, and the fresh value's own release must
+# still run. Counter-factual: that release sat in the dead block past the
+# TailCall, and every call left the fresh struct's region behind. The trap: a
+# direct call of mk-tick proves `s` nil, and the fold reduces the `or` to its
+# fresh arm, so nothing is borrowed. The value use keeps `s` unknown.
+(defn mk-tick (s)
+  (fn () (sink (or s @{}))))
+(def make-tick mk-tick)
+(def fresh-tick (make-tick nil))
+
+(def before-captured (arena/region-count))
+(var q 0)
+(while (%lt q 500)
+  (fresh-tick)
+  (assign q (%add q 1)))
+
+(assert (%lt (%sub (arena/region-count) before-captured) 50)
+        "the FRESH arm of an (or captured-nil fresh) tail-moved arg leaked")
 
 (println "region-or-tail-move-borrow-uaf: ok")

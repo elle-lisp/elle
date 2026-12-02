@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-01
+; audited: 2026-12-02
 ; The runner's residue ledger, part 2 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/impl/jit-medium-instructions.lisp" :residue 0]
@@ -54,6 +54,7 @@
 ["tests/impl/nested-loop-inner-invariant.lisp" :residue 26]
 ["tests/impl/orphan-double-pop.lisp" :residue 0]
 ["tests/impl/param-fiber-inherit.lisp" :residue 0]
+["tests/impl/place-once.lisp" :residue 9]
 ["tests/impl/ratchet-cpu-timing.lisp" :residue 0]
 ["tests/impl/recur-after-tail-call-guardfree.lisp" :residue 0]
 ["tests/impl/recur-after-yield-guardfree.lisp" :residue 2]
@@ -81,6 +82,8 @@
 ["tests/impl/region-break-skip.lisp" :residue 0]
 ["tests/impl/region-break-skip-uaf.lisp" :residue 0]
 ["tests/impl/region-break-tail-carry.lisp" :residue 5]
+["tests/impl/region-break-tail-moved-uaf.lisp" :residue 0]
+["tests/impl/region-break-tail-moved.lisp" :residue 0]
 ["tests/impl/region-break-tail-carry-uaf.lisp" :residue 7]
 ["tests/impl/region-break-transfer.lisp" :residue 3]
 ["tests/impl/region-break-transfer-uaf.lisp" :residue 6001]

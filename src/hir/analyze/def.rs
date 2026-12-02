@@ -4,7 +4,6 @@
 //! docs/bindings.md
 
 use super::*;
-use crate::error::LResult;
 use crate::syntax::Syntax;
 
 mod site;
@@ -53,27 +52,19 @@ impl<'a> Analyzer<'a> {
     }
 
     /// Record that a `def` in the current scope binds `key` with the given
-    /// mutability. Every `def` of a name in one scope agrees.
-    pub(super) fn declare(
-        &mut self,
-        key: &NameKey,
-        name: &str,
-        mutable: bool,
-        span: &Span,
-    ) -> LResult<()> {
+    /// mutability. Every `def` of a name in one scope agrees, and a `def` that
+    /// disagrees is an error that does not stop it binding.
+    pub(super) fn declare(&mut self, key: &NameKey, name: &str, mutable: bool, span: &Span) {
         let Some(scope) = self.scopes.last_mut() else {
-            return Ok(());
+            return;
         };
-        match scope.declared.get(key) {
-            Some(&(first, at)) if first != mutable => Err(span.compile_err(format!(
-                "'{}' is defined both mutable and immutable in one scope (first at {})",
-                name, at
-            ))),
-            Some(_) => Ok(()),
-            None => {
-                scope.declared.insert(key.clone(), (mutable, *span));
-                Ok(())
-            }
+        let (first, at) = *scope
+            .declared
+            .entry(key.clone())
+            .or_insert((mutable, *span));
+        if first != mutable {
+            let error = LError::mixed_mutability(name, at.to_source_loc());
+            self.collect_error(span.locate(error));
         }
     }
 }

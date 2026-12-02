@@ -1,6 +1,6 @@
 # The embedded blob
 
-<!-- audited: 2026-10-21 -->
+<!-- audited: 2026-12-01 -->
 
 The boot image a release executable carries: the two-stage build that embeds
 it, and how a start finds its bytes.
@@ -20,7 +20,9 @@ The Makefile builds twice. Stage 1 is an ordinary release build in
 that file. [build.rs](../../../build.rs) hands the path to the library, and
 [blob.rs](../../../src/image/boot/blob.rs) compiles the blob in with
 `include_bytes!`. Every release cargo call in the Makefile that links the
-default-feature library passes the same variable.
+default-feature library passes the same variable. A cargo feature would not
+do: `make qa` and `make test` build with `--all-features`, which would embed
+the blob in every build they make, or fail where no stage 1 blob exists.
 
 Stage 1 has a target directory of its own because cargo keeps one build of a
 library per profile and feature set. A change to the variable rebuilds that

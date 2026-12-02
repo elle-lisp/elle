@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-01
 // A CI job that records runs publishes the store it recorded them in, so a red
 // job is read with a query rather than out of its log.
 //
@@ -111,19 +111,24 @@ fn every_job_that_records_a_run_uploads_its_store() {
             "{where_} uploads its store without a retention window"
         );
 
-        // The state directory the job names is the directory it has to upload.
-        // A job that uploads some other path ships an artifact that imports as
-        // nothing, and reports success doing it.
-        let state = field(&body, "ELLE_STATE")
-            .unwrap_or_else(|| panic!("{where_} records runs and names no ELLE_STATE"));
+        // The runner keeps its store in the `elle` directory of the state
+        // directory the job names, and that store is what the job has to
+        // upload. A job that uploads some other path ships an artifact that
+        // imports as nothing, and reports success doing it.
+        let state = field(&body, "XDG_STATE_HOME")
+            .unwrap_or_else(|| panic!("{where_} records runs and names no XDG_STATE_HOME"));
         let dir = state
             .rsplit_once("}}/")
             .map(|(_, tail)| tail.to_string())
             .unwrap_or(state);
-        assert!(
-            !dir.is_empty() && upload.contains(&dir),
-            "{where_} points ELLE_STATE at `{dir}` and uploads something else:\n{upload}"
-        );
+        for kept in ["elle-tests.db", "cas"] {
+            let path = format!("{dir}/elle/{kept}");
+            assert!(
+                !dir.is_empty() && upload.lines().any(|line| line.trim() == path),
+                "{where_} points XDG_STATE_HOME at `{dir}` and does not upload \
+                 `{path}`:\n{upload}"
+            );
+        }
     }
 }
 

@@ -1,6 +1,6 @@
-(elle/epoch 19)
-## audited: 2026-11-29
-## `elle rewrite --list-rules` prints every migration rule under the epoch that adds it and that epoch's summary.
+(elle/epoch 20)
+## audited: 2026-12-01
+## `elle rewrite --list-rules` prints each migration rule under the epoch that adds it, and stops quietly at a closed pipe.
 ## tests/cli/overview.md
 ## docs/epochs.md
 
@@ -63,5 +63,18 @@
 # author of a pattern whose head names a macro nothing at all.
 (eprintln "scenario: epoch 20 names a change no rule carries")
 (between "binding pattern" "\nepoch 20: " nil)
+
+# A reader that closes the pipe first, as `head` does. `true` exits at once,
+# and the sleep lets it, so the first write meets a pipe no process reads. The
+# counter-factual panicked: "failed printing to stdout: Broken pipe".
+(eprintln "scenario: a closed pipe stops --list-rules and --help quietly")
+(each flag ["--list-rules" "--help"]
+  (let [script (string "{ sleep 0.2; '" elle "' rewrite " flag
+                       "; echo \"exit=$?\" >&2; } | true")
+        r (run-binary "/bin/sh" ["-c" script])]
+    (assert (string/contains? r:err "exit=0")
+            (string flag " at a closed pipe: " r:err))
+    (assert (not (string/contains? r:err "panicked"))
+            (string flag " panicked at a closed pipe: " r:err))))
 
 (eprintln "all rewrite-rules scenarios passed")

@@ -1,12 +1,14 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# The runner's residue ledger, part 5 of 9: the regions each isolated child's teardown leaves alive.
+(elle/epoch 22)
+; audited: 2026-12-02
+; The runner's residue ledger, part 5 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/impl/region-tail-merged-pair-uaf.lisp" :residue 4]
 ["tests/impl/region-tail-move-arg.lisp" :residue 0]
 ["tests/impl/region-tail-move-borrow-uaf.lisp" :residue 0]
 ["tests/impl/region-tail-move-toplevel-uaf.lisp" :residue 0]
 ["tests/impl/region-tail-operand-arm.lisp" :residue 0]
+["tests/impl/region-tail-operand-bound-uaf.lisp" :residue 1801]
+["tests/impl/region-tail-operand-bound.lisp" :residue 0]
 ["tests/impl/region-tail-operand-arm-uaf.lisp" :residue 0]
 ["tests/impl/region-tail-operand-arm-uaf-syncjit.lisp" :residue 0]
 ["tests/impl/region-tail-operand-later.lisp" :residue 0]
@@ -36,22 +38,28 @@
 ["tests/impl/region-userfn-clique-callresult-noleak.lisp" :residue 0]
 ["tests/impl/region-userfn-clique-noleak.lisp" :residue 0]
 ["tests/impl/region-variadic-tail-forward-uaf.lisp" :residue 0]
+["tests/impl/region-view-leak.lisp" :residue 0]
 ["tests/impl/region-view-owner-uaf.lisp" :residue 0]
+["tests/impl/region-view-uaf.lisp" :residue 0]
 ["tests/impl/region-withtraits-slice-uaf.lisp" :residue 0]
 ["tests/impl/region-yield-frame.lisp" :residue 0]
 ["tests/impl/rest-args-reclaim.lisp" :residue 0]
 ["tests/impl/sched-completion-records.lisp" :residue 44]
 ["tests/impl/sched-report.lisp" :residue 0]
+["tests/impl/sched-spawn-scaling.lisp" :residue 0]
 ["tests/impl/send-lir.lisp" :residue 0]
 ["tests/impl/size-count.lisp" :residue 0]
 ["tests/impl/snapdiff.lisp" :residue 0]
 ["tests/impl/spawn-config-region.lisp" :residue 0]
+["tests/impl/spawn-handle-copy.lisp" :residue 0]
+["tests/impl/spawn-origin.lisp" :residue 0]
 ["tests/impl/squelch-tail-restart-leak.lisp" :residue 0]
 ["tests/impl/stdlib-hof-cost.lisp" :residue 0]
 ["tests/impl/string-push-value.lisp" :residue 11]
 ["tests/impl/sync-keys.lisp" :residue 0]
 ["tests/impl/tailcall-reclaim.lisp" :residue 0]
-["tests/impl/telemetry-jit-yield.lisp" :residue 575]
+["tests/impl/telemetry-jit-yield.lisp" :residue 578 :note
+ "each closure the std/http modules export adds to the count"]
 ["tests/impl/tier.lisp" :residue 0]
 ["tests/impl/trace.lisp" :residue 0]
 ["tests/impl/typed-int-ops.lisp" :residue 0]

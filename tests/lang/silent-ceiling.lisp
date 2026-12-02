@@ -1,10 +1,10 @@
-(elle/epoch 15)
-# audited: 2026-10-05
-# ── silent!: compile-time enforcement ─────────────────────────────────
+(elle/epoch 20)
+# audited: 2026-12-01
+# A ceiling from silent! or attune! bounds a body's inferred signal, and a body that exceeds it does not compile.
+# docs/signals/inference.md
 #
 # (silent!) is (attune! ||), the empty ceiling: the body's inferred signal
 # must be empty, :error included, and any excess bit is a compile error.
-# docs/signals/inference.md
 
 # ── Should compile: silent! with pure control flow ───────────────────
 
@@ -45,37 +45,55 @@
 # as a list, and the analyzer takes it as the set it spells.
 (def [quoted-ok? _]
   (protect (eval '(defn bad-add [x y]
-                   (attune! ||)
-                   (+ x y)))))
+                    (attune! ||)
+                    (+ x y)))))
 (assert (not quoted-ok?) "a quoted (attune! ||) rejects arithmetic")
 (assert (first (protect (eval '(defn always [x]
-                                (attune! ||)
-                                x))))
+                                 (attune! ||)
+                                 x))))
         "a quoted (attune! ||) accepts a silent body")
 
 # ── Compile-time rejection: yield ────────────────────────────────────
 
 (def [ok2? _]
   (protect (eval '(defn bad-yield []
-                   (silent!)
-                   (yield 1)))))
+                    (silent!)
+                    (yield 1)))))
 (assert (not ok2?) "silent! rejects yield at compile time")
 
 # ── Compile-time rejection: I/O ──────────────────────────────────────
 
 (def [ok3? _]
   (protect (eval '(defn bad-io [x]
-                   (silent!)
-                   (println x)))))
+                    (silent!)
+                    (println x)))))
 (assert (not ok3?) "silent! rejects I/O at compile time")
 
 # ── Compile-time rejection: a parameter's signal passed on ───────────
 
 (def [ok6? _]
   (protect (eval '(defn bad-call [f]
-                   (silent!)
-                   (f)))))
+                    (silent!)
+                    (f)))))
 (assert (not ok6?) "silent! rejects a call to an unbounded parameter")
+
+# ── Compile-time rejection: a relay keeps its callee's own bits ──────
+#
+# relay passes its parameter g on to a callee whose signal propagates g and
+# adds a yield of its own. Counter-factual: inference took only the
+# propagation from such a call, so relay inferred no yield, and quiet compiled
+# under its ceiling and yielded when it ran. The control relays to a callee
+# with no bits of its own. A call through a parameter may raise an arity
+# error, so the ceiling admits :error.
+
+(assert (not (compiles? "(defn noisy-apply [g x] (yield 1) (g x))
+                         (defn relay [g x] (noisy-apply g x))
+                         (defn quiet [] (attune! :error) (relay (fn [y] y) 5))"))
+        "the ceiling rejects a relay whose callee yields on its own")
+(assert (compiles? "(defn apply1 [g x] (g x))
+                    (defn relay [g x] (apply1 g x))
+                    (defn quiet [] (attune! :error) (relay (fn [y] y) 5))")
+        "the ceiling admits a relay whose callee adds nothing")
 
 # ── Several ceilings: the body must fit each ─────────────────────────
 #
@@ -98,11 +116,11 @@
 
 (def [ok4? _]
   (protect (eval '(defn bad-mutual []
-                   (silent!)
-                   (letrec [foo (fn (n) (if (%eq n 0) 0 (bar (%sub n 1))))
-                            bar (fn (n)
-                                  (if (%eq n 0) (first (list)) (foo (%sub n 1))))]
-                     (foo 3))))))
+                    (silent!)
+                    (letrec [foo (fn (n) (if (%eq n 0) 0 (bar (%sub n 1))))
+                             bar (fn (n)
+                                   (if (%eq n 0) (first (list)) (foo (%sub n 1))))]
+                      (foo 3))))))
 (assert (not ok4?) "silent! rejects a signal reached through a mutual cycle")
 
 # The same cycle with no raiser in it must still compile — convergence must not
@@ -110,10 +128,10 @@
 
 (def [ok5? _]
   (protect (eval '(defn good-mutual []
-                   (silent!)
-                   (letrec [foo (fn (n) (if (%eq n 0) 0 (bar (%sub n 1))))
-                            bar (fn (n) (if (%eq n 0) 1 (foo (%sub n 1))))]
-                     (foo 3))))))
+                    (silent!)
+                    (letrec [foo (fn (n) (if (%eq n 0) 0 (bar (%sub n 1))))
+                             bar (fn (n) (if (%eq n 0) 1 (foo (%sub n 1))))]
+                      (foo 3))))))
 (assert ok5? "silent! accepts a mutual cycle that raises nothing")
 
 (println "all silent! compile-time enforcement tests passed")

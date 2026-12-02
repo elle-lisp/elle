@@ -1,4 +1,4 @@
-// audited: 2026-09-29
+// audited: 2026-12-01
 //! Per-compile region growth: what compiling the same source again in one runtime may add.
 //!
 //! docs/impl/region/rules.md
@@ -35,10 +35,9 @@ fn per_compile_region_growth() {
         ("assert macro     ", "(assert (= (+ 1 1) 2) \"ok\")"),
         ("when macro       ", "(when (= 1 1) 2)"),
         ("defn macro       ", "(defn f [x] (+ x 1))"),
-        // A FILE-LOCAL macro's transformer is not shared with the master, so
-        // its compiled closure adds one Closure+ClosureTemplate region per
-        // compile. It is per transformer compile, not per call: one call and
-        // three calls both read +1.
+        // A FILE-LOCAL macro reads zero too: the last clone of its transformer
+        // cell drops with the compile's expander and releases the closure
+        // (`a_file_local_macro_transformer_is_released_per_compile`).
         ("defmacro+1call   ", "(defmacro m [x] x) (m 5)"),
         ("defmacro+3calls  ", "(defmacro m [x] x) (m 1) (m 2) (m 3)"),
         // A primitive that allocates inside a transformer body (`string`
@@ -78,12 +77,21 @@ fn macro_scope_reclaim_does_not_overfree_caches() {
     }
 }
 
+/// The growth of the live regions in `class` over `n` compiles of `src`, after
+/// one warm-up compile that absorbs the transformer's first compile.
+fn class_growth(src: &str, class: &str, n: usize) -> i64 {
+    let (base, after) = histograms_over_compiles(src, n);
+    let count = |h: &std::collections::BTreeMap<String, usize>| *h.get(class).unwrap_or(&0) as i64;
+    count(&after) - count(&base)
+}
+
 /// Each prelude macro's transformer must be compiled ONCE and shared across the
-/// per-compile `Expander` clones via an `Rc<RefCell<…>>` cell on the persistent
-/// compilation-cache master, so repeated compiles add NO
-/// `Closure`/`ClosureTemplate` regions. Recompiling the transformer into a fresh
-/// region per compile would orphan it when the clone drops (`Value` is `Copy`,
-/// no decref), accumulating regions in any VM that compiles many sources.
+/// per-compile `Expander` clones through the `TransformerCell` every clone of
+/// its definition holds on the compilation-cache master, so repeated compiles
+/// add NO `Closure`/`ClosureTemplate` regions. Recompiling the transformer into
+/// a fresh region per compile would orphan it when the clone drops (`Value` is
+/// `Copy`, no decref), accumulating regions in any VM that compiles many
+/// sources.
 ///
 /// The gate reads the transformer class alone (`Closure`/`ClosureTemplate`), so
 /// growth in another class does not move it; `per_compile_region_growth` reads
@@ -93,31 +101,35 @@ fn macro_scope_reclaim_does_not_overfree_caches() {
 /// regions (a per-compile transformer recompile would add ≈2 each).
 #[test]
 fn macro_transformer_is_not_recompiled_per_compile() {
-    let mut rt = Runtime::new();
-    let src = "(assert (= (+ 1 1) 2) \"ok\")";
     let n = 20;
-    let closure_growth = {
-        let (vm, symbols, cctx) = rt.parts();
-        // Warm-up compile absorbs the one-time first transformer compile; after
-        // it, a shared transformer adds no further closure regions.
-        let _ = compile_file(src, symbols, cctx, "<leak>").expect("compiles");
-        let base = *region_class_histogram(vm.heap())
-            .get("Closure+ClosureTemplate")
-            .unwrap_or(&0) as i64;
-        for _ in 0..n {
-            let _ = compile_file(src, symbols, cctx, "<leak>").expect("compiles");
-        }
-        *region_class_histogram(vm.heap())
-            .get("Closure+ClosureTemplate")
-            .unwrap_or(&0) as i64
-            - base
-    };
-    let _ = rt.teardown();
+    let growth = class_growth(
+        "(assert (= (+ 1 1) 2) \"ok\")",
+        "Closure+ClosureTemplate",
+        n,
+    );
     assert_eq!(
-        closure_growth, 0,
-        "prelude-macro transformer re-compiled per compile: {closure_growth} \
+        growth, 0,
+        "prelude-macro transformer re-compiled per compile: {growth} \
          closure regions leaked over {n} compiles — the cache cell is no longer \
          shared across Expander clones"
+    );
+}
+
+/// A file-local macro has no cell on the master, so each compile compiles its
+/// transformer again. The cell's last clone drops with that compile's expander,
+/// and the drop releases the transformer's region.
+///
+/// The counter-factual: a cell that never released kept one
+/// `Closure`/`ClosureTemplate` region per compile, so a long-lived VM that
+/// compiles sources with local macros (the LSP, the REPL, an in-process runner)
+/// grew without bound.
+#[test]
+fn a_file_local_macro_transformer_is_released_per_compile() {
+    let n = 20;
+    let growth = class_growth("(defmacro m [x] x) (m 5)", "Closure+ClosureTemplate", n);
+    assert_eq!(
+        growth, 0,
+        "a file-local transformer kept {growth} closure regions over {n} compiles"
     );
 }
 
@@ -141,21 +153,9 @@ fn macro_transformer_is_not_recompiled_per_compile() {
 /// Pair regions would leak per compile.
 #[test]
 fn macro_expansion_output_pairs_are_reclaimed() {
-    let mut rt = Runtime::new();
     let src = "(when true 1)";
     let n = 20;
-    let pair_growth = {
-        let (vm, symbols, cctx) = rt.parts();
-        // Warm-up compile absorbs the one-time transformer compile; after it, a
-        // flat compiler adds no further Pair regions per compile.
-        let _ = compile_file(src, symbols, cctx, "<leak>").expect("compiles");
-        let base = *region_class_histogram(vm.heap()).get("Pair").unwrap_or(&0) as i64;
-        for _ in 0..n {
-            let _ = compile_file(src, symbols, cctx, "<leak>").expect("compiles");
-        }
-        *region_class_histogram(vm.heap()).get("Pair").unwrap_or(&0) as i64 - base
-    };
-    let _ = rt.teardown();
+    let pair_growth = class_growth(src, "Pair", n);
     assert_eq!(
         pair_growth, 0,
         "macro expansion leaked {pair_growth} Pair regions over {n} compiles of \

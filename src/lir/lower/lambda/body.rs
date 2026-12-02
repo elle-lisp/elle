@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! Lambda body compilation: state save and restore, environment layout, and the body frozen as a function of its own.
 //!
 //! src/lir/lower/overview.md
@@ -88,10 +88,6 @@ impl<'a> Lowerer<'a> {
         // Reassigned-local slots are this function's local index space (per-
         // function, like `region_to_slot`), so reset for the new body.
         let saved_reassigned_local_slots = std::mem::take(&mut self.reassigned_local_slots);
-        // `lower_define` and `lower_letrec` set the function context before they
-        // lower a lambda initializer. Take it here; the body gets it back below.
-        let saved_function_binding = self.current_function_binding.take();
-        let saved_function_params = self.current_function_params.take();
         // The self-recursive binding of THIS lambda body: the binding this lambda
         // captures as `CaptureKind::Recursive` (a same-binding self-edge, classified
         // in src/hir/analyze/scopes.rs). A reference to it inside the body — in value OR
@@ -201,9 +197,6 @@ impl<'a> Lowerer<'a> {
             }
         }
 
-        // Give the body back the function context taken above.
-        self.current_function_binding = saved_function_binding;
-        self.current_function_params = saved_function_params.clone();
         // This body's self-reference resolves to the executing closure (value
         // path). Set before lowering the body; restored below.
         self.current_self_binding = this_self_binding;
@@ -279,9 +272,6 @@ impl<'a> Lowerer<'a> {
         head.entry = Label(0);
         head.num_regs = num_regs;
         head.signal = lambda.inferred_signals;
-
-        self.current_function_binding = None;
-        self.current_function_params = None;
 
         // Record this lambda's merged slots while `region_to_table` still holds
         // its slots (restored to the parent's below). Empty unless a builder-idiom

@@ -1,8 +1,10 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# The runner's residue ledger, part 1 of 9: the regions each isolated child's teardown leaves alive.
+(elle/epoch 22)
+; audited: 2026-12-02
+; The runner's residue ledger, part 1 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/cli/argv.lisp" :residue 0]
+["tests/cli/aws-codegen-rest.lisp" :residue 0]
+["tests/cli/aws-codegen-rpc.lisp" :residue 0]
 ["tests/cli/boot-parity.lisp" :residue 0]
 ["tests/cli/boot-policy.lisp" :residue 0]
 ["tests/cli/deep-recursion.lisp" :residue 0]
@@ -10,6 +12,12 @@
 ["tests/cli/dispatch.lisp" :residue 0]
 ["tests/cli/dump.lisp" :residue 10]
 ["tests/cli/ffi-worker.lisp" :residue 0]
+["tests/cli/image-bytes.lisp" :residue 0]
+["tests/cli/land-failures.lisp" :residue 0]
+["tests/cli/land-ledger.lisp" :residue 0]
+["tests/cli/land-refusals.lisp" :residue 0]
+["tests/cli/land-replay.lisp" :residue 0]
+["tests/cli/land-watch.lisp" :residue 0]
 ["tests/cli/lsp.lisp" :residue 0]
 ["tests/cli/macro-fuel.lisp" :residue 0]
 ["tests/cli/meta-origin.lisp" :residue 0]

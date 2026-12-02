@@ -92,6 +92,17 @@ impl LError {
             ErrorKind::UnterminatedForm { form, detail } => {
                 format!("unterminated {} ({})", form, detail)
             }
+            ErrorKind::MisplacedDef { form, place } => format!(
+                "a {} binds only directly in a body, and this one stands in {}",
+                form, place
+            ),
+            ErrorKind::ReadBeforeInit { name } => {
+                format!("'{}' referenced before its initialization", name)
+            }
+            ErrorKind::MixedMutability { name, first } => format!(
+                "'{}' is defined both mutable and immutable in one scope (first at {})",
+                name, first
+            ),
             ErrorKind::RuntimeError { message } => format!("Runtime error: {}", message),
             ErrorKind::ExecutionError { message } => format!("Execution error: {}", message),
             ErrorKind::UncaughtException { message } => {

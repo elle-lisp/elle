@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-01
 //! Emitting the operator, region-refcount and parameter-frame instructions.
 //!
 //! src/lir/emit/overview.md
@@ -176,15 +176,23 @@ impl Emitter {
             }
 
             InstrRef::StoreCaptureCell { cell, value } => {
-                self.ensure_on_top(*cell);
-                self.ensure_on_top(*value);
+                // The value keeps the one cell it held before the store
+                // (src/lir/emit/overview.md). `UpdateCapture` pops the value
+                // and the cell, then pushes the value back.
+                let held = self.reg_to_stack.get(value).copied();
+                self.ensure_binary_on_top(*cell, *value);
                 self.bytecode.emit(Instruction::UpdateCapture);
-                // Unlike the other stores, UpdateCapture pushes the value
-                // back after popping it and the cell — lower_set reads it,
-                // so there is no auto-pop here.
-                self.pop(); // value (consumed by UpdateCapture, re-pushed)
-                self.pop(); // cell (consumed by UpdateCapture)
-                self.push_reg(*value);
+                self.pop(); // value
+                self.pop(); // cell
+                match held {
+                    // `ensure_binary_on_top` copied the value up past the
+                    // cell, so its original still stands: drop the copy.
+                    Some(pos) if self.stack.get(pos) == Some(value) => {
+                        self.bytecode.emit(Instruction::Pop);
+                        self.reg_to_stack.insert(*value, pos);
+                    }
+                    _ => self.push_reg(*value),
+                }
             }
 
             InstrRef::LoadResumeValue { dst } => {

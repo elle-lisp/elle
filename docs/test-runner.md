@@ -1,6 +1,6 @@
 # Agent-First Test Runner
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-12-01 -->
 
 How a run executes: each file compiled, isolated, gated, run on every tier its
 build carries, and recorded honestly.
@@ -18,6 +18,9 @@ compiled** — Source → Reader → … → Bytecode → VM, with whole-module 
 analysis, run at runtime); testing through it would exercise a path real code
 never takes while *failing to exercise the file-compilation path we most need to
 protect*.
+
+A `.md` path is a literate document. The runner compiles the code in its
+`lisp` fences and none of its prose, as `elle FILE.md` runs it.
 
 With **one form per file** ([test-corpus](test-corpus.md)), `file == test == unit`, so
 per-form granularity and file-path fidelity coincide for free: compile the file,
@@ -357,15 +360,13 @@ artifacts go to the CAS for every form, not as BLOBs. Neither is captured today
 
 #### CAS asset capture
 
-> **Status: `--dump` capture is OMITTED in the runner.** The
-> per-file `(compile/dumps …)` pass is the single largest contributor to the
-> corpus-run region leak (~28k regions/file) that OOMs `make smoke`, and the
-> dumps are not byte-deterministic across compiles (absolute `@`-HirIds from a
-> process-global counter), so they would not even CAS-dedup. Until the
-> underlying per-compile region leak is root-caused and fixed, `capture-dumps`
-> is a no-op: no `compile/dumps` call, no dump `asset` rows, no CAS dump files.
-> stdout/stderr capture (below) is unaffected — it rides the per-form execution,
-> not the extra dump compile.
+> **Status: `--dump` capture is OMITTED in the runner.** Three dumps, `lir`,
+> `defuse` and `regions`, differ between two compiles of one source: the LIR
+> names the runtime region each literal is materialized into, and each compile
+> mints new ones. So the dumps would not CAS-dedup, and `capture-dumps` is a
+> no-op: no `compile/dumps` call, no dump `asset` rows, no CAS dump files.
+> stdout/stderr capture (below) rides the per-form execution, not the dump
+> compile.
 
 The store lives in [src/test](../src/test), and it reads one compiler entry
 point:

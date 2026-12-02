@@ -73,6 +73,24 @@ fn test_rewrite_no_epoch_tag_injects_one() {
     );
 }
 
+// Counter-factual: the tag was counted as the removal of the old tag and the
+// insert of the new one, so a file whose one change is its tag reported two
+// edits applied.
+#[test]
+fn a_new_epoch_tag_counts_as_one_edit() {
+    let body = "(println 1)\n";
+    let tagged = format!("(elle/epoch {})\n{body}", CURRENT_EPOCH - 1);
+    for source in [tagged.as_str(), body] {
+        let (new_source, count) = rewrite_file(source, "<test>").unwrap().unwrap();
+        assert_eq!(
+            new_source,
+            format!("(elle/epoch {CURRENT_EPOCH})\n{body}"),
+            "the tag is the only change"
+        );
+        assert_eq!(count, 1, "{source:?}");
+    }
+}
+
 // --- the token-level pass (docs/impl/lexicon.md) ---
 
 /// The source `edits` produce when applied.

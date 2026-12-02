@@ -1,3 +1,8 @@
+// audited: 2026-12-01
+//! `VM::call_closure`, a closure run from Rust on the current fiber, and the heap a native allocates on.
+//!
+//! docs/impl/vm.md
+
 use super::*;
 use crate::primitives::register_primitives;
 use crate::symbol::SymbolTable;
@@ -10,25 +15,27 @@ fn make_vm_with_primitives() -> (VM, SymbolTable) {
     (vm, symbols)
 }
 
+/// A VM with the primitives and the prelude, and the closure `src` evaluates
+/// to on it.
+fn closure_of(src: &str) -> (VM, Value) {
+    let (mut vm, mut symbols) = make_vm_with_primitives();
+    let arena = crate::syntax::SyntaxArena::mint(vm.heap());
+    let mut expander = crate::syntax::Expander::on_vm(&mut vm);
+    expander.set_arena(arena);
+    expander.set_eval_meta(crate::primitives::build_primitive_meta(&mut symbols));
+    expander.load_prelude(&mut symbols, &mut vm).unwrap();
+    let syntax = crate::reader::read_syntax(arena, src, "<test>").unwrap();
+    let closure =
+        crate::pipeline::eval_syntax(syntax, &mut expander, &mut symbols, &mut vm).unwrap();
+    assert!(closure.as_closure().is_some(), "{src} is a closure");
+    (vm, closure)
+}
+
 /// Verify that call_closure with a trivial identity closure returns the argument.
 #[test]
 fn test_call_closure_identity() {
-    use crate::pipeline::eval_syntax;
-    use crate::syntax::Expander;
-
-    let (mut vm, mut symbols) = make_vm_with_primitives();
-    let arena = crate::syntax::SyntaxArena::mint(vm.heap());
-    let mut expander = Expander::on_vm(&mut vm);
-    expander.set_arena(arena);
-    expander.load_prelude(&mut symbols, &mut vm).unwrap();
-
-    // Compile (fn (x) x) to a closure
-    let syntax = crate::reader::read_syntax(arena, "(fn (x) x)", "<test>").unwrap();
-    let closure_val = eval_syntax(syntax, &mut expander, &mut symbols, &mut vm).unwrap();
-    assert!(closure_val.as_closure().is_some(), "should be a closure");
-
-    let arg = Value::int(42);
-    let result = vm.call_closure(closure_val, &[arg]).unwrap();
+    let (mut vm, closure_val) = closure_of("(fn (x) x)");
+    let result = vm.call_closure(closure_val, &[Value::int(42)]).unwrap();
     assert_eq!(result, Value::int(42));
 }
 
@@ -36,24 +43,32 @@ fn test_call_closure_identity() {
 #[test]
 fn test_call_closure_error_propagation() {
     crate::value::arena::with_test_region(|| {
-        use crate::pipeline::eval_syntax;
-        use crate::syntax::Expander;
-
-        let (mut vm, mut symbols) = make_vm_with_primitives();
-        let arena = crate::syntax::SyntaxArena::mint(vm.heap());
-        let mut expander = Expander::on_vm(&mut vm);
-        expander.set_arena(arena);
-        expander.set_eval_meta(crate::primitives::build_primitive_meta(&mut symbols));
-        expander.load_prelude(&mut symbols, &mut vm).unwrap();
-
-        // Compile (fn () (error "boom")) — always errors
-        let syntax =
-            crate::reader::read_syntax(arena, r#"(fn () (error "boom"))"#, "<test>").unwrap();
-        let closure_val = eval_syntax(syntax, &mut expander, &mut symbols, &mut vm).unwrap();
-        assert!(closure_val.as_closure().is_some(), "should be a closure");
-
+        let (mut vm, closure_val) = closure_of(r#"(fn () (error "boom"))"#);
         let result = vm.call_closure(closure_val, &[]);
         assert!(result.is_err(), "should propagate error from closure body");
+    });
+}
+
+/// A closure that suspends cannot park under `call_closure`, which answers an
+/// error. Trait dispatch runs a method this way, and a method that calls a
+/// primitive its fiber is denied suspends on the denial. The refused park
+/// leaves no frames on the fiber. Counter-factual: the host took the signal
+/// out and left the park standing, so the fiber kept the refused frames and
+/// the delivery ledger kept the park's funding.
+#[test]
+fn a_suspension_call_closure_refuses_leaves_no_frames() {
+    crate::value::arena::with_test_region(|| {
+        let (mut vm, closure_val) = closure_of("(fn () (yield 1) 2)");
+        let result = vm.call_closure(closure_val, &[]);
+        assert!(result.is_err(), "a suspension is refused with an error");
+        assert!(
+            vm.fiber.suspended.is_none(),
+            "the refused frames leave the fiber"
+        );
+        assert!(
+            !vm.fiber.delivery.resume_unfunded(),
+            "and so does the refused park's funding"
+        );
     });
 }
 
@@ -94,19 +109,7 @@ fn test_native_alloc_visible_on_vm_heap() {
 #[test]
 #[ignore = "counterfactual — run manually to verify assertion strength"]
 fn test_call_closure_counterfactual() {
-    use crate::pipeline::eval_syntax;
-    use crate::syntax::Expander;
-
-    let (mut vm, mut symbols) = make_vm_with_primitives();
-    let arena = crate::syntax::SyntaxArena::mint(vm.heap());
-    let mut expander = Expander::on_vm(&mut vm);
-    expander.set_arena(arena);
-    expander.load_prelude(&mut symbols, &mut vm).unwrap();
-
-    let syntax = crate::reader::read_syntax(arena, "(fn (x) x)", "<test>").unwrap();
-    let closure_val = eval_syntax(syntax, &mut expander, &mut symbols, &mut vm).unwrap();
-    assert!(closure_val.as_closure().is_some(), "should be a closure");
-
+    let (mut vm, closure_val) = closure_of("(fn (x) x)");
     let result = vm.call_closure(closure_val, &[Value::int(42)]).unwrap();
     // This should fail — intentionally wrong:
     assert_eq!(result, Value::int(99), "counterfactual: should fail here");

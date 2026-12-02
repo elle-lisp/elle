@@ -1,6 +1,6 @@
 # Lint
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-12-01 -->
 
 The linter's diagnostic type, its codes, its rules, and the `elle lint`
 command.
@@ -53,7 +53,8 @@ one extension it takes from a directory. The arguments are linted in the order
 given, so two runs over the same tree print the same output.
 
 `--format text`, the default, prints each diagnostic as a line, the message
-under it, and the suggestions under that:
+under it, and the suggestions under that, and prints nothing when it has no
+diagnostic to show:
 
 ```text
 src/a.lisp:4:2 error: undefined-variable
@@ -65,8 +66,9 @@ location's own file. `--format json` prints one object whose `diagnostics`
 array holds each diagnostic with its `file`, `severity`, `code`, `rule`,
 `message`, `line`, `column` and `suggestions`.
 
-The command exits 1 on an error diagnostic, 2 on warnings alone, and 0
-otherwise. It also exits 1, with the reason on stderr, when:
+The exit status counts only the diagnostics at or above `--level`. The command
+exits 1 on an error diagnostic, 2 on warnings alone, and 0 otherwise. It also
+exits 1, with the reason on stderr, when:
 
 - no path is given;
 - a path names nothing;

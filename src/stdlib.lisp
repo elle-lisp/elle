@@ -1139,12 +1139,13 @@
                   :message "not a sequence"})))))
 
 (defn distinct [coll]
-  "Keep the first occurrence of each element. Type-preserving, an empty input
-   included: an array gives an array, an @array an @array, and a list a list.
-   A :distinct trait method, or :iter with :empty and :conj, carries a
-   collection of any other kind. The result holds the kept elements, and it
-   never keeps the input alive."
-  (let [seen @{}
+  "Keep the first occurrence of each element. Two elements are one when a set
+   holds them as one: [1] and @[1] are, and so are 1 and 1.0. Type-preserving,
+   an empty input included: an array gives an array, an @array an @array, and
+   a list a list. A :distinct trait method, or :iter with :empty and :conj,
+   carries a collection of any other kind. The result holds the kept
+   elements, and it never keeps the input alive."
+  (let [seen @||
         m (trait/op coll :distinct)]
     (letrec [dist-list (fn (lst acc)
                          (if (empty? lst)
@@ -1152,7 +1153,7 @@
                            (if (has? seen (first lst))
                              (dist-list (rest lst) acc)
                              (begin
-                               (put seen (first lst) true)
+                               (add seen (first lst))
                                (dist-list (rest lst) (pair (first lst) acc))))))]
       (cond
         m (m coll)
@@ -1164,7 +1165,7 @@
               (while (< i (length coll))
                 (let [x (get coll i)]
                   (unless (has? seen x)
-                    (put seen x true)
+                    (add seen x)
                     (push result x)))
                 (assign i (+ i 1))))
             (if (mutable? coll) result (freeze result)))

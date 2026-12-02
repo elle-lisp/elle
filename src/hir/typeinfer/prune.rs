@@ -1,4 +1,7 @@
+// audited: 2026-12-01
 //! Type-directed dead-arm pruning for `(match (type-of x) …)`.
+//!
+//! docs/impl/memory.md
 //!
 //! A `(type-of x)` dispatch routes on `x`'s runtime type: each keyword-literal
 //! arm (`:array`, `(or :set :@set)`, `:fiber`, …) runs only when `x` has that
@@ -32,16 +35,16 @@
 //! taken from facts that cannot lie:
 //!   - literals (`[…]`/`{…}`/`|…|`/numbers/strings/keywords/`()`), whose HIR
 //!     constructor pins the `type-of` keyword exactly;
-//!   - a call to a binding that is an actual **primitive** (`is_primitive`, set
-//!     only by `bind_primitives`) with a concrete declared `RetType` — a
-//!     user binding that merely *shadows* a primitive name is excluded, so its
-//!     `RetType` is never read (that would mis-type the value → an unsound prune);
+//!   - a call to the binding the runtime supplies under a primitive's name
+//!     (`is_supplied`) with a concrete declared `RetType` — a user binding
+//!     that merely *shadows* a primitive name is excluded, so its `RetType` is
+//!     never read (that would mis-type the value → an unsound prune);
 //!   - immutable, unmutated `Var` aliases of the above (followed to a fixpoint).
 //!
 //! Anything else leaves the scrutinee's type unknown and prunes nothing —
 //! under-pruning is always safe (the arm survives), over-pruning is a UAF. The
 //! keyword mapping (`keyword_of_rettype`) is fixed by `Value::type_name`
-//! (`value/heap/objimpl.rs`, `value/repr/accessors.rs`) — the same strings every
+//! (`value/heap/objimpl.rs`, `value/repr/accessors/typename.rs`) — the same strings every
 //! `(type-of x)` dispatch matches on. A non-keyword arm (a wildcard `_`, a bound
 //! variable, a guard-only arm) is never a "type-keyword arm" and is never pruned,
 //! so a catch-all always survives; pruning that would empty a match is declined
@@ -53,8 +56,8 @@
 //! region/escape analyses all see the pruned tree.
 //!
 //! It runs **before** `functionalize` (driven from `hir::regularize`): once
-//! functionalize hoists a prebound/captured arm-local binding (the each macro's
-//! `(def @cur seq)`) to the enclosing scope's cell layout, removing the arm would
+//! functionalize hoists a prebound/captured arm-local binding (a `def` in the
+//! arm's body) to the enclosing scope's cell layout, removing the arm would
 //! orphan that hoisted cell and leave a reference the lowerer cannot resolve.
 //! Pruning the dead arm first means functionalize never sees it.
 
@@ -203,7 +206,7 @@ fn classify_init(h: &Hir, arena: &BindingArena) -> Option<InitKw> {
         HirKind::Var(b) => Some(InitKw::Alias(*b)),
         HirKind::MakeCell { value } | HirKind::Return { value } => classify_init(value, arena),
         // A call to a genuine primitive with a concrete declared return type. The
-        // `is_primitive` gate is what makes reading the name's `RetType` sound — a
+        // `is_supplied` gate is what makes reading the name's `RetType` sound — a
         // user binding shadowing the name is excluded (its `RetType` would be a
         // lie). This is how a collection literal (`[…]` → `(array …)`,
         // `RetType::Array`) and `io/wait`/`->array` (also `RetType::Array`) get a
@@ -211,7 +214,7 @@ fn classify_init(h: &Hir, arena: &BindingArena) -> Option<InitKw> {
         HirKind::Call { func, .. } => {
             let callee = unwrap_callee_binding(func)?;
             let bi = arena.get(callee);
-            if !bi.is_primitive || !bi.is_immutable || bi.is_mutated {
+            if !bi.is_supplied() {
                 return None;
             }
             let def = crate::primitives::registration::def_by_symbol(bi.name)?;

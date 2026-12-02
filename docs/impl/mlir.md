@@ -1,6 +1,6 @@
 # MLIR Backend
 
-<!-- audited: 2026-10-23 -->
+<!-- audited: 2026-12-02 -->
 
 A tier-2 path that compiles a hot numeric function through MLIR and LLVM, in place of the Cranelift JIT.
 
@@ -85,20 +85,21 @@ to MLIR `Value`s.
 Comparisons emit `arith.cmpi` (returns `i1`) immediately followed by
 `arith.extui` to `i64`. Branches compare the cond reg to `0` with
 `cmpi ne` rather than truncating to `i1` — `trunci` would take the
-low bit and read e.g. `2` as false.
+low bit and read `2`, for example, as false.
 
 ## VM integration
 
 `VM::try_mlir_call` ([mlir_entry.rs](../../src/vm/mlir_entry.rs)) is
-consulted on every closure call that reaches the compiled tiers. It:
+consulted on every non-tail call the interpreter makes to a closure with LIR.
+It:
 
 1. Skips non-`is_gpu_candidate` closures (cheap field check).
 2. Returns the cached engine result if available.
 3. Returns early if the closure is in the rejection set.
-4. Reads the closure call counter, and proceeds only once it reaches the
-   MLIR threshold in the VM's runtime configuration. The JIT path owns the
-   counter and counts only while the JIT is enabled, which an `mlir` build
-   starts without, so an adaptive policy never reaches its threshold (#1419).
+4. Reads the count `call_inner` took of this call, and proceeds only once it
+   reaches the MLIR threshold in the VM's runtime configuration. `call_inner`
+   counts a call once, before it asks either compiled tier, so the count
+   grows whether or not the JIT is on.
 5. Runs `is_mlir_cpu_eligible` (full instruction walk).
 6. Compiles via `MlirCache::compile`, caches the engine under the closure's
    bytecode with a pin on its code region, and invokes.
@@ -151,6 +152,9 @@ the cache would run the old function's engine on the new function's
 arguments. An entry takes its key from its pin and never takes one beside it.
 `VM::clear_code_pins` empties both tables before teardown releases the process
 roots, and keeps the context.
+
+The cache counts its compiles, and counts apart the ones that produced no
+engine. The rig's `mlir/stats` reads the counts ([rig](../../rig/overview.md)).
 
 The cache lives on the VM and is `unsafe impl Send + Sync` because
 the VM is single-threaded; the engine and context are never accessed

@@ -1,13 +1,13 @@
-(elle/epoch 20)
-# audited: 2026-11-12
-## Server-sent events: the client streams, the event parser, and the response builder.
-## docs/stdlib/http/overview.md
-##
-## Loaded via:
-##   (def sse ((import "std/http/sse") :url url :transport transport :wire wire
-##             :chunked chunked))
-##
-## Exports: {:get :post :response :format-event :test}
+(elle/epoch 22)
+; audited: 2026-12-01
+;; Server-sent events: the client streams, the event parser, and the response builder.
+;; docs/stdlib/http/overview.md
+;;
+;; Loaded via:
+;;   (def sse ((import "std/http/sse") :url url :transport transport :wire wire
+;;             :chunked chunked))
+;;
+;; Exports: {:get :post :response :format-event :test}
 
 (fn [&named url transport wire chunked]
   (def parse-url url:parse-url)
@@ -22,7 +22,7 @@
   (def build-request-headers wire:build-request-headers)
   (def read-status-line wire:read-status-line)
   (def read-headers wire:read-headers)
-  (def read-body wire:read-body)
+  (def read-response-body wire:read-response-body)
   (def chunked? chunked:chunked?)
   (def chunk-size chunked:chunk-size)
 
@@ -38,7 +38,7 @@
      or nil for comments and unparseable input."
     (cond
       (empty? line) nil
-      (string/starts-with? line ":") nil  # comment
+      (string/starts-with? line ":") nil  ; comment
       true
         (let [colon (string/find line ":")]
           (cond
@@ -86,7 +86,7 @@
                       :phase :chunk-data
                       :message "unexpected EOF reading chunk data"}))
             (assign buf (string buf (string data))))
-          (t-read-line t)  # consume trailing CRLF after chunk data
+          (t-read-line t)  ; consume trailing CRLF after chunk data
           (assign buf (sse-drain-buffered-lines buf on-line))))))
 
   (defn sse-for-each-body-line [t headers on-line]
@@ -244,7 +244,8 @@
                            (error {:error :http-error
                                    :reason :sse-bad-status
                                    :status status-line:status
-                                   :body (read-body t resp-headers)
+                                   :body (read-response-body t resp-headers
+                                           status-line:status "POST")
                                    :message "SSE POST: non-2xx response"}))))))
                |:yield|))
 
@@ -286,11 +287,11 @@
        :body (fn [write-chunk]
                (body-fn (fn [evt] (write-chunk (format-sse-event evt)))))}))
 
-  ## ── Tests ─────────────────────────────────────────────────────────────
+  ;; ── Tests ─────────────────────────────────────────────────────────────
 
   (defn run-tests []
     "Sanity checks on SSE field parsing, dispatch and formatting."
-    # SSE: field parsing
+    ; SSE: field parsing
     (let [f (sse-parse-field "event: update")]
       (assert (= f:field "event") "sse-parse-field event name"))
     (let [f (sse-parse-field "data: hello")]
@@ -306,7 +307,7 @@
               "sse-parse-field colonless line is field")
       (assert (= f:value "") "sse-parse-field colonless value is empty"))
 
-    # SSE: sse-handle-line dispatches events on blank lines
+    ; SSE: sse-handle-line dispatches events on blank lines
     (let [events @[]
           state @{:event-type nil :data-lines @[] :last-id nil :retry nil}]
       (defn collect [e]
@@ -315,9 +316,9 @@
       (sse-handle-line state "data: one" collect)
       (sse-handle-line state "data: two" collect)
       (sse-handle-line state "id: 42" collect)
-      (sse-handle-line state "" collect)  # dispatch
+      (sse-handle-line state "" collect)  ; dispatch
       (sse-handle-line state "data: alone" collect)
-      (sse-handle-line state "" collect)  # dispatch (no event, inherits id)
+      (sse-handle-line state "" collect)  ; dispatch (no event, inherits id)
       (assert (= (length events) 2) "sse-handle-line: 2 events")
       (let [e0 (get events 0)]
         (assert (= e0:event "ping") "SSE event name")
@@ -327,9 +328,9 @@
         (assert (= e1:event "message") "SSE default event type")
         (assert (= e1:id "42") "SSE id persists across events")))
 
-    # SSE: an id holding NUL is ignored, and any other id is kept.
-    # The counter-factual is a check for the digit 0, which drops
-    # `id: 10` and keeps an id that holds NUL.
+    ; SSE: an id holding NUL is ignored, and any other id is kept.
+    ; The counter-factual is a check for the digit 0, which drops
+    ; `id: 10` and keeps an id that holds NUL.
     (let [events @[]
           state @{:event-type nil :data-lines @[] :last-id nil :retry nil}]
       (defn collect [e]
@@ -345,7 +346,7 @@
               "SSE id holding the digit 0 is kept")
       (assert (= (get (get events 1) :id) "10") "SSE id holding NUL is ignored"))
 
-    # SSE: format-sse-event round-trips basics
+    ; SSE: format-sse-event round-trips basics
     (assert (= (format-sse-event {:event "message" :data "hi"}) "data: hi\n\n")
             "format-sse-event default event skips 'event:' line")
     (assert (= (format-sse-event {:event "tick" :data "1" :id "a"})
@@ -356,7 +357,7 @@
     (assert (= (format-sse-event {:retry 5000}) "retry: 5000\n\n")
             "format-sse-event retry-only event")
 
-    # SSE: parse + format round-trip
+    ; SSE: parse + format round-trip
     (let [events @[]
           state @{:event-type nil :data-lines @[] :last-id nil :retry nil}
           wire (format-sse-event {:event "tick" :data "hello" :id "7"})]
@@ -368,7 +369,7 @@
         (assert (= e:data "hello") "SSE round-trip: data")
         (assert (= e:id "7") "SSE round-trip: id")))
 
-    # SSE: sse-response builds a chunked streaming response
+    ; SSE: sse-response builds a chunked streaming response
     (let [resp (sse-response (fn [send]
                                (send {:data "first"})
                                (send {:event "tick" :data "1"})))]

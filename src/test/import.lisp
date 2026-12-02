@@ -1,10 +1,10 @@
-(elle/epoch 20)
-# audited: 2026-11-29
-## elle test — merging another store's runs into this one: the run key, the
-## rows that follow a run, and the CAS bytes.
-## docs/test-store.md
-##
-## A fragment of one module (see store.lisp).
+(elle/epoch 22)
+; audited: 2026-11-29
+;; elle test — merging another store's runs into this one: the run key, the
+;; rows that follow a run, and the CAS bytes.
+;; docs/test-store.md
+;;
+;; A fragment of one module (see store.lisp).
 
 (defn insert-sql [verb table cols]
   "An INSERT over COLS, binding ?1..?N in their order."
@@ -28,14 +28,14 @@
   (let [[ok? rows] (protect (sqlite:query src sql params))]
     (if ok? rows (if (missing-table? rows) [] (error rows)))))
 
-# ── which run a foreign row is ───────────────────────────────────────
-# A run's id is a row number, and every store mints the same numbers, so the
-# id cannot say which run a row is. The key can: the runner mints one per run
-# (docs/test-store.md) and it travels with the row.
-#
-# A run recorded before the key existed carries none. Deriving one from the row
-# itself keeps a repeat import of that store a no-op, which is the property the
-# key is here for.
+; ── which run a foreign row is ───────────────────────────────────────
+; A run's id is a row number, and every store mints the same numbers, so the
+; id cannot say which run a row is. The key can: the runner mints one per run
+; (docs/test-store.md) and it travels with the row.
+;
+; A run recorded before the key existed carries none. Deriving one from the row
+; itself keeps a repeat import of that store a no-op, which is the property the
+; key is here for.
 (defn source-run-key [r]
   (or (get r :run_key)
       (string "keyless:"
@@ -43,7 +43,7 @@
                             (get r :host) "|" (get r :worktree) "|"
                             (get r :argv))))))
 
-# ── what one import did ──────────────────────────────────────────────
+; ── what one import did ──────────────────────────────────────────────
 (defn new-tally []
   @{:runs 0 :results 0 :assets 0 :cas 0 :absent 0 :present 0})
 
@@ -54,14 +54,14 @@
 (defn plural [n what]
   (string n " " what (if (= n 1) "" "s")))
 
-# ── the CAS ──────────────────────────────────────────────────────────
-# An address is the content, so a file this store already holds is that file
-# and the copy is skipped. Bytes the foreign CAS does not carry leave the asset
-# row pointing at an address that reads as soon as the bytes arrive.
-#
-# A copy is not part of the run's transaction. A run that fails to land can
-# therefore leave its bytes behind, which costs disk and nothing else: an
-# address nothing references is never read.
+; ── the CAS ──────────────────────────────────────────────────────────
+; An address is the content, so a file this store already holds is that file
+; and the copy is skipped. Bytes the foreign CAS does not carry leave the asset
+; row pointing at an address that reads as soon as the bytes arrive.
+;
+; A copy is not part of the run's transaction. A run that fails to land can
+; therefore leave its bytes behind, which costs disk and nothing else: an
+; address nothing references is never read.
 (defn copy-cas [far-cas addr tally]
   (let [here (string cas-dir "/" addr)
         there (string far-cas "/" addr)]
@@ -73,7 +73,7 @@
           (bump tally :cas 1))
         (bump tally :absent 1)))))
 
-# ── one run's rows ───────────────────────────────────────────────────
+; ── one run's rows ───────────────────────────────────────────────────
 (defn insert-run [conn r]
   "Append one foreign run under its key and answer the local id it landed at,
    or nil when this store already holds that run."
@@ -118,10 +118,10 @@
                  (concat [run-id] (row-values row (rest cols)))))
   nil)
 
-# One run is one transaction. A run already here is the commit of nothing,
-# which keeps the two paths one shape. The transaction is what makes the key
-# safe: an import that dies partway would otherwise leave the run row it wrote
-# first, and every later import would read that run as already merged.
+; One run is one transaction. A run already here is the commit of nothing,
+; which keeps the two paths one shape. The transaction is what makes the key
+; safe: an import that dies partway would otherwise leave the run row it wrote
+; first, and every later import would read that run as already merged.
 (defn import-run [conn src far-cas r tally]
   (sqlite:exec conn "BEGIN")
   (let [run-id (insert-run conn r)]
@@ -157,9 +157,9 @@
               (string " · " (get tally :absent) " with no bytes")
               "") " from " path))
 
-# PATH names the foreign session DB, and its CAS is the `cas` directory beside
-# it, as in every store. The import records no run of its own: it is a
-# store operation, and a run row for it would say that tests ran here.
+; PATH names the foreign session DB, and its CAS is the `cas` directory beside
+; it, as in every store. The import records no run of its own: it is a
+; store operation, and a run row for it would say that tests ran here.
 (defn do-import [conn path]
   (when (not (file-exists? path))
     (eprintln "elle test: --import found no store at " path)

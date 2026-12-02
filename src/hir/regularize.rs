@@ -38,7 +38,7 @@ use std::collections::HashMap;
 ///
 /// - Dead-arm pruning runs *before* `functionalize`. A dead arm of a
 ///   `(match (type-of x) …)` can introduce prebound or captured bindings, such
-///   as the `each` macro's `(def @cur seq)`. `functionalize` would hoist them
+///   as a `def` in the arm's body. `functionalize` would hoist them
 ///   to the enclosing scope's cell layout, and removing the arm after that
 ///   orphans the hoisted cell.
 /// - Every lambda closes into its fragment before fusion or the graft rewrites

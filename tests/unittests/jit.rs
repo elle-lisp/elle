@@ -1,5 +1,4 @@
 // audited: 2026-12-01
-// docs/impl/jit.md
 // Programs whose calls pass the JIT's hotness threshold answer as the interpreter would.
 //
 // docs/impl/jit.md
@@ -271,7 +270,7 @@ mod jit_tests {
                 (f 6) (f 7) (f 8) (f 9) (f 10)
                 (let [fib (fiber/new (fn () (f 0)) 1)]
                   (fiber/resume fib)
-                  (if (= (fiber/bits fib) 1) -1 0)))"#,
+                  (if (fiber/signaled? fib :error) -1 0)))"#,
             |r| r.map(|v| v.as_int()),
         );
         assert!(result.is_ok());
@@ -299,7 +298,7 @@ mod jit_tests {
                 ; Now trigger exception
                 (let [fib (fiber/new (fn () (f 0)) 1)]
                   (fiber/resume fib)
-                  (if (= (fiber/bits fib) 1) -42 0)))"#,
+                  (if (fiber/signaled? fib :error) -42 0)))"#,
             |r| r.map(|v| v.as_int()),
         );
         assert!(result.is_ok());
@@ -322,7 +321,7 @@ mod jit_tests {
                 ; Trigger exception deep in the call chain
                 (let [fib (fiber/new (fn () (outer 0)) 1)]
                   (fiber/resume fib)
-                  (if (= (fiber/bits fib) 1) -999 0)))"#,
+                  (if (fiber/signaled? fib :error) -999 0)))"#,
             |r| r.map(|v| v.as_int()),
         );
         assert!(result.is_ok());

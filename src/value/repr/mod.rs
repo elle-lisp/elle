@@ -221,14 +221,15 @@ impl Value {
     /// The reason these bits cannot be a live `Value`, or `None` when they can.
     ///
     /// A conservative structural check for the park/resume tripwires
-    /// (`elle_jit_yield`, `resume_suspended`). The tag must not exceed the
-    /// largest `TAG_*` constant. A heap tag must carry an 8-byte-aligned
-    /// payload above the first page, where no mapping ever lands. A permutation
-    /// of valid values passes. The check catches torn or zeroed slots, and a
-    /// slot a freed page's recycled bytes spell, not misplaced ones.
+    /// (`elle_jit_yield`, `resume_suspended`). The tag must be one of the
+    /// `TAG_*` constants, each of which `tag_name` names. A heap tag must carry
+    /// an 8-byte-aligned payload above the first page, where no mapping ever
+    /// lands. A permutation of valid values passes. The check catches torn or
+    /// zeroed slots, and a slot a freed page's recycled bytes spell, not
+    /// misplaced ones.
     pub fn malformed_reason(&self) -> Option<&'static str> {
-        if self.tag > TAG_LAST {
-            return Some("tag out of range");
+        if Self::known_tag_name(self.tag).is_none() {
+            return Some("no TAG_ constant names the tag");
         }
         if self.is_heap() {
             if self.payload == 0 {
@@ -249,7 +250,14 @@ impl Value {
     /// (uncounted borrows whose regions are already freed), so a trace over
     /// a whole frame must never deref; `type_name` would.
     pub fn tag_name(&self) -> &'static str {
-        match self.tag {
+        Self::known_tag_name(self.tag).unwrap_or("invalid")
+    }
+
+    /// The name of the `TAG_*` constant `tag` is, or `None` when it is none of
+    /// them. Both [`Value::tag_name`] and [`Value::malformed_reason`] read it,
+    /// so a tag the trace calls invalid is a tag the tripwires refuse.
+    fn known_tag_name(tag: u64) -> Option<&'static str> {
+        Some(match tag {
             TAG_INT => "int",
             TAG_FLOAT => "float",
             TAG_NIL => "nil",
@@ -285,8 +293,8 @@ impl Value {
             TAG_CAPTURE_CELL => "cell",
             TAG_CLOSURE_TEMPLATE => "template",
             TAG_MACRO => "macro",
-            _ => "invalid",
-        }
+            _ => return None,
+        })
     }
 
     /// Render `values` as a comma-joined tag-name list for trace output

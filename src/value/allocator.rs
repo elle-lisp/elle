@@ -1,10 +1,10 @@
-//! Custom allocator trait for `with-allocator`.
+// audited: 2026-12-01
+//! The `ElleAllocator` trait a plugin implements for `with-allocator`, and the `AllocatorBox` a value carries it in.
 //!
-//! Plugins implement `ElleAllocator` to provide custom memory backing.
-//! The runtime wraps the trait object in `AllocatorBox`, which is stored
-//! as an `ExternalObject` in an Elle `Value`.
+//! src/value/overview.md
 //!
-//! See `issue-with-allocator/design.md` for the full design.
+//! The runtime wraps the trait object in `AllocatorBox`, which is stored as an
+//! `ExternalObject` in an Elle `Value`.
 
 /// Trait for custom allocators provided via plugin or native code.
 ///
@@ -30,14 +30,15 @@
 pub trait ElleAllocator: 'static {
     /// Allocate `size` bytes with alignment `align`.
     ///
-    /// Returns a pointer to the allocated memory, or null on failure.
-    /// On null, the runtime falls back to the root slab.
+    /// Returns a pointer to the allocated memory, or null on failure. No
+    /// runtime path calls it.
     fn alloc(&self, size: usize, align: usize) -> *mut u8;
 
     /// Deallocate memory previously returned by `alloc`.
     ///
-    /// Called per-object on scope exit and form exit, after the object's
-    /// destructor (Drop) has run.
+    /// Called for each allocation the heap recorded against this allocator,
+    /// after the object's destructor (Drop) has run, when `with-allocator`
+    /// pops the allocator or the heap is torn down.
     fn dealloc(&self, ptr: *mut u8, size: usize, align: usize);
 }
 

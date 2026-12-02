@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-01
 //! Recognizing the calls a chain is made of, the functions they may splice, and
 //! the array base the chain walks.
 //!
@@ -221,7 +221,7 @@ pub(in crate::hir::typeinfer) fn classify_base(
     };
     let callee = unwrap_callee_binding(func)?;
     let bi = arena.get(callee);
-    if !bi.is_primitive || !bi.is_immutable || bi.is_mutated {
+    if !bi.is_supplied() {
         return None;
     }
     match crate::primitives::registration::def_by_symbol(bi.name).map(|d| d.ret) {

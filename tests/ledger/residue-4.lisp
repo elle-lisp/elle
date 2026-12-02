@@ -1,6 +1,6 @@
-(elle/epoch 19)
-# audited: 2026-11-29
-# The runner's residue ledger, part 4 of 9: the regions each isolated child's teardown leaves alive.
+(elle/epoch 22)
+; audited: 2026-12-02
+; The runner's residue ledger, part 4 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/impl/region-jit-tail-suspend.lisp" :residue 0]
 ["tests/impl/region-jit-tail-suspend-syncjit.lisp" :residue 0]
@@ -11,7 +11,9 @@
 ["tests/impl/region-letrec-return-cycle-uaf.lisp" :residue 81]
 ["tests/impl/region-loop-acc-return.lisp" :residue 2]
 ["tests/impl/region-loop-capture-squelch.lisp" :residue 0]
+["tests/impl/region-loop-counted-alias.lisp" :residue 0]
 ["tests/impl/region-loop-local-closure-tail-uaf.lisp" :residue 0]
+["tests/impl/region-loop-pass-cell-leak.lisp" :residue 0]
 ["tests/impl/region-loop-test-release.lisp" :residue 0]
 ["tests/impl/region-loop-test-release-uaf.lisp" :residue 0]
 ["tests/impl/region-mapcat-fuse-uaf.lisp" :residue 4]
@@ -59,8 +61,10 @@
 ["tests/impl/region-reassign-callresult-store.lisp" :residue 10]
 ["tests/impl/region-reassign-captured-cell-reader.lisp" :residue 0]
 ["tests/impl/region-reassign-return-park-uaf.lisp" :residue 2]
+["tests/impl/region-refused-call-args.lisp" :residue 0]
 ["tests/impl/region-repeated-call-adopt-uaf.lisp" :residue 0]
 ["tests/impl/region-rest-list.lisp" :residue 0]
+["tests/impl/region-rest-match.lisp" :residue 421]
 ["tests/impl/region-rest-list-uaf.lisp" :residue 0]
 ["tests/impl/region-rest-pattern-slice.lisp" :residue 421]
 ["tests/impl/region-rest-pattern-slice-uaf.lisp" :residue 122]

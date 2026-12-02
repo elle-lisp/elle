@@ -1,6 +1,6 @@
 # Mediation
 
-<!-- audited: 2026-11-21 -->
+<!-- audited: 2026-12-01 -->
 
 What a parent does with a denial it catches: perform the call for the child, refuse it, or leave it to the scheduler that refuses it.
 
@@ -139,3 +139,9 @@ sees a spawned fiber's denial. The process scheduler does the same for a
 process and for each fiber a process spawns, and `process:spawn` creates the new
 process's fiber in the fiber that calls it
 ([process-scheduler.md](../process-scheduler.md)).
+
+The program's own body runs in a fiber the scheduler resumes. A denial that
+no mask on its way names reaches the scheduler, which refuses it at the call.
+The refusal leaves that call as an error, so the first mask on the way that
+names `:error` catches it, and the fiber value is the denial payload. No
+fiber reads nil as the denied call's return.

@@ -1,22 +1,22 @@
-(elle/epoch 15)
-# audited: 2026-11-12
-## HTTP/1.1 client and server over TCP, with HTTPS and compression as module arguments.
-## docs/stdlib/http.md
-## docs/stdlib/http/overview.md
-##
-## Plain HTTP only:
-##   (def http ((import "std/http")))
-##
-## HTTPS client support requires the std/tls module, built from the tls
-## plugin, passed as :tls:
-##   (def tls ((import "std/tls") (import "plugin/tls")))
-##   (def http ((import "std/http") :tls tls))
-##
-## Usage: (http:get "http://example.com/")   (http:get "https://...")
+(elle/epoch 22)
+; audited: 2026-12-01
+;; HTTP/1.1 client and server over TCP, with HTTPS and compression as module arguments.
+;; docs/stdlib/http.md
+;; docs/stdlib/http/overview.md
+;;
+;; Plain HTTP only:
+;;   (def http ((import "std/http")))
+;;
+;; HTTPS client support requires the std/tls module, built from the tls
+;; plugin, passed as :tls:
+;;   (def tls ((import "std/tls") (import "plugin/tls")))
+;;   (def http ((import "std/http") :tls tls))
+;;
+;; Usage: (http:get "http://example.com/")   (http:get "https://...")
 
 (fn [&named tls compress]
 
-  ## ── Submodules ───────────────────────────────────────────────────────
+  ;; ── Submodules ───────────────────────────────────────────────────────
 
   (def url ((import "std/http/url")))
   (def transport ((import "std/http/transport") :tls tls))
@@ -26,7 +26,7 @@
     ((import "std/http/sse") :url url :transport transport :wire wire
                              :chunked chunked))
 
-  ## The client and server below call these by their short names.
+  ;; The client and server below call these by their short names.
   (def parse-url url:parse-url)
   (def merge-query url:merge-query)
   (def open-transport transport:open)
@@ -42,17 +42,18 @@
   (def write-status-line wire:write-status-line)
   (def read-headers wire:read-headers)
   (def read-body wire:read-body)
+  (def read-response-body wire:read-response-body)
   (def reason-phrases wire:reason-phrases)
   (def chunked? chunked:chunked?)
   (def write-chunk chunked:write-chunk)
   (def write-last-chunk chunked:write-last-chunk)
 
-  ## ── Optional compress plugin ─────────────────────────────────────────
-  ## Accept either a pre-imported compress struct (from (import "std/compress"))
-  ## or literal `true` to have this module import it for us. Exposes the
-  ## standard compress helpers (gzip/gunzip/zlib/unzlib/deflate/inflate/
-  ## zstd/unzstd) as http:<name>. No automatic Accept-Encoding negotiation —
-  ## callers apply these explicitly to bodies or chunks.
+  ;; ── Optional compress plugin ─────────────────────────────────────────
+  ;; Accept either a pre-imported compress struct (from (import "std/compress"))
+  ;; or literal `true` to have this module import it for us. Exposes the
+  ;; standard compress helpers (gzip/gunzip/zlib/unzlib/deflate/inflate/
+  ;; zstd/unzstd) as http:<name>. No automatic Accept-Encoding negotiation —
+  ;; callers apply these explicitly to bodies or chunks.
 
   (def compress-mod
     (cond
@@ -99,7 +100,7 @@
     (let [c (require-compress)]
       (c:unzstd data)))
 
-  ## ── Response construction ────────────────────────────────────────────
+  ;; ── Response construction ────────────────────────────────────────────
 
   (defn http-respond [status body &named headers]
     "Build a response struct with Content-Type and Content-Length set.
@@ -111,7 +112,7 @@
                     (merge base-headers (freeze headers)))]
       {:status status :headers merged :body body}))
 
-  ## ── Redirect handling ────────────────────────────────────────────────
+  ;; ── Redirect handling ────────────────────────────────────────────────
 
   (def redirect-statuses |301 302 303 307 308|)
   (def get-rewrite-statuses |301 302 303|)
@@ -148,7 +149,7 @@
                 :value follow
                 :message ":follow-redirects must be nil, true, or a non-negative integer"})))
 
-  ## ── Client API ───────────────────────────────────────────────────────
+  ;; ── Client API ───────────────────────────────────────────────────────
 
   (defn wants-close? [headers]
     "True if headers indicate the connection should close."
@@ -166,7 +167,8 @@
       (t-flush t)
       (let* [status-line (read-status-line t)
              resp-headers (read-headers t)
-             resp-body (read-body t resp-headers)]
+             resp-body (read-response-body t resp-headers status-line:status
+                         method)]
         {:status status-line:status :headers resp-headers :body resp-body})))
 
   (defn do-request [method url-parsed headers body query]
@@ -216,9 +218,9 @@
             (when (nil? loc) (break :redirects nil))
             (let [next-url (resolve-location current-parsed loc)]
               (assign current-parsed (parse-url next-url)))
-            # Drop :query on redirect — Location already carries the
-            # redirected query; caller's :query was for the *initial*
-            # request only.
+            ; Drop :query on redirect — Location already carries the
+            ; redirected query; caller's :query was for the *initial*
+            ; request only.
             (assign current-query nil)
             (when (get-rewrite-statuses resp:status)
               (assign current-method "GET")
@@ -253,7 +255,7 @@
     "Close a keep-alive session."
     (t-close session:transport))
 
-  ## ── Server API ───────────────────────────────────────────────────────
+  ;; ── Server API ───────────────────────────────────────────────────────
 
   (defn read-request [t]
     "Read a complete HTTP request from a transport.
@@ -331,7 +333,7 @@
         (unless ok? (break))
         (ev/spawn (fn [] (connection-loop (tcp-transport conn) handler on-error))))))
 
-  ## ── Internal tests ──────────────────────────────────────────────────
+  ;; ── Internal tests ──────────────────────────────────────────────────
 
   (defn run-internal-tests []
     "Run every submodule's checks, then the client's own. Called via
@@ -342,14 +344,14 @@
     (wire:test)
     (sse:test)
 
-    # https URL without :tls plugin: clear error
+    ; https URL without :tls plugin: clear error
     (when (nil? tls)
       (let [[ok? err] (protect (http-get "https://example.com/"))]
         (assert (not ok?) "https without tls signals error")
         (assert (= err:reason :tls-not-configured)
                 "https without tls reports :tls-not-configured")))
 
-    # redirect-limit normalization
+    ; redirect-limit normalization
     (assert (= (redirect-limit nil) 0) "redirect-limit nil → 0")
     (assert (= (redirect-limit false) 0) "redirect-limit false → 0")
     (assert (= (redirect-limit true) (default-redirect-limit))
@@ -358,7 +360,7 @@
     (let [[ok? _] (protect (redirect-limit "bogus"))]
       (assert (not ok?) "redirect-limit rejects non-integer/non-bool"))
 
-    # resolve-location
+    ; resolve-location
     (let [base (parse-url "http://example.com/foo")]
       (assert (= (resolve-location base "https://other.com/bar")
                  "https://other.com/bar")
@@ -369,7 +371,7 @@
                  "http://example.com:80/new/path")
               "resolve-location absolute path"))
 
-    # redirect-statuses / get-rewrite-statuses
+    ; redirect-statuses / get-rewrite-statuses
     (each s [301 302 303 307 308]
       (assert (redirect-statuses s) (string/format "status {} is a redirect" s)))
     (assert (not (redirect-statuses 200)) "200 is not a redirect")
@@ -382,26 +384,26 @@
               (string/format "status {} preserves method" s)))
     true)
 
-  ## ── Exports ─────────────────────────────────────────────────────────
+  ;; ── Exports ─────────────────────────────────────────────────────────
 
   {:parse-url parse-url
 
-   # Header helpers
+   ; Header helpers
    :header->kw wire:header->kw
    :kw->header wire:kw->header
 
-   # Response construction
+   ; Response construction
    :respond http-respond
 
-   # Query-string encoding
+   ; Query-string encoding
    :query-encode url:query-encode
 
-   # Chunked transfer encoding
+   ; Chunked transfer encoding
    :chunked? chunked?
    :write-chunk write-chunk
    :write-last-chunk write-last-chunk
 
-   # Compress helpers (require :compress at module init)
+   ; Compress helpers (require :compress at module init)
    :gzip compress-gzip
    :gunzip compress-gunzip
    :zlib compress-zlib
@@ -411,28 +413,28 @@
    :zstd compress-zstd
    :unzstd compress-unzstd
 
-   # Transport helpers (for advanced users)
+   ; Transport helpers (for advanced users)
    :tcp-transport tcp-transport
    :tls-transport transport:tls
 
-   # Client — one-shot
+   ; Client — one-shot
    :get http-get
    :post http-post
    :request http-request
 
-   # Client — keep-alive
+   ; Client — keep-alive
    :connect http-connect
    :send http-send
    :close http-close
 
-   # Server
+   ; Server
    :serve http-serve
 
-   # Server-Sent Events
+   ; Server-Sent Events
    :sse-get sse:get
    :sse-post sse:post
    :sse-response sse:response
    :format-sse-event sse:format-event
 
-   # Internal tests
+   ; Internal tests
    :test run-internal-tests})

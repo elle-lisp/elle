@@ -1,5 +1,5 @@
 (elle/epoch 20)
-# audited: 2026-11-30
+# audited: 2026-12-01
 # string/format: positional and named substitution, format specifications, how a value renders, and the errors.
 # docs/strings.md
 
@@ -44,6 +44,22 @@
 (assert (= (string/format "{:^10}" "hello") "  hello   ") "format center align")
 
 (assert (= (string/format "{:05d}" 42) "00042") "format zero padding")
+# The `0` before a width fills after the sign; an explicit fill pads the
+# whole number. The counter-factual padded "-3" whole and gave "000-3".
+(assert (= (string/format "{:05d}" -3) "-0003") "format zero padding negative")
+
+(assert (= (string/format "{:08.2f}" -3.14159) "-0003.14")
+        "format zero padding negative float")
+
+(assert (= (string/format "{:05}" -42) "-0042")
+        "format zero padding negative, no type")
+
+(assert (= (string/format "{:0>5}" -3) "000-3")
+        "format explicit zero fill pads the sign")
+
+(assert (= (string/format "{:03d}" -1234) "-1234")
+        "format zero padding narrower than the number")
+
 
 (assert (= (string/format "{:x}" 255) "ff") "format hex lowercase")
 
@@ -81,6 +97,17 @@
 
 (let [[ok? _] (protect ((fn [] (string/format "{}" 1 2))))]
   (assert (not ok?) "format positional too many args"))
+
+# A template with no placeholder takes no argument, the doubled-brace one
+# included. The counter-factual answered the template and dropped every
+# argument.
+(let [[ok? err] (protect ((fn [] (string/format "hi" 1 2))))]
+  (assert (and (not ok?) (= (get err :error) :format-error))
+          "format no placeholders with args"))
+
+(let [[ok? err] (protect ((fn [] (string/format "{{}}" 1))))]
+  (assert (and (not ok?) (= (get err :error) :format-error))
+          "format escaped braces with an arg"))
 
 # Named arg missing
 (let [[ok? _] (protect ((fn [] (string/format "{name}" :other "value"))))]

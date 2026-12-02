@@ -1,17 +1,16 @@
-// audited: 2026-10-21
+// audited: 2026-12-01
 //! What a condition or a `(type-of x)` dispatch evaluates to, read off the inferred types.
 //!
 //! docs/impl/graft.md
 
 use super::super::guard::{intrinsic_predicate_type, named_predicate_type};
-use super::super::infer::unwrap_anf_let;
+use super::super::infer::{typeof_operand, unwrap_anf_let};
 use super::super::unwrap_callee_binding;
 use crate::hir::arena::BindingArena;
 use crate::hir::binding::Binding;
 use crate::hir::expr::{Hir, HirKind, IntrinsicOp};
 use crate::hir::pattern::{HirPattern, PatternLiteral};
 use crate::hir::types::{NodeTypes, TyId, TypeInterner};
-use crate::value::SymbolId;
 
 /// What a condition is known to evaluate to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -311,31 +310,16 @@ impl<'a> Decider<'a> {
         keywords_of(self.type_of(operand))
     }
 
+    /// The operand of a `(type-of x)` scrutinee, when it is free of effects.
     fn typeof_operand<'h>(&self, value: &'h Hir) -> Option<&'h Hir> {
-        let operand = match &unwrap_anf_let(value).kind {
-            HirKind::Intrinsic {
-                op: IntrinsicOp::TypeOf,
-                args,
-            } if args.len() == 1 => &args[0],
-            HirKind::Call { func, args, .. } if args.len() == 1 && !args[0].spliced => {
-                let callee = self.arena.get(unwrap_callee_binding(func)?);
-                let is_type_of =
-                    callee.name == SymbolId::of("type-of") || callee.name == SymbolId::of("type");
-                if !(is_type_of && callee.is_primitive && callee.is_immutable && !callee.is_mutated)
-                {
-                    return None;
-                }
-                &args[0].expr
-            }
-            _ => return None,
-        };
+        let operand = typeof_operand(unwrap_anf_let(value), self.arena)?;
         trivial(operand).then_some(operand)
     }
 
     /// A predicate named by a binding the runtime supplies.
     fn named_predicate(&self, func: &Hir) -> Option<TyId> {
         let callee = self.arena.get(unwrap_callee_binding(func)?);
-        if !callee.is_primitive || !callee.is_immutable || callee.is_mutated {
+        if !callee.is_supplied() {
             return None;
         }
         named_predicate_type(callee.name)

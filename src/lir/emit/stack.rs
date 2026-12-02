@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Stack simulation helpers for the LIR emitter.
 //!
 //! src/lir/emit/overview.md
@@ -58,9 +58,9 @@ impl super::Emitter {
     ///
     /// The cell may be an orphan, one `reg_to_stack` does not name, left behind
     /// when `ensure_on_top` uses DupN to copy a value to the top and the copy
-    /// is then consumed. It may be a named cell no later instruction reads,
-    /// such as the value `UpdateCapture` pushes back. Either can still hold a
-    /// value a later block reads, so `live_in` alone decides which are dead.
+    /// is then consumed. It may be a named cell no later instruction reads.
+    /// Either can still hold a value a later block reads, so `live_in` alone
+    /// decides which are dead.
     ///
     /// When control flow branches, one path may leave a dead cell another
     /// path does not, and the paths reach their merge at different depths.

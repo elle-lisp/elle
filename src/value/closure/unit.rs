@@ -1,4 +1,4 @@
-// audited: 2026-10-06
+// audited: 2026-12-02
 //! `CodeUnit` and `CodePin`: the Rust-held references to a code region — a compile's own, and a cache entry's.
 //!
 //! docs/impl/region/template.md
@@ -66,10 +66,9 @@ impl CodeUnit {
         self.arena
     }
 
-    /// This unit as one on `heap`: itself when its region is `heap`'s, and a
-    /// copy written into a fresh code region of `heap` when it is not
-    /// (docs/impl/region/template.md § "A unit runs on the heap it was
-    /// compiled on").
+    /// This unit as one on `heap`. When its region is `heap`'s, that is the
+    /// unit itself. Otherwise it is a copy written into a fresh code region of
+    /// `heap` (docs/impl/region/template.md).
     pub fn on_heap(&self, heap: &mut FiberHeap) -> CodeUnit {
         if std::ptr::eq(self.arena.heap_ptr(), heap) {
             return self.clone();
@@ -124,8 +123,8 @@ impl Drop for CodeUnit {
 
 /// One counted reference to the code region a code object's payload lives
 /// in, held by a cache keyed by that payload's bytecode address
-/// (docs/impl/jit.md § "Cache identity"). While the pin lives the region
-/// cannot free, so the address cannot name another function.
+/// (docs/impl/jit.md). While the pin lives the region cannot free, so the
+/// address cannot name another function.
 ///
 /// The pin carries the key it was made for, so a cache derives its key from
 /// the pin and never takes one beside it.

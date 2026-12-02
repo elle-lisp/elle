@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! The binding record the compilation pipeline keeps per binding, and its arena.
 //!
 //! docs/impl/hir.md
@@ -170,6 +170,15 @@ impl BindingInner {
     /// refuses (docs/impl/region/letrec.md).
     pub fn may_replace_frame(&self) -> bool {
         !(self.is_native_fn && self.is_immutable && !self.is_mutated)
+    }
+
+    /// Is this the binding the runtime supplies under its name? It is when
+    /// `bind_primitives` made it and no `assign` writes it. A parameter or a
+    /// local that shares the name is not. A pass that reads a name's meaning,
+    /// such as its `RetType`, its predicate or its fragment, asks this first
+    /// (docs/impl/typeinfer.md).
+    pub fn is_supplied(&self) -> bool {
+        self.is_primitive && self.is_immutable && !self.is_mutated
     }
 
     /// May a closure write this binding? Only one holding an `assign` to it

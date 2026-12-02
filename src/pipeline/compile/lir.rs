@@ -128,12 +128,7 @@ fn compile_file_to_lir_inner(
     let errors = analyzer.take_errors();
     drop(analyzer);
 
-    // If analysis collected undefined names, report the first one.
-    // Without this, the poison nodes those errors left reach the lowerer and
-    // report the opaque "internal: error poison node in lowerer".
-    if let Some(err) = errors.into_iter().next() {
-        return Err(err);
-    }
+    crate::pipeline::refuse_collected(&errors)?;
 
     let types = crate::hir::regularize(&mut hir, &mut arena, symbols, &prim_values, cctx.graft())?;
 

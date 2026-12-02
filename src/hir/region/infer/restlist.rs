@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-01
 //! The rest-list gate: which variadic lambdas build their `&` rest list in one region.
 //!
 //! docs/impl/region/restlist.md
@@ -82,7 +82,7 @@ impl Gate<'_> {
             return false;
         };
         let b = self.arena.get(*f);
-        if !(b.is_primitive && b.is_native_fn && b.is_immutable && !b.is_mutated) {
+        if !(b.is_supplied() && b.is_native_fn) {
             return false;
         }
         self.call_class.effects.get(&b.name) == Some(&RegionEffect::Immediate)

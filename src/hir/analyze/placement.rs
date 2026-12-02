@@ -76,11 +76,11 @@ impl<'a> Analyzer<'a> {
         result
     }
 
-    /// Refuse the `def` or `var` form being dispatched unless it stands
-    /// directly in a body. The message names the form it stands in.
-    pub(super) fn check_placement(&self, form: &str, span: Span) -> LResult<()> {
+    /// The error of the `def` or `var` form being dispatched, unless it stands
+    /// directly in a body. The error names the form it stands in.
+    pub(super) fn misplaced_def(&self, form: &'static str, span: Span) -> Option<LError> {
         if self.standing.in_body {
-            return Ok(());
+            return None;
         }
         let place = match &self.standing.standing_in {
             Some(outer) => match outer.as_list().and_then(<[Syntax]>::first) {
@@ -92,9 +92,6 @@ impl<'a> Analyzer<'a> {
             },
             None => "no body".to_string(),
         };
-        Err(span.compile_err(format!(
-            "a {} binds only directly in a body, and this one stands in {}",
-            form, place
-        )))
+        Some(span.locate(LError::misplaced_def(form, place)))
     }
 }

@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-01
 //! HIR to LIR lowering: the `Lowerer` and the state one function's lowering
 //! carries. The passes themselves live in the sibling modules named below.
 //!
@@ -157,9 +157,6 @@ pub struct Lowerer<'a> {
     /// during lowering: a slot is reserved before its body is lowered, so a
     /// parent's id is lower than its children's.
     closures: Vec<Option<LirOwned>>,
-    /// The binding whose lambda initializer is being lowered. Binders set it and
-    /// `lower_lambda_body` saves and restores it; no lowering decision reads it.
-    current_function_binding: Option<Binding>,
     /// The declared name of the lambda about to be lowered. The two sites that
     /// bind a lambda initializer (`lower_letrec`, `lower_define`) set it, and
     /// `lower_lambda_body` CONSUMES it. It is taken, not read, so a nested
@@ -177,8 +174,8 @@ pub struct Lowerer<'a> {
     /// It is read only from THIS lambda's own captures. A nested lambda that
     /// captures the same binding does so as a sibling `Capture`/`Local`, not
     /// `Recursive`, so it never sets this. It is saved and restored across lambda
-    /// boundaries like `current_function_binding` (`lower_lambda_body`). `None`
-    /// outside a self-recursive lambda body.
+    /// boundaries (`lower_lambda_body`). `None` outside a self-recursive lambda
+    /// body.
     current_self_binding: Option<Binding>,
     /// Bindings whose initializer lambda references them across the lambda
     /// boundary (a `CaptureKind::Recursive` self-edge): self-recursive local
@@ -235,10 +232,6 @@ pub struct Lowerer<'a> {
     /// closure-cycle member, released by the merge's own channel. So the three
     /// channels never name one region twice.
     stranded_member_bindings: rustc_hash::FxHashSet<Binding>,
-    /// The parameters of the lambda initializer being lowered. Binders set them
-    /// and `lower_lambda_body` saves and restores them; no lowering decision
-    /// reads them.
-    current_function_params: Option<Vec<Binding>>,
     /// Tofte-Talpin region inference results. Scope decisions use region
     /// assignments instead of syntactic escape analysis.
     region_info: RegionInfo,

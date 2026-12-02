@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! The `Destructure` node's entry point, the cell delegations, the compiled cell's mint, and the store each bound name takes.
 //!
 //! src/lir/lower/overview.md
@@ -86,8 +86,8 @@ impl<'a> Lowerer<'a> {
     /// minted with the init in it is one instruction shorter, but
     /// `MakeCapture` pops its value and pushes the cell. A release naming the
     /// init's register afterwards finds it untracked, and the emitter releases
-    /// whatever sits on top instead. `UpdateCapture` pushes the value back, so
-    /// the init drop has an operand.
+    /// whatever sits on top instead. `StoreCaptureCell` leaves the value on the
+    /// stack, so the init drop has an operand.
     pub(in crate::lir::lower) fn emit_compiled_cell(
         &mut self,
         binding: Binding,
@@ -115,7 +115,7 @@ impl<'a> Lowerer<'a> {
         &mut self,
         binding: Binding,
         value_reg: Reg,
-    ) -> Result<Reg, String> {
+    ) -> Result<(), String> {
         // Evict stale constant — this binding is being (re-)assigned
         // (e.g., file-scope destructure reusing an earlier binding).
         self.immutable_values.remove(&binding);
@@ -142,18 +142,11 @@ impl<'a> Lowerer<'a> {
             self.emit_binding_store(slot, value_reg);
         } else if needs_capture {
             // cell was already created in Begin pre-pass
-            let cell_reg = self.fresh_reg();
-            self.emit(InstrRef::LoadLocal {
-                dst: cell_reg,
-                slot,
-            });
-            self.emit(InstrRef::StoreCaptureCell {
-                cell: cell_reg,
-                value: value_reg,
-            });
+            self.store_through_cell(slot, value_reg);
+            self.discard(value_reg);
         } else {
             self.emit_binding_store(slot, value_reg);
         }
-        Ok(value_reg)
+        Ok(())
     }
 }

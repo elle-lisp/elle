@@ -1,4 +1,4 @@
-// audited: 2026-11-13
+// audited: 2026-12-02
 //! The ownership cuts that free a whole subtree under one root, and a rootless cycle as one group.
 //!
 //! docs/impl/region/ownership.md
@@ -60,23 +60,20 @@ pub(in crate::hir::region::infer) use scope::innermost_enclosing_scope;
 /// `S = {r} ∪ Reach(r)` is externally unique, and therefore Owned, iff:
 ///
 /// 1. **No region in `S` crosses a frontier or has runtime-determined lifetime.** No
-///    region in `S` is a Shared seed (`compute_shared_seeds`: return / emit / send).
-///    None is one of the dynamic classes that are never statically ownable
-///    (`OwnershipInputs::not_ownable`): `call_result_regions` (a callee's result
-///    region, possibly a borrow), `cell_release_regions`,
-///    `mutated_binding_value_regions`, `suppressed_decref_regions` (the
-///    runtime-counted reassign-cell values), or a fiber's region. Any such member
-///    means subtree drop could free a value that outlives `S` or whose identity the
-///    compiler cannot bound, so the walk refuses.
+///    region in `S` is a Shared seed (`compute_shared_seeds`: return / emit / send),
+///    or one of the dynamic classes `OwnershipInputs::not_ownable` names. A call
+///    result is one unless its callee is `Fresh`. Any such member means subtree drop
+///    could free a value that outlives `S` or whose identity the compiler cannot
+///    bound, so the walk refuses.
 /// 2. **Nothing outside `S` references into `S`.** No edge `(_, source, target)` of
 ///    any kind has `source ∈ S` and `target ∉ S`. The kinds are *all*
 ///    `cross_region_refs` (hard edges included), the capture edges, the containment
-///    edges and the embed edges. Such an edge is an outside container holding a reference to an
-///    interior region; subtree-dropping `S` would dangle it. (The root's own single
-///    reference is the activation/binding that sole-holds it, which is not a
-///    `cross_region_refs` edge, so it is allowed by construction.) This is the check
-///    that catches region-level aliasing (a child stored into two parents) and a
-///    may-store from outside.
+///    edges and the embed edges. Such an edge is an outside container holding a
+///    reference to an interior region; subtree-dropping `S` would dangle it. (The
+///    root's own single reference is the activation/binding that sole-holds it,
+///    which is not a `cross_region_refs` edge, so it is allowed by construction.)
+///    This is the check that catches region-level aliasing (a child stored into two
+///    parents) and a may-store from outside.
 ///
 /// A **candidate root** is a live region that is sole-held (≤1 distinct holder, via
 /// `RegionHolders`) and is a *top container*: not the `source` of any eligible

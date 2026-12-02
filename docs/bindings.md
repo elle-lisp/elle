@@ -1,6 +1,6 @@
 # Bindings
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-01 -->
 
 Bindings associate names with values. Elle provides several binding forms,
 each with different scope and mutability rules.
@@ -166,9 +166,21 @@ same rule. A function cannot call a function defined after it.
                           "undefined variable: g"))
 ```
 
+The error names up to three names in scope that lie one or two edits from the
+unknown one. The nearest come first. Among names equally near, those of the
+innermost scope come first, and one scope's names sort by spelling. So a
+program gets the same list on every run.
+
+```lisp
+(assert (string/contains? (compile-error "(defn f [] (g)) (defn g [] 1)")
+                          "(did you mean: f, *, +?)")
+        "the file's f, then the nearest globals by spelling")
+```
+
 A lambda in a `def`'s value reads the binding that `def` makes, so a function
 can call itself. A direct read in the value runs before the binding holds a
-value, and is a compile error:
+value, and is a compile error. The head of a qualified name, the `m` of `m:k`,
+is a direct read too:
 
 ```lisp
 (defn countdown [n] (if (= n 0) :done (countdown (- n 1))))
@@ -176,6 +188,8 @@ value, and is a compile error:
 
 (assert (string/contains? (compile-error "(defn f [] (def x 1) (def x (+ x 1)) x)")
                           "'x' referenced before its initialization"))
+(assert (string/contains? (compile-error "(defn f [] (def m {:k 1}) (def m m:k) m)")
+                          "'m' referenced before its initialization"))
 ```
 
 A pattern binds its leaves after its value runs, as `let` does. A lambda in a

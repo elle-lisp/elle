@@ -1,6 +1,6 @@
 # The analyzer
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-12-01 -->
 
 How the analyzer turns expanded Syntax into HIR: binding resolution, captures, signal inference and scope checks.
 
@@ -119,13 +119,14 @@ one binding ([the lint rules](../../lint/README.md)).
    registers a new binding before it analyzes the value, so a read before the
    `def` resolves outward, and with nothing outward it is an undefined name. The
    binding is `init_pending` at the `def`'s `fn_depth` while the value is
-   analyzed. A direct read there is `'{name}' referenced before its
-   initialization` (`check_initialized`), and a read in a lambda in the value
-   resolves to the binding. A lambda that captures it then is built before it
-   holds a value, so `lookup` marks it `is_prebound` and it takes a forward
-   cell; a self-edge does not. A pattern `def` analyzes its value first, then
-   binds its leaves as `let` does. An explicit `letrec` marks every binder
-   `init_pending` before any initializer.
+   analyzed. A direct read there, the head of a qualified name `x:k` included,
+   is a read before initialization (`ErrorKind::ReadBeforeInit`), which answers
+   a poison node. A read in a lambda in the value resolves to the binding. A
+   lambda that captures it then is built before it holds a value, so `lookup`
+   marks it `is_prebound` and it takes a forward cell; a self-edge does not. A
+   pattern `def` analyzes its value first, then binds its leaves as `let` does.
+   An explicit `letrec` marks every binder `init_pending` before any
+   initializer.
 
 3. **The `(doc name)` form rewrites by what the symbol resolves to.** The
    `doc` arm in [forms/expr.rs](forms/expr.rs) passes a symbol that resolves to a closure
@@ -161,13 +162,16 @@ one binding ([the lint rules](../../lint/README.md)).
 
 7. **A `def` binds only directly in a body** ([placement.rs](placement.rs)).
    A body marks each of its forms before it analyzes it, and a `begin` with
-   the mark passes it to its own forms. A `def` without the mark is a compile
-   error naming the form it stands in. A file splices a top-level `begin` into
-   its own forms first.
+   the mark passes it to its own forms. A `def` without the mark is an
+   `ErrorKind::MisplacedDef` naming the form it stands in. It still binds its
+   names and analyzes its value, then answers a poison node, so a later read of
+   a name finds the binding. A file splices a top-level `begin` into its own
+   forms first.
 
 8. **Each `def` of a name makes a new binding.** Code after it reads the new
    one, and a lambda before it keeps the one it saw. Every `def` of a name in
-   one scope agrees on `@`, or the analysis fails (`declare`, [def.rs](def.rs)).
+   one scope agrees on `@`. A `def` that disagrees is an
+   `ErrorKind::MixedMutability`, and still binds (`declare`, [def.rs](def.rs)).
    See [docs/bindings.md](../../../docs/bindings.md).
 
 9. **A file is one letrec, and a `letrec` that ends it binds into it.**
@@ -188,6 +192,14 @@ one binding ([the lint rules](../../lint/README.md)).
     holds an immediate before it analyzes the arguments. A call through a
     binding whose initializer is pending waits for `settle`, because a later
     `letrec` initializer may set it.
+
+11. **An error in a name or a `def` does not end the analysis.**
+    `collect_error` ([mod.rs](mod.rs)) keeps an undefined name, and the three
+    errors of invariants 2, 7 and 8. The site answers a poison node,
+    `HirKind::Error`, or goes on binding, so one pass reports each of them. A
+    macro may place one body twice, so an error equal in kind and place to one
+    kept already is dropped. Every other error ends the analysis. A compile
+    refuses the first error kept ([the pipeline](../../pipeline/overview.md)).
 
 ## When to modify
 

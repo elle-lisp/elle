@@ -1,8 +1,9 @@
-(elle/epoch 18)
-## audited: 2026-11-23
+(elle/epoch 20)
+## audited: 2026-12-01
 ## Acceptance tests for `elle test`: each scenario drives the runner as a
 ## subprocess and asserts on the session DB it writes. The per-tier scenarios
-## are tiers.lisp, and the sidecar scenario is sidecar.lisp.
+## are tiers.lisp, the sidecar scenario is sidecar.lisp, and the promotion
+## scenarios are promote.lisp.
 ## tests/runner/overview.md
 ## docs/test-runner.md
 ##
@@ -36,24 +37,6 @@
       (let [row (get res 0)]
         (assert (= row:origin ":adhoc") (string "adhoc: origin=" row:origin))
         (assert (= row:label "adhoc ok") (string "adhoc: label=" row:label)))))
-
-  # ── Scenario 5: ad-hoc form promotes to a durable, flat .lisp file ────────
-  # Promotion writes <corpus>/<name>.lisp under a root the caller names. The
-  # promote step reuses the same session DB, so the ad-hoc form is still there
-  # to render.
-  (eprintln "scenario: ad-hoc -> promote round-trip")
-  (let [root (path/join dir "rt-corpus")
-        r (run-test "promote" @["-e" "(assert (= 2 2) \"promote me\")"])
-        ids (rows r:db
-                  "SELECT hash AS hash FROM form WHERE origin = ':adhoc' LIMIT 1")]
-    (assert (> (length ids) 0) "promote: need an ad-hoc form to promote")
-    (let [id (get (get ids 0) :hash)
-          out (path/join root "rt_promoted.lisp")
-          pr (elle-test r:db @["--corpus" root "--promote" id "rt_promoted"])]
-      (assert (= pr:exit 0)
-              (string "promote: exit " pr:exit " — stderr: " pr:err))
-      (assert (file-exists? out)
-              (string "promote: expected " out " to be written"))))
 
   # ── Scenario 7: a file that won't compile is one file-level failure ───────
   (eprintln "scenario: compile error is file-level")

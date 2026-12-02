@@ -1,5 +1,5 @@
-(elle/epoch 13)
-# audited: 2026-09-29
+(elle/epoch 20)
+# audited: 2026-12-01
 # sort, compare, range, apply and the higher-order combinators answer as their docstrings say.
 # docs/functions.md
 #
@@ -85,7 +85,7 @@
 (assert (= (apply list ()) ()) "apply: empty spread")
 (assert (= (apply list 1 (list 2 3)) (list 1 2 3)) "apply: mixed args")
 (assert (= (apply + @[1 2 3]) 6) "apply: spread array")
-(assert (= (apply + [1 2 3]) 6) "apply: spread tuple")
+(assert (= (apply + [1 2 3]) 6) "apply: spread immutable array")
 
 ## ── reduce ──────────────────────────────────────────────────────────
 (assert (= (reduce + 0 (list 1 2 3)) 6) "reduce: sum")
@@ -139,8 +139,8 @@
 (assert (all? even? ()) "all?: empty is vacuously true")
 (assert (all? even? @[2 4 6]) "all?: array")
 (assert (not (all? even? @[2 3 6])) "all?: array not all")
-(assert (all? even? [2 4 6]) "all?: tuple")
-(assert (not (all? even? [2 3 6])) "all?: tuple not all")
+(assert (all? even? [2 4 6]) "all?: immutable array")
+(assert (not (all? even? [2 3 6])) "all?: immutable array not all")
 
 ## ── any? ────────────────────────────────────────────────────────────
 (assert (any? even? (list 1 2 3)) "any?: has even list")
@@ -148,34 +148,34 @@
 (assert (not (any? even? ())) "any?: empty is false")
 (assert (any? even? @[1 2 3]) "any?: array")
 (assert (not (any? even? @[1 3 5])) "any?: array none")
-(assert (any? even? [1 2 3]) "any?: tuple")
-(assert (not (any? even? [1 3 5])) "any?: tuple none")
+(assert (any? even? [1 2 3]) "any?: immutable array")
+(assert (not (any? even? [1 3 5])) "any?: immutable array none")
 
 ## ── find ────────────────────────────────────────────────────────────
 (assert (= (find even? (list 1 3 4 5)) 4) "find: first even in list")
 (assert (= (find even? (list 1 3 5)) nil) "find: not found returns nil")
 (assert (= (find even? ()) nil) "find: empty returns nil")
 (assert (= (find even? @[1 3 4 5]) 4) "find: array")
-(assert (= (find even? [1 3 4 5]) 4) "find: tuple")
+(assert (= (find even? [1 3 4 5]) 4) "find: immutable array")
 
 ## ── find-index ──────────────────────────────────────────────────────
 (assert (= (find-index even? (list 1 3 4 5)) 2) "find-index: list")
 (assert (= (find-index even? (list 1 3 5)) nil) "find-index: not found")
 (assert (= (find-index even? ()) nil) "find-index: empty")
 (assert (= (find-index even? @[1 3 4 5]) 2) "find-index: array")
-(assert (= (find-index even? [1 3 4 5]) 2) "find-index: tuple")
+(assert (= (find-index even? [1 3 4 5]) 2) "find-index: immutable array")
 
 ## ── count ───────────────────────────────────────────────────────────
 (assert (= (count even? (list 1 2 3 4 5 6)) 3) "count: list")
 (assert (= (count even? ()) 0) "count: empty")
 (assert (= (count even? @[1 2 3 4 5 6]) 3) "count: array")
-(assert (= (count even? [1 2 3 4 5 6]) 3) "count: tuple")
+(assert (= (count even? [1 2 3 4 5 6]) 3) "count: immutable array")
 
 ## ── nth ─────────────────────────────────────────────────────────────
 (assert (= (nth 0 (list 10 20 30)) 10) "nth: first of list")
 (assert (= (nth 2 (list 10 20 30)) 30) "nth: last of list")
 (assert (= (nth 1 @[10 20 30]) 20) "nth: array")
-(assert (= (nth 1 [10 20 30]) 20) "nth: tuple")
+(assert (= (nth 1 [10 20 30]) 20) "nth: immutable array")
 
 ## ── zip ─────────────────────────────────────────────────────────────
 (let [z (zip (list 1 2 3) (list :a :b :c))]
@@ -251,6 +251,13 @@
   (assert (= (length d) 4) "distinct: array deduped"))
 (let [d (distinct [1 2 1 3 2 4])]
   (assert (array? d) "distinct: array returns array"))
+## A struct key refuses a mutable value and a float, so a distinct that
+## records what it has seen in a struct raises on each case below.
+(assert (identical? (distinct [[1] @[1] "a" @"a"]) [[1] "a"])
+        "distinct: a mutable twin is the same element")
+(assert (identical? (distinct [1 1.0 1.5 1.5]) [1 1.5]) "distinct: floats")
+(assert (= :@array (type-of (first (distinct (list @[1] [1])))))
+        "distinct: the first of each element stays")
 
 ## ── frequencies ─────────────────────────────────────────────────────
 (let [freq (frequencies (list :a :b :a :c :b :a))]

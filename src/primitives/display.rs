@@ -1,16 +1,35 @@
-// audited: 2026-10-22
+// audited: 2026-12-01
 //! The display primitives: `pp` pretty-prints a value to stdout, and `describe` names its type and size.
 //!
 //! docs/io.md
 
 use crate::primitives::def::RegionEffect;
+use crate::segment::{grapheme_count, graphemes, Generation};
 use crate::signals::Signal;
 use crate::value::fiber::{SignalBits, SIG_OK};
 use crate::value::types::Arity;
 use crate::value::Value;
 
+/// The columns `pp` fills, counted in graphemes.
+const DEFAULT_WIDTH: usize = 80;
+
+/// `s` in quotes, cut after its first `n` graphemes and marked `...` when it holds more.
+fn quoted(s: &str, n: usize, gen: Generation) -> String {
+    let end: usize = graphemes(s, gen).take(n).map(str::len).sum();
+    if end < s.len() {
+        format!("\"{}...\"", &s[..end])
+    } else {
+        format!("\"{}\"", s)
+    }
+}
+
 /// Generate a flat single-line representation of a value
-fn flat_repr(val: Value, symbols: Option<&crate::symbol::SymbolTable>, depth: usize) -> String {
+fn flat_repr(
+    val: Value,
+    symbols: Option<&crate::symbol::SymbolTable>,
+    gen: Generation,
+    depth: usize,
+) -> String {
     // Depth limit to prevent infinite recursion on circular structures
     if depth > 10 {
         return "...".to_string();
@@ -37,14 +56,7 @@ fn flat_repr(val: Value, symbols: Option<&crate::symbol::SymbolTable>, depth: us
         return n.to_string();
     }
 
-    if let Some(r) = val.with_string(|s| {
-        // Truncate a string longer than 60 bytes at byte 60, with ...
-        if s.len() > 60 {
-            format!("\"{}...\"", &s[..60])
-        } else {
-            format!("\"{}\"", s)
-        }
-    }) {
+    if let Some(r) = val.with_string(|s| quoted(s, 60, gen)) {
         return r;
     }
 
@@ -58,11 +70,11 @@ fn flat_repr(val: Value, symbols: Option<&crate::symbol::SymbolTable>, depth: us
         let mut parts = Vec::new();
         let mut current = val;
         while let Some(pair) = current.as_pair() {
-            parts.push(flat_repr(pair.first, symbols, depth + 1));
+            parts.push(flat_repr(pair.first, symbols, gen, depth + 1));
             current = pair.rest;
         }
         if !current.is_empty_list() && !current.is_nil() {
-            parts.push(format!(". {}", flat_repr(current, symbols, depth + 1)));
+            parts.push(format!(". {}", flat_repr(current, symbols, gen, depth + 1)));
         }
         return format!("({})", parts.join(" "));
     }
@@ -71,7 +83,7 @@ fn flat_repr(val: Value, symbols: Option<&crate::symbol::SymbolTable>, depth: us
     if let Some(vec) = val.array_mut_read() {
         let parts: Vec<String> = vec
             .iter()
-            .map(|v| flat_repr(*v, symbols, depth + 1))
+            .map(|v| flat_repr(*v, symbols, gen, depth + 1))
             .collect();
         return format!("@[{}]", parts.join(" "));
     }
@@ -83,7 +95,7 @@ fn flat_repr(val: Value, symbols: Option<&crate::symbol::SymbolTable>, depth: us
             parts.push(format!(
                 "{} {}",
                 crate::value::types::TableKeyDisplay(k, symbols),
-                flat_repr(*v, symbols, depth + 1)
+                flat_repr(*v, symbols, gen, depth + 1)
             ));
         }
         return format!("@{{{}}}", parts.join(" "));
@@ -96,7 +108,7 @@ fn flat_repr(val: Value, symbols: Option<&crate::symbol::SymbolTable>, depth: us
             parts.push(format!(
                 "{} {}",
                 crate::value::types::TableKeyDisplay(k, symbols),
-                flat_repr(*v, symbols, depth + 1)
+                flat_repr(*v, symbols, gen, depth + 1)
             ));
         }
         return format!("{{{}}}", parts.join(" "));
@@ -125,22 +137,21 @@ fn flat_repr(val: Value, symbols: Option<&crate::symbol::SymbolTable>, depth: us
 fn pretty_print_impl(
     val: Value,
     symbols: Option<&crate::symbol::SymbolTable>,
+    gen: Generation,
     indent: usize,
     remaining_width: usize,
     depth: usize,
 ) -> String {
-    const DEFAULT_WIDTH: usize = 80;
-
     // Depth limit
     if depth > 10 {
         return "...".to_string();
     }
 
     // Get flat representation
-    let flat = flat_repr(val, symbols, depth);
+    let flat = flat_repr(val, symbols, gen, depth);
 
     // If it fits on one line, use it
-    if flat.len() <= remaining_width {
+    if grapheme_count(&flat, gen) <= remaining_width {
         return flat;
     }
 
@@ -178,6 +189,7 @@ fn pretty_print_impl(
             let part = pretty_print_impl(
                 pair.first,
                 symbols,
+                gen,
                 next_indent,
                 DEFAULT_WIDTH - next_indent,
                 depth + 1,
@@ -195,6 +207,7 @@ fn pretty_print_impl(
             let tail = pretty_print_impl(
                 current,
                 symbols,
+                gen,
                 next_indent,
                 DEFAULT_WIDTH - next_indent,
                 depth + 1,
@@ -215,6 +228,7 @@ fn pretty_print_impl(
             let part = pretty_print_impl(
                 *v,
                 symbols,
+                gen,
                 next_indent,
                 DEFAULT_WIDTH - next_indent,
                 depth + 1,
@@ -234,6 +248,7 @@ fn pretty_print_impl(
             let v_str = pretty_print_impl(
                 *v,
                 symbols,
+                gen,
                 next_indent,
                 DEFAULT_WIDTH - next_indent,
                 depth + 1,
@@ -258,6 +273,7 @@ fn pretty_print_impl(
             let v_str = pretty_print_impl(
                 *v,
                 symbols,
+                gen,
                 next_indent,
                 DEFAULT_WIDTH - next_indent,
                 depth + 1,
@@ -276,19 +292,19 @@ fn pretty_print_impl(
     flat
 }
 
+/// The text `pp` prints for `val`, its strings measured under `gen`.
+fn render(val: Value, symbols: Option<&crate::symbol::SymbolTable>, gen: Generation) -> String {
+    pretty_print_impl(val, symbols, gen, 0, DEFAULT_WIDTH, 0)
+}
+
 /// (pp value) — Pretty-print a value with indentation, returns the value
 pub(crate) fn prim_pp(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    let val = args[0];
-
-    const DEFAULT_WIDTH: usize = 80;
     let symbols = unsafe { ctx.vm().symbols_ptr.as_ref() };
-    let output = pretty_print_impl(val, symbols, 0, DEFAULT_WIDTH, 0);
-    println!("{}", output);
-
-    (SIG_OK, val)
+    println!("{}", render(args[0], symbols, ctx.unicode_generation()));
+    (SIG_OK, args[0])
 }
 
 /// (describe value) — Return a string describing a value's type and content
@@ -318,25 +334,20 @@ pub(crate) fn prim_describe(
         return (SIG_OK, ctx.string(format!("<float {}>", n)));
     }
 
+    let gen = ctx.unicode_generation();
     if let Some(r) = val.with_string(|s| {
-        let display = if s.len() > 20 {
-            format!("\"{}...\"", &s[..20])
-        } else {
-            format!("\"{}\"", s)
-        };
-        ctx.string(format!("<string {} ({} chars)>", display, s.len()))
+        let count = grapheme_count(s, gen);
+        ctx.string(format!(
+            "<string {} ({} graphemes)>",
+            quoted(s, 20, gen),
+            count
+        ))
     }) {
         return (SIG_OK, r);
     }
 
     if let Some(buf) = val.string_mut_read() {
-        let display = if buf.len() > 20 {
-            let s = String::from_utf8_lossy(&buf[..20]);
-            format!("\"{}...\"", s)
-        } else {
-            let s = String::from_utf8_lossy(&buf);
-            format!("\"{}\"", s)
-        };
+        let display = quoted(&String::from_utf8_lossy(&buf), 20, gen);
         return (
             SIG_OK,
             ctx.string(format!("<@string {} ({} bytes)>", display, buf.len())),
@@ -461,7 +472,7 @@ primitive! {
     "pp" => prim_pp {
         signal: Signal::ambient(),
         arity: Arity::Exact(1),
-        doc: "Pretty-print a value with indentation. Returns the value.",
+        doc: "Pretty-print a value with indentation. Returns the value. A line holds 80 graphemes, and a string longer than 60 graphemes shows its first 60, then `...`.",
         params: &["value"],
         category: "io",
         example: "(pp (list 1 2 (list 3 4)))",
@@ -469,10 +480,13 @@ primitive! {
     }
     "describe" => prim_describe {
         arity: Arity::Exact(1),
-        doc: "Return a string describing a value's type and content.",
+        doc: "Return a string describing a value's type and content. A string shows its first 20 graphemes, then `...`, and counts its graphemes. An @string shows the same preview and counts its bytes.",
         params: &["value"],
         category: "io",
         example: "(describe (list 1 2 3)) #=> \"<list (3 elements)>\"",
         effect: RegionEffect::Fresh,
     }
 }
+
+#[cfg(test)]
+mod tests;

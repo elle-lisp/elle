@@ -78,11 +78,11 @@ impl<'a> Lowerer<'a> {
             self.note_borrowed_alias(*binding, init);
 
             if compiled_cell {
-                // One routine owns the cell store, the `cell ⊇ content` adopt
-                // and the init drop a reassigned binding owes, for every
-                // binder that mints a compiled cell.
+                // One routine owns the cell store and the init drop a
+                // reassigned binding owes, for every binder that mints a
+                // compiled cell.
                 self.emit_compiled_cell(*binding, slot)?;
-                self.store_captured_cell_init(*binding, slot, init_reg, init, captured_reassigned);
+                self.store_captured_cell_init(slot, init_reg, init, captured_reassigned);
             } else if needs_capture {
                 self.upvalue_bindings.insert(*binding);
                 // Captured local → a `populate_env` env cell (StoreCapture into a
@@ -178,11 +178,8 @@ impl<'a> Lowerer<'a> {
         }
         // Then initialize
         for (binding, init) in bindings.iter() {
-            // Name the lambda for `lower_lambda_body`, and record the binding
-            // and its parameters as the function context.
-            if let HirKind::Lambda(lambda) = &init.kind {
-                self.current_function_binding = Some(*binding);
-                self.current_function_params = Some(lambda.params.clone());
+            // Name the lambda for `lower_lambda_body`.
+            if matches!(init.kind, HirKind::Lambda(_)) {
                 self.pending_lambda_name = self.binder_name(*binding);
             }
             let slot = self.binding_to_slot[binding];
@@ -225,8 +222,6 @@ impl<'a> Lowerer<'a> {
             self.emit_counted_cell_read_retain(init.id, init_reg);
             self.emit_counted_cell_init_retain(init.id, init_reg);
             self.note_borrowed_alias(*binding, init);
-            self.current_function_binding = None;
-            self.current_function_params = None;
 
             // Seed immutable_values after init so subsequent bindings
             // and the body can use ValueConst for this constant.
@@ -247,7 +242,7 @@ impl<'a> Lowerer<'a> {
             let is_upvalue = self.upvalue_bindings.contains(binding);
 
             if compiled_cell {
-                self.store_captured_cell_init(*binding, slot, init_reg, init, captured_reassigned);
+                self.store_captured_cell_init(slot, init_reg, init, captured_reassigned);
             } else if self.in_lambda && is_upvalue {
                 self.store_env_cell_init(slot, init_reg, init, captured_reassigned);
             } else {
