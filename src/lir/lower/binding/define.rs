@@ -98,7 +98,7 @@ impl<'a> Lowerer<'a> {
             // into it; if the binding is reassigned, drop the init's alloc
             // reference off its own register (NOT via the binding slot, which
             // holds the cell — see the suppressed `record_region_slot` above).
-            self.store_captured_cell_init(binding, slot, value_reg, value, captured_reassigned);
+            self.store_captured_cell_init(slot, value_reg, value, captured_reassigned);
             // Reload from cell
             let cell_reg2 = self.fresh_reg();
             self.emit(InstrRef::LoadLocal {
@@ -166,16 +166,9 @@ impl<'a> Lowerer<'a> {
                 });
                 Ok(result)
             } else if needs_capture {
-                // For local variables that need cells, load the cell and update it
-                let cell_reg = self.fresh_reg();
-                self.emit(InstrRef::LoadLocal {
-                    dst: cell_reg,
-                    slot,
-                });
-                self.emit(InstrRef::StoreCaptureCell {
-                    cell: cell_reg,
-                    value: value_reg,
-                });
+                // For local variables that need cells, store through the cell
+                self.store_through_cell(slot, value_reg);
+                self.discard(value_reg);
                 let cell_reg2 = self.fresh_reg();
                 self.emit(InstrRef::LoadLocal {
                     dst: cell_reg2,

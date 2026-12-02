@@ -1,4 +1,4 @@
-// audited: 2026-11-10
+// audited: 2026-12-01
 //! The ownership-forest passes: the adopt edges, then the transfer, co-owned-cycle and activation-owner cuts.
 //!
 //! docs/impl/region/ownership.md
@@ -82,10 +82,9 @@ pub(super) fn apply_ownership(
     }
     info.owned_adopt_edges = adopt.store;
     info.capture_adopt_edges = adopt.capture;
-    // The cell⊇content adopts are emitted at the cell's own store site (keyed by binding),
-    // as `AdoptCellRegion(cell, content)`. The content is store-adopted (its own decref is
-    // a frozen no-op under the Owned region), so it is NOT suppressed here; the cell region
-    // — a capture-adopted member of `adopt.capture` — already was, above.
+    // The cell⊇content adopts are keyed by binding, and no lowerer emits them yet
+    // (#1667). The content keeps its own decref, so it is NOT suppressed here; the cell
+    // region — a capture-adopted member of `adopt.capture` — already was, above.
     info.cell_content_adopt_bindings = adopt.cell_content.iter().copied().collect();
 
     // Co-owned-cycle cut: a rootless mutual reference cycle is reclaimed

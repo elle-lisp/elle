@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-01
 //! A compiled capture cell gets a region slot of its own, and its init is released only after the store into it.
 //!
 //! docs/impl/region/cells.md
@@ -29,9 +29,9 @@ fn preallocated_capture_cells_get_distinct_regions_each_released() {
     //
     // These bindings live in a LOCAL clique (inside the stub letrec body, all discarded:
     // `cap-d ⊇ cap-b ⊇ cap-a`), so the ownership forest reclaims them as a unit.
-    // Each cell is capture-adopted into its holding closure (`closure ⊇ cell`), and its
-    // content into the cell (`cell ⊇ content`) via `AdoptCellRegion`. The outermost
-    // closure's subtree drop frees the whole clique. An adopted cell's own decref is
+    // Each cell is capture-adopted into its holding closure (`closure ⊇ cell`) via
+    // `AdoptCellRegion`. The outermost closure's subtree drop frees the whole
+    // clique. An adopted cell's own decref is
     // therefore SUPPRESSED. So each cell region is released EITHER by its own
     // `DecrefRegion` (the Shared baseline) OR by adoption (an `AdoptCellRegion` links it
     // into a subtree) — never silently dropped, and never sharing a slot.

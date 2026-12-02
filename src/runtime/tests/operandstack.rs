@@ -1,5 +1,5 @@
-// audited: 2026-11-30
-//! What a loop leaves on the activation's operand stack.
+// audited: 2026-12-01
+//! What a loop, and a store into a captured binding, leave on the activation's operand stack.
 //!
 //! src/lir/emit/overview.md
 //! docs/impl/vm.md
@@ -14,13 +14,16 @@
 //! No region gauge sees that growth: the cells live in the `Fiber`'s own
 //! `SmallVec`, not in a region, so `arena/count` and `arena/region-count` stay
 //! flat while RSS climbs. These pins read the depth directly instead.
+//! Straight-line code owes the same. A store that leaves a cell behind costs
+//! every parked frame that cell, and a file's top level keeps it to the end.
+//!
 //!
 //! The emitter's own pin is `lir::emit::tests`; these run real Elle source
 //! through the full stdlib, because which shapes need a `DupN` is decided by
 //! the lowerer and the stdlib both.
 
 use super::*;
-use crate::pipeline::compile_file;
+use crate::pipeline::{compile_file, compile_file_to_lir};
 
 /// Run `src` as a file on the root fiber, and answer the operand depth it left
 /// behind. A file's top-level bindings are locals of its one frame.
@@ -39,6 +42,16 @@ fn operand_depth_after(src: &str) -> usize {
     vm.root_exit_depth()
 }
 
+/// The cells `src` leaves at the root above its frame's locals. The entry's
+/// code object records no locals, because its `Nil` prologue reserves them, so
+/// the count comes from the entry's LIR.
+fn operand_residue_after(src: &str) -> usize {
+    let mut rt = Runtime::new();
+    let (_vm, symbols, cctx) = rt.parts();
+    let module = compile_file_to_lir(src, symbols, cctx, "<embed>").expect("lowers");
+    operand_depth_after(src) - usize::from(module.entry.view().num_locals())
+}
+
 /// Run `src` as a file under the scheduler, as `elle` runs one, and answer the
 /// integer it returns, or `None` when it fails or returns anything else. I/O
 /// needs the scheduler.
@@ -55,9 +68,7 @@ fn answer_of(src: &str) -> Option<i64> {
 /// `(protect …)`, `(try …)` and `(fn [] …)` inside a counted loop writes.
 ///
 /// The capture cells the binding needs put the loop's own `assign` through
-/// `StoreCaptureCell`, whose two operands the emitter reaches with a `DupN`;
-/// the copy's original then sits under a named cell, where a trim that stops at
-/// a named cell cannot reach it.
+/// `StoreCaptureCell`, whose two operands the emitter reaches with a `DupN`.
 fn captured_counter_loop(trips: i64) -> String {
     format!(
         "(var i 0) \
@@ -88,9 +99,8 @@ fn a_captured_counter_loop_leaves_one_operand_depth_whatever_its_trip_count() {
 /// follows the loop: the graft places its body in the file's frame, where its
 /// port and its string are an operand and a local beside each other.
 ///
-/// The store leaves an orphan under the value `UpdateCapture` pushes back, and
-/// a trip that skips the store leaves neither, so the `when` merges two arms of
-/// different depths.
+/// A trip that takes the store and a trip that skips it reach the `when`'s
+/// merge from different arms, which must leave one depth.
 fn skipped_captured_assign_loop(trips: i64) -> String {
     format!(
         "(var tp nil) \
@@ -104,12 +114,13 @@ fn skipped_captured_assign_loop(trips: i64) -> String {
 
 #[test]
 fn a_skipped_store_to_a_captured_binding_leaves_the_frame_its_locals() {
-    // Counter-factual: with the forward trim stopping at the pushed-back value,
-    // the store's arm fixes the merge two cells deep. Each trip that skips the
-    // store reaches the back edge two cells shallower than the simulation says,
-    // and the back edge pops two cells it never pushed, out of the frame's
-    // locals. The `print` then pushes its port where a local lives, a store to
-    // that local overwrites it, and `port/write` fails on a string.
+    // Counter-factual: with the store leaving an orphan under its value, and
+    // the forward trim stopping at that value, the store's arm fixes the merge
+    // two cells deep. Each trip that skips the store reaches the back edge two
+    // cells shallower than the simulation says, and the back edge pops two
+    // cells it never pushed, out of the frame's locals. The `print` then pushes
+    // its port where a local lives, a store to that local overwrites it, and
+    // `port/write` fails on a string.
     for trips in [3, 8] {
         assert_eq!(
             answer_of(&skipped_captured_assign_loop(trips)),
@@ -140,4 +151,32 @@ fn a_protect_in_a_captured_counter_loop_leaves_one_operand_depth() {
         "a `protect` whose body captures the loop counter must leave the \
          operand stack at one depth whatever its trip count",
     );
+}
+
+/// Each way a file stores into a binding the closure `keeper` captures: a
+/// `def`, a `var` and its `assign`, and a destructuring `def`, with literal,
+/// fresh and call-result values.
+const CAPTURED_TOP_LEVEL_STORES: [&str; 6] = [
+    "(def x 1) (def keeper (fn [] x)) 0",
+    "(def x @[1 2]) (def keeper (fn [] x)) 0",
+    "(var x 1) (def keeper (fn [] x)) (assign x 2) 0",
+    "(var x @[1]) (def keeper (fn [] x)) (assign x @[2]) 0",
+    "(var x (string 1 2)) (def keeper (fn [] x)) (assign x (string 3)) 0",
+    "(def [x y] [1 2]) (def keeper (fn [] x)) y",
+];
+
+#[test]
+fn a_store_into_a_captured_top_level_binding_leaves_no_operand() {
+    // A captured binding at top level lives in a compiled cell, so each store
+    // into it goes through `StoreCaptureCell`. Counter-factual: the store
+    // lowered as `DupN 1; UpdateCapture`, and nothing popped the value or its
+    // copy, so each store left two cells above the file's locals.
+    for shape in CAPTURED_TOP_LEVEL_STORES {
+        assert_eq!(
+            operand_residue_after(shape),
+            0,
+            "{shape}: a store into a captured binding must leave no operand \
+             behind",
+        );
+    }
 }

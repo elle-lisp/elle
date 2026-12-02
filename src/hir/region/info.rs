@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-01
 //! `RegionInfo`: what region inference produces for a compilation unit — the
 //! per-allocation and per-scope assignments, and the lowerer's cuts.
 //!
@@ -359,9 +359,9 @@ pub struct RegionInfo {
     /// docs/impl/region/ownership.md
     pub capture_adopt_edges: HashMap<HirId, Vec<(Region, Region)>>,
     /// Ownership forest, CELL ⊇ CONTENT half: the bindings whose compiled
-    /// capture cell adopts its stored content. The lowerer emits
-    /// `AdoptCellRegion(cell, content)` at the cell store. Only an immutable
-    /// letrec cell reaches here.
+    /// capture cell adopts its stored content. Only an immutable letrec cell
+    /// reaches here. No lowerer reads it yet (#1667), so the content reclaims
+    /// by the cell's free cascade.
     ///
     /// docs/impl/region/ownership.md
     pub cell_content_adopt_bindings: FxHashSet<Binding>,

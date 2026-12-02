@@ -1,9 +1,9 @@
-// audited: 2026-11-10
+// audited: 2026-12-01
 //! The store of a captured binding's init into its cell, and the drop a reassigned binding's binder owes that init.
 //!
 //! docs/impl/region/cells.md
 //! docs/impl/region/mechanism.md
-//! docs/impl/region/adopt.md
+//! src/lir/emit/overview.md
 
 use super::*;
 
@@ -31,7 +31,7 @@ impl<'a> Lowerer<'a> {
     ///   caller leaves `record_region_slot(init → slot)` in place, so the init
     ///   region's `DecrefValueRegion` reloads the cell at its `decref_point` and
     ///   `result_region_of` unwraps to the cell's content — which, with no
-    ///   reassignment, is always exactly this init value. Nothing extra here.
+    ///   reassignment, is always exactly this init value. The value is discarded.
     ///
     /// - `true` (the binding is reassigned): the cell content CHANGES, so a
     ///   later slot-load + unwrap would free a different, live value
@@ -53,34 +53,17 @@ impl<'a> Lowerer<'a> {
     ///   oracle `AssertRegionMatches`), otherwise it stays value-resolved. The
     ///   guard refuses any captured/cross-thread region (`coalescible_region` —
     ///   the slot must be stamped by an allocation emitted in this function).
-    ///   `DecrefRegion` touches no operand stack, so `value_reg` is left on top
-    ///   exactly as the never-reassigned (`false`) path leaves it — a benign
-    ///   orphan the block-end cleanup consumes.
+    ///   `DecrefRegion` touches no operand stack, so the value is discarded
+    ///   after it, as on the `false` path. A value-resolved drop consumes the
+    ///   value itself. Either way the store leaves no operand behind.
     pub(in crate::lir::lower) fn store_captured_cell_init(
         &mut self,
-        binding: Binding,
         slot: u16,
         value_reg: Reg,
         value: &Hir,
         reassigned: bool,
     ) {
-        let cell_reg = self.fresh_reg();
-        self.emit(InstrRef::LoadLocal {
-            dst: cell_reg,
-            slot,
-        });
-        self.emit(InstrRef::StoreCaptureCell {
-            cell: cell_reg,
-            value: value_reg,
-        });
-        // `cell ⊇ content`: adopt the just-stored content into the cell's OWN region when
-        // the ownership forest admitted this cell's `closure ⊇ cell ⊇ content` clique. The
-        // `StoreCaptureCell` above already increfed the content (`handle_update_capture`
-        // → `capture_store_with_rebind`), so the adopt consumes that count (the
-        // funnel-adopt discipline). No-op for a re-storable cell (never in
-        // `cell_content_adopt_bindings`), so it is emitted here BEFORE the reassigned
-        // drop below without disturbing it.
-        self.maybe_emit_cell_content_adopt(binding, cell_reg, value_reg);
+        self.store_through_cell(slot, value_reg);
         match self.captured_init_drop(value, reassigned) {
             Some(CapturedInitDrop::Slot(region_id)) => {
                 #[cfg(debug_assertions)]
@@ -89,11 +72,12 @@ impl<'a> Lowerer<'a> {
                     src: value_reg,
                 });
                 self.emit(InstrRef::DecrefRegion { region_id });
+                self.discard(value_reg);
             }
             Some(CapturedInitDrop::Value) => {
                 self.emit(InstrRef::DecrefValueRegion { src: value_reg })
             }
-            None => {}
+            None => self.discard(value_reg),
         }
     }
 
@@ -153,35 +137,19 @@ impl<'a> Lowerer<'a> {
         super::rcstats::record_captured_init(coalesced.is_some());
         Some(coalesced.map_or(CapturedInitDrop::Value, CapturedInitDrop::Slot))
     }
-    /// Emit the `cell ⊇ content` adopt for `binding` if the ownership forest admitted it
-    /// (`RegionInfo::cell_content_adopt_bindings`): `AdoptCellRegion(cell, content)` links
-    /// the content's runtime region into the CELL's own region (`region_of`, never the
-    /// unwrapped content — that is exactly what `AdoptRegion` would do wrongly), so a
-    /// local `closure ⊇ cell ⊇ content` clique frees as one subtree. Both operands are in
-    /// registers at the cell store (`cell_reg` the just-loaded cell, `value_reg` the
-    /// content), so no slot reload is needed. No-op for a binding whose cell was not
-    /// admitted (Shared baseline) — empty set without the forest.
-    pub(in crate::lir::lower) fn maybe_emit_cell_content_adopt(
-        &mut self,
-        binding: Binding,
-        cell_reg: Reg,
-        value_reg: Reg,
-    ) {
-        if self
-            .region_info
-            .cell_content_adopt_bindings
-            .contains(&binding)
-        {
-            self.emit(InstrRef::AdoptCellRegion {
-                parent: cell_reg,
-                child: value_reg,
-            });
-            if crate::config::get().has_trace("rc") {
-                eprintln!(
-                    "[trace:rc:emit] adopt_cell_region cell⊇content binding={:?}",
-                    binding
-                );
-            }
-        }
+
+    /// Store `value_reg` through the compiled cell in local `slot`. The value
+    /// stays on the operand stack (src/lir/emit/overview.md), so the caller
+    /// releases it or discards it.
+    pub(in crate::lir::lower) fn store_through_cell(&mut self, slot: u16, value_reg: Reg) {
+        let cell_reg = self.fresh_reg();
+        self.emit(InstrRef::LoadLocal {
+            dst: cell_reg,
+            slot,
+        });
+        self.emit(InstrRef::StoreCaptureCell {
+            cell: cell_reg,
+            value: value_reg,
+        });
     }
 }

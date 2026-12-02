@@ -78,11 +78,11 @@ impl<'a> Lowerer<'a> {
             self.note_borrowed_alias(*binding, init);
 
             if compiled_cell {
-                // One routine owns the cell store, the `cell ⊇ content` adopt
-                // and the init drop a reassigned binding owes, for every
-                // binder that mints a compiled cell.
+                // One routine owns the cell store and the init drop a
+                // reassigned binding owes, for every binder that mints a
+                // compiled cell.
                 self.emit_compiled_cell(*binding, slot)?;
-                self.store_captured_cell_init(*binding, slot, init_reg, init, captured_reassigned);
+                self.store_captured_cell_init(slot, init_reg, init, captured_reassigned);
             } else if needs_capture {
                 self.upvalue_bindings.insert(*binding);
                 // Captured local → a `populate_env` env cell (StoreCapture into a
@@ -242,7 +242,7 @@ impl<'a> Lowerer<'a> {
             let is_upvalue = self.upvalue_bindings.contains(binding);
 
             if compiled_cell {
-                self.store_captured_cell_init(*binding, slot, init_reg, init, captured_reassigned);
+                self.store_captured_cell_init(slot, init_reg, init, captured_reassigned);
             } else if self.in_lambda && is_upvalue {
                 self.store_env_cell_init(slot, init_reg, init, captured_reassigned);
             } else {
