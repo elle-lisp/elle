@@ -1,6 +1,5 @@
-// audited: 2026-11-30
-//! The operand depth an edge leaves: what a jump into a merge owes, and what a
-//! jump back into a loop header owes.
+// audited: 2026-12-01
+//! The operand depth code leaves: at a jump into a merge or a loop header, and after a wildcard.
 //!
 //! src/lir/emit/overview.md
 //!
@@ -183,4 +182,24 @@ fn a_back_edge_leaves_the_operand_depth_its_target_was_fixed_at() {
         "a loop that pushes nothing per iteration must reach its exit at the \
          depth its header was fixed at",
     );
+}
+
+/// The operand depth the first yield of the first lambda `source` defines
+/// saves, through the whole pipeline.
+fn depth_at_first_yield(source: &str) -> usize {
+    let lambdas = compiled_lambdas(source);
+    let (_, _, lir) = lambdas.first().expect("the source defines a lambda");
+    let emitted = emitter().emit(&lir.view());
+    emitted.yield_points[0].stack_regs.len()
+}
+
+#[test]
+fn a_wildcard_element_leaves_no_operand_behind() {
+    // A `_` in a destructuring `let` still reads its element, which checks the
+    // length, and must not leave the element on the stack. Counter-factual:
+    // the wildcard kept it, so every parked frame saved one cell more per `_`,
+    // and a loop grew its operand stack without bound.
+    let named = depth_at_first_yield("(defn f [p] (let [[a b] p] (yield a) a))");
+    let wild = depth_at_first_yield("(defn f [p] (let [[a _] p] (yield a) a))");
+    assert_eq!(wild, named, "a wildcard leaves no operand behind");
 }

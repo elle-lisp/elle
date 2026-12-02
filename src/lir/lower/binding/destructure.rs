@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-01
 //! Lowering a binding form's destructure: the extraction each pattern emits, the view it reads a node through, and each value's slot.
 //!
 //! src/lir/lower/overview.md
@@ -48,7 +48,9 @@ impl<'a> Lowerer<'a> {
     ) -> Result<(), String> {
         match pattern {
             HirPattern::Wildcard => {
-                // Discard the value — don't bind it
+                // Bind nothing. The element was read for the length check, and
+                // the read left it on the operand stack, so drop it.
+                self.discard(value_reg);
                 Ok(())
             }
             HirPattern::Var(binding) => {
