@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-01
+; audited: 2026-12-02
 ;; The HTTP/1.1 wire format: header lines, request and status lines, bodies, and reason phrases.
 ;; docs/stdlib/http/overview.md
 ;;
@@ -282,7 +282,7 @@
                            :read (fn [t]
                                    (let [body (read-body t
                                                 {:content-length "11"})]
-                                     (assert (= body "hello world")
+                                     (assert (= body (bytes "hello world"))
                                        "read-body with content-length"))))
 
       ; read-body without Content-Length
@@ -300,7 +300,7 @@
                                    (let [body (read-body t
                                                 {:transfer-encoding "chunked"
                                                  :content-length "999"})]
-                                     (assert (= body "hello")
+                                     (assert (= body (bytes "hello"))
                                        "read-body prefers chunked over content-length"))))
 
       ; full request parse
@@ -319,7 +319,7 @@
         (assert (= (get out 0) "POST") "full req method")
         (assert (= (get out 1) "/submit") "full req path")
         (assert (= (get out 2) "localhost") "full req host")
-        (assert (= (get out 3) "data") "full req body"))
+        (assert (= (get out 3) (bytes "data")) "full req body"))
       true))
 
   {:header->kw header->kw
