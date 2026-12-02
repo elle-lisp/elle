@@ -212,7 +212,9 @@ impl VM {
 
     /// Count an interpreted non-tail call of the code object `t` once, for
     /// every compiled tier this run has on, and answer the count. With no tier
-    /// on, nothing reads a count, so none is taken and the answer is 0.
+    /// on, nothing reads a count, so none is taken and the answer is 0. A
+    /// build with neither tier has no caller.
+    #[cfg(any(feature = "jit", feature = "mlir"))]
     pub(crate) fn count_tier_call(&mut self, t: &crate::value::ClosureTemplate) -> usize {
         #[cfg(feature = "mlir")]
         let mlir = self.mlir_enabled;
