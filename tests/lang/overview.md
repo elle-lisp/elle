@@ -1,6 +1,6 @@
 # The language suite
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-12-02 -->
 
 One self-contained Elle program per subject, each asserting what the language
 promises and exiting non-zero when an assertion fails.
@@ -17,10 +17,16 @@ A file is a whole program. It asserts with `(assert expr msg)`, which signals
 depends on no other test file.
 
 When several files of one subject share helpers, the helpers live in a
-directory named for the subject, and each file splices them in with
-`include-file`. The suite runs only the files directly under `tests/lang`, so
-a helper never runs as a test, and `elle tests/lang/NAME.lisp` still runs a
-file on its own. [gun/check.lisp](gun/check.lisp) is one.
+directory named for the subject. The suite runs only the files directly under
+`tests/lang`, so a helper never runs as a test, and `elle tests/lang/NAME.lisp`
+still runs a file on its own.
+
+Leek's helpers are modules that each file imports
+([modules](../../docs/modules.md)), so each helper reads under its own epoch.
+[leek/helpers.lisp](leek/helpers.lisp) is one. The other subjects' files
+splice their helpers in with `include-file`, as
+[gun/check.lisp](gun/check.lisp) is spliced. Write a new subject's helpers as
+modules, and keep `include-file` for macros ([include](../../docs/include.md)).
 
 Name the file for its subject, and keep one subject per file. The directory is
 its own index: `ls tests/lang` names every subject the language suite covers.
@@ -43,9 +49,9 @@ tree.
 ## Shape
 
 ```lisp
-(elle/epoch 18)
-# audited: 2026-10-21
-# What this file pins, and the trap or counter-factual behind it.
+(elle/epoch 22)
+; audited: 2026-12-02
+; What this file pins, and the trap or counter-factual behind it.
 
 (assert (= (+ 1 2) 3) "addition")
 (assert (not (< 5 3)) "not less than")
@@ -66,7 +72,7 @@ One file at a time, `elle tests/lang/NAME.lisp` runs it as a plain program.
 
 ## Invariants
 
-1. **A file runs on its own.** It asserts directly, and splices in nothing but
+1. **A file runs on its own.** It asserts directly, and takes in nothing but
    its subject's helpers.
 2. **Exit 0 is pass, 1 is fail.**
 3. **A file is deterministic.** Its verdict does not depend on how fast the
