@@ -1,14 +1,14 @@
-(elle/epoch 13)
-# audited: 2026-09-29
-# A restart after a squelch at a tail call runs the releases the dropped activation owed, as a return would.
-# docs/impl/region/unwind.md
-#
-# tests/lang/squelch-tail-restart.lisp pins the values such a restart answers.
-# This file gauges what it leaves: `arena/count` and `arena/region-count`
-# deltas over a fixed window. The control restarts a callee's tail call on the
-# first run, which drops the same frames and leaves the body to run on. The
-# counter-factual is a restart that skips the dropped activation's releases,
-# and each face then costs objects and regions beyond the control.
+(elle/epoch 22)
+; audited: 2026-12-01
+; A restart after a squelch at a tail call runs the releases the dropped activation owed, as a return would.
+; docs/impl/region/unwind.md
+;
+; tests/lang/squelch-tail-restart.lisp pins the values such a restart answers.
+; This file gauges what it leaves: `arena/count` and `arena/region-count`
+; deltas over a fixed window. The control restarts a callee's tail call on the
+; first run, which drops the same frames and leaves the body to run on. The
+; counter-factual is a restart that skips the dropped activation's releases,
+; and each face then costs objects and regions beyond the control.
 
 (def depth (make-parameter 0))
 (defn bound-yield []
@@ -21,13 +21,13 @@
   answer the fiber's value and status."
   (let [f (fiber/new body |:yield :error|)]
     (var v (fiber/resume f))
-    (while (not (= (fiber/bits f) 1)) (assign v (fiber/resume f)))
+    (while (not (fiber/signaled? f :error)) (assign v (fiber/resume f)))
     (assert (= (get v :error) :signal-violation)
             "the boundary stops the fiber on its violation")
     [(fiber/resume f 41) (fiber/status f)]))
 
 (defn relay []
-  ((squelch bound-yield :yield)))
+  ((squelch :yield bound-yield)))
 
 (defn measure [body]
   (var i 0)
@@ -43,11 +43,11 @@
   [(%sub (arena/count) objects) (%sub (arena/region-count) regions)])
 
 (def d-control (measure (fn [] (list :got (relay)))))
-(def d-body (measure (fn [] ((squelch bound-yield :yield)))))
+(def d-body (measure (fn [] ((squelch :yield bound-yield)))))
 (def d-resumed
   (measure (fn []
              (yield 0)
-             ((squelch bound-yield :yield)))))
+             ((squelch :yield bound-yield)))))
 (println "squelch-tail-restart-leak [objects regions]: control " d-control
          " body " d-body " resumed " d-resumed)
 (assert (< (- (get d-body 0) (get d-control 0)) 50)

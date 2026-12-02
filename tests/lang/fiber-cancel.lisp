@@ -1,9 +1,9 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# `fiber/cancel` ends a fiber :dead for good, and `fiber/propagate` re-raises a caught signal.
-# docs/signals/primitives.md
+(elle/epoch 22)
+; audited: 2026-12-01
+; `fiber/cancel` ends a fiber :dead for good, and `fiber/propagate` re-raises a caught signal.
+; docs/signals/primitives.md
 
-## ── cancel delivers its value ───────────────────────────────────────
+;; ── cancel delivers its value ───────────────────────────────────────
 
 (let [f (fiber/new (fn [] 42) 1)]
   (let [result (fiber/cancel f 99)]
@@ -45,12 +45,12 @@
   (cancel f)
   (assert (= (fiber/value f) nil) "cancel alias: default nil"))
 
-## ── cancel leaves :dead from every state it accepts ─────────────────
+;; ── cancel leaves :dead from every state it accepts ─────────────────
 
 (let [f (fiber/new (fn [] 42) 1)]
   (fiber/cancel f "never started")
   (assert (= (fiber/status f) :dead) "fiber cancel: new fiber becomes dead")
-  (assert (= (fiber/bits f) 1) "a cancelled fiber holds SIG_ERROR in its bits"))
+  (assert (fiber/signaled? f :error) "a cancelled fiber holds the error bit"))
 
 (let [f (fiber/new (fn []
                      (yield "waiting")
@@ -60,16 +60,16 @@
   (assert (= (fiber/status f) :dead)
           "fiber cancel: suspended fiber becomes dead"))
 
-# A mask that catches the error leaves the fiber :paused at the raise.
+; A mask that catches the error leaves the fiber :paused at the raise.
 (let [f (fiber/new (fn [] (emit :error 99)) 1)]
   (fiber/resume f)
   (fiber/cancel f "cancelling suspended")
   (assert (= (fiber/status f) :dead)
           "cancel after a caught error: the fiber is dead"))
 
-# A mask that lets the error pass leaves the fiber :error. The counter-factual
-# is a cancel that refuses it, which leaves a fiber the program can neither
-# restart on purpose nor end.
+; A mask that lets the error pass leaves the fiber :error. The counter-factual
+; is a cancel that refuses it, which leaves a fiber the program can neither
+; restart on purpose nor end.
 (let [f (fiber/new (fn [] (emit :error 99)) 0)]
   (let [wrapper (fiber/new (fn [] (fiber/resume f)) 1)]
     (fiber/resume wrapper)
@@ -80,7 +80,7 @@
     (assert (= (fiber/value f) "gone")
             "a cancelled :error fiber holds the payload")))
 
-## ── a cancelled fiber never runs again ──────────────────────────────
+;; ── a cancelled fiber never runs again ──────────────────────────────
 
 (let [@ran false
       f (fiber/new (fn []
@@ -101,7 +101,7 @@
   (let [[ok? _] (protect (fiber/resume f))]
     (assert (not ok?) "a cancel after a caught error is not a restart")))
 
-## ── the states cancel refuses ───────────────────────────────────────
+;; ── the states cancel refuses ───────────────────────────────────────
 
 (let [[ok? _] (protect ((fn []
                           (let [f (fiber/new (fn [] 42) 0)]
@@ -120,7 +120,7 @@
   (let [[ok? _] (protect (fiber/cancel f "twice"))]
     (assert (not ok?) "cancel rejects a cancelled fiber")))
 
-## ── cancel in tail position ─────────────────────────────────────────
+;; ── cancel in tail position ─────────────────────────────────────────
 
 (let [target (fiber/new (fn [] 42) 1)]
   (let [canceller (fiber/new (fn [] (fiber/cancel target "cancelled")) 0)]
@@ -136,11 +136,11 @@
     (assert (= (fiber/status target) :dead)
             "fiber cancel suspended: tail position")))
 
-## ── a cancelled task joins as a failure ─────────────────────────────
+;; ── a cancelled task joins as a failure ─────────────────────────────
 
-# The scheduler reads a :dead fiber whose bits hold SIG_ERROR as failed. The
-# counter-factual is a scheduler that reads :dead alone, which joins a cancelled
-# task as a success holding the cancel payload.
+; The scheduler reads a :dead fiber whose bits hold SIG_ERROR as failed. The
+; counter-factual is a scheduler that reads :dead alone, which joins a cancelled
+; task as a success holding the cancel payload.
 (let* [victim (ev/spawn (fn []
                           (ev/sleep 0.2)
                           :never))
@@ -153,8 +153,8 @@
     (assert (= (get err :error) :cancelled) "the join raises the cancel payload")
     (assert (= (get err :by) :killer) "the payload is the canceller's own")))
 
-# The process scheduler routes its sub-fibers the same way. The counter-factual
-# is a sub-fiber join that reads :dead alone and answers success.
+; The process scheduler routes its sub-fibers the same way. The counter-factual
+; is a sub-fiber join that reads :dead alone and answers success.
 (def process ((import "std/process")))
 (def @process-join nil)
 (process:start (fn []
@@ -172,7 +172,7 @@
 (assert (= :cancelled (get (get process-join 1) :error))
         "carrying the cancel payload")
 
-## ── propagate re-raises a caught signal ─────────────────────────────
+;; ── propagate re-raises a caught signal ─────────────────────────────
 
 (let [[ok? _] (protect ((fn []
                           (let [f (fiber/new (fn [] (emit :error 99)) 1)]
@@ -192,7 +192,7 @@
                            (fiber/propagate inner)) 2)]
     (assert (= (fiber/resume outer) 99) "fiber propagate: re-raises a yield")))
 
-## ── propagate keeps the child chain ─────────────────────────────────
+;; ── propagate keeps the child chain ─────────────────────────────────
 
 (let [inner (fiber/new (fn [] (emit :error "err")) 1)]
   (let [outer (fiber/new (fn []
@@ -210,7 +210,7 @@
     (assert (= (identical? inner (fiber/child outer)) true)
             "fiber propagate: child identity preserved")))
 
-## ── propagate refuses a fiber that finished ─────────────────────────
+;; ── propagate refuses a fiber that finished ─────────────────────────
 
 (let [[ok? _] (protect ((fn []
                           (let [f (fiber/new (fn [] 42) 0)]
