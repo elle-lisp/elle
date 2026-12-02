@@ -1,6 +1,6 @@
 # The rules of leek
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-02 -->
 
 What a rule of leek is, the step it runs on, the effect it answers, and what the rule of each kind does.
 
@@ -52,7 +52,8 @@ then makes the error value and emits it, as [fibers](fibers.md) says.
 Each register the kinds below read is a read under the first invariant, but
 for a Release's value and a jump's arguments. Where a row names the shape of
 the value a kind reads, any other value raises. A cell there stops leek with
-`:bad-operand`, and so does any other value where the row names a cell.
+`:bad-operand`, and so does any other value where the row names a cell. An
+`:index` that is no integer stops leek with `:bad-operand`.
 
 | Kind | What leek does |
 |------|----------------|
@@ -88,12 +89,13 @@ the value a kind reads, any other value raises. A cell there stops leek with
 | Has | writes what the host's `%has?` answers for `:obj` and `:key` into `:dst` |
 | CheckSignalBound | reads `:src`, and checks nothing |
 | Pop | takes the last element out of the mutable array `:src` points to, and writes it into `:dst`; the element keeps its owner until a Move. An array with no element raises |
-| StoreCaptureCell | writes `:value` over the value of the cell `:cell` points to; the old value keeps its owner until a Move |
+| StoreCaptureCell | writes `:value` over the value of the cell `:cell` points to, and the old value into `:out` where the node names one; the old value keeps its owner until a Move |
 | Call | runs the native or the closure in `:func` on `:args`, and writes its result into `:dst`; a native of a fiber runs by a rule of its own ([natives](natives.md)) |
 | TailCall | runs as a Call, but its frame ends where it enters a closure |
 | SuspendingCall | runs as a Call |
 | Eval | stops leek with `:no-rule`, because leek holds no compiler |
 | Freeze | runs as a Call of the native `%freeze` on `:src` |
+| Thaw | runs as a Call of the native `%thaw` on `:src` |
 | ArrayMutPush | runs as a Call of the native `%push-array-mut` on `:array` and `:value` |
 | Move | makes the region of `:into` the owner of the region `:value` points to, or gives that region to the fiber where the Move has no `:into` |
 | Release | frees, as the model says |
@@ -130,7 +132,7 @@ that the table gives no value stops leek with `:no-rule`.
 | Compare | `:eq`, `:ne`, `:lt`, `:le`, `:gt`, `:ge` |
 
 Leek runs the host's intrinsic of the same name on the operands, as `%add` for
-`:add` ([intrinsics](../../docs/intrinsics.md)). Three have another name:
+`:add` ([intrinsics](../../docs/intrinsics.md)). These have another name:
 `:neg` runs `%sub` on its one operand, `:int-to-float` runs `%float`, and
 `:float-to-int` runs `%int`. Leek reads no `:proof`.
 
@@ -164,7 +166,7 @@ pointer by the shape of its region:
 | `:closure` | `:closure` | IsClosure |
 | `:fiber` | `:fiber` | IsFiber |
 | `:leaf` | the type of its host value | IsString for a string, IsBytes for bytes, each mutable or not, and IsStruct for the error value of a raise |
-| `:cell` | none | none: each of the three kinds stops leek with `:bad-operand` at a cell |
+| `:cell` | none | none: each of those kinds stops leek with `:bad-operand` at a cell |
 
 IsNil, IsEmpty, IsBool, IsInt, IsFloat, IsKeyword and IsSymbolCheck are each
 true for one kind of immediate, and IsEmpty for the empty list alone.
