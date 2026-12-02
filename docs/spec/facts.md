@@ -19,8 +19,8 @@ scrutinee it reads, `c` a cell, and `i` an index.
 
 | Kind | Facts |
 |------|-------|
-| Param | `param(d, i)`, and no other fact |
-| Release | `release(v, p)`, and no other fact |
+| Param | `param(d, i)` |
+| Release | `release(v, p)` |
 | Move | the facts of [a Move](moves.md) |
 | Const | `immediate(d)` |
 | ValueConst | `immediate(d)` for an immediate or a native, and `free(d)` for any other value |
@@ -54,9 +54,9 @@ as `put` does in [datalog](datalog.md). A copy names its source as an operand.
 ## The module
 
 `facts-of` answers one struct per function of a unit, given the callees the
-claims cover. Its `:facts` maps each fact's key to its tuples, keyed as the
-fences of [datalog](datalog.md) key them, and its `:refused` holds each refusal
-[refused](refused.md) names. Each fence below is a unit and its facts:
+claims cover. Its `:facts` maps each key of [datalog](datalog.md) to its
+tuples, and its `:refused` holds each refusal [refused](refused.md) names. Each
+fence below is a unit and its facts:
 
 ```lisp
 (fn []
@@ -96,6 +96,7 @@ fences of [datalog](datalog.md) key them, and its `:refused` holds each refusal
         (match (g :kind)
           :param (add :param [d (g :index)])
           :release (add :release [(g :value) p])
+          :move (add :move [(g :value) (get node :into :fiber) p])
           :const (add :immediate d)
           :value-const (add (if (constant? (g :value)) :immediate :free) d)
           :materialize-const (made :immutable)
@@ -127,7 +128,7 @@ fences of [datalog](datalog.md) key them, and its `:refused` holds each refusal
           :eval (made)
           :return (add :return [(g :value) p])
           :emit (add :cross [(g :value) p])
-          (or :check-signal-bound :jump :branch :unreachable :move) nil)))
+          (or :check-signal-bound :jump :branch :unreachable) nil)))
     {:id (get fun :id) :name (get fun :name) :refused (freeze refused)
      :facts (from-pairs (map (fn [[k v]] [k (freeze v)]) (pairs facts)))})
 

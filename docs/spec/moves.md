@@ -149,12 +149,41 @@ fiber follows the pop, and a Move of `a` to the fiber follows no removal:
 
 ```lisp
 (fn []
+  (def proof ((import "std/proof")))
   (def {:fence fence} ((import "../spec.md")))
-  (def {:ownership ownership :steps steps} ((import "./datalog.md")))
+  (def {:ownership ownership :operands operands :fiber-held fiber-held :steps steps}
+    ((import "./datalog.md")))
 
   (defn stated [facts owned]
     "The refusals of the Stated move rule for FACTS under OWNED: :unmoved [v c p] and :stray [v c q]."
-    {:unmoved [] :stray []})
+    (def [share stores] (operands facts))
+    (def fiber (set ...(proof:elements (fiber-held owned))))
+    (def read (set ...(get facts :read [])))
+    ; moves(v, c, p) :- store(v, c, p), owned(v, :fiber, p).  moves(v, :fiber, p) :- remove(v, c, p).
+    ; moves(v, :fiber, p) :- payload(v, f, p), not read(v, f, p).
+    (def moves (distinct (concat (filter (fn [[v c p]] (contains? fiber [v p])) (concat stores share))
+                                 (map (fn [[v c p]] [v :fiber p]) (get facts :remove []))
+                                 (map (fn [[v f p]] [v :fiber p])
+                                      (filter (fn [t] (not (contains? read t))) (get facts :payload []))))))
+    (def move (get facts :move []))
+    (def at (set ...(map (fn [[v c q]] q) move)))
+    (def it (proof:iteration))
+    (def due (proof:variable it "due"))   ; [q [v c p]]
+    ; due(v, c, p, q) :- moves(v, c, p), next(p, q).
+    (proof:insert due (proof:join (proof:relation (map (fn [m] [(get m 2) m]) moves))
+                                  (proof:relation (get facts :next [])) (fn [p m q] [q m])))
+    ; due(v, c, p, r) :- due(v, c, p, q), move(w, d, q), next(q, r).
+    (def past (proof:relation (filter (fn [[q r]] (contains? at q)) (get facts :next []))))
+    (while (proof:changed? it)
+      (proof:from-join due due past (fn [q m r] [r m])))
+    (def dues (proof:elements (proof:complete due)))
+    (def moved (set ...move))
+    ; stated(v, c, p) :- due(v, c, p, q), move(v, c, q).  awaited(v, c, q) :- due(v, c, p, q).
+    (def stated (set ...(map (fn [[q m]] m)
+                             (filter (fn [[q [v c p]]] (contains? moved [v c q])) dues))))
+    (def awaited (set ...(map (fn [[q [v c p]]] [v c q]) dues)))
+    {:unmoved (filter (fn [m] (not (contains? stated m))) moves)
+     :stray (filter (fn [m] (not (contains? awaited m))) move)})
 
   (defn gives [unmoved stray]
     "A check that the facts a fence holds draw UNMOVED and STRAY."

@@ -24,7 +24,7 @@ derives `released(v, p, q)`, [liveness](liveness.md) derives `live`,
 | No use after free | A use is refused where the region of its value has ended on some path to it. |
 | Borrow before release | A release is refused where the spec keeps its value live after it, so no borrow outlives the release of its owner. |
 | Prompt release | A value the spec releases on the edge from p to q is refused unless its release lies at q, or past q across only releases, Moves and edge points. |
-| Stated move | A change of owner that no Move states, and a Move that states none, are refused ([moves](moves.md)). |
+| Stated move | Each Move lies where [moves](moves.md) places it, and each change of owner has one. |
 
 | Rule | Datalog |
 |------|---------|
@@ -48,12 +48,7 @@ path, so a release or a use that a rule refuses is wrong on that path.
 
 `released`, `live` and `owned` are the spec's own, derived from the function's
 other facts. A Release gives no use ([the points](points.md)), so the spec
-places each release on the edge into the step that holds it. Prompt release
-then makes each path that holds a value release it, and Freed once makes it
-release the value once.
-
-An edge point holds no step, so a release on the edge to a block that takes
-parameters lies at the first step of that block.
+places each release on the edge into the step that holds it.
 
 ## The facts the spec reads
 
@@ -163,8 +158,8 @@ to hold:
   (defn frees-of [facts]
     "frees(v, q) as a set of [v q], under the Prompt release rule."
     (def released-at (get facts :release []))
-    (def steps (set ...(map (fn [[v q]] q) released-at)))
-    ; next(q, r) as [r q], where q is a release step or an edge point.
+    (def steps (set ...(map (fn [[v q]] q) released-at) ...(map (fn [m] (get m 2)) (get facts :move []))))
+    ; next(q, r) as [r q], where q is a release step, a Move or an edge point.
     (def past (proof:relation (map (fn [[q r]] [r q])
                                    (filter (fn [[q r]] (or (contains? steps q)
                                                            (and (array? q) (= (get q 0) :edge))))
@@ -175,6 +170,7 @@ to hold:
     (proof:extend frees (map (fn [[v q]] [q v]) released-at))
     (while (proof:changed? it)
       ; frees(v, q) :- release(w, q), next(q, r), frees(v, r).
+      ; frees(v, q) :- move(w, c, q), next(q, r), frees(v, r).
       ; frees(v, e) :- edge(e), next(e, r), frees(v, r).
       (proof:from-join frees frees past (fn [r v q] [q v])))
     (set ...(map (fn [[q v]] [v q]) (proof:elements (proof:complete frees)))))
@@ -196,27 +192,29 @@ to hold:
     (def live-r (live-all all (lent sigs)))
     (def live (set ...(proof:elements live-r)))
     (def frees (frees-of facts))
-    (merge (stated all owned)
-           ; twice(v, p) :- release(v, p), ended(v, p).
-           {:twice   (filter (fn [vp] (contains? ended vp)) release)
-            ; foreign(v, p) :- release(v, p), not owned(v, :fiber, p).
-            :foreign (filter (fn [vp] (not (contains? fiber vp))) release)
-            ; stale(v, p) :- use(v, p), ended(v, p).
-            :stale   (filter (fn [vp] (contains? ended vp)) (get all :use []))
-            ; early(v, p) :- release(v, p), next(p, q), live(v, q).
-            :early   (map (fn [[v p q]] [v p]) (filter (fn [[v p q]] (contains? live [v q])) after))
-            ; late(v, p, q) :- released(v, p, q), not frees(v, q).
-            :late    (filter (fn [[v p q]] (not (contains? frees [v q]))) (released-all all (lent sigs)))
-            ; The ownership refusals, each the spec's own.
-            :unit     (refusals all owned)
-            :again    (made-again all owned live-r)
-            :join     (distinct (concat (two-states all owned live-r) (itself-from all owned live-r)))
-            :outlives (outlived-from all owned live-r)
-            :crossing (cross-refusals uncrossed (lent sigs))
-            :borrowing (in-view all sigs)
-            :removing (removing-from all sigs owned live-r)
-            :reference (removed-refs all owned)
-            :stranded (stranded-from all owned live-r)}))
+    (def moved (stated all owned))
+    ; twice(v, p) :- release(v, p), ended(v, p).
+    {:twice   (filter (fn [vp] (contains? ended vp)) release)
+     ; foreign(v, p) :- release(v, p), not owned(v, :fiber, p).
+     :foreign (filter (fn [vp] (not (contains? fiber vp))) release)
+     ; stale(v, p) :- use(v, p), ended(v, p).
+     :stale   (filter (fn [vp] (contains? ended vp)) (get all :use []))
+     ; early(v, p) :- release(v, p), next(p, q), live(v, q).
+     :early   (map (fn [[v p q]] [v p]) (filter (fn [[v p q]] (contains? live [v q])) after))
+     ; late(v, p, q) :- released(v, p, q), not frees(v, q).
+     :late    (filter (fn [[v p q]] (not (contains? frees [v q]))) (released-all all (lent sigs)))
+     ; The ownership refusals, each the spec's own.
+     :unit     (refusals all owned)
+     :again    (made-again all owned live-r)
+     :join     (distinct (concat (two-states all owned live-r) (itself-from all owned live-r)))
+     :outlives (outlived-from all owned live-r)
+     :crossing (cross-refusals uncrossed (lent sigs))
+     :borrowing (in-view all sigs)
+     :removing (removing-from all sigs owned live-r)
+     :reference (removed-refs all owned)
+     :stranded (stranded-from all owned live-r)
+     :unmoved (moved :unmoved)
+     :stray   (moved :stray)})
 
   (defn verify [unit sigs]
     "One struct per function of UNIT: its :id, :name, :refused and each check's verdicts,
