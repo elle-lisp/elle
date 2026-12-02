@@ -19,8 +19,10 @@ the fiber value `f`, and the late capture moves the immutable `x` into `k`, so
 
 In `typed`, a List makes `x`, so the call to `first` reads the declaration for
 a list, which no claim names, and `x` is released after the use of the element
-`r`. In `celled`, the cell `c` borrows the parameter `x`, and in `thawed` the
-mutable copy `d` borrows `x` the same way ([borrowing](borrowing.md)).
+`r`. In `pushed`, `%push-array-mut` declares its result the array itself, so
+the push at the last use of `a` hands `a` to its result `r`. In `celled`, the
+cell `c` borrows the parameter `x`, and in `thawed` the mutable copy `d`
+borrows `x` the same way ([borrowing](borrowing.md)).
 
 In `mixed`, `a` borrows an element of the parameter and then `y`, which a
 later step makes, so `y` waits for `a` from the push on and is not live where
@@ -89,6 +91,15 @@ pushes it into `out`, which borrows it, and no pass makes `xs` again
                           (ret 4))
                    {})))
 
+  ; a in 0, x in 1; the push at 2 stores x into a and hands a to r in 2; r used at 3 and released
+  ; at 4.
+  (def pushed (fence 'pushed :doc "A push at its array's last use hands the array to its result."
+    :facts [{}]
+    :check (judges (alone [(made 0) (made 1) (step :array-mut-push 2 :array 0 :value 1)
+                           (step :length 3 :src 2) (release 2)]
+                          (ret 3))
+                   {})))
+
   ; x in 0 is the parameter; the cell c in 1 borrows x from step 1; c used at 2 and released at 3.
   (def celled (fence 'celled :doc "A cell that borrows a parameter is accepted."
     :facts [{}]
@@ -129,5 +140,5 @@ pushes it into `out`, which borrows it, and no pass makes `xs` again
                                (make-block 3 [] (ret 2))] :params 2)]
                    {})))
 
-  {:fences [clean edge returned crossed spawned typed celled thawed mixed filtered]})
+  {:fences [clean edge returned crossed spawned typed pushed celled thawed mixed filtered]})
 ```
