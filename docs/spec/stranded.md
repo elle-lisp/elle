@@ -49,7 +49,19 @@ with `a`, so nothing is stranded. In `closed`, the late capture moves `x` into
   (defn stranded-from [facts owned live-r]
     "stranded(v, q) as [v q], under the Nothing stranded rule, from FACTS with the Return rule's
      use at each exit, the OWNED that ownership returns and the relation LIVE-R of live."
-    [])
+    (def held (map (fn [[p [v o]]] [v p]) (filter (fn [[p [v o]]] (= o :fiber)) owned)))
+    (def live (set ...(proof:elements live-r)))
+    (def dies (set ...(map (fn [[[v p] c]] [v p c]) (units owned))))
+    ; return(r, p), next(p, q), as [r q]
+    (def exits (proof:elements (proof:join (proof:relation (map (fn [[r p]] [p r]) (get facts :return [])))
+                                           (proof:relation (get facts :next)) (fn [p r q] [r q]))))
+    ; stranded(v, q) :- return(r, p), next(p, q), owned(v, :fiber, q), live(v, q), v ≠ r,
+    ;                   not dies(r, v, q).
+    (distinct (mapcat (fn [[r q]]
+                        (filter (fn [[v p]] (and (= p q) (contains? live [v q]) (not= v r)
+                                                 (not (contains? dies [r q v]))))
+                                held))
+                      exits)))
 
   (defn strands [facts]
     "The values FACTS strand at an exit, once the Return rule's uses and the late captures are in."
