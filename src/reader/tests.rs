@@ -191,13 +191,34 @@ fn the_current_lexicon_entry_point_ignores_a_declaration() {
 }
 
 #[test]
-fn the_shebang_length_is_the_bytes_the_lexer_never_sees() {
-    // Four callers translate between original-source offsets and lexer
-    // offsets with this number; they must all get the same one.
+fn the_shebang_length_is_its_line_and_newline() {
+    // The prescan skips this many bytes, and the rewriter writes an epoch tag
+    // after them.
     assert_eq!(shebang_len("(def x 1)"), 0);
     assert_eq!(shebang_len("#!/usr/bin/env elle\n(def x 1)"), 20);
     // A shebang with no newline is the whole file.
     assert_eq!(shebang_len("#!/usr/bin/env elle"), 19);
+}
+
+#[test]
+fn a_form_below_a_shebang_line_stands_where_the_file_holds_it() {
+    // The counter-factual lexed the text after the shebang line from line 1
+    // and byte 0, so this form read at 2:3, and its span began 20 bytes early.
+    let src = "#!/usr/bin/env elle\n(def x 1)\n  (f x)";
+    let forms = read_syntax_all(crate::syntax::thread_arena(), src, "t.lisp").unwrap();
+    assert_eq!(forms.len(), 2);
+    let span = forms[1].span;
+    assert_eq!((span.line, span.col), (3, 3));
+    assert_eq!(&src[span.start as usize..span.end as usize], "(f x)");
+}
+
+#[test]
+fn read_str_names_the_line_below_a_shebang_line() {
+    let mut heap = crate::value::fiberheap::FiberHeap::new();
+    let mut symbols = SymbolTable::new();
+    let err = read_str("#!/usr/bin/env elle\n(a (b", &mut heap, &mut symbols).unwrap_err();
+    let loc = err.location.as_ref().map(|l| (l.line, l.col));
+    assert_eq!(loc, Some((2, 1)), "{err}");
 }
 
 // --- string escapes follow the declared epoch (docs/epochs.md) ---

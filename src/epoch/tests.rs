@@ -109,6 +109,19 @@ fn test_prescan_after_shebang() {
 }
 
 #[test]
+fn a_declaration_below_a_shebang_line_is_found_at_its_bytes() {
+    // The rewriter replaces the declaration by these offsets, so they must
+    // index the file whole, under a lexicon that comments with `#` and under
+    // one that does not.
+    for epoch in [21, CURRENT_EPOCH] {
+        let declaration = format!("(elle/epoch {epoch})");
+        let source = format!("#!/usr/bin/env elle\n{declaration}\n(def x 1)");
+        let info = detect_epoch_in_source(&source, None).unwrap().unwrap();
+        assert_eq!(&source[info.byte_start..info.byte_end], declaration);
+    }
+}
+
+#[test]
 fn test_prescan_leading_whitespace() {
     assert_eq!(prescan_epoch("\n\n  (elle/epoch 0)").unwrap(), 0);
 }

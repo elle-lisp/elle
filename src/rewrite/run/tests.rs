@@ -120,6 +120,18 @@ fn a_shebang_line_is_never_respelled() {
 }
 
 #[test]
+fn a_current_epoch_script_rewrites_past_its_shebang_line() {
+    // The counter-factual lexed the shebang line under the current lexicon,
+    // which refuses `#`, so `elle rewrite` and `elle fmt` refused the file.
+    let tagged = format!("#!/usr/bin/env elle\n(elle/epoch {CURRENT_EPOCH})\n(def x 1)\n");
+    assert!(rewrite_file(&tagged, "<test>").unwrap().is_none());
+    let (new_source, _) = rewrite_file("#!/usr/bin/env elle\n(def x 1)\n", "<test>")
+        .unwrap()
+        .unwrap();
+    assert_eq!(new_source, tagged);
+}
+
+#[test]
 fn a_token_with_no_spelling_in_the_target_names_its_position() {
     let source = "(def x 1)\n(f ...xs)\n";
     let err = collect_lexical_edits(
