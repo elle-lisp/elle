@@ -28,6 +28,11 @@ In `rows`, `acc` holds each `row`, and each `row` holds a `y`. Container waits
 reads `live-as`, so the old `row` is not live where the next pass makes `row`
 again, and nothing is refused.
 
+In `kj`, the closures `k` and `j` each capture the immutable `a` late. The
+first capture moves `a` into `k`, so the fiber holds `a` no more and the
+capture by `j` makes no store. `k` then waits for the last use of `j` at step
+5.
+
 In `pk`, `acc` holds the closure `k`, which borrows the immutable `x` out of
 `m`. The fiber does not own `x`, so the late capture makes no store, and `m` is
 released after the use of `e` at step 6:
@@ -178,5 +183,22 @@ released after the use of `e` at step 6:
     :check (fn [pk] (and (= [[:k :acc 4]] ((with-captures pk) :store))
                          (= [[:m 6 7] [:acc 6 7]] (judged pk))))))
 
-  {:fences [p hw lx pv hv rows pk]})
+  (def kj (fence 'kj :doc "A second late capture of an immutable value borrows it, and the first closure waits."
+    :source "(defn kj []
+  (def a (list 1 2))          ; 0  a is made
+  (def k (fn [] (length a)))  ; 1  k is made, and captures a
+  (def j (fn [] (first a)))   ; 2  j is made, and captures a
+  (length a)                  ; 3  a is used
+  (k)                         ; 4  k is used
+  (j))                        ; 5  j is used
+                              ; 6  the exit"
+    :facts {:next      (steps 6)
+            :alloc     [[:a 0] [:k 1] [:j 2]]
+            :immutable [:a]
+            :capture   [[:a :k 1] [:a :j 2]]
+            :use       [[:a 3] [:k 4] [:j 5]]}
+    :check (fn [kj] (and (= [[:a :k 1]] ((with-captures kj) :store))
+                         (= [[:k 5 6] [:j 5 6]] (judged kj))))))
+
+  {:fences [p hw lx pv hv rows pk kj]})
 ```
