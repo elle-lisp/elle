@@ -1,6 +1,6 @@
 # Control Flow
 
-<!-- audited: 2026-11-28 -->
+<!-- audited: 2026-12-02 -->
 
 Elle control flow forms are expressions — they return values. Only `nil` and
 `false` are falsy; everything else is truthy.
@@ -39,6 +39,15 @@ first truthy one. For structural dispatch on data shape, see
 (classify 3)               ; => :small
 (classify 0)               ; => :zero
 (classify -5)              ; => :negative
+```
+
+A form left over after the test and body pairs is the default, and `cond`
+answers it when no test is truthy. With no default, `cond` answers nil. So a
+`cond` of one form is a default with no pairs:
+
+```lisp
+(assert (= (cond 1) 1) "one form is the default")
+(assert (= (cond false 1) nil) "no default answers nil")
 ```
 
 `cond` evaluates arbitrary test expressions. When you need to dispatch on
