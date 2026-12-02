@@ -123,7 +123,7 @@ to hold:
   (def {:ownership ownership :fiber-held fiber-held :refusals refusals} ((import "./datalog.md")))
   (def {:points points} ((import "./points.md")))
   (def {:facts-of facts-of} ((import "./facts.md")))
-  (def {:native-rows native-rows} ((import "./callees.md")))
+  (def {:with-natives with-natives} ((import "./callees.md")))
   (def {:live-all live-all :released-all released-all :gone-of gone-of}
     ((import "./capture.md")))
   (def {:crossing crossing :cross-refusals cross-refusals} ((import "./crossing.md")))
@@ -172,14 +172,6 @@ to hold:
       ; frees(v, e) :- edge(e), next(e, r), frees(v, r).
       (proof:from-join frees frees past (fn [r v q] [q v])))
     (set ...(map (fn [[q v]] [v q]) (proof:elements (proof:complete frees)))))
-
-  (defn with-natives [facts claims]
-    "CLAIMS with the returned and itself rows that each native callee of FACTS declares."
-    (def arity @{})
-    (each [y i p] in (get facts :arg []) (put arity p (max (get arity p 0) (+ i 1))))
-    (def rows (map (fn [[d f p]] (native-rows f (get arity p 0))) (get facts :call [])))
-    (defn joined [k] (distinct (concat (get claims k []) ...(map (fn [r] (get r k)) rows))))
-    (merge claims {:returned (joined :returned) :itself (joined :itself)}))
 
   (defn checks [fun facts claims]
     "The verdicts of each check for the FACTS of the function FUN, under the CLAIMS and the natives' rows."

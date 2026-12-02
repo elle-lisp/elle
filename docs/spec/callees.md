@@ -63,7 +63,8 @@ declaration, so no claim names a native ([the verifier](verifier.md)).
 each register to the node that writes it, and the unit's closure constants.
 `native-name` answers the name of a native callee, `declared` its signature, or
 nil, `native-rows` the `returned` and `itself` rows of a call to the callee `f`
-with `n` arguments, and `call-facts` the facts of a call to `f`:
+with `n` arguments, and `call-facts` the facts of a call to `f`. `with-natives`
+adds to the claims the rows of each native callee of a function's facts:
 
 ```lisp
 (fn []
@@ -133,6 +134,14 @@ with `n` arguments, and `call-facts` the facts of a call to `f`:
                    (freeze (->array (map (fn [i] [f i]) (filter (fn [i] (= (mode i) :returned)) (range n)))))
                    [])
        :itself (match (get spec :result) [:itself i] [[f i]] _ [])}))
+
+  (defn with-natives [facts claims]
+    "CLAIMS with the returned and itself rows that each native callee of FACTS declares."
+    (def arity @{})
+    (each [y i p] in (get facts :arg []) (put arity p (max (get arity p 0) (+ i 1))))
+    (def rows (map (fn [[d f p]] (native-rows f (get arity p 0))) (get facts :call [])))
+    (defn joined [k] (distinct (concat (get claims k []) ...(map (fn [r] (get r k)) rows))))
+    (merge claims {:returned (joined :returned) :itself (joined :itself)}))
 
   (defn call-facts [f d args p]
     "The facts of the call at P to the callee F, with ARGS, whose result is D."
@@ -217,5 +226,5 @@ with `n` arguments, and `call-facts` the facts of a call to `f`:
                       (native-rows [:typed "first" :string] 1) (native-rows [:closure 2] 1)]))))
 
   {:callee-of callee-of :native-name native-name :declared declared :native-rows native-rows
-   :call-facts call-facts :fences [names call rows]})
+   :with-natives with-natives :call-facts call-facts :fences [names call rows]})
 ```
