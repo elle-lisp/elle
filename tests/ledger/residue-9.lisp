@@ -143,6 +143,7 @@
 ["tests/lang/syntax-nodes.lisp" :residue 0]
 ["tests/lang/syntax-names.lisp" :residue 0]
 ["tests/lang/eachgrow.lisp" :residue 0]
+["tests/lang/leek-out.lisp" :residue 53]
 ["tests/lang/pass-capture.lisp" :residue 0]
 ["tests/lang/views.lisp" :residue 2]
 ["tests/lang/datum.lisp" :residue 0]

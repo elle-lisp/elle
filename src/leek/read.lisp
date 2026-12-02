@@ -1,7 +1,7 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# Leek's rule of each kind that reads an argument of its frame, a capture of its closure, an item of a region, or a scrutinee.
-# src/leek/rules.md
+(elle/epoch 22)
+; audited: 2026-12-02
+; Leek's rule of each kind that reads an argument of its frame, a capture of its closure, an item of a region, or a scrutinee.
+; src/leek/rules.md
 
 (fn []
   (def {:shape-of shape-of :items-of items-of} ((import "./heap")))
@@ -22,6 +22,7 @@
      An index past the capture count names a local slot, which has no rule."
     (def k (closure-of s))
     (def i (get s:node :index))
+    (unless (int? i) (s:stop :bad-operand))
     (unless (< i (length (get (get s:frame :fun) :captures))) (s:stop :no-rule))
     (check-held s:heap k s:at)
     (s:write (get (items-of s:heap k) i)))
@@ -41,6 +42,7 @@
       (def shape (shape-of s:heap v))
       (when (= :cell shape) (s:stop :bad-operand))
       (def i (if (nil? at) (get s:node :index) at))
+      (unless (int? i) (s:stop :bad-operand))
       (def items (if (has? shapes shape) (items-of s:heap v) []))
       (cond
         (< i (length items)) (s:write (get items i))
