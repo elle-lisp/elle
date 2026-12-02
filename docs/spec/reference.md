@@ -56,7 +56,28 @@ pop at step 2 reads a `c` that refers to nothing.
   (defn removed-refs [facts owned]
     "unsafe(c, p) as [c p], under the Removed reference rule, from FACTS after the Back reference
      rounds and the OWNED that ownership returns."
-    [])
+    (def held (set ...(map (fn [[p [v o]]] [v p]) (filter (fn [[p [v o]]] (= o :fiber)) owned))))
+    (def immediate (set ...(get facts :immediate [])))
+    ; refers(c, s) :- store(e, c, s), not owned(e, :fiber, s), not immediate(e).
+    ; refers(c, s) :- back(v, c, s).
+    (def refers (concat (map (fn [[e c s]] [s c])
+                             (filter (fn [[e c s]] (not (or (contains? held [e s]) (contains? immediate e))))
+                                     (get (operands facts) 1)))
+                        (map (fn [[v c s]] [s c]) (get facts :back []))))
+    (def next-r (proof:relation (get facts :next)))
+    (def it (proof:iteration))
+    (def referring (proof:variable it "referring"))   ; [q c]
+    (def step (proof:variable it "step"))             ; [[c q] r]
+    ; referring(c, q) :- refers(c, s), next(s, q).
+    (proof:insert referring (proof:join (proof:relation refers) next-r (fn [s c q] [q c])))
+    (def defined (defined-in facts))
+    (while (proof:changed? it)
+      ; referring(c, r) :- referring(c, q), next(q, r), not defined(c, q).
+      (proof:from-join step referring next-r (fn [q c r] [[c q] r]))
+      (proof:from-antijoin referring step defined (fn [[c q] r] [r c])))
+    (def at (set ...(map (fn [[q c]] [c q]) (proof:elements (proof:complete referring)))))
+    ; unsafe(c, p) :- remove(v, c, p), referring(c, p).
+    (distinct (map (fn [[v c p]] [c p]) (filter (fn [[v c p]] (contains? at [c p])) (get facts :remove [])))))
 
   (defn refs-of [facts]
     "The removals the Removed reference rule refuses in FACTS, after the Back reference rounds."
