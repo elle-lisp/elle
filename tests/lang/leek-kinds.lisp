@@ -1,24 +1,24 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# Leek runs each kind it has a rule for to the value the kind gives, stops at a kind with none, and refuses two rules for one kind.
-# src/leek/rules.md
-#
-# The counter-factuals: a leek whose First answered the tail would return ()
-# from `firsts`, and one whose Rest answered the head would return 1 from
-# `rests`. A leek that ignored :cond would take the same arm for 7 and for
-# false. A leek that took a pointer for an immediate would answer Length on
-# an integer instead of raising, and a leek that skipped a kind it does not
-# know would run past the Get. A leek with one table for both places would
-# return 1 from `early`, and would run `unended` forever. A leek with no rule
-# for an Unreachable would give `dead` the reason :no-rule. A join that kept the
-# later of two rules would answer a table for `twice`, and one that kept the
-# first module alone would answer one kind for `apart`. A SyntaxView that made
-# a region would answer false for `viewed`, and one that read its register
-# around the first invariant would give `stale-view` no verdict. A leek with
-# no rule for a MatchFail, or one that stopped there, would answer no :signal
-# for the MatchFail of 7. The case
-# of an Eval passes where Eval has no rule, and tests/impl/leek-lowered.lisp
-# fails there.
+(elle/epoch 22)
+; audited: 2026-11-30
+; Leek runs each kind it has a rule for to the value the kind gives, stops at a kind with none, and refuses two rules for one kind.
+; src/leek/rules.md
+;
+; The counter-factuals: a leek whose First answered the tail would return ()
+; from `firsts`, and one whose Rest answered the head would return 1 from
+; `rests`. A leek that ignored :cond would take the same arm for 7 and for
+; false. A leek that took a pointer for an immediate would answer Length on
+; an integer instead of raising, and a leek that skipped a kind it does not
+; know would run past the Get. A leek with one table for both places would
+; return 1 from `early`, and would run `unended` forever. A leek with no rule
+; for an Unreachable would give `dead` the reason :no-rule. A join that kept the
+; later of two rules would answer a table for `twice`, and one that kept the
+; first module alone would answer one kind for `apart`. A SyntaxView that made
+; a region would answer false for `viewed`, and one that read its register
+; around the first invariant would give `stale-view` no verdict. A leek with
+; no rule for a MatchFail, or one that stopped there, would answer no :signal
+; for the MatchFail of 7. The case
+; of an Eval passes where Eval has no rule, and tests/impl/leek-lowered.lisp
+; fails there.
 
 (include-file "leek/helpers.lisp")
 
@@ -38,8 +38,8 @@
 (def unruled
   (refusal-of (fn []
                 (leek [(function [(make-block 0
-                                    [(const-of 0 1)  # 0
-                                     {:kind :get :dst 1 :obj 0 :key 0}]  # 1
+                                    [(const-of 0 1)  ; 0
+                                     {:kind :get :dst 1 :obj 0 :key 0}]  ; 1
                                     (ret 1))])]))))
 (assert (= [:leek :no-rule :get [nil 1]]
            [unruled:error unruled:reason unruled:kind unruled:at])
@@ -48,10 +48,10 @@
 (def early
   (refusal-of (fn []
                 (leek [(function [(make-block 0
-                                    [(const-of 0 1)  # 0
-                                     (ret 0)  # 1
-                                     (const-of 0 2)]  # 2
-                                    (ret 0))])]))))  # 3
+                                    [(const-of 0 1)  ; 0
+                                     (ret 0)  ; 1
+                                     (const-of 0 2)]  ; 2
+                                    (ret 0))])]))))  ; 3
 (expect-stop early :no-rule :return [nil 1] nil
              "a Return among a block's instructions has no rule")
 
@@ -72,20 +72,20 @@
 
 (def viewed
   (function [(make-block 0
-                         [(array-of 0 [])  # 0  region 0
-                          (kind-of :syntax-view 1 0)  # 1
-                          (identical-of 2 0 1)  # 2
-                          (release 0)]  # 3
-                         (ret 2))]))  # 4
+                         [(array-of 0 [])  ; 0  region 0
+                          (kind-of :syntax-view 1 0)  ; 1
+                          (identical-of 2 0 1)  ; 2
+                          (release 0)]  ; 3
+                         (ret 2))]))  ; 4
 (expect-run (run-of [viewed]) true [] "a SyntaxView writes the pointer it reads")
 
 (def stale-view
   (function [(make-block 0
-                         [(array-of 0 [])  # 0  region 0
-                          (release 0)  # 1
-                          (kind-of :syntax-view 1 0)  # 2
-                          (const-of 2 nil)]  # 3
-                         (ret 2))]))  # 4
+                         [(array-of 0 [])  ; 0  region 0
+                          (release 0)  ; 1
+                          (kind-of :syntax-view 1 0)  ; 2
+                          (const-of 2 nil)]  ; 3
+                         (ret 2))]))  ; 4
 (expect-run (run-of [stale-view]) nil
             [{:verdict :stale :at [nil 2] :reg 0 :region 0 :freed [nil 1]}]
             "a SyntaxView reads its register")
@@ -99,8 +99,8 @@
 (expect-stop evaluated :no-rule :eval [nil 2] nil
              "an Eval stops leek, which holds no compiler")
 
-# Each module of rules is a struct from a kind to its rule, and `join` makes
-# one table of them.
+; Each module of rules is a struct from a kind to its rule, and `join` makes
+; one table of them.
 (def join (get ((import "../../src/leek/kinds")) :join))
 (defn rule [s]
   "A rule that does nothing."

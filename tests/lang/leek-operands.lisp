@@ -1,16 +1,16 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# An operation and a Has of leek read the copy of each operand that points to a region, at any depth, and stop at an operand that has no copy.
-# src/leek/rules.md
-#
-# The counter-factuals: a leek that handed the host a pointer would answer
-# false for the :eq of two leaves that hold abc, would stop at their :lt, and
-# would run past the :not of a closure and the :eq of a cell. A leek that
-# copied one level would answer false for `equal-inside`. A leek that stopped
-# at every pointer would stop at the :not of an array, and would stop with
-# :no-rule at the sum of an array, where the intrinsic raises. A leek that made
-# the copy inside the guard of the intrinsic would raise at the :not of a
-# closure.
+(elle/epoch 22)
+; audited: 2026-11-30
+; An operation and a Has of leek read the copy of each operand that points to a region, at any depth, and stop at an operand that has no copy.
+; src/leek/rules.md
+;
+; The counter-factuals: a leek that handed the host a pointer would answer
+; false for the :eq of two leaves that hold abc, would stop at their :lt, and
+; would run past the :not of a closure and the :eq of a cell. A leek that
+; copied one level would answer false for `equal-inside`. A leek that stopped
+; at every pointer would stop at the :not of an array, and would stop with
+; :no-rule at the sum of an array, where the intrinsic raises. A leek that made
+; the copy inside the guard of the intrinsic would raise at the :not of a
+; closure.
 
 (include-file "leek/helpers.lisp")
 
@@ -38,18 +38,18 @@
                         "the float of an array"]]
   (expect-raise [(array-op instr)] [nil 2] what))
 
-# Function 0 answers 1.
+; Function 0 answers 1.
 (def inner (function [(make-block 0 [(const-of 0 1)] (ret 0))] :id 0))
 (expect-stop (refusal-of (fn []
                            (leek [(function
                                     [(make-block 0
-                                       [(closure-of 0 0 [])  # 0
-                                        (op-of :unary-op 1 :not 0)]  # 1
+                                       [(closure-of 0 0 [])  ; 0
+                                        (op-of :unary-op 1 :not 0)]  ; 1
                                        (ret 1))]) inner]))) :no-rule
              :unary-op [nil 1] nil "the :not of a closure")
-(expect-stop (stop-of [(const-of 0 1)  # 0
-                       (cell-of 1 0)  # 1
-                       (op-of :compare 2 :eq 1 1)] 2)  # 2
+(expect-stop (stop-of [(const-of 0 1)  ; 0
+                       (cell-of 1 0)  ; 1
+                       (op-of :compare 2 :eq 1 1)] 2)  ; 2
              :no-rule :compare [nil 2] nil "an :eq of a cell")
 
 (println "leek-operands: ok")

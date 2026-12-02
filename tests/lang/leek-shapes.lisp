@@ -1,21 +1,21 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# Leek holds the set and the leaf a native makes, hands a native a copy of a leaf, and stops at a leaf over an argument.
-# src/leek/natives.md
-#
-# The counter-factuals: a leek that stopped at a fresh set, string or bytes
-# would run none of the clean units here, and a set, string or bytes with no
-# :spec stops each with :no-spec. A leek that held a set as a leaf, with no
-# item, would draw :unreached for x in `set-holds` where the register lets go
-# of x, and would run the set of a mutable array. One with no copy of a set,
-# or of a mutable set, would stop the Has of either with :no-rule. A leek with
-# no witness of a set would stop each type kind of `set-made` with
-# :bad-operand. A bytes that answered bytes handed to it would draw :bad-spec
-# at the second call of `byted`. A leek that read no :embeds would run
-# `(string b)` over the bytes b, and one that stopped at a region at any
-# argument would stop `string-borrows`. A leek that handed a native the leaf itself would see no change in
-# the @string that %string-push-mut writes into, and a leek that wrote no
-# leaf back would answer false for the stored push.
+(elle/epoch 22)
+; audited: 2026-11-30
+; Leek holds the set and the leaf a native makes, hands a native a copy of a leaf, and stops at a leaf over an argument.
+; src/leek/natives.md
+;
+; The counter-factuals: a leek that stopped at a fresh set, string or bytes
+; would run none of the clean units here, and a set, string or bytes with no
+; :spec stops each with :no-spec. A leek that held a set as a leaf, with no
+; item, would draw :unreached for x in `set-holds` where the register lets go
+; of x, and would run the set of a mutable array. One with no copy of a set,
+; or of a mutable set, would stop the Has of either with :no-rule. A leek with
+; no witness of a set would stop each type kind of `set-made` with
+; :bad-operand. A bytes that answered bytes handed to it would draw :bad-spec
+; at the second call of `byted`. A leek that read no :embeds would run
+; `(string b)` over the bytes b, and one that stopped at a region at any
+; argument would stop `string-borrows`. A leek that handed a native the leaf itself would see no change in
+; the @string that %string-push-mut writes into, and a leek that wrote no
+; leaf back would answer false for the stored push.
 
 (include-file "leek/helpers.lisp")
 
@@ -55,18 +55,18 @@
 (expect-run (told set-mut-leek [(set-made :is-set-mut "@set")]) true []
             "a mutable set is a mutable set")
 (expect-run (told set-mut-leek
-                  (returning [(const-of 0 1)  # 0
-                              (native-of 1 "@set")  # 1
-                              (call-of 2 1 [0])  # 2  s, region 0
-                              (has-of 3 2 0)  # 3
-                              (release 2)] 3))  # 4
+                  (returning [(const-of 0 1)  ; 0
+                              (native-of 1 "@set")  ; 1
+                              (call-of 2 1 [0])  ; 2  s, region 0
+                              (has-of 3 2 0)  ; 3
+                              (release 2)] 3))  ; 4
             true [] "a mutable set holds what it was made with")
 
-# set copies a mutable element into an immutable one, so the set holds a
-# second heap value.
-(expect-stop (stop-of [(array-of 0 [])  # 0  region 0
-                       (native-of 1 "set")  # 1
-                       (call-of 2 1 [0])] 2)  # 2
+; set copies a mutable element into an immutable one, so the set holds a
+; second heap value.
+(expect-stop (stop-of [(array-of 0 [])  ; 0  region 0
+                       (native-of 1 "set")  ; 1
+                       (call-of 2 1 [0])] 2)  ; 2
              :no-rule :call [nil 2] "set" "a set of a mutable array")
 
 (expect-run (run-of [stringed]) true [] "a string of two immediates")
@@ -74,27 +74,27 @@
             "a string of a string at an argument string embeds none of")
 (expect-run (run-of [byted]) true [] "bytes of bytes are new bytes")
 
-# string decodes immutable bytes in place, so its leaf would lie over b.
-(expect-stop (stop-of [(const-of 0 97)  # 0
-                       (native-of 1 "bytes")  # 1
-                       (call-of 2 1 [0])  # 2  b, region 0
-                       (native-of 3 "string")  # 3
-                       (call-of 4 3 [2])] 4)  # 4
+; string decodes immutable bytes in place, so its leaf would lie over b.
+(expect-stop (stop-of [(const-of 0 97)  ; 0
+                       (native-of 1 "bytes")  ; 1
+                       (call-of 2 1 [0])  ; 2  b, region 0
+                       (native-of 3 "string")  ; 3
+                       (call-of 4 3 [2])] 4)  ; 4
              :no-rule :call [nil 4] "string" "a string over bytes")
 
 (expect-run (told (lying {"@string" made-mutable})
-                  (returning [(template-of 0 "a")  # 0  region 0
-                              (native-of 1 "@string")  # 1
-                              (call-of 2 1 [0])  # 2  s, region 1
-                              (kind-of :type-of 3 2)  # 3
-                              (release 2)  # 4
-                              (release 0)] 3))  # 5
+                  (returning [(template-of 0 "a")  ; 0  region 0
+                              (native-of 1 "@string")  ; 1
+                              (call-of 2 1 [0])  ; 2  s, region 1
+                              (kind-of :type-of 3 2)  ; 3
+                              (release 2)  ; 4
+                              (release 0)] 3))  ; 5
             :@string [] "a mutable string is a leaf")
 
 (expect-stop (told (lying {"box" (spec-of [:borrowed] :fresh :mutable true)})
-                   (returning [(const-of 0 1)  # 0
-                               (native-of 1 "box")  # 1
-                               (call-of 2 1 [0])] 2))  # 2
+                   (returning [(const-of 0 1)  ; 0
+                               (native-of 1 "box")  ; 1
+                               (call-of 2 1 [0])] 2))  ; 2
              :no-rule :call [nil 2] "box" "a box is no shape leek holds")
 
 (defn pushed [mode]
@@ -103,18 +103,18 @@
    MODE, and returns whether s then equals \"ac\"."
   (told (lying {"@string" made-mutable
                 "%string-push-mut" (spec-of [:returned mode] [:itself 0])})
-        (returning [(template-of 0 "a")  # 0  region 0
-                    (native-of 1 "@string")  # 1
-                    (call-of 2 1 [0])  # 2  s, region 1
-                    (template-of 3 "c")  # 3  region 2
-                    (native-of 4 "%string-push-mut")  # 4
-                    (call-of 5 4 [2 3])  # 5
-                    (template-of 6 "ac")  # 6  region 3
-                    (op-of :compare 7 :eq 2 6)  # 7
-                    (release 0)  # 8
-                    (release 2)  # 9
-                    (release 3)  # 10
-                    (release 6)] 7)))  # 11
+        (returning [(template-of 0 "a")  ; 0  region 0
+                    (native-of 1 "@string")  ; 1
+                    (call-of 2 1 [0])  ; 2  s, region 1
+                    (template-of 3 "c")  ; 3  region 2
+                    (native-of 4 "%string-push-mut")  ; 4
+                    (call-of 5 4 [2 3])  ; 5
+                    (template-of 6 "ac")  ; 6  region 3
+                    (op-of :compare 7 :eq 2 6)  ; 7
+                    (release 0)  ; 8
+                    (release 2)  ; 9
+                    (release 3)  ; 10
+                    (release 6)] 7)))  ; 11
 
 (expect-stop (pushed :borrowed) :bad-spec :call [nil 5] "%string-push-mut"
              "a native that writes into a leaf it borrows")

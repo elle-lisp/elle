@@ -1,22 +1,22 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# Leek runs a fiber on a stack of its own: a resume, an Emit and a return move the run between fibers, and a fiber value owns what its fiber owns.
-# src/leek/fibers.md
-# src/leek/natives.md
-#
-# The counter-factuals: a leek that dropped the value at a resume block would
-# return nil from `staged 2`. A leek that handed a new fiber no value would
-# return nil from `first-param`, and would see nothing in `lent`. A leek that
-# gave a child's region to the first fiber would see nothing in
-# `payload-freed`, where the free of f frees x. A leek that swept no child's
-# Return would see nothing in `leaky`. A leek whose free of a fiber value
-# freed what its fiber had freed would draw :twice in `handed`, `tidy`,
-# `parked` and `released-inside`. A leek whose sweep read no parked frame
-# would draw :unreached for x in `parked`. A leek that kept the payload a Move
-# takes would answer [:heap 2] from `taken`. A leek that took a keyword mask
-# alone would stop at the mask 2, and one that read no bit of an integer mask
-# would let the mask 1 catch :yield. A leek that stopped where a native of a
-# fiber refuses a value would answer no :signal for a resume of a dead fiber.
+(elle/epoch 22)
+; audited: 2026-11-30
+; Leek runs a fiber on a stack of its own: a resume, an Emit and a return move the run between fibers, and a fiber value owns what its fiber owns.
+; src/leek/fibers.md
+; src/leek/natives.md
+;
+; The counter-factuals: a leek that dropped the value at a resume block would
+; return nil from `staged 2`. A leek that handed a new fiber no value would
+; return nil from `first-param`, and would see nothing in `lent`. A leek that
+; gave a child's region to the first fiber would see nothing in
+; `payload-freed`, where the free of f frees x. A leek that swept no child's
+; Return would see nothing in `leaky`. A leek whose free of a fiber value
+; freed what its fiber had freed would draw :twice in `handed`, `tidy`,
+; `parked` and `released-inside`. A leek whose sweep read no parked frame
+; would draw :unreached for x in `parked`. A leek that kept the payload a Move
+; takes would answer [:heap 2] from `taken`. A leek that took a keyword mask
+; alone would stop at the mask 2, and one that read no bit of an integer mask
+; would let the mask 1 catch :yield. A leek that stopped where a native of a
+; fiber refuses a value would answer no :signal for a resume of a dead fiber.
 
 (include-file "leek/helpers.lisp")
 
@@ -75,10 +75,10 @@
 (expect-stop (stopped (masked (array-of 1 []))) :no-rule :call [nil 3]
              "fiber/new" "a mask that points to a region")
 (expect-stop (stopped [(function [(make-block 0
-                                    [(closure-of 0 0 [])  # 0
-                                     (const-of 1 :yield)  # 1
-                                     (native-of 2 "fiber/new")  # 2
-                                     (call-of 3 2 [0 1 1])]  # 3
+                                    [(closure-of 0 0 [])  ; 0
+                                     (const-of 1 :yield)  ; 1
+                                     (native-of 2 "fiber/new")  ; 2
+                                     (call-of 3 2 [0 1 1])]  ; 3
                                     (ret 3))]) emits-then-returns]) :no-rule
              :call [nil 3] "fiber/new" "a fiber/new with a :deny")
 
@@ -86,21 +86,21 @@
   (expect-raise (returning [(const-of 0 7) (native-of 1 name) (call-of 2 1 [0])]
                            2) [nil 2]
                 (string name " of a value that is no fiber")))
-(expect-stop (stopped [(spawning [(native-of 5 "array")  # 6
-                                  (call-of 6 5 [3])] 6)  # 7
+(expect-stop (stopped [(spawning [(native-of 5 "array")  ; 6
+                                  (call-of 6 5 [3])] 6)  ; 7
                        emits-then-returns]) :no-rule :call [nil 7] "array"
              "a native handed a fiber value")
 
 (expect-run (leek (typed :type-of)) :fiber [] "the type of a fiber value")
 (expect-run (leek (typed :is-fiber)) true [] "a fiber value is a fiber")
 
-# The Emit of the first fiber ends the run, and leek sweeps nothing, so x
-# draws no verdict.
+; The Emit of the first fiber ends the run, and leek sweeps nothing, so x
+; draws no verdict.
 (def ends-early
   (leek [(function [(make-block 0
-                                [(array-of 0 [])  # 0  x, region 0
-                                 (const-of 1 7)]  # 1
-                                (emit-of 1 1))  # 2
+                                [(array-of 0 [])  ; 0  x, region 0
+                                 (const-of 1 7)]  ; 1
+                                (emit-of 1 1))  ; 2
                     (make-block 1 [] (ret 2) :params [2])])]))
 (assert (= [|:yield| 7 [] false]
            [(get ends-early :signal) (get ends-early :payload)
@@ -116,37 +116,37 @@
 (expect-run (leek released-inside) :paused []
             "a read of a fiber value reaches no frame of its fiber")
 
-# No Move hands x to the child, so the first fiber still owns x, and both
-# fibers free it.
+; No Move hands x to the child, so the first fiber still owns x, and both
+; fibers free it.
 (def lent
-  [(spawning [(array-of 5 [])  # 6  x, region 2
-              (call-of 6 4 [3 5])  # 7  the body frees x
-              (release 5)  # 8
-              (release 3)]  # 9
+  [(spawning [(array-of 5 [])  ; 6  x, region 2
+              (call-of 6 4 [3 5])  ; 7  the body frees x
+              (release 5)  ; 8
+              (release 3)]  ; 9
              6) frees-arg])
 (expect-run (leek lent) nil
             [{:verdict :twice :at [nil 8] :region 2 :freed [0 1]}]
             "a value resumed with no Move, and freed in each fiber")
 
-# f owns x, the payload, so the free of f frees x before r is read.
+; f owns x, the payload, so the free of f frees x before r is read.
 (def payload-freed
-  [(spawning [(call-of 5 4 [3])  # 6  r is x
-              (release 3)  # 7  frees f, k and x
-              (length-of 6 5)]  # 8  reads r
+  [(spawning [(call-of 5 4 [3])  ; 6  r is x
+              (release 3)  ; 7  frees f, k and x
+              (length-of 6 5)]  ; 8  reads r
              6) gives-new])
 (expect-run (leek payload-freed) 0
             [{:verdict :stale :at [nil 8] :reg 5 :region 2 :freed [nil 7]}]
             "a payload read after its fiber value's release")
 
-# Makes x, region 2, and returns while nothing else reaches x.
+; Makes x, region 2, and returns while nothing else reaches x.
 (def keeps (body [(make-block 0 [(array-of 0 []) (const-of 1 nil)] (ret 1))]))
 (def leaky [(spawning [(call-of 5 4 [3]) (release 3)] 5) keeps])
 (expect-run (leek leaky) nil
             [{:verdict :unreached :at [0 2] :region 2 :made [0 0]}]
             "a child that returns while it holds a region")
 
-# The entry function returns 7 alone, so neither f nor what its fiber holds is
-# reached.
+; The entry function returns 7 alone, so neither f nor what its fiber holds is
+; reached.
 (def abandoned [(spawning [(call-of 5 4 [3])] 5) parks])
 (expect-run (leek abandoned) 7
             [{:verdict :unreached :at [nil 7] :region 0 :made [nil 0]}

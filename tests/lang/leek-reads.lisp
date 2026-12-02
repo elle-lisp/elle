@@ -1,20 +1,20 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# Leek reads an element by an OrNil kind or its default, raises at a Destructure where the value holds none, and asks the host a Has of a leaf.
-# src/leek/rules.md
-#
-# The counter-factuals: a leek whose RestOrNil wrote nil for its default would
-# answer nil for an array, and one whose OrNil read stopped at a value of
-# another shape would stop at the leaf. A leek whose ArrayMutRefOrNil took a
-# mutable array alone would answer nil for the array [1 2], and one that read
-# any region's items would answer 1 for a pair. A leek whose Destructure wrote
-# the default would run past the array's end. A leek that gave a cell the
-# default would answer nil where each of the six kinds stops. A leek whose
-# OrNil read gave its element to the fiber would see nothing in `read-owned`.
-# A leek whose Has swapped its operands would answer false for "abc" and "b",
-# and one that handed the host a pointer would raise at both runs of
-# `text-holds`, where the host asks for a string. A leek that stopped where
-# the host raises would answer no :signal for a Has of an immediate.
+(elle/epoch 22)
+; audited: 2026-11-30
+; Leek reads an element by an OrNil kind or its default, raises at a Destructure where the value holds none, and asks the host a Has of a leaf.
+; src/leek/rules.md
+;
+; The counter-factuals: a leek whose RestOrNil wrote nil for its default would
+; answer nil for an array, and one whose OrNil read stopped at a value of
+; another shape would stop at the leaf. A leek whose ArrayMutRefOrNil took a
+; mutable array alone would answer nil for the array [1 2], and one that read
+; any region's items would answer 1 for a pair. A leek whose Destructure wrote
+; the default would run past the array's end. A leek that gave a cell the
+; default would answer nil where each of the six kinds stops. A leek whose
+; OrNil read gave its element to the fiber would see nothing in `read-owned`.
+; A leek whose Has swapped its operands would answer false for "abc" and "b",
+; and one that handed the host a pointer would raise at both runs of
+; `text-holds`, where the host asks for a string. A leek that stopped where
+; the host raises would answer no :signal for a Has of an immediate.
 
 (include-file "leek/helpers.lisp")
 
@@ -58,11 +58,11 @@
 
 (def mutable-ref
   (function [(make-block 0
-                         [(const-of 0 7)  # 0
-                          (array-of 1 [0 0])  # 1  m, region 0
-                          (ref-of :array-mut-ref-or-nil 2 1 1)  # 2
-                          (release 1)]  # 3
-                         (ret 2))]))  # 4
+                         [(const-of 0 7)  ; 0
+                          (array-of 1 [0 0])  ; 1  m, region 0
+                          (ref-of :array-mut-ref-or-nil 2 1 1)  ; 2
+                          (release 1)]  ; 3
+                         (ret 2))]))  ; 4
 (expect-run (leek [mutable-ref]) 7 [] "an ArrayMutRefOrNil of a mutable array")
 
 (each [template read what] in [[[1 2] (kind-of :first-destructure 1 0)
@@ -86,18 +86,18 @@
                :bad-operand (get read :kind) [nil 2] nil
                (string (get read :kind) " of a cell")))
 
-# The pair p owns x, and y is x. The release of p frees x, so the read of y
-# is stale.
+; The pair p owns x, and y is x. The release of p frees x, so the read of y
+; is stale.
 (def read-owned
   (function [(make-block 0
-                         [(array-of 0 [])  # 0  x, region 0
-                          (const-of 1 nil)  # 1
-                          (pair-of 2 0 1)  # 2  p, region 1
-                          (move-of 0 :into 2)  # 3  p owns x
-                          (kind-of :first-or-nil 3 2)  # 4  y is x
-                          (release 2)  # 5
-                          (length-of 4 3)]  # 6  reads y
-                         (ret 4))]))  # 7
+                         [(array-of 0 [])  ; 0  x, region 0
+                          (const-of 1 nil)  ; 1
+                          (pair-of 2 0 1)  ; 2  p, region 1
+                          (move-of 0 :into 2)  ; 3  p owns x
+                          (kind-of :first-or-nil 3 2)  ; 4  y is x
+                          (release 2)  ; 5
+                          (length-of 4 3)]  ; 6  reads y
+                         (ret 4))]))  ; 7
 (expect-run (leek [read-owned]) 0
             [{:verdict :stale :at [nil 6] :reg 3 :region 0 :freed [nil 5]}]
             "an element read by a FirstOrNil keeps its owner")
