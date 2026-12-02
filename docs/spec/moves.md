@@ -127,6 +127,7 @@ needs no Move.
 |------|---------|
 | Stated move | `moves(v, c, p) :- store(v, c, p), owned(v, :fiber, p).` |
 | Stated move | `moves(v, :fiber, p) :- remove(v, c, p).` |
+| Stated move | `moves(v, :fiber, p) :- payload(v, f, p), not read(v, f, p).` |
 | Stated move | `due(v, c, p, q) :- moves(v, c, p), next(p, q).` |
 | Stated move | `due(v, c, p, r) :- due(v, c, p, q), move(w, d, q), next(q, r).` |
 | Stated move | `unmoved(v, c, p) :- moves(v, c, p), not stated(v, c, p).` where `stated(v, c, p) :- due(v, c, p, q), move(v, c, q).` |
@@ -134,7 +135,9 @@ needs no Move.
 
 A removal gives its value to the fiber whatever held it, so a Move follows
 each removal. Where the fiber held the value already, that Move changes
-nothing.
+nothing. A read that takes a payload out ([payload](payload.md)) is a removal
+too, though [replace](replace.md) names a take at a resume as a value the
+resume makes.
 
 In `stored`, the Move at step 3 states the store of `x` into `a`. In `two`, a
 step stores both `x` and `y` into `a`, and the Move of `x` stands past the Move
