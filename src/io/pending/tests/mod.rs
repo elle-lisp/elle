@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-12-03
 //! What the pending table's tests build on: an entry that owns nothing, an
 //! entry that holds one value, and a value in a region of its own.
 //!
@@ -55,4 +55,5 @@ fn value_in_fresh_region() -> (
 mod hold;
 mod mark;
 mod retire;
+mod scan;
 mod take;

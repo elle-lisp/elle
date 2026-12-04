@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-12-03
 // The store of an @array: an extent of Value in its container's region, grown
 // by the funnels, owning nothing outside it.
 //
@@ -23,8 +23,7 @@ fn ints(ns: &[i64]) -> Vec<Value> {
     ns.iter().map(|&n| Value::int(n)).collect()
 }
 
-/// A heap value at `ptr`, for the region store's ownership check, which reads
-/// nothing but the address.
+/// A heap value at `ptr`, for the region store's ownership check.
 fn address(ptr: *const Value) -> Value {
     Value::from_heap_ptr(ptr as *const (), TAG_ARRAY)
 }
@@ -33,9 +32,9 @@ fn elements(arr: Value) -> Vec<Value> {
     arr.array_mut_read().expect("an @array").to_vec()
 }
 
-// A `Vec`'s buffer is a `malloc` the region store does not own. So the
-// ownership check fails first, and the page-header read beside it never runs
-// against a pointer with no header.
+// The trap: the ownership check walks the page headers below the pointer, and
+// a `Vec`'s buffer is a `malloc` with no header. A store on the Rust heap can
+// fault here instead of failing the assertion, and it does not pass either way.
 #[test]
 fn a_grown_array_store_lies_in_its_containers_region() {
     let h = TestHeap::new();
@@ -45,7 +44,7 @@ fn a_grown_array_store_lies_in_its_containers_region() {
     }
     let read = arr.array_mut_read().expect("an @array");
     assert!(
-        h.heap().value_in_region_store(address(read.as_ptr())),
+        h.heap().owning_region_of(address(read.as_ptr())).is_some(),
         "a grown @array keeps its elements outside every region of its heap"
     );
     assert_eq!(

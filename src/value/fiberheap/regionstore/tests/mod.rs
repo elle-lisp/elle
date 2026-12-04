@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-03
 // Re-exports what the region store's own scope holds, plus the fixtures the
 // themed files below build their regions from.
 //
@@ -36,6 +36,7 @@ mod counters;
 mod edges;
 mod forest;
 mod generations;
+mod owner;
 mod recycle;
 mod refcount;
 mod reparent;

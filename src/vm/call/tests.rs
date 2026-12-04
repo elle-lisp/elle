@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-03
 //! `VM::call_closure`, a closure run from Rust on the current fiber, and the heap a native allocates on.
 //!
 //! docs/impl/vm.md
@@ -99,7 +99,7 @@ fn test_native_alloc_visible_on_vm_heap() {
         ctx.string("hello from native")
     };
     assert!(
-        vm.heap().value_in_region_store(val),
+        vm.heap().owning_region_of(val).is_some(),
         "NativeFn-allocated value must be visible on vm.heap"
     );
     vm.heap().decref_region_if_present(region);

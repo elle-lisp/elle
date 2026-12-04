@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-03
 //! When a macro and its compiled transformer are freed: with the last handle that holds the macro's region.
 //!
 //! src/syntax/expand/overview.md
@@ -149,7 +149,7 @@ fn a_release_frees_the_transformer_an_eval_compiled() {
         .transformer()
         .expect("the eval filled the compile context's slot");
     assert!(
-        vm.heap().value_in_region_store(transformer),
+        vm.heap().owning_region_of(transformer).is_some(),
         "the transformer lives on the heap the caller and the context share"
     );
 

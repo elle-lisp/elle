@@ -1,4 +1,4 @@
-// audited: 2026-11-11
+// audited: 2026-12-03
 //! The interval table: a hydrated region's pointers resolve, and its pool answers ownership, without reading a page header.
 //!
 //! docs/impl/image/hydration.md
@@ -219,6 +219,8 @@ fn a_page_claimed_after_hydration_resolves_outside_the_interval() {
     );
     assert!(pool.owns(addr as *const ()));
     assert_eq!(heap.region_of_ptr(addr as *const ()), image.region.get());
+    let value = Value::from_heap_ptr(addr as *const (), crate::value::repr::TAG_BYTES);
+    assert_eq!(heap.owning_region_of(value), Some(image.region));
 }
 
 // The table is read on every resolution, so a region that stayed in it after

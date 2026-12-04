@@ -270,7 +270,7 @@ impl FiberHeap {
     /// immediate and for a value another heap owns. A page header names a
     /// region whoever stamped it, so this asks the region itself, as the free
     /// scan does (`RegionStore::owning_region`).
-    pub(crate) fn owning_region_of(&self, value: Value) -> Option<RuntimeRegion> {
+    pub fn owning_region_of(&self, value: Value) -> Option<RuntimeRegion> {
         let ptr = value.as_heap_ptr()?;
         RuntimeRegion::new(self.region_store.owning_region(ptr))
     }
