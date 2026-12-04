@@ -1,4 +1,4 @@
-// audited: 2026-10-20
+// audited: 2026-12-03
 //! The 16 bytes at a region page's base, and the masked walk that finds them
 //! from a pointer anywhere inside the page.
 //!
@@ -84,8 +84,16 @@ pub(crate) unsafe fn write(base: *mut u8, region_id: u32, stamp: PageStamp, len:
     (*header).size_tag = size_tag(len);
 }
 
-/// Read the region id and `(generation, store)` stamp from the page header
-/// at a given pointer. Returns `(0, PageStamp::default())` when no header
+/// A header the walk validated: the base it sits at, and what it names.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct FoundHeader {
+    /// The page base the header sits at, or a forged base mid-page.
+    pub base: usize,
+    pub region_id: u32,
+    pub stamp: PageStamp,
+}
+
+/// Find the page header at a given pointer, or `None` when no header
 /// self-validates (not a region page).
 ///
 /// Tries progressively larger power-of-2 alignments starting from
@@ -96,12 +104,12 @@ pub(crate) unsafe fn write(base: *mut u8, region_id: u32, stamp: PageStamp, len:
 /// data, from reading as a false header. But the magic is only probabilistic,
 /// so a store screens this walk's answer by ownership.
 /// `RegionStore::region_of_ptr` and `RegionStore::owning_region` both require
-/// the matched region to *own* the pointer.
+/// the found base to be one of the named region's pages.
 ///
 /// # Safety
 /// `ptr` must point into a page allocated by a RegionPool with a valid
 /// PageHeader at the self-aligned base.
-pub(crate) unsafe fn header_of_page_ptr(ptr: *const (), min_page_size: usize) -> (u32, PageStamp) {
+pub(crate) unsafe fn find_header(ptr: *const (), min_page_size: usize) -> Option<FoundHeader> {
     debug_assert!(min_page_size.is_power_of_two());
     let addr = ptr as usize;
     let mut size = min_page_size;
@@ -111,12 +119,26 @@ pub(crate) unsafe fn header_of_page_ptr(ptr: *const (), min_page_size: usize) ->
     // (shift to zero) bounds the loop, never a fixed size, which a page above
     // it would escape.
     while size != 0 {
-        if let Some(header) = header_if_valid(addr, size) {
-            return header;
+        if let Some((region_id, stamp)) = header_if_valid(addr, size) {
+            return Some(FoundHeader {
+                base: addr & !(size - 1),
+                region_id,
+                stamp,
+            });
         }
         size <<= 1;
     }
-    (0, PageStamp::default())
+    None
+}
+
+/// The region id and `(generation, store)` stamp [`find_header`] finds, or
+/// `(0, PageStamp::default())` when it finds none.
+///
+/// # Safety
+/// Same contract as [`find_header`].
+#[cfg(test)]
+pub(crate) unsafe fn header_of_page_ptr(ptr: *const (), min_page_size: usize) -> (u32, PageStamp) {
+    find_header(ptr, min_page_size).map_or((0, PageStamp::default()), |f| (f.region_id, f.stamp))
 }
 
 /// The page header at `addr`'s `size`-aligned base, *iff* it self-validates as a
@@ -127,7 +149,7 @@ pub(crate) unsafe fn header_of_page_ptr(ptr: *const (), min_page_size: usize) ->
 /// [`header_of_page_ptr`] runs this test at each candidate base.
 ///
 /// # Safety
-/// Same contract as [`header_of_page_ptr`]: the masked base must be a readable
+/// Same contract as [`find_header`]: the masked base must be a readable
 /// page-aligned address.
 pub(crate) unsafe fn header_if_valid(addr: usize, size: usize) -> Option<(u32, PageStamp)> {
     let page_base = addr & !(size - 1);
@@ -135,14 +157,14 @@ pub(crate) unsafe fn header_if_valid(addr: usize, size: usize) -> Option<(u32, P
     ((*header).size_tag == size_tag(size)).then(|| ((*header).region_id, (*header).stamp))
 }
 
-/// Read just the region_id from the page header at a given pointer — the
-/// generation-blind probe behind `RegionStore::owning_region`, for paths that
-/// must not generation-check (docs/impl/region/generations.md).
+/// Read just the region_id from the page header at a given pointer, with no
+/// ownership screen: the allocator's check that a fresh slot sits in its own
+/// region's page.
 ///
 /// # Safety
-/// Same contract as [`header_of_page_ptr`].
+/// Same contract as [`find_header`].
 pub(crate) unsafe fn region_of_page_ptr(ptr: *const (), min_page_size: usize) -> u32 {
-    header_of_page_ptr(ptr, min_page_size).0
+    find_header(ptr, min_page_size).map_or(0, |f| f.region_id)
 }
 
 #[cfg(test)]

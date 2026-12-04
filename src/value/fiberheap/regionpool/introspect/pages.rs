@@ -10,15 +10,15 @@ thread_local! {
     static PAGE_PROBES: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
-/// Count one page record an ownership check compared.
+/// Count one page record a resolver compared.
 #[cfg(test)]
 fn count_probe() {
     PAGE_PROBES.with(|n| n.set(n.get() + 1));
 }
 
 impl RegionPool {
-    /// The page records this thread's ownership checks have compared, so a
-    /// test can show that a resolution compared a bounded number.
+    /// The page records this thread's resolvers have compared, so a test can
+    /// show that a resolution compared a bounded number.
     #[cfg(test)]
     pub(crate) fn page_probes() -> u64 {
         PAGE_PROBES.with(std::cell::Cell::get)
@@ -65,16 +65,23 @@ impl RegionPool {
             })
             .collect()
     }
-    /// Check if a pointer falls within any of this region's pages. A hydrated
-    /// image's pages answer with one range check, and only the pages claimed
-    /// after hydration are scanned.
+    /// Whether `base` is the base of a page this pool claimed or attached: the
+    /// one lookup behind `RegionStore::owning_region`, whatever the page count.
+    pub(crate) fn holds_base(&self, base: usize) -> bool {
+        #[cfg(test)]
+        count_probe();
+        self.bases.contains(base)
+    }
+    /// Check if a pointer falls within any of this region's pages, by a scan.
+    /// A hydrated image's pages answer with one range check. The debug build
+    /// checks [`Self::holds_base`] against this.
+    #[cfg(any(test, debug_assertions))]
     pub fn owns(&self, ptr: *const ()) -> bool {
         let claimed = self.image.as_ref().map_or(0, |s| s.pages);
         self.image_contains(ptr as usize)
             || self.pages[claimed..].iter().any(|p| {
-                #[cfg(test)]
-                count_probe();
-                p.contains(ptr as *const u8)
+                let base = p.page.as_ptr() as usize;
+                (base..base + p.page.len()).contains(&(ptr as usize))
             })
     }
     /// The number of pages this region owns.

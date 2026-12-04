@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-03
 //! `FiberHeap` region-allocator surface.
 //!
 //! Everything that allocates into, reference-counts, adopts, or inspects the
@@ -267,9 +267,10 @@ impl FiberHeap {
     }
 
     /// The live region of this heap whose pages hold `value`, or `None` for an
-    /// immediate and for a value another heap owns. A page header names a
-    /// region whoever stamped it, so this asks the region itself, as the free
-    /// scan does (`RegionStore::owning_region`).
+    /// immediate and for a value another heap owns: the one answer to whether
+    /// a value is this heap's. A page header names a region whoever stamped
+    /// it, so this asks the region itself, as the free scan does
+    /// (`RegionStore::owning_region`).
     pub fn owning_region_of(&self, value: Value) -> Option<RuntimeRegion> {
         let ptr = value.as_heap_ptr()?;
         RuntimeRegion::new(self.region_store.owning_region(ptr))
@@ -384,16 +385,5 @@ impl FiberHeap {
     /// has been re-claimed carries its new owner's stamp.
     pub fn region_generation(&self, id: u32) -> u32 {
         self.region_store.generation_raw(id)
-    }
-
-    /// Check if a value is owned by any region in the RegionStore.
-    pub fn value_in_region_store(&self, value: Value) -> bool {
-        if !value.is_heap() {
-            return false;
-        }
-        if let Some(ptr) = value.as_heap_ptr() {
-            return self.region_store.owns(ptr);
-        }
-        false
     }
 }

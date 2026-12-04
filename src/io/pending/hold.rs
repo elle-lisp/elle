@@ -1,4 +1,4 @@
-//! audited: 2026-11-17
+//! audited: 2026-12-03
 //! Who a submission is for, and the reference it holds on its operands until
 //! its completion has been read.
 //!
@@ -166,8 +166,8 @@ impl OperandHold {
     }
 }
 
-/// Retain the reclamation root of `v`'s region, and answer it, or `None` for a
-/// value this store does not own.
+/// Retain the reclamation root of the region that owns `v`, and answer it, or
+/// `None` for a value this store does not own.
 ///
 /// The region retained is the one reclamation listens to, not the one the
 /// value sits in (docs/impl/io/inflight.md). `release` gives back the same
@@ -176,17 +176,18 @@ fn retain_root(
     h: &mut crate::value::fiberheap::FiberHeap,
     v: Value,
 ) -> Option<crate::hir::region::RuntimeRegion> {
-    if !h.value_in_region_store(v) {
-        return None;
-    }
-    let root = crate::value::arena::region_of(h, v).map(|r| h.reclaim_root(r));
+    let root = h.reclaim_root(h.owning_region_of(v)?);
     debug_assert!(
-        root.is_none_or(|r| !h.region_is_owned(r)),
+        !h.region_is_owned(root),
         "a reclamation root is Counted by definition — an Owned one means \
          the owner walk stopped short of the region that reclaims",
     );
-    crate::value::arena::incref_for_escape(h, root, crate::value::arena::EscapeSite::IoSubmit);
-    root
+    crate::value::arena::incref_for_escape(
+        h,
+        Some(root),
+        crate::value::arena::EscapeSite::IoSubmit,
+    );
+    Some(root)
 }
 
 impl Drop for OperandHold {
