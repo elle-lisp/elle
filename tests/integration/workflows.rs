@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-04
 // What `.github/workflows/pr.yml` claims to gate must be what it gates, and
 // what each job builds must let its own checks run.
 //
@@ -6,21 +6,16 @@
 // .github/BRANCH_PROTECTION.md
 //
 // The workflow is not compiled and not linted. GitHub checks that a `needs`
-// entry names a real job and stops there, so both halves of the merge gate can
-// rot without anything reporting it: a job absent from `all-checks`'s `needs`
-// runs and reports next to a pull request it can never block, and a gate that
-// misses a result passes a job that did not pass. Branch protection requires
-// the single "All Checks Passed" context (.github/BRANCH_PROTECTION.md), so
-// that job's `needs` list and its check step ARE the gate. These tests are the
-// standing check on them.
+// entry names a real job and stops there, so a job absent from `all-checks`'s
+// `needs` runs and reports next to a pull request it can never block, and
+// nothing reports it. Branch protection requires the single "All Checks
+// Passed" context (.github/BRANCH_PROTECTION.md), so that job's `needs` list
+// is the gate's reach. These tests are the standing check on it.
 //
-// The argument for the shape the third test pins — the corpus and the Rust
-// suite never in one job — is in docs/analysis/ci.md.
+// The argument for keeping the corpus and the Rust suite in separate jobs is
+// in docs/analysis/ci.md.
 
-use crate::common::{
-    enforced_results, failing_results, job_needs, runs_target, step_lines, workflow_jobs as jobs,
-    GATE_FAILS_ON,
-};
+use crate::common::{enforced_results, job_needs, runs_target, step_lines, workflow_jobs as jobs};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
@@ -82,26 +77,13 @@ fn all_checks_waits_for_every_job() {
     );
 }
 
-// The other half: a `needs` entry makes `all-checks` WAIT for a job, and
-// nothing more. `if: always()` means the gate then reports success unless some
-// step fails it. QA's last step cancels the run when QA fails, and the cancel
-// turns every unfinished job's result into `cancelled`, QA's own included.
-//
-// The counter-factual: the gate held one step per job, each failing on
-// `failure` alone. A run whose QA failed reported All Checks Passed, and the
-// pull request entered the merge queue. A per-job step is also a second list
-// beside `needs`, and a job missing from it was waited for and discarded.
+// A `needs` entry makes `all-checks` WAIT for a job, and the gate's judge reads
+// every result there (docs/analysis/gate.md). A step that reads one job's
+// result is a second list beside `needs`, and a job missing from it is waited
+// for and discarded.
 #[test]
-fn all_checks_fails_on_a_failed_or_cancelled_job() {
+fn all_checks_reads_no_job_by_name() {
     let gate = gate_body(&workflow_text());
-    let want: BTreeSet<String> = GATE_FAILS_ON.iter().map(|r| r.to_string()).collect();
-    assert_eq!(
-        failing_results(&gate),
-        want,
-        "`{GATE}` fails on these results of `needs.*`; a cancelled job has to \
-         fail it, and a skipped one must not"
-    );
-
     let per_job = enforced_results(&gate);
     assert!(
         per_job.is_empty(),

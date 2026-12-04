@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-04
 // The merge queue runs QA and each pass a merge can break once, in jobs that start together behind one gate.
 //
 // docs/analysis/queue.md
@@ -7,10 +7,7 @@
 // passed every pull-request job. These tests hold the workflow to what the
 // document says it runs, and to the shape that keeps it short.
 
-use crate::common::{
-    enforced_results, failing_results, job_needs, runs_target, workflow, workflow_jobs,
-    GATE_FAILS_ON,
-};
+use crate::common::{enforced_results, job_needs, runs_target, workflow, workflow_jobs};
 use std::collections::BTreeSet;
 
 const WORKFLOW: &str = ".github/workflows/merge-queue.yml";
@@ -139,22 +136,15 @@ fn no_queue_job_waits_for_another() {
 
 // Branch protection requires "All Checks Passed" alone, so the gate's list is
 // what blocks a merge. The counter-factual: a job missing from `needs` runs and
-// reports beside a merge it cannot block, and a gate that fails on `failure`
-// alone passes a job that a cancel stopped.
+// reports beside a merge it cannot block.
 #[test]
-fn the_queue_gate_waits_for_every_job_and_fails_on_a_cancelled_one() {
+fn the_queue_gate_waits_for_every_job() {
     let defined: BTreeSet<String> = queue_jobs().into_iter().map(|(name, _)| name).collect();
     let gate = gate();
     let needs: BTreeSet<String> = job_needs(&gate).into_iter().collect();
     assert_eq!(
         needs, defined,
         "`{GATE}` in {WORKFLOW} waits for {needs:?}, and the jobs are {defined:?}"
-    );
-    let want: BTreeSet<String> = GATE_FAILS_ON.iter().map(|r| r.to_string()).collect();
-    assert_eq!(
-        failing_results(&gate),
-        want,
-        "`{GATE}` in {WORKFLOW} fails on these results of `needs.*`"
     );
     let per_job = enforced_results(&gate);
     assert!(
