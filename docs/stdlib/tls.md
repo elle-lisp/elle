@@ -34,6 +34,25 @@ agreed: its version, cipher suite and key exchange, under IANA names. The
 [plugin's guide](https://github.com/elle-lisp/plugins/blob/main/tls/AGENTS.md)
 owns the struct.
 
+## Profiles
+
+A profile chooses the versions, groups and cipher suites a connection may
+agree. `:default` behaves as above. `:post-quantum` allows TLS 1.3 and groups
+with ML-KEM alone, so it refuses a classical peer. `:cnsa2` allows ML-KEM-1024
+and AES-256-GCM alone. The plugin's guide owns each profile's lists.
+
+The module takes a profile as a named argument, and every `connect` and
+`server-config` made through that module uses it. A `:profile` in a call's
+options overrides it. A library that takes the module, such as `std/http`,
+connects under the module's profile:
+
+```lisp
+(defn post-quantum-http [tls-plugin]
+  "An HTTP client whose https connections refuse a peer without ML-KEM."
+  ((import "std/http")
+    :tls ((import "std/tls") tls-plugin :profile :post-quantum)))
+```
+
 ## Data flow
 
 ```text
