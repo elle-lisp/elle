@@ -1,6 +1,6 @@
 # Made anew, in Datalog
 
-<!-- audited: 2026-11-23 -->
+<!-- audited: 2026-11-30 -->
 
 How a step that makes a value ends each hold on the value made before under its name, as Datalog that runs on proof.
 
@@ -17,7 +17,7 @@ read from, and that owner has the same name on every pass.
 
 In `ms`, each pass makes `t` and stores it into a new `m`. Without the rule,
 the `m` of the last pass still holds `t` where the next pass makes it, so `t` is
-in two states, and `m` is released only on the way out of the loop.
+in two states. Then `m` is released only on the way out of the loop.
 
 In `ns`, each pass makes `n` with a new `m` as an operand. Without the rule,
 the `n` of the last pass still holds `m`, so the new `m` keeps the old `n` live,
@@ -65,7 +65,7 @@ stores it into `log`, which holds the `v` of every earlier pass:
             :use       [[:m 2] [:n 3]]}
     :check (fn [ns]
              (def ns-live (liveness ns (ownership ns) operand))
-             (and (empty? (made-again ns ns-live))
+             (and (empty? (made-again ns (ownership ns) ns-live))
                   (= [[:n 3 0]] (released-from ns (ownership ns) ns-live))))))
 
   (def rs (fence 'rs :doc "The v taken out has one owner."

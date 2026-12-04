@@ -1,27 +1,38 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# Planting writes a deleted, a doubled and an early free at each Release that freed a region, and leek gives each plant its verdict.
-# src/leek/plant.md
-#
-# The counter-factuals: a planting that took one region for each Release
-# would answer two plants for `again-twin`, whose Release frees a region on
-# each of two passes. One that wrote the early free after the step that reads
-# its register would answer the clean unit, and the law would name that plant.
-# One that planted an early free at every Release would answer six plants for
-# `again-twin`, whose Release follows no read. One that planted at a Release
-# of an immediate would answer plants for `frees-nothing`. A law that ignored
-# its limit would name no plant under a limit of one step, and one that ran a
-# unit with a verdict of its own would answer for `leaks`. A law that held
-# each deleted free to :unreached would name the deleted free of `handed`.
+(elle/epoch 22)
+; audited: 2026-12-02
+; Planting writes a deleted, a doubled and an early free at each Release that freed a region, and leek gives each plant its verdict.
+; src/leek/plant.md
+;
+; The counter-factuals: a planting that took one region for each Release
+; would answer two plants for `again-twin`, whose Release frees a region on
+; each of two passes. One that wrote the early free after the step that reads
+; its register would answer the clean unit, and the law would name that plant.
+; One that planted an early free at every Release would answer six plants for
+; `again-twin`, whose Release follows no read. One that planted at a Release
+; of an immediate would answer plants for `frees-nothing`. A law that ignored
+; its limit would name no plant under a limit of one step, and one that ran a
+; unit with a verdict of its own would answer for `leaks`. A law that held
+; each deleted free to :unreached would name the deleted free of `handed`.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :function function
+      :leek leek
+      :length-of length-of
+      :make-block make-block
+      :release release
+      :ret ret} ((import "./leek/helpers")))
+(def {:clean-units clean-units} ((import "./leek/clean")))
+(def {:handed handed} ((import "./leek/fibers")))
+(def {:again-twin again-twin
+      :dropped-twin dropped-twin
+      :frees-nothing frees-nothing} ((import "./leek/units")))
 (def {:plants plants :unmet unmet} ((import "../../src/leek/plant")))
 
 (defn instrs-of [plant]
   "The instructions of the first block of the entry function of PLANT's unit."
   (get (get (get (get (get plant :unit) 0) :blocks) 0) :instrs))
 
-# dropped-twin makes x at 0, reads it at 1, and frees it at 2.
+; dropped-twin makes x at 0, reads it at 1, and frees it at 2.
 (def found (plants [dropped-twin] (leek [dropped-twin])))
 (defn plant-of [fault]
   "The plant of FAULT among those of dropped-twin."
@@ -47,8 +58,8 @@
 (assert (= {:verdict :stale :at [nil 2] :reg 0} (get (plant-of :early) :expect))
         "an early free expects :stale at that read")
 
-# again-twin's Release follows no read of its register, and frees a region on
-# each of two passes.
+; again-twin's Release follows no read of its register, and frees a region on
+; each of two passes.
 (def looped (plants [again-twin] (leek [again-twin])))
 (assert (= (sort [:deleted :deleted :doubled :doubled])
            (sort (->array (map (fn [p] (get p :fault)) looped))))
@@ -62,8 +73,8 @@
 (assert (empty? (plants [frees-nothing] (leek [frees-nothing])))
         "a Release that freed nothing has no plant")
 
-# handed's child frees x, which its fiber owns, and the free of f would free
-# x where the child does not.
+; handed's child frees x, which its fiber owns, and the free of f would free
+; x where the child does not.
 (assert (any? (fn [p] (= {:verdict :unreached :region 2} (get p :expect)))
               (plants handed (leek handed)))
         "the child's Release in handed has a deleted free")
@@ -82,7 +93,7 @@
 (assert (= 3 (length (unmet [dropped-twin] [] 1)))
         "a plant that runs past the limit breaks the law")
 
-# leaks never frees its array, so it is not clean.
+; leaks never frees its array, so it is not clean.
 (def leaks (function [(make-block 0 [(array-of 0 []) (length-of 1 0)] (ret 1))]))
 (def [ran? why] (protect (unmet [leaks] [] 100)))
 (assert (= [false :leek :not-clean] [ran? (get why :error) (get why :reason)])

@@ -1,11 +1,12 @@
 # Captures in Datalog
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-12-04 -->
 
 How a closure borrows or takes each value it captures, decided in one pass, as Datalog that runs on proof.
 
 [Datalog](datalog.md) holds the facts, [release](release.md) places each
-release, and [removal](removal.md) adds the waits a removal needs.
+release, [removal](removal.md) adds the waits a removal needs, and
+[back](back.md) the wait on a back store.
 [Hand-over at last use](handover.md) decides where a jump hands its value over.
 [The ownership rules](ownership.md) state each rule in words.
 
@@ -18,26 +19,29 @@ release, and [removal](removal.md) adds the waits a removal needs.
 
 | Rule | Datalog |
 |------|---------|
-| Immutable capture | `live(x, p) :- capture(x, k, a), immutable(x), live-as(k, p).` |
+| Immutable capture | `live(x, p) :- capture(x, k, a), immutable(x), reached(k, p).` |
 | Mutable capture | `gone(x, q) :- released(x, p, q).` |
 | Mutable capture | `gone(x, q) :- dies(x, w, p), released(w, p, q).` |
-| Mutable capture | `gone(x, q) :- remove(r, c, p0), owned(x, c, p0), released(r, p, q).` |
+| Mutable capture | `gone(x, q) :- remove(r, c, p0), unit(x, c, p0), released(r, p, q).` where `unit` is [removal](removal.md)'s |
 | Mutable capture | `gone(x, q2) :- gone(x, q), next(q, q2), not defined(x, q).` where `defined` is `alloc`, `read`, `remove` or `pass` |
-| Mutable capture | `late(x, k, a) :- capture(x, k, a), not immutable(x), gone(x, q), live-as(k, q).` |
-| Mutable capture | `store(x, k, a) :- late(x, k, a).` |
+| Mutable capture | `late(x, k, a) :- capture(x, k, a), gone(x, q), reached(k, q).` |
+| Mutable capture | `store(x, k, a) :- late(x, k, a), not immutable(x).` |
+| Immutable capture | `store(x, k, a) :- late(x, k, a), immutable(x), owned(x, :fiber, a).` |
 
 The first pass runs every rule but these. `gone` reads its `released`, and
-`late` its `live-as(k, q)` from [liveness](liveness.md), under
-[the Closure handed over rule](closure.md). The program then runs again with
+`late` its `reached(k, q)` from [liveness](liveness.md), under
+[the Closure handed over rule](closure.md) and the Waits follow a store rule. The program then runs again with
 the stores that `late` adds and with the Immutable capture wait. Before that
 run, Hand-over at last use reads each jump whose value is live after it, in a
 pass of its own with those stores and waits. A mutable capture that is not
-late is a borrow, and its owner does not wait for the closure.
+late is a borrow, and its owner does not wait for the closure. A late immutable
+capture is a store too where the fiber owns the value, and elsewhere the wait
+holds the value's owner.
 [Closure](closure.md) refuses a closure that outlives a value it borrows.
 
 A store changes `owned`, and `live` reads `owned`, so a choice read from the
-final pass would negate through recursion. The choice is made once. Iteration
-to a fixpoint waits for a program that needs it.
+final pass would negate through recursion. The choice is made once
+([the principles](principles.md)).
 
 A fiber made in a parameterize body captures each value the body binds, so
 the Parameter inheritance rule gives a `capture` fact for each, and adds no
@@ -49,7 +53,8 @@ the order is the other way round, so the capture is late, and `a` moves into
 
 In `c3`, `x` is read out of `m`, and `k` is used after `m` is released. So the
 capture is late, and the Store inside a unit rule refuses its store. In `c4`,
-`a` is immutable, so `k` borrows it and `a` waits for `k`.
+`a` is immutable and its capture is late, so `a` moves into `k` as in `c2`.
+`pk` in [follow](follow.md) captures an immutable value its fiber does not own.
 
 A value made again on the next pass of a loop is a new value, so `gone` stops
 at the step that makes it. In `lc`, `c1` is a loop body, and the release of `a`
@@ -61,30 +66,32 @@ used after the last use of `a` in the same pass, so the capture is late:
 (fn []
   (def proof ((import "std/proof")))
   (def {:fence fence} ((import "../spec.md")))
-  (def {:ownership ownership :units units :refusals refusals :steps steps}
+  (def {:ownership ownership :units units :refusals refusals :steps steps
+        :fiber-held fiber-held}
     ((import "./datalog.md")))
-  (def {:liveness liveness :operand operand :defined-in defined-in :live-as-of live-as-of}
+  (def {:liveness liveness :operand operand :defined-in defined-in :reached-of reached-of}
     ((import "./liveness.md")))
   (def {:releases releases :released-from released-from} ((import "./release.md")))
   (def {:removal removal} ((import "./removal.md")))
   (def {:handed-over handed-over} ((import "./handover.md")))
+  (def {:back back} ((import "./back.md")))
 
-  (defn captured [facts owned it live live-by live-at]
+  (defn captured [facts owned it live live-by live-at reach-by]
     "The clause for live under the Immutable capture rule, for liveness."
     (def immutable (proof:relation (map (fn [x] [x true]) (get facts :immutable []))))
     (def by-closure (proof:join (proof:relation (map (fn [[x k a]] [x k]) (get facts :capture [])))
                                 immutable (fn [x k _] [k x])))
     (fn []
-      ; live(x, p) :- capture(x, k, a), immutable(x), live-as(k, p).
-      (proof:from-join live live-by by-closure (fn [k p x] [p x]))))
+      ; live(x, p) :- capture(x, k, a), immutable(x), reached(k, p).
+      (proof:from-join live reach-by by-closure (fn [k p x] [p x]))))
 
   (defn live-all [facts & waits]
     "live(v, p) as a relation of [v p], from FACTS under every wait rule and WAITS."
-    (liveness facts (ownership facts) removal operand captured ...waits))
+    (liveness facts (ownership facts) removal operand captured back ...waits))
 
   (defn released-all [facts & waits]
     "released(v, p, q) as [v p q], from FACTS under every wait rule and WAITS."
-    (releases facts (ownership facts) removal operand captured ...waits))
+    (releases facts (ownership facts) removal operand captured back ...waits))
 
   (defn gone-of [facts owned released]
     "gone(x, q) as [x q], from the relation RELEASED that releases returns."
@@ -110,21 +117,37 @@ used after the last use of `a` in the same pass, so the capture is late:
       (proof:from-antijoin gone step defined (fn [[x q] q2] [q2 x])))
     (map (fn [[q x]] [x q]) (proof:elements (proof:complete gone))))
 
-  (defn with-captures [facts & waits]
-    "FACTS with a store for each late capture, read from the first pass with WAITS, and with
-     each jump whose value is live after it as a read."
+  (defn captures-stored [facts & waits]
+    "FACTS with the store each late capture makes, read from the first pass with WAITS, and
+     with each jump whose value is live after it as a read."
     (def owned (ownership facts))
     (def live-r (liveness facts owned removal operand ...waits))
     (def gone (proof:relation (map (fn [xq] [xq true])
                                    (gone-of facts owned (released-from facts owned live-r)))))
-    (def mutable (proof:antijoin (proof:relation (map (fn [[x k a]] [x [k a]]) (get facts :capture [])))
-                                 (proof:relation (get facts :immutable []))
-                                 (fn [x [k a]] [k [x a]])))
-    ; late(x, k, a) :- capture(x, k, a), not immutable(x), gone(x, q), live-as(k, q).
-    (def k-live (proof:join mutable (live-as-of facts live-r) (fn [k [x a] q] [[x q] [k a]])))
-    (def late (proof:join k-live gone (fn [[x q] [k a] _] [x k a])))
-    (handed-over (put facts :store (concat (get facts :store []) (proof:elements late)))
-                 removal operand captured ...waits))
+    (def caps (proof:relation (map (fn [[x k a]] [k [x a]]) (get facts :capture []))))
+    ; late(x, k, a) :- capture(x, k, a), gone(x, q), reached(k, q).
+    (def k-live (proof:join caps (reached-of facts owned live-r) (fn [k [x a] q] [[x q] [k a]])))
+    (def late (proof:join k-live gone (fn [[x q] [k a] _] [x [k a]])))
+    (def immutable (proof:relation (get facts :immutable [])))
+    ; store(x, k, a) :- late(x, k, a), not immutable(x).
+    (def mutable (proof:elements (proof:antijoin late immutable (fn [x [k a]] [x k a]))))
+    (def candidate (proof:join late (proof:map immutable (fn [x] [x true]))
+                               (fn [x [k a] _] [[x a] k])))
+    (defn storing [stores]
+      (put facts :store (concat (get facts :store []) mutable stores)))
+    ; store(x, k, a) :- late(x, k, a), immutable(x), owned(x, :fiber, a).
+    (def held (fiber-held (ownership (storing (map (fn [[[x a] k]] [x k a])
+                                                   (proof:elements candidate))))))
+    (def kept (proof:join candidate (proof:map held (fn [xa] [xa true])) (fn [[x a] k _] [x k a])))
+    (handed-over (storing (proof:elements kept)) removal operand captured ...waits))
+
+  (defn with-captures [facts & waits]
+    "FACTS under WAITS, as captures-stored gives them."
+    ; Where nothing is captured, no capture is late, and the stores are the facts' own.
+    (if (empty? (get facts :capture []))
+      (handed-over (put facts :store (concat (get facts :store []))) removal operand captured
+                   ...waits)
+      (captures-stored facts ...waits)))
 
   (defn judged [facts & waits]
     "The releases of FACTS under every rule and WAITS, once the late captures are stores."
@@ -165,9 +188,9 @@ used after the last use of `a` in the same pass, so the capture is late:
             :use     [[:m 2] [:y 2] [:m 3] [:m 5] [:k 6]]}
     :check (fn [facts] (def c3 (with-captures facts)) (= [[:x :k 4]] (refusals c3 (ownership c3))))))
 
-  (def c4 (fence 'c4 :doc "a waits for the closure that borrows it."
+  (def c4 (fence 'c4 :doc "A late immutable capture moves a into k too."
     :facts (put c2:facts :immutable [:a])
-    :check (fn [c4] (= [[:k 3 4] [:a 3 4]] (judged c4)))))
+    :check (fn [c4] (= [[:k 3 4]] (judged c4)))))
 
   (def lc (fence 'lc :doc "k borrows a on each pass."
     :source "(defn lc [xs]

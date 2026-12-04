@@ -1,6 +1,6 @@
 # Fibers in leek
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-02 -->
 
 How leek runs a tree of fibers: a fiber value, its mask, a resume, an Emit, a raise, and the return of a fiber's body.
 
@@ -29,7 +29,10 @@ or nil for the first fiber. The region of a fiber value owns each region its
 fiber owns, so a free of the fiber value frees them. A `move v into c` is
 refused unless the running fiber owns `v`. A `move v` of the payload that a
 fiber value holds writes nil over the payload, then gives `v` to the running
-fiber.
+fiber. A `move v` of a value that a fiber value owns and no longer holds, as
+a payload that a later resume replaced, gives `v` to the running fiber, and a
+`move v` of the fiber value's closure is refused
+([moves](../../docs/spec/moves.md)).
 
 A resume makes the child the running fiber. The child runs until it parks or
 its body returns. The Call that resumed it then writes the child's payload

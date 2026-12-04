@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-02
 //! Type-directed dead-arm pruning: a `(match (type-of x) …)` over a statically
 //! known scrutinee keeps its live arm and loses the rest.
 //!
@@ -13,7 +13,7 @@ use crate::symbol::SymbolTable;
 /// (directly or inside an `or`-pattern)? The `each` macro's dispatch arms are
 /// exactly such keyword-literal arms (`:fiber`, `(or :set :@set)`, …), so this
 /// detects whether a given dispatch arm survived pruning.
-fn has_keyword_arm(hir: &Hir, kw: &str) -> bool {
+pub(super) fn has_keyword_arm(hir: &Hir, kw: &str) -> bool {
     fn pat_has(p: &HirPattern, kw: &str) -> bool {
         match p {
             HirPattern::Literal(PatternLiteral::Keyword(s)) => {

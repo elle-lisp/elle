@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-01
+; audited: 2026-12-02
 ; The runner's charge ledger, part 5 of 5: the objects each file's second run in-process leaves live in the runner's heap.
 (producer "elle test")
 ["tests/impl/leek-lowered.lisp" :objects 0]
@@ -7,6 +7,7 @@
 ["tests/impl/region-refused-call-args.lisp" :objects 0]
 ["tests/lang/leek-stale.lisp" :objects 0]
 ["tests/lang/leek-structs.lisp" :objects 0]
+["tests/lang/leek-taken.lisp" :objects 0]
 ["tests/lang/leek-unreached.lisp" :objects 0]
 ["tests/lang/pass-capture.lisp" :objects 0]
 ["tests/lang/toplevel-loop-var.lisp" :objects 0]
@@ -27,6 +28,7 @@
 ["tests/lang/http-bytes.lisp" :objects 0]
 ["tests/lang/http-close-framed.lisp" :objects 0]
 ["tests/lang/http-text.lisp" :objects 0]
+["tests/lang/leek-accepted.lisp" :objects 0]
 ["tests/lang/leek-plant.lisp" :objects 0]
 ["tests/lang/leek-raise.lisp" :objects 0]
 ["tests/lang/leek-cells.lisp" :objects 0]
@@ -38,7 +40,9 @@
 ["tests/lang/leek-outside.lisp" :objects 0]
 ["tests/lang/leek-deep.lisp" :objects 0]
 ["tests/lang/leek-entries.lisp" :objects 0]
+["tests/lang/leek-fiber-new.lisp" :objects 0]
 ["tests/lang/leek-fibers.lisp" :objects 0]
 ["tests/lang/leek-operands.lisp" :objects 0]
+["tests/lang/leek-out.lisp" :objects 0]
 ["tests/lang/leek-check.lisp" :objects 0]
 ["tests/lang/leek-declared.lisp" :objects 0]

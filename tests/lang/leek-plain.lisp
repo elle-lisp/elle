@@ -1,30 +1,45 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# Leek runs each operation of a BinOp, a UnaryOp, a Convert and a Compare by the host's intrinsic, and reads identity by region.
-# src/leek/rules.md
-#
-# The counter-factuals: a leek that ran one operation for every :op would
-# answer 12 for the :sub of 7 and 5, and one that swapped its operands would
-# answer -2. A leek whose Convert wrote its operand would answer the integer 3
-# for :int-to-float, and 2.7 for :float-to-int. A leek with one table of
-# operations for the four kinds would answer true for a BinOp of :eq. A leek
-# that stopped where the intrinsic raises would answer no :signal for a
-# division by zero. A leek
-# whose Identical ran :eq
-# would answer true for 7 and 7.0, one that compared two values would answer
-# true for `twins`, and one that ran `%identical?` on two pointers would answer
-# false for `same`. A leek whose Identical read no register, or one alone, would
-# give fewer than two verdicts in `same-stale`. A leek whose CheckSignalBound
-# checked the signal of a closure would stop at `k`, which declares none.
+(elle/epoch 22)
+; audited: 2026-12-02
+; Leek runs each operation of a BinOp, a UnaryOp, a Convert and a Compare by the host's intrinsic, and reads identity by region.
+; src/leek/rules.md
+;
+; The counter-factuals: a leek that ran one operation for every :op would
+; answer 12 for the :sub of 7 and 5, and one that swapped its operands would
+; answer -2. A leek whose Convert wrote its operand would answer the integer 3
+; for :int-to-float, and 2.7 for :float-to-int. A leek with one table of
+; operations for the four kinds would answer true for a BinOp of :eq. A leek
+; that stopped where the intrinsic raises would answer no :signal for a
+; division by zero. A leek whose Identical ran :eq would answer true for 7
+; and 7.0, one that compared two values would answer true for `twins`, and
+; one that ran `%identical?` on two pointers would answer false for `same`. A
+; leek whose Identical read no register, or one alone, would give fewer than
+; two verdicts in `same-stale`. A leek whose CheckSignalBound
+; checked the signal of a closure would stop at `k`, which declares none.
 
-(include-file "leek/helpers.lisp")
+(def {:array-of array-of
+      :bound-of bound-of
+      :closure-of closure-of
+      :const-of const-of
+      :expect-raise expect-raise
+      :expect-run expect-run
+      :expect-stop expect-stop
+      :function function
+      :identical-of identical-of
+      :leek leek
+      :make-block make-block
+      :op-of op-of
+      :refusal-of refusal-of
+      :release release
+      :ret ret} ((import "./leek/helpers")))
+(def {:loads loads} ((import "./leek/cells")))
+(def {:bounded bounded :same same :twins twins} ((import "./leek/plain")))
 
 (defn op-unit [kind op operands]
   "A unit that loads the immediates OPERANDS, and returns what KIND gives for
    OP over them."
   (def regs (->array (range (length operands))))
   (def loads (->array (map (fn [r] (const-of r (get operands r))) regs)))
-  [(function [(make-block 0 (concat loads [(op-of kind 9 op ;regs)]) (ret 9))])])
+  [(function [(make-block 0 (concat loads [(op-of kind 9 op ...regs)]) (ret 9))])])
 
 (each [kind op operands want] in [[:bin-op :add [7 5] 12] [:bin-op :sub [7 5] 2]
                                   [:bin-op :mul [7 5] 35] [:bin-op :div [7 2] 3]
@@ -56,7 +71,7 @@
   (expect-run (leek (op-unit kind op operands)) want []
               (string kind " " op " of " operands)))
 
-# 3 equals 3.0, so the type tells the two apart.
+; 3 equals 3.0, so the type tells the two apart.
 (def floated (get (leek (op-unit :convert :int-to-float [3])) :result))
 (assert (= [:float 3.0] [(type-of floated) floated])
         ":int-to-float answers a float")
@@ -92,21 +107,21 @@
 
 (def apart
   (function [(make-block 0
-                         [(array-of 0 [])  # 0  x, region 0
-                          (const-of 1 nil)  # 1
-                          (identical-of 2 0 1)  # 2
-                          (release 0)]  # 3
-                         (ret 2))]))  # 4
+                         [(array-of 0 [])  ; 0  x, region 0
+                          (const-of 1 nil)  ; 1
+                          (identical-of 2 0 1)  ; 2
+                          (release 0)]  ; 3
+                         (ret 2))]))  ; 4
 (expect-run (leek [apart]) false [] "a pointer and an immediate")
 
 (def same-stale
   (function [(make-block 0
-                         [(array-of 0 [])  # 0  x, region 0
-                          (array-of 1 [])  # 1  y, region 1
-                          (release 1)  # 2
-                          (release 0)  # 3
-                          (identical-of 2 0 1)]  # 4  reads x, then y
-                         (ret 2))]))  # 5
+                         [(array-of 0 [])  ; 0  x, region 0
+                          (array-of 1 [])  ; 1  y, region 1
+                          (release 1)  ; 2
+                          (release 0)  ; 3
+                          (identical-of 2 0 1)]  ; 4  reads x, then y
+                         (ret 2))]))  ; 5
 (expect-run (leek [same-stale]) false
             [{:verdict :stale :at [nil 4] :reg 0 :region 0 :freed [nil 3]}
              {:verdict :stale :at [nil 4] :reg 1 :region 1 :freed [nil 2]}]
@@ -117,11 +132,11 @@
 (def k (function [(make-block 0 [(const-of 0 nil)] (ret 0))] :id 0))
 (def bound-closure
   (function [(make-block 0
-                         [(closure-of 0 0 [])  # 0  k, region 0
-                          (bound-of 0)  # 1
-                          (release 0)  # 2
-                          (const-of 1 7)]  # 3
-                         (ret 1))]))  # 4
+                         [(closure-of 0 0 [])  ; 0  k, region 0
+                          (bound-of 0)  ; 1
+                          (release 0)  ; 2
+                          (const-of 1 7)]  ; 3
+                         (ret 1))]))  ; 4
 (expect-run (leek [bound-closure k]) 7 []
             "a CheckSignalBound of a closure checks nothing")
 

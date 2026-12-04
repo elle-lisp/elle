@@ -1,6 +1,6 @@
 # Free-name borrows, in Datalog
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-12-01 -->
 
 How a caller reads a result borrowed through a callee's free name: from a definition it names, or from the callee, as Datalog on proof.
 
@@ -107,3 +107,10 @@ borrowed through `arr`, and `wrap2` one that borrows from `arr`:
 
   {:fences [read-first kn pair-first kb peek2 wrap2]})
 ```
+
+## Not written yet
+
+- The Borrowed capture rule of [signatures](signature.md). The clauses here
+  read each borrow through a capture as one from the closure. That rule keeps
+  this reading for a capture the closure owns, and for a site that cannot name
+  the capture's owner.

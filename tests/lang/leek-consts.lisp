@@ -1,20 +1,35 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# Leek writes any immediate a ValueConst holds, and a MaterializeConst makes a leaf, an array or one pair from its template.
-# src/leek/rules.md
-#
-# The counter-factuals: a leek whose ValueConst took a native alone would stop
-# at a symbol and at the empty list. A leek that made no region for a template
-# would see nothing in `unfreed`. A leek that made a leaf of any heap value
-# would run past the struct and the mutable array. One that took a template's
-# items unread would run past `(1 2)`, whose tail is a second pair, and past
-# the array and the pair that hold a string. A leek that counted the host
-# value of a leaf would answer 3 for the ArrayMutLen of "abc". A leek that
-# kept one template in two regions would read the two
-# leaves of `leaf-equals` back as one, and report the other unreached. A leek
-# with no copy of a leaf would raise the host's error in `leaf-paired`.
+(elle/epoch 22)
+; audited: 2026-12-02
+; Leek writes any immediate a ValueConst holds, and a MaterializeConst makes a leaf, an array or one pair from its template.
+; src/leek/rules.md
+;
+; The counter-factuals: a leek whose ValueConst took a native alone would stop
+; at a symbol and at the empty list. A leek that made no region for a template
+; would see nothing in `unfreed`. A leek that made a leaf of any heap value
+; would run past the struct and the mutable array. One that took a template's
+; items unread would run past `(1 2)`, whose tail is a second pair, and past
+; the array and the pair that hold a string. A leek that counted the host
+; value of a leaf would answer 3 for the ArrayMutLen of "abc". A leek that
+; kept one template in two regions would read the two leaves of `leaf-equals`
+; back as one, and report the other unreached. A leek with no copy of a leaf
+; would raise the host's error in `leaf-paired`.
 
-(include-file "leek/helpers.lisp")
+(def {:const-of const-of
+      :expect-run expect-run
+      :expect-stop expect-stop
+      :function function
+      :kind-of kind-of
+      :leek leek
+      :length-of length-of
+      :make-block make-block
+      :part-of part-of
+      :ret ret
+      :stop-of stop-of
+      :template-of template-of
+      :value-of value-of} ((import "./leek/helpers")))
+(def {:leaf-equals leaf-equals
+      :leaf-paired leaf-paired
+      :template-reader template-reader} ((import "./leek/consts")))
 
 (each v in ['k () nil 7 2.5 true :k]
   (expect-run (leek [(function [(make-block 0 [(value-of 0 v)] (ret 0))])]) v []
@@ -55,9 +70,9 @@
 
 (def unfreed
   (function [(make-block 0
-                         [(template-of 0 "abc")  # 0  s, region 0
-                          (const-of 1 nil)]  # 1
-                         (ret 1))]))  # 2
+                         [(template-of 0 "abc")  ; 0  s, region 0
+                          (const-of 1 nil)]  ; 1
+                         (ret 1))]))  ; 2
 (expect-run (leek [unfreed]) nil
             [{:verdict :unreached :at [nil 2] :region 0 :made [nil 0]}]
             "a leaf that nothing frees, made at its MaterializeConst")

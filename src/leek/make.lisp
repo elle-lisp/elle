@@ -1,7 +1,7 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# Leek's rule of each kind that makes a region: a mutable array, a pair, a closure, a cell, a slice, and the value of a template or a constant.
-# src/leek/rules.md
+(elle/epoch 22)
+; audited: 2026-12-02
+; Leek's rule of each kind that makes a region: a mutable array, a pair, a closure, a cell, a slice, and the value of a template or a constant.
+; src/leek/rules.md
 
 (fn []
   (def {:immediate? immediate?
@@ -64,6 +64,7 @@
     "Make an array of the elements from the step S's :index on of the array
      its :src points to, each pointer kept. An index past the end reads none."
     (def items (items-of s:heap (s:shaped :src |:array|)))
+    (unless (int? (get s:node :index)) (s:stop :bad-operand))
     (def n (length items))
     (def from (if (< (get s:node :index) n) (get s:node :index) n))
     (s:write (alloc s:heap :array (slice items from n) s:at)))

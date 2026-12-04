@@ -1,16 +1,19 @@
 # Removal in Datalog
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-12-01 -->
 
 How the release of a value taken out of a container waits for each value and reference that may reach it, as Datalog that runs on proof.
 
 [Datalog](datalog.md) holds the facts, and how a step names a value no binding
 receives. [Liveness](liveness.md) holds `live`, and the rules here add to it.
 [Release](release.md) places each release at a value's last use.
-[The ownership rules](ownership.md) state each rule in words.
+[The ownership rules](ownership.md) state each rule in words, and
+[removing](removing.md) covers a removal inside a call.
 
 | Derived | Holds when |
 |---------|------------|
+| `unit(x, c, p)` | at step `p`, `x` is in the unit of `c`, and is neither `c` nor a value `c` dies with |
+| `outer(v, p)` | at step `p`, the chain of owners of `v` leaves the function: `v` is a parameter or a free name, or dies with one |
 | `ref(e, c)` | a store made a reference from `c` to `e` under the Store inside a unit rule |
 | `lives(c, p)` | `c`, or a container `c` dies with, is live at `p` |
 
@@ -18,16 +21,24 @@ receives. [Liveness](liveness.md) holds `live`, and the rules here add to it.
 
 | Rule | Datalog |
 |------|---------|
-| Removal | `live(v, p) :- remove(v, c, p0), owned(e, c, p0), live-as(e, p), owned(v, o, p).` |
+| Removal waits | `unit(x, c, p) :- dies(x, c, p).` |
+| Removal waits | `unit(x, c, p) :- dies(x, w, p), dies(c, w, p), x ≠ c, not dies(c, x, p).` |
+| Removal waits | `unit(x, c, p) :- outer(x, p), outer(c, p), x ≠ c, not dies(c, x, p).` |
+| Removal waits | `live(v, p) :- remove(v, c, p0), unit(e, c, p0), live-as(e, p), owned(v, o, p).` |
 | Internal reference | `ref(e, c) :- store(e, c, s), not owned(e, :fiber, s).` |
 | Internal reference | `lives(c, p) :- live-as(c, p).` |
 | Internal reference | `lives(c, p) :- dies(c, w, p), live-as(w, p).` |
-| Internal reference | `live(v, p) :- remove(v, d, p0), owned(e, d, p0), ref(e, c), lives(c, p), owned(v, o, p).` |
+| Internal reference | `live(v, p) :- remove(v, d, p0), unit(e, d, p0), ref(e, c), lives(c, p), owned(v, o, p).` |
 
-A read names a new value, so any value that `c` holds at a removal from `c`
-may be the value removed. A use of it counts toward the removed value's last
-use, from the removal on. A container that holds a reference to a value that
-may be the removed one makes it wait as well, until that container dies.
+A read names a new value, so each value in the unit of `c` at a removal from
+`c` may be the value removed, or lie under it. A use of such a value counts
+toward the removed value's last use, from the removal on. A container that
+holds a reference to a value that may be the removed one makes it wait as well,
+until that container dies.
+
+`c` and each value `c` dies with hold the removed value no more, so `unit`
+leaves them out. Two values whose chains of owners leave the function may lie
+in one container, so `unit` holds between them too.
 
 In `k`, `e` is read out of `a` before the removal at step 4, so `e` may be `r`,
 and `r` is released after the use of `e` at step 6.
@@ -55,7 +66,7 @@ operand rule. So `[:out 5]` waits for the use of `v` at step 7:
   (def {:operand operand} ((import "./liveness.md")))
   (def {:releases releases} ((import "./release.md")))
 
-  (defn removal [facts owned it live live-by live-at]
+  (defn removal [facts owned it live live-by live-at reach-by]
     "The clauses for live under the Removal and Internal reference rules, for releases."
     (def store (get (operands facts) 1))
     (def remove (get facts :remove []))
@@ -183,3 +194,9 @@ operand rule. So `[:out 5]` waits for the use of `v` at step 7:
 
   {:removal removal :fences [k s u q pr]})
 ```
+
+## Not written yet
+
+- The wait for a value that borrows from the unit and is no member of it
+  ([the ownership rules](ownership.md)). Such a value is a copy of `c`, or a
+  call's result that borrows from `c` or from a value `c` dies with.

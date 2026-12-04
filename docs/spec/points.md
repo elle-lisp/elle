@@ -1,6 +1,6 @@
 # The points of the region IR
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-12-02 -->
 
 Where each step of the region IR lies, which step follows it, what it reads, and what a jump hands to a block's parameters.
 
@@ -12,7 +12,7 @@ Where each step of the region IR lies, which step follows it, what it reads, and
 A point is an instruction or a terminator, numbered in view order: the blocks
 in the order of `:blocks`, and each block's instructions before its
 terminator. `next` follows instruction order and each terminator's targets.
-Two kinds of point have no node of their own:
+These kinds of point have no node of their own:
 
 | Point | What it is |
 |-------|------------|
@@ -27,8 +27,8 @@ runs only for a native callee.
 ## Uses
 
 Every register a step reads gives `use(v, p)` for the value it holds, a callee
-and a branch's condition included. A Release gives no use, and an argument a
-jump hands to a block parameter gives `pass` and no use.
+and a branch's condition included. A Release and a [Move](moves.md) give no
+use, and an argument a jump hands to a block parameter gives `pass` and no use.
 
 ## Terminators and block parameters
 
@@ -55,14 +55,17 @@ it from the Emit on.
 ## The module
 
 `points` answers a function's nodes in view order, each as `{:node n :term?
-b}`, beside its `:next`, `:use`, `:pass` and `:alloc` facts. `function` and
-`make-block` build a hand-built unit, and `same?` compares two sets of facts.
-The helper is not named `block`, because a call to that name runs the special
-form:
+b}`, beside its `:next`, `:use`, `:pass` and `:alloc` facts. `same?` compares
+two sets of facts. `function` and `make-block` build a hand-built unit, and
+`alone` a unit of one block, whose function takes `:params` or no parameter.
+`step`, `release`, `move`, `ret` and `made` each build an instruction, and
+`spawn` the steps that make a fiber value and state its Moves. The helper is
+not named `block`, because a call to that name runs the special form:
 
 ```lisp
 (fn []
   (def {:fence fence} ((import "../spec.md")))
+  (def {:native native} ((import "./form.md")))
 
   ; The fields that hold a register, for each kind that reads one other than :src.
   (def fields
@@ -141,6 +144,32 @@ form:
     "A block of a hand-built unit, with the registers of its PARAMS."
     {:label label :params (or params []) :instrs instrs :term term})
 
+  (defn step [kind dst & fields]
+    "An instruction of KIND that writes the register DST, with FIELDS."
+    (merge {:kind kind :dst dst} (struct ...fields)))
+
+  (defn release [v] "A Release of the value in V." {:kind :release :value v})
+  (defn move [v &named into]
+    "A Move of the value in V into the container in INTO, or to the fiber without INTO."
+    (if (nil? into) {:kind :move :value v} {:kind :move :value v :into into}))
+  (defn ret [v] "A Return of the value in V." {:kind :return :value v})
+  (defn made [d] "A MakeArrayMut of no elements into D." (step :make-array-mut d :elements []))
+
+  (defn alone [instrs term &named params]
+    "A unit of one function of PARAMS parameters or none, of one block of INSTRS ended by TERM."
+    [(function [(make-block 0 instrs term)] :params params)])
+
+  (def fiber-new (get (native "fiber/new") :fn))
+  (defn spawn [instrs]
+    "The list x in 1 of the :yield in 0, the closure k in 2 over x and the Move of x into k,
+     fiber/new in 3 storing k into the fiber value f in 4 with the mask in 0 and the Move of k
+     into f, then INSTRS."
+    (concat [(step :const 0 :value :yield) (step :list 1 :head 0 :tail 0)
+             (step :make-closure 2 :closure-id 1 :captures [1]) (move 1 :into 2)
+             (step :value-const 3 :value fiber-new) (step :call 4 :func 3 :args [2 0])
+             (move 2 :into 4)]
+            instrs))
+
   (defn flows [fun]
     "A check that FUN's points give the facts a fence holds."
     (fn [want]
@@ -167,17 +196,20 @@ form:
                              (make-block 1 [] {:kind :unreachable} :params [2])]))))
 
   (def reads (fence 'reads
-    :doc "A step uses each register it reads, a callee included, and a Release and a jump's arguments use none."
-    :facts {:use [[0 2] [2 2] [1 3] [2 3] [5 6]]}
+    :doc "A step uses each register it reads, a callee included, and a Release, a Move and a jump's arguments use none."
+    :facts {:use [[0 2] [2 2] [1 3] [2 3] [5 7]]}
     :check (fn [want]
              (same? want {:use (get (points (function [(make-block 0 [{:kind :param :dst 0 :index 0}
                                                                      {:kind :const :dst 2 :value nil}
                                                                      {:kind :call :dst 1 :func 0 :args [2]}
                                                                      {:kind :store-capture-cell :cell 1 :value 2}
-                                                                     {:kind :release :value 1}]
+                                                                     {:kind :release :value 1}
+                                                                     {:kind :move :value 2 :into 1}]
                                                                     {:kind :jump :target 1 :args [2]})
                                                        (make-block 1 [] {:kind :return :value 5} :params [5])]))
                                   :use)}))))
 
-  {:points points :same? same? :function function :make-block make-block :fences [edge exits reads]})
+  {:points points :same? same? :function function :make-block make-block :step step
+   :release release :move move :ret ret :made made :alone alone :spawn spawn
+   :fences [edge exits reads]})
 ```

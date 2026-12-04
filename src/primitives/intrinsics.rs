@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-11-30
 //! The %-intrinsics as natives: each op's value-position face, and the funnel natives the storing ops lower to.
 //!
 //! docs/intrinsics.md
@@ -635,7 +635,7 @@ primitive! {
     }
     // Each takes one mutability, in its contract and in its body, as the
     // array push twins do, so its result is a fresh copy on every path. A
-    // fresh mutable result borrows nothing, so %thaw declares no signature.
+    // fresh mutable result borrows nothing, so %thaw stores its operand into it.
     "%freeze" => prim_freeze {
         arity: Arity::Exact(1),
         doc: "A fresh immutable copy of a mutable container",
@@ -650,6 +650,7 @@ primitive! {
         params: &["x"],
         category: "intrinsic",
         effect: RegionEffect::Funnel,
+        spec: Some(Spec::fixed(&[Mode::Stored(Place::Result)], Kind::Fresh).mutable()),
     }
     "%identical?" => prim_identical {
         arity: Arity::Exact(2),

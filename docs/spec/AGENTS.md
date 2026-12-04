@@ -6,44 +6,65 @@ Up: [..](../AGENTS.md)
 
 ## Documents
 
+- [accepted.md](accepted.md) — **Units the verifier accepts** Hand-built units whose releases and Moves each lie where the spec places them, so the verifier's checks refuse none of them.
 - [again.md](again.md) — **Made again while live, in Datalog** How a step that makes a value again while the value it made before is still live is refused, as Datalog that runs on proof.
 - [aliased.md](aliased.md) — **Aliased arguments, in Datalog** How a call sinks an argument that another argument borrows from, and the instance waits for each borrower, as Datalog that runs on proof.
 - [anew.md](anew.md) — **Made anew, in Datalog** How a step that makes a value ends each hold on the value made before under its name, as Datalog that runs on proof.
+- [back.md](back.md) — **Back reference, in Datalog** How a store of a value into a container that dies with it moves nothing and makes a reference, as Datalog that runs on proof.
+- [borrowing.md](borrowing.md) — **Borrowing containers, in Datalog** How a container that holds only borrows takes its class, as Datalog that runs on proof.
 - [borrows.md](borrows.md) — **Results that borrow, in Datalog** How a result names each parameter or free name it borrows from, and how the caller's owner waits for it, as Datalog that runs on proof.
 - [call.md](call.md) — **Calls in Datalog** How a call reads its callee's signature to lend, store or hand over each argument, as Datalog that runs on proof.
 - [callees.md](callees.md) — **The callees of the region IR** How a call of the region IR names its callee, and the facts a native callee's signature gives at the call.
 - [capture.md](capture.md) — **Captures in Datalog** How a closure borrows or takes each value it captures, decided in one pass, as Datalog that runs on proof.
+- [carried.md](carried.md) — **A borrowing container handed on** Hand-built units in which a borrowing container keeps its class through a block parameter and through a call that returns it itself.
 - [closure.md](closure.md) — **A closure handed over, in Datalog** How a closure a jump hands on stays live for the checks of its captures, and is refused where it outlives a borrow, as Datalog on proof.
+- [copies.md](copies.md) — **Steps run once per state** Hand-built units in which the split runs the steps after a join once per state, each checked against the release rules.
 - [crossing.md](crossing.md) — **Crossing a fiber, in Datalog** How an emit and a resume move a value to another fiber, and which crossings are refused, as Datalog that runs on proof.
 - [datalog.md](datalog.md) — **The rules in Datalog** The facts the ownership rules read from a function in kernel form, and the rules of who owns each value, as Datalog that runs on proof.
 - [facts.md](facts.md) — **The facts of the region IR** The facts each instruction of the region IR gives, beside its point, its uses and its call.
+- [faults.md](faults.md) — **Faults the verifier refuses** A hand-built unit for each fault the verifier refuses, and the verdicts each one draws.
+- [follow.md](follow.md) — **Waits that follow a value** Hand-built units in which a wait on what a value borrows follows the value, each checked against the liveness rules.
 - [form.md](form.md) — **The data form** How Elle code reads the IR as data: one struct per function of a unit, one per block, and one per instruction.
 - [free.md](free.md) — **Free-name stores, in Datalog** How a caller reads a callee's store into a free name: into a definition the caller names, or into the callee, as Datalog that runs on proof.
 - [group.md](group.md) — **Group borrows, in Datalog** How a call into a group waits as the round before says its result borrows, as Datalog that runs on proof.
 - [handover.md](handover.md) — **Hand-over at last use, in Datalog** Where a jump hands its value to a block parameter, and where the parameter is read out of the value, as Datalog that runs on proof.
+- [indirect.md](indirect.md) — **A call to a parameter, in Datalog** How a call to a parameter reads the signature its call site passes, as Datalog that runs on proof.
 - [ir.md](ir.md) — **The region IR** A design, not yet built: the region IR is LIR with release and move instructions and block parameters, and the verifier checks it.
 - [itself.md](itself.md) — **Returned itself, in Datalog** How a function's result is found to be one parameter itself on every path, as Datalog that runs on proof.
 - [judgment.md](judgment.md) — **The judgment** How the language decides that a program is accepted: Datalog rules over the core forms, a verifier for the IR, and leek as the exact judge.
+- [kept.md](kept.md) — **Reads out of a kept container** Hand-built units in which a loop reads out of a container, each checked against the Made again while live rule.
+- [linked.md](linked.md) — **A linked call, in Datalog** How a call through an immutable binding reads the signature of the function it holds, stamped once the binding is known, in Datalog.
 - [liveness.md](liveness.md) — **Liveness in Datalog** The rules that keep a value live until its last use, and the waits that keep it live longer, as Datalog that runs on proof.
-- [memory.md](memory.md) — **The memory model** What Elle promises a program about memory: the fiber is the programmer's tool, each value has one owner, and release comes at last use.
+- [memory.md](memory.md) — **The memory model** What Elle's memory model means by an owner, the states a heap value passes through, and which regions are counted.
 - [moves.md](moves.md) — **Moves in the region IR** A design, not yet built: a Move is the one instruction of the region IR that changes the owner of a value.
 - [mutual.md](mutual.md) — **Mutual groups, in Datalog** How two functions that call each other derive their stored facts in steps, worked through four groups, as Datalog that runs on proof.
 - [owner.md](owner.md) — **Owner not passed, in Datalog** How a call passes the owner of what it lends at that owner's last use, so the callee releases it, as Datalog that runs on proof.
 - [ownership.md](ownership.md) — **The ownership rules** The rules that say who owns each heap value at each point of a program, and which programs the language refuses.
+- [owning.md](owning.md) — **Borrowing across a call, in Datalog** How a borrowing result and an owning parameter carry a container's class across a call, as Datalog that runs on proof.
 - [payload.md](payload.md) — **A fiber's payload, in Datalog** How the fiber value holds the payload a resume leaves, and where a read of it takes it out or borrows it, as Datalog on proof.
 - [place.md](place.md) — **The callee of a stored parameter, in Datalog** How the callee owns a stored parameter on entry, and how a parameter with two places is refused, as Datalog that runs on proof.
 - [points.md](points.md) — **The points of the region IR** Where each step of the region IR lies, which step follows it, what it reads, and what a jump hands to a block's parameters.
+- [principles.md](principles.md) — **The principles of the memory specification** The rules every part of the memory specification follows: who owns, when a value is released, and how a rule is decided.
 - [recur.md](recur.md) — **Recur, Break and Eval in Datalog** How a loop hands each new value to its parameter, a block its value to its consumer, and an eval its result, as Datalog that runs on proof.
 - [recursion.md](recursion.md) — **Recursion, in Datalog** How functions that call each other derive their signatures in rounds, starting from their base cases, as Datalog that runs on proof.
+- [reference.md](reference.md) — **Removed reference, in Datalog** How a removal out of a container that refers to a value it does not own is refused, as Datalog that runs on proof.
+- [refusals.md](refusals.md) — **Units the ownership rules refuse** A hand-built unit for each refusal of the ownership rules that the verifier answers, with each release where the spec places it.
 - [refused.md](refused.md) — **What the verifier refuses** The instructions of the region IR that have no rule yet, and why the verifier refuses each one.
 - [release.md](release.md) — **Release in Datalog** The rules that place each release at a value's last use, as Datalog that runs on proof.
 - [removal.md](removal.md) — **Removal in Datalog** How the release of a value taken out of a container waits for each value and reference that may reach it, as Datalog that runs on proof.
+- [removers.md](removers.md) — **Calls to a function that removes** Hand-built units in which a value read out of a container is live after a call that removes out of it, checked by the Removing call rule.
+- [removing.md](removing.md) — **A removal inside a call, in Datalog** How a call removes what its callee removes out of an argument, and refuses a value that may be removed and is live after it.
 - [replace.md](replace.md) — **Resume replaces, in Datalog** How a resume ends the fiber value's hold on each value it held, so the new payload waits for none of them, as Datalog on proof.
 - [return.md](return.md) — **Return in Datalog** How a result takes its kind from what the returned value reaches, and how a call reads it, as Datalog that runs on proof.
 - [signature.md](signature.md) — **Signatures and calls** What a function's signature says about each parameter and about its result, and how a call reads it.
 - [sink.md](sink.md) — **Sink in Datalog** How a call sinks an argument at its last use, so that the callee's instance releases it, as Datalog that runs on proof.
-- [states.md](states.md) — **A result in two states, in Datalog** How a value fresh on one path and a parameter or free name itself on another is refused after the join, as Datalog on proof.
+- [split.md](split.md) — **Split per state, in Datalog** How the steps after a join where a value is live in two states run once per state, as Datalog that runs on proof.
+- [states.md](states.md) — **A value in two states, in Datalog** How a value fresh on one path and a parameter or free name itself on another is refused after the join, as Datalog on proof.
 - [steps.md](steps.md) — **Group stores, in Datalog** How functions that call each other derive their stored facts in steps that only withdraw a fact, as Datalog that runs on proof.
 - [stored.md](stored.md) — **Stored parameters, in Datalog** How a function is found to store a parameter into a place, read from a probe of its body, as Datalog that runs on proof.
+- [stranded.md](stranded.md) — **Nothing stranded, in Datalog** How a function that returns while the fiber holds a live value its result does not carry is refused, as Datalog that runs on proof.
+- [taken.md](taken.md) — **Values the fiber comes to hold, in the verifier** Hand-built units in which the fiber comes to hold a value that no step of the function makes, and the verdicts each one draws.
 - [through.md](through.md) — **Free-name borrows, in Datalog** How a caller reads a result borrowed through a callee's free name: from a definition it names, or from the callee, as Datalog on proof.
 - [unused.md](unused.md) — **An unused parameter, in Datalog** How a value handed to a block parameter that no later step uses is released after the jump, as Datalog that runs on proof.
+- [verifier.md](verifier.md) — **The verifier's checks, in Datalog** How the verifier checks each release in a function of the region IR against the spec, and refuses what the ownership rules refuse.
+- [view.md](view.md) — **Borrowing in view, in Datalog** Where a borrowing container may go and keep its class, as Datalog that runs on proof.

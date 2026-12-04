@@ -1,6 +1,6 @@
 # Sink in Datalog
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-11-30 -->
 
 How a call sinks an argument at its last use, so that the callee's instance releases it, as Datalog that runs on proof.
 
@@ -43,9 +43,9 @@ pass ends the caller's hold, as a jump does under the Recur rule. Nothing reads
 `[:sink i p]`, so the caller holds no release for the value. The call names the
 instance of `f` with `sunk(i)` for each argument it sinks.
 
-Another argument borrows from `y` where `y` would stay live if that argument
-were used after the call. The probe pass adds that use at the step `[:in i p]`,
-so every wait rule decides it, and the call then lends `y`.
+The probe pass adds a use of every other argument at the step `[:in i p]`, and
+so decides whether one borrows from `y` ([the principles](principles.md)). The
+call then lends `y`.
 [Aliased arguments](aliased.md) replaces that condition, so the call sinks `y`
 and names each argument that borrows from it.
 

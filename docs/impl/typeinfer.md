@@ -1,6 +1,6 @@
 # Type inference: the ascent, and what a call proves
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-02 -->
 
 Where the types come from: an ascent from below whose limit is the least
 fixpoint, and what each kind of call contributes to it.
@@ -342,10 +342,14 @@ The pass has no flow, so it cannot order the write against a call:
   afterwards. The pass does not follow the value into the pattern, so each
   binding the pattern writes is unknown, never the placeholder's Nil. A Nil
   there would let the fold decide `(+ lo hi)`'s number guard certain to raise.
+  The pattern writes the binding a second time, so the dead-arm prune reads no
+  `type-of` keyword off the placeholder either.
 
 ```lisp
 (def [lo hi] [1 2])
 (assert (= (+ lo hi) 3) "lo and hi are what the pattern wrote")
+(assert (= :integer (match (type-of lo) :integer :integer _ :other))
+        "the placeholder deletes no arm of a type-of dispatch")
 ```
 
 ## Pinning tests
@@ -364,19 +368,14 @@ The pass has no flow, so it cannot order the write against a call:
 - `…::a_chain_deeper_than_the_budget_proves_nothing` — the widening: eleven
   functions in reverse walk order outrun the ten passes, and the site that
   reads the unsettled entry is rejected rather than compiled.
-- `hir::typeinfer::tests::bottom::*` — Bottom is not a proof. The module holds
-  one rejection per contract row that asks a subtype question. A guard and a
-  `(numeric!)` declaration each refine the Kleene start, and each meets a fact
-  that contradicts it. The postcondition: the map the pass hands out carries no
-  Bottom.
+- `hir::typeinfer::tests::bottom::*` — Bottom is not a proof, and the map the
+  pass hands out carries none.
 - `hir::typeinfer::tests::mutation::*` — a written lambda binding proves nothing
-  about its result. The module covers the write after the call and the write
-  before it, the write reached from inside another function, and a write that
-  stores the same type. It covers the loop that rewrites its own callee between
-  two turns, and the branch a Bottom would have joined away. Two controls
-  prove: the unwritten binding, and the SSA-renamed function-local write.
-- `hir::typeinfer::tests::destructure::*` — a read of a destructured binding,
-  from a `def` and from a `var`, is never typed by its `nil` placeholder.
+  about its result, with the unwritten binding and the SSA-renamed write as
+  controls.
+- `hir::typeinfer::tests::destructure::*` — a destructured binding, from a `def`
+  and from a `var`, is never typed by its `nil` placeholder, and a `type-of`
+  dispatch over one keeps its arms.
 - `hir::typeinfer::tests::branch::a_block_joins_the_values_of_its_breaks`,
   `…::a_break_adds_nothing_where_it_stands` and `…::a_cond_with_no_else_joins_nil`
   — a block joins its `break`s, and a `cond` nil.

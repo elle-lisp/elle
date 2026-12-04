@@ -1,8 +1,8 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# Leek's rules of the natives of a fiber and of an Emit, the signals a mask catches, and the effect of a raise.
-# src/leek/natives.md
-# src/leek/fibers.md
+(elle/epoch 22)
+; audited: 2026-12-02
+; Leek's rules of the natives of a fiber and of an Emit, the signals a mask catches, and the effect of a raise.
+; src/leek/natives.md
+; src/leek/fibers.md
 
 (fn [&opt natives]
   (def {:pointer? pointer?
@@ -62,14 +62,17 @@
 
   (defn resume [s vals]
     "The effect that resumes the fiber value VALS hand fiber/resume with the
-     value after it, or nil. A new fiber's body takes that value where it has
-     one parameter."
+     value after it, or nil, once the old payload is in the step's :out where
+     it names one. A new fiber's body takes that value where it has one
+     parameter."
     (defn stop [reason]
       (s:stop reason :native "fiber/resume"))
     (unless (has? |1 2| (length vals)) (stop :bad-operand))
     (def f (get vals 0))
     (def v (if (= 2 (length vals)) (get vals 1) nil))
     (def region (fiber-of s f "fiber/resume"))
+    (when (and (has? |:new :paused| (get region :status)) (has? s:node :out))
+      ((get s:frame :write) (get s:node :out) (get (items-of s:heap f) 1)))
     (match (get region :status)
       :new
         (let [k (get (items-of s:heap f) 0)

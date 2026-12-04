@@ -1,24 +1,24 @@
 # A closure handed over, in Datalog
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-12-01 -->
 
 How a closure a jump hands on stays live for the checks of its captures, and is refused where it outlives a borrow, as Datalog on proof.
 
 [Capture](capture.md) holds the Mutable capture clauses, which read
-`live-as(k, q)`, and the Borrow before release clause reads it here.
-[Liveness](liveness.md) derives `live-as` under the Waits follow a hand-over
-rule, and [the ownership rules](ownership.md) state the Closure handed over and
+`reached(k, q)`, and the Borrow before release clause reads it here.
+[Liveness](liveness.md) derives `reached` under the Waits follow a hand-over
+and Waits follow a store rules, and [the ownership rules](ownership.md) state the Closure handed over and
 Borrow before release rules in words.
 
 | Derived | Holds when |
 |---------|------------|
-| `refused(x, k, q)` | the closure `k` is live at step `q`, where the region of `x`, which it captures, has ended |
+| `refused(x, k, q)` | the closure `k` is reached at step `q`, where the region of `x`, which it captures, has ended |
 
 | Rule | Datalog |
 |------|---------|
-| Borrow before release | `refused(x, k, q) :- capture(x, k, a), gone(x, q), live-as(k, q).` |
+| Borrow before release | `refused(x, k, q) :- capture(x, k, a), gone(x, q), reached(k, q).` |
 
-The rule reads `gone` and `live-as` from the final pass of
+The rule reads `gone` and `reached` from the final pass of
 [captures](capture.md). A late capture moves a value into the closure, so the
 closure stays live while that value is used. In `bb`, the first pass judges the
 capture of `x` late, because `x` is released on entry to the `else` arm, where
@@ -30,44 +30,53 @@ its use at step 4, so the rule refuses the program. No closure of `c1`, `c2`,
 A jump hands a closure to a block parameter at the closure's last use, so
 `live(k, q)` ends at the jump. A call through the parameter then runs the
 closure where `live` no longer reaches it. So `late` and the Borrow before
-release refusal read `live-as(k, q)`, which holds while a parameter that
-carries `k` is live.
+release refusal read `reached(k, q)`, which holds while a parameter that
+carries `k`, or a container that holds it, is live.
 
 In `ck`, the `then` arm hands `k` to `r`, which runs after the last use of
 `x`. So the capture is late, and `x` moves into `k`. `x` is then used through
 `k` after the join, so `k` is live after the jump, and
 [Hand-over at last use](handover.md) reads `r` out of `k` on that path. The
-`else` arm hands `j` to `r`, so `r` is in two states after the join, and the
-Join rule's target refuses `ck`.
+`else` arm hands `j` to `r`, so `r` is in two states after the join, and
+[split](split.md) runs the steps after it once per state.
 
 In `bh`, the first pass sees `x` handed to `s`, so `x` has no release, and the
 capture is not late. `x` is used after the join, so Hand-over at last use reads
 `s` out of `x`, and `x` is released after its use at step 8. `r` still carries
 `k`, which borrows `x`, when it runs at step 9, so the Borrow before release
-rule refuses `bh`:
+rule refuses `bh`.
+
+In `kept`, `acc` holds `k`, which borrows `x` out of `m`, and `k` runs through
+`e` after the release of `m`. So the rule refuses `kept` at steps 6 and 7.
+
+In `lk`, `acc` holds `k`, which runs through `e` after the last use of `a`. So
+the capture is late, and `a` dies with `acc`:
 
 ```lisp
 (fn []
   (def proof ((import "std/proof")))
   (def {:fence fence :fence-from fence-from} ((import "../spec.md")))
-  (def {:ownership ownership} ((import "./datalog.md")))
-  (def {:live-as-of live-as-of} ((import "./liveness.md")))
+  (def {:ownership ownership :steps steps} ((import "./datalog.md")))
+  (def {:reached-of reached-of} ((import "./liveness.md")))
   (def {:released-from released-from :two-states two-states} ((import "./release.md")))
   (def capture ((import "./capture.md")))
-  (def {:with-captures with-captures :live-all live-all :gone-of gone-of} capture)
+  (def {:with-captures with-captures :live-all live-all :gone-of gone-of :judged judged} capture)
+
+  (defn outlived-from [all owned live-r]
+    "refused(x, k, q) as [x k q], under the Borrow before release rule, from the facts ALL of
+     the final pass, the OWNED that ownership returns and the relation LIVE-R."
+    (def gone (proof:relation (map (fn [xq] [xq true])
+                                   (gone-of all owned (released-from all owned live-r)))))
+    ; capture(x, k, a), reached(k, q), gone(x, q)
+    (def by-closure (proof:relation (map (fn [[x k a]] [k x]) (get all :capture []))))
+    (def k-live (proof:join by-closure (reached-of all owned live-r) (fn [k x q] [[x q] k])))
+    (proof:elements (proof:join k-live gone (fn [[x q] k _] [x k q]))))
 
   (defn borrow-refusals [facts & waits]
     "refused(x, k, q) as [x k q], under the Borrow before release rule, read from the final
      pass with WAITS."
     (def all (with-captures facts ...waits))
-    (def owned (ownership all))
-    (def live-r (live-all all ...waits))
-    (def gone (proof:relation (map (fn [xq] [xq true])
-                                   (gone-of all owned (released-from all owned live-r)))))
-    ; capture(x, k, a), live-as(k, q), gone(x, q)
-    (def by-closure (proof:relation (map (fn [[x k a]] [k x]) (get facts :capture []))))
-    (def k-live (proof:join by-closure (live-as-of all live-r) (fn [k x q] [[x q] k])))
-    (proof:elements (proof:join k-live gone (fn [[x q] k _] [x k q]))))
+    (outlived-from all (ownership all) (live-all all ...waits)))
 
   (defn borrows-none [name]
     "The fence NAME of capture, built here: its closure outlives no value it captures."
@@ -128,6 +137,42 @@ rule refuses `bh`:
             :use     [[:x 8] [:r 9]]}
     :check (fn [bh] (and (empty? ((with-captures bh) :store)) (= [[:x :k 9]] (borrow-refusals bh))))))
 
-  {:borrow-refusals borrow-refusals
-   :fences [bb ...(map borrows-none ['c1 'c2 'c4 'lc 'l5]) ck bh]})
+  (def kept (fence 'kept :doc "A container holds k past the release of the x it borrows."
+    :source "(defn kept []
+  (def m @[@[1]])             ; 0  m is made
+  (def x (get m 0))           ; 1  x is read out of m
+  (def k (fn [] (length x)))  ; 2  k is made, and captures x
+  (def acc @[])               ; 3  acc is made
+  (push acc k)                ; 4  k is stored into acc
+  (length m)                  ; 5  m is used
+  ((get acc 0)))              ; 6  e is read out of acc   7  e is used
+                              ; 8  the exit"
+    :facts {:next    (steps 8)
+            :alloc   [[:m 0] [:k 2] [:acc 3]]
+            :read    [[:x :m 1] [:e :acc 6]]
+            :capture [[:x :k 2]]
+            :store   [[:k :acc 4]]
+            :use     [[:m 1] [:acc 4] [:k 4] [:m 5] [:acc 6] [:e 7]]}
+    :check (fn [kept] (= [[:x :k 6] [:x :k 7]] (borrow-refusals kept)))))
+
+  (def lk (fence 'lk :doc "A capture is late where a container holds k past the last use of a."
+    :source "(defn lk []
+  (def a @[1])                ; 0  a is made
+  (def k (fn [] (length a)))  ; 1  k is made, and captures a
+  (def acc @[])               ; 2  acc is made
+  (push acc k)                ; 3  k is stored into acc
+  (length a)                  ; 4  a is used
+  ((get acc 0)))              ; 5  e is read out of acc   6  e is used
+                              ; 7  the exit"
+    :facts {:next    (steps 7)
+            :alloc   [[:a 0] [:k 1] [:acc 2]]
+            :capture [[:a :k 1]]
+            :store   [[:k :acc 3]]
+            :read    [[:e :acc 5]]
+            :use     [[:acc 3] [:k 3] [:a 4] [:acc 5] [:e 6]]}
+    :check (fn [lk] (and (= [[:k :acc 3] [:a :k 1]] ((with-captures lk) :store))
+                         (= [[:acc 6 7]] (judged lk))))))
+
+  {:outlived-from outlived-from :borrow-refusals borrow-refusals
+   :fences [bb ...(map borrows-none ['c1 'c2 'c4 'lc 'l5]) ck bh kept lk]})
 ```

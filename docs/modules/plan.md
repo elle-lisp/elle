@@ -1,6 +1,6 @@
 # Modules: the plan
 
-<!-- audited: 2026-11-26 -->
+<!-- audited: 2026-12-01 -->
 
 The parts of the module design not yet built: loading as a call, no walk of the value, module images, linking, and the open decisions.
 
@@ -105,6 +105,8 @@ is made:
 - A cycle between function bodies is legal, and its files solve jointly. A
   cycle of imports at run time is the program's own recursion
   ([modules.md](../modules.md)).
+- The same link stamps the instance whose releases the memory rules place
+  ([linked](../spec/linked.md)).
 
 ## Open decisions
 

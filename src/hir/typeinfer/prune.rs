@@ -1,7 +1,8 @@
-// audited: 2026-12-01
+// audited: 2026-12-02
 //! Type-directed dead-arm pruning for `(match (type-of x) …)`.
 //!
 //! docs/impl/memory.md
+//! docs/impl/typeinfer.md
 //!
 //! A `(type-of x)` dispatch routes on `x`'s runtime type: each keyword-literal
 //! arm (`:array`, `(or :set :@set)`, `:fiber`, …) runs only when `x` has that
@@ -9,25 +10,14 @@
 //! whose keyword set cannot contain that type is provably unreachable. This pass
 //! removes those arms from the HIR before region inference and escape analysis.
 //!
-//! ## Why this is the `each`-over-collection fix
+//! ## Why the dead arms go
 //!
-//! The `each` macro (`src/prelude.lisp`) is exactly this shape: it binds the
-//! collection to a local and dispatches `(match (type-of seq) …)`, handing `seq`
-//! to a per-type op (`->array`/`get`/`fiber/resume`) in each off-type arm. With
-//! the arms intact, `seq` is *referenced in every arm*, so the region
-//! solver computes `seq`'s last use — and thus its release point — at a use
-//! inside the textually-last arm, a block the live path never reaches. The
-//! collection's region is then never freed on the executed path: one leaked
-//! object per `each` (pinned by the oracle's `each-array` probe vs the reclaiming
-//! `each-manual` indexed loop; the branch-insensitive-escape imprecision class).
-//! Removing the dead arms leaves `seq` referenced only in the live arm, so its
-//! release lands on the executed path. The same pruning makes the escape analysis
-//! precise for the ownership path — whatever a dead arm hands `seq` to, escape no
-//! longer reads it — so the one transform serves both consumers. The
-//! async scheduler's `each c in completions` is the same shape — io/wait declares
-//! `RetType::Array`, so that dispatch prunes too — though that collection is not
-//! itself an io-yield contributor (the oracle's io-yield probe is unchanged
-//! whether or not that dispatch prunes).
+//! With every arm intact, `x` is referenced in every arm. The region solver then
+//! places `x`'s release after its use in the textually last arm, which the
+//! executed path may never reach. Without the dead arms, `x` is referenced only in
+//! the live arm, and its release lands on the executed path. Escape analysis
+//! likewise never reads what a dead arm hands `x` to. The `each` macro
+//! (`src/prelude.lisp`) dispatches this way over its collection.
 //!
 //! ## Soundness — the prune direction is UAF-critical
 //!
@@ -47,19 +37,18 @@
 //! (`value/heap/objimpl.rs`, `value/repr/accessors/typename.rs`) — the same strings every
 //! `(type-of x)` dispatch matches on. A non-keyword arm (a wildcard `_`, a bound
 //! variable, a guard-only arm) is never a "type-keyword arm" and is never pruned,
-//! so a catch-all always survives; pruning that would empty a match is declined
-//! (the match keeps its original arms and still raises `:match-error` for the
-//! impossible runtime type).
+//! so a catch-all always survives. A prune that would empty a match is declined:
+//! the match keeps its arms and still raises `:match-error` for the impossible
+//! runtime type.
 //!
 //! This runs **unconditionally** on every compile: it is a behavior-preserving
 //! HIR simplification, not an intrinsic rewrite, and the downstream
 //! region/escape analyses all see the pruned tree.
 //!
-//! It runs **before** `functionalize` (driven from `hir::regularize`): once
-//! functionalize hoists a prebound/captured arm-local binding (a `def` in the
-//! arm's body) to the enclosing scope's cell layout, removing the arm would
-//! orphan that hoisted cell and leave a reference the lowerer cannot resolve.
-//! Pruning the dead arm first means functionalize never sees it.
+//! It runs **before** `functionalize` (driven from `hir::regularize`). Functionalize
+//! hoists a prebound or captured arm-local binding (a `def` in the arm's body) to
+//! the enclosing scope's cell layout. Removing the arm after that would orphan the
+//! hoisted cell, and leave a reference the lowerer cannot resolve.
 
 use std::collections::HashMap;
 
@@ -113,11 +102,9 @@ enum InitKw {
 /// `let`/`letrec`/`def` binding whose initializer resolves to a concrete type
 /// (`classify_init`), following alias chains to a fixpoint (`resolve`).
 ///
-/// Shared with map-chain fusion (`fuse.rs`), which reads it to prove a `map`'s
-/// base collection is an immutable array (keyword `array`). The soundness bar is
-/// identical and already enforced here: an over-broad classification would delete
-/// a live match arm (a UAF), so a base fusion accepts on this map's word is proven
-/// with the same rigor — never a value the compiler merely guesses is an array.
+/// Map-chain fusion (`fuse.rs`) reads this map to prove that a `map`'s base
+/// collection is an immutable array. An over-broad entry would delete a live
+/// match arm (a UAF), so a base that fusion accepts is proven to the same bar.
 pub(super) fn concrete_init_keywords(
     hir: &Hir,
     arena: &BindingArena,
@@ -158,6 +145,7 @@ pub(crate) fn prune_typeof_match_arms(hir: &mut Hir, arena: &BindingArena) {
 
 /// Walk every `Let`/`Letrec`/`Define` binding, recording its initializer keyword
 /// when the binding is a stable single value (immutable, unmutated, bound once).
+/// A `Destructure` binds each name its pattern writes a second time.
 fn collect_inits(
     hir: &Hir,
     arena: &BindingArena,
@@ -185,6 +173,12 @@ fn collect_inits(
             }
         }
         HirKind::Define { binding, value } => record(*binding, value, init),
+        HirKind::Destructure { pattern, .. } => {
+            for b in pattern.bindings().bindings {
+                seen.insert(b);
+                init.remove(&b);
+            }
+        }
         _ => {}
     }
     hir.for_each_child(|c| collect_inits(c, arena, init, seen));

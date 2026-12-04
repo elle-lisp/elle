@@ -1,6 +1,6 @@
 # Documentation policy
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-02 -->
 <!-- policy: 2026-11-30 -->
 
 Every document and every source file says what is true now, names the document
@@ -37,8 +37,8 @@ today's date.
 A machine can check file length, broken links, bare filenames, missing
 call-outs, banned wording, over-long sentences, and a sentence repeated in two
 files. A repository's own section says which of these its build checks, and the
-stamp claims the rest by hand. The stamp always claims the three a machine
-cannot decide:
+stamp claims the rest by hand. The stamp always claims what a machine cannot
+decide:
 
 1. Every claim in this file is still true of the code.
 2. The content earns the time it takes to read.
@@ -161,9 +161,6 @@ holds when and why the design moved.
   paragraph is a table of contents the reader did not ask for.
 - **Cut words until the meaning is at risk**, then stop.
 
-A document is as long as its content, and the cap below is a ceiling rather than
-a target.
-
 ## Documents
 
 - Name files and directories in lowercase, one word where the word exists.
@@ -200,10 +197,10 @@ grew it, and name the subject that arrived.
 ### A table grows by rows
 
 A file can sit over the cap because it holds one row per fact from outside the
-repository: a dispatch over wire bytes, a specification table. None of the three
-remedies reaches it, because deleting a row deletes a fact.
+repository: a dispatch over wire bytes, a specification table. None of the remedies
+reaches it, because deleting a row deletes a fact.
 
-Three things admit such a file, and all three have to hold. The file is a
+A file is admitted only when each of these holds. The file is a
 dispatch or a constant table over facts the repository does not own. The code
 behind one row is bounded. A split would separate the rows from their reader. A
 file that dispatches and also works inside each arm splits instead.
@@ -234,7 +231,7 @@ what; a comment carries the why.
   reader cannot resolve any of them.
 - Never narrate a change. Git holds what the tree used to be.
 
-A test comment owns two things, because nothing else can hold them. **The
+A test comment owns what nothing else can hold. **The
 trap**: a platform behavior you discovered painfully, recorded beside the
 assertion that guards it. **The counter-factual**: the wrong answer that looked
 right, and what the test would have missed. It does not own the argument.
@@ -268,6 +265,9 @@ identifiers, or quoted text.
 9. Use articles ("the buffer"), not telegram style ("acquire lock").
 10. One topic per paragraph, six sentences maximum. Lead with what the reader
     needs first.
+11. Never count the items you name. "The three checks" adds a claim that goes
+    stale when one item changes. Name the items, or the command that lists
+    them.
 
 ### Word choice — say this, not that
 
@@ -306,7 +306,7 @@ these, state the plain fact instead:
   of the analysis. It is the analysis.") → if the text needs a flourish to
   land, the content is missing.
 
-Two more that this repository adds:
+This repository adds these:
 
 - Write the process the project follows. A named shortcut reads as an option,
   so leave it out.

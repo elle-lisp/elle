@@ -1,6 +1,6 @@
 # Aliased arguments, in Datalog
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-11-30 -->
 
 How a call sinks an argument that another argument borrows from, and the instance waits for each borrower, as Datalog that runs on proof.
 
@@ -34,11 +34,10 @@ The clause for `sinks` replaces the Sink clause. It keeps every condition but
 replace. Where no other argument borrows from `y`, neither holds, so the clause
 sinks what the Sink clause sinks.
 
-The argument `j` borrows from `y` where `y` would stay live if the argument `j`
-alone were used after the call. The probe step `[:on j p]` adds that use, so
-every wait rule decides it. An argument that is `y` itself borrows from it
-under the Read rule, so a call that passes `y` twice sinks it in its first
-position alone.
+The probe step `[:on j p]` adds a use of the argument `j` alone, and so decides
+what it borrows from ([the principles](principles.md)). An argument that is
+`y` itself borrows from it under the Read rule, so a call that passes `y`
+twice sinks it in its first position alone.
 
 A parameter that the callee stores or returns, or that a result borrows from,
 outlives the call. A sunk parameter that waits for it would have a release in
@@ -113,7 +112,7 @@ The instance of `pair-read` that `a1` names releases `a` after the last use of
   (defn borrowers [pairs]
     "The clause for live under the Aliased arguments rule, with borrower(j, i) for each j in
      JS, per [i js] in PAIRS."
-    (fn [facts owned it live live-by live-at]
+    (fn [facts owned it live live-by live-at reach-by]
       (def params (proof:relation (map (fn [[x i]] [i x]) (get facts :param []))))
       (def by-j (proof:join params (proof:relation (mapcat (fn [[i js]] (map (fn [j] [j i]) js))
                                                            pairs))
