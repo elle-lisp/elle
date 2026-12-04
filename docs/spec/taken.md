@@ -1,11 +1,13 @@
 # Values the fiber comes to hold, in the verifier
 
-<!-- audited: 2026-12-02 -->
+<!-- audited: 2026-12-03 -->
 
 Hand-built units in which the fiber comes to hold a value that no step of the function makes, and the verdicts each one draws.
 
 [The verifier's checks](verifier.md) states the rules, and its module holds
-`verify`. [The points](points.md) holds the helpers that build each unit below,
+`verify`. A check imports that module at its first run
+([how a written part runs](../spec.md)), so an import that reads `:units` alone
+never loads it. [The points](points.md) holds the helpers that build each unit below,
 and [the region IR](ir.md) says where a step writes a value it takes out. A
 Move gives each value taken out to the fiber ([moves](moves.md)). Under
 `:units`, the module also answers each unit by its name, and

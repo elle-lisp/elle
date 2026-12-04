@@ -1,11 +1,13 @@
 # Units the verifier accepts
 
-<!-- audited: 2026-12-02 -->
+<!-- audited: 2026-12-03 -->
 
 Hand-built units whose releases and Moves each lie where the spec places them, so the verifier's checks refuse none of them.
 
 [The verifier's checks](verifier.md) states the rules, and its module holds
-`verify`. [The points](points.md) holds the helpers that build each unit below.
+`verify`. A check imports that module at its first run
+([how a written part runs](../spec.md)), so an import that reads `:units` alone
+never loads it. [The points](points.md) holds the helpers that build each unit below.
 A Move follows each store of a value the fiber holds, and each removal
 ([moves](moves.md)). The module answers each unit under `:units`, and
 [leek-accepted](../../tests/lang/leek-accepted.lisp) runs each one under

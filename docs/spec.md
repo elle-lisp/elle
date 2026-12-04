@@ -1,6 +1,6 @@
 # The language specification
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-03 -->
 
 What the specification of Elle holds, what it leaves to an implementation, and
 how a test says which of the two it checks.
@@ -203,7 +203,10 @@ Each document imports the module below. `fence` builds a fence whose `:check`
 asserts that its check function answers true for the facts, with the `:doc` as
 the message. `fence-of` reads a fence out of a document's `:fences`,
 `fence-from` builds a fence from it, and `example` builds a fence that judges no
-facts. `calling` writes a source that calls functions another fence defines:
+facts. `deferred` answers a function that calls a thunk at its own first call,
+under the loader in force where `deferred` ran, and keeps the value. A document
+whose checks alone call another imports it inside `deferred`, so an import that
+runs no check never loads it. `calling` writes a source that calls functions another fence defines:
 the source of each such fence, then the caller's own text, so it compiles as
 written:
 
