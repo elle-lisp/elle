@@ -1,14 +1,26 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-03
 ; Each unit the verifier accepts runs under leek with no verdict, a unit with a parameter or a fiber body from a driver.
 ; docs/spec/accepted.md
 ; src/leek/overview.md
 ;
-; The counter-factual: a unit added to accepted.md and run nowhere here fails
-; the last assertion.
+; The counter-factuals: an accepted.md that imports verifier.md when called
+; fails the first assertion, and the verifier's documents cost this file
+; seconds. A unit added to accepted.md and run nowhere here fails the last.
 
 (def {:leek leek} ((import "../../src/leek/leek")))
-(def {:units units} ((import "../../docs/spec/accepted.md")))
+
+; Each path the import of accepted.md loads.
+(def loaded @[])
+(def {:units units}
+  (parameterize ((*loader* (fn [request]
+                             (push loaded
+                                   (import/resolve (get request :spec)
+                                     (get request :dir)))
+                             (import/load request))))
+    ((import "../../docs/spec/accepted.md"))))
+(assert (not (any? (fn [p] (string/ends-with? p "docs/spec/verifier.md")) loaded))
+        "an import of accepted.md for its units loads no verifier.md")
 (def {:function function
       :make-block make-block
       :step step
