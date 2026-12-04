@@ -1,6 +1,6 @@
 # The verifier's checks, in Datalog
 
-<!-- audited: 2026-12-02 -->
+<!-- audited: 2026-12-04 -->
 
 How the verifier checks each release in a function of the region IR against the spec, and refuses what the ownership rules refuse.
 
@@ -123,14 +123,13 @@ to hold:
   (def {:points points} ((import "./points.md")))
   (def {:facts-of facts-of} ((import "./facts.md")))
   (def {:with-natives with-natives} ((import "./callees.md")))
-  (def {:live-all live-all :released-all released-all :gone-of gone-of}
-    ((import "./capture.md")))
+  (def {:live-all live-all :gone-of gone-of} ((import "./capture.md")))
   (def {:crossing crossing :cross-refusals cross-refusals} ((import "./crossing.md")))
   (def {:returning returning} ((import "./return.md")))
   (def {:after-calls after-calls :lent lent} ((import "./borrows.md")))
   (def {:replaced replaced} ((import "./replace.md")))
   (def {:made-again made-again} ((import "./again.md")))
-  (def {:two-states two-states} ((import "./release.md")))
+  (def {:two-states two-states :released-from released-from} ((import "./release.md")))
   (def {:itself-from itself-from} ((import "./states.md")))
   (def {:outlived-from outlived-from} ((import "./closure.md")))
   (def {:classed classed} ((import "./borrowing.md")))
@@ -202,7 +201,8 @@ to hold:
      ; early(v, p) :- release(v, p), next(p, q), live(v, q).
      :early   (map (fn [[v p q]] [v p]) (filter (fn [[v p q]] (contains? live [v q])) after))
      ; late(v, p, q) :- released(v, p, q), not frees(v, q).
-     :late    (filter (fn [[v p q]] (not (contains? frees [v q]))) (released-all all (lent sigs)))
+     ; released-all's, from owned and live-r.
+     :late    (filter (fn [[v p q]] (not (contains? frees [v q]))) (released-from all owned live-r))
      ; The ownership refusals, each the spec's own.
      :unit     (refusals all owned)
      :again    (made-again all owned live-r)

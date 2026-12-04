@@ -1,6 +1,6 @@
 # Crossing a fiber, in Datalog
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-04 -->
 
 How an emit and a resume move a value to another fiber, and which crossings are refused, as Datalog that runs on proof.
 
@@ -86,7 +86,7 @@ and is returned after:
     (put all :pass (concat (get all :pass [])
                            (map (fn [[y p]] [y [:cross p] p]) (get facts :cross [])))))
 
-  (defn cross-refusals [facts & waits]
+  (defn refused-crossings [facts & waits]
     "refused(y, p) as [y p], under the Crossing a fiber rule, read from the facts crossing
      returns and a probe pass with WAITS."
     (def all (crossing facts ...waits))
@@ -116,6 +116,11 @@ and is returned after:
     (def capturing (proof:join borrowed (proof:relation cross) (fn [y _ p] [y p])))
     (proof:elements (proof:relation (concat (proof:elements unowned) (proof:elements after)
                                             borrowing (proof:elements capturing)))))
+
+  (defn cross-refusals [facts & waits]
+    "refused(y, p) as [y p] for FACTS under WAITS, as refused-crossings derives it."
+    ; Each clause joins cross(y, p), so where no step crosses, none holds.
+    (if (empty? (get facts :cross [])) [] (refused-crossings facts ...waits)))
 
   (def drive (fence 'drive
     :doc "Each value drive passes on is its fiber's to move, and has no release in drive."

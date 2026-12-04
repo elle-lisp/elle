@@ -1,6 +1,6 @@
 # Captures in Datalog
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-04 -->
 
 How a closure borrows or takes each value it captures, decided in one pass, as Datalog that runs on proof.
 
@@ -117,7 +117,7 @@ used after the last use of `a` in the same pass, so the capture is late:
       (proof:from-antijoin gone step defined (fn [[x q] q2] [q2 x])))
     (map (fn [[q x]] [x q]) (proof:elements (proof:complete gone))))
 
-  (defn with-captures [facts & waits]
+  (defn captures-stored [facts & waits]
     "FACTS with the store each late capture makes, read from the first pass with WAITS, and
      with each jump whose value is live after it as a read."
     (def owned (ownership facts))
@@ -140,6 +140,14 @@ used after the last use of `a` in the same pass, so the capture is late:
                                                    (proof:elements candidate))))))
     (def kept (proof:join candidate (proof:map held (fn [xa] [xa true])) (fn [[x a] k _] [x k a])))
     (handed-over (storing (proof:elements kept)) removal operand captured ...waits))
+
+  (defn with-captures [facts & waits]
+    "FACTS under WAITS, as captures-stored gives them."
+    ; Where nothing is captured, no capture is late, and the stores are the facts' own.
+    (if (empty? (get facts :capture []))
+      (handed-over (put facts :store (concat (get facts :store []))) removal operand captured
+                   ...waits)
+      (captures-stored facts ...waits)))
 
   (defn judged [facts & waits]
     "The releases of FACTS under every rule and WAITS, once the late captures are stores."
