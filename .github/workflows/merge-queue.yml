@@ -205,10 +205,18 @@ jobs:
     runs-on: ubuntu-latest
     if: always()
     steps:
-      # A job a cancel stops reports `cancelled` rather than `failure`
-      # (docs/analysis/ci.md).
-      - name: Fail on a job that failed or was cancelled
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
-        run: exit 1
-      - name: Success
-        run: echo "All checks passed"
+      # The judge passes a job that reported `success`, and fails every other
+      # result: no queue job may skip (docs/analysis/gate.md).
+      - name: Fail unless every job passed
+        run: |
+          jq -r '
+            [to_entries[]
+             | (.value.result // "none") as $result
+             | {job: .key, result: $result, ok: ($result == "success")}]
+            | (.[] | "\(.job)\t\(.result)\t\(if .ok then "ok" else "FAIL" end)"),
+              (if length == 0 or any(.[]; .ok | not)
+               then "a job did not pass\n" | halt_error(1)
+               else empty end)
+          ' <<'NEEDS'
+          ${{ toJSON(needs) }}
+          NEEDS
