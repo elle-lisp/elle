@@ -232,12 +232,24 @@ written:
     "The fence NAME, the claim DOC, that judges no facts: CHECK takes no arguments."
     (fence name :doc doc :facts {} :check (fn [_] (check))))
 
+  (defn deferred [thunk]
+    "A function that answers THUNK's value, calling THUNK at its own first call alone, under
+     the loader in force where deferred ran."
+    (def loader (*loader*))
+    (def @called false)
+    (def @value nil)
+    (fn []
+      (unless called
+        (assign value (parameterize ((*loader* loader)) (thunk)))
+        (assign called true))
+      value))
+
   (defn calling [callees text]
     "TEXT after the :source of each fence of CALLEES, which define the functions it calls."
     (string/join (concat (map (fn [f] (get f :source)) callees) [text]) "\n"))
 
   {:fence fence :fence-of fence-of :fence-from fence-from :example example
-   :calling calling})
+   :deferred deferred :calling calling})
 ```
 
 

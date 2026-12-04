@@ -46,11 +46,14 @@ Payload rule alone, `f` and `s` wait for `r`:
 
 ```lisp
 (fn []
-  (def {:fence fence} ((import "../spec.md")))
+  (def {:fence fence :deferred deferred} ((import "../spec.md")))
   (def {:native native} ((import "./form.md")))
   (def {:function function :make-block make-block :alone alone :step step :release release
         :move move :ret ret :made made} ((import "./points.md")))
-  (def {:judges judges} ((import "./verifier.md")))
+  (def verifier (deferred (fn [] ((import "./verifier.md")))))
+  (defn judges [unit sigs]
+    "A check that UNIT's functions draw its wants under SIGS, as verifier.md's judges is."
+    (fn [wants] (((get (verifier) :judges) unit sigs) wants)))
 
   (def units @{})
   (defn unit [name u]
