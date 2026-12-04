@@ -1,4 +1,4 @@
-// audited: 2026-12-03
+// audited: 2026-12-04
 //! The 16 bytes at a region page's base, and the masked walk that finds them
 //! from a pointer anywhere inside the page.
 //!
@@ -26,7 +26,7 @@ struct PageHeader {
     /// two different stores are unrelated numbers.
     stamp: PageStamp,
     /// Self-validating size tag: `(PAGE_MAGIC << 8) | page_size_log2` (see
-    /// [`size_tag`]). [`header_of_page_ptr`] finds a variable-sized page's base
+    /// [`size_tag`]). [`find_header`] finds a variable-sized page's base
     /// by masking a pointer down to each candidate power-of-2 alignment and
     /// reading this field; the alignment whose tag matches is the true base. The
     /// 24-bit magic is what makes that search sound. A smaller sub-alignment of
@@ -146,7 +146,7 @@ pub(crate) unsafe fn header_of_page_ptr(ptr: *const (), min_page_size: usize) ->
 /// [`PAGE_MAGIC`] and `log2(size)`. `None` when the bytes there are not such a
 /// header: a smaller sub-alignment of a larger page (mid-page object/inline data
 /// — the magic rejects it) or an unrelated page size. The walk in
-/// [`header_of_page_ptr`] runs this test at each candidate base.
+/// [`find_header`] runs this test at each candidate base.
 ///
 /// # Safety
 /// Same contract as [`find_header`]: the masked base must be a readable
