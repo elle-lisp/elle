@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-04
 ; The runner's residue ledger, part 7 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/lang/gun-mesh-reads.lisp" :residue 2336 :note
@@ -107,7 +107,8 @@
 ["tests/lang/match-guards.lisp" :residue 2]
 ["tests/lang/matching.lisp" :residue 5]
 ["tests/lang/match-or.lisp" :residue 0]
-["tests/lang/match-reachability.lisp" :residue 0]
+["tests/lang/match-reachability.lisp" :residue 3 :note
+ "a file-scope name assigned after its nil placeholder strands these, as a pattern def writes it"]
 ["tests/lang/match-structures.lisp" :residue 5 :note
  "a failed pattern skips its guard release (#1579)"]
 ["tests/lang/meta-location.lisp" :residue 0]
