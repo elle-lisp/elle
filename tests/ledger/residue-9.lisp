@@ -10,7 +10,7 @@
 ["tests/lang/spawn-eval.lisp" :residue 0]
 ["tests/lang/spawn-param.lisp" :residue 0]
 ["tests/lang/spawn-refusal.lisp" :residue 0]
-["tests/lang/spec.lisp" :residue 13065 :note
+["tests/lang/spec.lisp" :residue 13067 :note
  "a document under docs/spec that holds no fence adds 2 to the count"]
 ["tests/lang/spirv.lisp" :residue 0]
 ["tests/lang/splice.lisp" :residue 2]
