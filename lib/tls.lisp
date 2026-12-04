@@ -3,8 +3,9 @@
 ;; TLS connections over TCP ports, with the elle-tls plugin's state machine driven from Elle.
 ;; docs/stdlib/tls.md
 ;;
-;; The file's closure takes the plugin struct and returns the export struct:
-;;   (def tls ((import "std/tls") (import "plugin/tls")))
+;; The file's closure takes the plugin struct, and a :profile that every
+;; connect and server-config through it uses, and returns the export struct:
+;;   (def tls ((import "std/tls") (import "plugin/tls") :profile :post-quantum))
 ;;   (let [conn (tls:connect "example.com" 443)]
 ;;     (defer (tls:close conn) ...))
 ;;
@@ -13,7 +14,11 @@
 ;; TCP port and the fiber scheduler, so each function here runs inside a
 ;; scheduler context.
 
-(fn [plugin]
+(fn [plugin &named profile]
+  (defn with-profile [opts]
+    "opts, with the module's profile under a :profile that opts names."
+    (merge {:profile profile} opts))
+
   ;; Extract plugin primitives from the struct so they can be called
   ;; as local bindings. Plugin primitives are not resolvable by name
   ;; at compile time — they must be accessed through the struct.
@@ -79,8 +84,9 @@
        :ca-file    string — path to PEM CA bundle
        :client-cert string — path to PEM client certificate chain
        :client-key  string — path to PEM client private key
-       :alpn       [string] — protocols to offer, most preferred first"
-    (let* [opts (or (get args 0) {})
+       :alpn       [string] — protocols to offer, most preferred first
+       :profile    keyword — overrides the module's profile"
+    (let* [opts (with-profile (or (get args 0) {}))
            tcp-port (tcp/connect hostname port-num)  ; async; resolves hostname
            tls (client-state-fn hostname opts)]
       (let [[ok? result] (protect (tls-handshake tcp-port tls))]
@@ -90,6 +96,12 @@
           (port/close tcp-port)
           (error result))
         {:tcp tcp-port :tls tls})))
+
+  (defn tls/server-config [cert-path key-path &opt opts]
+    "Build a tls-server-config from PEM certificate and key files. opts are
+     the plugin's {:alpn :client-ca :profile}; a :profile overrides the
+     module's."
+    (server-config-fn cert-path key-path (with-profile (or opts {}))))
 
   (defn tls/accept [listener config]
     "Accept a TLS connection on a TCP listener. Returns a tls-conn struct.
@@ -285,7 +297,7 @@
   ;; ── Export struct ──────────────────────────────────────────────────────
   {:connect tls/connect
    :accept tls/accept
-   :server-config server-config-fn
+   :server-config tls/server-config
    :read tls/read
    :read-line tls/read-line
    :read-all tls/read-all
