@@ -1074,10 +1074,37 @@ jobs:
     runs-on: ubuntu-latest
     if: always()
     steps:
-      # A failed QA cancels the run, and each job it stops reports `cancelled`
-      # rather than `failure` (docs/analysis/ci.md). A skipped job passes.
-      - name: Fail on a job that failed or was cancelled
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
-        run: exit 1
-      - name: Success
-        run: echo "All checks passed"
+      # The judge passes a job that reported `success`, or one skipped while the
+      # `changes` output its own `if:` reads is `false`, and fails every other
+      # result (docs/analysis/gate.md). `skips` is the table of skips: give a
+      # job whose `if:` reads an output a row under that output.
+      - name: Fail unless every job passed or its output skipped it
+        run: |
+          jq -r '
+            def skips: {
+              "default-elle": "source", "default-rig": "source",
+              "default-charge": "source", "nojit": "source",
+              "source-boot": "source", "pool": "source",
+              "tests-combined": "source", "mlir": "source", "wasm": "source",
+              "plugins": "plugins",
+              "aarch64-elle": "source", "aarch64-rig": "source",
+              "aarch64-charge": "source", "aarch64-tests": "source",
+              "aarch64-noffi": "source", "android": "source",
+              "macos-elle": "source", "macos-rig": "source",
+              "macos-charge": "source", "macos-tests": "source"
+            };
+            .changes.outputs as $outputs
+            | [to_entries[]
+               | .key as $job
+               | (.value.result // "none") as $result
+               | {job: $job, result: $result,
+                  ok: ($result == "success"
+                       or ($result == "skipped" and skips[$job] != null
+                           and ($outputs[skips[$job]] // "") == "false"))}]
+            | (.[] | "\(.job)\t\(.result)\t\(if .ok then "ok" else "FAIL" end)"),
+              (if length == 0 or any(.[]; .ok | not)
+               then "a job neither passed nor was skipped by its output\n" | halt_error(1)
+               else empty end)
+          ' <<'NEEDS'
+          ${{ toJSON(needs) }}
+          NEEDS
