@@ -1,6 +1,6 @@
 # Results that borrow, in Datalog
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-11-30 -->
 
 How a result names each parameter or free name it borrows from, and how the caller's owner waits for it, as Datalog that runs on proof.
 
@@ -20,23 +20,23 @@ A place is written as in [call](call.md).
 |------|---------|
 | Fresh result that borrows | `borrows(f, [:param i]) :- return(v, p), next(p, q), live(w, q), is(w, x), param(x, i), not itself(f, i).` |
 | Fresh result that borrows | `borrows(f, [:free n]) :- return(v, p), next(p, q), live(w, q), is(w, n), free(n), not captured(n).` |
-| Fresh result that borrows | `live(y, q) :- call(r, f, p), arg(y, i, p), borrows(f, [:param i]), live-as(r, q).` |
-| Fresh result that borrows | `live(n, q) :- call(r, f, p), borrows(f, [:free n]), live-as(r, q).` |
+| Fresh result that borrows | `live(y, q) :- call(r, f, p), arg(y, i, p), borrows(f, [:param i]), reached(r, q).` |
+| Fresh result that borrows | `live(n, q) :- call(r, f, p), borrows(f, [:free n]), reached(r, q).` |
 
 The Return rule keeps the result live at the exit. Each wait rule then keeps
 live what the result waits on: Allocation operand, Container waits, Removal
 and Immutable capture. So a parameter or a free name live at the exit is one
 the result borrows from. At the caller, the argument or the free name waits
-for the result's last use, and Container waits carries that up to its owner.
-Where the free name is a capture, the closure waits instead
-([through](through.md)).
+while the result is reached ([liveness](liveness.md)), and Container waits
+carries that up to its owner. Where the free name is a capture, the closure
+waits instead ([through](through.md)).
 
 The rule speaks of a fresh result, and these clauses are generalized: they
 hold for every result. An alias result also names its parameter, as `head`
 does below. The read the Return rule gives already makes that argument wait,
 so the extra wait changes no release. A result that is a parameter itself
 borrows from nothing. A call at that argument's last use hands it to the
-result, under the Returned itself rule, and a wait on it would keep it live
+result, under the Returned itself rule. A wait on it would keep it live
 after the call, so no call could hand it over.
 
 The callee's facts run under every rule, with its late captures as stores.
@@ -52,6 +52,9 @@ is given and the wait `lent` reads from them.
 In `kc`, `r` borrows from `xs`, so `xs` waits for the use of `r` at step 6. `s`
 borrows from the closure `pair-first`, which waits for the use of `s` at step
 7, so `arr` moves into it as a late capture ([through](through.md)).
+
+In `kr`, `acc` holds `r`, which borrows from `xs`, so `xs` waits for the use of
+`e` at step 6.
 
 In `kh`, nothing uses `a` after `randomize` returns it, but `r2` still borrows
 from it. The first pass of [calls](call.md) runs the wait, so `a` keeps its
@@ -97,24 +100,24 @@ wait for `r`, and the call would read `r` out of `x` instead:
 
   (defn lent [sigs]
     "The clauses for live under the Fresh result that borrows rule, for releases, from SIGS."
-    (fn [facts owned it live live-by live-at]
+    (fn [facts owned it live live-by live-at reach-by]
       (def by-call (proof:elements (proof:join (proof:relation (map (fn [[r f p]] [f [r p]])
                                                                     (get facts :call [])))
                                                (proof:relation (get sigs :borrows []))
                                                ; live(f, q) :- call(r, f, p), borrows(f, :closure),
-                                               ;               live-as(r, q).
+                                               ;               reached(r, q).
                                                (fn [f rp z] [rp (if (= z :closure) [:free f] z)]))))
-      ; live(y, q) :- call(r, f, p), arg(y, i, p), borrows(f, [:param i]), live-as(r, q).
+      ; live(y, q) :- call(r, f, p), arg(y, i, p), borrows(f, [:param i]), reached(r, q).
       (def from-arg (proof:join (proof:relation (map (fn [[[r p] z]] [[p z] r]) by-call))
                                 (proof:relation (map (fn [[y i p]] [[p [:param i]] y])
                                                      (get facts :arg [])))
                                 (fn [_ r y] [r y])))
-      ; live(n, q) :- call(r, f, p), borrows(f, [:free n]), live-as(r, q).
+      ; live(n, q) :- call(r, f, p), borrows(f, [:free n]), reached(r, q).
       (def from-free (map (fn [[[r p] [_ n]]] [r n])
                           (filter (fn [[_ z]] (tag? :free z)) by-call)))
       (def waits (proof:merge from-arg (proof:relation from-free)))
       (fn []
-        (proof:from-join live live-by waits (fn [r q y] [q y])))))
+        (proof:from-join live reach-by waits (fn [r q y] [q y])))))
 
   (defn after-calls [sigs]
     "A function from facts to the facts after results and calls under SIGS, with the lent wait."
@@ -170,6 +173,25 @@ wait for `r`, and the call would read `r` out of `x` instead:
     :check (comp (fn [kc] (= [[:pair-first 7 8] [:xs 6 7] [:s 7 8] [:r 6 7]] (judged kc (lent sigs))))
                  (after-calls sigs))))
 
+  (def kr (fence 'kr :doc "An owner a result borrows from waits while a container holds it."
+    :source (calling [keep-first] "(defn kr []
+  (def xs (list @[1 2] @[3 4]))   ; 0  xs is made
+  (def r (keep-first xs))         ; 1  r is made, and borrows from xs
+  (def acc @[])                   ; 2  acc is made
+  (push acc r)                    ; 3  r is stored into acc
+  (length xs)                     ; 4  xs is used
+  (length (first (get acc 0))))   ; 5  e is read out of acc   6  e is used
+                                  ; 7  the exit")
+    :facts {:next  (steps 7)
+            :alloc [[:xs 0] [:acc 2]]
+            :call  [[:r :keep-first 1]]
+            :arg   [[:xs 0 1]]
+            :store [[:r :acc 3]]
+            :read  [[:e :acc 5]]
+            :use   [[:xs 1] [:acc 3] [:r 3] [:xs 4] [:acc 5] [:e 6]]}
+    :check (comp (fn [kr] (= |[:xs 6 7] [:acc 6 7]| (set ...(judged kr (lent sigs)))))
+                 (after-calls sigs))))
+
   (def kh-sigs (merge sigs {:itself [[:randomize 0]]}))
 
   (def kh (fence 'kh :doc "A borrowed argument is not handed over, and a waits for r2."
@@ -202,5 +224,5 @@ wait for `r`, and the call would read `r` out of `x` instead:
     :check (comp (fn [fw] (= [[:x :r 0]] (fw :pass))) (fn [f] (calls f id-sigs (lent id-sigs))))))
 
   {:borrows-of borrows-of :lent lent :after-calls after-calls
-   :fences [keep-first pair-first fill head kc kh id fw]})
+   :fences [keep-first pair-first fill head kc kr kh id fw]})
 ```

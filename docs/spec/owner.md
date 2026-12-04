@@ -1,6 +1,6 @@
 # Owner not passed, in Datalog
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-12-01 -->
 
 How a call passes the owner of what it lends at that owner's last use, so the callee releases it, as Datalog that runs on proof.
 
@@ -28,10 +28,10 @@ instance is.
 | Owner not passed | `alloc([:owner k], :entry) :- owner(k).` |
 | Owner not passed | `live([:owner k], q) :- owner-of(j, k), param(z, j), live-as(z, q).` |
 
-An argument borrows from `x` where `x` would stay live if that argument alone
-were used after the call. The probe step `[:on j p]` adds that use, so every
-wait rule decides it: Container waits for a read, Immutable capture for a
-closure, and Fresh result that borrows for a fresh result.
+The probe step `[:on j p]` adds a use of the argument alone, and so decides
+what it borrows from ([the principles](principles.md)). A read borrows under
+Container waits, a closure under Immutable capture, and a fresh result under
+Fresh result that borrows.
 
 The pass ends the caller's hold, as a sink does, and nothing reads
 `[:owner x p]`. The call names its instance with `owner(k)` for each value it
@@ -47,8 +47,8 @@ The Sink rule decides where a call passes no owner, in `o1b`, `o4` and `o5`.
 `keep-first` has no `lends` fact, so in `o6`, the result of `keep-first` keeps
 `xs` live.
 
-In `o2`, the closure `k` captures the immutable `xs`, so `xs` waits for `k`. In
-`o3`, the result of `keep-first` borrows from `xs`. `call-it` calls its
+In `o2`, the late capture moves the immutable `xs` into `k`, and the call
+sinks `k` alone. In `o3`, the result of `keep-first` borrows from `xs`. `call-it` calls its
 parameter, a target ([signatures](signature.md)), so its facts say only that it
 uses `k`.
 
@@ -123,7 +123,7 @@ owner passes it on to itself, so the recursion keeps its tail calls:
   (defn waits-on [owned-by]
     "The clause for live under the Owner not passed rule, with owner-of(j, k) for each j in
      JS, per [k js] in OWNED-BY."
-    (fn [facts owned it live live-by live-at]
+    (fn [facts owned it live live-by live-at reach-by]
       (def by-param (proof:join (proof:relation (map (fn [[z j]] [j z]) (get facts :param [])))
                                 (proof:relation (mapcat (fn [[k js]] (map (fn [j] [j [:owner k]]) js))
                                                         owned-by))
@@ -186,12 +186,12 @@ owner passes it on to itself, so the recursion keeps its tail calls:
   (def call-it {:next [[0 1] [1 2]] :param [[:k 0]] :use [[:k 0]]})
   (def clends (concat lends (lends-of :call-it call-it {})))
 
-  (def o2 (fence 'o2 :doc "The closure is sunk with xs as its owner, and o2 releases nothing."
+  (def o2 (fence 'o2 :doc "The closure holds xs and is sunk alone, and o2 releases nothing."
     :source "(defn call-it [k] (k) nil)    ; 0  k is used   1  nil is returned   2  the exit
 (defn o2 []
   (def xs (list @[1] @[2]))   ; 0  xs is made
   (def k (fn [] (length xs))) ; 1  k is made, and captures xs
-  (call-it k))                ; 2  k is sunk, and xs is passed as its owner   3  the exit"
+  (call-it k))                ; 2  k is sunk, and xs dies with it   3  the exit"
     :facts {:next      (steps 3)
             :alloc     [[:xs 0] [:k 1]]
             :capture   [[:xs :k 1]]
@@ -199,7 +199,7 @@ owner passes it on to itself, so the recursion keeps its tail calls:
             :call      [[:n :call-it 2]]
             :arg       [[:k 0 2]]
             :use       [[:k 2]]}
-    :check (fn [o2] (and (= [[:k [:sink 0 2] 2] [:xs [:owner :xs 2] 2]] ((passed-on o2 clends) :pass))
+    :check (fn [o2] (and (= [[:k [:sink 0 2] 2]] ((passed-on o2 clends) :pass))
                          (empty? (owner-judged o2 clends))))))
 
   (def o3 (fence 'o3 :doc "The result is sunk with xs as its owner, and o3 releases nothing."

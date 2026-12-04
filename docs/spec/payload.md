@@ -1,6 +1,6 @@
 # A fiber's payload, in Datalog
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-12-01 -->
 
 How the fiber value holds the payload a resume leaves, and where a read of it takes it out or borrows it, as Datalog on proof.
 
@@ -219,6 +219,6 @@ of `r` into `acc` is refused. In `ck`, `k` captures `f` and is never used, so
 
 ## Not written yet
 
-- A resume of a fiber value the function does not own takes its old payload
-  out, as any removal from an argument does, which
-  [signatures](signature.md) does not decide.
+- A unit for a resume of a fiber value the function does not own. It takes the
+  old payload out of a parameter, so the Removing call rule of
+  [signatures](signature.md) governs each call to that function.

@@ -1,7 +1,7 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# Leek's regions: making one per allocation or constant, the Move that changes its owner, and freeing it with what it owns.
-# src/leek/overview.md
+(elle/epoch 22)
+; audited: 2026-12-02
+; Leek's regions: making one per allocation or constant, the Move that changes its owner, and freeing it with what it owns.
+; src/leek/overview.md
 
 (fn []
   (defn make-heap []
@@ -152,8 +152,9 @@
   (defn move-out [heap v]
     "Run a Move of V to the running fiber, and answer whether leek accepts it.
      A Move of an immediate, or of a value that fiber owns, changes nothing.
-     The fiber takes no value from the outside, and from another fiber only
-     the payload of its fiber value, which the Move writes nil over."
+     The fiber takes no value from the outside or from the first fiber. From
+     a fiber value it takes the payload, which the Move writes nil over, or a
+     value the fiber value owns and no longer holds."
     (def r (when (pointer? v) (region-at heap (get v 1))))
     (def o (when r (get r :owner)))
     (defn take []
@@ -163,8 +164,9 @@
       (nil? r) true
       (= (get heap :running) o) true
       (= :outside o) false
-      (fiber? heap o)
-        (when (and (not (nil? o)) (among? [(get (items-of heap [:heap o]) 1)] v))
+      (nil? o) false
+      (and (fiber? heap o) (among? [(get (items-of heap [:heap o]) 1)] v))
+        (begin
           (store heap [:heap o] [(get (items-of heap [:heap o]) 0) nil])
           (take))
       (holds? heap o v) false

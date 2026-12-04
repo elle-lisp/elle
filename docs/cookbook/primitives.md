@@ -1,6 +1,6 @@
 # Adding a New Primitive Function
 
-<!-- audited: 2026-11-21 -->
+<!-- audited: 2026-11-30 -->
 
 A primitive is a Rust function callable from Elle, declared in its module's `primitive!` table.
 
@@ -79,8 +79,11 @@ runs the trait's method, so it never declares it.
 Declare `spec` when one signature holds on every path the body takes, so a
 call to the primitive is ruled ([signatures](../spec/signature.md)).
 `Spec::fixed` builds the declaration of a primitive with a fixed arity, and
-`Spec::rest` that of one whose arity has no fixed count. A primitive that
-dispatches on a type or a trait declares none.
+`Spec::rest` that of one whose arity has no fixed count. Declare `by_type` in
+place of `spec` when the body dispatches on the type of its first argument: one
+signature for each type whose default method it runs, keyed by the name
+`type-of` gives that type. A primitive that dispatches in any other way
+declares neither.
 
 Put `:ambient` in the `signal` when the body reads or changes state that no
 argument carries and no other capability bit names: the environment, a clock, a

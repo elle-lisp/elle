@@ -123,6 +123,7 @@ pub(crate) static VOCABULARY: &[&str] = &[
     // `compile/call-graph`, `compile/diagnostics`, `compile/primitives`,
     // `compile/rename`)
     "bits",
+    "by-type",
     "callees",
     "callers",
     "captures",

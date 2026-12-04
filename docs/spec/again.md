@@ -1,6 +1,6 @@
 # Made again while live, in Datalog
 
-<!-- audited: 2026-11-23 -->
+<!-- audited: 2026-11-30 -->
 
 How a step that makes a value again while the value it made before is still live is refused, as Datalog that runs on proof.
 
@@ -11,20 +11,38 @@ before.
 | Derived | Holds when |
 |---------|------------|
 | `refused(v, p)` | step `p` makes `v` while the value it made before is live |
+| `made(v, p)` | step `p` makes `v`, takes it out, or reads it out of a container made again |
+| `makes(c, q)` | step `q` gives the name `c` a value that the value before does not hold |
+| `path(p, q)` | a path of steps leads from step `p` to step `q` |
 
 ## The rule
 
 | Rule | Datalog |
 |------|---------|
-| Made again while live | `refused(v, p) :- made(v, p), live(v, p).` where `made` is `alloc`, `read` or `remove` |
+| Made again while live | `refused(v, p) :- made(v, p), live(v, p).` |
+| Made again while live | `made(v, p) :- alloc(v, p).` and `made(v, p) :- remove(v, c, p).` |
+| Made again while live | `made(v, p) :- read(v, c, p), path(p, q), makes(c, q), path(q, p).` |
+| Made again while live | `makes(c, q) :- made(c, q).` |
+| Made again while live | `makes(c, q) :- pass(y, c, q), not owned(y, c, q).` |
+| Made again while live | `path(p, q) :- next(p, q).` and `path(p, r) :- path(p, q), next(q, r).` |
 
 The refusal is a target ([the judgment](judgment.md)). A jump makes no value
 here: the new value it hands over may be read out of the old one, which then
-rightly stays live, as in a walk down a list. In `lb`, each pass makes `m`,
-reads `h` out of it and hands `y`, which borrows `h`, back to `x`. The next
-pass uses `x` after it makes `m` again, so the old `m` is live where the new
-one is made. `ga` builds a list whose new pair holds the old one and borrows
-from this pass's `parts`.
+rightly stays live, as in a walk down a list.
+
+A read makes a value only where a path from the read back to it makes the
+container again. The value read on the pass before then lies in the old
+container, so one name would hold values of two owners. Out of a container that
+no pass makes again, each pass reads a value of the same owner, and the name
+keeps one state ([the principles](principles.md)). A jump that hands the
+container a value read out of it makes nothing, since that value keeps the old
+one's owner under the Recur rule ([datalog](datalog.md)). [Kept](kept.md) holds
+a unit for each way a pass reads out of a container.
+
+In `lb`, each pass makes `m`, reads `h` out of it and hands `y`, which borrows
+`h`, back to `x`. The next pass uses `x` after it makes `m` again, so the old
+`m` is live where the new one is made. `ga` builds a list whose new pair holds
+the old one and borrows from this pass's `parts`.
 
 The two loops differ in what a lowering could do. In `lb`, the value handed
 back borrows only from the `m` of its own pass. So the old `m` could travel the
@@ -42,15 +60,53 @@ each `parts` into one region:
   (def {:ownership ownership} ((import "./datalog.md")))
   (def {:liveness liveness :operand operand} ((import "./liveness.md")))
 
-  (defn made-again [facts live-r]
-    "refused(v, p) as [v p], under the Made again while live rule."
-    (def made (proof:relation (concat (get facts :alloc []) (map (fn [[v c p]] [v p]) (get facts :read []))
-                                      (map (fn [[v c p]] [v p]) (get facts :remove [])))))
-    ; refused(v, p) :- made(v, p), live(v, p).
-    (proof:elements (proof:join (proof:map made (fn [vp] [vp true])) (proof:map live-r (fn [vp] [vp true]))
-                                (fn [vp _ _] vp))))
+  (defn cycles [facts]
+    "The set of [p q] where step q lies on a path from step p back to p."
+    (def next-r (proof:relation (get facts :next)))
+    (def it (proof:iteration))
+    (def path (proof:variable it "path"))   ; path(p, q) as [q p]
+    ; path(p, q) :- next(p, q).
+    (proof:extend path (map (fn [[p q]] [q p]) (get facts :next)))
+    (while (proof:changed? it)
+      ; path(p, r) :- path(p, q), next(q, r).
+      (proof:from-join path path next-r (fn [q p r] [r p])))
+    (def pairs (proof:elements (proof:complete path)))
+    (def paths (set ...pairs))
+    ; path(p, q), path(q, p).
+    (set ...(filter (fn [[q p]] (contains? paths [p q])) pairs)))
 
-  (defn again [facts] (made-again facts (liveness facts (ownership facts) operand)))
+  (defn made-in [facts owned]
+    "made(v, p) as a relation of [v p], from the OWNED that ownership returns."
+    (def around (cycles facts))
+    (def held (set ...(map (fn [[p [v o]]] [v o p]) owned)))
+    (def reads (proof:relation (map (fn [[v c p]] [c [v p]]) (get facts :read []))))
+    (def it (proof:iteration))
+    (def made (proof:variable it "made"))     ; made(v, p) as [v p]
+    (def makes (proof:variable it "makes"))   ; makes(c, q) as [c q]
+    ; made(v, p) :- alloc(v, p).  made(v, p) :- remove(v, c, p).
+    (proof:extend made (concat (get facts :alloc []) (map (fn [[v c p]] [v p]) (get facts :remove []))))
+    ; makes(c, q) :- pass(y, c, q), not owned(y, c, q).
+    (proof:extend makes (map (fn [[y c q]] [c q])
+                             (filter (fn [[y c q]] (not (contains? held [y c q]))) (get facts :pass []))))
+    (while (proof:changed? it)
+      ; makes(c, q) :- made(c, q).
+      (proof:from-map makes made (fn [cq] cq))
+      ; made(v, p) :- read(v, c, p), path(p, q), makes(c, q), path(q, p).
+      (proof:from-leapjoin made makes [(proof:extend-with reads (fn [[c q]] c))
+                                       (proof:value-filter (fn [[c q] [v p]] (contains? around [p q])))]
+                           (fn [_ vp] vp)))
+    (proof:complete made))
+
+  (defn made-again [facts owned live-r]
+    "refused(v, p) as [v p], under the Made again while live rule, from the OWNED that ownership
+     returns and the relation LIVE-R that liveness returns."
+    ; refused(v, p) :- made(v, p), live(v, p).
+    (proof:elements (proof:join (proof:map (made-in facts owned) (fn [vp] [vp true]))
+                                (proof:map live-r (fn [vp] [vp true])) (fn [vp _ _] vp))))
+
+  (defn again [facts]
+    (def owned (ownership facts))
+    (made-again facts owned (liveness facts owned operand)))
 
   (def lb (fence 'lb :doc "m and h are made again while the old ones are live."
     :source "(defn lb [c]

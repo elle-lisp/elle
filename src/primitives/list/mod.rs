@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-11-30
 //! The sequence primitives: `first`, `second`, `rest`, `list`, `length`, `empty?`, `->array` and `->list`.
 //!
 //! docs/traits.md
@@ -12,6 +12,12 @@ use crate::signals::Signal;
 use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_OK};
 use crate::value::types::Arity;
 use crate::value::Value;
+
+// What `first` answers: an element read out of a list or an array, a fresh
+// grapheme of a string, an integer byte.
+const ELEMENT: Spec = Spec::fixed(&[Mode::Returned], Kind::Alias);
+const GRAPHEME: Spec = Spec::fixed(&[Mode::Borrowed], Kind::Fresh);
+const BYTE: Spec = Spec::fixed(&[Mode::Borrowed], Kind::Immediate);
 
 /// Get the first element of a sequence (list, array, @array, string)
 pub(crate) fn prim_first(
@@ -152,6 +158,16 @@ primitive! {
         // seed arg0 on escape's store facet (docs/impl/region/effects.md;
         // tests/impl/region-sequence-read-effect.lisp).
         effect: RegionEffect::Opaque,
+        // The method each type's default traits run (docs/spec/signature.md).
+        by_type: &[
+            ("list", ELEMENT),
+            ("array", ELEMENT),
+            ("@array", ELEMENT),
+            ("string", GRAPHEME),
+            ("@string", GRAPHEME),
+            ("bytes", BYTE),
+            ("@bytes", BYTE),
+        ],
     }
     "second" => prim_second {
         signal: Signal::errors(),

@@ -1,7 +1,7 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# Leek's rule of a Call, of each kind that runs as one, and of an Eval: the effect that enters a closure, or the run of a native.
-# src/leek/rules.md
+(elle/epoch 22)
+; audited: 2026-12-02
+; Leek's rule of a Call, of each kind that runs as one, and of an Eval: the effect that enters a closure, or the run of a native.
+; src/leek/rules.md
 
 (fn [&opt natives]
   (def {:shape-of shape-of :function-of function-of} ((import "./heap")))
@@ -39,5 +39,6 @@
    :tail-call enter-or-call
    :suspending-call enter-or-call
    :freeze (as-call "%freeze" [:src])
+   :thaw (as-call "%thaw" [:src])
    :array-mut-push (as-call "%push-array-mut" [:array :value])
    :eval (fn [s] (s:stop :no-rule))})

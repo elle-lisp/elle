@@ -1,6 +1,6 @@
 # The language specification
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-12-03 -->
 
 What the specification of Elle holds, what it leaves to an implementation, and
 how a test says which of the two it checks.
@@ -10,7 +10,7 @@ parts that are written, and decides where every test lives. It replaces the
 design in
 [#1272](https://github.com/elle-lisp/elle/issues/1272).
 
-## Two suites
+## Language tests and implementation tests
 
 One corpus used to hold two kinds of test. A file that pinned a calling
 convention ran beside a file that pinned what `+` returns, and both passed. When
@@ -19,7 +19,7 @@ nothing. Each proposed repair added a second language: a parameter that changes
 nothing, a form that keeps a call a call, a declaration, a flag. A green result
 under a second language is evidence about a runtime that no user runs.
 
-So the tests split in two.
+So each test is a language test or an implementation test.
 
 **A language test** asserts what the specification promises: values, errors,
 signals, fiber states, and whether a program compiles. The claim holds for
@@ -40,8 +40,8 @@ An implementation test enters at the layer it tests. A Rust test builds its
 call as LIR or bytecode, beneath every optimization. An Elle file runs on
 [the rig](../rig/overview.md), which hosts the same compiler as `elle` and can
 configure it in ways `elle` cannot: the graft off, a diagnostic mode on. The
-file names that configuration in a sidecar beside it. Nothing in the language keeps a shape alive through the optimizer, and no
-language test needs it to.
+file names that configuration in a sidecar beside it. Nothing in the language
+keeps a shape alive through the optimizer, and no language test needs it to.
 
 ## A build is an implementation
 
@@ -53,11 +53,11 @@ program cannot choose another. The JIT is the tier of the default build; an
 CI builds several implementations and runs the language suite on each. They
 are the default build, a build with no JIT, a build on the thread-pool I/O
 backend, an MLIR build, a build with no features, and the default build on
-AArch64 and macOS. Every build must give the same verdict on every language test. A
-disagreement is a defect in the build that disagrees
+AArch64 and macOS. Every build must give the same verdict on every language
+test. A disagreement is a defect in the build that disagrees
 ([ci](analysis/ci.md) lists the jobs).
 
-## Three categories of surface
+## Categories of surface
 
 | Category | Documented | Portable | Example |
 |---|---|---|---|
@@ -88,7 +88,7 @@ inference: an unproven `%`-intrinsic and a loud `(silent!)` body are compile
 errors. So the specification defines the inference over the core, and no
 language test reads an implementation's HIR.
 
-**The code layer enters the specification when three conditions hold.** Each
+**The code layer enters the specification when these conditions hold.** Each
 instruction means something in the specification's own terms, with region
 operations defined against its region model. A validator the specification
 defines decides whether code is valid, so a proof such as `OperandProof::Int`
@@ -112,6 +112,7 @@ test of when memory is released lives in the implementation suite.
 
 | Part | Document |
 |---|---|
+| The principles every memory rule follows | [principles](spec/principles.md) |
 | The memory model | [memory](spec/memory.md) |
 | The ownership rules | [ownership](spec/ownership.md) |
 | Signatures and calls | [signature](spec/signature.md) |
@@ -123,13 +124,29 @@ test of when memory is released lives in the implementation suite.
 | Moves in the IR | [moves](spec/moves.md) |
 | The callees of the IR | [callees](spec/callees.md) |
 | What the verifier refuses | [refused](spec/refused.md) |
+| The verifier's checks, in Datalog | [verifier](spec/verifier.md) |
+| Units the verifier accepts | [accepted](spec/accepted.md) |
+| Faults the verifier refuses | [faults](spec/faults.md) |
+| Units the ownership rules refuse | [refusals](spec/refusals.md) |
+| Values the fiber comes to hold, in the verifier | [taken](spec/taken.md) |
 | The rules in Datalog | [datalog](spec/datalog.md) |
 | Liveness in Datalog | [liveness](spec/liveness.md) |
+| Waits that follow a value | [follow](spec/follow.md) |
 | Release in Datalog | [release](spec/release.md) |
+| Split per state, in Datalog | [split](spec/split.md) |
+| Steps run once per state | [copies](spec/copies.md) |
 | An unused parameter, in Datalog | [unused](spec/unused.md) |
 | Made again while live, in Datalog | [again](spec/again.md) |
+| Reads out of a kept container | [kept](spec/kept.md) |
 | Removal in Datalog | [removal](spec/removal.md) |
+| Back reference, in Datalog | [back](spec/back.md) |
+| Removed reference, in Datalog | [reference](spec/reference.md) |
+| A removal inside a call, in Datalog | [removing](spec/removing.md) |
+| Calls to a function that removes | [removers](spec/removers.md) |
 | Made anew, in Datalog | [anew](spec/anew.md) |
+| Borrowing containers, in Datalog | [borrowing](spec/borrowing.md) |
+| Borrowing in view, in Datalog | [view](spec/view.md) |
+| A borrowing container handed on | [carried](spec/carried.md) |
 | Captures in Datalog | [capture](spec/capture.md) |
 | A closure handed over, in Datalog | [closure](spec/closure.md) |
 | Recur, Break and Eval in Datalog | [recur](spec/recur.md) |
@@ -140,6 +157,7 @@ test of when memory is released lives in the implementation suite.
 | Free-name stores, in Datalog | [free](spec/free.md) |
 | Free-name borrows, in Datalog | [through](spec/through.md) |
 | Return in Datalog | [return](spec/return.md) |
+| Nothing stranded, in Datalog | [stranded](spec/stranded.md) |
 | A result in two states, in Datalog | [states](spec/states.md) |
 | Returned itself, in Datalog | [itself](spec/itself.md) |
 | Recursion, in Datalog | [recursion](spec/recursion.md) |
@@ -147,9 +165,12 @@ test of when memory is released lives in the implementation suite.
 | Group stores, in Datalog | [steps](spec/steps.md) |
 | Mutual groups, in Datalog | [mutual](spec/mutual.md) |
 | Results that borrow, in Datalog | [borrows](spec/borrows.md) |
+| Borrowing across a call, in Datalog | [owning](spec/owning.md) |
 | Sink in Datalog | [sink](spec/sink.md) |
 | Aliased arguments, in Datalog | [aliased](spec/aliased.md) |
 | Owner not passed, in Datalog | [owner](spec/owner.md) |
+| A call to a parameter, in Datalog | [indirect](spec/indirect.md) |
+| A linked call, in Datalog | [linked](spec/linked.md) |
 | Crossing a fiber, in Datalog | [crossing](spec/crossing.md) |
 | A fiber's payload, in Datalog | [payload](spec/payload.md) |
 | Resume replaces, in Datalog | [replace](spec/replace.md) |
@@ -182,7 +203,10 @@ Each document imports the module below. `fence` builds a fence whose `:check`
 asserts that its check function answers true for the facts, with the `:doc` as
 the message. `fence-of` reads a fence out of a document's `:fences`,
 `fence-from` builds a fence from it, and `example` builds a fence that judges no
-facts. `calling` writes a source that calls functions another fence defines:
+facts. `deferred` answers a function that calls a thunk at its own first call,
+under the loader in force where `deferred` ran, and keeps the value. A document
+whose checks alone call another imports it inside `deferred`, so an import that
+runs no check never loads it. `calling` writes a source that calls functions another fence defines:
 the source of each such fence, then the caller's own text, so it compiles as
 written:
 
@@ -208,12 +232,24 @@ written:
     "The fence NAME, the claim DOC, that judges no facts: CHECK takes no arguments."
     (fence name :doc doc :facts {} :check (fn [_] (check))))
 
+  (defn deferred [thunk]
+    "A function that answers THUNK's value, calling THUNK at its own first call alone, under
+     the loader in force where deferred ran."
+    (def loader (*loader*))
+    (def @called false)
+    (def @value nil)
+    (fn []
+      (unless called
+        (assign value (parameterize ((*loader* loader)) (thunk)))
+        (assign called true))
+      value))
+
   (defn calling [callees text]
     "TEXT after the :source of each fence of CALLEES, which define the functions it calls."
     (string/join (concat (map (fn [f] (get f :source)) callees) [text]) "\n"))
 
   {:fence fence :fence-of fence-of :fence-from fence-from :example example
-   :calling calling})
+   :deferred deferred :calling calling})
 ```
 
 
@@ -232,7 +268,7 @@ grafts no function from another unit, and each call to one stays a call.
 The features list is not written. Of the static semantics of the core, the
 ownership rules are written in words. Their Datalog form is begun in
 [datalog](spec/datalog.md) and the documents it names, and every other
-inference is not written. The code layer has a design and waits on its three
+inference is not written. The code layer has a design and waits on its
 conditions. The language documents and the language suite move to a
 repository of their own once an implementation other than this one needs
 them.

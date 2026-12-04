@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-11-30
 //! Fiber lifecycle primitives.
 //!
 //! docs/impl/region/park.md
@@ -18,7 +18,7 @@
 
 use crate::primitives::ctx::NativeCtx;
 use crate::primitives::def::RegionEffect;
-use crate::primitives::spec::{Kind, Mode, Spec};
+use crate::primitives::spec::{Kind, Mode, Place, Spec};
 use crate::signals::Signal;
 use crate::value::fiber::{
     Fiber, FiberStatus, SignalBits, SIG_ERROR, SIG_OK, SIG_RESUME, SIG_YIELD,
@@ -236,6 +236,11 @@ primitive! {
         aliases: &["fiber"],
         effect: RegionEffect::Fresh,
         ret: crate::primitives::def::RetType::Fiber,
+        // The fiber value holds the closure it runs.
+        spec: Some(
+            Spec::rest(&[Mode::Stored(Place::Result), Mode::Borrowed], Mode::Borrowed, Kind::Fresh)
+                .mutable(),
+        ),
     }
     "fiber/resume" => prim_fiber_resume {
         signal: Signal::of(SIG_ERROR.union(SIG_YIELD).union(SIG_RESUME)),

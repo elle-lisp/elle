@@ -1,6 +1,6 @@
 # A native in leek
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-02 -->
 
 Leek runs a Call of a native on copies of its arguments, checks the call against the native's `:spec`, and keeps what the `:spec` says.
 
@@ -12,10 +12,12 @@ and the file that holds each part of a native's call.
 Leek reads the native's `:spec` and `:embeds` from a table of natives in the form of
 `compile/primitives` ([the data form](../../docs/spec/form.md)). The module's
 function takes that table, and reads `compile/primitives` itself where its
-caller hands it none. A native that declares no `:spec` stops leek with
-`:no-spec`. A `:spec` with a crossing or a resumed parameter, or a payload
-result, stops leek with `:no-rule`, because leek runs a fiber only by the
-rules of the natives of a fiber below.
+caller hands it none. A native that declares by type runs under the signature
+its `:by-type` holds for the type of the copy of its first argument. A native
+with no `:spec` and no such signature stops leek with `:no-spec`. A `:spec`
+with a crossing or a resumed parameter, or a payload result, stops leek with
+`:no-rule`, because leek runs a fiber only by the rules of the natives of a
+fiber below.
 
 ## The copies
 
@@ -60,7 +62,7 @@ depth, a freed region included. A struct holds each key and each value, and a
 set each element. A leaf holds no item, so its copy holds what it held where it
 equals the value its region holds, and a leaf stored into fits whatever it
 became. A native that takes an element out of an
-argument fails the last row, because a `:spec` cannot say a removal yet. The
+argument fails the last row, because leek reads no `:takes` yet. The
 check proves a `:spec` wrong on the arguments of one call, and proves none
 right.
 
@@ -96,7 +98,7 @@ and any other value there raises.
 | Native | What leek does |
 |--------|----------------|
 | `fiber/new` | makes a fiber value over its closure and its mask, with the status `:new`, and writes its pointer. The closure stays borrowed until a Move |
-| `fiber/resume` | resumes the fiber with its second argument, or nil where the call hands none. A fiber that is neither `:new` nor `:paused` raises |
+| `fiber/resume` | writes the fiber value's payload into `:out` where the call names one, then resumes the fiber with its second argument, or nil where the call hands none. A fiber that is neither `:new` nor `:paused` raises |
 | `fiber/value` | writes the payload |
 | `fiber/status` | writes the status |
 

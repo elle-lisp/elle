@@ -1,13 +1,15 @@
-// audited: 2026-11-22
+// audited: 2026-12-02
 //! What a binding a destructuring pattern writes proves: nothing its `nil`
 //! placeholder says.
 //!
 //! src/hir/overview.md
 //! docs/impl/typeinfer.md
 
-use super::{compile_typed, TypeInfo};
+use super::prune::has_keyword_arm;
+use super::{compile_fhir, compile_typed, TypeInfo};
 use crate::hir::types::{TyId, TypeInterner};
 use crate::hir::{BindingArena, Hir, HirId, HirKind};
+use crate::symbol::SymbolTable;
 use crate::value::SymbolId;
 
 /// The inferred type of every read of the binding named `name`.
@@ -44,6 +46,28 @@ fn a_destructured_binding_is_not_its_nil_placeholder() {
     assert!(
         reads.iter().all(|t| *t != TypeInterner::NIL),
         "{src}: a read of lo is typed by the placeholder: {reads:?}"
+    );
+}
+
+/// The dead-arm prune of a `(match (type-of n) …)` keeps every arm when a
+/// file-level pattern binds `n`: the placeholder is not `n`'s one initializer.
+///
+/// The counter-factual: the prune read the placeholder as the value `n` is
+/// bound to once, proved `:nil`, and deleted the `:integer` arm, so the match
+/// answered `:other` for 5. `each` over such a binding kept its error arm
+/// alone, and raised "not a sequence" for an array.
+#[test]
+fn a_destructured_binding_keeps_every_arm_of_its_dispatch() {
+    let src = "(def [n] [5]) (match (type-of n) :integer :int :string :str _ :other)";
+    let mut symbols = SymbolTable::new();
+    let (hir, _arena) = compile_fhir(src, &mut symbols);
+    assert!(
+        has_keyword_arm(&hir, "integer"),
+        "{src}: the placeholder deleted the :integer arm"
+    );
+    assert!(
+        has_keyword_arm(&hir, "string"),
+        "{src}: the placeholder deleted the :string arm"
     );
 }
 

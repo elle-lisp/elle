@@ -1,7 +1,7 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# A Call of a native in leek: run it on a deep copy of each argument, check the call against its :spec, and keep what the :spec says.
-# src/leek/natives.md
+(elle/epoch 22)
+; audited: 2026-12-02
+; A Call of a native in leek: run it on a deep copy of each argument, check the call against its :spec, and keep what the :spec says.
+; src/leek/natives.md
 
 (fn [&opt table]
   (def {:pointer? pointer?
@@ -15,7 +15,7 @@
   (def {:mode-of mode-of :region-of region-of :parts parts :fitting fitting}
     ((import "./check")))
 
-  # A caller that hands no table reads the natives of the host.
+  ; A caller that hands no table reads the natives of the host.
   (def natives (if (nil? table) (compile/primitives) table))
 
   (defn fiberless? [spec]
@@ -44,12 +44,18 @@
     (def entry (first (filter (fn [e] (%identical? (get e :fn) f)) natives)))
     (defn stop [reason]
       (s:stop reason :native (get entry :name)))
-    (def spec (get entry :spec))
-    (when (nil? spec) (stop :no-spec))
-    (unless (fiberless? spec) (stop :no-rule))
+    (def declared (get entry :spec))
+    (def by-type (get entry :by-type))
+    (when (and (nil? declared) (nil? by-type)) (stop :no-spec))
+    (unless (or (nil? declared) (fiberless? declared)) (stop :no-rule))
     (def copies @{})
     (def host (hosting heap copies stop))
     (def args (->array (map host vals)))
+    ; A native that declares by type reads the signature for its first
+    ; argument's type, which its copy has.
+    (def spec (or declared (get by-type (type-of (get args 0)))))
+    (when (nil? spec) (stop :no-spec))
+    (unless (fiberless? spec) (stop :no-rule))
     (def fits? (fitting heap spec vals copies))
     (def [ok? r] (protect (apply f args)))
     (unless ok? (s:raise :host r))

@@ -1,6 +1,6 @@
 # Hand-over at last use, in Datalog
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-12-01 -->
 
 Where a jump hands its value to a block parameter, and where the parameter is read out of the value, as Datalog that runs on proof.
 
@@ -31,9 +31,9 @@ read out of `later` on one path and out of `now` on the other. Both are
 containers, so `r` has one state, and both wait for its use.
 
 Where one arm hands over a fresh value and the other reads one, as in `kv`, the
-parameter has two states at the join, and the Join rule's target refuses it.
-So does a loop that starts from a value used after the loop, as in `lv`, since
-each later pass hands over a fresh value:
+parameter has two states at the join. So does a loop that starts from a value
+used after the loop, as in `lv`, since each later pass hands over a fresh
+value. [Split](split.md) runs the steps after each such join once per state:
 
 ```lisp
 (fn []
@@ -113,7 +113,7 @@ each later pass hands over a fresh value:
                  handed-over)))
 
   (def lv (fence 'lv
-    :doc "A loop that starts from a value used after it is refused at its head."
+    :doc "A loop that starts from a value used after it has two states at its head."
     :source "(defn lv [c]
   (def v (array 1))           ; 0  v is made
   (def @x v)                  ; 1  v jumps to x

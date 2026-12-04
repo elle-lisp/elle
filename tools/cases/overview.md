@@ -1,6 +1,6 @@
 # The case runner
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-02 -->
 
 Runs a leek test file case by case: each assertion prints PASS or FAIL, and a time limit stops a run that loops.
 
@@ -10,7 +10,8 @@ each case that its test's header names. This tool shows every case of one run.
 
 | File | What it holds |
 |------|---------------|
-| [cases.lisp](cases.lisp) | The copy of a test file, the child that runs it, and the answer of a run |
+| [cases.lisp](cases.lisp) | The child that runs a test file, and the answer of a run |
+| [child.lisp](child.lisp) | The program the child runs: the test file and its helper modules, read as syntax |
 | [main.lisp](main.lisp) | The program `make leek-cases` runs |
 
 [cases.lisp](../../tests/lang/cases.lisp) holds the tests.
@@ -38,21 +39,34 @@ The lines stand in the order the file runs its assertions, among the lines the
 file prints itself. The tool exits 0 where the file runs to its end and every
 case passes, and 1 otherwise.
 
-## The copy
+## The child
 
-The tool runs a copy of the file in a child: the `elle` that runs the tool.
-The child reads the copy from its standard input, so the tool writes no file.
-The copy differs from the file in four ways:
+The tool runs the test file in a child: the `elle` that runs the tool, on
+[child.lisp](child.lisp). The child joins no text and writes no file. It reads
+the test file with `compile/read-forms`, under the epoch the file declares. It
+compiles the forms with `compile/whole-module-syntax` under the file's path,
+so an import resolves from the file's directory, and an error names the
+file's own line.
 
-| The file has | The copy has |
-|--------------|--------------|
-| `(assert c m)` | a form that prints the case's line, and raises nothing |
-| `(include-file "p")` | the text of the file that `p` names, changed as this table says |
-| `(import "./p")` or `(import "../p")` | an import of that file by its absolute path |
-| an include of leek's helpers | the stand-ins below, after the helpers |
+Before it compiles them, the child rewrites each `(assert c m)` in the forms
+as a form that prints the case's line and raises nothing. A quoted form stays
+data.
 
-An include and a relative import each name a path from the directory of the
-file that holds them, and the copy has no directory.
+## Helper modules
+
+A test file imports its helpers as modules ([modules](../../docs/modules.md)).
+The child answers each import through a loader of its own. A module under the
+test file's directory, or under the directory of leek's helpers, loads from
+its syntax. The child reads that syntax under the module's own epoch and
+rewrites its assertions as above. So an assertion inside a helper prints a
+line too. Any other import loads as `import/load` loads it.
+
+A file that `include-file` splices in compiles as written, so its assertions
+raise.
+
+The child wraps the value of leek's helpers module,
+[helpers.lisp](../../tests/lang/leek/helpers.lisp), so that each call of it
+answers these stand-ins:
 
 | Name | Its stand-in |
 |------|--------------|
@@ -60,7 +74,7 @@ file that holds them, and the copy has no directory.
 | `refusal-of` | answers the `:err` of the answer its thunk gives, or `{:error :none}` |
 
 So a leek error fails each case that reads its run, and the cases after it
-still run.
+still run. The helpers' own functions, such as `stop-of`, call leek itself.
 
 ## What ends a run early
 

@@ -1,6 +1,6 @@
 # The rules in Datalog
 
-<!-- audited: 2026-11-23 -->
+<!-- audited: 2026-12-01 -->
 
 The facts the ownership rules read from a function in kernel form, and the rules of who owns each value, as Datalog that runs on proof.
 
@@ -35,6 +35,7 @@ value, the release of `[:out p]` frees nothing.
 | `capture(x, k, p)` | step `p` makes the closure `k`, which captures the value `x` |
 | `pass(y, x, p)` | step `p` hands the value `y` to `x`: a jump to the parameter `x` of the block it enters, a call to its result `x`, or a call that sinks `y` into its callee |
 | `operand(x, v, p)` | step `p` makes the value `v` with the value `x` as an operand |
+| `copy(s, v, p)` | step `p` makes the value `v` a copy of the container `s`, so `v` holds what `s` holds |
 | `immutable(v)` | the value `v` is immutable |
 | `immediate(v)` | the value `v` is an immediate |
 | `use(v, p)` | step `p` uses the value `v`, and `use(x, a) :- capture(x, k, a).`: the step that makes a closure uses each value it captures |
@@ -73,8 +74,8 @@ So the region of `v` dies with the region of `c` when the chain of owners of
 A loop parameter names one value on each pass. The old value does not cross the
 back edge, and a new value read out of the old one keeps the old one's owner.
 The second Recur clause and the Made anew clause negate `owned` through
-themselves, so the fence reads them as `passed(x, p)`, which drops each owner
-`x` has at `p`: a pass to `x`, or a step that makes `x` or takes it out.
+themselves, so the fence reads them as `passed(x, p)`. That relation drops each
+owner `x` has at `p`: a pass to `x`, or a step that makes `x` or takes it out.
 A document that derives `moved` from facts alone passes each one in the facts
 as `:moved`.
 

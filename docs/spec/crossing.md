@@ -1,6 +1,6 @@
 # Crossing a fiber, in Datalog
 
-<!-- audited: 2026-11-23 -->
+<!-- audited: 2026-12-04 -->
 
 How an emit and a resume move a value to another fiber, and which crossings are refused, as Datalog that runs on proof.
 
@@ -27,19 +27,25 @@ an argument.
 | Crossing a fiber | `refused(y, p) :- cross(y, p), capture(x, y, a), not store(x, y, a).` |
 
 A step that passes a value to another fiber ends its fiber's hold. It is
-refused in four cases: its fiber does not own the value, the value is live
-after the step, the value borrows from a value that stays, or a capture of the
-value is not a store. An immediate needs no owner and crosses as a copy, so
-neither of the first two cases refuses it.
+refused in four cases:
 
-The other fiber's hold is not nested inside this one's, so a crossing is a
-move. The pass ends the hold, as a sink does, and nothing reads `[:cross p]`,
-so this fiber holds no release for the value. A value borrows from `x` where
-`x` would stay live if the value alone were used after the step. The probe step
-`[:on p]` adds that use, so every wait rule decides it, as in
-[Owner not passed](owner.md). A closure that borrows a mutable capture adds no
-wait, so the last clause reads the captures. A late capture is a store, and
-moves with the closure.
+- its fiber does not own the value;
+- the value is live after the step;
+- the value borrows from a value that stays;
+- a capture of the value is not a store.
+
+An immediate needs no owner and crosses as a copy, so neither of the first two
+cases refuses it.
+
+An emit hands its value to a hold that is not nested inside this one's, so it
+moves the value. A resume moves its value too, even into a fiber value this
+fiber owns, because the child owns its emit's result on every path. The pass
+ends the hold, as a sink does, and nothing reads `[:cross p]`,
+so this fiber holds no release for the value. The probe step `[:on p]` adds a
+use of the value alone, and so decides what it borrows from
+([the principles](principles.md)). A closure that borrows a mutable capture
+adds no wait, so the last clause reads the captures. A late capture is a
+store, and moves with the closure.
 
 An emit makes its result, as an eval does: the resume that answers it moved
 the value here, so `alloc(r, p)` holds for it. [Payload](payload.md) says what
@@ -50,13 +56,14 @@ In `drive`, the resume at step 1 moves `w` to the child, and the emit at step 3
 moves `a` to the parent. Neither has a release here, and `s`, which the parent
 resumes with, is released at once.
 
-Only a value's owner can move it, and a parameter carries no owner fact. So the
-lent instance of `produce` refuses its emit. A call at the last use of its
-argument sinks it, under the Sink rule, and names the sunk instance. That
-instance owns `x` from its entry, so its emit is accepted.
+A parameter carries no owner fact, so the lent instance of `produce` refuses
+its emit. A call at the last use of its argument sinks it, under the Sink
+rule, and names the sunk instance. That instance owns `x` from its entry, so
+its emit is accepted.
 
 In `ua`, `w` is used after the resume moves it, while the child may already
-have released it. In `sh`, the pair `v` borrows `x` out of `m`, which stays
+have released it. `uo` makes the fiber value it resumes, and its use of `w` is
+refused too. In `sh`, the pair `v` borrows `x` out of `m`, which stays
 here. In `kc`, the closure `k` borrows `a`, which is used after the emit, so
 the capture is not late. In `km`, the last use of `a` comes before the emit, so
 the capture is late, and `a` moves with `k`. In `yn`, the immediate `n` crosses
@@ -79,7 +86,7 @@ and is returned after:
     (put all :pass (concat (get all :pass [])
                            (map (fn [[y p]] [y [:cross p] p]) (get facts :cross [])))))
 
-  (defn cross-refusals [facts & waits]
+  (defn refused-crossings [facts & waits]
     "refused(y, p) as [y p], under the Crossing a fiber rule, read from the facts crossing
      returns and a probe pass with WAITS."
     (def all (crossing facts ...waits))
@@ -109,6 +116,11 @@ and is returned after:
     (def capturing (proof:join borrowed (proof:relation cross) (fn [y _ p] [y p])))
     (proof:elements (proof:relation (concat (proof:elements unowned) (proof:elements after)
                                             borrowing (proof:elements capturing)))))
+
+  (defn cross-refusals [facts & waits]
+    "refused(y, p) as [y p] for FACTS under WAITS, as refused-crossings derives it."
+    ; Each clause joins cross(y, p), so where no step crosses, none holds.
+    (if (empty? (get facts :cross [])) [] (refused-crossings facts ...waits)))
 
   (def drive (fence 'drive
     :doc "Each value drive passes on is its fiber's to move, and has no release in drive."
@@ -147,6 +159,19 @@ and is returned after:
             :cross [[:w 1]]
             :use   [[:f 1] [:w 1] [:w 2]]}
     :check (fn [ua] (= [[:w 1]] (cross-refusals ua)))))
+
+  (def uo (fence 'uo :doc "A value used after it crosses into a fiber value the function owns is refused."
+    :source "(defn uo [g]
+  (def f (fiber/new g |:yield|))   ; 0  f is made
+  (def w @[1])                    ; 1  w is made
+  (fiber/resume f w)              ; 2  w crosses, and f is resumed
+  (length w))                     ; 3  w is used   4  the exit"
+    :facts {:next   (steps 4)
+            :alloc  [[:f 0] [:w 1]]
+            :resume [[:f 2]]
+            :cross  [[:w 2]]
+            :use    [[:f 2] [:w 2] [:w 3]]}
+    :check (fn [uo] (= [[:w 2]] (cross-refusals uo)))))
 
   (def sh (fence 'sh :doc "A value that borrows from one that stays is refused."
     :source "(defn sh []
@@ -203,7 +228,7 @@ and is returned after:
             :use       [[:x 0] [:n 1] [:n 2]]}
     :check (fn [yn] (empty? (cross-refusals yn)))))
 
-  {:crossing crossing :cross-refusals cross-refusals :fences [drive produce ua sh kc km yn]})
+  {:crossing crossing :cross-refusals cross-refusals :fences [drive produce ua uo sh kc km yn]})
 ```
 
 ## Not written yet

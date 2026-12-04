@@ -1,6 +1,6 @@
 # The census
 
-<!-- audited: 2026-11-28 -->
+<!-- audited: 2026-11-30 -->
 
 The census compares each spec fence's hand facts with glean's facts of its program, and counts each mismatch by its cause.
 
@@ -44,7 +44,7 @@ explains it:
 |-------|--------------------|
 | `:constructor` | `@[]`, `(array x)` and `(list …)` lower to a call of a native whose `:spec` result is `:fresh`. The hand facts write that value's `alloc` alone, and glean gives the call beside its `alloc` |
 | `:hoisted` | A literal such as `(array 1 2)` arrives as a synthetic capture, so the function makes nothing |
-| `:unruled` | A kind with no rule, or a call of a native with no `:spec`, gives no `store`, `read` or `remove` fact. `get`, `first`, `rest` and `length` declare nothing |
+| `:unruled` | A kind with no rule, or a call of a native with no `:spec`, gives no `store`, `read` or `remove` fact. `get`, `rest` and `length` declare nothing, and glean reads no `:by-type`, so `first` is unruled too |
 | `:error-path` | `push`, `put` and a compare inline into a type dispatch, whose error emit makes values the hand facts lack |
 | `:grafted` | A function defined in the same source is inlined, so its call disappears, and the values its body makes are glean's alone |
 | `:unnamed` | The hand facts name a value by a letter, and glean names it by its register, its slot, or a binding a grafted callee brings, so it counts in each answer alone |
