@@ -1,15 +1,15 @@
-// audited: 2026-11-30
+// audited: 2026-12-03
 //! Pointer → region classification: the resolution behind every runtime RC decision.
 //!
 //! docs/impl/region/generations.md
 //!
 //! `region_of_ptr` answers `arena::region_of`, with the debug-build stale
-//! check. `owning_region` answers the allocation funnel, the free cascade and
-//! the mint-scope reclaim, which must not generation-check. Both read the
+//! check. `owning_region` answers every caller that must not generation-check,
+//! and every caller that asks whether a value is this store's. Both read the
 //! interval table before the page-base walk, so a pointer into a hydrated
 //! image never reads a page header (docs/impl/image/hydration.md).
 
-use super::super::regionpool::{header_of_page_ptr, region_of_page_ptr, PageStamp};
+use super::super::regionpool::{find_header, FoundHeader, PageStamp};
 use super::*;
 use std::ops::Range;
 
@@ -92,13 +92,6 @@ impl RegionStore {
         (!hull.is_empty()).then_some(hull)
     }
 
-    /// Check if a pointer is owned by any region in this store.
-    pub fn owns(&self, ptr: *const ()) -> bool {
-        self.regions
-            .iter()
-            .any(|r| r.as_ref().is_some_and(|e| e.pool.owns(ptr)))
-    }
-
     /// Region id of the page `ptr` points into (0 = no region page): the funnel
     /// through which every runtime RC decision classifies a value's region
     /// (docs/impl/region/generations.md).
@@ -118,12 +111,15 @@ impl RegionStore {
         }
         // SAFETY: `ptr` is a heap value's payload, so it points into a region
         // page of this store or another, each with a header at its base.
-        let (rid, stamp) = unsafe { header_of_page_ptr(ptr, self.pool.initial_page_size()) };
-        if rid >= 2 && self.region_owns(rid, ptr) {
+        let Some(found) = (unsafe { find_header(ptr, self.pool.initial_page_size()) }) else {
+            return 0;
+        };
+        let rid = found.region_id;
+        if rid >= 2 && self.region_owns(found, ptr) {
             return rid;
         }
-        if cfg!(debug_assertions) && rid >= 2 && stamp.store == self.store_id {
-            self.panic_if_stale(ptr, rid, stamp);
+        if cfg!(debug_assertions) && rid >= 2 && found.stamp.store == self.store_id {
+            self.panic_if_stale(ptr, rid, found.stamp);
         }
         rid
     }
@@ -131,22 +127,21 @@ impl RegionStore {
     /// The live region of this store that owns `ptr`, or 0 when none does.
     ///
     /// The resolver behind the allocation funnel's edge record, the free
-    /// cascade's scan and fiber discharge, and the mint-scope reclaim. Like
-    /// `region_of_ptr`, it reads the interval table before the page-base walk.
-    /// It reads no generation, because teardown legitimately meets a value whose region
-    /// is already gone, and it answers that value with 0. Ownership, not
-    /// liveness alone, decides: a foreign pointer whose page header names a
-    /// live local id resolves to 0, whenever it is asked.
+    /// cascade's scan and fiber discharge, the mint-scope reclaim, an I/O hold
+    /// and a code pin. Like `region_of_ptr`, it reads the interval table before
+    /// the page-base walk. It reads no generation, because teardown
+    /// legitimately meets a value whose region is already gone, and it answers
+    /// that value with 0. Ownership, not liveness alone, decides: a foreign
+    /// pointer whose page header names a live local id resolves to 0, whenever
+    /// it is asked.
     pub(crate) fn owning_region(&self, ptr: *const ()) -> u32 {
         if let Some(rid) = self.image_region_of(ptr as usize) {
             return rid;
         }
         // SAFETY: as in `region_of_ptr`.
-        let rid = unsafe { region_of_page_ptr(ptr, self.pool.initial_page_size()) };
-        if rid >= 2 && self.region_owns(rid, ptr) {
-            rid
-        } else {
-            0
+        match unsafe { find_header(ptr, self.pool.initial_page_size()) } {
+            Some(found) if found.region_id >= 2 && self.region_owns(found, ptr) => found.region_id,
+            _ => 0,
         }
     }
 
@@ -193,13 +188,32 @@ impl RegionStore {
         );
     }
 
-    /// Whether this store's region `rid` is live and `ptr` falls inside one of
-    /// its pages. A mid-page false header names a region that does not own
-    /// `ptr`, so this predicate rejects it.
-    fn region_owns(&self, rid: u32, ptr: *const ()) -> bool {
-        self.regions
-            .get(rid as usize)
+    /// Whether the region `found` names is a live region of this store and
+    /// `found` is the base of one of its pages, which then holds `ptr`. One
+    /// lookup: a forged base mid-page is in no region's set, even the one it
+    /// names, so this predicate rejects it.
+    #[cfg_attr(not(debug_assertions), allow(unused_variables))]
+    fn region_owns(&self, found: FoundHeader, ptr: *const ()) -> bool {
+        let Some(entry) = self
+            .regions
+            .get(found.region_id as usize)
             .and_then(|slot| slot.as_ref())
-            .is_some_and(|e| e.pool.owns(ptr))
+        else {
+            return false;
+        };
+        let held = entry.pool.holds_base(found.base);
+        #[cfg(debug_assertions)]
+        if held != entry.pool.owns(ptr) {
+            panic!(
+                "region {}'s page bases {} {:#x}, but a scan of its pages says it \
+                 {} {ptr:?}: a forged page base mid-page, or a page the set missed \
+                 (docs/impl/region/generations.md)",
+                found.region_id,
+                if held { "hold" } else { "lack" },
+                found.base,
+                if held { "does not own" } else { "owns" },
+            );
+        }
+        held
     }
 }

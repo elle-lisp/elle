@@ -1,6 +1,6 @@
 # fiberheap
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-03 -->
 
 The per-VM heap: the physical region allocator, its page cache, and the two ways a region is reclaimed.
 
@@ -26,7 +26,9 @@ is reclaimed.
 - It records every cross-region reference when the reference is made, in
   `outgoing`, so a free walks an edge table and never scans heap content.
 - It resolves a pointer to its region: through the interval table for a
-  hydrated image, and through the page-base walk for every other page.
+  hydrated image, and through the page-base walk for every other page. The
+  region the walk names confirms the page base in its set of page bases, so a
+  resolution costs the same however many regions and pages the heap holds.
 - It runs destructors, and stamps and checks each page's identity.
 - It moves a sealed region out of the store into a parcel, and builds a
   region from a parcel's pages ([parcel](../../../docs/impl/send/parcel.md)).
@@ -98,3 +100,6 @@ claimed is never checked. The cascade resolves pointers through
    pool and leaves with its pages, so a recycled id starts without one. The
    store removes the region from the interval table when it releases the
    pages, and recomputes the hull from the entries left.
+8. A pool's set of page bases holds the base of every page it claimed or
+   attached, and nothing else. A hydrated image's pages stay out of it, because
+   the interval table answers for them. `teardown` and `hand_over` empty it.

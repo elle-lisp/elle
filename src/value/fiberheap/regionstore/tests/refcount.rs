@@ -1,4 +1,4 @@
-// audited: 2026-10-23
+// audited: 2026-12-03
 //! Reference-count tests: what a decref frees, how far a cascade reaches, and
 //! what a release that ran twice reports.
 //!
@@ -216,17 +216,6 @@ fn teardown_all_clears_everything() {
     store.alloc_obj(rr(3), cons_obj());
     store.teardown_all();
     assert_eq!(store.total_obj_count(), 0);
-}
-
-#[test]
-fn owns_detects_region_pointers() {
-    let mut store = RegionStore::default();
-    let v = store.alloc_obj(rr(4), cons_obj());
-    let ptr = v.as_heap_ptr().unwrap();
-    assert!(store.owns(ptr));
-
-    let x: i64 = 42;
-    assert!(!store.owns(&x as *const _ as *const ()));
 }
 
 #[test]

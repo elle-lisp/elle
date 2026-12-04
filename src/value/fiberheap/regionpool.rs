@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-03
 //! Per-region storage with dual-ended page layout.
 //!
 //! docs/impl/region/model.md
@@ -21,7 +21,8 @@
 //!
 //! The 16-byte page header — the region id, the `(generation, store)` stamp,
 //! and the self-validating size tag — lives in `header.rs` beside the masked
-//! walk that reads it from a pointer. `image.rs` adopts a hydrated image's pages
+//! walk that reads it from a pointer, and `bases.rs` keeps the set of page bases
+//! that confirms what the walk found. `image.rs` adopts a hydrated image's pages
 //! and reports the layouts a dump copies, and `parcel.rs` hands a sealed
 //! region's pages over and takes them.
 //!
@@ -36,13 +37,15 @@ use crate::value::heap::HeapObject;
 use crate::value::region_slice::RegionSlice;
 use crate::value::Value;
 
+mod bases;
 mod header;
 mod image;
 mod parcel;
 
+use bases::PageBases;
+pub(crate) use header::{find_header, region_of_page_ptr, FoundHeader, PageStamp, HEADER_SIZE};
 #[cfg(test)]
-pub(crate) use header::header_if_valid;
-pub(crate) use header::{header_of_page_ptr, region_of_page_ptr, PageStamp, HEADER_SIZE};
+pub(crate) use header::{header_if_valid, header_of_page_ptr};
 pub(crate) use image::PageLayout;
 pub(crate) use parcel::Detached;
 
@@ -77,12 +80,6 @@ impl RegionPage {
         };
         rp.stamp_for(region_id, stamp);
         rp
-    }
-
-    #[inline]
-    #[allow(dead_code)]
-    fn remaining(&self) -> usize {
-        self.data_cursor.saturating_sub(self.obj_cursor)
     }
 
     /// Check if there's space for a HeapObject and return the write pointer.
@@ -143,13 +140,6 @@ impl RegionPage {
         let dirty = PageDirty::new(HEADER_SIZE..self.obj_cursor, self.data_cursor..len);
         pool.release(self.page, dirty);
     }
-
-    /// Check if a pointer falls within this page.
-    fn contains(&self, ptr: *const u8) -> bool {
-        let base = self.page.as_ptr() as usize;
-        let addr = ptr as usize;
-        addr >= base && addr < base + self.page.len()
-    }
 }
 
 /// The pages a hydrated image mapped: the interval they tile, and how many of
@@ -162,6 +152,8 @@ struct ImageSpan {
 /// Per-region storage: owns pages, tracks objects needing Drop.
 pub(crate) struct RegionPool {
     pages: Vec<RegionPage>,
+    /// The base of each page in `pages` but an image's.
+    bases: PageBases,
     region_id: u32,
     /// The `(generation, store)` stamp written into every page header this
     /// pool claims (docs/impl/region/generations.md). Fixed for the pool's
@@ -201,6 +193,7 @@ impl RegionPool {
     ) -> Self {
         RegionPool {
             pages: Vec::new(),
+            bases: PageBases::default(),
             region_id,
             stamp,
             obj_count: 0,
@@ -216,7 +209,10 @@ impl RegionPool {
     /// keeping their capacity (docs/impl/region/ownership.md).
     pub fn reuse(&mut self, region_id: u32, stamp: PageStamp, initial_page_size: usize) {
         debug_assert!(
-            self.pages.is_empty() && self.obj_count == 0 && self.image.is_none(),
+            self.pages.is_empty()
+                && self.bases.is_empty()
+                && self.obj_count == 0
+                && self.image.is_none(),
             "reuse: region {} still holds pages or objects",
             self.region_id
         );
@@ -228,6 +224,7 @@ impl RegionPool {
     /// Hold room for at least `n` of each of this pool's lists.
     pub fn reserve(&mut self, n: usize) {
         self.pages.reserve(n);
+        self.bases.reserve(n);
         self.dtors.reserve(n);
         self.ref_objs.reserve(n);
     }
@@ -236,6 +233,7 @@ impl RegionPool {
     pub fn room(&self) -> usize {
         self.pages
             .capacity()
+            .max(self.bases.capacity())
             .max(self.dtors.capacity())
             .max(self.ref_objs.capacity())
     }
@@ -344,6 +342,7 @@ impl RegionPool {
         for rp in self.pages.drain(..) {
             rp.release_into(pool);
         }
+        self.bases.clear();
         self.image = None;
         let freed = self.obj_count;
         self.obj_count = 0;
@@ -354,6 +353,7 @@ impl RegionPool {
     fn add_page(&mut self, pool: &mut PagePool) {
         let page = pool.claim(self.next_page_size);
         let claimed = page.len();
+        self.bases.insert(page.as_ptr() as usize);
         self.pages
             .push(RegionPage::new(page, self.region_id, self.stamp));
         if self.trace.load(std::sync::atomic::Ordering::Relaxed) & crate::config::trace_bits::PAGES

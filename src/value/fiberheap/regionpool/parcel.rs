@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-03
 //! A region pool's parcel side: the slot reserved for a carried value, and a sealed region's pages handed over and taken.
 //!
 //! docs/impl/send/parcel.md
@@ -106,6 +106,7 @@ impl RegionPool {
     /// empty for the region it serves next.
     pub(crate) fn hand_over(&mut self) -> Detached {
         debug_assert!(self.image.is_none(), "a hydrated image never detaches");
+        self.bases.clear();
         Detached {
             pages: take(&mut self.pages),
             dtors: take(&mut self.dtors),
@@ -130,6 +131,7 @@ impl RegionPool {
                 page.page.len(),
             );
             page.stamp_for(self.region_id, self.stamp);
+            self.bases.insert(page.page.as_ptr() as usize);
             self.pages.push(page);
         }
         self.dtors = detached.dtors;

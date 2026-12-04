@@ -1,6 +1,6 @@
 # Region generations: stale derefs detonate in debug builds
 
-<!-- audited: 2026-10-24 -->
+<!-- audited: 2026-12-03 -->
 
 The per-region generation counter and page stamps that turn a stale region deref
 into a debug-build panic at the deref site.
@@ -61,16 +61,21 @@ a false header that yields a garbage `(region_id, stamp)`. The magic makes that
 ~`1/2^32` instead of ~`1/256`.
 
 `region_of_ptr` prefers ownership over the magic. A candidate base whose header
-names a live region of *this* store that genuinely *owns* the pointer is the
-authoritative answer, and the walk stops there. A header that validates but
-owns nothing also stops the walk. It is a real base of a foreign store or of a
-region since freed, and masking further would mask *below* this page, into
-memory nothing mapped. So its id is the fallback answer.
+names a live region of *this* store that *owns* the pointer is the
+authoritative answer, and the walk stops there. Ownership is one lookup: each
+region keeps the set of the bases of the pages it claimed or attached, and the
+base the walk validated must be in the named region's set. A header that
+validates but owns nothing also stops the walk. It is a real base of a foreign
+store or of a region since freed, and masking further would mask *below* this
+page, into memory nothing mapped. So its id is the fallback answer.
 
-The allocation funnel and the free-time cross-ref scan resolve through
-`owning_region` instead, which
-reads the same table and takes the same walk with no generation check. It
-answers no region where no live region of this store owns the pointer.
+Every other caller resolves through `owning_region`, which reads the same table
+and takes the same walk with no generation check. It answers no region where no
+live region of this store owns the pointer, so it also says whether a value is
+this store's at all: the allocation funnel, the free-time scan, an I/O hold and
+a code pin ask it. Its cost does not grow with the regions or pages the store
+holds. The walk reads below the pointer, so it takes only a pointer into some
+store's region page, which every heap value is.
 
 ### Every byte the magic screens has to be written
 
@@ -121,13 +126,14 @@ Memcheck is the oracle for both rules:
 of a boot on both standard-library paths, and its ledger pins every one at
 zero.
 
-The free-time cross-ref scan is where a forged base costs the most and says the
-least. It resolves a pointer through this same walk and then filters the answer
-by ownership. So the scan drops a forged id, and the real cross-region edge
-behind it goes with the id, while the table recorded at allocation still
-carries the edge. In a debug build the edge-table oracle reports the
-disagreement at the free ([ownership.md](ownership.md)). In a release build
-the edge is never released, and the target region is held to teardown.
+The free-time cross-ref scan is where a forged base costs the most. It resolves
+a pointer through this same walk, and no set holds a forged base, even one that
+names the region it lies in. So the scan drops the id, and the real
+cross-region edge behind it goes with the id, while the table recorded at
+allocation still carries the edge. A debug build checks each set lookup against
+a scan of the region's pages, and panics at the lookup that met the forged
+base. In a release build the edge is never released, and the target region is
+held to teardown.
 
 `ensure_raw` carries an **always-on backstop**. The generation and ownership
 checks above are debug-only or bound to a store, so a release path could still
@@ -158,11 +164,7 @@ N × `size_of::<Option<RegionEntry>>()`, about a twentieth as much. Set
 permits, and the table at that bound stays within what the same machine can
 allocate. At `1 << 28` that is 1 TiB of pages against a ~56 GB table.
 
-Do not read the bound as "no program can want this much memory". A machine
-large enough to host such a program is the same machine that can allocate the
-table, so the bound tracks the hardware. A smaller constant makes the table
-cheaper only by moving the tripwire into the range where real programs live. On
-a machine too small for the table, the allocator still aborts first. That is
+On a machine too small for the table, the allocator still aborts first. That is
 why the assertion message names id exhaustion beside corruption rather than
 asserting the second.
 

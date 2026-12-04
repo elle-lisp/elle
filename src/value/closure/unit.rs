@@ -1,4 +1,4 @@
-// audited: 2026-12-02
+// audited: 2026-12-03
 //! `CodeUnit` and `CodePin`: the Rust-held references to a code region — a compile's own, and a cache entry's.
 //!
 //! docs/impl/region/template.md
@@ -141,11 +141,7 @@ impl CodePin {
     /// Pin the code region `t`'s payload lives in, on `heap`.
     pub(crate) fn of(heap: &mut FiberHeap, t: &ClosureTemplate) -> CodePin {
         let backing = Value::from_heap_ptr(t.payload_backing(), crate::value::repr::TAG_ARRAY);
-        let region = if heap.value_in_region_store(backing) {
-            RuntimeRegion::new(heap.region_of_ptr(t.payload_backing()))
-        } else {
-            None
-        };
+        let region = heap.owning_region_of(backing);
         if let Some(region) = region {
             heap.hold_code(region, false);
         }

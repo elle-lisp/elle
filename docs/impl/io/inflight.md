@@ -1,6 +1,6 @@
 # An operation in flight
 
-<!-- audited: 2026-11-20 -->
+<!-- audited: 2026-12-03 -->
 
 What a submitted I/O operation holds and owns, and how it ends when the fiber that asked is gone.
 
@@ -58,6 +58,11 @@ the subtree's fate hangs on. For a `Counted` operand the root is the region
 itself and nothing changes; for an `Owned` one the root is what a count can
 still reach. `FiberHeap::reclaim_root` is the walk, and `release` lets go of the
 root it recorded, not of the region it started from.
+
+The walk starts from the region `FiberHeap::owning_region_of` answers, which
+costs the same however large the heap is
+([generations](../region/generations.md)). A value that no region of this heap
+owns, an immediate or another heap's, retains nothing.
 
 An operand really does arrive `Owned`. A connection accepted inside a process
 and handed to a per-connection `ev/spawn` is adopted into that activation's

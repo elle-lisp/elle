@@ -1,4 +1,4 @@
-// audited: 2026-10-23
+// audited: 2026-12-03
 // The store of an @set: its members in its container's region, grown by the
 // add funnel, owning nothing outside it.
 //
@@ -25,8 +25,7 @@ fn ints(ns: &[i64]) -> BTreeSet<Value> {
     ns.iter().map(|&n| Value::int(n)).collect()
 }
 
-/// A heap value at `ptr`, for the region store's ownership check, which reads
-/// nothing but the address.
+/// A heap value at `ptr`, for the region store's ownership check.
 fn address(ptr: *const Value) -> Value {
     Value::from_heap_ptr(ptr as *const (), TAG_ARRAY)
 }
@@ -39,9 +38,10 @@ fn members(set: Value) -> Vec<Value> {
         .collect()
 }
 
-// A `BTreeSet`'s node is a `malloc` the region store does not own. So the
-// ownership check fails first, and the page-header read beside it never runs
-// against a pointer with no header.
+// The trap: the ownership check walks the page headers below the pointer, and
+// a `BTreeSet`'s node is a `malloc` with no header. A store on the Rust heap
+// can fault here instead of failing the assertion, and it does not pass either
+// way.
 #[test]
 fn a_grown_set_store_lies_in_its_containers_region() {
     let h = TestHeap::new();
@@ -52,7 +52,7 @@ fn a_grown_set_store_lies_in_its_containers_region() {
     let read = set.set_mut_read().expect("an @set");
     let first: *const Value = read.iter().next().expect("a member");
     assert!(
-        h.heap().value_in_region_store(address(first)),
+        h.heap().owning_region_of(address(first)).is_some(),
         "a grown @set keeps its members outside every region of its heap"
     );
     assert_eq!(

@@ -1,4 +1,4 @@
-// audited: 2026-10-23
+// audited: 2026-12-03
 // The store of a @struct: its entries in its container's region, grown by the
 // put funnel, owning nothing outside it.
 //
@@ -53,9 +53,10 @@ fn entries(st: Value) -> Vec<(TableKey, Value)> {
     read.iter().map(|(k, v)| (*k, *v)).collect()
 }
 
-// A `BTreeMap`'s node is a `malloc` the region store does not own. So the
-// ownership check fails first, and the page-header read beside it never runs
-// against a pointer with no header.
+// The trap: the ownership check walks the page headers below the pointer, and
+// a `BTreeMap`'s node is a `malloc` with no header. A store on the Rust heap
+// can fault here instead of failing the assertion, and it does not pass either
+// way.
 #[test]
 fn a_grown_struct_store_lies_in_its_containers_region() {
     let h = TestHeap::new();
@@ -64,7 +65,7 @@ fn a_grown_struct_store_lies_in_its_containers_region() {
     let (_, first) = read.iter().next().expect("an entry");
     let at = Value::from_heap_ptr(first as *const Value as *const (), TAG_ARRAY);
     assert!(
-        h.heap().value_in_region_store(at),
+        h.heap().owning_region_of(at).is_some(),
         "a grown @struct keeps its entries outside every region of its heap"
     );
     assert_eq!(
