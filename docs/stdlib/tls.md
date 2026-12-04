@@ -1,6 +1,6 @@
 # tls
 
-<!-- audited: 2026-11-12 -->
+<!-- audited: 2026-12-04 -->
 
 TLS 1.2 and 1.3 client and server: the `elle-tls` plugin runs the state machine, and Elle code moves every byte.
 
@@ -21,8 +21,18 @@ module takes the plugin as its argument, `(import "plugin/tls")`:
 
 A function that moves bytes yields, because it does I/O: `connect`,
 `accept`, `read`, `read-line`, `read-all`, `write` and `close`.
-`server-config` and `alpn-protocol` do no I/O. `lines`, `chunks` and
-`writer` return a fiber, which yields when you resume it.
+`server-config`, `alpn-protocol` and `negotiated` do no I/O. `lines`,
+`chunks` and `writer` return a fiber, which yields when you resume it.
+
+## Key exchange
+
+A handshake prefers the hybrid group X25519MLKEM768. Its key stays secret
+while either X25519 or ML-KEM-768 holds, so a recorded session stays secret
+after a quantum computer breaks X25519. A peer without ML-KEM still connects,
+on a classical group. `negotiated` returns what a connection's handshake
+agreed: its version, cipher suite and key exchange, under IANA names. The
+[plugin's guide](https://github.com/elle-lisp/plugins/blob/main/tls/AGENTS.md)
+owns the struct.
 
 ## Data flow
 
