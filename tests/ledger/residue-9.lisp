@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-03
 ; The runner's residue ledger, part 9 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/lang/socket-options.lisp" :residue 0]
@@ -8,7 +8,7 @@
 ["tests/lang/spawn-eval.lisp" :residue 0]
 ["tests/lang/spawn-param.lisp" :residue 0]
 ["tests/lang/spawn-refusal.lisp" :residue 0]
-["tests/lang/spec.lisp" :residue 11691 :note
+["tests/lang/spec.lisp" :residue 13065 :note
  "a document under docs/spec that holds no fence adds 2 to the count"]
 ["tests/lang/spirv.lisp" :residue 0]
 ["tests/lang/splice.lisp" :residue 2]
