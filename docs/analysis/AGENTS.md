@@ -12,6 +12,7 @@ Up: [..](../AGENTS.md)
 - [budget.md](budget.md) — **Where subject-mixing begins, and the source cap it sets (2026-10-19)** The share of Elle's sources that do more than one job, by size, and the 2,500-token cap read off it.
 - [ci.md](ci.md) — **CI and Triage** CI structure and failure diagnosis.
 - [debugging.md](debugging.md) — **Debugging and introspection** How to print a program's values, inspect a closure, time work, read what the process cost, and trace a subsystem.
+- [gate.md](gate.md) — **The merge gate in CI** `All Checks Passed` passes a job that reported `success`, or one that a `Detect Changes` output skipped, and fails every other result.
 - [index.md](index.md) — **Analysis** Meta-analysis tools: testing, CI, debugging, semantic portraits, and the reports behind the source cap and the signal solver's engines.
 - [pages.md](pages.md) — **The site publish in CI** How a push to main builds the documentation site and publishes it to GitHub Pages.
 - [plugins.md](plugins.md) — **The plugins submodule in CI** How CI compiles the `plugins/` submodule, asserts what it built, and builds the plugins the language suite loads.

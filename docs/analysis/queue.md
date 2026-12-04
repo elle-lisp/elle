@@ -1,6 +1,6 @@
 # The merge queue in CI
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-04 -->
 
 The merge queue checks that a branch still passes once it merges with the main it lands on.
 
@@ -47,5 +47,5 @@ the workflow.
 
 [merge_queue.rs](../../tests/integration/merge_queue.rs) is the standing check
 that the queue runs QA and each of these passes once, that no job waits for
-another, and that the gate waits for every job. The gate fails on a job that
-failed or was cancelled, as the pull-request gate does ([ci](ci.md)).
+another, and that the gate waits for every job. The gate passes a run only
+when every queue job succeeded ([the merge gate](gate.md)).

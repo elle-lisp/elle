@@ -1,6 +1,6 @@
 # CI and Triage
 
-<!-- audited: 2026-12-02 -->
+<!-- audited: 2026-12-04 -->
 
 CI structure and failure diagnosis.
 
@@ -56,9 +56,7 @@ not for the matrix's hour. A gate that held the matrix until QA passed would add
 QA's length to every run that passes.
 
 The cancel stops every unfinished job, QA included, and each reports
-`cancelled`. So `All Checks Passed` fails on a job that failed or was
-cancelled, and passes one a `source` gate skipped
-([workflows.rs](../../tests/integration/workflows.rs)).
+`cancelled`, which fails `All Checks Passed` ([the merge gate](gate.md)).
 
 The prose checks run first inside QA. [prose.rs](../../tests/prose.rs) holds
 every stamped file to the parts of [the policy](../../DOCUMENTATION.md) a
@@ -327,11 +325,13 @@ standing check that every job recording a run uploads its store.
 `All Checks Passed` is the only status check branch protection requires
 ([BRANCH_PROTECTION.md](../../.github/BRANCH_PROTECTION.md)). A new job that
 is missing from that job's `needs` list runs, reports, and cannot block a
-merge. Add the job to `needs`, and give it no step in the gate: the gate's one
-step reads every job there. Leave `qa` out of the new job's own `needs`: the
-job starts with QA, and a failed QA cancels it. [workflows.rs](../../tests/integration/workflows.rs) fails when the
-job is missing from `needs`, and
-[qa_gate.rs](../../tests/integration/qa_gate.rs) when the job waits for QA.
+merge. Add the job to `needs`, and give it no step in the gate. When the job's
+`if:` reads a `Detect Changes` output, give it a row in the gate's table of
+skips ([the merge gate](gate.md)). Leave `qa` out of the new job's own `needs`:
+the job starts with QA, and a failed QA cancels it.
+[workflows.rs](../../tests/integration/workflows.rs) fails when the job is
+missing from `needs`, and [qa_gate.rs](../../tests/integration/qa_gate.rs) when
+the job waits for QA.
 
 
 ## Failure triage
