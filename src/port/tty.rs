@@ -46,11 +46,13 @@ impl Port {
         self.tty.change(self.open_fd()?, echo, canonical)
     }
 
-    /// Put back the modes this port changed, if it changed any.
-    pub(crate) fn tty_reset(&self) -> io::Result<()> {
+    /// Put back the modes this port changed, if it changed any, and answer
+    /// whether it did. The input it flushed may still sit in the scheduler,
+    /// which `port/tty-reset` throws away (docs/io/tty.md).
+    pub(crate) fn tty_reset(&self) -> io::Result<bool> {
         match self.raw_fd() {
             Some(fd) => self.tty.restore(fd),
-            None => Ok(()),
+            None => Ok(false),
         }
     }
 
@@ -125,14 +127,24 @@ impl Kept {
         set(fd, libc::TCSADRAIN, &t)
     }
 
-    /// Put back the kept modes and forget them. `TCSAFLUSH` throws away the
-    /// input not yet read, so a late answer to a query reaches no reader.
-    /// Nothing kept is nothing to do.
-    pub(crate) fn restore(&self, fd: RawFd) -> io::Result<()> {
+    /// Put back the kept modes and forget them, and answer whether any were
+    /// kept. `TCSAFLUSH` throws away the input not yet read, so a late answer
+    /// to a query reaches no reader.
+    pub(crate) fn restore(&self, fd: RawFd) -> io::Result<bool> {
         match self.0.take() {
-            Some(t) => set(fd, libc::TCSAFLUSH, &t),
-            None => Ok(()),
+            Some(t) => set(fd, libc::TCSAFLUSH, &t).map(|()| true),
+            None => Ok(false),
         }
+    }
+}
+
+/// The message of the `:io-error` a terminal call raises, with ENOTTY spelled
+/// for a reader.
+pub(crate) fn refusal(prim_name: &str, err: &io::Error) -> String {
+    if err.raw_os_error() == Some(libc::ENOTTY) {
+        format!("{prim_name}: the port is not a terminal")
+    } else {
+        format!("{prim_name}: {err}")
     }
 }
 

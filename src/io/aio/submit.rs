@@ -1,4 +1,4 @@
-//! audited: 2026-11-17
+//! audited: 2026-12-05
 //! `AsyncBackend::submit` — the one entry point, and how it routes a request to
 //! a portless path, an immediate answer, or a backend.
 //!
@@ -209,6 +209,10 @@ impl AsyncBackend {
             return Ok(id);
         }
 
+        if matches!(&request.op, IoOp::TtyReset) {
+            return Ok(self.inner.borrow_mut().reset_tty(port));
+        }
+
         if port.is_closed() {
             return Err("io/submit: port is closed".into());
         }
@@ -374,3 +378,4 @@ impl AsyncBackend {
 mod position;
 mod socket;
 mod stream;
+mod tty;

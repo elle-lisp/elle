@@ -149,13 +149,15 @@ primitive! {
         effect: RegionEffect::Fresh,
     }
     "port/tty-reset" => prim_port_tty_reset {
-        signal: Signal::ambient_errors(),
+        signal: Signal::io_yields_errors(),
         arity: Arity::Exact(1),
         doc: "Put back the terminal modes the port kept at its first :echo or :canonical change, discard unread input, and forget them. \
+              Yields, because the scheduler holds the bytes reads took past their answers. \
               A port that kept none is left alone. port/close and a drop do the same.",
         params: &["port"],
         category: "port",
         example: "(port/tty-reset tty)",
+        // Immediate: the completion returns Value::NIL. Yields → oracle-exempt.
         effect: RegionEffect::Immediate,
     }
     "port/encoding" => prim_port_encoding {

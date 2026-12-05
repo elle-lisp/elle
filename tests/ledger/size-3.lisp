@@ -1,13 +1,12 @@
-(elle/epoch 19)
-# audited: 2026-11-29
-# The size ledger of tests/ratchet/size.lisp, part 3: each source over the cap at its 500-token bucket.
+(elle/epoch 22)
+; audited: 2026-11-29
+; The size ledger of tests/ratchet/size.lisp, part 3: each source over the cap at its 500-token bucket.
 (producer "tests/ratchet/size.lisp")
 ["src/io/threadpool/hub.rs" :tokens 3000]
 ["src/io/threadpool/net.rs" :tokens 4000]
 ["src/io/threadpool/opbound.rs" :tokens 4500]
 ["src/io/threadpool/pool.rs" :tokens 3500]
 ["src/io/threadpool.rs" :tokens 3000]
-["src/io/threadpool/stdin.rs" :tokens 3500]
 ["src/io/threadpool/stream.rs" :tokens 3000]
 ["src/io/threadpool/tests/signals.rs" :tokens 4000]
 ["src/io/uring/resubmit.rs" :tokens 3000]

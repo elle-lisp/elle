@@ -6,13 +6,9 @@
 use super::*;
 use crate::value::heap::TableKey;
 
-/// The `:io-error` a terminal call raises, with ENOTTY spelled for a reader.
+/// The `:io-error` a terminal call raises.
 fn refused(ctx: &mut NativeCtx, prim_name: &str, err: std::io::Error) -> (SignalBits, Value) {
-    let msg = if err.raw_os_error() == Some(libc::ENOTTY) {
-        format!("{prim_name}: the port is not a terminal")
-    } else {
-        format!("{prim_name}: {err}")
-    };
+    let msg = crate::port::tty::refusal(prim_name, &err);
     (SIG_ERROR, ctx.error("io-error", msg))
 }
 
@@ -81,13 +77,14 @@ pub(super) fn prim_port_tty_size(ctx: &mut NativeCtx<'_>, args: &[Value]) -> (Si
 }
 
 /// (port/tty-reset port) → nil
+///
+/// Yields, because the bytes a read took past its answer sit in the
+/// scheduler's backend, which puts the modes back and throws them away. A
+/// closed port has no terminal, so it answers here.
 pub(super) fn prim_port_tty_reset(ctx: &mut NativeCtx<'_>, args: &[Value]) -> (SignalBits, Value) {
-    let port = match extract_port(&args[0], "port/tty-reset", ctx) {
-        Ok(p) => p,
-        Err(e) => return e,
-    };
-    match port.tty_reset() {
-        Ok(()) => (SIG_OK, Value::NIL),
-        Err(e) => refused(ctx, "port/tty-reset", e),
+    match extract_port(&args[0], "port/tty-reset", ctx) {
+        Ok(port) if port.is_closed() => (SIG_OK, Value::NIL),
+        Ok(_) => (SIG_IO, IoRequest::new(ctx, IoOp::TtyReset, args[0])),
+        Err(e) => e,
     }
 }
