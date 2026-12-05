@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-04
+; audited: 2026-12-05
 ;; HTTP/2 client and server, over TLS with ALPN or as cleartext h2c.
 ;; docs/stdlib/http2.md
 ;;
@@ -84,9 +84,9 @@
           (error {:error :h2-error
                   :reason :tls-not-configured
                   :message "https requires :tls plugin passed to (import \"std/http2\")"}))
-        (let [conn (tls:connect url-parsed:host url-parsed:port
-                                (merge {:alpn ["h2" "http/1.1"]}
-                                       (or tls-opts {})))]
+        (let* [alpn {:alpn ["h2" "http/1.1"]}
+               conn (tls:connect url-parsed:host url-parsed:port
+                                 (if (nil? tls-opts) alpn (merge alpn tls-opts)))]
           {:transport (transport:tls conn) :tls-conn conn}))
       {:transport (transport:tcp (tcp/connect url-parsed:host url-parsed:port))
        :tls-conn nil}))

@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-04
+; audited: 2026-12-05
 ;; TLS connections over TCP ports, with the elle-tls plugin's state machine driven from Elle.
 ;; docs/stdlib/tls.md
 ;;
@@ -16,12 +16,18 @@
 ;; scheduler context.
 
 (fn [plugin &named profile connect-opts]
+  ;; An empty struct literal is a constant, and every constant is a region
+  ;; the module keeps until teardown, so nil opts skip the merge instead.
+  (defn over [base opts]
+    "base, with opts merged over it; base itself when opts is nil."
+    (if (nil? opts) base (merge base opts)))
+
   (defn with-profile [opts]
     "opts, with the module's profile under a :profile that opts names."
-    (merge {:profile profile} opts))
+    (over {:profile profile} opts))
 
   ;; What every connect starts from: the profile, then :connect-opts.
-  (def connect-base (with-profile (or connect-opts {})))
+  (def connect-base (with-profile connect-opts))
 
   ;; Extract plugin primitives from the struct so they can be called
   ;; as local bindings. Plugin primitives are not resolvable by name
@@ -91,7 +97,7 @@
        :client-key  string — path to PEM client private key
        :alpn       [string] — protocols to offer, most preferred first
        :profile    keyword — :default, :post-quantum or :cnsa2"
-    (let* [opts (merge connect-base (or (get args 0) {}))
+    (let* [opts (over connect-base (get args 0))
            tcp-port (tcp/connect hostname port-num)  ; async; resolves hostname
            tls (client-state-fn hostname opts)]
       (let [[ok? result] (protect (tls-handshake tcp-port tls))]
@@ -106,7 +112,7 @@
     "Build a tls-server-config from PEM certificate and key files. opts are
      the plugin's {:alpn :client-ca :profile}; a :profile overrides the
      module's."
-    (server-config-fn cert-path key-path (with-profile (or opts {}))))
+    (server-config-fn cert-path key-path (with-profile opts)))
 
   (defn tls/accept [listener config]
     "Accept a TLS connection on a TCP listener. Returns a tls-conn struct.
