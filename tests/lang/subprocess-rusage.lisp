@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-04
+; audited: 2026-12-05
 ; subprocess/rusage — a live sample of a running child, and the total a reap
 ; keeps on the subprocess.
 ; docs/subprocess.md
@@ -55,7 +55,8 @@
   (let [total (subprocess/rusage napper)]
     (assert (counts? total)
             "subprocess/rusage: a reaped total holds every count")
-    (assert (> (get total :voluntary-switches) 0)
+    (assert (> (+ (get total :voluntary-switches)
+                  (get total :involuntary-switches)) 0)
             "subprocess/rusage: a child that slept gave up the CPU")))
 
 ; A Linux sample reads the faults of the child alone, from its own field. The

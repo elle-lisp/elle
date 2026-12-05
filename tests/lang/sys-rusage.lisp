@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-04
+; audited: 2026-12-05
 ; sys/rusage answers what this whole process has cost, every thread included.
 ; docs/analysis/debugging.md
 ;
@@ -16,6 +16,10 @@
   (all? (fn [k] (and (integer? (get u k)) (>= (get u k) 0)))
         [:minor-faults :major-faults :voluntary-switches :involuntary-switches
          :blocks-in :blocks-out]))
+
+(defn switches [u]
+  "The context switches U counts, voluntary and involuntary."
+  (+ (get u :voluntary-switches) (get u :involuntary-switches)))
 
 (defn cpu-us [u]
   "The CPU time U holds, in user mode and in the kernel, in microseconds."
@@ -34,12 +38,14 @@
   (assert (> (get u :minor-faults) 0)
           "sys/rusage: a running process faulted its pages in"))
 
-; A sleep gives up the CPU, so the voluntary switches grow across one. The
-; counter-factual is a count read from the wrong field, which stands still.
-(let [before (get (sys/rusage) :voluntary-switches)]
+; A sleep gives up the CPU, so the switches grow across one. Linux counts the
+; sleep as voluntary and macOS as involuntary (docs/subprocess.md), so the
+; claim is on the sum. The counter-factual is a count read from the wrong
+; field, which stands still.
+(let [before (switches (sys/rusage))]
   (ev/sleep 0.05)
-  (assert (> (get (sys/rusage) :voluntary-switches) before)
-          "sys/rusage: a sleep counts a voluntary switch"))
+  (assert (> (switches (sys/rusage)) before)
+          "sys/rusage: a sleep counts a switch"))
 
 ; Work on this thread shows, and the peak never falls. The bound is half the
 ; time spent, so a slow clock tick cannot fail it.
