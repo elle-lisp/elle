@@ -1,4 +1,4 @@
-// audited: 2026-10-20
+// audited: 2026-12-05
 //! Read-only seq accessors: first, rest, last, nth, reverse, sort.
 //!
 //! These never mutate their argument in place (except `sort` of an @array,
@@ -64,6 +64,14 @@ pub fn seq_rest(val: &Value, ctx: &mut NativeCtx) -> Result<Value, Value> {
         return Ok(r);
     }
     let gen = ctx.unicode_generation();
+    // A view over the bytes after the first grapheme, as `slice` answers, so a
+    // walk by `rest` reads each grapheme once (docs/impl/values.md).
+    if let Some(text) = val.as_str() {
+        let skip = crate::segment::graphemes(text, gen)
+            .next()
+            .map_or(0, str::len);
+        return Ok(ctx.string_view(&text[skip..]));
+    }
     if let Some(r) = with_text(val, |s, m| {
         let rest: String = crate::segment::graphemes(s, gen).skip(1).collect();
         make_string(rest, m, ctx)
@@ -280,3 +288,6 @@ pub fn seq_sort(val: &Value, ctx: &mut NativeCtx) -> Result<Value, Value> {
         ),
     ))
 }
+
+#[cfg(test)]
+mod tests;

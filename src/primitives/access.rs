@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-12-05
 //! Polymorphic collection access: `get` reads by index or key, and `put` writes one.
 //!
 //! docs/structs.md
@@ -71,73 +71,9 @@ pub(crate) fn prim_put(
             ),
         );
     }
-    // @string (mutable string — indexed by grapheme cluster position)
-    if let Some(bytes) = args[0].string_mut_read() {
-        let index = match args[1].as_int() {
-            Some(i) => i,
-            None => {
-                return (
-                    SIG_ERROR,
-                    ctx.error(
-                        "type-error",
-                        format!(
-                            "put: @string index must be integer, got {}",
-                            args[1].type_name()
-                        ),
-                    ),
-                )
-            }
-        };
-        let replacement = match args[2].with_string(|r| r.to_string()) {
-            Some(r) => r,
-            None => {
-                return (
-                    SIG_ERROR,
-                    ctx.error(
-                        "type-error",
-                        format!(
-                            "put: @string value must be string, got {}",
-                            args[2].type_name()
-                        ),
-                    ),
-                )
-            }
-        };
-        let s = match std::str::from_utf8(&bytes) {
-            Ok(s) => s,
-            Err(e) => {
-                return (
-                    SIG_ERROR,
-                    ctx.error(
-                        "encoding-error",
-                        format!("put: @string contains invalid UTF-8: {}", e),
-                    ),
-                )
-            }
-        };
-        let graphemes: Vec<&str> = crate::segment::graphemes(s, ctx.unicode_generation()).collect();
-        let resolved = match resolve_index(index, graphemes.len()) {
-            Some(i) => i,
-            None => {
-                return (
-                    SIG_ERROR,
-                    ctx.error(
-                        "argument-error",
-                        format!(
-                            "put: index {} out of bounds (length {})",
-                            index,
-                            graphemes.len()
-                        ),
-                    ),
-                );
-            }
-        };
-        let start: usize = graphemes[..resolved].iter().map(|g| g.len()).sum();
-        let span = start..start + graphemes[resolved].len();
-        // The splice refuses to run under a live read.
-        drop(bytes);
-        crate::value::arena::bytes_splice(ctx.heap_mut(), args[0], span, replacement.as_bytes());
-        return (SIG_OK, args[0]);
+    // A string or @string, indexed by grapheme.
+    if let Some(answer) = crate::primitives::string::write::put_string(ctx, args) {
+        return answer;
     }
 
     // @bytes (mutable byte sequence) - mutate in place
@@ -267,71 +203,6 @@ pub(crate) fn prim_put(
         let mut new_elems = elems.to_vec();
         new_elems[resolved] = args[2];
         return (SIG_OK, ctx.array(new_elems));
-    }
-
-    // String (immutable grapheme cluster sequence) - return new string
-    if args[0].is_string() {
-        return args[0]
-            .with_string(|s| {
-                let index = match args[1].as_int() {
-                    Some(i) => i,
-                    None => {
-                        return (
-                            SIG_ERROR,
-                            ctx.error(
-                                "type-error",
-                                format!(
-                                    "put: string index must be integer, got {}",
-                                    args[1].type_name()
-                                ),
-                            ),
-                        )
-                    }
-                };
-                let replacement = match args[2].with_string(|r| r.to_string()) {
-                    Some(r) => r,
-                    None => {
-                        return (
-                            SIG_ERROR,
-                            ctx.error(
-                                "type-error",
-                                format!(
-                                    "put: string value must be string, got {}",
-                                    args[2].type_name()
-                                ),
-                            ),
-                        )
-                    }
-                };
-                let graphemes: Vec<&str> =
-                    crate::segment::graphemes(s, ctx.unicode_generation()).collect();
-                let resolved = match resolve_index(index, graphemes.len()) {
-                    Some(i) => i,
-                    None => {
-                        return (
-                            SIG_ERROR,
-                            ctx.error(
-                                "argument-error",
-                                format!(
-                                    "put: index {} out of bounds (length {})",
-                                    index,
-                                    graphemes.len()
-                                ),
-                            ),
-                        );
-                    }
-                };
-                let mut result = String::new();
-                for (i, g) in graphemes.iter().enumerate() {
-                    if i == resolved {
-                        result.push_str(&replacement);
-                    } else {
-                        result.push_str(g);
-                    }
-                }
-                (SIG_OK, ctx.string(result.as_str()))
-            })
-            .unwrap();
     }
 
     // Struct (mutable keyed collection) - mutate in place

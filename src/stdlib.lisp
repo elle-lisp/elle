@@ -442,15 +442,24 @@
 ;; `@array`/`@struct`/`@set` `-mut` arms); the immutable `:string` and both `:bytes`
 ;; arms keep the polymorphic `%string-push`/`%bytes-push` (no monomorphic `@bytes`
 ;; byte-copy variant exists yet); the `_` fallbacks keep the polymorphic
-;; `%array-push`/`%put`.
+;; `%array-push`/`%put`. The two string arms test `string/joins?` before the op,
+;; because a push must leave the last grapheme as it was (docs/strings.md).
 
 (defn push [coll val]
-  "Append val to coll. Mutates @array/@string/@bytes in place; returns new collection for immutable types."
+  "Append val to coll. Mutates @array/@string/@bytes in place; returns new collection for immutable types. A string value that joins the last grapheme of a string emits an :argument-error (string/joins?)."
   (match (type-of coll)
     :array (%push-array coll val)
     :@array (%push-array-mut coll val)
-    :string (%string-push coll val)
-    :@string (%string-push-mut coll val)
+    :string
+      (if (and (string? val) (string/joins? coll val))
+        (error {:error :argument-error
+                :message "push: the value joins the last grapheme of the string"})
+        (%string-push coll val))
+    :@string
+      (if (and (string? val) (string/joins? coll val))
+        (error {:error :argument-error
+                :message "push: the value joins the last grapheme of the string"})
+        (%string-push-mut coll val))
     :bytes (%bytes-push coll val)
     :@bytes (%bytes-push coll val)
     _
@@ -759,7 +768,24 @@
       m (m coll f)
       (trait/iterable? coll)
         (trait/rebuild coll (map f (trait/elements coll)))
-      (or (array? coll) (string? coll) (bytes? coll))
+      (and (string? coll) (not (mutable? coll)))
+        ; get on a string counts from the first byte, and rest of an
+        ; immutable one is a view, so the walk steps by rest (docs/strings.md).
+        (let [@left coll
+              acc @[]]
+          (while (not (empty? left))
+            (push acc (f (first left)))
+            (assign left (rest left)))
+          (freeze acc))
+      (string? coll)
+        ; An @string keeps a byte offset, as each does (docs/loops.md).
+        (let [@at 0
+              acc @[]]
+          (while (< at (string/size-of coll))
+            (push acc (f (string/grapheme-at coll at)))
+            (assign at (string/grapheme-end coll at)))
+          acc)
+      (or (array? coll) (bytes? coll))
         ; A mutable collection's length is read on every step, since f may push
         ; or pop; an immutable one's cannot change (docs/loops.md).
         (let* [len (length coll)
@@ -797,7 +823,25 @@
       m (m coll p)
       (trait/iterable? coll)
         (trait/rebuild coll (filter p (trait/elements coll)))
-      (or (array? coll) (string? coll) (bytes? coll))
+      (and (string? coll) (not (mutable? coll)))
+        ; Stepped by rest, as map steps.
+        (let [@left coll
+              acc @[]]
+          (while (not (empty? left))
+            (let [item (first left)]
+              (when (p item) (push acc item)))
+            (assign left (rest left)))
+          (freeze acc))
+      (string? coll)
+        ; An @string keeps a byte offset, as map's does.
+        (let [@at 0
+              acc @[]]
+          (while (< at (string/size-of coll))
+            (let [item (string/grapheme-at coll at)]
+              (when (p item) (push acc item)))
+            (assign at (string/grapheme-end coll at)))
+          acc)
+      (or (array? coll) (bytes? coll))
         ; Read as map reads it: live for a mutable collection.
         (let* [len (length coll)
                live (mutable? coll)

@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-05
 //! Value accessors for extracting typed data from Values.
 //!
 //! docs/impl/values.md
@@ -80,6 +80,20 @@ impl Value {
     #[inline]
     pub fn with_string<R>(&self, f: impl FnOnce(&str) -> R) -> Option<R> {
         self.as_str().map(f)
+    }
+
+    /// Read the text of a string or an `@string` through `f`. `None` for every
+    /// other value, and `Some(Err)` for an `@string` whose bytes are not UTF-8.
+    /// An `@string` stays borrowed until `f` returns, so `f` must not write to it.
+    pub fn with_text<R>(
+        &self,
+        f: impl FnOnce(&str) -> R,
+    ) -> Option<Result<R, std::str::Utf8Error>> {
+        if let Some(text) = self.as_str() {
+            return Some(Ok(f(text)));
+        }
+        let bytes = self.string_mut_read()?;
+        Some(std::str::from_utf8(&bytes).map(f))
     }
 
     /// Compare two string values lexicographically.

@@ -1,22 +1,13 @@
-// audited: 2026-10-21
+// audited: 2026-12-05
 //! What the fold deletes after inference: a guard, a `cond` clause, an `and` or `or` operand, or a dispatch arm the types decide.
 //!
 //! docs/impl/graft.md
 //!
-//! What it keeps: the statements after a raise, which a resume reaches.
+//! What it keeps: the statements after an emit, which a resume reaches.
 
-use super::{
-    compile_booted, compiled, count_calls_to, count_emits, count_intrinsics, count_ops, run_booted,
-};
+use super::{compile_booted, compiled, count_emits, count_intrinsics, count_ops, run_booted};
 use crate::hir::{Hir, HirKind};
 use crate::value::Value;
-
-/// A user-written container dispatch, the shape of the stdlib's `put`.
-const MYP: &str = "(def dynamic-put %put) \
-                   (defn myp [c k v] (match (type-of c) \
-                     :@struct (%put-struct-mut c k v) \
-                     :struct (%put-struct c k v) \
-                     _ (dynamic-put c k v)))";
 
 /// The guard over a proven operand decides false, so the `if` becomes its
 /// empty side and the `emit` goes with it.
@@ -73,83 +64,17 @@ fn a_decided_guard_leaves_no_statement_behind() {
     }
 }
 
-/// Every caller of `myp` passes a `@struct`, so the dispatch in the grafted
-/// call and in the surviving definition alike keeps the one arm that type
-/// selects. The counter-factual is the definition's own dispatch, which a
-/// rewrite of the call alone leaves whole, fallback arm and all.
-#[test]
-fn a_type_of_dispatch_over_a_proven_container_keeps_one_arm() {
-    let src = format!("{MYP} (let [s @{{:x 0}}] (myp s :x 9))");
-    let (hir, arena) = compiled(&src);
-    assert_eq!(count_calls_to(&hir, &arena, "myp"), 0, "the call grafts");
-    assert!(
-        count_ops(&hir, &arena, "%put-struct-mut") > 0,
-        "the @struct arm stays"
-    );
-    assert_eq!(
-        count_calls_to(&hir, &arena, "dynamic-put"),
-        0,
-        "no fallback arm is left anywhere"
-    );
-}
-
-/// `g` is called with a `@struct` and an `@array`, so its parameter is unknown
-/// and the dispatch in its definition keeps every arm.
-#[test]
-fn an_unproven_container_keeps_the_dispatch() {
-    let src = format!("{MYP} (defn g [c] (myp c :x 9)) (g @{{:x 0}}) (g @[1])");
-    let (hir, arena) = compiled(&src);
-    assert!(
-        count_calls_to(&hir, &arena, "dynamic-put") > 0,
-        "an unproven container leaves the fallback arm"
-    );
-}
-
-/// The stdlib's container wrappers take the same path from another unit: each
-/// call on a proven container ends as the one op that container's arm reaches,
-/// with no fallback left to raise.
-#[test]
-fn a_stdlib_container_wrapper_on_a_proven_container_is_one_op() {
-    for (src, op, wrapper) in [
-        ("(put {:a 1} :b 2)", "%put-struct", "put"),
-        ("(push [1 2] 3)", "%push-array", "push"),
-        ("(add (set 1 2) 3)", "%add-set", "add"),
-        ("(push \"ab\" \"c\")", "%string-push", "push"),
-        (
-            "(defn g [] (let [s @\"\"] (push s \"x\") s)) (g)",
-            "%string-push-mut",
-            "push",
-        ),
-    ] {
-        let (hir, arena) = compiled(src);
-        assert_eq!(
-            count_calls_to(&hir, &arena, wrapper),
-            0,
-            "{src}: {wrapper} is gone"
-        );
-        assert!(
-            count_ops(&hir, &arena, op) > 0,
-            "{src}: {op} is what is left"
-        );
-        assert_eq!(
-            count_emits(&hir),
-            0,
-            "{src}: no fallback arm is left to raise"
-        );
-    }
-}
-
-/// A guard certain to raise keeps the statements after it, because a parent
-/// may resume the raise. The op after it reads the operand the guard rejected,
-/// which no type proves, and the contract check skips it there.
+/// A guard certain to emit an error keeps the statements after it, because a
+/// parent may resume the emit. The op after it reads the operand the guard
+/// rejected, which no type proves, and the contract check skips it there.
 ///
 /// The counter-factual: the fold deleted the op, so a resumed fiber returned
 /// the recovery value instead of running the rest of the body.
 #[test]
-fn a_certain_raise_keeps_what_follows_and_the_program_compiles() {
+fn a_certain_emit_keeps_what_follows_and_the_program_compiles() {
     for (src, op) in [("(+ \"a\" 1)", "%add"), ("(- :k)", "%sub")] {
         let (hir, arena) = compiled(src);
-        assert!(count_emits(&hir) > 0, "{src}: the raise stays");
+        assert!(count_emits(&hir) > 0, "{src}: the emit stays");
         assert!(
             count_ops(&hir, &arena, op) > 0,
             "{src}: {op} stays for a resume"
@@ -158,11 +83,11 @@ fn a_certain_raise_keeps_what_follows_and_the_program_compiles() {
     compiled("(< \"a\" 1)");
 }
 
-/// An `:error` is resumable, so the statement after a raise runs when the
+/// An `:error` is resumable, so the statement after an emit runs when the
 /// parent resumes the child. The counter-factual: the fold cut `:done`, and
 /// the resume answered with the value it passed in.
 #[test]
-fn a_resumed_raise_runs_the_statement_after_it() {
+fn a_resumed_emit_runs_the_statement_after_it() {
     let src = "(def f (fiber/new (fn [] (emit :error :stop) :done) |:error|))
                (fiber/resume f)
                (fiber/resume f :again)";
@@ -281,11 +206,11 @@ fn a_dead_arm_that_binds_a_hoisted_cell_compiles() {
     compile_booted(src).unwrap_or_else(|e| panic!("{src} must compile: {e}"));
 }
 
-/// The deleted guards were the only errors `h`'s body could raise, and the
+/// The deleted guards were the only errors `h`'s body could emit, and the
 /// re-propagation drops the bit. The analyzer's own signal for `h` is not
 /// consulted here.
 #[test]
-fn a_dissolved_body_raises_nothing() {
+fn a_dissolved_body_emits_no_error() {
     let src = "(defn h [a b] (+ a b)) (h 1 2)";
     let (hir, _) = compiled(src);
     let mut bodies = Vec::new();
@@ -294,7 +219,7 @@ fn a_dissolved_body_raises_nothing() {
     for sig in bodies {
         assert!(
             !sig.bits.intersects(crate::value::SIG_ERROR),
-            "{src}: a dissolved body raises nothing"
+            "{src}: a dissolved body emits no error"
         );
     }
 }

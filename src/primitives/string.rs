@@ -1,10 +1,12 @@
-// audited: 2026-10-22
+// audited: 2026-12-05
 //! The string primitives: case, search, split, replace, trim, join, repeat, and the @string constructor.
 //!
 //! docs/strings.md
 //!
 //! `tests/lang/prim-string.lisp` pins them; the segmentation table's version
-//! pin is `newest_matches_dep` in src/segment.rs.
+//! pin is `newest_matches_dep` in src/segment.rs. The reads by byte offset
+//! live in `cursor`, and the writes that keep the graphemes in `write`, each
+//! with a table of its own.
 
 use crate::primitives::ctx::NativeCtx;
 use crate::primitives::def::{RegionEffect, RetType};
@@ -13,41 +15,53 @@ use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_OK};
 use crate::value::types::Arity;
 use crate::value::Value;
 
+/// The text of `$val`, a string or an @string, or return the error `as_text`
+/// answers for it. Defined before the submodules, so that `ops` sees it.
+macro_rules! text {
+    ($ctx:expr, $val:expr, $name:expr) => {
+        match as_text($val, $name, $ctx) {
+            Ok(text) => text,
+            Err(e) => return e,
+        }
+    };
+}
+
+pub(crate) mod cursor;
 mod ops;
+pub(crate) mod write;
 pub(crate) use ops::*;
 
-/// Extract text content from a string or @string value.
-/// Returns (text, is_@string). For @strings, validates UTF-8.
-fn as_text(
+/// The text of a string or an @string argument, or the error `prim_name`
+/// emits for any other value or for an @string that is not UTF-8.
+pub(crate) fn as_text(
     val: &Value,
     prim_name: &str,
     ctx: &mut NativeCtx,
-) -> Result<(String, bool), (SignalBits, Value)> {
-    if let Some(s) = val.with_string(|s| s.to_string()) {
-        Ok((s, false))
-    } else if let Some(bytes) = val.string_mut_read() {
-        match String::from_utf8(bytes.to_vec()) {
-            Ok(s) => Ok((s, true)),
-            Err(e) => Err((
-                SIG_ERROR,
-                ctx.error(
-                    "encoding-error",
-                    format!("{}: buffer contains invalid UTF-8: {}", prim_name, e),
-                ),
-            )),
+) -> Result<String, (SignalBits, Value)> {
+    match val.with_text(str::to_string) {
+        Some(Ok(text)) => Ok(text),
+        Some(Err(e)) => {
+            let message = format!("{}: @string contains invalid UTF-8: {}", prim_name, e);
+            Err((SIG_ERROR, ctx.error("encoding-error", message)))
         }
+        None => {
+            let message = format!(
+                "{}: expected string or @string, got {}",
+                prim_name,
+                val.type_name()
+            );
+            Err((SIG_ERROR, ctx.error("type-error", message)))
+        }
+    }
+}
+
+/// The answer of an operation over a string or an @string subject: an
+/// @string when the subject is one, and a string otherwise.
+fn like_subject(ctx: &mut NativeCtx<'_>, subject: &Value, text: String) -> Value {
+    if subject.is_string_mut() {
+        ctx.string_mut(text.into_bytes())
     } else {
-        Err((
-            SIG_ERROR,
-            ctx.error(
-                "type-error",
-                format!(
-                    "{}: expected string or buffer, got {}",
-                    prim_name,
-                    val.type_name()
-                ),
-            ),
-        ))
+        ctx.string(text)
     }
 }
 
@@ -56,16 +70,8 @@ pub(crate) fn prim_string_upcase(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    let (s, is_buffer) = match as_text(&args[0], "string-upcase", ctx) {
-        Ok(v) => v,
-        Err(e) => return e,
-    };
-    let upper = s.to_uppercase();
-    if is_buffer {
-        (SIG_OK, ctx.string_mut(upper.into_bytes()))
-    } else {
-        (SIG_OK, ctx.string(upper))
-    }
+    let s = text!(ctx, &args[0], "string-upcase");
+    (SIG_OK, like_subject(ctx, &args[0], s.to_uppercase()))
 }
 
 /// Convert string or buffer to lowercase
@@ -73,16 +79,8 @@ pub(crate) fn prim_string_downcase(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    let (s, is_buffer) = match as_text(&args[0], "string-downcase", ctx) {
-        Ok(v) => v,
-        Err(e) => return e,
-    };
-    let lower = s.to_lowercase();
-    if is_buffer {
-        (SIG_OK, ctx.string_mut(lower.into_bytes()))
-    } else {
-        (SIG_OK, ctx.string(lower))
-    }
+    let s = text!(ctx, &args[0], "string-downcase");
+    (SIG_OK, like_subject(ctx, &args[0], s.to_lowercase()))
 }
 
 /// Find the grapheme index of a substring, with optional start offset
@@ -90,15 +88,8 @@ pub(crate) fn prim_string_find(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    let (haystack, _is_buffer) = match as_text(&args[0], "string/find", ctx) {
-        Ok(v) => v,
-        Err(e) => return e,
-    };
-
-    let needle = match args[1].with_string(|s| s.to_string()) {
-        Some(s) => s,
-        None => return type_error!(ctx, args[1], "string/find", "string"),
-    };
+    let haystack = text!(ctx, &args[0], "string/find");
+    let needle = text!(ctx, &args[1], "string/find");
 
     let offset = if args.len() == 3 {
         match args[2].as_int() {
@@ -155,35 +146,29 @@ pub(crate) fn prim_uri_encode(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    if args[0].is_string() {
-        return args[0]
-            .with_string(|s| {
-                let mut encoded = String::with_capacity(s.len());
-                for byte in s.as_bytes() {
-                    match byte {
-                        b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
-                            encoded.push(*byte as char);
-                        }
-                        _ => {
-                            encoded.push('%');
-                            encoded.push(
-                                char::from_digit((*byte >> 4) as u32, 16)
-                                    .unwrap()
-                                    .to_ascii_uppercase(),
-                            );
-                            encoded.push(
-                                char::from_digit((*byte & 0x0f) as u32, 16)
-                                    .unwrap()
-                                    .to_ascii_uppercase(),
-                            );
-                        }
-                    }
-                }
-                (SIG_OK, ctx.string(encoded.as_str()))
-            })
-            .unwrap();
+    let s = text!(ctx, &args[0], "uri-encode");
+    let mut encoded = String::with_capacity(s.len());
+    for byte in s.as_bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                encoded.push(*byte as char);
+            }
+            _ => {
+                encoded.push('%');
+                encoded.push(
+                    char::from_digit((*byte >> 4) as u32, 16)
+                        .unwrap()
+                        .to_ascii_uppercase(),
+                );
+                encoded.push(
+                    char::from_digit((*byte & 0x0f) as u32, 16)
+                        .unwrap()
+                        .to_ascii_uppercase(),
+                );
+            }
+        }
     }
-    type_error!(ctx, args[0], "uri-encode", "string")
+    (SIG_OK, ctx.string(encoded.as_str()))
 }
 
 /// Create an @string from byte integers, strings, or @strings.
@@ -250,11 +235,7 @@ pub(crate) fn prim_string_repeat(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    let s = if let Some(s) = args[0].with_string(|s| s.to_string()) {
-        s
-    } else {
-        return type_error!(ctx, args[0], "string/repeat", "string");
-    };
+    let s = text!(ctx, &args[0], "string/repeat");
     let n = if let Some(i) = args[1].as_int() {
         if i < 0 {
             return (

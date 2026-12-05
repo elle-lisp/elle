@@ -1,7 +1,9 @@
-// audited: 2026-10-22
+// audited: 2026-12-05
 //! The string operations: split, replace, trim, join, and the contains, starts-with and ends-with tests.
 //!
 //! docs/strings.md
+//!
+//! Each argument read as text is a string or an @string, through `as_text`.
 
 use super::*;
 
@@ -10,17 +12,8 @@ pub(crate) fn prim_string_split(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    let (s, _is_buffer) = match as_text(&args[0], "string-split", ctx) {
-        Ok(v) => v,
-        Err(e) => return e,
-    };
-
-    let delimiter = if let Some(d) = args[1].with_string(|s| s.to_string()) {
-        d
-    } else {
-        return type_error!(ctx, args[1], "string-split", "string");
-    };
-
+    let s = text!(ctx, &args[0], "string-split");
+    let delimiter = text!(ctx, &args[1], "string-split");
     if delimiter.is_empty() {
         return (
             SIG_ERROR,
@@ -30,9 +23,7 @@ pub(crate) fn prim_string_split(
             ),
         );
     }
-
     let parts: Vec<Value> = s.split(&delimiter).map(|s| ctx.string(s)).collect();
-
     (SIG_OK, ctx.array(parts))
 }
 
@@ -41,17 +32,8 @@ pub(crate) fn prim_string_replace(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    let (s, is_buffer) = match as_text(&args[0], "string-replace", ctx) {
-        Ok(v) => v,
-        Err(e) => return e,
-    };
-
-    let old = if let Some(o) = args[1].with_string(|s| s.to_string()) {
-        o
-    } else {
-        return type_error!(ctx, args[1], "string-replace", "string");
-    };
-
+    let s = text!(ctx, &args[0], "string-replace");
+    let old = text!(ctx, &args[1], "string-replace");
     if old.is_empty() {
         return (
             SIG_ERROR,
@@ -61,19 +43,9 @@ pub(crate) fn prim_string_replace(
             ),
         );
     }
-
-    let new = if let Some(n) = args[2].with_string(|s| s.to_string()) {
-        n
-    } else {
-        return type_error!(ctx, args[2], "string-replace", "string");
-    };
-
+    let new = text!(ctx, &args[2], "string-replace");
     let replaced = s.replace(&*old, &new);
-    if is_buffer {
-        (SIG_OK, ctx.string_mut(replaced.into_bytes()))
-    } else {
-        (SIG_OK, ctx.string(replaced))
-    }
+    (SIG_OK, like_subject(ctx, &args[0], replaced))
 }
 
 /// Trim leading and trailing whitespace from a string or buffer
@@ -81,16 +53,9 @@ pub(crate) fn prim_string_trim(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    let (s, is_buffer) = match as_text(&args[0], "string-trim", ctx) {
-        Ok(v) => v,
-        Err(e) => return e,
-    };
+    let s = text!(ctx, &args[0], "string-trim");
     let trimmed = s.trim().to_string();
-    if is_buffer {
-        (SIG_OK, ctx.string_mut(trimmed.into_bytes()))
-    } else {
-        (SIG_OK, ctx.string(trimmed))
-    }
+    (SIG_OK, like_subject(ctx, &args[0], trimmed))
 }
 
 /// Check if string or buffer contains substring
@@ -98,25 +63,9 @@ pub(crate) fn prim_string_contains(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    let (haystack, _is_buffer) = match as_text(&args[0], "string-contains?", ctx) {
-        Ok(v) => v,
-        Err(e) => return e,
-    };
-
-    let needle = if let Some(n) = args[1].with_string(|s| s.to_string()) {
-        n
-    } else {
-        return type_error!(ctx, args[1], "string-contains?", "string");
-    };
-
-    (
-        SIG_OK,
-        if haystack.contains(&*needle) {
-            Value::TRUE
-        } else {
-            Value::FALSE
-        },
-    )
+    let haystack = text!(ctx, &args[0], "string-contains?");
+    let needle = text!(ctx, &args[1], "string-contains?");
+    (SIG_OK, Value::bool(haystack.contains(&*needle)))
 }
 
 /// Check if string or buffer starts with prefix
@@ -124,25 +73,9 @@ pub(crate) fn prim_string_starts_with(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    let (s, _is_buffer) = match as_text(&args[0], "string-starts-with?", ctx) {
-        Ok(v) => v,
-        Err(e) => return e,
-    };
-
-    let prefix = if let Some(p) = args[1].with_string(|s| s.to_string()) {
-        p
-    } else {
-        return type_error!(ctx, args[1], "string-starts-with?", "string");
-    };
-
-    (
-        SIG_OK,
-        if s.starts_with(&*prefix) {
-            Value::TRUE
-        } else {
-            Value::FALSE
-        },
-    )
+    let s = text!(ctx, &args[0], "string-starts-with?");
+    let prefix = text!(ctx, &args[1], "string-starts-with?");
+    (SIG_OK, Value::bool(s.starts_with(&*prefix)))
 }
 
 /// Check if string or buffer ends with suffix
@@ -150,25 +83,9 @@ pub(crate) fn prim_string_ends_with(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    let (s, _is_buffer) = match as_text(&args[0], "string-ends-with?", ctx) {
-        Ok(v) => v,
-        Err(e) => return e,
-    };
-
-    let suffix = if let Some(suf) = args[1].with_string(|s| s.to_string()) {
-        suf
-    } else {
-        return type_error!(ctx, args[1], "string-ends-with?", "string");
-    };
-
-    (
-        SIG_OK,
-        if s.ends_with(&*suffix) {
-            Value::TRUE
-        } else {
-            Value::FALSE
-        },
-    )
+    let s = text!(ctx, &args[0], "string-ends-with?");
+    let suffix = text!(ctx, &args[1], "string-ends-with?");
+    (SIG_OK, Value::bool(s.ends_with(&*suffix)))
 }
 
 /// Join sequence of strings with separator
@@ -177,11 +94,7 @@ pub(crate) fn prim_string_join(
     args: &[Value],
 ) -> (SignalBits, Value) {
     let seq = &args[0];
-    let separator = if let Some(s) = args[1].with_string(|s| s.to_string()) {
-        s
-    } else {
-        return type_error!(ctx, args[1], "string-join", "string");
-    };
+    let separator = text!(ctx, &args[1], "string-join");
 
     let vec = if let Some(elems) = seq.array_to_vec() {
         elems
@@ -195,14 +108,9 @@ pub(crate) fn prim_string_join(
         }
     };
 
-    let mut strings = Vec::new();
-
+    let mut strings = Vec::with_capacity(vec.len());
     for val in vec {
-        match val.with_string(|s| s.to_string()) {
-            Some(s) => strings.push(s),
-            None => return type_error!(ctx, val, "string-join", "string"),
-        }
+        strings.push(text!(ctx, &val, "string-join"));
     }
-
     (SIG_OK, ctx.string(strings.join(&separator)))
 }

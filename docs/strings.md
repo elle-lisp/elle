@@ -1,9 +1,19 @@
 # Strings
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-05 -->
 
 Strings are immutable sequences of grapheme clusters. All string operations
 use the `string/` prefix. `@"..."` creates a mutable string.
+
+An operation takes a string or an `@string` wherever it reads text: the
+subject, a needle, a delimiter, a separator, a template, or a value to `put`.
+
+```lisp
+(assert (string/contains? "hello" @"ell") "an @string needle")
+(assert (= (string/split "a,b" @",") ["a" "b"]) "an @string delimiter")
+(assert (= (string/join [@"a" "b"] @"-") "a-b") "@string parts and separator")
+(assert (= (put "abc" 1 @"x") "axc") "an @string value to put")
+```
 
 ## Access and length
 
@@ -13,11 +23,52 @@ use the `string/` prefix. `@"..."` creates a mutable string.
 (get "hello" 0)                    ; => "h" (grapheme cluster)
 (get "hello" -1)                   ; => "o" (negative indexes)
 (slice "hello" 1 4)                ; => "ell"
+(first "hello")                    ; => "h"
+(rest "hello")                     ; => "ello"
 ```
 
 `slice` counts graphemes, and on an immutable string it answers a string over
 the source's own bytes: no byte is copied, and the source stays alive as long
-as the slice does ([bytes](bytes.md)). A slice of an `@string` is a copy.
+as the slice does ([bytes](bytes.md)). `rest` of an immutable string is a view
+in the same way, over the bytes after the first grapheme. A slice or a rest of
+an `@string` is a copy.
+
+`get`, `length` and `slice` count graphemes from the first byte on every call,
+so a loop that reads `(get s i)` for each `i` costs the square of the length.
+`first` and `rest` read one grapheme each, so a walk that steps by `rest` over
+an immutable string reads each grapheme once. `each` walks a string that way
+([loops](loops.md)).
+
+```lisp
+(def @left "a👋🏽b")
+(def seen @[])
+(while (not (empty? left))
+  (push seen (first left))
+  (assign left (rest left)))
+(assert (= (freeze seen) ["a" "👋🏽" "b"]) "rest steps one grapheme at a time")
+```
+
+`string/grapheme-at` and `string/grapheme-end` walk a string or an `@string` by
+byte offset. `string/grapheme-at` answers the grapheme that holds the byte at
+the offset, or nil at or past the end. `string/grapheme-end` answers the offset
+where that grapheme ends, or the size at or past the end. Each segments one
+grapheme, so a walk that steps by `string/grapheme-end` reads each grapheme
+once. `each` walks an `@string` that way.
+
+```lisp
+(def word @"a👋🏽b")
+(def @offset 0)
+(def walked @[])
+(while (< offset (string/size-of word))
+  (push walked (string/grapheme-at word offset))
+  (assign offset (string/grapheme-end word offset)))
+(assert (= (freeze walked) ["a" "👋🏽" "b"]) "the offset steps one grapheme at a time")
+(assert (= (string/grapheme-at "a👋🏽b" 3) "👋🏽")
+        "an offset inside a grapheme reads that whole grapheme")
+(assert (= (string/grapheme-end "a👋🏽b" 3) 9) "the grapheme ends at byte 9")
+(assert (nil? (string/grapheme-at "ab" 2)) "no grapheme starts at the end")
+(assert (= (string/grapheme-end "ab" 5) 2) "past the end, the end is the size")
+```
 
 Grapheme count and byte count differ for multi-byte characters:
 
@@ -90,7 +141,7 @@ A fill with an align character pads the whole number, sign and all.
 (assert (= (string/format "{:.2}" "hello") "he") "a string's precision")
 ```
 
-Every failure raises `format-error`, but for two `type-error`s: a template
+Every failure emits a `format-error`, but for two `type-error`s: a template
 that is not a string, and a key that is not a keyword.
 
 ```lisp
@@ -153,8 +204,8 @@ produce empty strings in the result. The delimiter cannot be empty.
 ## Mutable @strings
 
 `@"..."` creates a mutable string. `get`, `put`, `length`, `push`, and
-`pop` are all grapheme-indexed. `put` mutates in place and returns the
-@string.
+`pop` count graphemes. `put` and `push` mutate an @string in place and return
+it. On a string, each returns a new string.
 
 ```lisp
 (def s @"hello")
@@ -162,6 +213,46 @@ produce empty strings in the result. The delimiter cannot be empty.
 (put s 0 "H")                     ; mutates and returns s; s is now @"Hello"
 (push s "!")                       ; mutates and returns s; s is now @"Hello!"
 (pop s)                            ; => "!" (removes and returns last)
+```
+
+## Writes keep the graphemes
+
+A write changes no grapheme it does not name. `put` takes one grapheme, and
+that grapheme stays one grapheme at its index, so the length does not change.
+`push` appends a string, and the first grapheme of that string must not join
+the last grapheme of the target. A write whose value breaks either rule emits
+an `argument-error`, and an @string stays as it was.
+
+`(string/joins? s value)` is true when the first grapheme of `value` joins the
+last grapheme of `s`. `concat` and `string` join text as it comes, so a
+combining mark that either appends joins the grapheme before it.
+
+```lisp
+(defn write-error [f]
+  (let [[ok? result] (protect (f))]
+    (if ok? :no-error (get result :error))))
+(assert (= (put "abc" 1 "👋🏽") "a👋🏽c") "put replaces one grapheme with one")
+(assert (= (write-error (fn [] (put "abc" 1 "xy"))) :argument-error)
+        "put refuses two graphemes")
+(assert (= (write-error (fn [] (put "abc" 1 ""))) :argument-error)
+        "put refuses an empty string")
+(assert (= (write-error (fn [] (put "abc" 1 "\u{301}"))) :argument-error)
+        "put refuses a combining mark, which joins the grapheme before it")
+(assert (= (write-error (fn [] (put "x🇸🇫" 0 "🇺"))) :argument-error)
+        "put refuses half a flag, which pairs with the indicator after it")
+(def word @"abc")
+(assert (= (write-error (fn [] (put word 1 "xy"))) :argument-error)
+        "put refuses two graphemes in an @string")
+(assert (= (push "ab" "cd") "abcd") "push appends a string of any length")
+(assert (= (write-error (fn [] (push word "\u{301}"))) :argument-error)
+        "push refuses a combining mark, which joins the last grapheme")
+(assert (= (freeze word) "abc") "a refused write leaves the @string unchanged")
+(assert (string/joins? "e" "\u{301}") "a combining mark joins its base")
+(assert (not (string/joins? "e" "x")) "a letter starts a grapheme")
+(assert (string/joins? @"🇺" "🇸") "an indicator pairs with a lone indicator")
+(assert (not (string/joins? "🇺🇸" "🇫")) "a whole flag takes no indicator")
+(assert (not (string/joins? "" "\u{301}")) "nothing joins an empty string")
+(assert (= (length (concat "e" "\u{301}")) 1) "concat joins text as it comes")
 ```
 
 ## Conversion
