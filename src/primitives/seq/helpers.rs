@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-12-05
 //! Container dispatch and result-building helpers shared by seq operations.
 //!
 //! docs/impl/region/ctx.md
@@ -47,16 +47,8 @@ pub(super) fn with_text<F, R>(val: &Value, f: F) -> Option<R>
 where
     F: FnOnce(&str, bool) -> R,
 {
-    // Check immutable string via HeapTag to avoid consuming f in with_string
-    if val.is_string() {
-        return val.with_string(|s| f(s, false));
-    }
-    if let Some(bytes) = val.string_mut_read() {
-        if let Ok(s) = std::str::from_utf8(&bytes) {
-            return Some(f(s, true));
-        }
-    }
-    None
+    let mutable = val.is_string_mut();
+    val.with_text(|s| f(s, mutable))?.ok()
 }
 
 /// Run `f` over byte content, whether immutable or @mutable.

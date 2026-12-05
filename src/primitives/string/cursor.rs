@@ -19,24 +19,21 @@ pub(super) fn with_text(
     name: &str,
     read: impl FnOnce(&mut NativeCtx<'_>, &str) -> (SignalBits, Value),
 ) -> (SignalBits, Value) {
-    if let Some(text) = value.as_str() {
-        return read(ctx, text);
+    match value.with_text(|text| read(&mut *ctx, text)) {
+        Some(Ok(answer)) => answer,
+        Some(Err(e)) => {
+            let message = format!("{}: @string contains invalid UTF-8: {}", name, e);
+            (SIG_ERROR, ctx.error("encoding-error", message))
+        }
+        None => {
+            let message = format!(
+                "{}: expected string or @string, got {}",
+                name,
+                value.type_name()
+            );
+            (SIG_ERROR, ctx.error("type-error", message))
+        }
     }
-    if let Some(bytes) = value.string_mut_read() {
-        return match std::str::from_utf8(&bytes) {
-            Ok(text) => read(ctx, text),
-            Err(e) => {
-                let message = format!("{}: @string contains invalid UTF-8: {}", name, e);
-                (SIG_ERROR, ctx.error("encoding-error", message))
-            }
-        };
-    }
-    let message = format!(
-        "{}: expected string or @string, got {}",
-        name,
-        value.type_name()
-    );
-    (SIG_ERROR, ctx.error("type-error", message))
 }
 
 /// Run `read` over the text of arg 0, a string or an @string, and the byte
