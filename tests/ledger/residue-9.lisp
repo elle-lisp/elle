@@ -2,6 +2,7 @@
 ; audited: 2026-12-05
 ; The runner's residue ledger, part 9 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
+["tests/impl/string-walk-linear.lisp" :residue 0]
 ["tests/lang/http-bytes.lisp" :residue 29]
 ["tests/lang/http-text.lisp" :residue 0]
 ["tests/lang/socket-options.lisp" :residue 0]
