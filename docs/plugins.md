@@ -1,6 +1,6 @@
 # Plugins
 
-<!-- audited: 2026-11-28 -->
+<!-- audited: 2026-12-04 -->
 
 Elle ships with Rust plugins and pure Elle standard library modules.
 Plugins are cdylib crates loaded at runtime via `import`. Standard modules
@@ -141,7 +141,7 @@ elle --path=/opt/elle-plugins/target/release my-script.lisp
 | Plugin | Import name | Description |
 |--------|-------------|-------------|
 | `elle-arrow` | `"plugin/arrow"` | Apache Arrow columnar data |
-| `elle-crypto` | `"plugin/crypto"` | SHA-2, HMAC, Ed25519, X25519, HKDF and XChaCha20-Poly1305 |
+| `elle-crypto` | `"plugin/crypto"` | SHA-2, HMAC, HKDF, Ed25519, X25519, XChaCha20-Poly1305 and AES-256-GCM; post-quantum ML-KEM and ML-DSA |
 | `elle-csv` | `"plugin/csv"` | CSV reading and writing |
 | `elle-egui` | `"plugin/egui"` | Immediate-mode GUI |
 | `elle-hash` | `"plugin/hash"` | Universal hashing (SHA-3, BLAKE3, CRC32, etc.) |
@@ -157,9 +157,10 @@ elle --path=/opt/elle-plugins/target/release my-script.lisp
 | `elle-random` | `"plugin/random"` | Pseudo-random numbers |
 | `elle-regex` | `"plugin/regex"` | Regular expressions |
 | `elle-selkie` | `"plugin/selkie"` | Mermaid diagram rendering |
+| `elle-sixel` | `"plugin/sixel"` | RGB or RGBA pixels encoded as a sixel image for the terminal |
 | `elle-svg` | `"plugin/svg"` | SVG rasterization (resvg) |
 | `elle-syn` | `"plugin/syn"` | Rust source parsing |
-| `elle-tls` | `"plugin/tls"` | TLS client/server (rustls) |
+| `elle-tls` | `"plugin/tls"` | TLS client/server (rustls on aws-lc-rs), hybrid post-quantum key exchange first |
 | `elle-toml` | `"plugin/toml"` | TOML parsing |
 | `elle-tokens` | `"plugin/tokens"` | Text counted, encoded and decoded in BPE tokens (tiktoken) |
 | `elle-tree-sitter` | `"plugin/tree_sitter"` | Multi-language parsing |
