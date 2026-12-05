@@ -1,9 +1,9 @@
-// audited: 2026-10-21
+// audited: 2026-12-05
 //! What the fold deletes after inference: a guard, a `cond` clause, an `and` or `or` operand, or a dispatch arm the types decide.
 //!
 //! docs/impl/graft.md
 //!
-//! What it keeps: the statements after a raise, which a resume reaches.
+//! What it keeps: the statements after an emit, which a resume reaches.
 
 use super::{
     compile_booted, compiled, count_calls_to, count_emits, count_intrinsics, count_ops, run_booted,
@@ -107,18 +107,21 @@ fn an_unproven_container_keeps_the_dispatch() {
 
 /// The stdlib's container wrappers take the same path from another unit: each
 /// call on a proven container ends as the one op that container's arm reaches,
-/// with no fallback left to raise.
+/// with no fallback arm left to emit an error. A string push keeps one guard,
+/// which emits an error when the value's first grapheme joins the last. The text decides that guard,
+/// and no type does, so a proven string keeps it.
 #[test]
 fn a_stdlib_container_wrapper_on_a_proven_container_is_one_op() {
-    for (src, op, wrapper) in [
-        ("(put {:a 1} :b 2)", "%put-struct", "put"),
-        ("(push [1 2] 3)", "%push-array", "push"),
-        ("(add (set 1 2) 3)", "%add-set", "add"),
-        ("(push \"ab\" \"c\")", "%string-push", "push"),
+    for (src, op, wrapper, guards) in [
+        ("(put {:a 1} :b 2)", "%put-struct", "put", 0),
+        ("(push [1 2] 3)", "%push-array", "push", 0),
+        ("(add (set 1 2) 3)", "%add-set", "add", 0),
+        ("(push \"ab\" \"c\")", "%string-push", "push", 1),
         (
             "(defn g [] (let [s @\"\"] (push s \"x\") s)) (g)",
             "%string-push-mut",
             "push",
+            1,
         ),
     ] {
         let (hir, arena) = compiled(src);
@@ -132,24 +135,29 @@ fn a_stdlib_container_wrapper_on_a_proven_container_is_one_op() {
             "{src}: {op} is what is left"
         );
         assert_eq!(
+            count_calls_to(&hir, &arena, "string/joins?"),
+            guards,
+            "{src}: the join guard is the only test the types leave"
+        );
+        assert_eq!(
             count_emits(&hir),
-            0,
-            "{src}: no fallback arm is left to raise"
+            guards,
+            "{src}: no fallback arm is left to emit an error"
         );
     }
 }
 
-/// A guard certain to raise keeps the statements after it, because a parent
-/// may resume the raise. The op after it reads the operand the guard rejected,
+/// A guard certain to emit an error keeps the statements after it, because a
+/// parent may resume the emit. The op after it reads the operand the guard rejected,
 /// which no type proves, and the contract check skips it there.
 ///
 /// The counter-factual: the fold deleted the op, so a resumed fiber returned
 /// the recovery value instead of running the rest of the body.
 #[test]
-fn a_certain_raise_keeps_what_follows_and_the_program_compiles() {
+fn a_certain_emit_keeps_what_follows_and_the_program_compiles() {
     for (src, op) in [("(+ \"a\" 1)", "%add"), ("(- :k)", "%sub")] {
         let (hir, arena) = compiled(src);
-        assert!(count_emits(&hir) > 0, "{src}: the raise stays");
+        assert!(count_emits(&hir) > 0, "{src}: the emit stays");
         assert!(
             count_ops(&hir, &arena, op) > 0,
             "{src}: {op} stays for a resume"
@@ -158,11 +166,11 @@ fn a_certain_raise_keeps_what_follows_and_the_program_compiles() {
     compiled("(< \"a\" 1)");
 }
 
-/// An `:error` is resumable, so the statement after a raise runs when the
+/// An `:error` is resumable, so the statement after an emit runs when the
 /// parent resumes the child. The counter-factual: the fold cut `:done`, and
 /// the resume answered with the value it passed in.
 #[test]
-fn a_resumed_raise_runs_the_statement_after_it() {
+fn a_resumed_emit_runs_the_statement_after_it() {
     let src = "(def f (fiber/new (fn [] (emit :error :stop) :done) |:error|))
                (fiber/resume f)
                (fiber/resume f :again)";
@@ -281,11 +289,11 @@ fn a_dead_arm_that_binds_a_hoisted_cell_compiles() {
     compile_booted(src).unwrap_or_else(|e| panic!("{src} must compile: {e}"));
 }
 
-/// The deleted guards were the only errors `h`'s body could raise, and the
+/// The deleted guards were the only errors `h`'s body could emit, and the
 /// re-propagation drops the bit. The analyzer's own signal for `h` is not
 /// consulted here.
 #[test]
-fn a_dissolved_body_raises_nothing() {
+fn a_dissolved_body_emits_no_error() {
     let src = "(defn h [a b] (+ a b)) (h 1 2)";
     let (hir, _) = compiled(src);
     let mut bodies = Vec::new();
@@ -294,7 +302,7 @@ fn a_dissolved_body_raises_nothing() {
     for sig in bodies {
         assert!(
             !sig.bits.intersects(crate::value::SIG_ERROR),
-            "{src}: a dissolved body raises nothing"
+            "{src}: a dissolved body emits no error"
         );
     }
 }
