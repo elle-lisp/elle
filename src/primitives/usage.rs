@@ -1,4 +1,4 @@
-// audited: 2026-12-04
+// audited: 2026-12-05
 //! What a process has cost: `sys/rusage`, the struct it and `subprocess/rusage` answer, and `sys/conf`'s rates.
 //!
 //! docs/analysis/debugging.md
@@ -66,11 +66,11 @@ pub(crate) fn prim_sys_rusage(ctx: &mut NativeCtx<'_>, _args: &[Value]) -> (Sign
 /// no-op only on some.
 #[allow(clippy::useless_conversion)]
 pub(crate) fn prim_sys_conf(ctx: &mut NativeCtx<'_>, args: &[Value]) -> (SignalBits, Value) {
-    let which =
-        match ctx.keyword_spelling(args[0]).as_deref() {
-            Some("clock-ticks") => libc::_SC_CLK_TCK,
-            Some("page-size") => libc::_SC_PAGESIZE,
-            Some(other) => return (
+    let which = match ctx.keyword_spelling(args[0]).as_deref() {
+        Some("clock-ticks") => libc::_SC_CLK_TCK,
+        Some("page-size") => libc::_SC_PAGESIZE,
+        Some(other) => {
+            return (
                 SIG_ERROR,
                 ctx.error(
                     "value-error",
@@ -78,9 +78,10 @@ pub(crate) fn prim_sys_conf(ctx: &mut NativeCtx<'_>, args: &[Value]) -> (SignalB
                         "sys/conf: unknown key :{other}; the keys are :clock-ticks and :page-size"
                     ),
                 ),
-            ),
-            None => return type_error!(ctx, args[0], "sys/conf", "keyword"),
-        };
+            )
+        }
+        None => return type_error!(ctx, args[0], "sys/conf", "keyword"),
+    };
     // SAFETY: sysconf reads a constant and has no preconditions.
     let n = unsafe { libc::sysconf(which) };
     if n <= 0 {
