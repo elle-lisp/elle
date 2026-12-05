@@ -165,6 +165,7 @@ fn modes_around(end: &str) -> Seen {
                       END
                       (port/write q "after\n")
                       (assert (= "ack" (port/read-line q :timeout 5)))
+                      (port/tty? p)
                       (port/close q)
                       :ok)"#
         .replace("END", end);
@@ -190,9 +191,10 @@ fn close_puts_the_modes_back() {
     assert_eq!(seen.during, Some((Modes::NEITHER, Modes::BOTH)));
 }
 
-// The port `p` stays open to the end of the run, and the modes come back when
-// the runtime drops it. The counter-factual: with no restore in Drop, the slave
-// keeps both modes off after the run.
+// The port `p` stays open past "after", because the run reads it once more
+// there: a value is freed after its last use, so without that read the drop
+// would come before "changed". The counter-factual: with no restore in Drop,
+// the slave keeps both modes off after the run.
 #[test]
 fn a_port_dropped_unclosed_puts_the_modes_back() {
     let seen = modes_around("nil");
