@@ -36,6 +36,7 @@
 ["tests/lang/subprocess-child.lisp" :residue 0]
 ["tests/lang/subprocess.lisp" :residue 0]
 ["tests/lang/subprocess-pipe.lisp" :residue 0]
+["tests/lang/subprocess-rusage-proc.lisp" :residue 0]
 ["tests/lang/subprocess-rusage.lisp" :residue 2 :note
  "a file-scope var the live-fault test assigns in a while (#1679)"]
 ["tests/lang/subprocess-system.lisp" :residue 0]
