@@ -78,6 +78,7 @@ pub(crate) static ALL_TABLES: &[&[PrimitiveDef]] = &[
     stream::gather::PRIMITIVES,
     string::PRIMITIVES,
     string::cursor::PRIMITIVES,
+    string::write::PRIMITIVES,
     structs::PRIMITIVES,
     lstruct::PRIMITIVES,
     time::PRIMITIVES,

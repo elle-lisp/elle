@@ -442,15 +442,24 @@
 ;; `@array`/`@struct`/`@set` `-mut` arms); the immutable `:string` and both `:bytes`
 ;; arms keep the polymorphic `%string-push`/`%bytes-push` (no monomorphic `@bytes`
 ;; byte-copy variant exists yet); the `_` fallbacks keep the polymorphic
-;; `%array-push`/`%put`.
+;; `%array-push`/`%put`. The two string arms test `string/joins?` before the op,
+;; because a push must leave the last grapheme as it was (docs/strings.md).
 
 (defn push [coll val]
   "Append val to coll. Mutates @array/@string/@bytes in place; returns new collection for immutable types. A string value that joins the last grapheme of a string emits an :argument-error (string/joins?)."
   (match (type-of coll)
     :array (%push-array coll val)
     :@array (%push-array-mut coll val)
-    :string (%string-push coll val)
-    :@string (%string-push-mut coll val)
+    :string
+      (if (and (string? val) (string/joins? coll val))
+        (error {:error :argument-error
+                :message "push: the value joins the last grapheme of the string"})
+        (%string-push coll val))
+    :@string
+      (if (and (string? val) (string/joins? coll val))
+        (error {:error :argument-error
+                :message "push: the value joins the last grapheme of the string"})
+        (%string-push-mut coll val))
     :bytes (%bytes-push coll val)
     :@bytes (%bytes-push coll val)
     _

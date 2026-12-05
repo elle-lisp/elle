@@ -5,7 +5,8 @@
 //!
 //! `tests/lang/prim-string.lisp` pins them; the segmentation table's version
 //! pin is `newest_matches_dep` in src/segment.rs. The reads by byte offset
-//! live in `cursor`, with a table of their own.
+//! live in `cursor`, and the writes that keep the graphemes in `write`, each
+//! with a table of its own.
 
 use crate::primitives::ctx::NativeCtx;
 use crate::primitives::def::{RegionEffect, RetType};
@@ -16,6 +17,7 @@ use crate::value::Value;
 
 pub(crate) mod cursor;
 mod ops;
+pub(crate) mod write;
 pub(crate) use ops::*;
 
 /// Extract text content from a string or @string value.
