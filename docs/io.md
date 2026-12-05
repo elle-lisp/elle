@@ -109,6 +109,8 @@ with `port/open`, and close it with `port/close`.
 
 [Writing to a port](io/write.md) holds what `port/write` and
 `port/write-many` promise: every byte, in order, sent from where it lies.
+[Terminals](io/tty.md) holds the calls that ask whether a port is a terminal,
+turn off its echo and line editing, and read its size.
 
 ### A read answers what has arrived
 
