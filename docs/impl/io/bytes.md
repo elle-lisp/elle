@@ -1,6 +1,6 @@
 # Where a stream operation's bytes live
 
-<!-- audited: 2026-11-23 -->
+<!-- audited: 2026-12-05 -->
 
 A read lands in the caller's region and a write leaves from the payload's, and the operation holds both while the kernel works.
 
@@ -11,6 +11,11 @@ they yield: an `LBytes` in the region the call minted for its result. Both
 backends hand the kernel that buffer's address. The ring puts it in the SQE, and
 a pool worker passes it to `read(2)`. So the kernel moves each byte once, into
 the region, and nothing in user space moves it again.
+
+A `port/read` that comes back short of its count goes out again only on a
+regular file, which the ring asks `fstat(2)` about. On any other descriptor
+the short read is the answer, as a pool worker's one `read(2)` is
+([I/O](../../io.md)).
 
 The answer is that same buffer, truncated to the bytes that answer the request.
 On a text port it is transmuted to a string in place. A byte past the answer —
