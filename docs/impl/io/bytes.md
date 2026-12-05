@@ -54,6 +54,12 @@ from. It cannot hand out bytes the first read will also answer with.
 A remainder as large as the buffer stays with the port. The completion joins it
 to the new bytes outside the buffer, as the next section describes.
 
+A `port/tty-reset` that puts a terminal's modes back throws the port's
+remainder away inside `AsyncBackend::submit`, as a close does
+([terminals](../../io/tty.md)). On stdin it asks the stdin worker to throw away
+the bytes it holds. The worker takes that request in order, behind the reads
+already asked of it.
+
 ## When the answer outgrows the buffer
 
 What a read reserves is not a bound on what it answers with. A text

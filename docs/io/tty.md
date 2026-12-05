@@ -40,8 +40,13 @@ and turns off the conversion of a newline to a carriage return and newline.
 The first change of `:echo` or `:canonical` keeps the terminal's modes on the
 port. Three things put them back: `port/tty-reset`, `port/close`, and a port
 dropped without a close. Each one throws away the input not yet read, so a
-late answer to a query never reaches the next reader. After that, the port
-keeps nothing, and the next change keeps the modes afresh.
+late answer to a query never reaches the next reader. That input includes the
+bytes a read took past its answer, such as the rest of a line typed after its
+newline ([I/O](../io.md)). After that, the port keeps nothing, and the next
+change keeps the modes afresh.
+
+`port/tty-reset` yields to the scheduler, as `port/close` does, because the
+scheduler holds those bytes. So a fiber denied `:io` cannot call it.
 
 A port that kept nothing has nothing to put back, so `port/tty-reset` on it
 answers `nil` and changes nothing. The modes belong to the port that changed
