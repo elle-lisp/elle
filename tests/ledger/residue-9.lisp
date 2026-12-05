@@ -28,6 +28,7 @@
 ["tests/lang/stdin-longline.lisp" :residue 0]
 ["tests/lang/streams.lisp" :residue 2]
 ["tests/lang/string-escapes.lisp" :residue 0]
+["tests/lang/string-ops.lisp" :residue 0]
 ["tests/lang/string.lisp" :residue 0]
 ["tests/lang/strings.lisp" :residue 0]
 ["tests/lang/struct-apply-orphan.lisp" :residue 0]
