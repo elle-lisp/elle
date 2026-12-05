@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-04
 ; The public API of std/http parses URLs, builds requests and responses, and serves over loopback.
 ; docs/stdlib/http.md
 ;
@@ -114,14 +114,15 @@
   (assert (= err:reason :tls-not-configured)
           "https without :tls reports :tls-not-configured"))
 
-; With :tls, the module uses the supplied plugin. We use a fake plugin that
-; records calls so we can verify the wiring without pulling in real TLS.
+; With :tls, the module uses the supplied std/tls module. A stand-in records
+; its calls, so the wiring is checked without real TLS. Its connect takes
+; tls:connect's optional options, as the real one does.
 (def tls-log @[])
 (defn push-log [& args]
   (push tls-log args))
 
 (def fake-tls
-  {:connect (fn [host port]
+  {:connect (fn [host port & _]
               (push-log :connect host port)
               :fake-conn)
    :read (fn [conn n]
@@ -134,7 +135,7 @@
 
 (def https-http ((import "std/http") :tls fake-tls))
 
-; The fake TLS plugin returns nil from read, which the wire-format
+; The stand-in returns nil from read, which the wire-format
 ; code treats as EOF and surfaces as malformed input. That's fine — we
 ; just want to confirm the TLS path is taken, not that the full handshake
 ; succeeds.
@@ -170,7 +171,7 @@
         (slice all i end)))))
 
 (def dribble-tls
-  {:connect (fn [host port] :canned)
+  {:connect (fn [host port & _] :canned)
    :read canned-read
    :write (fn [conn data] (length data))
    :close (fn [conn] nil)})

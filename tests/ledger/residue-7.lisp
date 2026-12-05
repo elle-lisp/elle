@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-04
+; audited: 2026-12-05
 ; The runner's residue ledger, part 7 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/lang/gun-mesh-reads.lisp" :residue 2336 :note
@@ -54,7 +54,8 @@
 ["tests/lang/h2-timeout-protect.lisp" :residue 1859]
 ["tests/lang/h2-timeout-recycle.lisp" :residue 4609]
 ["tests/lang/h2-timeout-serving.lisp" :residue 2874]
-["tests/lang/h2-tls-accept.lisp" :residue 1124]
+["tests/lang/h2-tls-accept.lisp" :residue 1128 :note
+ "each closure std/tls defines, and its connect-base struct, adds to the count"]
 ["tests/lang/hash.lisp" :residue 6]
 ["tests/lang/host-refusal.lisp" :residue 0]
 ["tests/lang/http-close-framed.lisp" :residue 26]

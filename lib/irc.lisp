@@ -1,46 +1,19 @@
-(elle/epoch 12)
-## lib/irc.lisp -- IRCv3 client for Elle
-##
-## Fiber-based IRC client with IRCv3 capability negotiation and SASL.
-## The connection struct carries a read stream (fiber yielding parsed
-## messages with auto-PONG) and a send function.
-##
-## Usage:
-##   (def tls ((import "std/tls") (import "plugin/tls")))
-##   (def irc ((import "std/irc") :tls tls))
-##   (def conn (irc:connect "irc.libera.chat" 6697 :nick "ellebot"))
-##   (conn:send "JOIN" "#test")
-##   (each msg in conn:messages
-##     (when (= msg:command "PRIVMSG")
-##       (let [[[target text] msg:params]]
-##         (println msg:source:nick ": " text)
-##         (conn:send "PRIVMSG" target "I heard you!"))))
-##   (conn:close)
-##
-## Connection struct:
-##   {:messages <fiber>  -- yields parsed messages (auto-PONG)
-##    :send     <function>   -- (conn:send "COMMAND" "param1" ...)
-##    :close    <function>   -- sends QUIT, closes transport
-##    :nick     "nick"       -- resolved nick after registration
-##    :caps     |...|        -- negotiated IRCv3 capabilities
-##    :server   "hostname"   -- server name from RPL_MYINFO
-##    :isupport {...}}       -- parsed ISUPPORT (005) parameters
-##
-## Message struct:
-##   {:tags    {:time "..." :msgid "..."}  -- or nil
-##    :source  {:nick "n" :user "u" :host "h"}  -- or {:server "name"} or nil
-##    :command "PRIVMSG"                   -- always uppercase
-##    :params  ["#channel" "Hello world"]} -- array of strings
-##
-## Spawned-reader/queue pattern (for background PING handling):
-##   (def sync ((import "std/sync")))
-##   (def q (sync:make-queue 256))
-##   (ev/spawn (fn [] (each msg in conn:messages (q:put msg))))
+(elle/epoch 22)
+; audited: 2026-12-04
+;; IRCv3 client: capability negotiation, SASL PLAIN and message tags, over plain TCP or TLS.
+;; docs/stdlib/irc.md
+;;
+;; Usage:
+;;   (def tls ((import "std/tls") (import "plugin/tls")))
+;;   (def irc ((import "std/irc") :tls tls))
+;;   (def conn (irc:connect "irc.libera.chat" 6697 :nick "ellebot"))
+;;   (conn:send "JOIN" "#test")
+;;   (conn:close)
 
 (fn [&named tls]
   (def b64 ((import "std/base64")))
 
-  ## ── Constants ─────────────────────────────────────────────────────
+  ;; ── Constants ─────────────────────────────────────────────────────
 
   (def DEFAULT-PORT-PLAIN 6667)
   (def DEFAULT-PORT-TLS 6697)
@@ -51,7 +24,7 @@
      "extended-join" "chghost" "userhost-in-names" "message-tags" "batch"
      "labeled-response"])
 
-  ## ── Tag escaping ──────────────────────────────────────────────────
+  ;; ── Tag escaping ──────────────────────────────────────────────────
 
   (defn escape-tag-value [s]
     "Escape an IRCv3 tag value per the message-tags spec.
@@ -85,7 +58,7 @@
           (assign i (inc i)))))
     (freeze result))
 
-  ## ── Message parsing ───────────────────────────────────────────────
+  ;; ── Message parsing ───────────────────────────────────────────────
 
   (defn parse-tags [raw]
     "Parse IRCv3 tags string (without leading @) into a struct.
@@ -148,29 +121,29 @@
     (def @tags nil)
     (def @source nil)
 
-    # Tags: @key=val;key2 ...
+    ; Tags: @key=val;key2 ...
     (when (and (> (length rest) 0) (= (get rest 0) "@"))
       (let [sp (string/find rest " ")]
         (when sp
           (assign tags (parse-tags (slice rest 1 sp)))
           (assign rest (slice rest (inc sp))))))
 
-    # Skip spaces
+    ; Skip spaces
     (while (and (> (length rest) 0) (= (get rest 0) " "))
       (assign rest (slice rest 1)))
 
-    # Source: :nick!user@host ...
+    ; Source: :nick!user@host ...
     (when (and (> (length rest) 0) (= (get rest 0) ":"))
       (let [sp (string/find rest " ")]
         (when sp
           (assign source (parse-source (slice rest 1 sp)))
           (assign rest (slice rest (inc sp))))))
 
-    # Skip spaces
+    ; Skip spaces
     (while (and (> (length rest) 0) (= (get rest 0) " "))
       (assign rest (slice rest 1)))
 
-    # Command and params
+    ; Command and params
     (let* [sp (string/find rest " ")
            command (if sp (slice rest 0 sp) rest)
            param-str (if sp (slice rest (inc sp)) "")]
@@ -179,7 +152,7 @@
        :command (string/upcase command)
        :params (if (= (length param-str) 0) [] (parse-params param-str))}))
 
-  ## ── Message formatting ────────────────────────────────────────────
+  ;; ── Message formatting ────────────────────────────────────────────
 
   (defn build-line [command params]
     "Build an IRC protocol line from command and params array.
@@ -236,7 +209,7 @@
         (push parts (if needs-colon (string ":" last-param) last-param))))
     (string/join (freeze parts) " "))
 
-  ## ── CTCP ──────────────────────────────────────────────────────────
+  ;; ── CTCP ──────────────────────────────────────────────────────────
 
   (defn parse-ctcp [text]
     "Parse CTCP from message text. Returns {:command :text} or nil.
@@ -249,7 +222,7 @@
           {:command (slice inner 0 sp) :text (slice inner (inc sp))}
           {:command inner :text nil}))))
 
-  ## ── SASL ──────────────────────────────────────────────────────────
+  ;; ── SASL ──────────────────────────────────────────────────────────
 
   (defn sasl-plain-payload [authcid password]
     "Build SASL PLAIN payload: base64(NUL + authcid + NUL + password)."
@@ -260,7 +233,7 @@
     (append buf (bytes password))
     (b64:encode (freeze buf)))
 
-  ## ── ISUPPORT ──────────────────────────────────────────────────────
+  ;; ── ISUPPORT ──────────────────────────────────────────────────────
 
   (defn parse-isupport [tokens]
     "Parse 005 ISUPPORT tokens into a struct.
@@ -273,7 +246,7 @@
                (slice token (inc eq))))))
     (freeze result))
 
-  ## ── Transport ─────────────────────────────────────────────────────
+  ;; ── Transport ─────────────────────────────────────────────────────
 
   (defn strip-crlf [s]
     "Strip trailing CRLF, LF, or CR from a line.
@@ -283,11 +256,12 @@
       (slice s 0 (dec (length s)))
       s))
 
-  (defn make-transport [host port-num]
+  (defn make-transport [host port-num tls-opts]
     "Create a transport struct {:read-line :write :close} for host:port.
-     Uses TLS if the tls module was provided to the constructor."
+     Uses TLS if the tls module was provided to the constructor, with
+     tls-opts as tls:connect's options."
     (if tls
-      (let [conn (tls:connect host port-num)]
+      (let [conn (tls:connect host port-num tls-opts)]
         {:read-line (fn []
                       (let [line (tls:read-line conn)]
                         (when line (strip-crlf line))))
@@ -300,7 +274,7 @@
                   (port/flush port))
          :close (fn [] (port/close port))})))
 
-  ## ── Registration ──────────────────────────────────────────────────
+  ;; ── Registration ──────────────────────────────────────────────────
 
   (defn register [transport nick username realname &named sasl]
     "Perform IRC connection registration with IRCv3 CAP negotiation.
@@ -332,7 +306,7 @@
               (push server-caps (if eq (slice cap 0 eq) cap)))))
         (unless has-more
           (let* [offered (apply set (freeze server-caps))
-                 desired (if sasl ["sasl" ;DESIRED-CAPS] DESIRED-CAPS)
+                 desired (if sasl ["sasl" ...DESIRED-CAPS] DESIRED-CAPS)
                  to-req @[]]
             (each cap in desired
               (when (contains? offered cap) (push to-req cap)))
@@ -379,7 +353,7 @@
     (defn handle-isupport [msg]
       (when (> (length msg:params) 2)
         (let [tokens (slice msg:params 1 (dec (length msg:params)))]
-          (each [k v] in (pairs (parse-isupport [;tokens]))
+          (each [k v] in (pairs (parse-isupport [...tokens]))
             (put isupport-map k v)))))
 
     (forever
@@ -396,9 +370,10 @@
             (begin
               (assign sasl-in-progress false)
               (send (build-line "CAP" ["END"])))
-          "904" (error {:error :irc-error
-                        :reason :sasl-failed
-                        :message "SASL authentication failed"})
+          "904"
+            (error {:error :irc-error
+                    :reason :sasl-failed
+                    :message "SASL authentication failed"})
           "433" (handle-nick-collision)
           "004"
             (when (>= (length msg:params) 2)
@@ -413,9 +388,9 @@
                     :isupport (freeze isupport-map)})
           _ nil))))
 
-  ## ── Connect ───────────────────────────────────────────────────────
+  ;; ── Connect ───────────────────────────────────────────────────────
 
-  (defn irc/connect [host port &named nick @username @realname sasl]
+  (defn irc/connect [host port &named nick @username @realname sasl tls-opts]
     "Connect to an IRC server and complete registration.
      Returns a connection struct with :messages, :send, :close, :nick,
      :caps, :server, :isupport.
@@ -425,7 +400,8 @@
      :nick     nickname (required)
      :username ident username (default: nick)
      :realname real name (default: nick)
-     :sasl     [authcid password] for SASL PLAIN auth"
+     :sasl     [authcid password] for SASL PLAIN auth
+     :tls-opts tls:connect's options, when the module has :tls"
     (when (nil? nick)
       (error {:error :irc-error
               :reason :missing-param
@@ -434,9 +410,9 @@
     (default username nick)
     (default realname nick)
 
-    (let [transport (make-transport host port)]
+    (let [transport (make-transport host port tls-opts)]
       (let [[ok? result] (protect (register transport nick username realname
-                                  :sasl sasl))]
+                                    :sasl sasl))]
         (unless ok?
           (protect ((get transport :close)))
           (error result))
@@ -450,12 +426,13 @@
                                          (when (nil? line) (break))
                                          (let [msg (parse-message line)]
                                            (if (= msg:command "PING")
-                                             (write-fn (build-line "PONG"
-                                             [(or (get msg:params 0) "")]))
+                                             (write-fn
+                                               (build-line "PONG"
+                                                 [(or (get msg:params 0) "")]))
                                              (yield msg)))))) |:yield|)]
           {:messages messages
            :send (fn [command & params]
-                   (write-fn (build-line command [;params])))
+                   (write-fn (build-line command [...params])))
            :close (fn [& args]
                     (let [message (or (get args 0) "Leaving")]
                       (protect (write-fn (build-line "QUIT" [message])))
@@ -465,12 +442,12 @@
            :server result:server
            :isupport result:isupport}))))
 
-  ## ── Internal tests ────────────────────────────────────────────────
+  ;; ── Internal tests ────────────────────────────────────────────────
 
   (defn run-internal-tests []
     "Pure tests on parsing, formatting, tag escaping, SASL. No network."
 
-    ## ── Tag escaping ──
+    ;; ── Tag escaping ──
 
     (assert (= (escape-tag-value "hello world") "hello\\sworld") "escape: space")
     (assert (= (escape-tag-value "a;b") "a\\:b") "escape: semicolon")
@@ -483,11 +460,11 @@
     (assert (= (unescape-tag-value "a\\\\b") "a\\b") "unescape: backslash")
     (assert (= (unescape-tag-value "plain") "plain") "unescape: no escapes")
 
-    # Roundtrip
+    ; Roundtrip
     (assert (= (unescape-tag-value (escape-tag-value "a;b c\\d\r\n"))
                "a;b c\\d\r\n") "tag escape roundtrip")
 
-    ## ── Tag parsing ──
+    ;; ── Tag parsing ──
 
     (let [tags (parse-tags "time=2024-01-01T00:00:00Z;msgid=abc123")]
       (assert (= tags:time "2024-01-01T00:00:00Z") "parse-tags: time")
@@ -500,7 +477,7 @@
       (assert (= tags:a "hello world") "parse-tags: escaped space")
       (assert (= tags:b "x;y") "parse-tags: escaped semicolon"))
 
-    ## ── Source parsing ──
+    ;; ── Source parsing ──
 
     (let [src (parse-source "nick!user@host.com")]
       (assert (= src:nick "nick") "parse-source: nick")
@@ -515,7 +492,7 @@
       (assert (nil? src:user) "parse-source: nick only no user")
       (assert (nil? src:host) "parse-source: nick only no host"))
 
-    ## ── Message parsing ──
+    ;; ── Message parsing ──
 
     (let [msg (parse-message "PING :token123")]
       (assert (= msg:command "PING") "parse PING command")
@@ -536,7 +513,7 @@
       (assert (= msg:command "PRIVMSG") "parse tagged: command")
       (assert (= (get msg:params 1) "hi") "parse tagged: text"))
 
-    # Multiple middle params + trailing
+    ; Multiple middle params + trailing
     (let [msg (parse-message ":server 005 bot CHANTYPES=#& PREFIX=(ov)@+ :are supported")]
       (assert (= msg:command "005") "parse 005 command")
       (assert (= (get msg:params 0) "bot") "parse 005 target")
@@ -544,17 +521,17 @@
       (assert (= (get msg:params 2) "PREFIX=(ov)@+") "parse 005 prefix")
       (assert (= (get msg:params 3) "are supported") "parse 005 trailing"))
 
-    # No params
+    ; No params
     (let [msg (parse-message "QUIT")]
       (assert (= msg:command "QUIT") "parse no-param command")
       (assert (= (length msg:params) 0) "parse no-param empty"))
 
-    # Command only with trailing
+    ; Command only with trailing
     (let [msg (parse-message "ERROR :Closing Link")]
       (assert (= msg:command "ERROR") "parse ERROR command")
       (assert (= (get msg:params 0) "Closing Link") "parse ERROR text"))
 
-    ## ── Message formatting ──
+    ;; ── Message formatting ──
 
     (assert (= (build-line "JOIN" ["#test"]) "JOIN #test") "format JOIN")
     (assert (= (build-line "PRIVMSG" ["#ch" "Hello world"])
@@ -564,7 +541,7 @@
             "format QUIT with spaces")
     (assert (= (build-line "PING" ["token"]) "PING token") "format PING")
 
-    # Format/parse structural roundtrip
+    ; Format/parse structural roundtrip
     (let* [original ":nick!user@host PRIVMSG #channel :Hello world"
            parsed (parse-message original)
            formatted (format-message parsed)
@@ -576,7 +553,7 @@
               "roundtrip: text")
       (assert (= reparsed:source:nick parsed:source:nick) "roundtrip: nick"))
 
-    ## ── CTCP ──
+    ;; ── CTCP ──
 
     (let [ctcp (parse-ctcp (string SOH "VERSION" SOH))]
       (assert (= ctcp:command "VERSION") "ctcp VERSION command")
@@ -593,7 +570,7 @@
     (assert (nil? (parse-ctcp "not ctcp")) "ctcp: plain text")
     (assert (nil? (parse-ctcp "")) "ctcp: empty string")
 
-    ## ── SASL ──
+    ;; ── SASL ──
 
     (let* [payload (sasl-plain-payload "jilles" "sesame")
            decoded (b64:decode payload)]
@@ -604,7 +581,7 @@
       (assert (= (get decoded 7) 0) "sasl: middle NUL")
       (assert (= (string (slice decoded 8)) "sesame") "sasl: password"))
 
-    ## ── ISUPPORT ──
+    ;; ── ISUPPORT ──
 
     (let [params (parse-isupport ["CHANTYPES=#&" "PREFIX=(ov)@+"
                                   "NETWORK=Libera"])]
@@ -617,7 +594,7 @@
       (assert (nil? (get params :safelist)) "isupport: no-value skipped")
       (assert (= params:network "Test") "isupport: network"))
 
-    ## ── strip-crlf ──
+    ;; ── strip-crlf ──
 
     (assert (= (strip-crlf "hello\r\n") "hello") "strip-crlf: CRLF")
     (assert (= (strip-crlf "hello\n") "hello") "strip-crlf: LF")
@@ -626,7 +603,7 @@
 
     true)
 
-  ## ── Exports ───────────────────────────────────────────────────────
+  ;; ── Exports ───────────────────────────────────────────────────────
 
   {:connect irc/connect
    :parse-message parse-message

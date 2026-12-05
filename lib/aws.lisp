@@ -1,14 +1,14 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-## An AWS client in Elle: one SigV4-signed HTTPS request per call, with the response read and its body decoded.
-## docs/stdlib/aws.md
-## docs/stdlib/aws/overview.md
-##
-## Loaded via: (def crypto (import "plugin/crypto"))
-##             (def jiff (import "plugin/jiff"))
-##             (def tls ((import "std/tls") (import "plugin/tls")))
-##             (def aws ((import "std/aws") :crypto crypto :jiff jiff :tls tls))
-## Usage:      (aws:request "s3" "GET" "/" {:region "us-east-1"})
+(elle/epoch 22)
+; audited: 2026-12-04
+;; An AWS client in Elle: one SigV4-signed HTTPS request per call, with the response read and its body decoded.
+;; docs/stdlib/aws.md
+;; docs/stdlib/aws/overview.md
+;;
+;; Loaded via: (def crypto (import "plugin/crypto"))
+;;             (def jiff (import "plugin/jiff"))
+;;             (def tls ((import "std/tls") (import "plugin/tls")))
+;;             (def aws ((import "std/aws") :crypto crypto :jiff jiff :tls tls))
+;; Usage:      (aws:request "s3" "GET" "/" {:region "us-east-1"})
 
 (fn [&named crypto jiff tls creds]
   (def @sigv4-mod nil)
@@ -40,10 +40,10 @@
           text? (string body)
           true body))))
 
-  ## ── Response reading (split out to keep function bodies small) ───────
+  ;; ── Response reading (split out to keep function bodies small) ───────
 
   (defn read-response [tls conn raw]
-    ## Read the status line, then the headers.
+    ;; Read the status line, then the headers.
     (let* [line (tls:read-line conn)
            parts (string/split (string/trim line) " ")
            status (parse-int (get parts 1))]
@@ -56,7 +56,7 @@
               (put resp-headers
                    (keyword (string/lowercase (slice hline 0 colon)))
                    (string/trim (slice hline (inc colon))))))))
-      ## Read the body.
+      ;; Read the body.
       (let* [te (get resp-headers :transfer-encoding)
              cl (get resp-headers :content-length)
              resp-body (cond
@@ -81,7 +81,7 @@
              decoded (if raw resp-body (decode-body resp-body resp-headers))]
         {:status status :headers resp-headers :body decoded})))
 
-  ## ── Request sending + connection ────────────────────────────────────
+  ;; ── Request sending + connection ────────────────────────────────────
 
   (defn aws-request-impl [tls service method path opts]
     (let* [region (or (get opts :region) default-region)
@@ -105,7 +105,7 @@
                                                (if (string? body)
                                                  (string/size-of body)
                                                  (length body)))}))]
-      (let [conn (tls:connect host 443)]
+      (let [conn (tls:connect host 443 (get opts :tls-opts))]
         (defer
           (tls:close conn)
           (tls:write conn (concat method " " req-path " HTTP/1.1\r\n"))
@@ -115,7 +115,7 @@
           (unless (nil? body) (tls:write conn body))
           (read-response tls conn (get opts :raw))))))
 
-  ## ── Entry point ──────────────────────────────────────────────────────
+  ;; ── Entry point ──────────────────────────────────────────────────────
 
   (assign sigv4-mod ((import "std/aws/sigv4") crypto jiff))
 

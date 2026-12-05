@@ -1,25 +1,25 @@
-(elle/epoch 20)
-# audited: 2026-11-12
-## HTTP/2 client and server, over TLS with ALPN or as cleartext h2c.
-## docs/stdlib/http2.md
-##
-## Plain h2c (cleartext):
-##   (def http2 ((import "std/http2")))
-##
-## h2 over TLS (requires TLS plugin):
-##   (def tls-plug (import "plugin/tls"))
-##   (def tls ((import "std/tls") tls-plug))
-##   (def http2 ((import "std/http2") :tls tls))
-##
-## Usage:
-##   (http2:get "https://example.com/")
-##   (def sess (http2:connect "https://example.com"))
-##   (http2:send sess "GET" "/" :headers [])
-##   (http2:close sess)
+(elle/epoch 22)
+; audited: 2026-12-05
+;; HTTP/2 client and server, over TLS with ALPN or as cleartext h2c.
+;; docs/stdlib/http2.md
+;;
+;; Plain h2c (cleartext):
+;;   (def http2 ((import "std/http2")))
+;;
+;; h2 over TLS (requires TLS plugin):
+;;   (def tls-plug (import "plugin/tls"))
+;;   (def tls ((import "std/tls") tls-plug))
+;;   (def http2 ((import "std/http2") :tls tls))
+;;
+;; Usage:
+;;   (http2:get "https://example.com/")
+;;   (def sess (http2:connect "https://example.com"))
+;;   (http2:send sess "GET" "/" :headers [])
+;;   (http2:close sess)
 
 (fn [&named tls]
 
-  ## ── Import submodules ──────────────────────────────────────────────────
+  ;; ── Import submodules ──────────────────────────────────────────────────
 
   (def huffman ((import "std/http2/huffman")))
   (def hpack ((import "std/http2/hpack") :huffman huffman))
@@ -36,11 +36,11 @@
                                  :session session :reader reader :tls tls
                                  :transport transport))
 
-  ## ── Convenience aliases ────────────────────────────────────────────────
+  ;; ── Convenience aliases ────────────────────────────────────────────────
 
   (def C frame:constants)
 
-  ## ── URL parsing ────────────────────────────────────────────────────────
+  ;; ── URL parsing ────────────────────────────────────────────────────────
 
   (defn parse-url [url]
     "Parse an HTTP/2 URL. Supports http:// and https://."
@@ -73,22 +73,25 @@
              query (if (nil? q-pos) nil (slice path+query (inc q-pos)))]
         {:scheme scheme :host host :port port :path path :query query})))
 
-  ## ── Connection open ────────────────────────────────────────────────────
+  ;; ── Connection open ────────────────────────────────────────────────────
 
-  (defn open-transport [url-parsed]
+  (defn open-transport [url-parsed tls-opts]
+    "Open a connection to the URL's host:port. An https one offers ALPN h2,
+     then http/1.1, under tls-opts, so an :alpn in tls-opts replaces it."
     (if (= url-parsed:scheme "https")
       (begin
         (when (nil? tls)
           (error {:error :h2-error
                   :reason :tls-not-configured
                   :message "https requires :tls plugin passed to (import \"std/http2\")"}))
-        (let [conn (tls:connect url-parsed:host url-parsed:port
-                                {:alpn ["h2" "http/1.1"]})]
+        (let* [alpn {:alpn ["h2" "http/1.1"]}
+               conn (tls:connect url-parsed:host url-parsed:port
+                                 (if (nil? tls-opts) alpn (merge alpn tls-opts)))]
           {:transport (transport:tls conn) :tls-conn conn}))
       {:transport (transport:tcp (tcp/connect url-parsed:host url-parsed:port))
        :tls-conn nil}))
 
-  ## ── Client: handshake ──────────────────────────────────────────────────
+  ;; ── Client: handshake ──────────────────────────────────────────────────
 
   (defn client-handshake [sess]
     "Send client connection preface and initial SETTINGS."
@@ -112,19 +115,22 @@
         (frame:write-frame sess:transport ftype flags sid payload))
       (sess:transport:flush)))
 
-  ## ── Client: connect ────────────────────────────────────────────────────
+  ;; ── Client: connect ────────────────────────────────────────────────────
 
-  (defn h2-connect [url &named transport host max-frame-size]
+  (defn h2-connect [url &named transport host max-frame-size tls-opts]
     "Open an HTTP/2 session.
      `max-frame-size` is the SETTINGS_MAX_FRAME_SIZE the session advertises
      and the largest frame it reads: 256 KiB when nil, and an h2-error
-     before any connection outside 16384..16777215."
+     before any connection outside 16384..16777215.
+     `tls-opts` is tls:connect's options for an https URL, merged over the
+     ALPN offer."
     (let* [frame-limit (session:checked-max-frame-size max-frame-size)
            sess (if transport
                   (session:make-session transport (or host "localhost") false
                                         :max-frame-size frame-limit)
                   (let* [parsed (parse-url url)
-                         {:transport t :tls-conn tc} (open-transport parsed)]
+                         {:transport t :tls-conn tc} (open-transport parsed
+                                                       tls-opts)]
                     (session:make-session t parsed:host false
                       :scheme parsed:scheme :max-frame-size frame-limit)))]
       (client-handshake sess)
@@ -155,7 +161,7 @@
                                                     nil)))))
       sess))
 
-  ## ── Client: max concurrent streams check ──────────────────────────────
+  ;; ── Client: max concurrent streams check ──────────────────────────────
 
   (defn check-max-streams [sess]
     "§6.5.2: MUST NOT exceed peer's SETTINGS_MAX_CONCURRENT_STREAMS."
@@ -168,7 +174,7 @@
                 :max max-streams
                 :message "would exceed peer max-concurrent-streams"}))))
 
-  ## ── Client: send request ───────────────────────────────────────────────
+  ;; ── Client: send request ───────────────────────────────────────────────
 
   (defn send-request-frames [sess method path &named body headers]
     "Send HEADERS + DATA frames for a request. Returns [stream-id stream]."
@@ -196,7 +202,7 @@
         (begin
           (let [body-bytes (if (string? body) (bytes body) body)]
             (session:send-data-with-flow-control sess sid s:flow body-bytes))
-          (stream:transition s :send-end-stream))  # HEADERS carried END_STREAM — transition now
+          (stream:transition s :send-end-stream))  ; HEADERS carried END_STREAM — transition now
         (stream:transition s :send-end-stream))
       [sid s]))
 
@@ -210,8 +216,8 @@
            @done false]
       (while (not done)
         (let [msg (s:data-queue:take)]
-          # A take on a closed, empty queue answers nil: h2-close closes
-          # every stream's queue on its way out.
+          ; A take on a closed, empty queue answers nil: h2-close closes
+          ; every stream's queue on its way out.
           (when (nil? msg)
             (error {:error :h2-error
                     :reason :connection-closed
@@ -261,30 +267,31 @@
                                        :headers headers)]
       s))
 
-  ## ── Client: one-shot API ───────────────────────────────────────────────
+  ;; ── Client: one-shot API ───────────────────────────────────────────────
 
   (defn h2-close [sess &named grace]
     "Close an HTTP/2 session gracefully. Returns in bounded time however
      the peer behaves: the writer fiber gets `grace` seconds (5 by
      default) to flush GOAWAY, and is aborted when that runs out."
     (when (not sess:closed?)
-      (put sess :closed? true)  # Close all stream data-queues so reader unblocks from any full-queue wait
+      (put sess :closed? true)  ; Close all stream data-queues so reader unblocks from any full-queue wait
       (each sid in (keys sess:streams)
         (when-let [s (get sess:streams sid)] (protect (s:data-queue:close))))
       (session:send-goaway sess sess:last-stream-id C:err-no-error)
       (session:close-writer sess :grace grace)
-      # Abort reader before closing transport — the reader may have a pending
-      # read on the socket (started by fuel preemption or concurrent sub-fiber).
-      # Closing the fd while a read is in-flight causes partial-read errors.
+      ; Abort reader before closing transport — the reader may have a pending
+      ; read on the socket (started by fuel preemption or concurrent sub-fiber).
+      ; Closing the fd while a read is in-flight causes partial-read errors.
       (when sess:reader-fiber
         (protect (ev/abort sess:reader-fiber))
         (ev/join-protected sess:reader-fiber))
       (protect (sess:transport:close)))
     nil)
 
-  (defn h2-request [method url &named body headers]
-    "Send a one-shot HTTP/2 request. Opens and closes a session."
-    (let [sess (h2-connect url)]
+  (defn h2-request [method url &named body headers tls-opts]
+    "Send a one-shot HTTP/2 request. Opens and closes a session, passing
+     tls-opts to http2:connect."
+    (let [sess (h2-connect url :tls-opts tls-opts)]
       (defer
         (h2-close sess)
         (let* [parsed (parse-url url)
@@ -293,13 +300,13 @@
                       (concat parsed:path "?" parsed:query))]
           (h2-send sess method path :body body :headers headers)))))
 
-  (defn h2-get [url &named headers]
-    (h2-request "GET" url :headers headers))
+  (defn h2-get [url &named headers tls-opts]
+    (h2-request "GET" url :headers headers :tls-opts tls-opts))
 
-  (defn h2-post [url body &named headers]
-    (h2-request "POST" url :body body :headers headers))
+  (defn h2-post [url body &named headers tls-opts]
+    (h2-request "POST" url :body body :headers headers :tls-opts tls-opts))
 
-  ## ── Client: bidi stream primitives ─────────────────────────────────
+  ;; ── Client: bidi stream primitives ─────────────────────────────────
 
   (defn h2-open-stream [sess method path &named headers]
     "Open an h2 stream with HEADERS, no body, no END_STREAM.
@@ -338,11 +345,9 @@
       (sess:write-queue:put [ft fl si pl])
       (stream:transition s :send-end-stream)))
 
-  ## ── Client: close ──────────────────────────────────────────────────────
+  ;; ── Tests ──────────────────────────────────────────────────────────────
 
-  ## ── Tests ──────────────────────────────────────────────────────────────
-
-  (defn run-tests []  # ── Submodule tests ──
+  (defn run-tests []  ; ── Submodule tests ──
     (huffman:test)
     (hpack:test)
     (frame:test)
@@ -351,7 +356,7 @@
     (reader:test)
     (server:test)
 
-    # ── URL parsing ──
+    ; ── URL parsing ──
     (let [p (parse-url "https://example.com:8443/path?q=1")]
       (assert (= p:scheme "https") "url: scheme")
       (assert (= p:host "example.com") "url: host")
@@ -363,7 +368,7 @@
       (assert (= p:scheme "http") "url: http scheme")
       (assert (= p:port 80) "url: default port"))
 
-    # ── Loopback test: client connect/send against a raw H2 server ──
+    ; ── Loopback test: client connect/send against a raw H2 server ──
     (let* [listener (tcp/listen "127.0.0.1" 0)
            listen-path (port/path listener)
            listen-port (parse-int (slice listen-path
@@ -435,7 +440,7 @@
 
     true)
 
-  ## ── Exports ────────────────────────────────────────────────────────────
+  ;; ── Exports ────────────────────────────────────────────────────────────
 
   {:get h2-get
    :post h2-post

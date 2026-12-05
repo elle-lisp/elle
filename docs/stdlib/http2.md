@@ -1,6 +1,6 @@
 # http2
 
-<!-- audited: 2026-11-12 -->
+<!-- audited: 2026-12-04 -->
 
 HTTP/2 client and server (RFC 9113 + RFC 7541), over TLS with ALPN or as cleartext h2c.
 
@@ -23,6 +23,10 @@ the `std/tls` module built from the plugin, `(import "plugin/tls")`, as
   "The http2 module, speaking h2 over TLS."
   ((import "std/http2") :tls ((import "std/tls") tls-plugin)))
 ```
+
+An h2 connection offers ALPN `["h2" "http/1.1"]`. `connect`, `request`, `get`
+and `post` take `:tls-opts`, a struct of [tls](tls.md) connect options merged
+over that offer, so an `:alpn` in it replaces the offer.
 
 ## Struct shapes
 

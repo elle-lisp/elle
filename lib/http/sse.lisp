@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-01
+; audited: 2026-12-04
 ;; Server-sent events: the client streams, the event parser, and the response builder.
 ;; docs/stdlib/http/overview.md
 ;;
@@ -133,8 +133,9 @@
       (sse-for-each-body-line t headers
                               (fn [line] (sse-handle-line state line on-event)))))
 
-  (defn sse-open [url headers last-event-id]
-    "Open an SSE request. Returns {:transport :status :headers}.
+  (defn sse-open [url headers last-event-id tls-opts]
+    "Open an SSE request, an https one with tls-opts as tls:connect's
+     options. Returns {:transport :status :headers}.
      Body is NOT consumed — caller parses it via sse-for-each-event."
     (let* [url-parsed (parse-url url)
            base-headers {:accept "text/event-stream" :cache-control "no-cache"}
@@ -143,7 +144,7 @@
                      base-headers)
            user-headers (freeze (or headers {}))
            final-headers (merge with-id user-headers)
-           t (open-transport url-parsed)]
+           t (open-transport url-parsed tls-opts)]
       (write-request-line t "GET" url-parsed:path)
       (write-headers t
                      (build-request-headers url-parsed:host final-headers nil
@@ -154,7 +155,7 @@
              resp-headers (read-headers t)]
         {:transport t :status status-line:status :headers resp-headers})))
 
-  (defn sse-get [url &named headers last-event-id @reconnect]
+  (defn sse-get [url &named headers last-event-id @reconnect tls-opts]
     "Open an SSE connection to url and return a fiber that yields
      events until the stream terminates. Each event is a struct:
        {:event \"message\" :data \"...\" :id \"...\" :retry 3000}
@@ -164,7 +165,8 @@
        failure, waits retry-ms (last server-sent :retry, default 3000)
        and reopens with Last-Event-ID. Stops on HTTP 204 No Content.
      :last-event-id — initial Last-Event-ID header.
-     :headers — extra request headers merged into the SSE defaults."
+     :headers — extra request headers merged into the SSE defaults.
+     :tls-opts — tls:connect's options for each https connection."
     (default reconnect true)
     (fiber/new (fn []
                  (def @current-id last-event-id)
@@ -173,7 +175,7 @@
                    (forever
                      (let* [[ok? result] (protect
                                            (let [conn (sse-open url headers
-                                                        current-id)]
+                                                        current-id tls-opts)]
                                              (defer
                                                (protect (t-close conn:transport))
                                                (cond
@@ -206,9 +208,10 @@
                          (not reconnect) (break :session))
                        (ev/sleep (/ retry-ms 1000.0)))))) |:yield|))
 
-  (defn sse-post [url body &named headers]
+  (defn sse-post [url body &named headers tls-opts]
     "POST to url with body, expecting a text/event-stream response.
-     Returns a fiber that yields events until the server closes.
+     Returns a fiber that yields events until the server closes. An https
+     connection passes :tls-opts to tls:connect as its options.
      Unlike sse-get this does NOT auto-reconnect — POST is typically
      non-idempotent (think LLM streaming: you don't want to silently
      re-submit a prompt).
@@ -223,7 +226,7 @@
                                       :content-type "application/json"}
                         user-headers (freeze (or headers {}))
                         final-headers (merge base-headers user-headers)
-                        t (open-transport url-parsed)]
+                        t (open-transport url-parsed tls-opts)]
                    (defer
                      (protect (t-close t))
                      (write-request-line t "POST" url-parsed:path)
