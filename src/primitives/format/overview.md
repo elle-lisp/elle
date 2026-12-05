@@ -1,10 +1,10 @@
 # string/format
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-05 -->
 
 How the `string/format` primitive divides its work: parse the template, check the arguments, render each value, splice the output.
 
-[Strings](../../../docs/strings.md) holds what the primitive answers and the
+[Formatting](../../../docs/format.md) holds what the primitive answers and the
 errors it raises, as examples that run. This file holds which file does what.
 
 | File | Role |

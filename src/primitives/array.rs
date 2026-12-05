@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-05
 //! The array primitives: construct, fill, pop several, insert and remove, over @arrays and @strings.
 //!
 //! docs/arrays.md
@@ -286,7 +286,7 @@ primitive! {
     "popn" => prim_popn {
         signal: Signal::errors(),
         arity: Arity::Exact(2),
-        doc: "Remove and return last n elements from array as a new array. Mutates original.",
+        doc: "Remove the last n elements of an @array, or the last n graphemes of an @string, and return them as a new @array or @string. Mutates the original.",
         params: &["arr", "n"],
         category: "array",
         example: "(popn @[1 2 3 4] 2) #=> @[3 4]",
@@ -295,7 +295,7 @@ primitive! {
     "insert" => prim_insert {
         signal: Signal::errors(),
         arity: Arity::Exact(3),
-        doc: "Insert element at index in array. Mutates in place, returns the same array.",
+        doc: "Insert a value at an index of an @array, or one grapheme at a grapheme index of an @string, which stays one grapheme as put keeps it. Mutates in place, returns the collection.",
         params: &["arr", "idx", "val"],
         category: "array",
         example: "(insert @[1 3] 1 2) #=> @[1 2 3]",
@@ -308,7 +308,7 @@ primitive! {
     "remove" => prim_remove {
         signal: Signal::errors(),
         arity: Arity::Range(2, 3),
-        doc: "Remove element(s) at index from array. Mutates in place, returns the same array.",
+        doc: "Remove count elements (one by default) at an index of an @array, or count graphemes of an @string. Mutates in place, returns the collection.",
         params: &["arr", "idx", "count"],
         category: "array",
         example: "(remove @[1 2 3] 1) #=> @[1 3]",

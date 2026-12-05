@@ -259,9 +259,9 @@ primitive! {
         ret: RetType::MutableString,
         signal: Signal::errors(),
         arity: Arity::AtLeast(0),
-        doc: "Create a mutable string from bytes (0-255), strings, or @strings.",
+        doc: "Create a mutable string from strings, @strings, and bytes or @bytes that hold UTF-8. Bytes that are not UTF-8 emit an :encoding-error.",
         category: "string",
-        example: "(@string 72 101 108 108 111)",
+        example: "(@string \"hel\" (bytes 108 111)) #=> @\"hello\"",
         effect: RegionEffect::Fresh,
     }
     "string/uppercase" => prim_string_upcase {
