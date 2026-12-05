@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-04
+; audited: 2026-12-05
 ; The runner's residue ledger, part 9 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/lang/http-bytes.lisp" :residue 29]
@@ -61,6 +61,7 @@
 ["tests/lang/tempdir.lisp" :residue 0]
 ["tests/lang/threading.lisp" :residue 0]
 ["tests/lang/time-sleep.lisp" :residue 0]
+["tests/lang/tls-opts.lisp" :residue 374]
 ["tests/lang/tls-profile.lisp" :residue 2]
 ["tests/lang/tls.lisp" :residue 2]
 ["tests/lang/toplevel-loop-var.lisp" :residue 0]
