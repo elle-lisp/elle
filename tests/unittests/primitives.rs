@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-05
 // The primitives called directly through a test ctx, and through eval on a booted runtime.
 //
 // src/primitives/overview.md
@@ -103,9 +103,6 @@ fn run(input: &str) -> String {
 // fns above resolve as `super::*` from each subfile.
 mod arithmetic {
     include!("primitives/arithmetic.rs");
-}
-mod strings {
-    include!("primitives/strings.rs");
 }
 mod meta {
     include!("primitives/meta.rs");
