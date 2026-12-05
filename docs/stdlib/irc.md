@@ -1,6 +1,6 @@
 # irc
 
-<!-- audited: 2026-11-12 -->
+<!-- audited: 2026-12-04 -->
 
 IRCv3 client with capability negotiation, SASL PLAIN and message tags, over plain TCP or TLS.
 
@@ -24,7 +24,8 @@ Called with no argument, the module speaks plain TCP. For TLS, pass the
 
 `irc:connect` sends `CAP LS 302`, `NICK` and `USER`, negotiates
 capabilities, authenticates when you passed `:sasl`, sends `CAP END`,
-and returns once the server answers 001.
+and returns once the server answers 001. Over TLS, its `:tls-opts` is the
+options struct it passes to `tls:connect` ([tls](tls.md) owns the keys).
 
 ## Connection and message
 

@@ -53,6 +53,25 @@ connects under the module's profile:
     :tls ((import "std/tls") tls-plugin :profile :post-quantum)))
 ```
 
+## Connect options
+
+`connect` takes an optional struct of options, and `(doc tls:connect)` lists
+its keys. The module also takes `:connect-opts`, a struct of the same keys
+that every `connect` through the module starts from. A `connect` merges the
+module's `:profile`, then `:connect-opts`, then the call's own options, and a
+later key replaces an earlier one:
+
+```lisp
+(defn corporate-tls [tls-plugin ca-file]
+  "A tls module whose connections trust ca-file and refuse a classical peer.
+   A call can still pass {:ca-file other} for one connection."
+  ((import "std/tls") tls-plugin :profile :post-quantum
+                      :connect-opts {:ca-file ca-file}))
+```
+
+`server-config` takes no `:connect-opts`: a server's options are the
+arguments to that call.
+
 ## Data flow
 
 ```text
@@ -85,4 +104,6 @@ A `tls-conn` is transparent, and both fields are yours to read:
 
 ```bash
 elle tests/lang/tls.lisp
+elle tests/lang/tls-profile.lisp
+elle tests/lang/tls-opts.lisp
 ```

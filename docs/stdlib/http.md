@@ -1,6 +1,6 @@
 # http
 
-<!-- audited: 2026-12-02 -->
+<!-- audited: 2026-12-04 -->
 
 HTTP/1.1 client and server over TCP in pure Elle, with HTTPS and compression as opt-in module arguments.
 
@@ -28,6 +28,12 @@ Called with no argument, the module speaks plain HTTP. HTTPS takes the
   "The http module with gzip, zlib, deflate and zstd."
   ((import "std/http") :compress true))
 ```
+
+Every client call that opens a connection takes `:tls-opts`: `get`, `post`,
+`request`, `connect`, `sse-get` and `sse-post`. An https connection passes
+that struct to `tls:connect` as its options, and a redirect the call follows
+passes it again. [tls](tls.md) owns the keys and how they merge with the
+module's.
 
 ## Data flow
 

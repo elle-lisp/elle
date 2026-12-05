@@ -1,6 +1,6 @@
 # aws
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-04 -->
 
 An AWS client in Elle: SigV4 signing, HTTPS over the tls plugin, and service modules generated from AWS Smithy models.
 
@@ -30,7 +30,7 @@ module reads them from `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and
 
 The core client exports one function, `aws:request`. It takes a service
 name, a method, a path, and an optional struct of `:region`, `:query`,
-`:headers`, `:body` and `:raw`:
+`:headers`, `:body`, `:raw` and `:tls-opts`:
 
 ```lisp
 (defn list-buckets [aws]
@@ -50,7 +50,9 @@ nil value sends the key alone. A query string is refused with a
                {:query [["list-type" "2"] ["prefix" prefix] ["max-keys" "2"]]}))
 ```
 
-Each request opens its own TLS connection and closes it. The answer is
+Each request opens its own TLS connection and closes it. A `:tls-opts` in
+the struct is the options struct that connection passes to `tls:connect`
+([tls](tls.md) owns the keys). The answer is
 `{:status :headers :body}`. The body is parsed JSON when the content type
 names JSON, a string when it names text or XML, and bytes otherwise;
 `:raw true` keeps the bytes.
