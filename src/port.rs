@@ -1,8 +1,9 @@
-// audited: 2026-11-11
+// audited: 2026-12-05
 //! The port: an OS file descriptor with its direction, encoding, kind, lifecycle and own `:timeout`.
 //!
 //! docs/io.md
 //! docs/impl/io/descriptor.md
+//! docs/io/tty.md
 //!
 //! Ports are represented as ExternalObject values with type_name "port".
 
@@ -82,8 +83,10 @@ impl PortId {
 /// OS when the last share goes.
 ///
 /// Stdio ports do NOT own their fd — `fd` is `None` from construction.
-/// `port/close` on a stdio port just sets the `closed` flag. Drop is
-/// a no-op (nothing to drop when `fd` is `None`).
+/// `port/close` on a stdio port just sets the `closed` flag.
+///
+/// A port that changed its terminal's modes puts them back when it closes or
+/// drops, before it gives up its descriptor (docs/io/tty.md).
 pub(crate) struct Port {
     id: PortId,
     fd: RefCell<Option<Rc<OwnedFd>>>,
@@ -96,6 +99,8 @@ pub(crate) struct Port {
     /// The `:timeout` each call on this port takes when it names none, set by
     /// `port/set-options` (docs/io/timeout.md).
     timeout: Cell<Option<Duration>>,
+    /// The terminal's modes before this port first changed them.
+    tty: tty::Kept,
 }
 
 impl Port {
@@ -119,6 +124,7 @@ impl Port {
             closed: Cell::new(false),
             path,
             timeout: Cell::new(None),
+            tty: tty::Kept::default(),
         }
     }
 
@@ -250,6 +256,7 @@ impl Port {
     /// For stdio ports: sets `closed` flag only (does NOT close the OS fd).
     pub fn close(&self) {
         if !self.closed.get() {
+            self.restore_tty();
             // A port that owns a descriptor drops its share (the last one closes
             // the fd).
             // For stdio ports, fd is already None — take() is a no-op.
@@ -387,6 +394,15 @@ impl fmt::Display for Port {
         write!(f, ">")
     }
 }
+
+/// A port dropped unclosed puts back the terminal modes it changed.
+impl Drop for Port {
+    fn drop(&mut self) {
+        self.restore_tty();
+    }
+}
+
+pub(crate) mod tty;
 
 #[cfg(test)]
 mod tests;
