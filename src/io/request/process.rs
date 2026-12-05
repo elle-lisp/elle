@@ -1,9 +1,12 @@
-//! audited: 2026-11-22
+//! audited: 2026-12-04
 //! The `subprocess` a spawn answers with — its pid, its stdio ports and its
 //! exit record — and the record, with what the child cost.
 //!
 //! docs/subprocess.md
 //! docs/impl/io/process.md
+
+mod usage;
+pub(crate) use usage::Usage;
 
 use crate::value::Value;
 use std::cell::RefCell;
@@ -241,112 +244,6 @@ pub(crate) fn exit_code_from_wait_status(status: libc::c_int) -> i32 {
     } else {
         -1
     }
-}
-
-/// What a child cost: CPU time in user mode and in the kernel, in
-/// microseconds, and the peak resident set in KiB.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Usage {
-    pub user_us: i64,
-    pub sys_us: i64,
-    pub max_rss_kb: i64,
-}
-
-impl Usage {
-    /// What a `rusage` reports, for a reaped child or for this process. Linux
-    /// counts `ru_maxrss` in KiB and macOS in bytes.
-    ///
-    /// `time_t`, `suseconds_t` and `c_long` differ in width across targets, so
-    /// a widening that is a no-op on one target is not on another.
-    #[allow(clippy::useless_conversion)]
-    pub(crate) fn from_rusage(ru: &libc::rusage) -> Usage {
-        let us = |tv: libc::timeval| i64::from(tv.tv_sec) * 1_000_000 + i64::from(tv.tv_usec);
-        let rss = i64::from(ru.ru_maxrss);
-        Usage {
-            user_us: us(ru.ru_utime),
-            sys_us: us(ru.ru_stime),
-            max_rss_kb: if cfg!(target_os = "macos") {
-                rss / 1024
-            } else {
-                rss
-            },
-        }
-    }
-
-    /// A running child's usage so far, from `/proc`. `None` once the child has
-    /// exited: its memory is gone, and `status` no longer carries `VmHWM`.
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    fn sample(pid: u32) -> Option<Usage> {
-        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-        let status = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
-        // SAFETY: sysconf reads a constant and has no preconditions.
-        let hz = unsafe { libc::sysconf(libc::_SC_CLK_TCK) } as i64;
-        if hz <= 0 {
-            return None;
-        }
-        // The command name is field 2, in parentheses, and may itself hold
-        // spaces and parentheses. The fields after the last `)` start at
-        // field 3, so utime and stime — fields 14 and 15 — are the 12th and
-        // 13th of them.
-        let mut fields = stat[stat.rfind(')')? + 1..].split_whitespace();
-        let utime: i64 = fields.nth(11)?.parse().ok()?;
-        let stime: i64 = fields.next()?.parse().ok()?;
-        let hwm = status
-            .lines()
-            .find_map(|l| l.strip_prefix("VmHWM:"))?
-            .split_whitespace()
-            .next()?
-            .parse()
-            .ok()?;
-        Some(Usage {
-            user_us: utime * 1_000_000 / hz,
-            sys_us: stime * 1_000_000 / hz,
-            max_rss_kb: hwm,
-        })
-    }
-
-    /// A running child's usage so far, from `proc_pid_rusage`. macOS keeps no
-    /// peak for another process, so the resident set is the one at the call.
-    #[cfg(target_os = "macos")]
-    fn sample(pid: u32) -> Option<Usage> {
-        // SAFETY: an all-zero rusage_info_v2 is a valid out-buffer.
-        let mut info: libc::rusage_info_v2 = unsafe { std::mem::zeroed() };
-        // SAFETY: `info` is the buffer RUSAGE_INFO_V2 names, live for the call.
-        let ret = unsafe {
-            libc::proc_pid_rusage(
-                pid as libc::c_int,
-                libc::RUSAGE_INFO_V2,
-                &mut info as *mut libc::rusage_info_v2 as *mut libc::rusage_info_t,
-            )
-        };
-        if ret != 0 {
-            return None;
-        }
-        Some(Usage {
-            user_us: (mach_ns(info.ri_user_time) / 1000) as i64,
-            sys_us: (mach_ns(info.ri_system_time) / 1000) as i64,
-            max_rss_kb: (info.ri_resident_size / 1024) as i64,
-        })
-    }
-
-    /// No way to read another process's usage here.
-    #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos")))]
-    fn sample(_pid: u32) -> Option<Usage> {
-        None
-    }
-}
-
-/// Mach absolute time in nanoseconds. `proc_pid_rusage` reports CPU time in
-/// Mach ticks, which are nanoseconds on Intel and are not on Apple silicon.
-#[cfg(target_os = "macos")]
-#[allow(deprecated)]
-fn mach_ns(ticks: u64) -> u64 {
-    let mut tb = libc::mach_timebase_info { numer: 0, denom: 0 };
-    // SAFETY: `tb` is a live, writable timebase struct.
-    if unsafe { libc::mach_timebase_info(&mut tb) } != 0 || tb.denom == 0 {
-        return ticks;
-    }
-    (ticks as u128 * tb.numer as u128 / tb.denom as u128) as u64
 }
 
 /// A child that has exited and has already been reaped.
