@@ -61,7 +61,7 @@
 ; A Linux sample reads the faults of the child alone, from its own field. The
 ; child holds 20 MB, so it faulted in some 5000 pages. The counter-factuals:
 ; the field before, the flags word, reads millions and exceeds the total; the
-; field after counts the reaped head and tr, a few hundred.
+; field after counts the faults of the children the shell reaped, and reads 0.
 (when linux?
   (let [holder (subprocess/exec "sh"
                                 ["-c"
