@@ -3,17 +3,16 @@
 ; A walk over a string by each, map or filter takes time linear in its length, measured against an array of its graphemes.
 ; docs/strings.md
 ;
-; each, map and filter step through an immutable string by first and rest, and
-; the rest of an immutable string is a view. They step through an @string by a
-; byte offset. Either way a pass reads one grapheme. The counter-factual is a
-; walk by index: `get` on a string is
+; each, map and filter step through a string or an @string by a byte offset,
+; and a pass reads one grapheme. The counter-factual is a walk by index: `get`
+; on a string is
 ; `segment::graphemes(s, gen).nth(i)`, which segments from the first byte, so
 ; the walk costs the square of the length. At 24,000 graphemes that walk takes
 ; seconds, where the linear walk takes milliseconds.
 ;
 ; The control walks the same graphemes out of an array, where `get` is O(1),
 ; and the ratchet's best-of times both. A pass over the string builds a
-; grapheme and a view where a pass over the array builds nothing, so the
+; grapheme where a pass over the array builds nothing, so the
 ; multiple is slack, not a budget; the index walk lands two orders of magnitude
 ; past it. docs/testing.md holds the argument.
 
