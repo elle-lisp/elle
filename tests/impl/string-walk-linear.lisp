@@ -4,8 +4,9 @@
 ; docs/strings.md
 ;
 ; each, map and filter step through an immutable string by first and rest, and
-; the rest of an immutable string is a view, so a pass reads one grapheme. The
-; counter-factual is a walk by index: `get` on a string is
+; the rest of an immutable string is a view. They step through an @string by a
+; byte offset. Either way a pass reads one grapheme. The counter-factual is a
+; walk by index: `get` on a string is
 ; `segment::graphemes(s, gen).nth(i)`, which segments from the first byte, so
 ; the walk costs the square of the length. At 24,000 graphemes that walk takes
 ; seconds, where the linear walk takes milliseconds.
@@ -20,6 +21,7 @@
 
 (def text (string/repeat "ab  c\n" 4000))
 (def graphemes (->array text))
+(def mutable-text (thaw text))
 (assert (= (length graphemes) 24000) "the text holds 24,000 graphemes")
 
 (defn spaces-by-each [xs]
@@ -34,17 +36,21 @@
 
 (each walk in [spaces-by-each spaces-by-map spaces-by-filter]
   (assert (= (walk text) 8000) "the walk over the string counts every space")
+  (assert (= (walk mutable-text) 8000)
+          "the walk over the @string counts every space")
   (assert (= (walk graphemes) 8000) "the walk over the array counts every space"))
 
-(defn linear? [what walk]
+(defn linear? [what walk subject]
   (def [control measured]
-    (r:best-of 5 (fn [] (walk graphemes)) (fn [] (walk text))))
+    (r:best-of 5 (fn [] (walk graphemes)) (fn [] (walk subject))))
   (assert (< measured (* 32 control))
-          (string what " over a string must be linear; it took " measured
-                  "s against " control "s over the same graphemes as an array")))
+          (string what " over " (type-of subject) " must be linear; it took "
+                  measured "s against " control
+                  "s over the same graphemes as an array")))
 
-(linear? "each" spaces-by-each)
-(linear? "map" spaces-by-map)
-(linear? "filter" spaces-by-filter)
+(each subject in [text mutable-text]
+  (linear? "each" spaces-by-each subject)
+  (linear? "map" spaces-by-map subject)
+  (linear? "filter" spaces-by-filter subject))
 
 (println "string-walk-linear: ok")
