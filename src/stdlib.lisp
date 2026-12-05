@@ -768,7 +768,15 @@
             (push acc (f (first left)))
             (assign left (rest left)))
           (freeze acc))
-      (or (array? coll) (string? coll) (bytes? coll))
+      (string? coll)
+        ; An @string keeps a byte offset, as each does (docs/loops.md).
+        (let [@at 0
+              acc @[]]
+          (while (< at (string/size-of coll))
+            (push acc (f (string/grapheme-at coll at)))
+            (assign at (string/grapheme-end coll at)))
+          acc)
+      (or (array? coll) (bytes? coll))
         ; A mutable collection's length is read on every step, since f may push
         ; or pop; an immutable one's cannot change (docs/loops.md).
         (let* [len (length coll)
@@ -815,7 +823,16 @@
               (when (p item) (push acc item)))
             (assign left (rest left)))
           (freeze acc))
-      (or (array? coll) (string? coll) (bytes? coll))
+      (string? coll)
+        ; An @string keeps a byte offset, as map's does.
+        (let [@at 0
+              acc @[]]
+          (while (< at (string/size-of coll))
+            (let [item (string/grapheme-at coll at)]
+              (when (p item) (push acc item)))
+            (assign at (string/grapheme-end coll at)))
+          acc)
+      (or (array? coll) (bytes? coll))
         ; Read as map reads it: live for a mutable collection.
         (let* [len (length coll)
                live (mutable? coll)
