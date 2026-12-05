@@ -31,6 +31,7 @@
 ["tests/lang/compile-errors.lisp" :objects 0]
 ["tests/lang/describe.lisp" :objects 0]
 ["tests/lang/docgen.lisp" :objects 0]
+["tests/lang/grapheme-write.lisp" :objects 0]
 ["tests/lang/h2-tls-accept.lisp" :objects 0]
 ["tests/lang/http-bytes.lisp" :objects 0]
 ["tests/lang/http-close-framed.lisp" :objects 0]
