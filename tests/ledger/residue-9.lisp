@@ -29,6 +29,8 @@
 ["tests/lang/streams.lisp" :residue 2]
 ["tests/lang/string-escapes.lisp" :residue 0]
 ["tests/lang/string-ops.lisp" :residue 0]
+["tests/lang/string-text.lisp" :residue 2 :note
+ "has? freezes an @string needle into its call region, and nothing releases it"]
 ["tests/lang/string.lisp" :residue 0]
 ["tests/lang/strings.lisp" :residue 0]
 ["tests/lang/struct-apply-orphan.lisp" :residue 0]

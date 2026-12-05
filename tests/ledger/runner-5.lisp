@@ -14,6 +14,7 @@
 ["tests/lang/port-read-arrived.lisp" :objects 0]
 ["tests/lang/port-tty.lisp" :objects 0]
 ["tests/lang/string-ops.lisp" :objects 0]
+["tests/lang/string-text.lisp" :objects 0]
 ["tests/lang/subprocess-rusage-proc.lisp" :objects 0]
 ["tests/lang/sys-conf.lisp" :objects 0]
 ["tests/lang/tls-opts.lisp" :objects 0]
