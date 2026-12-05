@@ -1,40 +1,40 @@
-(elle/epoch 20)
-## audited: 2026-11-29
-## Elle standard prelude: the macros every program is expanded against.
-## docs/stdlib.md
-##
-## Loaded automatically by the Expander before user code expansion.
-## These are defmacro definitions — they register macros in the
-## Expander's macro table and produce no runtime code.
+(elle/epoch 22)
+;; audited: 2026-12-05
+;; Elle standard prelude: the macros every program is expanded against.
+;; docs/stdlib.md
+;;
+;; Loaded automatically by the Expander before user code expansion.
+;; These are defmacro definitions — they register macros in the
+;; Expander's macro table and produce no runtime code.
 
-## defn - function definition shorthand
-## (defn f (x y) body...) => (def f (fn (x y) body...))
+;; defn - function definition shorthand
+;; (defn f (x y) body...) => (def f (fn (x y) body...))
 (defmacro defn (name params & body)
-  `(def ,name (fn ,params ,;body)))
+  `(def ,name (fn ,params ,...body)))
 
-## let* - alias for let (retained for Scheme familiarity)
-## let is already sequential; let* expands to nested single-binding lets, and
-## hands its last pair, or bindings of any other shape, to let, which checks
-## them.
+;; let* - alias for let (retained for Scheme familiarity)
+;; let is already sequential; let* expands to nested single-binding lets, and
+;; hands its last pair, or bindings of any other shape, to let, which checks
+;; them.
 (defmacro let* (bindings & body)
   (match bindings
     (or [] ())
       `(begin
-         ,;body)
+         ,...body)
     (or [name val & more] (name val & more)) when
     (%not (empty? more))
       `(let [,name ,val]
-         (let* [,;more]
-           ,;body))
+         (let* [,...more]
+           ,...body))
     _
-      `(let ,bindings ,;body)))
+      `(let ,bindings ,...body)))
 
-## A threading step that is a list with a head takes the value as an argument.
-## Any other step is called with it. Match reads a quoting form as a list, so
-## the step's kind decides.
+;; A threading step that is a list with a head takes the value as an argument.
+;; Any other step is called with it. Match reads a quoting form as a list, so
+;; the step's kind decides.
 
-## -> thread-first: insert value as first argument
-## (-> val (f a) (g b)) => (g (f val a) b)
+;; -> thread-first: insert value as first argument
+;; (-> val (f a) (g b)) => (g (f val a) b)
 (defmacro -> (val & forms)
   (match forms
     () val
@@ -42,14 +42,14 @@
       (let [threaded (match form
                        (head & args) when
                        (= (syntax/kind form) :list)
-                         `(,head ,val ,;args)
+                         `(,head ,val ,...args)
                        _
                          `(,form ,val))]
         `(-> ,threaded
-             ,;more))))
+             ,...more))))
 
-## ->> thread-last: insert value as last argument
-## (->> val (f a) (g b)) => (g b (f a val))
+;; ->> thread-last: insert value as last argument
+;; (->> val (f a) (g b)) => (g b (f a val))
 (defmacro ->> (val & forms)
   (match forms
     () val
@@ -57,23 +57,23 @@
       (let [threaded (match form
                        (head & args) when
                        (= (syntax/kind form) :list)
-                         `(,head ,;args ,val)
+                         `(,head ,...args ,val)
                        _
                          `(,form ,val))]
         `(->> ,threaded
-              ,;more))))
+              ,...more))))
 
-## as-> - thread with named binding
-## (as-> val var (f var) (g var)) => binds val to var, threads through forms
+;; as-> - thread with named binding
+;; (as-> val var (f var) (g var)) => binds val to var, threads through forms
 (defmacro as-> (val var & forms)
   (match forms
     () val
     (form & more)
       `(let [,var ,val]
-         (as-> ,form ,var ,;more))))
+         (as-> ,form ,var ,...more))))
 
-## some-> - thread-first, short-circuiting on nil
-## (some-> val (f a) (g b)) => like -> but stops if any step returns nil
+;; some-> - thread-first, short-circuiting on nil
+;; (some-> val (f a) (g b)) => like -> but stops if any step returns nil
 (defmacro some-> (val & forms)
   (match forms
     () val
@@ -82,17 +82,17 @@
             threaded (match form
                        (head & args) when
                        (= (syntax/kind form) :list)
-                         `(,head ,g ,;args)
+                         `(,head ,g ,...args)
                        _
                          `(,form ,g))]
         `(let [,g ,val]
            (if (nil? ,g)
              nil
              (some-> ,threaded
-                     ,;more))))))
+                     ,...more))))))
 
-## some->> - thread-last, short-circuiting on nil
-## (some->> val (f a) (g b)) => like ->> but stops if any step returns nil
+;; some->> - thread-last, short-circuiting on nil
+;; (some->> val (f a) (g b)) => like ->> but stops if any step returns nil
 (defmacro some->> (val & forms)
   (match forms
     () val
@@ -101,44 +101,44 @@
             threaded (match form
                        (head & args) when
                        (= (syntax/kind form) :list)
-                         `(,head ,;args ,g)
+                         `(,head ,...args ,g)
                        _
                          `(,form ,g))]
         `(let [,g ,val]
            (if (nil? ,g)
              nil
              (some->> ,threaded
-                      ,;more))))))
+                      ,...more))))))
 
-## when - execute body if test is truthy, return nil otherwise
+;; when - execute body if test is truthy, return nil otherwise
 (defmacro when (test & body)
   `(if ,test
      (begin
-       ,;body)
+       ,...body)
      nil))
 
-## unless - execute body if test is falsy, return nil otherwise
+;; unless - execute body if test is falsy, return nil otherwise
 (defmacro unless (test & body)
   `(if ,test
      nil
      (begin
-       ,;body)))
+       ,...body)))
 
-## default - supply a default value for a &named parameter
-## (default x 42) assigns x to 42 only if x is nil (not provided).
-## Unlike (or), this correctly preserves explicitly-passed false values.
+;; default - supply a default value for a &named parameter
+;; (default x 42) assigns x to 42 only if x is nil (not provided).
+;; Unlike (or), this correctly preserves explicitly-passed false values.
 (defmacro default (name value)
   `(when (nil? ,name) (assign ,name ,value)))
 
-## yield - cooperative suspension
-## (yield) => (emit :yield nil)
-## (yield value) => (emit :yield value)
+;; yield - cooperative suspension
+;; (yield) => (emit :yield nil)
+;; (yield value) => (emit :yield value)
 (defmacro yield (&opt v)
   `(emit :yield ,v))
 
-## error - signal a fiber error
-## (error) => (emit :error nil)
-## (error value) => (emit :error value)
+;; error - signal a fiber error
+;; (error) => (emit :error nil)
+;; (error value) => (emit :error value)
 (defmacro error (& args)
   (if (%gt (length args) 1)
     (emit :error {:error :arity-error
@@ -147,12 +147,12 @@
                   :message "expected 0 or 1 arguments"})
     `(emit :error ,(if (empty? args) nil (first args)))))
 
-## assert - check PRED; when falsy, signal a structured :failed-assertion that
-## carries the predicate's unevaluated :syntax and its :value. For a recognized
-## comparison (= a b) (or < > <= >= not=) it also records :actual (the LHS value)
-## and :expected (the RHS value). Returns PRED's value when truthy. The error
-## keyword stays :failed-assertion. See docs/test-runner.md and docs/compile-time.md.
-## The match reads one level of PRED, so a predicate may hold any form.
+;; assert - check PRED; when falsy, signal a structured :failed-assertion that
+;; carries the predicate's unevaluated :syntax and its :value. For a recognized
+;; comparison (= a b) (or < > <= >= not=) it also records :actual (the LHS value)
+;; and :expected (the RHS value). Returns PRED's value when truthy. The error
+;; keyword stays :failed-assertion. See docs/test-runner.md and docs/compile-time.md.
+;; The match reads one level of PRED, so a predicate may hold any form.
 (defmacro assert (pred &opt msg)
   (let [m (if msg msg "assertion failed")]
     (match pred
@@ -182,96 +182,96 @@
                        :value ,v
                        :syntax (quote ,pred)})))))))
 
-## gate! - loud conditional compilation (the test runner's skip mechanism).
-## (gate! COND "reason" body...) runs BODY when COND is truthy. When COND is
-## unmet it does NOT vanish silently: it emits a structured :gated signal
-## carrying the REASON, which a harness catches and records as status=skip.
-## See docs/test-runner.md and docs/compile-time.md.
-##
-## COND is evaluated at RUNTIME: the canonical predicate is (backend? :tier),
-## and the same test closure is compiled once then dispatched to every tier by
-## compile/run-on, so which tier is active — and thus whether the gate is open —
-## is only known while running.
+;; gate! - loud conditional compilation (the test runner's skip mechanism).
+;; (gate! COND "reason" body...) runs BODY when COND is truthy. When COND is
+;; unmet it does NOT vanish silently: it emits a structured :gated signal
+;; carrying the REASON, which a harness catches and records as status=skip.
+;; See docs/test-runner.md and docs/compile-time.md.
+;;
+;; COND is evaluated at RUNTIME: the canonical predicate is (backend? :tier),
+;; and the same test closure is compiled once then dispatched to every tier by
+;; compile/run-on, so which tier is active — and thus whether the gate is open —
+;; is only known while running.
 (defmacro gate! (test reason & body)
   `(if ,test
      (begin
-       ,;body)
+       ,...body)
      (error {:error :gated :reason ,reason})))
 
-## try/catch - error handling via fibers
-## Usage: (try body... (catch e handler...))
-## The last form must be (catch binding handler-body...), and any other last
-## form fails the compile at that form.
-## Body forms run in a fiber that catches errors.
-## If an error occurs, the catch handler runs with the error bound.
-## If no error occurs, the body result is returned.
+;; try/catch - error handling via fibers
+;; Usage: (try body... (catch e handler...))
+;; The last form must be (catch binding handler-body...), and any other last
+;; form fails the compile at that form.
+;; Body forms run in a fiber that catches errors.
+;; If an error occurs, the catch handler runs with the error bound.
+;; If no error occurs, the body result is returned.
 (defmacro try (& forms)
   (match (reverse forms)
     (('catch err & handler) & body)
-      `(let [f (fiber/new (fn () ,;(reverse body)) 1)]
+      `(let [f (fiber/new (fn () ,...(reverse body)) 1)]
          (fiber/resume f nil)
          (if (= (fiber/status f) :dead)
            (fiber/value f)
            (let [,err (fiber/value f)]
-             ,;handler)))
+             ,...handler)))
     (clause & _)
       (syntax/error clause "the last form must be (catch binding body...)")
     _
       (error {:error :syntax-error
               :message "try: expected a body and (catch binding body...)"})))
 
-## protect - run body, return [success? value]
-## Does not propagate errors — captures them as data.
-## :dead means normal completion; anything else means error.
-##
-## The body may perform async I/O: an I/O request travels out to the
-## scheduler through this fiber, and the completion's error comes back to
-## it as [false err]. docs/errors.md holds the cleanup rules around async I/O.
+;; protect - run body, return [success? value]
+;; Does not propagate errors — captures them as data.
+;; :dead means normal completion; anything else means error.
+;;
+;; The body may perform async I/O: an I/O request travels out to the
+;; scheduler through this fiber, and the completion's error comes back to
+;; it as [false err]. docs/errors.md holds the cleanup rules around async I/O.
 (defmacro protect (& body)
-  `(let [f (fiber/new (fn () ,;body) 1)]
+  `(let [f (fiber/new (fn () ,...body) 1)]
      (fiber/resume f nil)
      [(= (fiber/status f) :dead) (fiber/value f)]))
 
-## defer - run cleanup unconditionally after body, even on error.
-##
-## First argument:  cleanup — evaluated after body completes (success or error).
-## Remaining args:  body    — evaluated in a fiber; produces the return value.
-##
-## Returns the body's value on success; propagates the body's error after cleanup.
-##
-## Example:
-##   (let [p (port/open "data.txt" :read)]
-##     (defer (port/close p)         # cleanup: always runs, closes port
-##       (port/read-all p)))       # body: reads contents, return value
+;; defer - run cleanup unconditionally after body, even on error.
+;;
+;; First argument:  cleanup — evaluated after body completes (success or error).
+;; Remaining args:  body    — evaluated in a fiber; produces the return value.
+;;
+;; Returns the body's value on success; propagates the body's error after cleanup.
+;;
+;; Example:
+;;   (let [p (port/open "data.txt" :read)]
+;;     (defer (port/close p)         # cleanup: always runs, closes port
+;;       (port/read-all p)))       # body: reads contents, return value
 (defmacro defer (cleanup & body)
-  `(let [f (fiber/new (fn () ,;body) 1)]
+  `(let [f (fiber/new (fn () ,...body) 1)]
      (fiber/resume f nil)
      ,cleanup
      (if (= (fiber/status f) :dead) (fiber/value f) (fiber/propagate f))))
 
-## with - resource management (acquire/release)
-## Usage: (with binding ctor dtor body...)
-## Acquires the resource, runs body, then releases via destructor.
-## Errors in body are propagated after cleanup.
+;; with - resource management (acquire/release)
+;; Usage: (with binding ctor dtor body...)
+;; Acquires the resource, runs body, then releases via destructor.
+;; Errors in body are propagated after cleanup.
 (defmacro with (binding ctor dtor & body)
   `(let [,binding ,ctor]
      (defer
        (,dtor ,binding)
-       ,;body)))
+       ,...body)))
 
-## with-temp-dir - fresh scratch directory with guaranteed cleanup
-## Usage: (with-temp-dir binding body...)
-## Binds a uniquely-named directory under the platform temp root
-## (file/mktempdir honors TMPDIR, so scratch space is redirectable
-## without hardcoding /tmp), then deletes the whole tree after body —
-## even when body errors.
+;; with-temp-dir - fresh scratch directory with guaranteed cleanup
+;; Usage: (with-temp-dir binding body...)
+;; Binds a uniquely-named directory under the platform temp root
+;; (file/mktempdir honors TMPDIR, so scratch space is redirectable
+;; without hardcoding /tmp), then deletes the whole tree after body —
+;; even when body errors.
 (defmacro with-temp-dir (binding & body)
-  `(with ,binding (file/mktempdir) file/delete-dir-all ,;body))
+  `(with ,binding (file/mktempdir) file/delete-dir-all ,...body))
 
-## yield* - delegate to sub-fiber
-## Resumes the sub-fiber, yielding each of its values to the caller.
-## Resume values from the caller are passed through to the sub-fiber.
-## Returns the sub-fiber's final value when it completes.
+;; yield* - delegate to sub-fiber
+;; Resumes the sub-fiber, yielding each of its values to the caller.
+;; Resume values from the caller are passed through to the sub-fiber.
+;; Returns the sub-fiber's final value when it completes.
 (defmacro yield* (co)
   `(let [c ,co
          done? (fn [f]
@@ -281,14 +281,14 @@
      (while (not (done? c)) (fiber/resume c (yield (fiber/value c))))
      (fiber/value c)))
 
-## ffi/defbind - convenient FFI function binding
-## Usage: (ffi/defbind name lib-handle "c-name" return-type [arg-types...])
-## Expands to a wrapper function that looks up the symbol, creates a signature,
-## and defines a function that calls it.
-## Example: (ffi/defbind abs libc "abs" :int [:int])
-##   => (def abs (let [ptr__ (ffi/lookup libc "abs")
-##                     sig__ (ffi/signature :int [:int])]
-##                 (fn (a0) (ffi/call ptr__ sig__ a0))))
+;; ffi/defbind - convenient FFI function binding
+;; Usage: (ffi/defbind name lib-handle "c-name" return-type [arg-types...])
+;; Expands to a wrapper function that looks up the symbol, creates a signature,
+;; and defines a function that calls it.
+;; Example: (ffi/defbind abs libc "abs" :int [:int])
+;;   => (def abs (let [ptr__ (ffi/lookup libc "abs")
+;;                     sig__ (ffi/signature :int [:int])]
+;;                 (fn (a0) (ffi/call ptr__ sig__ a0))))
 (defmacro ffi/defbind (name lib cname ret-type arg-types)
   (let* [arg-types-val (syntax/->datum arg-types)
          arg-count (length arg-types-val)
@@ -302,31 +302,33 @@
     `(def ,name
        (let [ptr__ (ffi/lookup ,lib ,cname)
              sig__ (ffi/signature ,ret-type ,arg-types)]
-         (fn ,params (ffi/call ptr__ sig__ ,;params))))))
+         (fn ,params (ffi/call ptr__ sig__ ,...params))))))
 
-## each - iterate over a sequence
-## (each x coll body...) or (each x in coll body...)
-##
-## The template places BODY once, in one while, and dispatches on the
-## sequence's type at the start, the test, the read and the advance
-## (docs/macros/types.md). A list walks its cells. An indexed sequence counts
-## from zero up to its length. A mutable one's test reads the length on every
-## pass, so an element BODY pushes is visited and a pop ends the walk; an
-## immutable one's cannot change and is read once. A fiber is resumed once per
-## pass.
-##
-## The fiber's test ends on its status, never on the value it yields, so a nil
-## or false yield is an element. A fiber whose mask catches errors stops :paused
-## holding the error, so the test reads the error bit and propagates it, as
-## trait/elements does. The loop's value is the fiber's return value unless a
-## break left first.
-##
-## A collection whose traits carry :iter, a set, and a struct's pairs become an
-## array first. Anything else signals an error. The iterator is drained into the array
-## rather than driven by a callback, so that a `break` in BODY still reaches the
-## loop. A closure per element would trap the break, since a break cannot cross
-## a function boundary. docs/loops.md holds what each element is, and
-## docs/traits.md the dispatch the conversion completes.
+;; each - iterate over a sequence
+;; (each x coll body...) or (each x in coll body...)
+;;
+;; The template places BODY once, in one while, and dispatches on the
+;; sequence's type at the start, the test, the read and the advance
+;; (docs/macros/types.md). A list walks its cells, and an immutable string
+;; steps by rest, a view after its first grapheme, since get on a string counts
+;; from the first byte (docs/strings.md). Any other indexed sequence counts
+;; from zero up to its length. A mutable one's test reads the length on every
+;; pass, so an element BODY pushes is visited and a pop ends the walk; an
+;; immutable one's cannot change and is read once. A fiber is resumed once per
+;; pass.
+;;
+;; The fiber's test ends on its status, never on the value it yields, so a nil
+;; or false yield is an element. A fiber whose mask catches errors stops :paused
+;; holding the error, so the test reads the error bit and propagates it, as
+;; trait/elements does. The loop's value is the fiber's return value unless a
+;; break left first.
+;;
+;; A collection whose traits carry :iter, a set, and a struct's pairs become an
+;; array first. Anything else signals an error. The iterator is drained into the array
+;; rather than driven by a callback, so that a `break` in BODY still reaches the
+;; loop. A closure per element would trap the break, since a break cannot cross
+;; a function boundary. docs/loops.md holds what each element is, and
+;; docs/traits.md the dispatch the conversion completes.
 (defmacro each (var iter-or-in & forms)
   (let [[iter body] (match (%pair iter-or-in forms)
                       ('in coll & b) when
@@ -347,10 +349,10 @@
                                    :reason :not-a-sequence
                                    :message "not a sequence"})))))]
        (let [n (match (type-of seq)
-                 (or :list :fiber) nil
+                 (or :list :string :fiber) nil
                  _ (length seq))
              @at (match (type-of seq)
-                   :list seq
+                   (or :list :string) seq
                    :fiber
                      (begin
                        (fiber/resume seq)
@@ -358,6 +360,7 @@
                    _ 0)]
          (let [broke (while (match (type-of seq)
                               :list (pair? at)
+                              :string (%not (empty? at))
                               :fiber
                                 (begin
                                   (when (fiber/signaled? seq :error)
@@ -366,14 +369,14 @@
                               (or :@array :@string :@bytes) (< at (length seq))
                               _ (< at n))
                        (let [,var (match (type-of seq)
-                                    :list (first at)
+                                    (or :list :string) (first at)
                                     :fiber (fiber/value seq)
                                     _ (get seq at))]
-                         ,;body)
+                         ,...body)
                        (assign
                          at
                          (match (type-of seq)
-                           :list (rest at)
+                           (or :list :string) (rest at)
                            :fiber
                              (begin
                                (fiber/resume seq)
@@ -384,10 +387,10 @@
                (if (= (fiber/status seq) :dead) (fiber/value seq) broke)
              _ broke))))))
 
-## case - equality dispatch (flat pairs)
-## (case expr val1 body1 val2 body2 ... [default])
-## Uses gensym to avoid double evaluation of the dispatch expression.
-## Odd element count means the last element is the default.
+;; case - equality dispatch (flat pairs)
+;; (case expr val1 body1 val2 body2 ... [default])
+;; Uses gensym to avoid double evaluation of the dispatch expression.
+;; Odd element count means the last element is the default.
 (defmacro case (expr & clauses)
   (let* [g (gensym)]
     (letrec [build (fn (cs)
@@ -399,15 +402,15 @@
       `(let [,g ,expr]
          ,(build clauses)))))
 
-## if-let - conditional binding (flat pairs)
-## (if-let [x expr ...] then else)
-## Each value sits under a gensym, nil once an earlier value is falsy, and the
-## names bind to the gensyms around THEN and around each later expression. So
-## one test of the last gensym picks the arm, ELSE is placed once, and no block
-## stands between a `break` and the caller's loop (docs/control.md,
-## docs/macros/types.md). Around ELSE, a pattern whose gensym is falsy cannot
-## destructure, so each of its names is bound from a list: the names a copy
-## of the pattern destructured, or nils.
+;; if-let - conditional binding (flat pairs)
+;; (if-let [x expr ...] then else)
+;; Each value sits under a gensym, nil once an earlier value is falsy, and the
+;; names bind to the gensyms around THEN and around each later expression. So
+;; one test of the last gensym picks the arm, ELSE is placed once, and no block
+;; stands between a `break` and the caller's loop (docs/control.md,
+;; docs/macros/types.md). Around ELSE, a pattern whose gensym is falsy cannot
+;; destructure, so each of its names is bound from a list: the names a copy
+;; of the pattern destructured, or nils.
 (defmacro if-let (bindings then else)
   (letrec [triples (fn (bs)
                      (match bs
@@ -417,7 +420,7 @@
                        _
                          (syntax/error bindings
                                        "the bindings must be pairs of a name or pattern and an expression")))
-           ## BODY inside a let for each triple of TS, in order.
+           ;; BODY inside a let for each triple of TS, in order.
            named (fn (ts body)
                    (if (empty? ts)
                      body
@@ -429,10 +432,10 @@
                        (or '_ '& '&rest '&opt '&keys '&named) true
                        _ false))
            symbol-node? (fn (stx) (= (syntax/kind stx) :symbol))
-           ## [copy names gensyms]: PAT with a gensym in place of each name it
-           ## binds, NAMES and GENSYMS each grown by them, in one order. The
-           ## kind decides, because a struct pattern read as a datum is a list
-           ## that starts with `struct`.
+           ;; [copy names gensyms]: PAT with a gensym in place of each name it
+           ;; binds, NAMES and GENSYMS each grown by them, in one order. The
+           ;; kind decides, because a struct pattern read as a datum is a list
+           ;; that starts with `struct`.
            renamed (fn (pat names gensyms)
                      (match (syntax/kind pat)
                        :symbol
@@ -455,16 +458,16 @@
                   (if (empty? xs)
                     ()
                     (pair nil (nils (rest xs)))))
-           ## [name gensym copy names gensyms list] for each triple of TS: a
-           ## pattern's copy and names, and a gensym for the list of its names.
+           ;; [name gensym copy names gensyms list] for each triple of TS: a
+           ;; pattern's copy and names, and a gensym for the list of its names.
            parts (fn (ts)
                    (if (empty? ts)
                      ()
                      (let [[n _ g] (first ts)
                            [copy ns gs] (renamed n () ())]
                        (pair [n g copy ns gs (gensym)] (parts (rest ts))))))
-           ## BODY inside a let of each pattern's list of names. It stands
-           ## outside every name the caller binds, which would capture `list`.
+           ;; BODY inside a let of each pattern's list of names. It stands
+           ;; outside every name the caller binds, which would capture `list`.
            listed (fn (ps body)
                     (if (empty? ps)
                       body
@@ -474,10 +477,10 @@
                           inner
                           `(let [,l (if ,g
                                       (let [,copy ,g]
-                                        (list ,;gs))
-                                      (list ,;(nils ns)))]
+                                        (list ,...gs))
+                                      (list ,...(nils ns)))]
                              ,inner)))))
-           ## BODY inside a binding of every name of PS, in order.
+           ;; BODY inside a binding of every name of PS, in order.
            unnamed (fn (ps body)
                      (if (empty? ps)
                        body
@@ -488,9 +491,9 @@
                              `(let [,n ,g]
                                 ,inner)
                            (empty? ns) inner
-                           `(let [(,;ns) ,l]
+                           `(let [(,...ns) ,l]
                               ,inner)))))
-           ## DONE holds the triples bound so far, the latest first.
+           ;; DONE holds the triples bound so far, the latest first.
            chain (fn (done todo)
                    (if (empty? todo)
                      (let [[_ _ g] (first done)]
@@ -510,39 +513,39 @@
     (let [ts (triples bindings)]
       (if (empty? ts) then (chain () ts)))))
 
-## when-let - conditional binding without else (flat pairs)
-## (when-let [x expr ...] body...)
-## Sugar for (if-let bindings (begin body...) nil)
+;; when-let - conditional binding without else (flat pairs)
+;; (when-let [x expr ...] body...)
+;; Sugar for (if-let bindings (begin body...) nil)
 (defmacro when-let (bindings & body)
   `(if-let ,bindings
      (begin
-       ,;body)
+       ,...body)
      nil))
 
-## when-ok - protect + destructure in one step
-## (when-ok [val (expr)] body...) => runs body with val if expr succeeds
-## Returns nil when expr errors (body is skipped).
+;; when-ok - protect + destructure in one step
+;; (when-ok [val (expr)] body...) => runs body with val if expr succeeds
+;; Returns nil when expr errors (body is skipped).
 (defmacro when-ok (binding & body)
   (match binding
     (or [name expr] (name expr))
       `(let [[ok? val] (protect ,expr)]
          (when ok?
            (let [,name val]
-             ,;body)))
+             ,...body)))
     _ (syntax/error binding "the binding must be [name expr]")))
 
-## forever - infinite loop
-## (forever body...)
-## Expands to (while true body...)
-## Use (break) or (break value) to exit.
+;; forever - infinite loop
+;; (forever body...)
+;; Expands to (while true body...)
+;; Use (break) or (break value) to exit.
 (defmacro forever (& body)
-  `(while true ,;body))
+  `(while true ,...body))
 
-## repeat - run body N times
-## (repeat 3 (println "hi")) prints "hi" three times.
-## The count guard both reports a non-integer loudly and proves the loop
-## counter comparison for the silent %lt (the count is a user expression the
-## expansion site cannot otherwise type).
+;; repeat - run body N times
+;; (repeat 3 (println "hi")) prints "hi" three times.
+;; The count guard both reports a non-integer loudly and proves the loop
+;; counter comparison for the silent %lt (the count is a user expression the
+;; expansion site cannot otherwise type).
 (defmacro repeat (n & body)
   (let* [g-n (gensym)
          g-i (gensym)]
@@ -553,24 +556,24 @@
                                   (type ,g-n))}))
        (var ,g-i 0)
        (while (%lt ,g-i ,g-n)
-         ,;body
+         ,...body
          (assign ,g-i (%add ,g-i 1))))))
 
-## apply - call function with args spread from final list argument
-## (apply f args) => (f (splice args))
-## (apply f a b args) => (f a b (splice args))
+;; apply - call function with args spread from final list argument
+;; (apply f args) => (f (splice args))
+;; (apply f a b args) => (f a b (splice args))
 (defmacro apply (f & args)
   (match args
     ()
       `(,f)
     _
-      `(,f ,;(butlast args) (splice ,(last args)))))
+      `(,f ,...(butlast args) (splice ,(last args)))))
 
-## import - ask the nearest handler for a module's value
-## (import "std/http") emits :import with a request, and answers the value of
-## the handler's [ok? value], or signals it as an error when ok? is false. A list a macro
-## builds carries the location of the call, so meta/location here names the
-## caller. docs/modules.md holds the request and the rules.
+;; import - ask the nearest handler for a module's value
+;; (import "std/http") emits :import with a request, and answers the value of
+;; the handler's [ok? value], or signals it as an error when ok? is false. A list a macro
+;; builds carries the location of the call, so meta/location here names the
+;; caller. docs/modules.md holds the request and the rules.
 (defmacro import (spec)
   `(let [[ok? value] (emit :import (struct :spec ,spec
                                      :dir (let [f (get (meta/location) :file)]
@@ -578,18 +581,18 @@
                                      :loader (*loader*)))]
      (if ok? value (error value))))
 
-## ffi/with-stack - scoped FFI stack allocations
-## (ffi/with-stack [[p :int 42] [buf 64]] body...)
-## Each binding is [name type value] for typed scalars or [name size] for
-## raw buffers, and any other shape fails the compile at that binding.
-## Pointers are malloc'd, written, and freed on scope exit.
+;; ffi/with-stack - scoped FFI stack allocations
+;; (ffi/with-stack [[p :int 42] [buf 64]] body...)
+;; Each binding is [name type value] for typed scalars or [name size] for
+;; raw buffers, and any other shape fails the compile at that binding.
+;; Pointers are malloc'd, written, and freed on scope exit.
 (defmacro ffi/with-stack (bindings & body)
   (match bindings
     (or [] ())
       `(begin
-         ,;body)
+         ,...body)
     (or [b & more] (b & more))
-      (let [inner `(ffi/with-stack [,;more] ,;body)]
+      (let [inner `(ffi/with-stack [,...more] ,...body)]
         (match b
           (or [name typ val] (name typ val))
             `(let [,name (ffi/malloc (ffi/size ,typ))]
@@ -606,23 +609,23 @@
             (syntax/error b "a binding must be [name type value] or [name size]")))
     _ (syntax/error bindings "the bindings must be an array")))
 
-## with-allocator - install a custom allocator around BODY
-## (with-allocator alloc body...) installs ALLOC on the current fiber's heap,
-## runs BODY under defer, and uninstalls ALLOC even when BODY errors.
-## Uninstalling drops and frees every object ALLOC still tracks.
+;; with-allocator - install a custom allocator around BODY
+;; (with-allocator alloc body...) installs ALLOC on the current fiber's heap,
+;; runs BODY under defer, and uninstalls ALLOC even when BODY errors.
+;; Uninstalling drops and frees every object ALLOC still tracks.
 (defmacro with-allocator (allocator & body)
   `(begin
      (allocator/install ,allocator)
      (defer
        (allocator/uninstall)
-       ,;body)))
+       ,...body)))
 
-## syntax-case - match a syntax object against patterns
-## (syntax-case stx (pattern body...) (pattern when guard body...) ...)
-## Each clause becomes an arm of a match over STX, and (literal sym) becomes
-## 'sym, so a clause matches as match reads a syntax object
-## (docs/macros/syntax.md). A malformed clause or pattern fails the compile at
-## its node. A name compares as a string, because the reader reads no '.
+;; syntax-case - match a syntax object against patterns
+;; (syntax-case stx (pattern body...) (pattern when guard body...) ...)
+;; Each clause becomes an arm of a match over STX, and (literal sym) becomes
+;; 'sym, so a clause matches as match reads a syntax object
+;; (docs/macros/syntax.md). A malformed clause or pattern fails the compile at
+;; its node. A name compares as a string, because the reader reads no '.
 (defmacro syntax-case (stx & clauses)
   (letrec [named? (fn (pat names)
                     (match names
@@ -631,8 +634,8 @@
                         (if (= (syntax/e n) (syntax/e pat))
                           true
                           (named? pat more))))
-           ## [pattern names]: PAT as a match pattern, and NAMES grown by the
-           ## pattern variables it binds.
+           ;; [pattern names]: PAT as a match pattern, and NAMES grown by the
+           ;; pattern variables it binds.
            translated (fn (pat names)
                         (match (syntax/kind pat)
                           :symbol
@@ -662,14 +665,14 @@
                           _
                             (syntax/error pat
                               "a pattern is _, a name, a literal, (literal sym) or a list")))
-           ## [list names]: each pattern of KIDS translated, after DONE reversed.
+           ;; [list names]: each pattern of KIDS translated, after DONE reversed.
            elements (fn (kids done names)
                       (if (empty? kids)
                         [(reverse done) names]
                         (let [[p ns] (translated (first kids) names)]
                           (elements (rest kids) (%pair p done) ns))))
-           ## The match arm of CLAUSE, as a list of its parts. Match reads a
-           ## quoting form as a list, so the clause's kind decides first.
+           ;; The match arm of CLAUSE, as a list of its parts. Match reads a
+           ;; quoting form as a list, so the clause's kind decides first.
            arm (fn (clause)
                  (match (match (syntax/kind clause)
                           (or :list :array) (syntax/children clause)
@@ -678,14 +681,14 @@
                      (list (first (translated pat ())) 'when guard
                            `(begin
                               ,b
-                              ,;more))
+                              ,...more))
                    [_ 'when _]
                      (syntax/error clause "a clause must be (pattern body...)")
                    [pat b & more]
                      (list (first (translated pat ()))
                            `(begin
                               ,b
-                              ,;more))
+                              ,...more))
                    _ (syntax/error clause "a clause must be (pattern body...)")))
            arms (fn (cs)
                   (if (empty? cs)
@@ -694,4 +697,4 @@
     (if (empty? clauses)
       (syntax/error stx "wants at least one clause")
       `(match ,stx
-         ,;(arms clauses)))))
+         ,...(arms clauses)))))
