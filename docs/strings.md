@@ -5,6 +5,16 @@
 Strings are immutable sequences of grapheme clusters. All string operations
 use the `string/` prefix. `@"..."` creates a mutable string.
 
+An operation takes a string or an `@string` wherever it reads text: the
+subject, a needle, a delimiter, a separator, a template, or a value to `put`.
+
+```lisp
+(assert (string/contains? "hello" @"ell") "an @string needle")
+(assert (= (string/split "a,b" @",") ["a" "b"]) "an @string delimiter")
+(assert (= (string/join [@"a" "b"] @"-") "a-b") "@string parts and separator")
+(assert (= (put "abc" 1 @"x") "axc") "an @string value to put")
+```
+
 ## Access and length
 
 ```lisp
