@@ -82,13 +82,47 @@ the `:iter` protocol.
 
 `each` walks a list or an immutable string from the front: it reads `first`
 and steps by `rest`. So it reads each grapheme of a string once
-([strings](strings.md)). It visits any other indexed collection's positions
-from the first while the position is below the collection's length. It reads
-the length of a mutable collection (`@array`, `@string`, `@bytes`) before every
-pass. So an element the body pushes is visited, and a pop ends the walk at the
-new length. A body that always pushes never ends. An immutable collection
-cannot change its length, so `each` reads it once. `map`, `filter` and `mapcat`
-walk a collection by the same rules.
+([strings](strings.md)). It walks an `@string` by a byte offset it keeps to
+itself. Each pass reads the grapheme at the offset, and after the body the
+offset moves to the end of the grapheme that then holds it. It visits any other
+indexed collection's positions from the first while the position is below the
+collection's length. It reads the length of a mutable collection (`@array`,
+`@string`, `@bytes`) before every pass. So an element the body pushes is
+visited, and a pop ends the walk at the new length. A body that always pushes
+never ends. An immutable collection cannot change its length, so `each` reads
+it once. `map`, `filter` and `mapcat` walk a collection by the same rules.
+
+A `put` that changes the byte size of a grapheme ahead of the offset moves the
+bytes under it. The walk goes on from the end of the grapheme that then holds
+the offset. So a grapheme that grew ahead of the offset can be read twice, and
+one that shrank can make the walk skip. A `put` on the grapheme being visited
+moves nothing that the walk reads next.
+
+```lisp
+(def grown @"abc")
+(def seen-grown @[])
+(each g in grown
+  (when (= g "b") (put grown 0 "👋🏽"))
+  (push seen-grown g))
+(assert (= (freeze seen-grown) ["a" "b" "b" "c"])
+        "a grapheme that grew ahead of the offset makes the walk read b twice")
+
+(def shrunk @"👋🏽bcd")
+(def seen-shrunk @[])
+(each g in shrunk
+  (when (= g "b") (put shrunk 0 "a"))
+  (push seen-shrunk g))
+(assert (= (freeze seen-shrunk) ["👋🏽" "b"])
+        "a grapheme that shrank ahead of the offset ends the walk early")
+
+(def visited @"abc")
+(def seen-visited @[])
+(each g in visited
+  (when (= g "a") (put visited 0 "👋🏽"))
+  (push seen-visited g))
+(assert (= (freeze seen-visited) ["a" "b" "c"])
+        "a put on the grapheme being visited leaves the rest of the walk alone")
+```
 
 ```lisp
 (def queue @[1 2 3])
