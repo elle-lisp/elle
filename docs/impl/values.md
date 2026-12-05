@@ -1,6 +1,6 @@
 # Values
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-05 -->
 
 Every Elle value is a 16-byte tagged union: an 8-byte tag and an 8-byte
 payload.
@@ -137,19 +137,21 @@ region. An `@set` and a `@struct` each keep a B-tree whose nodes lie in one
 such extent. A box or a capture cell holds its one value inside its shell
 ([mutable stores in region pages](mutable.md)).
 
-A `slice` of an immutable string or bytes, and a `string` built over immutable
-bytes, is a **view**: a header in the call's own region whose `RegionSlice`
-points into the source's pages. The alloc-time scan
+A `slice` of an immutable string or bytes, the `rest` of an immutable string,
+and a `string` built over immutable bytes, are each a **view**: a header in the
+call's own region whose `RegionSlice` points into the source's pages. The alloc-time scan
 ([introspect.rs](../../src/value/fiberheap/regionpool/introspect.rs)) treats
 the backing of a string or bytes that lies in another region as a cross-region
 reference, exactly as it treats a shared closure env. So the view's region
-holds the source's region, and the free-time cascade releases it. Both
-primitives declare `Fresh` with `embeds: &[0]`, so the ownership forest sees
-the containment ([effects](region/effects.md)). The payload copies that
+holds the source's region, and the free-time cascade releases it. `slice` and
+`string` declare `Fresh` with `embeds: &[0]`, so the ownership forest sees the
+containment ([effects](region/effects.md)). `rest` declares `Opaque`, and the
+region walk records its result as a read out of its argument, so the ownership
+cut never claims the source while the view may name it. The payload copies that
 remain are the ones a backing in another region cannot serve. `with-traits`
 clones into its own region, the dumper's walk copies the bytes for an image and
-a parcel alike, and a slice of a mutable value copies because a write can shift
-or move its store.
+a parcel alike, and a slice or a rest of a mutable value copies because a write
+can shift or move its store.
 
 ### Trait tables
 

@@ -1,6 +1,6 @@
 # Region representation — id-spaces, per-execution model, layout
 
-<!-- audited: 2026-11-25 -->
+<!-- audited: 2026-12-05 -->
 
 Implementation-facing. How the compiler and runtime represent regions: the two
 id-spaces, the per-activation physical-region model, the page layout, and how an
@@ -244,8 +244,8 @@ that id never reaches `ensure_raw`, so no teardown can ever return it.
 The **per-call result region** is the hot one. `dispatch_native_call` mints one
 region per call, before the call runs, because the callee may allocate its
 result into it. A primitive that returns an immediate (`(< a b)`), or one that
-returns a value borrowed from an argument (`first`, `rest`, `get`), allocates
-nothing into it. `dispatch_collection_call` mints only for a string or a set,
+returns a value borrowed from an argument (`first`, `rest` or `get` over a list
+or an array), allocates nothing into it. `dispatch_collection_call` mints only for a string or a set,
 which may build a grapheme or freeze a key. An array, struct or bytes call reads
 its answer out of the collection or its arguments, so it mints nothing.
 
@@ -317,12 +317,10 @@ the payload under the live clone (the with-traits UAF — a clone of `[1 2 3]`
 captured by a spawned closure read freed pages in the send serializer;
 [region-withtraits-slice-uaf.lisp](../../../tests/impl/region-withtraits-slice-uaf.lisp)). It also falsifies the operation's
 `Fresh` declaration, which claims the whole result lives in the call's own
-region. Two aliases are sanctioned, and each pays for itself with an explicit
+region. The sanctioned aliases each pay for themselves with an explicit
 backing edge in the free-cascade scan: the closure-env share
-(`squelch`/`attune`), in the scan's Closure arm, and the byte view that `slice`
-and `string` answer over an immutable string or bytes, in its string and bytes
-arms ([values](../values.md)). A view's header is born in the call's own
-region, so its `Fresh` declaration holds, and it names its source in
-`embeds` so the ownership forest sees the containment
-([effects](effects.md)).
+(`squelch`/`attune`), in the scan's Closure arm, and the byte view over an
+immutable string or bytes, in its string and bytes arms. A view's header is
+born in the call's own region, and [values](../values.md) names the
+primitives that answer one and how each declares it.
 
