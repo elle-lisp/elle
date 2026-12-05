@@ -2684,32 +2684,28 @@
        A join that arrives later loses nothing: `get-completion` re-derives
        the status from the fiber's own, which is what `retire-fiber` already
        relies on for every fiber it drops at completion."
-        (each [id _] in (pairs pending)
-          (del pending id))
-        (each [f _] in (pairs fiber-io)
-          (del fiber-io f))
-        (each [f _] in (pairs fiber-park)
-          (del fiber-park f))
-        (each [f _] in (pairs fiber-join)
-          (del fiber-join f))
-        (each [f _] in (pairs waiters)
-          (del waiters f))
-        (each [f _] in (pairs select-sets)
-          (del select-sets f))
-        (each [f _] in (pairs completed)
-          (del completed f))
-        (each [k _] in (pairs park-queues)
-          (del park-queues k))
-        (each [id _] in (pairs forwarded-pending)
-          (del forwarded-pending id))
-        (each [f _] in (pairs aborting)
-          (del aborting f))
-        (each f in (->array joined)
-          (del joined f))
-        (each f in (->array entry-fibers)
-          (del entry-fibers f))
-        (each f in (->array scheduler-killed)
-          (del scheduler-killed f))
+        ; One loop per helper, not one per table: each `each` expands in
+        ; place, and a function of a dozen expansions costs the WASM tier's
+        ; compile gigabytes (docs/impl/wasm.md).
+        (defn forget-keys [table]
+          (each [k _] in (pairs table)
+            (del table k)))
+        (defn forget-members [members]
+          (each m in (->array members)
+            (del members m)))
+        (forget-keys pending)
+        (forget-keys fiber-io)
+        (forget-keys fiber-park)
+        (forget-keys fiber-join)
+        (forget-keys waiters)
+        (forget-keys select-sets)
+        (forget-keys completed)
+        (forget-keys park-queues)
+        (forget-keys forwarded-pending)
+        (forget-keys aborting)
+        (forget-members joined)
+        (forget-members entry-fibers)
+        (forget-members scheduler-killed)
         (while (> (length runnable) 0) (dequeue)))
 
       (defn report []
