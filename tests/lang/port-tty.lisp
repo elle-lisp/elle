@@ -38,3 +38,15 @@
 
 (each prim [port/tty? port/tty-size port/tty-reset]
   (assert (= :type-error (refused (fn [] (prim 42)))) "each takes a port"))
+
+; The scheduler holds the bytes a reset throws away, so the reset is I/O. The
+; counter-factual: a reset that declared no :io ran in the denied fiber.
+(let [out (port/stdout)
+      f (fiber/new (fn [] (port/tty-reset out)) |:io :error| :deny |:io|)]
+  (fiber/resume f)
+  (assert (= :paused (fiber/status f)) "a fiber denied :io parks on the reset")
+  (let [denial (fiber/value f)]
+    (assert (= :capability-denied (get denial :error))
+            "a fiber denied :io cannot reset")
+    (assert (= "port/tty-reset" (get denial :primitive))
+            "the denial names the reset")))

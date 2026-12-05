@@ -94,6 +94,11 @@ impl Pty {
         );
     }
 
+    /// A descriptor of the slave a child takes as a stdio stream.
+    pub fn slave_stdio(&self) -> std::process::Stdio {
+        self.slave.try_clone().expect("dup the slave").into()
+    }
+
     /// The slave's `ECHO` and `ICANON` bits.
     pub fn modes(&self) -> Modes {
         lflag_modes(self.slave.as_raw_fd())

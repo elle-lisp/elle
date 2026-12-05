@@ -10,6 +10,9 @@
 mod pty {
     include!("tty/pty.rs");
 }
+mod readahead {
+    include!("tty/readahead.rs");
+}
 
 use crate::common::eval_source;
 use elle::Value;
