@@ -4,12 +4,20 @@
 //! docs/subprocess.md
 
 /// What a child cost: CPU time in user mode and in the kernel, in
-/// microseconds, and the peak resident set in KiB.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// microseconds, the peak resident set in KiB, and the counts `getrusage(2)`
+/// keeps. A count is `None` where the platform cannot read it for another
+/// process, and its key is then absent (docs/subprocess.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct Usage {
     pub user_us: i64,
     pub sys_us: i64,
     pub max_rss_kb: i64,
+    pub minor_faults: Option<i64>,
+    pub major_faults: Option<i64>,
+    pub voluntary_switches: Option<i64>,
+    pub involuntary_switches: Option<i64>,
+    pub blocks_in: Option<i64>,
+    pub blocks_out: Option<i64>,
 }
 
 impl Usage {
@@ -30,7 +38,21 @@ impl Usage {
             } else {
                 rss
             },
+            ..Usage::default()
         }
+    }
+
+    /// A Linux process's usage from the text of its `/proc/PID/stat`,
+    /// `/proc/PID/status` and, where readable, `/proc/PID/io`, with `hz`
+    /// clock ticks to the second.
+    #[allow(dead_code)]
+    pub(super) fn from_proc(
+        _stat: &str,
+        _status: &str,
+        _io: Option<&str>,
+        _hz: i64,
+    ) -> Option<Usage> {
+        None
     }
 
     /// A running child's usage so far, from `/proc`. `None` once the child has
@@ -62,6 +84,7 @@ impl Usage {
             user_us: utime * 1_000_000 / hz,
             sys_us: stime * 1_000_000 / hz,
             max_rss_kb: hwm,
+            ..Usage::default()
         })
     }
 
@@ -86,6 +109,7 @@ impl Usage {
             user_us: (mach_ns(info.ri_user_time) / 1000) as i64,
             sys_us: (mach_ns(info.ri_system_time) / 1000) as i64,
             max_rss_kb: (info.ri_resident_size / 1024) as i64,
+            ..Usage::default()
         })
     }
 
@@ -95,6 +119,9 @@ impl Usage {
         None
     }
 }
+
+#[cfg(test)]
+mod tests;
 
 /// Mach absolute time in nanoseconds. `proc_pid_rusage` reports CPU time in
 /// Mach ticks, which are nanoseconds on Intel and are not on Apple silicon.
