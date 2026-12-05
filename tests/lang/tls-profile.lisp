@@ -1,6 +1,6 @@
 (elle/epoch 22)
 ; audited: 2026-12-04
-; A std/tls module built with a :profile connects and serves under it.
+; A std/tls module's :profile and :connect-opts reach every handshake it makes.
 ; docs/stdlib/tls.md
 
 ;; `plugin/tls` tries the running binary's build profile first, then the other.
@@ -12,21 +12,23 @@
 
 (def tls ((import "std/tls") tls-plugin :profile :cnsa2))
 
-(defn loopback [server-config client-opts]
+(defn loopback [server-config client-opts &opt @client]
   "Run one handshake over a loopback socket, the server under server-config
-   and the client through tls with client-opts. Returns [ok? value]: the
-   client's negotiated struct, or the error that ended its handshake."
+   and the client through client, or tls, with client-opts. Returns [ok?
+   value]: the client's negotiated struct, or the error that ended its
+   handshake."
+  (default client tls)
   (let* [listener (tcp/listen "127.0.0.1" 0)
          parts (string/split (port/path listener) ":")
          port-num (parse-int (get parts (- (length parts) 1)))
          server (ev/spawn (fn []
                             (protect (tls:close
                                        (tls:accept listener server-config)))))
-         result (protect (let [conn (tls:connect "127.0.0.1" port-num
+         result (protect (let [conn (client:connect "127.0.0.1" port-num
                                       client-opts)]
                            (defer
-                             (tls:close conn)
-                             (tls:negotiated conn))))]
+                             (client:close conn)
+                             (client:negotiated conn))))]
     (ev/join server)
     (port/close listener)
     result))
@@ -73,6 +75,40 @@
       (assert (= (get err :error) :tls-error)
               (string "tls profile: the refusal is :tls-error, got "
                       (string (get err :error)))))
+
+    ;; :connect-opts is where every connect starts. The server's certificate
+    ;; is self-signed, so a module that dropped {:no-verify true} would
+    ;; refuse it.
+    (let* [config (tls:server-config cert-path key-path)
+           std-tls (import "std/tls")
+           trusting (std-tls tls-plugin :profile :cnsa2
+                             :connect-opts {:no-verify true})
+           classical (std-tls tls-plugin :profile :cnsa2
+                              :connect-opts {:no-verify true :profile :default})]
+      (let [[ok? agreed] (loopback config {} trusting)]
+        (assert ok?
+                (string "tls opts: :connect-opts {:no-verify true} must "
+                        "reach the connect, got " (string agreed)))
+        (assert (= agreed:key-exchange "MLKEM1024")
+                (string "tls opts: the module's :profile still holds, got "
+                        (string agreed:key-exchange))))
+
+      ;; A call's options replace the module's key by key.
+      (let [[ok? err] (loopback config {:no-verify false} trusting)]
+        (assert (not ok?)
+                "tls opts: a call's {:no-verify false} must verify the peer")
+        (assert (= (get err :error) :tls-error)
+                (string "tls opts: the refusal is :tls-error, got "
+                        (string (get err :error)))))
+
+      ;; :connect-opts merges over the module's :profile.
+      (let [[ok? err] (loopback config {} classical)]
+        (assert (not ok?)
+                (string "tls opts: a :default in :connect-opts must not "
+                        "reach a :cnsa2 server"))
+        (assert (= (get err :error) :tls-error)
+                (string "tls opts: the refusal is :tls-error, got "
+                        (string (get err :error))))))
     (println "tls profile: PASSED")))
 
 (file/delete-dir-all scratch)
