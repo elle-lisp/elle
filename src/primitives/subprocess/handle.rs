@@ -1,4 +1,4 @@
-//! audited: 2026-11-22
+//! audited: 2026-12-04
 //! The `subprocess` value: the one boundary that checks it, the reads that
 //! answer from it, and `wait`/`kill`/`pid`/`exit`/`rusage`.
 //!
@@ -162,7 +162,7 @@ pub(super) fn prim_subprocess_exit(ctx: &mut NativeCtx<'_>, args: &[Value]) -> (
 /// kept once it is reaped, or nil when neither is there (docs/subprocess.md).
 /// Reads the record and, before a reap, the OS; it never waits and never reaps.
 ///
-/// (subprocess/rusage subprocess) → {:user-us :sys-us :max-rss-kb} | nil
+/// (subprocess/rusage subprocess) → {:user-us :sys-us :max-rss-kb …} | nil
 pub(super) fn prim_subprocess_rusage(
     ctx: &mut NativeCtx<'_>,
     args: &[Value],
