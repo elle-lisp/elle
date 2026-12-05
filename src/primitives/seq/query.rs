@@ -1,4 +1,4 @@
-// audited: 2026-10-20
+// audited: 2026-12-05
 //! Read-only seq accessors: first, rest, last, nth, reverse, sort.
 //!
 //! These never mutate their argument in place (except `sort` of an @array,
@@ -280,3 +280,6 @@ pub fn seq_sort(val: &Value, ctx: &mut NativeCtx) -> Result<Value, Value> {
         ),
     ))
 }
+
+#[cfg(test)]
+mod tests;
