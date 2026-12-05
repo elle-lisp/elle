@@ -131,7 +131,7 @@ A fill with an align character pads the whole number, sign and all.
 (assert (= (string/format "{:.2}" "hello") "he") "a string's precision")
 ```
 
-Every failure raises `format-error`, but for two `type-error`s: a template
+Every failure emits a `format-error`, but for two `type-error`s: a template
 that is not a string, and a key that is not a keyword.
 
 ```lisp
@@ -210,8 +210,8 @@ it. On a string, each returns a new string.
 A write changes no grapheme it does not name. `put` takes one grapheme, and
 that grapheme stays one grapheme at its index, so the length does not change.
 `push` appends a string, and the first grapheme of that string must not join
-the last grapheme of the target. A value that breaks either rule raises
-`argument-error`, and an @string stays as it was.
+the last grapheme of the target. A write whose value breaks either rule emits
+an `argument-error`, and an @string stays as it was.
 
 `(string/joins? s value)` is true when the first grapheme of `value` joins the
 last grapheme of `s`. `concat` and `string` join text as it comes, so a
