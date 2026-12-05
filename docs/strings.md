@@ -36,8 +36,7 @@ an `@string` is a copy.
 `get`, `length` and `slice` count graphemes from the first byte on every call,
 so a loop that reads `(get s i)` for each `i` costs the square of the length.
 `first` and `rest` read one grapheme each, so a walk that steps by `rest` over
-an immutable string reads each grapheme once. `each` walks a string that way
-([loops](loops.md)).
+an immutable string reads each grapheme once.
 
 ```lisp
 (def @left "a👋🏽b")
@@ -53,7 +52,7 @@ byte offset. `string/grapheme-at` answers the grapheme that holds the byte at
 the offset, or nil at or past the end. `string/grapheme-end` answers the offset
 where that grapheme ends, or the size at or past the end. Each segments one
 grapheme, so a walk that steps by `string/grapheme-end` reads each grapheme
-once. `each` walks an `@string` that way.
+once, and builds no view. `each` walks both kinds that way ([loops](loops.md)).
 
 ```lisp
 (def word @"a👋🏽b")

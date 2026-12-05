@@ -80,11 +80,11 @@ The collection decides what an element is:
 [structs.md](structs.md) holds the key order, and [traits.md](traits.md)
 the `:iter` protocol.
 
-`each` walks a list or an immutable string from the front: it reads `first`
-and steps by `rest`. So it reads each grapheme of a string once
-([strings](strings.md)). It walks an `@string` by a byte offset it keeps to
-itself. Each pass reads the grapheme at the offset, and after the body the
-offset moves to the end of the grapheme that then holds it. It visits any other
+`each` walks a list from the front: it reads `first` and steps by `rest`. It
+walks a string or an `@string` by a byte offset it keeps to itself. Each pass
+reads the grapheme at the offset, and after the body the offset moves to the
+end of the grapheme that then holds it. So it reads each grapheme once, and
+builds nothing but the grapheme ([strings](strings.md)). It visits any other
 indexed collection's positions from the first while the position is below the
 collection's length. It reads the length of a mutable collection (`@array`,
 `@string`, `@bytes`) before every pass. So an element the body pushes is
