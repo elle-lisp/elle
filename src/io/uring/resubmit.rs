@@ -1,4 +1,4 @@
-//! audited: 2026-11-23
+//! audited: 2026-12-05
 //! What a live operation does after a CQE: complete, or go out again for the
 //! rest of its bytes or its next step.
 //!
@@ -131,16 +131,15 @@ fn after_read(
     let fd = port_key.raw_fd();
     let the_port = port.as_external::<Port>();
     let text = the_port.is_some_and(|p| p.encoding() == Encoding::Text);
-    let stream =
-        the_port.is_some_and(|p| matches!(p.kind(), PortKind::TcpStream | PortKind::UnixStream));
     let unlent: &[u8] = fd_states.get(port_key).map_or(&[], |s| &s.buffer);
 
-    // `port/read` answers "up to n" on a stream socket, so only a file reads
-    // on past a short read. A text `read-exact` counts clusters, which a
-    // reservation cannot bound, so it keeps no room for what the port holds.
+    // `port/read` answers what has arrived, so only a regular file reads on
+    // past a short read (docs/io.md). A text `read-exact` counts clusters,
+    // which a reservation cannot bound, so it keeps no room for what the port
+    // holds.
     let (need_more, clusters) = match port_op {
         PortOp::ReadLine { .. } => (!bytes[*filled..k].contains(&b'\n'), false),
-        PortOp::Read { count, .. } => (!stream && unlent.len() + k < *count, false),
+        PortOp::Read { count, .. } => (unlent.len() + k < *count && regular_file(fd), false),
         PortOp::ReadExact { count, .. } if text => {
             let counted = if unlent.is_empty() {
                 grapheme_count_in_valid_prefix(&bytes[..k], gen)
@@ -180,6 +179,14 @@ fn after_read(
     lent.clear();
     *filled = 0;
     Next::Again(read_into(id, fd, &buffer, 0, cap.min(MAX_READ_CHUNK)))
+}
+
+/// Whether `fd` names a regular file, the one kind of descriptor whose short
+/// read is not yet its answer.
+fn regular_file(fd: RawFd) -> bool {
+    // SAFETY: fstat writes one stat into the zeroed struct.
+    let mut st: libc::stat = unsafe { std::mem::zeroed() };
+    unsafe { libc::fstat(fd, &mut st) == 0 && st.st_mode & libc::S_IFMT == libc::S_IFREG }
 }
 
 /// A `read-all` CQE: account the bytes the kernel put in the accumulation and

@@ -1,6 +1,6 @@
 # I/O
 
-<!-- audited: 2026-11-17 -->
+<!-- audited: 2026-12-05 -->
 
 All I/O in Elle is async: each call yields to the scheduler, and other fibers
 run until it completes. User code runs inside the async scheduler
@@ -109,6 +109,24 @@ with `port/open`, and close it with `port/close`.
 
 [Writing to a port](io/write.md) holds what `port/write` and
 `port/write-many` promise: every byte, in order, sent from where it lies.
+
+### A read answers what has arrived
+
+On a regular file, `port/read` answers `n` bytes unless the file ends first.
+On a pipe, a terminal or a socket it answers as soon as anything arrives, with
+at most `n` bytes, and it waits only while nothing has. A peer that sends part
+of a message and then waits for a reply gets the reply, because the read hands
+over the part. `port/read-exact` is the read that waits for all `n`.
+
+```lisp
+(let* [peer (subprocess/exec "/bin/sh" ["-c" "printf ab; read go; printf cd"])
+       out (get peer :stdout)]
+  (assert (= (bytes "ab") (port/read out 64 :timeout 5))
+          "the read answers the two bytes the peer sent before it waits")
+  (port/write (get peer :stdin) "\n")
+  (assert (= (bytes "cd") (port/read out 64 :timeout 5)) "and the rest after the reply")
+  (subprocess/wait peer))
+```
 
 ### A read that overshoots keeps the rest for the same port
 
