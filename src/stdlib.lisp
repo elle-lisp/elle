@@ -759,6 +759,15 @@
       m (m coll f)
       (trait/iterable? coll)
         (trait/rebuild coll (map f (trait/elements coll)))
+      (and (string? coll) (not (mutable? coll)))
+        ; get on a string counts from the first byte, and rest of an
+        ; immutable one is a view, so the walk steps by rest (docs/strings.md).
+        (let [@left coll
+              acc @[]]
+          (while (not (empty? left))
+            (push acc (f (first left)))
+            (assign left (rest left)))
+          (freeze acc))
       (or (array? coll) (string? coll) (bytes? coll))
         ; A mutable collection's length is read on every step, since f may push
         ; or pop; an immutable one's cannot change (docs/loops.md).
@@ -797,6 +806,15 @@
       m (m coll p)
       (trait/iterable? coll)
         (trait/rebuild coll (filter p (trait/elements coll)))
+      (and (string? coll) (not (mutable? coll)))
+        ; Stepped by rest, as map steps.
+        (let [@left coll
+              acc @[]]
+          (while (not (empty? left))
+            (let [item (first left)]
+              (when (p item) (push acc item)))
+            (assign left (rest left)))
+          (freeze acc))
       (or (array? coll) (string? coll) (bytes? coll))
         ; Read as map reads it: live for a mutable collection.
         (let* [len (length coll)
