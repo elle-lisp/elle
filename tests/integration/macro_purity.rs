@@ -85,6 +85,8 @@ const AMBIENT: &[&str] = &[
     "port/stderr",
     "port/stdin",
     "port/stdout",
+    "port/tty-reset",
+    "port/tty-size",
     "pp",
     "signals",
     "sys/argv",
