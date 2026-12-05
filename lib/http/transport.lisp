@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-01
+; audited: 2026-12-04
 ;; The TCP and TLS transports, each a framer and a gather over its connection, that every HTTP wire helper reads and writes.
 ;; docs/stdlib/http/overview.md
 ;;
@@ -52,9 +52,10 @@
                                       (tls:write conn (framing:join parts))))
                     (fn [] (tls:close conn))))
 
-  (defn open-transport [url-parsed]
+  (defn open-transport [url-parsed &opt tls-opts]
     "Open a transport to the URL's host:port. Uses TLS when the scheme is
-     https and a tls module was supplied to the module initializer.
+     https and a tls module was supplied to the module initializer, and
+     passes tls-opts to tls:connect as its options.
      Signals :http-error :tls-not-configured if an https URL is used
      without one."
     (cond
@@ -65,7 +66,7 @@
                     :reason :tls-not-configured
                     :url url-parsed
                     :message "https URL requires the std/tls module; pass it as :tls to (import \"std/http\")"}))
-          (tls-transport (tls:connect url-parsed:host url-parsed:port)))
+          (tls-transport (tls:connect url-parsed:host url-parsed:port tls-opts)))
       true (tcp-transport (tcp/connect url-parsed:host url-parsed:port))))
 
   (defn t-read-line [t]

@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-04
 ;; HTTP/1.1 client and server over TCP, with HTTPS and compression as module arguments.
 ;; docs/stdlib/http.md
 ;; docs/stdlib/http/overview.md
@@ -172,23 +172,29 @@
                          method)]
         {:status status-line:status :headers resp-headers :body resp-body})))
 
-  (defn do-request [method url-parsed headers body query]
+  (defn do-request [method url-parsed headers body query tls-opts]
     "Issue a single HTTP request against a parsed URL, applying any
      :query struct/string to the request path, and return the response
-     struct. Opens and closes a fresh transport."
+     struct. Opens and closes a fresh transport, an https one with
+     tls-opts."
     (let* [full-query (merge-query url-parsed:query query)
            request-path (if (nil? full-query)
                           url-parsed:path
                           (string/format "{}?{}" url-parsed:path full-query))
-           t (open-transport url-parsed)]
+           t (open-transport url-parsed tls-opts)]
       (defer
         (protect (t-close t))
         (send-request t method request-path url-parsed:host headers body false))))
 
-  (defn http-request [method url &named body headers query follow-redirects]
+  (defn
+    http-request
+    [method url &named body headers query follow-redirects tls-opts]
     "Make an HTTP/1.1 request. Opens a new transport, sends request, closes.
      Returns {:status :headers :body}. Uses TLS for https URLs if :tls was
      supplied to the module initializer.
+
+     :tls-opts is the options struct an https connection passes to
+     tls:connect, on the first request and on each redirect followed.
 
      :query is an optional struct or pre-encoded string appended to the
      URL's existing query. Values may be strings, numbers, booleans,
@@ -211,7 +217,7 @@
     (block :redirects
       (forever
         (let [resp (do-request current-method current-parsed headers
-                               current-body current-query)]
+                               current-body current-query tls-opts)]
           (assign last-response resp)
           (when (or (zero? remaining) (not (redirect-statuses resp:status)))
             (break :redirects nil))
@@ -229,21 +235,24 @@
             (assign remaining (dec remaining))))))
     last-response)
 
-  (defn http-get [url &named headers query follow-redirects]
-    "Make a GET request. Returns {:status :headers :body}."
+  (defn http-get [url &named headers query follow-redirects tls-opts]
+    "Make a GET request. Returns {:status :headers :body}. The named
+     arguments are http:request's."
     (http-request "GET" url :headers headers :query query
-                  :follow-redirects follow-redirects))
+                  :follow-redirects follow-redirects :tls-opts tls-opts))
 
-  (defn http-post [url body &named headers query follow-redirects]
-    "Make a POST request with body. Returns {:status :headers :body}."
+  (defn http-post [url body &named headers query follow-redirects tls-opts]
+    "Make a POST request with body. Returns {:status :headers :body}. The
+     named arguments are http:request's."
     (http-request "POST" url :body body :headers headers :query query
-                  :follow-redirects follow-redirects))
+                  :follow-redirects follow-redirects :tls-opts tls-opts))
 
-  (defn http-connect [url]
-    "Open a keep-alive transport to a URL's host:port.
+  (defn http-connect [url &named tls-opts]
+    "Open a keep-alive transport to a URL's host:port, an https one with
+     :tls-opts as tls:connect's options.
      Returns {:transport :host} for use with http:send."
     (let* [url-parsed (parse-url url)
-           t (open-transport url-parsed)]
+           t (open-transport url-parsed tls-opts)]
       {:transport t :host url-parsed:host}))
 
   (defn http-send [session method path &named body headers]

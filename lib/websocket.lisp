@@ -1,40 +1,40 @@
-(elle/epoch 17)
-# audited: 2026-11-17
-## WebSocket client and server over RFC 6455, on ws:// and on wss:// through std/tls.
-## docs/libraries.md
-##
-## Parameterized module:
-##   (def hash (import "plugin/hash"))
-##   (def rand (import "plugin/random"))
-##   (def ws   ((import "std/websocket") :hash hash :random rand))
-##
-## With TLS (for wss://):
-##   (def tls-plug (import "plugin/tls"))
-##   (def tls ((import "std/tls") tls-plug))
-##   (def ws  ((import "std/websocket") :hash hash :random rand :tls tls))
-##
-## Client:
-##   (def conn (ws:connect "ws://localhost:8080/chat"))
-##   (ws:send conn "hello")
-##   (def msg (ws:recv conn))
-##   (ws:close conn)
-##
-## Server:
-##   (def listener (tcp/listen "127.0.0.1" 8080))
-##   (ws:serve listener (fn [conn]
-##     (forever
-##       (let [msg (ws:recv conn)]
-##         (when (= msg:type :close) (break nil))
-##         (ws:send conn msg:data)))))
+(elle/epoch 22)
+; audited: 2026-12-04
+;; WebSocket client and server over RFC 6455, on ws:// and on wss:// through std/tls.
+;; docs/libraries.md
+;;
+;; Parameterized module:
+;;   (def hash (import "plugin/hash"))
+;;   (def rand (import "plugin/random"))
+;;   (def ws   ((import "std/websocket") :hash hash :random rand))
+;;
+;; With TLS (for wss://):
+;;   (def tls-plug (import "plugin/tls"))
+;;   (def tls ((import "std/tls") tls-plug))
+;;   (def ws  ((import "std/websocket") :hash hash :random rand :tls tls))
+;;
+;; Client:
+;;   (def conn (ws:connect "ws://localhost:8080/chat"))
+;;   (ws:send conn "hello")
+;;   (def msg (ws:recv conn))
+;;   (ws:close conn)
+;;
+;; Server:
+;;   (def listener (tcp/listen "127.0.0.1" 8080))
+;;   (ws:serve listener (fn [conn]
+;;     (forever
+;;       (let [msg (ws:recv conn)]
+;;         (when (= msg:type :close) (break nil))
+;;         (ws:send conn msg:data)))))
 
 (fn [&named tls hash random]
 
-  ## ── Internal imports ────────────────────────────────────────────────
+  ;; ── Internal imports ────────────────────────────────────────────────
 
   (def b64 ((import "std/base64")))
   (def framing ((import "std/framing")))
 
-  ## ── Constants ───────────────────────────────────────────────────────
+  ;; ── Constants ───────────────────────────────────────────────────────
 
   (def WS-GUID "258EAFA5-E914-47DA-95CA-5AB9DC76B585")
 
@@ -45,7 +45,7 @@
   (def OP-PING 9)
   (def OP-PONG 10)
 
-  ## ── URL parsing ─────────────────────────────────────────────────────
+  ;; ── URL parsing ─────────────────────────────────────────────────────
 
   (defn ws-parse-url [url]
     "Parse a WebSocket URL. Supports ws:// and wss://."
@@ -75,7 +75,7 @@
                 :message "empty host"}))
       {:scheme scheme :host host :port port :path path}))
 
-  ## ── Transport abstraction ───────────────────────────────────────────
+  ;; ── Transport abstraction ───────────────────────────────────────────
 
   (defn tcp-transport [port]
     "Wrap a TCP port as a transport. A write queues its value and a flush
@@ -98,18 +98,19 @@
        :flush (fn [] (framing:flush g))
        :close (fn [] (tls:close conn))}))
 
-  (defn open-transport [parsed]
-    "Open transport to parsed URL's host:port."
+  (defn open-transport [parsed tls-opts]
+    "Open transport to parsed URL's host:port. A wss:// one passes tls-opts
+     to tls:connect as its options."
     (if (= parsed:scheme "wss")
       (begin
         (when (nil? tls)
           (error {:error :ws-error
                   :reason :tls-not-configured
                   :message "wss:// requires :tls plugin passed to (import \"std/websocket\")"}))
-        (tls-transport (tls:connect parsed:host parsed:port {})))
+        (tls-transport (tls:connect parsed:host parsed:port tls-opts)))
       (tcp-transport (tcp/connect parsed:host parsed:port))))
 
-  ## ── Transport helpers ───────────────────────────────────────────────
+  ;; ── Transport helpers ───────────────────────────────────────────────
 
   (defn read-exact [t n]
     "Read exactly n bytes from transport, looping on short reads."
@@ -128,7 +129,7 @@
       (first (freeze parts))
       (apply concat (freeze parts))))
 
-  ## ── Handshake helpers ───────────────────────────────────────────────
+  ;; ── Handshake helpers ───────────────────────────────────────────────
 
   (defn compute-accept-key [client-key]
     "Compute Sec-WebSocket-Accept from client key (RFC 6455 section 4.2.2)."
@@ -138,7 +139,7 @@
     "Generate a random 16-byte Sec-WebSocket-Key, base64-encoded."
     (b64:encode (random:csprng-bytes 16)))
 
-  ## ── Frame codec ─────────────────────────────────────────────────────
+  ;; ── Frame codec ─────────────────────────────────────────────────────
 
   (defn apply-mask [data mask-key]
     "XOR each byte of data with mask-key[i % 4]."
@@ -222,7 +223,7 @@
                payload (if masked (apply-mask raw mask-key) raw)]
           {:fin fin :opcode opcode :payload payload}))))
 
-  ## ── Message reassembly ──────────────────────────────────────────────
+  ;; ── Message reassembly ──────────────────────────────────────────────
 
   (defn recv-message [conn]
     "Read frames until a complete message is assembled.
@@ -270,17 +271,19 @@
                         (break nil)))))))))
       result))
 
-  ## ── Connection struct ───────────────────────────────────────────────
+  ;; ── Connection struct ───────────────────────────────────────────────
 
   (defn make-conn [transport is-client?]
     {:transport transport :is-client? is-client?})
 
-  ## ── Client API ──────────────────────────────────────────────────────
+  ;; ── Client API ──────────────────────────────────────────────────────
 
-  (defn ws-connect [url &named headers]
-    "Connect to a WebSocket server. Returns a connection struct."
+  (defn ws-connect [url &named headers tls-opts]
+    "Connect to a WebSocket server. Returns a connection struct.
+     :headers — [name value] pairs added to the upgrade request.
+     :tls-opts — tls:connect's options for a wss:// URL."
     (let* [parsed (ws-parse-url url)
-           t (open-transport parsed)
+           t (open-transport parsed tls-opts)
            key (generate-key)
            host-str (if (or (and (= parsed:scheme "ws") (= parsed:port 80))
                             (and (= parsed:scheme "wss") (= parsed:port 443)))
@@ -351,7 +354,7 @@
       (let [[ok? _] (protect (conn:transport:close))]
         nil)))
 
-  ## ── Server API ──────────────────────────────────────────────────────
+  ;; ── Server API ──────────────────────────────────────────────────────
 
   (defn ws-upgrade [req t]
     "Upgrade an HTTP request to WebSocket. Returns a connection struct."
@@ -405,11 +408,11 @@
                                     (let [[ok? _] (protect (handler conn))]
                                       nil))))))))))))))
 
-  ## ── Internal tests ──────────────────────────────────────────────────
+  ;; ── Internal tests ──────────────────────────────────────────────────
 
   (defn run-tests []
 
-    ## ── URL parsing ──
+    ;; ── URL parsing ──
     (let [p (ws-parse-url "ws://example.com/chat")]
       (assert (= p:scheme "ws") "ws: scheme")
       (assert (= p:host "example.com") "ws: host")
@@ -432,13 +435,13 @@
     (let [[ok? _] (protect (ws-parse-url "http://bad.com"))]
       (assert (not ok?) "rejects http://"))
 
-    ## ── Accept key (RFC 6455 section 4.2.2 test vector) ──
+    ;; ── Accept key (RFC 6455 section 4.2.2 test vector) ──
     (let [key "dGhlIHNhbXBsZSBub25jZQ=="
           expected "NAwr/jm285Ly94AfF1mwjRaNwgQ="]
       (assert (= (compute-accept-key key) expected)
               "accept key: RFC 6455 test vector"))
 
-    ## ── Masking ──
+    ;; ── Masking ──
     (let* [data (bytes 1 2 3 4 5)
            mask (bytes 0xAA 0xBB 0xCC 0xDD)
            masked (apply-mask data mask)
@@ -447,9 +450,9 @@
 
     (assert (= (apply-mask (bytes) (bytes 1 2 3 4)) (bytes)) "mask empty")
 
-    ## ── Frame codec ──
-    ## A frame is its parts: the header, then the payload as it was given, so
-    ## a send writes the payload without copying it.
+    ;; ── Frame codec ──
+    ;; A frame is its parts: the header, then the payload as it was given, so
+    ;; a send writes the payload without copying it.
     (let* [payload (bytes 72 101 108 108 111)
            parts (frame-parts OP-BINARY payload)
            header (get parts 0)]
@@ -487,7 +490,7 @@
 
     true)
 
-  ## ── Exports ─────────────────────────────────────────────────────────
+  ;; ── Exports ─────────────────────────────────────────────────────────
 
   {:connect ws-connect
    :send ws-send

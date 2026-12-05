@@ -3,8 +3,9 @@
 ;; TLS connections over TCP ports, with the elle-tls plugin's state machine driven from Elle.
 ;; docs/stdlib/tls.md
 ;;
-;; The file's closure takes the plugin struct, and a :profile that every
-;; connect and server-config through it uses, and returns the export struct:
+;; The file's closure takes the plugin struct, a :profile that every connect
+;; and server-config through it uses, and :connect-opts that every connect
+;; starts from. It returns the export struct:
 ;;   (def tls ((import "std/tls") (import "plugin/tls") :profile :post-quantum))
 ;;   (let [conn (tls:connect "example.com" 443)]
 ;;     (defer (tls:close conn) ...))
@@ -14,10 +15,13 @@
 ;; TCP port and the fiber scheduler, so each function here runs inside a
 ;; scheduler context.
 
-(fn [plugin &named profile]
+(fn [plugin &named profile connect-opts]
   (defn with-profile [opts]
     "opts, with the module's profile under a :profile that opts names."
     (merge {:profile profile} opts))
+
+  ;; What every connect starts from: the profile, then :connect-opts.
+  (def connect-base (with-profile (or connect-opts {})))
 
   ;; Extract plugin primitives from the struct so they can be called
   ;; as local bindings. Plugin primitives are not resolvable by name
@@ -79,14 +83,15 @@
      to tcp/connect, which resolves it and tries each address for the TCP
      connection.
 
-     Optional third argument opts struct:
+     Optional third argument opts struct, merged over the module's
+     :profile and :connect-opts:
        :no-verify  bool   — skip certificate verification (dev/test only)
        :ca-file    string — path to PEM CA bundle
        :client-cert string — path to PEM client certificate chain
        :client-key  string — path to PEM client private key
        :alpn       [string] — protocols to offer, most preferred first
-       :profile    keyword — overrides the module's profile"
-    (let* [opts (with-profile (or (get args 0) {}))
+       :profile    keyword — :default, :post-quantum or :cnsa2"
+    (let* [opts (merge connect-base (or (get args 0) {}))
            tcp-port (tcp/connect hostname port-num)  ; async; resolves hostname
            tls (client-state-fn hostname opts)]
       (let [[ok? result] (protect (tls-handshake tcp-port tls))]
