@@ -1,6 +1,6 @@
-(elle/epoch 20)
-# audited: 2026-12-01
-# The size ledger of tests/ratchet/size.lisp, part 1: each source over the cap at its 500-token bucket.
+(elle/epoch 22)
+; audited: 2026-12-01
+; The size ledger of tests/ratchet/size.lisp, part 1: each source over the cap at its 500-token bucket.
 (producer "tests/ratchet/size.lisp")
 ["benches/benchmarks.rs" :tokens 3500]
 ["demos/conway/conway.lisp" :tokens 3000]
@@ -29,7 +29,7 @@
 ["lib/http.lisp" :tokens 4500]
 ["lib/http/sse.lisp" :tokens 4500]
 ["lib/http/wire.lisp" :tokens 3500]
-["lib/irc.lisp" :tokens 7500]
+["lib/irc.lisp" :tokens 7000]
 ["lib/portrait.lisp" :tokens 3500]
 ["lib/process/core.lisp" :tokens 3500]
 ["lib/process/scheduler.lisp" :tokens 4000]
