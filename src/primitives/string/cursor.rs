@@ -10,8 +10,37 @@ use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_OK};
 use crate::value::types::Arity;
 use crate::value::Value;
 
+/// Run `read` over the text of `value`, a string or an @string, or answer the
+/// error `name` emits for any other value. An @string stays read until `read`
+/// returns, so `read` must not write to it.
+pub(super) fn with_text(
+    ctx: &mut NativeCtx<'_>,
+    value: &Value,
+    name: &str,
+    read: impl FnOnce(&mut NativeCtx<'_>, &str) -> (SignalBits, Value),
+) -> (SignalBits, Value) {
+    if let Some(text) = value.as_str() {
+        return read(ctx, text);
+    }
+    if let Some(bytes) = value.string_mut_read() {
+        return match std::str::from_utf8(&bytes) {
+            Ok(text) => read(ctx, text),
+            Err(e) => {
+                let message = format!("{}: @string contains invalid UTF-8: {}", name, e);
+                (SIG_ERROR, ctx.error("encoding-error", message))
+            }
+        };
+    }
+    let message = format!(
+        "{}: expected string or @string, got {}",
+        name,
+        value.type_name()
+    );
+    (SIG_ERROR, ctx.error("type-error", message))
+}
+
 /// Run `read` over the text of arg 0, a string or an @string, and the byte
-/// offset arg 1 names, or answer the error `name` raises for either argument.
+/// offset arg 1 names, or answer the error `name` emits for either argument.
 fn read_at(
     ctx: &mut NativeCtx<'_>,
     args: &[Value],
@@ -33,24 +62,7 @@ fn read_at(
             return (SIG_ERROR, ctx.error("type-error", message));
         }
     };
-    if let Some(text) = args[0].as_str() {
-        return read(ctx, text, offset);
-    }
-    if let Some(bytes) = args[0].string_mut_read() {
-        return match std::str::from_utf8(&bytes) {
-            Ok(text) => read(ctx, text, offset),
-            Err(e) => {
-                let message = format!("{}: @string contains invalid UTF-8: {}", name, e);
-                (SIG_ERROR, ctx.error("encoding-error", message))
-            }
-        };
-    }
-    let message = format!(
-        "{}: expected string or @string, got {}",
-        name,
-        args[0].type_name()
-    );
-    (SIG_ERROR, ctx.error("type-error", message))
+    with_text(ctx, &args[0], name, |ctx, text| read(ctx, text, offset))
 }
 
 /// The grapheme that holds a byte offset, or nil at or past the end.
