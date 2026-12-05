@@ -1,6 +1,6 @@
 # Loops
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-05 -->
 
 Elle's loop forms are `while`, `forever`, `repeat`, and `each`. All
 support early exit via `break`. See [control.md](control.md) for the
@@ -80,13 +80,15 @@ The collection decides what an element is:
 [structs.md](structs.md) holds the key order, and [traits.md](traits.md)
 the `:iter` protocol.
 
-`each` visits an indexed collection's positions from the first while the
-position is below the collection's length. It reads the length of a mutable
-collection (`@array`, `@string`, `@bytes`) before every pass. So an element the
-body pushes is visited, and a pop ends the walk at the new length. A body that
-always pushes never ends. An immutable collection cannot change its length, so
-`each` reads it once. `map`, `filter` and `mapcat` walk a mutable collection by
-the same rule.
+`each` walks a list or an immutable string from the front: it reads `first`
+and steps by `rest`. So it reads each grapheme of a string once
+([strings](strings.md)). It visits any other indexed collection's positions
+from the first while the position is below the collection's length. It reads
+the length of a mutable collection (`@array`, `@string`, `@bytes`) before every
+pass. So an element the body pushes is visited, and a pop ends the walk at the
+new length. A body that always pushes never ends. An immutable collection
+cannot change its length, so `each` reads it once. `map`, `filter` and `mapcat`
+walk a collection by the same rules.
 
 ```lisp
 (def queue @[1 2 3])

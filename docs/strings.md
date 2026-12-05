@@ -1,6 +1,6 @@
 # Strings
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-05 -->
 
 Strings are immutable sequences of grapheme clusters. All string operations
 use the `string/` prefix. `@"..."` creates a mutable string.
@@ -13,11 +13,29 @@ use the `string/` prefix. `@"..."` creates a mutable string.
 (get "hello" 0)                    ; => "h" (grapheme cluster)
 (get "hello" -1)                   ; => "o" (negative indexes)
 (slice "hello" 1 4)                ; => "ell"
+(first "hello")                    ; => "h"
+(rest "hello")                     ; => "ello"
 ```
 
 `slice` counts graphemes, and on an immutable string it answers a string over
 the source's own bytes: no byte is copied, and the source stays alive as long
-as the slice does ([bytes](bytes.md)). A slice of an `@string` is a copy.
+as the slice does ([bytes](bytes.md)). `rest` of an immutable string is a view
+in the same way, over the bytes after the first grapheme. A slice or a rest of
+an `@string` is a copy.
+
+`get`, `length` and `slice` count graphemes from the first byte on every call,
+so a loop that reads `(get s i)` for each `i` costs the square of the length.
+`first` and `rest` read one grapheme each, so a walk that steps by `rest` reads
+each grapheme once. `each` walks a string that way ([loops](loops.md)).
+
+```lisp
+(def @left "a👋🏽b")
+(def seen @[])
+(while (not (empty? left))
+  (push seen (first left))
+  (assign left (rest left)))
+(assert (= (freeze seen) ["a" "👋🏽" "b"]) "rest steps one grapheme at a time")
+```
 
 Grapheme count and byte count differ for multi-byte characters:
 
