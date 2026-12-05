@@ -172,14 +172,8 @@
         true
           (begin
             (push header (bit/or mask-bit 127))
-            (push header (bit/and (bit/shr plen 56) 0xFF))
-            (push header (bit/and (bit/shr plen 48) 0xFF))
-            (push header (bit/and (bit/shr plen 40) 0xFF))
-            (push header (bit/and (bit/shr plen 32) 0xFF))
-            (push header (bit/and (bit/shr plen 24) 0xFF))
-            (push header (bit/and (bit/shr plen 16) 0xFF))
-            (push header (bit/and (bit/shr plen 8) 0xFF))
-            (push header (bit/and plen 0xFF))))
+            (each shift in [56 48 40 32 24 16 8 0]
+              (push header (bit/and (bit/shr plen shift) 0xFF)))))
       (if do-mask
         (let [mask-key (random:csprng-bytes 4)]
           [(freeze header) mask-key
@@ -209,14 +203,8 @@
                                (let [ext (read-exact t 2)]
                                  (bit/or (bit/shl (get ext 0) 8) (get ext 1)))
                              (= plen 127)
-                               (let [ext (read-exact t 8)]
-                                 (bit/or (bit/shl (get ext 0) 56)
-                                   (bit/shl (get ext 1) 48)
-                                   (bit/shl (get ext 2) 40)
-                                   (bit/shl (get ext 3) 32)
-                                   (bit/shl (get ext 4) 24)
-                                   (bit/shl (get ext 5) 16)
-                                   (bit/shl (get ext 6) 8) (get ext 7)))
+                               (fold (fn [n b] (bit/or (bit/shl n 8) b)) 0
+                                     (read-exact t 8))
                              true plen)
                mask-key (when masked (read-exact t 4))
                raw (if (> payload-len 0) (read-exact t payload-len) (bytes))
