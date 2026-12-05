@@ -12,6 +12,7 @@
 ["tests/lang/leek-unreached.lisp" :objects 0]
 ["tests/lang/pass-capture.lisp" :objects 0]
 ["tests/lang/port-read-arrived.lisp" :objects 0]
+["tests/lang/string-ops.lisp" :objects 0]
 ["tests/lang/subprocess-rusage-proc.lisp" :objects 0]
 ["tests/lang/sys-conf.lisp" :objects 0]
 ["tests/lang/tls-opts.lisp" :objects 0]
