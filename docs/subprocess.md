@@ -1,6 +1,6 @@
 # Subprocesses
 
-<!-- audited: 2026-12-04 -->
+<!-- audited: 2026-12-05 -->
 
 Elle spawns a child process as a `subprocess` value: one thing to read streams
 from, to signal, and to wait on.
@@ -215,6 +215,10 @@ however many times it is called and whatever became of the wait before it.
 
 Linux counts a block as 512 bytes. A read that the page cache serves, and a
 file on tmpfs, count no block.
+
+The kernel decides which switch count a wait joins. Linux counts a sleep as a
+voluntary switch, and macOS counts it as an involuntary one. To ask whether a
+process waited, read the sum of the two counts.
 
 While the child runs, the answer is a sample of the child alone, taken at the
 call. macOS keeps no peak for another process, so there a running child's
