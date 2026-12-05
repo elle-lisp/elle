@@ -309,9 +309,8 @@
 ;;
 ;; The template places BODY once, in one while, and dispatches on the
 ;; sequence's type at the start, the test, the read and the advance
-;; (docs/macros/types.md). A list walks its cells, and an immutable string
-;; steps by rest, a view after its first grapheme, since get on a string counts
-;; from the first byte (docs/strings.md). An @string keeps a byte offset, and
+;; (docs/macros/types.md). A list walks its cells. A string or an @string
+;; keeps a byte offset, since get on a string counts from the first byte, and
 ;; after BODY the offset moves to the end of the grapheme that then holds it
 ;; (docs/loops.md). Any other indexed sequence counts from zero up to its
 ;; length. A mutable one's test reads the length on every
@@ -354,7 +353,7 @@
                  (or :list :string :@string :fiber) nil
                  _ (length seq))
              @at (match (type-of seq)
-                   (or :list :string) seq
+                   :list seq
                    :fiber
                      (begin
                        (fiber/resume seq)
@@ -362,30 +361,30 @@
                    _ 0)]
          (let [broke (while (match (type-of seq)
                               :list (pair? at)
-                              :string (%not (empty? at))
                               :fiber
                                 (begin
                                   (when (fiber/signaled? seq :error)
                                     (fiber/propagate seq))
                                   (%not (= (fiber/status seq) :dead)))
-                              :@string (< at (string/size-of seq))
+                              (or :string :@string) (< at (string/size-of seq))
                               (or :@array :@bytes) (< at (length seq))
                               _ (< at n))
                        (let [,var (match (type-of seq)
-                                    (or :list :string) (first at)
+                                    :list (first at)
                                     :fiber (fiber/value seq)
-                                    :@string (string/grapheme-at seq at)
+                                    (or :string :@string)
+                                      (string/grapheme-at seq at)
                                     _ (get seq at))]
                          ,...body)
                        (assign
                          at
                          (match (type-of seq)
-                           (or :list :string) (rest at)
+                           :list (rest at)
                            :fiber
                              (begin
                                (fiber/resume seq)
                                nil)
-                           :@string (string/grapheme-end seq at)
+                           (or :string :@string) (string/grapheme-end seq at)
                            _ (+ at 1))))]
            (match (type-of seq)
              :fiber
