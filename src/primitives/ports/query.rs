@@ -1,14 +1,15 @@
-// audited: 2026-09-30
+// audited: 2026-12-05
 //! The port primitives that read or change a port's settings: its options, path, encoding and position.
 //!
 //! docs/io.md
 //! docs/io/timeout.md
+//! docs/io/tty.md
 
 use super::*;
 
-/// (port/set-options port :timeout s) → nil
+/// (port/set-options port [:timeout s] [:echo b] [:canonical b]) → nil
 ///
-/// `:timeout` is the one option (docs/io/timeout.md).
+/// Every value is checked before any option takes effect.
 pub(super) fn prim_port_set_options(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
@@ -17,15 +18,20 @@ pub(super) fn prim_port_set_options(
         Ok(p) => p,
         Err(e) => return e,
     };
-    let mut timeout = None;
+    let (mut timeout, mut echo, mut canonical) = (None, None, None);
     let named = each_keyword(args, 1, "port/set-options", ctx, |key, val, ctx| {
-        if key != "timeout" {
-            return Ok(false);
+        match key {
+            "timeout" => timeout = Some(timeout_arg(val, "port/set-options", ctx)?),
+            "echo" => echo = Some(tty::mode_arg(val, key, ctx)?),
+            "canonical" => canonical = Some(tty::mode_arg(val, key, ctx)?),
+            _ => return Ok(false),
         }
-        timeout = Some(timeout_arg(val, "port/set-options", ctx)?);
         Ok(true)
     });
     if let Err(e) = named {
+        return e;
+    }
+    if let Err(e) = tty::set_modes(port, echo, canonical, ctx) {
         return e;
     }
     if let Some(timeout) = timeout {
