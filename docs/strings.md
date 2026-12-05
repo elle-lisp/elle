@@ -25,8 +25,9 @@ an `@string` is a copy.
 
 `get`, `length` and `slice` count graphemes from the first byte on every call,
 so a loop that reads `(get s i)` for each `i` costs the square of the length.
-`first` and `rest` read one grapheme each, so a walk that steps by `rest` reads
-each grapheme once. `each` walks a string that way ([loops](loops.md)).
+`first` and `rest` read one grapheme each, so a walk that steps by `rest` over
+an immutable string reads each grapheme once. `each` walks a string that way
+([loops](loops.md)).
 
 ```lisp
 (def @left "a👋🏽b")
@@ -35,6 +36,28 @@ each grapheme once. `each` walks a string that way ([loops](loops.md)).
   (push seen (first left))
   (assign left (rest left)))
 (assert (= (freeze seen) ["a" "👋🏽" "b"]) "rest steps one grapheme at a time")
+```
+
+`string/grapheme-at` and `string/grapheme-end` walk a string or an `@string` by
+byte offset. `string/grapheme-at` answers the grapheme that holds the byte at
+the offset, or nil at or past the end. `string/grapheme-end` answers the offset
+where that grapheme ends, or the size at or past the end. Each segments one
+grapheme, so a walk that steps by `string/grapheme-end` reads each grapheme
+once. `each` walks an `@string` that way.
+
+```lisp
+(def word @"a👋🏽b")
+(def @offset 0)
+(def walked @[])
+(while (< offset (string/size-of word))
+  (push walked (string/grapheme-at word offset))
+  (assign offset (string/grapheme-end word offset)))
+(assert (= (freeze walked) ["a" "👋🏽" "b"]) "the offset steps one grapheme at a time")
+(assert (= (string/grapheme-at "a👋🏽b" 3) "👋🏽")
+        "an offset inside a grapheme reads that whole grapheme")
+(assert (= (string/grapheme-end "a👋🏽b" 3) 9) "the grapheme ends at byte 9")
+(assert (nil? (string/grapheme-at "ab" 2)) "no grapheme starts at the end")
+(assert (= (string/grapheme-end "ab" 5) 2) "past the end, the end is the size")
 ```
 
 Grapheme count and byte count differ for multi-byte characters:
