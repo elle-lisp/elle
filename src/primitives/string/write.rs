@@ -69,13 +69,10 @@ pub(crate) fn put_string(ctx: &mut NativeCtx<'_>, args: &[Value]) -> Option<(Sig
         );
         return Some((SIG_ERROR, ctx.error("type-error", message)));
     };
-    let Some(value) = args[2].with_string(|v| v.to_string()) else {
-        let message = format!(
-            "put: {} value must be string, got {}",
-            kind,
-            args[2].type_name()
-        );
-        return Some((SIG_ERROR, ctx.error("type-error", message)));
+    // A copy, so the value may be the @string the put writes.
+    let value = match super::as_text(&args[2], "put", ctx) {
+        Ok(text) => text,
+        Err(e) => return Some(e),
     };
     let gen = ctx.unicode_generation();
     let mut splice = None;
