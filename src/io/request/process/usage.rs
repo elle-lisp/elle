@@ -38,54 +38,60 @@ impl Usage {
             } else {
                 rss
             },
-            ..Usage::default()
+            minor_faults: Some(i64::from(ru.ru_minflt)),
+            major_faults: Some(i64::from(ru.ru_majflt)),
+            voluntary_switches: Some(i64::from(ru.ru_nvcsw)),
+            involuntary_switches: Some(i64::from(ru.ru_nivcsw)),
+            blocks_in: Some(i64::from(ru.ru_inblock)),
+            blocks_out: Some(i64::from(ru.ru_oublock)),
         }
     }
 
     /// A Linux process's usage from the text of its `/proc/PID/stat`,
     /// `/proc/PID/status` and, where readable, `/proc/PID/io`, with `hz`
     /// clock ticks to the second.
-    #[allow(dead_code)]
-    pub(super) fn from_proc(
-        _stat: &str,
-        _status: &str,
-        _io: Option<&str>,
-        _hz: i64,
-    ) -> Option<Usage> {
-        None
+    ///
+    /// `stat` and `io` sum over the whole thread group, exited threads
+    /// included, as a reap does. The switch counts in `status` are the main
+    /// thread's alone, so the sample leaves them out.
+    #[cfg(any(target_os = "linux", target_os = "android", test))]
+    pub(super) fn from_proc(stat: &str, status: &str, io: Option<&str>, hz: i64) -> Option<Usage> {
+        if hz <= 0 {
+            return None;
+        }
+        // The command name is field 2, in parentheses, and may itself hold
+        // spaces and parentheses. The fields after the last `)` start at
+        // field 3.
+        let fields: Vec<&str> = stat[stat.rfind(')')? + 1..].split_whitespace().collect();
+        let field = |n: usize| -> Option<i64> { fields.get(n - 3)?.parse().ok() };
+        // `getrusage(2)` counts a block as 512 bytes of storage I/O.
+        let blocks = io.and_then(|io| {
+            Some((
+                labelled(io, "read_bytes:")? / 512,
+                labelled(io, "write_bytes:")? / 512,
+            ))
+        });
+        Some(Usage {
+            user_us: field(14)? * 1_000_000 / hz,
+            sys_us: field(15)? * 1_000_000 / hz,
+            max_rss_kb: labelled(status, "VmHWM:")?,
+            minor_faults: Some(field(10)?),
+            major_faults: Some(field(12)?),
+            voluntary_switches: None,
+            involuntary_switches: None,
+            blocks_in: blocks.map(|(read, _)| read),
+            blocks_out: blocks.map(|(_, written)| written),
+        })
     }
 
     /// A running child's usage so far, from `/proc`. `None` once the child has
     /// exited: its memory is gone, and `status` no longer carries `VmHWM`.
     #[cfg(any(target_os = "linux", target_os = "android"))]
     pub(super) fn sample(pid: u32) -> Option<Usage> {
-        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-        let status = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
+        let read = |file: &str| std::fs::read_to_string(format!("/proc/{pid}/{file}")).ok();
         // SAFETY: sysconf reads a constant and has no preconditions.
         let hz = unsafe { libc::sysconf(libc::_SC_CLK_TCK) } as i64;
-        if hz <= 0 {
-            return None;
-        }
-        // The command name is field 2, in parentheses, and may itself hold
-        // spaces and parentheses. The fields after the last `)` start at
-        // field 3, so utime and stime — fields 14 and 15 — are the 12th and
-        // 13th of them.
-        let mut fields = stat[stat.rfind(')')? + 1..].split_whitespace();
-        let utime: i64 = fields.nth(11)?.parse().ok()?;
-        let stime: i64 = fields.next()?.parse().ok()?;
-        let hwm = status
-            .lines()
-            .find_map(|l| l.strip_prefix("VmHWM:"))?
-            .split_whitespace()
-            .next()?
-            .parse()
-            .ok()?;
-        Some(Usage {
-            user_us: utime * 1_000_000 / hz,
-            sys_us: stime * 1_000_000 / hz,
-            max_rss_kb: hwm,
-            ..Usage::default()
-        })
+        Usage::from_proc(&read("stat")?, &read("status")?, read("io").as_deref(), hz)
     }
 
     /// A running child's usage so far, from `proc_pid_rusage`. macOS keeps no
@@ -118,6 +124,18 @@ impl Usage {
     pub(super) fn sample(_pid: u32) -> Option<Usage> {
         None
     }
+}
+
+/// The number after `label` on the line of a `/proc` file that starts with
+/// it, as in `VmHWM:     2048 kB` or `read_bytes: 5120`.
+#[cfg(any(target_os = "linux", target_os = "android", test))]
+fn labelled(text: &str, label: &str) -> Option<i64> {
+    text.lines()
+        .find_map(|l| l.strip_prefix(label))?
+        .split_whitespace()
+        .next()?
+        .parse()
+        .ok()
 }
 
 #[cfg(test)]
