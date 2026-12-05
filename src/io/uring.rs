@@ -1,4 +1,4 @@
-//! audited: 2026-11-23
+//! audited: 2026-12-05
 //! io_uring SQE submission and CQE processing for async I/O (Linux only).
 //!
 //! docs/impl/io/platforms.md
@@ -12,7 +12,7 @@ use crate::io::pool::{BufferHandle, BufferPool};
 use crate::io::request::{apply_socket_options, ConnectAddr, PortOp};
 use crate::io::types::{FdState, PortKey};
 use crate::io::{Completion, SubmissionId};
-use crate::port::{Port, PortKind};
+use crate::port::Port;
 use std::collections::{HashMap, VecDeque};
 use std::os::unix::io::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd, RawFd};
 use std::time::Duration;
