@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-05
 //! Unicode grapheme segmentation: the vendored UAX #29 table generations and the `(unicode! …)` pre-scan.
 //!
 //! docs/strings.md
@@ -86,6 +86,42 @@ pub fn graphemes(s: &str, gen: Generation) -> Graphemes<'_> {
 /// The number of extended grapheme clusters in `s` under `gen`.
 pub fn grapheme_count(s: &str, gen: Generation) -> usize {
     graphemes(s, gen).count()
+}
+
+/// The span of the grapheme from `at`, a char boundary of `s`, read by one
+/// generation's cursor. Each cursor reads the whole text as one chunk, so a rule
+/// that looks back past `at`, as a regional-indicator pair does, sees the
+/// bytes it needs.
+macro_rules! span_with {
+    ($cursor:ty, $s:expr, $at:expr) => {{
+        let whole = "a cursor over the whole text needs no further chunk";
+        let mut back = <$cursor>::new($at, $s.len(), true);
+        let start = if back.is_boundary($s, 0).expect(whole) {
+            $at
+        } else {
+            back.prev_boundary($s, 0).expect(whole).unwrap_or(0)
+        };
+        let mut ahead = <$cursor>::new($at, $s.len(), true);
+        let end = ahead.next_boundary($s, 0).expect(whole).unwrap_or($s.len());
+        (start, end)
+    }};
+}
+
+/// The byte span of the cluster that holds byte `offset` of `s` under `gen`, or
+/// `None` at or past the end. An offset inside a code point reads as that code
+/// point's first byte. The cost is one cluster, never the bytes before it.
+pub fn grapheme_span(s: &str, offset: usize, gen: Generation) -> Option<(usize, usize)> {
+    if offset >= s.len() {
+        return None;
+    }
+    let mut at = offset;
+    while !s.is_char_boundary(at) {
+        at -= 1;
+    }
+    Some(match gen {
+        Generation::G16 => span_with!(g16::grapheme::GraphemeCursor, s, at),
+        Generation::G17 => span_with!(unicode_segmentation::GraphemeCursor, s, at),
+    })
 }
 
 /// Enum-dispatch cluster iterator over the vendored generations.

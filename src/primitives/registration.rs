@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-05
 //! Primitive registration: the canonical table list, the name and id indexes
 //! over it, and the startup pass that installs every def into a VM.
 //!
@@ -77,6 +77,7 @@ pub(crate) static ALL_TABLES: &[&[PrimitiveDef]] = &[
     stream::PRIMITIVES,
     stream::gather::PRIMITIVES,
     string::PRIMITIVES,
+    string::cursor::PRIMITIVES,
     structs::PRIMITIVES,
     lstruct::PRIMITIVES,
     time::PRIMITIVES,

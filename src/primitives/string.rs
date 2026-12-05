@@ -1,10 +1,11 @@
-// audited: 2026-10-22
+// audited: 2026-12-05
 //! The string primitives: case, search, split, replace, trim, join, repeat, and the @string constructor.
 //!
 //! docs/strings.md
 //!
 //! `tests/lang/prim-string.lisp` pins them; the segmentation table's version
-//! pin is `newest_matches_dep` in src/segment.rs.
+//! pin is `newest_matches_dep` in src/segment.rs. The reads by byte offset
+//! live in `cursor`, with a table of their own.
 
 use crate::primitives::ctx::NativeCtx;
 use crate::primitives::def::{RegionEffect, RetType};
@@ -13,6 +14,7 @@ use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_OK};
 use crate::value::types::Arity;
 use crate::value::Value;
 
+pub(crate) mod cursor;
 mod ops;
 pub(crate) use ops::*;
 
