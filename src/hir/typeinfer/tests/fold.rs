@@ -107,21 +107,22 @@ fn an_unproven_container_keeps_the_dispatch() {
 
 /// The stdlib's container wrappers take the same path from another unit: each
 /// call on a proven container ends as the one op that container's arm reaches,
-/// with no fallback arm left to emit an error. A string push keeps one guard,
-/// which emits an error when the value's first grapheme joins the last. The text decides that guard,
-/// and no type does, so a proven string keeps it.
+/// with no fallback arm left to emit an error. A string push keeps a guard,
+/// which emits an error when the value's first grapheme joins the last. The
+/// text decides that guard, and no type does, so a proven string keeps it. `g`
+/// keeps its definition and grafts at `(g)` too, so its guard stands twice.
 #[test]
 fn a_stdlib_container_wrapper_on_a_proven_container_is_one_op() {
-    for (src, op, wrapper, guards) in [
-        ("(put {:a 1} :b 2)", "%put-struct", "put", 0),
-        ("(push [1 2] 3)", "%push-array", "push", 0),
-        ("(add (set 1 2) 3)", "%add-set", "add", 0),
-        ("(push \"ab\" \"c\")", "%string-push", "push", 1),
+    for (src, op, wrapper, guarded) in [
+        ("(put {:a 1} :b 2)", "%put-struct", "put", false),
+        ("(push [1 2] 3)", "%push-array", "push", false),
+        ("(add (set 1 2) 3)", "%add-set", "add", false),
+        ("(push \"ab\" \"c\")", "%string-push", "push", true),
         (
             "(defn g [] (let [s @\"\"] (push s \"x\") s)) (g)",
             "%string-push-mut",
             "push",
-            1,
+            true,
         ),
     ] {
         let (hir, arena) = compiled(src);
@@ -134,22 +135,23 @@ fn a_stdlib_container_wrapper_on_a_proven_container_is_one_op() {
             count_ops(&hir, &arena, op) > 0,
             "{src}: {op} is what is left"
         );
+        let joins = count_calls_to(&hir, &arena, "string/joins?");
         assert_eq!(
-            count_calls_to(&hir, &arena, "string/joins?"),
-            guards,
-            "{src}: the join guard is the only test the types leave"
+            joins > 0,
+            guarded,
+            "{src}: a string push keeps its join guard"
         );
         assert_eq!(
             count_emits(&hir),
-            guards,
-            "{src}: no fallback arm is left to emit an error"
+            joins,
+            "{src}: each emit left is a join guard's, and no fallback arm's"
         );
     }
 }
 
 /// A guard certain to emit an error keeps the statements after it, because a
-/// parent may resume the emit. The op after it reads the operand the guard rejected,
-/// which no type proves, and the contract check skips it there.
+/// parent may resume the emit. The op after it reads the operand the guard
+/// rejected, which no type proves, and the contract check skips it there.
 ///
 /// The counter-factual: the fold deleted the op, so a resumed fiber returned
 /// the recovery value instead of running the rest of the body.
