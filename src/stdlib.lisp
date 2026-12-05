@@ -445,7 +445,7 @@
 ;; `%array-push`/`%put`.
 
 (defn push [coll val]
-  "Append val to coll. Mutates @array/@string/@bytes in place; returns new collection for immutable types."
+  "Append val to coll. Mutates @array/@string/@bytes in place; returns new collection for immutable types. A string value that joins the last grapheme of a string raises :argument-error (string/joins?)."
   (match (type-of coll)
     :array (%push-array coll val)
     :@array (%push-array-mut coll val)

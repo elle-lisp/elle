@@ -194,8 +194,8 @@ produce empty strings in the result. The delimiter cannot be empty.
 ## Mutable @strings
 
 `@"..."` creates a mutable string. `get`, `put`, `length`, `push`, and
-`pop` are all grapheme-indexed. `put` mutates in place and returns the
-@string.
+`pop` count graphemes. `put` and `push` mutate an @string in place and return
+it. On a string, each returns a new string.
 
 ```lisp
 (def s @"hello")
@@ -203,6 +203,46 @@ produce empty strings in the result. The delimiter cannot be empty.
 (put s 0 "H")                     ; mutates and returns s; s is now @"Hello"
 (push s "!")                       ; mutates and returns s; s is now @"Hello!"
 (pop s)                            ; => "!" (removes and returns last)
+```
+
+## Writes keep the graphemes
+
+A write changes no grapheme it does not name. `put` takes one grapheme, and
+that grapheme stays one grapheme at its index, so the length does not change.
+`push` appends a string, and the first grapheme of that string must not join
+the last grapheme of the target. A value that breaks either rule raises
+`argument-error`, and an @string stays as it was.
+
+`(string/joins? s value)` is true when the first grapheme of `value` joins the
+last grapheme of `s`. `concat` and `string` join text as it comes, so a
+combining mark that either appends joins the grapheme before it.
+
+```lisp
+(defn write-error [f]
+  (let [[ok? result] (protect (f))]
+    (if ok? :no-error (get result :error))))
+(assert (= (put "abc" 1 "👋🏽") "a👋🏽c") "put replaces one grapheme with one")
+(assert (= (write-error (fn [] (put "abc" 1 "xy"))) :argument-error)
+        "put refuses two graphemes")
+(assert (= (write-error (fn [] (put "abc" 1 ""))) :argument-error)
+        "put refuses an empty string")
+(assert (= (write-error (fn [] (put "abc" 1 "\u{301}"))) :argument-error)
+        "put refuses a combining mark, which joins the grapheme before it")
+(assert (= (write-error (fn [] (put "x🇸🇫" 0 "🇺"))) :argument-error)
+        "put refuses half a flag, which pairs with the indicator after it")
+(def word @"abc")
+(assert (= (write-error (fn [] (put word 1 "xy"))) :argument-error)
+        "put refuses two graphemes in an @string")
+(assert (= (push "ab" "cd") "abcd") "push appends a string of any length")
+(assert (= (write-error (fn [] (push word "\u{301}"))) :argument-error)
+        "push refuses a combining mark, which joins the last grapheme")
+(assert (= (freeze word) "abc") "a refused write leaves the @string unchanged")
+(assert (string/joins? "e" "\u{301}") "a combining mark joins its base")
+(assert (not (string/joins? "e" "x")) "a letter starts a grapheme")
+(assert (string/joins? @"🇺" "🇸") "an indicator pairs with a lone indicator")
+(assert (not (string/joins? "🇺🇸" "🇫")) "a whole flag takes no indicator")
+(assert (not (string/joins? "" "\u{301}")) "nothing joins an empty string")
+(assert (= (length (concat "e" "\u{301}")) 1) "concat joins text as it comes")
 ```
 
 ## Conversion
