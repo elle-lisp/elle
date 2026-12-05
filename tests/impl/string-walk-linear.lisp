@@ -1,6 +1,6 @@
 (elle/epoch 22)
 ; audited: 2026-12-05
-; A walk over a string by each, map or filter takes time linear in its length, measured against an array of its graphemes.
+; A walk over a string or an @string by each, map or filter takes linear time, and the two kinds cost the same.
 ; docs/strings.md
 ;
 ; each, map and filter step through a string or an @string by a byte offset,
@@ -51,5 +51,24 @@
   (linear? "each" spaces-by-each subject)
   (linear? "map" spaces-by-map subject)
   (linear? "filter" spaces-by-filter subject))
+
+; An @string differs from a string only in that it changes, so a walk over one
+; costs what the same walk over the string costs. The counter-factual is a read
+; that checks the whole @string as UTF-8 for every grapheme. Against the string
+; walk it costs three times at 24,000 graphemes and twelve at 96,000, so this
+; gate walks a text long enough for the square to show.
+(def long-text (string/repeat "ab  c\n" 16000))
+(def long-mutable (thaw long-text))
+(defn as-cheap? [what walk]
+  (def [control measured]
+    (r:best-of 5 (fn [] (walk long-text)) (fn [] (walk long-mutable))))
+  (assert (< measured (* 3 control))
+          (string what
+                  " over an @string must cost what it costs over a string; it took "
+                  measured "s against " control "s")))
+
+(as-cheap? "each" spaces-by-each)
+(as-cheap? "map" spaces-by-map)
+(as-cheap? "filter" spaces-by-filter)
 
 (println "string-walk-linear: ok")

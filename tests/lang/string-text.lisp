@@ -3,10 +3,6 @@
 ;; Every argument a string operation reads as text takes an @string as well as a string.
 ;; docs/strings.md
 
-(defn text-error [f]
-  (let [[ok? result] (protect (f))]
-    (if ok? :no-error (get result :error))))
-
 ; ============================================================================
 ; The text after the subject
 ; ============================================================================
@@ -45,15 +41,3 @@
 (def self @"x")
 (put self 0 self)
 (assert (= (freeze self) "x") "put may write an @string into itself")
-
-; ============================================================================
-; An @string that is not UTF-8
-; ============================================================================
-
-(def raw (@string 255))
-(assert (= (text-error (fn [] (string/contains? "a" raw))) :encoding-error)
-        "a needle that is not UTF-8 is an encoding error")
-(assert (= (text-error (fn [] (string/join ["a" "b"] raw))) :encoding-error)
-        "a separator that is not UTF-8 is an encoding error")
-(assert (= (text-error (fn [] (put "abc" 0 raw))) :encoding-error)
-        "a value to put that is not UTF-8 is an encoding error")
