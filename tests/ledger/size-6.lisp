@@ -27,7 +27,7 @@
 ["tests/lang/io.lisp" :tokens 4000]
 ["tests/lang/lexical-scope.lisp" :tokens 3500]
 ["tests/lang/negindex.lisp" :tokens 3000]
-["tests/lang/numeric.lisp" :tokens 5000]
+["tests/lang/numeric.lisp" :tokens 4500]
 ["tests/lang/pipeline.lisp" :tokens 10000]
 ["tests/lang/port-deadline.lisp" :tokens 3000]
 ["tests/lang/port-read-exact.lisp" :tokens 3000]

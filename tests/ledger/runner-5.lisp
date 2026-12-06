@@ -2,6 +2,7 @@
 ; audited: 2026-12-05
 ; The runner's charge ledger, part 5 of 5: the objects each file's second run in-process leaves live in the runner's heap.
 (producer "elle test")
+["tests/impl/each-grapheme-ops.lisp" :objects 0]
 ["tests/impl/leek-lowered.lisp" :objects 0]
 ["tests/impl/region-break-tail-moved.lisp" :objects 0]
 ["tests/impl/region-refused-call-args.lisp" :objects 0]
@@ -13,6 +14,7 @@
 ["tests/lang/pass-capture.lisp" :objects 0]
 ["tests/lang/port-read-arrived.lisp" :objects 0]
 ["tests/lang/port-tty.lisp" :objects 0]
+["tests/lang/string-edit.lisp" :objects 0]
 ["tests/lang/string-ops.lisp" :objects 0]
 ["tests/lang/string-text.lisp" :objects 0]
 ["tests/lang/subprocess-rusage-proc.lisp" :objects 0]
@@ -38,6 +40,7 @@
 ["tests/lang/http-bytes.lisp" :objects 0]
 ["tests/lang/http-close-framed.lisp" :objects 0]
 ["tests/lang/http-text.lisp" :objects 0]
+["tests/lang/intrinsic-grapheme.lisp" :objects 0]
 ["tests/lang/leek-accepted.lisp" :objects 0]
 ["tests/lang/leek-plant.lisp" :objects 0]
 ["tests/lang/leek-raise.lisp" :objects 0]
