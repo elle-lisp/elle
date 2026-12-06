@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-05
 //! The struct primitives: the immutable constructor, freeze, deep-freeze and thaw, and pairs.
 //!
 //! docs/structs.md
@@ -27,7 +27,7 @@ primitive! {
     "freeze" => prim_freeze {
         signal: Signal::errors(),
         arity: Arity::Exact(1),
-        doc: "Convert a mutable collection to its immutable equivalent. Handles @array, @struct, @set, @string (requires valid UTF-8), @bytes. Returns immutable values as-is.",
+        doc: "Convert a mutable collection to its immutable equivalent. Handles @array, @struct, @set, @string, @bytes. Returns immutable values as-is.",
         params: &["collection"],
         category: "struct",
         example: "(freeze @{:a 1 :b 2})",
@@ -134,18 +134,10 @@ pub(crate) fn prim_freeze(
         return (SIG_OK, args[0]);
     }
 
-    // @string → string (fallible: requires valid UTF-8)
-    if let Some(bytes) = args[0].string_mut_read() {
-        return match std::str::from_utf8(&bytes) {
-            Ok(s) => (SIG_OK, ctx.string(s)),
-            Err(e) => (
-                SIG_ERROR,
-                ctx.error(
-                    "encoding-error",
-                    format!("freeze: @string contains invalid UTF-8: {}", e),
-                ),
-            ),
-        };
+    // @string → string
+    if args[0].is_string_mut() {
+        let text = args[0].with_text(str::to_string).expect("an @string");
+        return (SIG_OK, ctx.string(text));
     }
     if args[0].is_string() {
         return (SIG_OK, args[0]);
@@ -216,11 +208,9 @@ fn deep_freeze_val(ctx: &mut crate::primitives::ctx::NativeCtx<'_>, val: Value) 
     }
 
     // @string → string
-    if let Some(bytes) = val.string_mut_read() {
-        return match std::str::from_utf8(&bytes) {
-            Ok(s) => ctx.string(s),
-            Err(_) => val, // return as-is if invalid UTF-8
-        };
+    if val.is_string_mut() {
+        let text = val.with_text(str::to_string).expect("an @string");
+        return ctx.string(text);
     }
 
     // @bytes → bytes
@@ -274,8 +264,8 @@ pub(crate) fn prim_thaw(
     }
 
     // string → @string
-    if let Some(bytes) = args[0].with_string(|s| s.as_bytes().to_vec()) {
-        return (SIG_OK, ctx.string_mut(bytes));
+    if let Some(text) = args[0].with_string(str::to_string) {
+        return (SIG_OK, ctx.string_mut(text));
     }
     if args[0].is_string_mut() {
         return (SIG_OK, args[0]);

@@ -20,11 +20,7 @@ pub(super) fn with_text(
     read: impl FnOnce(&mut NativeCtx<'_>, &str) -> (SignalBits, Value),
 ) -> (SignalBits, Value) {
     match value.with_text(|text| read(&mut *ctx, text)) {
-        Some(Ok(answer)) => answer,
-        Some(Err(e)) => {
-            let message = format!("{}: @string contains invalid UTF-8: {}", name, e);
-            (SIG_ERROR, ctx.error("encoding-error", message))
-        }
+        Some(answer) => answer,
         None => {
             let message = format!(
                 "{}: expected string or @string, got {}",

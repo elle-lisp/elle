@@ -1,5 +1,5 @@
 // audited: 2026-12-05
-//! `put` on a string or @string, and `string/joins?`: the writes that keep a string's grapheme sequence.
+//! `put` on a string or @string, `insert`, `remove` and `popn` on an @string, and `string/joins?`: the writes that keep graphemes.
 //!
 //! docs/strings.md
 
@@ -13,6 +13,32 @@ use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_OK};
 use crate::value::types::Arity;
 use crate::value::Value;
 use std::ops::Range;
+
+/// Whether `value`, written at byte `start` of `result`, is grapheme `index`
+/// there and covers no other bytes, and `result` holds `count` graphemes.
+fn stays_one(
+    result: &str,
+    start: usize,
+    value: &str,
+    index: usize,
+    count: usize,
+    gen: Generation,
+) -> bool {
+    let (mut at, mut seen, mut placed) = (0, 0, false);
+    for g in segment::graphemes(result, gen) {
+        if seen == index {
+            placed = at == start && g.len() == value.len();
+        }
+        at += g.len();
+        seen += 1;
+    }
+    placed && seen == count
+}
+
+/// The byte offset where grapheme `index` of `graphemes` starts.
+fn grapheme_start(graphemes: &[&str], index: usize) -> usize {
+    graphemes[..index].iter().map(|g| g.len()).sum()
+}
 
 /// The byte span of grapheme `index` of `text`, and the text with `value` in
 /// its place, when `value` stays one grapheme there. Otherwise the message of
@@ -31,24 +57,42 @@ fn put_span(
             graphemes.len()
         ));
     };
-    let start: usize = graphemes[..i].iter().map(|g| g.len()).sum();
+    let start = grapheme_start(&graphemes, i);
     let span = start..start + graphemes[i].len();
     let result = [&text[..span.start], value, &text[span.end..]].concat();
-    // The value stays one grapheme at its index when the result keeps the
-    // count, and grapheme i covers the value's bytes and no others.
-    let (mut at, mut count, mut placed) = (0, 0, false);
-    for g in segment::graphemes(&result, gen) {
-        if count == i {
-            placed = at == start && g.len() == value.len();
-        }
-        at += g.len();
-        count += 1;
-    }
-    if placed && count == graphemes.len() {
+    if stays_one(&result, start, value, i, graphemes.len(), gen) {
         Ok((span, result))
     } else {
         Err(format!(
             "put: {:?} does not stay one grapheme at index {}",
+            value, index
+        ))
+    }
+}
+
+/// The byte offset where `insert` writes `value` into `text` at grapheme
+/// `index`, when `value` stays one grapheme there. An index past the length
+/// appends, as an `@array`'s does. Otherwise the message of the error.
+fn insert_at(text: &str, index: i64, value: &str, gen: Generation) -> Result<usize, String> {
+    let graphemes: Vec<&str> = segment::graphemes(text, gen).collect();
+    let len = graphemes.len();
+    let i = match resolve_index(index, len) {
+        Some(i) => i,
+        None if index >= 0 => len,
+        None => {
+            return Err(format!(
+                "insert: index {} out of bounds (length {})",
+                index, len
+            ))
+        }
+    };
+    let start = grapheme_start(&graphemes, i);
+    let result = [&text[..start], value, &text[start..]].concat();
+    if stays_one(&result, start, value, i, len + 1, gen) {
+        Ok(start)
+    } else {
+        Err(format!(
+            "insert: {:?} does not stay one grapheme at index {}",
             value, index
         ))
     }
@@ -88,9 +132,78 @@ pub(crate) fn put_string(ctx: &mut NativeCtx<'_>, args: &[Value]) -> Option<(Sig
     });
     // The splice refuses to run under a live read, so it waits for with_text.
     if let Some(span) = splice {
-        crate::value::arena::bytes_splice(ctx.heap_mut(), args[0], span, value.as_bytes());
+        crate::value::arena::string_splice(ctx.heap_mut(), args[0], span, &value);
     }
     Some(answer)
+}
+
+/// `insert` on an @string: one grapheme at a grapheme index, under `put`'s
+/// rule. Arg 1 is the index, already read as an integer.
+pub(crate) fn insert_string(
+    ctx: &mut NativeCtx<'_>,
+    args: &[Value],
+    index: i64,
+) -> (SignalBits, Value) {
+    // A copy, so the value may be the @string the insert writes.
+    let value = match super::as_text(&args[2], "insert", ctx) {
+        Ok(text) => text,
+        Err(e) => return e,
+    };
+    let gen = ctx.unicode_generation();
+    let mut at = None;
+    let answer = with_text(ctx, &args[0], "insert", |ctx, text| {
+        match insert_at(text, index, &value, gen) {
+            Ok(start) => {
+                at = Some(start);
+                (SIG_OK, args[0])
+            }
+            Err(message) => (SIG_ERROR, ctx.error("argument-error", message)),
+        }
+    });
+    // The splice refuses to run under a live read, so it waits for with_text.
+    if let Some(start) = at {
+        crate::value::arena::string_splice(ctx.heap_mut(), args[0], start..start, &value);
+    }
+    answer
+}
+
+/// The byte span of `count` graphemes of an @string from grapheme `from`,
+/// stopping at the end.
+fn grapheme_span_of(value: &Value, from: usize, count: usize, gen: Generation) -> Range<usize> {
+    value
+        .with_text(|text| {
+            let graphemes: Vec<&str> = segment::graphemes(text, gen).collect();
+            let to = from.saturating_add(count).min(graphemes.len());
+            grapheme_start(&graphemes, from)..grapheme_start(&graphemes, to)
+        })
+        .expect("an @string")
+}
+
+/// The number of graphemes of an @string.
+fn grapheme_count(value: &Value, gen: Generation) -> usize {
+    value
+        .with_text(|text| segment::grapheme_count(text, gen))
+        .expect("an @string")
+}
+
+/// `remove` on an @string: `count` graphemes from grapheme `index`, or none
+/// when the index is out of bounds, as an `@array`'s remove does.
+pub(crate) fn remove_string(ctx: &mut NativeCtx<'_>, string: Value, index: i64, count: usize) {
+    let gen = ctx.unicode_generation();
+    if let Some(from) = resolve_index(index, grapheme_count(&string, gen)) {
+        let span = grapheme_span_of(&string, from, count, gen);
+        crate::value::arena::string_splice(ctx.heap_mut(), string, span, "");
+    }
+}
+
+/// `popn` on an @string: its last `count` graphemes, removed and answered as
+/// a new @string.
+pub(crate) fn popn_string(ctx: &mut NativeCtx<'_>, string: Value, count: usize) -> Value {
+    let gen = ctx.unicode_generation();
+    let len = grapheme_count(&string, gen);
+    let span = grapheme_span_of(&string, len - count.min(len), count, gen);
+    let removed = crate::value::arena::string_splice(ctx.heap_mut(), string, span, "");
+    ctx.string_mut(removed)
 }
 
 /// True when `first`, the first code point of a value, joins the last

@@ -83,17 +83,22 @@ impl Value {
     }
 
     /// Read the text of a string or an `@string` through `f`. `None` for every
-    /// other value, and `Some(Err)` for an `@string` whose bytes are not UTF-8.
-    /// An `@string` stays borrowed until `f` returns, so `f` must not write to it.
-    pub fn with_text<R>(
-        &self,
-        f: impl FnOnce(&str) -> R,
-    ) -> Option<Result<R, std::str::Utf8Error>> {
+    /// other value. An `@string` stays borrowed until `f` returns, so `f` must
+    /// not write to it. The read costs nothing per byte: an `@string` is built
+    /// from text and written only through `string_splice`, which keeps it UTF-8.
+    pub fn with_text<R>(&self, f: impl FnOnce(&str) -> R) -> Option<R> {
         if let Some(text) = self.as_str() {
-            return Some(Ok(f(text)));
+            return Some(f(text));
         }
         let bytes = self.string_mut_read()?;
-        Some(std::str::from_utf8(&bytes).map(f))
+        debug_assert!(
+            std::str::from_utf8(&bytes).is_ok(),
+            "an @string holds UTF-8"
+        );
+        // SAFETY: every @string is built from text (`build::string_mut`) and
+        // written only through `arena::string_splice`, which splices text at
+        // code point boundaries, so its bytes are valid UTF-8.
+        Some(f(unsafe { std::str::from_utf8_unchecked(&bytes) }))
     }
 
     /// Compare two string values lexicographically.

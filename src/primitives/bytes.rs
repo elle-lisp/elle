@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-05
 //! The bytes and @bytes primitives: construct binary data, render it as hex, and slice a sequence.
 //!
 //! docs/bytes.md
@@ -209,7 +209,7 @@ pub(crate) fn prim_seq_to_hex(
     // Mutable @bytes → mutable @string
     if let Some(bytes) = args[0].bytes_mut_read() {
         let hex = bytes_to_hex_string(&bytes);
-        return (SIG_OK, ctx.string_mut(hex.into_bytes()));
+        return (SIG_OK, ctx.string_mut(hex));
     }
 
     // Integer: big-endian minimal bytes, at least 1 byte
@@ -242,7 +242,7 @@ pub(crate) fn prim_seq_to_hex(
         return match collect_byte_values(elems.iter().copied(), ctx) {
             Ok(bytes) => {
                 let hex = bytes_to_hex_string(&bytes);
-                (SIG_OK, ctx.string_mut(hex.into_bytes()))
+                (SIG_OK, ctx.string_mut(hex))
             }
             Err(e) => e,
         };

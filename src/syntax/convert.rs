@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-05
 //! Conversion between Syntax and Value: source as data, a quote's constant, and macro results read back as syntax.
 //!
 //! docs/syntax.md
@@ -151,7 +151,7 @@ impl Syntax {
                 Value::keyword(s)
             }
             SyntaxKind::String(s) => ctx.string(s),
-            SyntaxKind::StringMut(s) => ctx.string_mut(s.as_bytes().to_vec()),
+            SyntaxKind::StringMut(s) => ctx.string_mut(s.to_string()),
             // A hygiene-bearing template symbol. Materialize a fresh syntax object
             // (ordinary allocation into the ctx's region) wrapping the carried
             // `Syntax` — processed by from_value() after VM evaluation.
@@ -280,10 +280,8 @@ impl Syntax {
             SyntaxKind::Keyword(arena.text(name))
         } else if let Some(s) = value.with_string(|s| arena.text(s)) {
             SyntaxKind::String(s)
-        } else if let Some(bytes) = value.string_mut_read() {
-            let s = std::str::from_utf8(&bytes)
-                .map_err(|_| "Cannot convert non-UTF-8 @string to Syntax")?;
-            SyntaxKind::StringMut(arena.text(s))
+        } else if value.is_string_mut() {
+            SyntaxKind::StringMut(value.with_text(|s| arena.text(s)).expect("an @string"))
         } else if value.is_empty_list() {
             SyntaxKind::List(arena.nodes(&[]))
         } else if value.as_pair().is_some() {

@@ -81,19 +81,8 @@ pub fn coll_len(val: &Value, ctx: &mut NativeCtx) -> Result<usize, Value> {
     if let Some(arr) = val.array_mut_read() {
         return Ok(arr.len());
     }
-    if let Some(r) = val.with_string(|s| crate::segment::grapheme_count(s, gen)) {
-        return Ok(r);
-    }
-    if let Some(borrowed) = val.string_mut_read() {
-        match std::str::from_utf8(&borrowed) {
-            Ok(s) => return Ok(crate::segment::grapheme_count(s, gen)),
-            Err(e) => {
-                return Err(ctx.error(
-                    "encoding-error",
-                    format!("@string contains invalid UTF-8: {}", e),
-                ))
-            }
-        }
+    if let Some(n) = val.with_text(|s| crate::segment::grapheme_count(s, gen)) {
+        return Ok(n);
     }
     if let Some(b) = val.as_bytes() {
         return Ok(b.len());
@@ -145,14 +134,9 @@ pub fn coll_has(coll: &Value, needle: &Value, ctx: &mut NativeCtx) -> Result<boo
     // Strings — substring check; either side may be a string or an @string
     if coll.is_string() || coll.is_string_mut() {
         let needle = as_text(needle, "has?", ctx).map_err(|(_, e)| e)?;
-        return match coll.with_text(|haystack| haystack.contains(&*needle)) {
-            Some(Ok(found)) => Ok(found),
-            Some(Err(e)) => Err(ctx.error(
-                "encoding-error",
-                format!("has?: @string contains invalid UTF-8: {}", e),
-            )),
-            None => Err(ctx.error("internal-error", "has?: unreachable string case")),
-        };
+        return coll
+            .with_text(|haystack| haystack.contains(&*needle))
+            .ok_or_else(|| ctx.error("internal-error", "has?: unreachable string case"));
     }
     // Structs — key lookup
     if coll.is_struct() || coll.is_struct_mut() {
@@ -204,28 +188,15 @@ pub fn coll_to_vec(val: &Value, ctx: &mut NativeCtx) -> Result<Vec<Value>, Value
     if let Some(set) = val.set_mut_read() {
         return Ok(set.iter().copied().collect());
     }
-    // String — grapheme clusters
-    if val.is_string() {
-        let gen = ctx.unicode_generation();
-        return val
-            .with_string(|s| {
-                Ok(crate::segment::graphemes(s, gen)
-                    .map(|g| ctx.string(g))
-                    .collect())
-            })
-            .unwrap_or_else(|| Ok(vec![]));
-    }
-    // @string — grapheme clusters
-    if val.is_string_mut() {
-        let gen = ctx.unicode_generation();
-        if let Some(bytes) = val.string_mut_read() {
-            if let Ok(s) = std::str::from_utf8(&bytes) {
-                return Ok(crate::segment::graphemes(s, gen)
-                    .map(|g| ctx.string(g))
-                    .collect());
-            }
-        }
-        return Ok(vec![]);
+    // A string or an @string — grapheme clusters
+    let gen = ctx.unicode_generation();
+    let graphemes = val.with_text(|s| {
+        crate::segment::graphemes(s, gen)
+            .map(|g| ctx.string(g))
+            .collect()
+    });
+    if let Some(graphemes) = graphemes {
+        return Ok(graphemes);
     }
     // Bytes — each byte as integer
     if let Some(b) = val.as_bytes() {
@@ -349,7 +320,7 @@ pub fn coll_combine(a: &Value, b: &Value, ctx: &mut NativeCtx) -> Result<Value, 
     if let (Some(mut sa), Some(sb)) = (string_content(a), string_content(b)) {
         sa.push_str(&sb);
         return Ok(if a_mut {
-            ctx.string_mut(sa.into_bytes())
+            ctx.string_mut(sa)
         } else {
             ctx.string(sa.as_str())
         });

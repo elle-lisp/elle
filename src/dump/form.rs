@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-05
 //! `compile/lir`'s answer: each function of a frozen unit as Elle data, in the data form.
 //!
 //! docs/spec/form.md
@@ -177,7 +177,7 @@ impl Data<'_, '_> {
             }
             ConstTemplate::Keyword(name) => self.keyword(name),
             ConstTemplate::String(s) => self.ctx.string(s),
-            ConstTemplate::StringMut(s) => self.ctx.string_mut(s.as_bytes().to_vec()),
+            ConstTemplate::StringMut(s) => self.ctx.string_mut(s.to_string()),
             ConstTemplate::Pair(head, tail) => {
                 let (head, tail) = (self.template(head), self.template(tail));
                 self.ctx.pair(head, tail)

@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-05
 //! The `%`-intrinsic bodies over data: the type predicates, the collection reads and writes, and freeze and thaw.
 //!
 //! docs/intrinsics.md
@@ -75,20 +75,10 @@ pub(super) fn prim_length(
         b.len()
     } else if let Some(b) = val.bytes_mut_read() {
         b.len()
-    } else if let Some(r) =
-        val.with_string(|s| crate::segment::grapheme_count(s, ctx.unicode_generation()))
+    } else if let Some(n) =
+        val.with_text(|s| crate::segment::grapheme_count(s, ctx.unicode_generation()))
     {
-        r
-    } else if let Some(b) = val.string_mut_read() {
-        match std::str::from_utf8(&b) {
-            Ok(s) => crate::segment::grapheme_count(s, ctx.unicode_generation()),
-            Err(_) => {
-                return (
-                    SIG_ERROR,
-                    ctx.error("type-error", "%length: @string invalid UTF-8"),
-                )
-            }
-        }
+        n
     } else {
         return type_err("%length", "collection or string", val, ctx);
     };
@@ -217,19 +207,11 @@ pub(crate) fn prim_string_push(
     // string concat == UTF-8 byte concat, the linear path core.lisp's push-all
     // uses. And no read of an @string is live across the append to
     // `collection`, which may be the same @string.
-    let s: String = if let Some(s) = value.with_string(|s| s.to_string()) {
-        s
-    } else if let Some(buf) = value.string_mut_read() {
-        // @string is maintained as valid UTF-8 by its constructors/mutators.
-        match String::from_utf8(buf.to_vec()) {
-            Ok(s) => s,
-            Err(_) => return type_err("%string-push value", "string", &value, ctx),
-        }
-    } else {
+    let Some(s) = value.with_text(str::to_string) else {
         return type_err("%string-push value", "string", &value, ctx);
     };
     if collection.is_string_mut() {
-        crate::value::arena::bytes_append(ctx.heap_mut(), *collection, s.as_bytes());
+        crate::value::arena::string_append(ctx.heap_mut(), *collection, &s);
         (SIG_OK, *collection)
     } else if collection.is_string() {
         let new = collection
@@ -295,16 +277,9 @@ pub(crate) fn prim_freeze(
         ctx.struct_from_sorted(entries)
     } else if let Some(s) = val.set_mut_read() {
         ctx.set(s.iter().copied().collect())
-    } else if let Some(b) = val.string_mut_read() {
-        match std::str::from_utf8(&b) {
-            Ok(s) => ctx.string(s),
-            Err(_) => {
-                return (
-                    SIG_ERROR,
-                    ctx.error("type-error", "%freeze: @string invalid UTF-8"),
-                )
-            }
-        }
+    } else if val.is_string_mut() {
+        let text = val.with_text(str::to_string).expect("an @string");
+        ctx.string(text)
     } else if let Some(b) = val.bytes_mut_read() {
         ctx.bytes(b.to_vec())
     } else {
@@ -327,7 +302,7 @@ pub(crate) fn prim_thaw(
         ctx.struct_mut_from(entries)
     } else if let Some(s) = val.as_set() {
         ctx.set_mut(s.iter().cloned().collect())
-    } else if let Some(r) = val.with_string(|s| ctx.string_mut(s.as_bytes().to_vec())) {
+    } else if let Some(r) = val.with_string(|s| ctx.string_mut(s.to_string())) {
         r
     } else if let Some(b) = val.as_bytes() {
         ctx.bytes_mut(b.to_vec())

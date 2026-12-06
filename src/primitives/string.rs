@@ -32,18 +32,14 @@ pub(crate) mod write;
 pub(crate) use ops::*;
 
 /// The text of a string or an @string argument, or the error `prim_name`
-/// emits for any other value or for an @string that is not UTF-8.
+/// emits for any other value.
 pub(crate) fn as_text(
     val: &Value,
     prim_name: &str,
     ctx: &mut NativeCtx,
 ) -> Result<String, (SignalBits, Value)> {
     match val.with_text(str::to_string) {
-        Some(Ok(text)) => Ok(text),
-        Some(Err(e)) => {
-            let message = format!("{}: @string contains invalid UTF-8: {}", prim_name, e);
-            Err((SIG_ERROR, ctx.error("encoding-error", message)))
-        }
+        Some(text) => Ok(text),
         None => {
             let message = format!(
                 "{}: expected string or @string, got {}",
@@ -59,7 +55,7 @@ pub(crate) fn as_text(
 /// @string when the subject is one, and a string otherwise.
 fn like_subject(ctx: &mut NativeCtx<'_>, subject: &Value, text: String) -> Value {
     if subject.is_string_mut() {
-        ctx.string_mut(text.into_bytes())
+        ctx.string_mut(text)
     } else {
         ctx.string(text)
     }
@@ -171,49 +167,41 @@ pub(crate) fn prim_uri_encode(
     (SIG_OK, ctx.string(encoded.as_str()))
 }
 
-/// Create an @string from byte integers, strings, or @strings.
-/// (@string) => empty @string
-/// (@string 72 101 108) => @string with those bytes
-/// (@string "hello" " " "world") => @string with concatenated UTF-8 bytes
+/// Create an @string from strings, @strings, and bytes or @bytes that hold
+/// UTF-8. The parts join first and the whole is checked once, so a code point
+/// may span two bytes parts. An integer is no part: a byte is not text.
 pub(crate) fn prim_string_mut(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
     let mut bytes = Vec::with_capacity(args.len());
     for (i, arg) in args.iter().enumerate() {
-        if let Some(s) = arg.with_string(|s| s.as_bytes().to_vec()) {
-            bytes.extend(s);
-        } else if let Some(held) = arg.string_mut_read() {
+        if arg
+            .with_text(|text| bytes.extend_from_slice(text.as_bytes()))
+            .is_some()
+        {
+            continue;
+        }
+        if let Some(data) = arg.as_bytes() {
+            bytes.extend_from_slice(data);
+        } else if let Some(held) = arg.bytes_mut_read() {
             bytes.extend_from_slice(&held);
         } else {
-            match arg.as_int() {
-                Some(n) if (0..=255).contains(&n) => bytes.push(n as u8),
-                Some(n) => {
-                    return (
-                        SIG_ERROR,
-                        ctx.error(
-                            "argument-error",
-                            format!("@string: byte {} out of range 0-255: {}", i, n),
-                        ),
-                    )
-                }
-                None => {
-                    return (
-                        SIG_ERROR,
-                        ctx.error(
-                            "type-error",
-                            format!(
-                            "@string: expected integer, string, or @string, got {} at position {}",
-                            arg.type_name(),
-                            i
-                        ),
-                        ),
-                    )
-                }
-            }
+            let message = format!(
+                "@string: expected string, @string, bytes or @bytes, got {} at position {}",
+                arg.type_name(),
+                i
+            );
+            return (SIG_ERROR, ctx.error("type-error", message));
         }
     }
-    (SIG_OK, ctx.string_mut(bytes))
+    match String::from_utf8(bytes) {
+        Ok(text) => (SIG_OK, ctx.string_mut(text)),
+        Err(e) => {
+            let message = format!("@string: the bytes are not UTF-8: {}", e.utf8_error());
+            (SIG_ERROR, ctx.error("encoding-error", message))
+        }
+    }
 }
 
 /// Return the UTF-8 byte length of a string (not grapheme count).

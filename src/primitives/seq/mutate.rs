@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-12-05
 //! In-place seq mutation: push and pop.
 //!
 //! docs/impl/region/rules.md
@@ -35,7 +35,7 @@ pub fn seq_push(
                 ),
             )
         })?;
-        crate::value::arena::bytes_append(ctx.heap_mut(), *val, s.as_bytes());
+        crate::value::arena::string_append(ctx.heap_mut(), *val, &s);
         return Ok(*val);
     }
     // @bytes — append byte
@@ -98,20 +98,19 @@ pub fn seq_pop(
         }
         return Ok(crate::value::arena::pop_with_decref(ctx.heap_mut(), *val));
     }
-    if let Some(bytes) = val.string_mut_read() {
-        if bytes.is_empty() {
+    if val.is_string_mut() {
+        let last = val
+            .with_text(|text| {
+                crate::segment::graphemes(text, gen)
+                    .next_back()
+                    .map(|g| (text.len() - g.len(), g.to_string()))
+            })
+            .flatten();
+        let Some((start, cluster)) = last else {
             return Err(ctx.error("argument-error", "pop: empty @string"));
-        }
-        let s = std::str::from_utf8(&bytes)
-            .map_err(|_| ctx.error("encoding-error", "pop: @string contains invalid UTF-8"))?;
-        let cluster = crate::segment::graphemes(s, gen)
-            .next_back()
-            .unwrap()
-            .to_string();
-        let end = bytes.len();
-        // The splice refuses to run under a live read.
-        drop(bytes);
-        crate::value::arena::bytes_splice(ctx.heap_mut(), *val, end - cluster.len()..end, &[]);
+        };
+        let end = start + cluster.len();
+        crate::value::arena::string_splice(ctx.heap_mut(), *val, start..end, "");
         return Ok(ctx.string(cluster));
     }
     if let Some(len) = val.bytes_mut_read().map(|b| b.len()) {

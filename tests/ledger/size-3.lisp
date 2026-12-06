@@ -67,7 +67,6 @@
 ["src/pipeline/compile.rs" :tokens 3500]
 ["src/port.rs" :tokens 3500]
 ["src/primitives/arena.rs" :tokens 4000]
-["src/primitives/array.rs" :tokens 3000]
 ["src/primitives/bytes.rs" :tokens 3500]
 ["src/primitives/chan/prims.rs" :tokens 3000]
 ["src/primitives/chan/wake.rs" :tokens 4000]

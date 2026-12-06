@@ -1,4 +1,4 @@
-// audited: 2026-11-11
+// audited: 2026-12-05
 //! A call on a collection: a struct, array, string, bytes or set applied to a key or an index.
 //!
 //! docs/impl/vm.md
@@ -189,11 +189,15 @@ pub(super) fn build_collection(
     ctx: &mut crate::primitives::ctx::Alloc<'_>,
 ) -> CollectionCall {
     // ── Strings (immutable and mutable) ────────────────────────────────
-    if func.is_string() {
+    if func.is_string() || func.is_string_mut() {
         if args.is_empty() || args.len() > 2 {
             return Some(Err((
                 "arity-error",
-                format!("string call: expected 1-2 arguments, got {}", args.len()),
+                format!(
+                    "{} call: expected 1-2 arguments, got {}",
+                    func.type_name(),
+                    args.len()
+                ),
             )));
         }
         let index = match args[0].as_int() {
@@ -202,71 +206,27 @@ pub(super) fn build_collection(
                 return Some(Err((
                     "type-error",
                     format!(
-                        "string call: index must be integer, got {}",
+                        "{} call: index must be integer, got {}",
+                        func.type_name(),
                         args[0].type_name()
                     ),
                 )))
             }
         };
         let default = if args.len() == 2 { args[1] } else { Value::NIL };
-        return func
-            .with_string(|s| {
+        let found = func
+            .with_text(|s| {
                 if index >= 0 {
-                    match crate::segment::graphemes(s, gen).nth(index as usize) {
-                        Some(g) => Some(Ok(ctx.string(g))),
-                        None => Some(Ok(default)),
-                    }
+                    crate::segment::graphemes(s, gen)
+                        .nth(index as usize)
+                        .map(|g| ctx.string(g))
                 } else {
                     let graphemes: Vec<&str> = crate::segment::graphemes(s, gen).collect();
-                    match resolve_index(index, graphemes.len()) {
-                        Some(i) => Some(Ok(ctx.string(graphemes[i]))),
-                        None => Some(Ok(default)),
-                    }
+                    resolve_index(index, graphemes.len()).map(|i| ctx.string(graphemes[i]))
                 }
             })
-            .unwrap();
-    }
-    if let Some(bytes) = func.string_mut_read() {
-        if args.is_empty() || args.len() > 2 {
-            return Some(Err((
-                "arity-error",
-                format!("@string call: expected 1-2 arguments, got {}", args.len()),
-            )));
-        }
-        let index = match args[0].as_int() {
-            Some(i) => i,
-            None => {
-                return Some(Err((
-                    "type-error",
-                    format!(
-                        "@string call: index must be integer, got {}",
-                        args[0].type_name()
-                    ),
-                )))
-            }
-        };
-        let default = if args.len() == 2 { args[1] } else { Value::NIL };
-        let s = match std::str::from_utf8(&bytes) {
-            Ok(s) => s,
-            Err(e) => {
-                return Some(Err((
-                    "encoding-error",
-                    format!("@string call: invalid UTF-8: {}", e),
-                )))
-            }
-        };
-        if index >= 0 {
-            return match crate::segment::graphemes(s, gen).nth(index as usize) {
-                Some(g) => Some(Ok(ctx.string(g))),
-                None => Some(Ok(default)),
-            };
-        } else {
-            let graphemes: Vec<&str> = crate::segment::graphemes(s, gen).collect();
-            return match resolve_index(index, graphemes.len()) {
-                Some(i) => Some(Ok(ctx.string(graphemes[i]))),
-                None => Some(Ok(default)),
-            };
-        }
+            .expect("a string or an @string");
+        return Some(Ok(found.unwrap_or(default)));
     }
 
     // ── Sets (immutable and mutable) ─────────────────────────────────

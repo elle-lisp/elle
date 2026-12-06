@@ -82,7 +82,7 @@ pub(crate) fn prim_pop(
     }
 }
 
-/// Pop n values from the end of an @array or @string and return them as a new collection
+/// Pop n elements from the end of an @array, or n graphemes from an @string, and return them as a new collection
 pub(crate) fn prim_popn(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
@@ -108,16 +108,17 @@ pub(crate) fn prim_popn(
         return (SIG_OK, ctx.array_mut(removed));
     }
 
-    if let Some(len) = args[0].string_mut_read().map(|b| b.len()) {
-        let span = len - n.min(len)..len;
-        let removed = crate::value::arena::bytes_splice(ctx.heap_mut(), args[0], span, &[]);
-        return (SIG_OK, ctx.string_mut(removed));
+    if args[0].is_string_mut() {
+        return (
+            SIG_OK,
+            crate::primitives::string::write::popn_string(ctx, args[0], n),
+        );
     }
 
     type_error!(ctx, args[0], "popn", "@array or @string")
 }
 
-/// Insert a value at an index in an @array or @string (mutates in place, returns the collection)
+/// Insert a value at an index of an @array, or one grapheme at a grapheme index of an @string (mutates in place, returns the collection)
 pub(crate) fn prim_insert(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
@@ -150,51 +151,8 @@ pub(crate) fn prim_insert(
         return (SIG_OK, args[0]);
     }
 
-    if let Some(len) = args[0].string_mut_read().map(|b| b.len()) {
-        let byte = match args[2].as_int() {
-            Some(n) if (0..=255).contains(&n) => n as u8,
-            Some(n) => {
-                return (
-                    SIG_ERROR,
-                    ctx.error(
-                        "argument-error",
-                        format!("insert: byte value out of range 0-255: {}", n),
-                    ),
-                )
-            }
-            None => {
-                return (
-                    SIG_ERROR,
-                    ctx.error(
-                        "type-error",
-                        format!(
-                            "insert: @string value must be integer, got {}",
-                            args[2].type_name()
-                        ),
-                    ),
-                )
-            }
-        };
-        let index = match resolve_index(raw_index, len) {
-            Some(i) => i,
-            None => {
-                if raw_index >= 0 && raw_index as usize <= len {
-                    raw_index as usize
-                } else if raw_index < 0 {
-                    return (
-                        SIG_ERROR,
-                        ctx.error(
-                            "argument-error",
-                            format!("insert: index {} out of bounds (length {})", raw_index, len),
-                        ),
-                    );
-                } else {
-                    len
-                }
-            }
-        };
-        crate::value::arena::bytes_splice(ctx.heap_mut(), args[0], index..index, &[byte]);
-        return (SIG_OK, args[0]);
+    if args[0].is_string_mut() {
+        return crate::primitives::string::write::insert_string(ctx, args, raw_index);
     }
 
     type_error!(ctx, args[0], "insert", "@array or @string")
@@ -240,11 +198,8 @@ pub(crate) fn prim_remove(
         return (SIG_OK, args[0]);
     }
 
-    if let Some(len) = args[0].string_mut_read().map(|b| b.len()) {
-        if let Some(index) = resolve_index(raw_index, len) {
-            let span = index..index + count.min(len - index);
-            crate::value::arena::bytes_splice(ctx.heap_mut(), args[0], span, &[]);
-        }
+    if args[0].is_string_mut() {
+        crate::primitives::string::write::remove_string(ctx, args[0], raw_index, count);
         return (SIG_OK, args[0]);
     }
 

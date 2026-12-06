@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-05
 //! `string`: any value to a string, and several values concatenated into one.
 //!
 //! docs/strings.md
@@ -37,20 +37,7 @@ fn write_value_to_string(
 ) -> Result<(), (SignalBits, Value)> {
     use std::fmt::Write;
 
-    if val.is_string() {
-        val.with_string(|s| out.push_str(s));
-        return Ok(());
-    }
-    if let Some(bytes) = val.string_mut_read() {
-        match std::str::from_utf8(&bytes) {
-            Ok(s) => out.push_str(s),
-            Err(e) => {
-                return Err((
-                    SIG_ERROR,
-                    ctx.error("encoding-error", format!("string: invalid UTF-8: {}", e)),
-                ))
-            }
-        }
+    if val.with_text(|s| out.push_str(s)).is_some() {
         return Ok(());
     }
     if let Some(n) = val.as_int() {
@@ -129,25 +116,14 @@ fn prim_to_string_single(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     val: Value,
 ) -> (SignalBits, Value) {
-    // Already a string: return a FRESH copy in the call's own region. `string` is
+    // A string or an @string: return a FRESH immutable copy in the call's own region. `string` is
     // declared `RegionEffect::Fresh`, whose declaration oracle requires the result
     // to live in this call's region. Passing `val` through, which lives in the
     // caller's region, would trip that oracle. The copy keeps every `string` path
     // fresh; a `Mixed` declaration would leak one region per heap arg
     // (tests/impl/region-string-concat-leak.lisp).
-    if let Some(s) = val.with_string(|s| s.to_string()) {
+    if let Some(s) = val.with_text(str::to_string) {
         return (SIG_OK, ctx.string(s));
-    }
-
-    // @string: convert to immutable string
-    if let Some(bytes) = val.string_mut_read() {
-        return match std::str::from_utf8(&bytes) {
-            Ok(s) => (SIG_OK, ctx.string(s)),
-            Err(e) => (
-                SIG_ERROR,
-                ctx.error("encoding-error", format!("string: invalid UTF-8: {}", e)),
-            ),
-        };
     }
 
     // Immutable bytes: checked as UTF-8 and answered in place, a string header
