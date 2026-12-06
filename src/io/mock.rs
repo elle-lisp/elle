@@ -1,4 +1,4 @@
-//! audited: 2026-11-20
+//! audited: 2026-12-05
 //! Mock I/O backend for testing and benchmarking.
 //!
 //! docs/impl/io/overview.md
@@ -165,6 +165,7 @@ impl crate::io::IoBackend for MockBackend {
             IoOp::WatchNext => "watch-next",
             IoOp::SigNext => "sig-next",
             IoOp::Close => "close",
+            IoOp::TtyReset => "tty-reset",
             IoOp::PollFd { .. } => "poll-fd",
             IoOp::ChanSelectPark(_) => "chan-select-park",
         };
@@ -286,8 +287,9 @@ impl crate::io::IoBackend for MockBackend {
                 IoOp::ChanSelectPark(_) => {
                     Err(birth.error("io-error", "mock: chan/wait-ready not supported"))
                 }
-                // Close completes synchronously in submit
-                IoOp::Close => Ok(Value::NIL),
+                // Close and a reset complete synchronously in submit, and the
+                // mock owns no terminal to reset.
+                IoOp::Close | IoOp::TtyReset => Ok(Value::NIL),
             }
         };
 

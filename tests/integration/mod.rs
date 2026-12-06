@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-05
 // Registers every integration test file, which is what makes one run.
 //
 // tests/overview.md
@@ -65,6 +65,9 @@ mod io {
 }
 mod net {
     include!("net.rs");
+}
+mod tty {
+    include!("tty.rs");
 }
 mod file_scope {
     include!("file_scope.rs");

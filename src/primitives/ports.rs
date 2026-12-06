@@ -1,7 +1,8 @@
-// audited: 2026-11-20
+// audited: 2026-12-05
 //! The port primitives: open, close, query and seek the port a file descriptor stands behind.
 //!
 //! docs/io.md
+//! docs/io/tty.md
 //!
 //! tests/lang/prim-ports.lisp pins them.
 
@@ -39,8 +40,10 @@ fn extract_port<'a>(
 
 mod lifecycle;
 mod query;
+mod tty;
 use lifecycle::*;
 use query::*;
+use tty::*;
 
 primitive! {
     "port/open" => prim_port_open {
@@ -118,10 +121,43 @@ primitive! {
     "port/set-options" => prim_port_set_options {
         signal: Signal::ambient_errors(),
         arity: Arity::AtLeast(1),
-        doc: "Give the port a :timeout in seconds, which each call on it that names none takes. :timeout nil takes it away.",
+        doc: "Set the port's options. :timeout in seconds is the bound each call on the port that names none takes, and :timeout nil takes it away. \
+              :echo and :canonical, each a boolean, turn the terminal's echo and line editing on or off; the first change keeps the modes for port/tty-reset. \
+              A port that is no terminal raises :io-error for either.",
         params: &["port"],
         category: "port",
-        example: "(port/set-options p :timeout 5)",
+        example: "(port/set-options p :timeout 5)\n(port/set-options tty :echo false :canonical false)",
+        effect: RegionEffect::Immediate,
+    }
+    "port/tty?" => prim_port_tty_p {
+        signal: Signal::errors(),
+        arity: Arity::Exact(1),
+        doc: "True when the port's descriptor is a terminal. A closed port has none, so it answers false.",
+        params: &["port"],
+        category: "port",
+        example: "(port/tty? (port/stdout))",
+        effect: RegionEffect::Immediate,
+    }
+    "port/tty-size" => prim_port_tty_size {
+        signal: Signal::ambient_errors(),
+        arity: Arity::Exact(1),
+        doc: "Return the terminal's size as {:rows :cols :x-pixels :y-pixels}; the pixels are 0 where the terminal reports none. \
+              A port that is no terminal raises :io-error.",
+        params: &["port"],
+        category: "port",
+        example: "(port/tty-size (port/stdout))",
+        effect: RegionEffect::Fresh,
+    }
+    "port/tty-reset" => prim_port_tty_reset {
+        signal: Signal::io_yields_errors(),
+        arity: Arity::Exact(1),
+        doc: "Put back the terminal modes the port kept at its first :echo or :canonical change, discard unread input, and forget them. \
+              Yields, because the scheduler holds the bytes reads took past their answers. \
+              A port that kept none is left alone. port/close and a drop do the same.",
+        params: &["port"],
+        category: "port",
+        example: "(port/tty-reset tty)",
+        // Immediate: the completion returns Value::NIL. Yields → oracle-exempt.
         effect: RegionEffect::Immediate,
     }
     "port/encoding" => prim_port_encoding {

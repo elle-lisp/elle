@@ -1,4 +1,4 @@
-// audited: 2026-11-22
+// audited: 2026-12-05
 //! IoRequest — typed I/O request descriptors.
 //!
 //! Stream primitives build IoRequest values and yield them via SIG_IO.
@@ -43,8 +43,9 @@ pub(crate) use process::{ExitRecord, ProcessHandle, Reap, Usage, SUBPROCESS};
 /// op into that entry. The whole enum is the set the completion path can see:
 /// a variant here is one the backend must be able to finish.
 ///
-/// `Close`, `Seek` and `Tell` also address a port but finish inside
-/// `AsyncBackend::submit` without reaching a backend, so they stay on [`IoOp`].
+/// `Close`, `TtyReset`, `Seek` and `Tell` also address a port but finish
+/// inside `AsyncBackend::submit` without reaching a backend, so they stay on
+/// [`IoOp`].
 #[derive(Debug, Clone)]
 pub enum PortOp {
     /// Read one line (up to `\n`). Returns a string, or nil at EOF.
@@ -166,6 +167,10 @@ pub enum IoOp {
     /// back to the OS when the last operation lets go of its share
     /// (docs/impl/io/descriptor.md).
     Close,
+    /// Put back the terminal modes a port kept, inside `io/submit`. A port
+    /// that kept some also loses the bytes its reads took past their answers,
+    /// which only the backend holds (docs/io/tty.md).
+    TtyReset,
     /// Poll a raw fd for readiness. Portless — no existing port.
     /// Uses `IORING_OP_POLL_ADD` on io_uring, `libc::poll()` on thread pool.
     /// Returns revents mask (int) on completion.
@@ -206,8 +211,8 @@ impl IoOp {
             IoOp::Connect { .. } | IoOp::Resolve { .. } => base.union(SIG_NET),
             IoOp::Port(op) if op.is_socket_op() => base.union(SIG_NET),
             // A stream op on a port the fiber holds, Sleep, PollFd, Seek,
-            // Tell, WatchNext, SigNext, Close, ChanSelectPark: scheduler round
-            // trip only.
+            // Tell, WatchNext, SigNext, Close, TtyReset, ChanSelectPark:
+            // scheduler round trip only.
             _ => base,
         }
     }
