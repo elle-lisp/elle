@@ -1,4 +1,4 @@
-//! audited: 2026-11-20
+// audited: 2026-12-05
 //! The thread-pool backend: the operations a worker runs, and the one channel
 //! every worker reports through.
 //!
@@ -128,8 +128,8 @@ pub(super) enum PoolOp {
     ReadAll {
         fd: RawFd,
     },
-    /// Read one batch of filesystem watch events from an inotify (Linux) or
-    /// kqueue (macOS) descriptor.
+    /// Read one batch of filesystem watch events from an inotify descriptor
+    /// (Linux) or an FSEvents pipe (macOS) (docs/impl/io/watch.md).
     WatchRead {
         fd: RawFd,
     },

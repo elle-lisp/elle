@@ -1,4 +1,4 @@
-//! audited: 2026-11-11
+// audited: 2026-12-05
 //! A descriptor number stays out of the OS's hands while an operation names it,
 //! even after the value that owned it is gone.
 //!
@@ -128,8 +128,8 @@ fn a_port_freed_with_its_fibers_regions_keeps_its_descriptor_number() {
 /// read names it, even when the watcher goes with its fiber's regions.
 ///
 /// The port case above is the same invariant on the thing that owns a
-/// descriptor most often. This is the other owner: `WatchNext` reads the inotify
-/// (Linux) or kqueue (macOS) descriptor an `FsWatcher` owns, and the external
+/// descriptor most often. This is the other owner: `WatchNext` reads the
+/// descriptor an `FsWatcher` owns (docs/impl/io/watch.md), and the external
 /// hands out no share of it the way a `Port` does. What keeps the number is the
 /// entry's hold on the region the watcher lives in — a live external has not
 /// dropped its `OwnedFd`.

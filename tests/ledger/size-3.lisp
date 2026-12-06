@@ -12,7 +12,6 @@
 ["src/io/uring/resubmit.rs" :tokens 3000]
 ["src/io/uring/stream.rs" :tokens 4000]
 ["src/io/uring/tests/mod.rs" :tokens 4000]
-["src/io/watch.rs" :tokens 4500]
 ["src/jit/calls.rs" :tokens 4000]
 ["src/jit/data/tests.rs" :tokens 3000]
 ["src/jit/dispatch/region.rs" :tokens 3500]
