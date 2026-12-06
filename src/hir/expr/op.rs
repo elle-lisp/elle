@@ -59,52 +59,35 @@ pub enum IntrinsicOp {
     Length,
     Get,
     Put,
-    /// Monomorphic struct/array put, immutable input: fresh immutable twin
-    /// (`%put-struct` / `%put-array`). A precise `Struct`/`Array` return,
-    /// which the polymorphic `%put` lacks.
+    /// `%put-struct` / `%put-array`: put into an immutable container, answering
+    /// a fresh twin, with the precise return the polymorphic `%put` lacks.
     PutStruct,
     PutArray,
-    /// Monomorphic struct/array put, mutable input: in-place funnel store returning
-    /// arg0 (`%put-struct-mut` / `%put-array-mut`, `MutableStruct`/`MutableArray`).
-    /// `-mut` is valid only on a proven mutable container (the monomorphization
-    /// contract).
+    /// `%put-struct-mut` / `%put-array-mut`: store in place, answering arg0. A
+    /// `-mut` op is valid only on a proven mutable container.
     PutStructMut,
     PutArrayMut,
-    /// Monomorphic set add: `%add-set` inserts into an immutable set, returning a
-    /// fresh `Set`; `%add-set-mut` inserts into a mutable `@set` in place, returning
-    /// it. Both share the polymorphic `add`/`prim_add` runtime body (which freezes
-    /// the element and dispatches on the container's runtime mutability); the precise
-    /// `Set`/`MutableSet` return is the monomorphization win. These are the silent
-    /// funnel natives the stdlib `add` type-dispatch wrapper lowers to on a proven
-    /// set — the set-family peer of `%put-*`/`%push-*`.
+    /// `%add-set` adds to an immutable set and answers a fresh `Set`;
+    /// `%add-set-mut` adds to an `@set` in place and answers it. Both run the
+    /// polymorphic `add` body; the stdlib `add` reaches them on a proven set.
     AddSet,
     AddSetMut,
     Del,
-    /// Monomorphic struct/set remove, immutable input: fresh immutable twin without
-    /// the key/element (`%del-struct` / `%del-set`, `Struct`/`Set`). The immutable
-    /// case of the polymorphic `%del`, made a distinct op so it carries a precise
-    /// return type — its container is genuinely dead in the arm (a fresh copy is
-    /// returned), so it gets its ordinary `decref_point`.
+    /// `%del-struct` / `%del-set`: remove from an immutable container, answering
+    /// a fresh twin. Its container is dead in the arm, so it keeps its ordinary
+    /// `decref_point`.
     DelStruct,
     DelSet,
-    /// Monomorphic struct/set remove, mutable input: in-place remove returning arg0
-    /// (`%del-struct-mut` / `%del-set-mut`, `MutableStruct`/`MutableSet`). The `-mut`
-    /// variant is valid only on a proven mutable container (the monomorphization
-    /// contract). It returns its container pass-through, the remove-half peer of
-    /// `%put-*-mut`/`%add-set-mut`, so the dispatch wrapper's container compensation
-    /// covers it (`RegionInfo::funnel_container_sites`).
+    /// `%del-struct-mut` / `%del-set-mut`: remove in place, answering arg0, so
+    /// the dispatch wrapper's container compensation covers it
+    /// (`RegionInfo::funnel_container_sites`).
     DelStructMut,
     DelSetMut,
     Has,
     Push,
-    /// Monomorphic array push, immutable input: `%push-array` — returns a fresh
-    /// immutable `Array` twin (the polymorphic `%array-push`'s immutable case made
-    /// a distinct op so it can carry a precise `Array` return type).
+    /// `%push-array`: push onto an immutable array, answering a fresh `Array`.
     PushArray,
-    /// Monomorphic array push, mutable input: `%push-array-mut` — in-place funnel
-    /// store, returns arg0 (`MutableArray`). The mutability the name pins is the
-    /// monomorphization contract: the `-mut` variant is
-    /// only valid on a proven `@array`.
+    /// `%push-array-mut`: push onto an `@array` in place, answering arg0.
     PushArrayMut,
     Pop,
     /// Monomorphic `@string` pop: `%pop-string` — remove and return the last
@@ -138,6 +121,27 @@ pub enum IntrinsicOp {
 }
 
 impl IntrinsicOp {
+    /// The op a call node is a call-position site of: a call whose callee is
+    /// the `%`-primitive binding itself, over operands it names one by one.
+    /// Only `(%op …)` written in call position builds that node, since a call
+    /// through the op's value calls another binding. The contract gate proves
+    /// such a site or refuses the program (src/hir/typeinfer/contract.rs), so
+    /// the site raises nothing, whatever its native declares for a misuse.
+    pub fn of_site(
+        func: &super::Hir,
+        args: &[super::CallArg],
+        arena: &crate::hir::arena::BindingArena,
+    ) -> Option<Self> {
+        let super::HirKind::Var(b) = &func.kind else {
+            return None;
+        };
+        let binding = arena.get(*b);
+        if !binding.is_primitive || args.iter().any(|a| a.spliced) {
+            return None;
+        }
+        Self::from_name(crate::primitives::registration::static_name(binding.name)?)
+    }
+
     /// Name as it appears in source code (with % prefix).
     pub fn name(self) -> &'static str {
         match self {

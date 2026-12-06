@@ -5,12 +5,14 @@
 //! docs/intrinsics.md
 //!
 //! Each is total on every integer offset, so a call-position site that proves
-//! its operands cannot raise. A bare op checks its operands here at run time.
+//! its operands cannot raise. A bare op checks its operands here at run time,
+//! so each declares `:error`.
 //! The validating `string/grapheme-at` and `string/grapheme-end` are stdlib
 //! wrappers over them.
 
 use crate::primitives::ctx::NativeCtx;
 use crate::primitives::def::{RegionEffect, RetType};
+use crate::signals::Signal;
 use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_OK};
 use crate::value::types::Arity;
 use crate::value::Value;
@@ -87,6 +89,7 @@ pub(crate) fn prim_grapheme_end(ctx: &mut NativeCtx<'_>, args: &[Value]) -> (Sig
 
 primitive! {
     "%grapheme-at" => prim_grapheme_at {
+        signal: Signal::errors(),
         arity: Arity::Exact(2),
         doc: "The grapheme that holds the byte at an offset of a string or @string, or nil before the start, or at or past the end. It segments that grapheme alone.",
         params: &["s", "offset"],
@@ -95,6 +98,7 @@ primitive! {
         effect: RegionEffect::Fresh,
     }
     "%grapheme-end" => prim_grapheme_end {
+        signal: Signal::errors(),
         ret: RetType::Int,
         arity: Arity::Exact(2),
         doc: "The byte offset where the grapheme that holds an offset of a string or @string ends: 0 before the start, and the size at or past the end.",

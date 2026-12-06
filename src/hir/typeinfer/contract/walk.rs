@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-06
 //! The walk that checks each call-position `%`-intrinsic in evaluation order, carrying nonzero-divisor facts.
 //!
 //! docs/intrinsics.md
@@ -38,20 +38,13 @@ pub(super) fn walk(
             for a in args {
                 recurse!(&a.expr, env)?;
             }
-            // A call to a `%`-named native is the call-position form of an op
-            // that lowers through the native: the same proof applies. A
-            // spliced argument list has no per-operand types to check, and the
-            // native validates it at run time.
-            if let HirKind::Var(b) = &func.kind {
-                if let Some(name) = crate::primitives::registration::static_name(arena.get(*b).name)
-                {
-                    if name.starts_with('%') && !args.iter().any(|a| a.spliced) {
-                        if let Some(op) = IntrinsicOp::from_name(name) {
-                            let arg_refs: Vec<&Hir> = args.iter().map(|a| &a.expr).collect();
-                            check_op(op, &arg_refs, h, hir_types, interner, env)?;
-                        }
-                    }
-                }
+            // A call-position site of an op that lowers through its native: the
+            // same proof applies. A spliced argument list is no such site; it
+            // has no per-operand types to check, and the native checks it at
+            // run time.
+            if let Some(op) = IntrinsicOp::of_site(func, args, arena) {
+                let arg_refs: Vec<&Hir> = args.iter().map(|a| &a.expr).collect();
+                check_op(op, &arg_refs, h, hir_types, interner, env)?;
             }
             if !runs_no_elle(func, arena) {
                 env.end_shared(arena, captured);
