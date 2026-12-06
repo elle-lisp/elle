@@ -1,16 +1,22 @@
-//! Reads on the descriptors the kernel publishes events through: the inotify
-//! or kqueue descriptor behind `fs/watch`, and the signalfd or kqueue
-//! descriptor behind `os/sig-watch`.
+// audited: 2026-12-05
+//! Reads on the descriptors a filesystem watcher and a signal receiver
+//! publish their events through.
 //!
-//! Each of these waits for an event that may never arrive — a directory
-//! nothing touches, a signal nobody sends — so each waits under its bound
-//! rather than in the read. Every descriptor here is pollable, so the bound
-//! needs nothing the other operations do not already have.
+//! docs/impl/io/watch.md
+//! docs/posix-signals.md
+//!
+//! The watcher's is an inotify descriptor or an FSEvents pipe, and the
+//! receiver's a signalfd or a kqueue. Each of these waits for an event that
+//! may never arrive — a directory nothing touches, a signal nobody sends — so
+//! each waits under its bound rather than in the read. Every descriptor here
+//! is pollable, so the bound needs nothing the other operations do not
+//! already have.
 
 use super::*;
 
-/// Read one batch of filesystem watch events from an inotify descriptor.
-#[cfg(any(target_os = "linux", target_os = "android"))]
+/// Read one batch of filesystem watch events from an inotify descriptor, or
+/// the pipe a macOS watcher's FSEvents stream writes.
+#[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
 pub(super) fn watch_read(bound: OpBound, fd: RawFd) -> (i32, Vec<u8>) {
     let mut buf = vec![0u8; 4096];
     let ret = take_when_ready(&bound, libc::POLLIN, || unsafe {
@@ -48,24 +54,6 @@ pub(super) fn sigfd_read(
     }
     buf.truncate(ret as usize);
     (ret as i32, buf)
-}
-
-/// Read one batch of filesystem watch events from a kqueue descriptor.
-/// Encodes results as `(fd:i32, fflags:u32)` little-endian pairs for
-/// `FsWatcher::parse_events()`.
-#[cfg(target_os = "macos")]
-pub(super) fn watch_read(bound: OpBound, kq: RawFd) -> (i32, Vec<u8>) {
-    let mut eventlist: [libc::kevent; 32] = unsafe { std::mem::zeroed() };
-    let n = take_kevents(&bound, kq, &mut eventlist);
-    if n < 0 {
-        return (n as i32, Vec::new());
-    }
-    let mut data = Vec::with_capacity(n as usize * 8);
-    for event in &eventlist[..n as usize] {
-        data.extend_from_slice(&(event.ident as i32).to_le_bytes());
-        data.extend_from_slice(&event.fflags.to_le_bytes());
-    }
-    (data.len() as i32, data)
 }
 
 /// Read one batch of POSIX signal deliveries from a kqueue descriptor

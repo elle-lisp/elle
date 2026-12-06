@@ -155,7 +155,7 @@ pub enum IoOp {
     /// Portless — always dispatched to the thread pool.
     /// Returns an array of IP address strings.
     Resolve { hostname: String },
-    /// Wait for filesystem events from an FsWatcher (inotify/kqueue).
+    /// Wait for filesystem events from an FsWatcher (docs/impl/io/watch.md).
     /// Portless — the FsWatcher External is in the IoRequest.port field.
     WatchNext,
     /// Wait for POSIX signal deliveries from a SignalReceiver

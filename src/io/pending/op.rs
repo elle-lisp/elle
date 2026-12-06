@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-12-05
 //! One in-flight operation: the shapes it can take, and the heap values it
 //! holds.
 //!
@@ -97,7 +97,8 @@ pub(crate) enum PendingOp {
     },
     /// Async timer. No port.
     Sleep { buffer_handle: BufferHandle },
-    /// Waiting for subprocess exit via IORING_OP_WAITID.
+    /// Waiting for a subprocess to exit: `IORING_OP_WAITID` on the ring, a
+    /// worker's `wait4` on the pool (docs/impl/io/process.md).
     ///
     /// SAFETY: `siginfo` is a heap-allocated `siginfo_t` (via Box::into_raw).
     /// It must live until the CQE arrives. Released in completion processing,
@@ -142,7 +143,7 @@ pub(crate) enum PendingOp {
     },
     /// DNS resolution via getaddrinfo(3). Portless.
     Resolve { buffer_handle: BufferHandle },
-    /// Waiting for filesystem watch events (inotify/kqueue).
+    /// Waiting for filesystem watch events (docs/impl/io/watch.md).
     WatchNext {
         watcher: Value,
         buffer_handle: BufferHandle,

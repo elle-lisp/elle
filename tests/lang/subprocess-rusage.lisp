@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-05
+; audited: 2026-12-06
 ; subprocess/rusage — a live sample of a running child, and the total a reap
 ; keeps on the subprocess.
 ; docs/subprocess.md
@@ -52,9 +52,14 @@
               "subprocess/rusage: and blocks, where /proc/PID/io is there")))
   (subprocess/kill napper :sigkill)
   (subprocess/wait napper)
+  (assert (counts? (subprocess/rusage napper))
+          "subprocess/rusage: a reaped total holds every count"))
+
+; A child that slept to the end gave up the CPU. A child killed at once may die
+; before its first switch: on two CPUs, 6 of 300 such reaps counted none.
+(let [napper (subprocess/exec "sleep" ["0.01"])]
+  (subprocess/wait napper)
   (let [total (subprocess/rusage napper)]
-    (assert (counts? total)
-            "subprocess/rusage: a reaped total holds every count")
     (assert (> (+ (get total :voluntary-switches)
                   (get total :involuntary-switches)) 0)
             "subprocess/rusage: a child that slept gave up the CPU")))

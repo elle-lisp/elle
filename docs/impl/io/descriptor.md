@@ -1,6 +1,6 @@
 # Descriptors and workers
 
-<!-- audited: 2026-11-11 -->
+<!-- audited: 2026-12-05 -->
 
 What a `port/close` retires, how it wakes the operations still holding the descriptor, and how the thread pool reuses a worker.
 
@@ -27,9 +27,9 @@ the port stops answering, and what it gives up is its share. The port's
 port that produced it, and the close ended that port.
 
 A port is not the only thing that owns a descriptor an operation names.
-`WatchNext` reads the inotify (Linux) or kqueue (macOS) descriptor an
-`FsWatcher` owns, and `SigNext` reads the signalfd (Linux) or kqueue descriptor
-a `SignalReceiver` owns. Neither external hands out a share, and neither needs
+`WatchNext` reads the descriptor an `FsWatcher` owns
+([the filesystem watcher](watch.md)), and `SigNext` reads the signalfd
+(Linux) or kqueue descriptor a `SignalReceiver` owns. Neither external hands out a share, and neither needs
 to. Both are operands, so the entry's hold on their region keeps the external
 itself alive, and a live external has not dropped its `OwnedFd`. The number is
 the OS's again only once the last operation naming it has let its hold go.

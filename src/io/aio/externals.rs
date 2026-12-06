@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-12-05
 //! The submissions that name an OS object the request carries or creates: a
 //! watcher, a signal receiver, a file, a child.
 //!
@@ -9,7 +9,8 @@ use super::*;
 use crate::io::pending::FileStage;
 
 impl AsyncBackend {
-    /// Submit a watch-next operation. Reads from the inotify fd.
+    /// Submit a watch-next operation: one read of the watcher's descriptor
+    /// (docs/impl/io/watch.md).
     pub(super) fn submit_watch_next(&self, watcher_val: &Value) -> Result<SubmissionId, String> {
         use crate::io::watch::FsWatcher;
 

@@ -1,19 +1,21 @@
-(elle/epoch 12)
-## lib/watch.lisp — event-driven filesystem watcher
-##
-## Uses the built-in watch primitives (inotify on Linux, kqueue on macOS).
-## No polling — watch-next yields to the scheduler and resumes when the
-## kernel delivers filesystem events.
-##
-## Usage:
-##   (def w ((import "std/watch")))
-##   (def h (w:start "lib/" :filter ".lisp"))
-##   (w:each h (fn [event] (println "changed:" (get event :path))))
-##   (w:stop h)
+(elle/epoch 22)
+; audited: 2026-12-05
+;; lib/watch.lisp — event-driven filesystem watcher
+;; docs/impl/io/watch.md
+;;
+;; Uses the built-in watch primitives (inotify on Linux, FSEvents on macOS).
+;; No polling — watch-next yields to the scheduler and resumes when the
+;; kernel delivers filesystem events.
+;;
+;; Usage:
+;;   (def w ((import "std/watch")))
+;;   (def h (w:start "lib/" :filter ".lisp"))
+;;   (w:each h (fn [event] (println "changed:" (get event :path))))
+;;   (w:stop h)
 
 (fn []
 
-  ## ── Helpers ──────────────────────────────────────────────────────────
+  ;; ── Helpers ──────────────────────────────────────────────────────────
 
   (defn matches-filter? [event ext]
     "Check if the event path matches the extension filter."
@@ -25,7 +27,7 @@
       events
       (filter (fn [e] (matches-filter? e ext)) events)))
 
-  ## ── Core ─────────────────────────────────────────────────────────────
+  ;; ── Core ─────────────────────────────────────────────────────────────
 
   (defn start [path &named filter @recursive]
     "Create a watcher on path, return a handle struct.
@@ -56,5 +58,5 @@
     "Close the watcher."
     (watch-close (get handle :watcher)))
 
-  ## ── Export ───────────────────────────────────────────────────────────
+  ;; ── Export ───────────────────────────────────────────────────────────
   {:start start :next next-events :each each-event :stop stop})
