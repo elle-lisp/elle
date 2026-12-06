@@ -30,9 +30,8 @@ Use intrinsics when:
 
 Use stdlib wrappers (`+`, `-`, `*`, etc.) in all other code. They are
 polymorphic, validate inputs at runtime, produce clear error messages, and
-handle mixed int/float promotion. An intrinsic call the compiler cannot
-prove is a compile error, not a slower fallback — when the operand types
-are honestly dynamic, the wrapper is the right spelling.
+handle mixed int/float promotion. Where the operand types are dynamic, the
+wrapper is the right spelling.
 
 ## The contract: prove or reject
 
@@ -308,20 +307,17 @@ through `apply`.
 
 Every `%`-intrinsic is also a registered `NativeFn`, so a bare `%add`
 (anywhere but call position) can be passed to higher-order functions,
-stored in data structures, or used in `begin-for-syntax`. A dynamic call
-through the value validates its arguments at runtime — no operand types
-exist at the call site, so there is nothing to prove and the native checks
-instead:
+stored in data structures, or used in `begin-for-syntax`. A call through the
+value proves nothing, so the native checks its arguments at run time. It
+declares `:error` unless its op is total, so a misuse is catchable anywhere:
 
 ```lisp
 (def my-add %add)
 (assert (= (my-add 10 20) 30) "callable %add")
 (assert (= (reduce %add 0 '(1 2 3)) 6) "intrinsic as a value in a HOF")
+(defn try-add [a b] (first (protect (my-add a b))))
+(assert (not (try-add "a" 1)) "protect catches a misuse")
 ```
-
-Arithmetic intrinsics operate on integers and floats. Mixed-type operands
-follow the same promotion rules as the VM's arithmetic instructions
-(integer + float promotes to float).
 
 ## Integer overflow
 
