@@ -41,6 +41,7 @@
 ["tests/lang/http-close-framed.lisp" :objects 0]
 ["tests/lang/http-text.lisp" :objects 0]
 ["tests/lang/intrinsic-grapheme.lisp" :objects 0]
+["tests/lang/intrinsic-values.lisp" :objects 0]
 ["tests/lang/leek-accepted.lisp" :objects 0]
 ["tests/lang/leek-plant.lisp" :objects 0]
 ["tests/lang/leek-raise.lisp" :objects 0]
