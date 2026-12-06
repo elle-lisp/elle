@@ -81,14 +81,16 @@
 
 (def at %grapheme-at)
 (def end %grapheme-end)
+(defn run-error [f]
+  "The :error keyword F raises, or nil when it returns."
+  (let [[ok? err] (protect (f))]
+    (if ok? nil (get err :error))))
 
 (assert (= (at wave 3) "👋🏽") "a bare %grapheme-at reads as the site does")
 (assert (= (end word 3) 9) "a bare %grapheme-end reads as the site does")
 (assert (nil? (at wave -1)) "a bare op is total on a negative offset")
 (assert (= (end wave -1) 0) "and ends it at the start")
-; The trap: a call through a bare op is inferred silent, as the op is, so its
-; error inside a function body ends the program. These protect at the top level.
-(assert (= (get (last (protect (at [1 2] 0))) :error) :type-error)
+(assert (= (run-error (fn [] (at [1 2] 0))) :type-error)
         "a bare op refuses a value that is not a string")
-(assert (= (get (last (protect (end wave 1.5))) :error) :type-error)
+(assert (= (run-error (fn [] (end wave 1.5))) :type-error)
         "a bare op refuses an offset that is not an integer")
