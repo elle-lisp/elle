@@ -28,9 +28,10 @@ a read answers one line at a time.
 - `:canonical false` hands each byte to a read as it arrives, and
   `:canonical true` holds input for a line again.
 
-A change waits until the terminal has sent the output written before it, and
-keeps the input not yet read. A port that is no terminal refuses both keys with
-an `:io-error`, and a value other than a boolean is a `:type-error`.
+A change takes effect at once, and keeps the input not yet read. It never waits
+for the terminal to read the output written before it, so a terminal that stops
+reading cannot stop the program. A port that is no terminal refuses both keys
+with an `:io-error`, and a value other than a boolean is a `:type-error`.
 
 There is no `:raw`. The usual raw mode also stops Ctrl-C from sending SIGINT,
 and turns off the conversion of a newline to a carriage return and newline.
@@ -42,8 +43,9 @@ port. Three things put them back: `port/tty-reset`, `port/close`, and a port
 dropped without a close. Each one throws away the input not yet read, so a
 late answer to a query never reaches the next reader. That input includes the
 bytes a read took past its answer, such as the rest of a line typed after its
-newline ([I/O](../io.md)). After that, the port keeps nothing, and the next
-change keeps the modes afresh.
+newline ([I/O](../io.md)). None of the three waits for the terminal to read
+the output, as a change does not. After that, the port keeps nothing, and the
+next change keeps the modes afresh.
 
 `port/tty-reset` yields to the scheduler, as `port/close` does, because the
 scheduler holds those bytes. So a fiber denied `:io` cannot call it.
