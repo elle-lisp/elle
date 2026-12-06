@@ -1,7 +1,7 @@
-// audited: 2026-10-22
-//! Filesystem watch primitives — event-driven via inotify (Linux) / kqueue (macOS).
+// audited: 2026-12-05
+//! Filesystem watch primitives — event-driven via inotify (Linux) / FSEvents (macOS).
 //!
-//! docs/io.md
+//! docs/impl/io/watch.md
 
 use crate::io::request::{IoOp, IoRequest};
 use crate::io::watch::FsWatcher;
@@ -163,7 +163,7 @@ primitive! {
     "watch-next" => prim_watch_next {
         signal: Signal::io_yields_errors(),
         arity: Arity::Exact(1),
-        doc: "Wait for filesystem events. Yields to the scheduler; resumes with an array of event structs [{:kind :modify :path \"...\"}]. Event kinds: :create, :modify, :remove, :rename. On macOS (kqueue), :create is reported as :modify because kqueue does not distinguish them at the directory level.",
+        doc: "Wait for filesystem events. Yields to the scheduler; resumes with an array of event structs [{:kind :modify :path \"...\"}]. Event kinds: :create, :modify, :remove, :rename. Each event's :path names the file or directory that changed.",
         params: &["watcher"],
         category: "watch",
         example: "(watch-next w)",
