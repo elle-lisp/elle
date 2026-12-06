@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-06
 //! The intrinsic operand proofs: prove-or-reject, per docs/intrinsics.md.
 //!
 //! A `%`-intrinsic in call position is a compile-time type-checked request for
@@ -39,7 +39,7 @@ mod walk;
 // Sibling submodules reach these declarative/per-site helpers through the
 // root's `super::*`; the entry point below reaches `walk`.
 use check::check_op;
-use table::{op_contract, Contract, ARRAY_FAMILY, STRUCT_FAMILY};
+use table::{op_contract, Contract, ARRAY_FAMILY, STRING_FAMILY, STRUCT_FAMILY};
 use walk::walk;
 
 /// Nonzero-divisor flow environment: bindings proven ≠ 0 on the current path.

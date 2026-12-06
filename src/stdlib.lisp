@@ -538,6 +538,45 @@
               :message (string "pop: expected a mutable @array, @string, or @bytes, got "
                                (type coll))})))
 
+;; The validating reads by byte offset. Each refuses what its intrinsic answers
+;; for, a negative offset, then reaches `%grapheme-at` or `%grapheme-end` in the
+;; arm that proves its string (docs/strings.md).
+(defn string/grapheme-at [s offset]
+  "The grapheme that holds the byte at an offset of a string or @string, or nil at or past the end. It segments that grapheme alone. A negative offset emits an :argument-error."
+  (when (%not (%int? offset))
+    (error {:error :type-error
+            :message (string "string/grapheme-at: expected an integer offset, got "
+                             (type offset))}))
+  (when (%lt offset 0)
+    (error {:error :argument-error
+            :message (string "string/grapheme-at: offset must not be negative, got "
+                             offset)}))
+  (match (type-of s)
+    :string (%grapheme-at s offset)
+    :@string (%grapheme-at s offset)
+    _
+      (error {:error :type-error
+              :message (string "string/grapheme-at: expected string or @string, got "
+                               (type s))})))
+
+(defn string/grapheme-end [s offset]
+  "The byte offset where the grapheme that holds an offset of a string or @string ends, or the size at or past the end. A negative offset emits an :argument-error."
+  (when (%not (%int? offset))
+    (error {:error :type-error
+            :message (string "string/grapheme-end: expected an integer offset, got "
+                             (type offset))}))
+  (when (%lt offset 0)
+    (error {:error :argument-error
+            :message (string "string/grapheme-end: offset must not be negative, got "
+                             offset)}))
+  (match (type-of s)
+    :string (%grapheme-end s offset)
+    :@string (%grapheme-end s offset)
+    _
+      (error {:error :type-error
+              :message (string "string/grapheme-end: expected string or @string, got "
+                               (type s))})))
+
 ;; ── Derived predicates and numeric helpers ───────────────────────────
 
 (defn immutable? [x]
@@ -770,13 +809,23 @@
         (trait/rebuild coll (map f (trait/elements coll)))
       (string? coll)
         ; get on a string counts from the first byte, so the walk keeps a byte
-        ; offset, as each does (docs/loops.md).
+        ; offset, as each does (docs/loops.md). Each arm proves one kind of
+        ; string, so the intrinsics read it unchecked.
         (let [@at 0
               acc @[]]
-          (while (< at (string/size-of coll))
-            (push acc (f (string/grapheme-at coll at)))
-            (assign at (string/grapheme-end coll at)))
-          (if (mutable? coll) acc (freeze acc)))
+          (match (type-of coll)
+            :string
+              (begin
+                (while (< at (string/size-of coll))
+                  (push acc (f (%grapheme-at coll at)))
+                  (assign at (%grapheme-end coll at)))
+                (freeze acc))
+            :@string
+              (begin
+                (while (< at (string/size-of coll))
+                  (push acc (f (%grapheme-at coll at)))
+                  (assign at (%grapheme-end coll at)))
+                acc)))
       (or (array? coll) (bytes? coll))
         ; A mutable collection's length is read on every step, since f may push
         ; or pop; an immutable one's cannot change (docs/loops.md).
@@ -819,11 +868,21 @@
         ; Stepped by a byte offset, as map steps.
         (let [@at 0
               acc @[]]
-          (while (< at (string/size-of coll))
-            (let [item (string/grapheme-at coll at)]
-              (when (p item) (push acc item)))
-            (assign at (string/grapheme-end coll at)))
-          (if (mutable? coll) acc (freeze acc)))
+          (match (type-of coll)
+            :string
+              (begin
+                (while (< at (string/size-of coll))
+                  (let [item (%grapheme-at coll at)]
+                    (when (p item) (push acc item)))
+                  (assign at (%grapheme-end coll at)))
+                (freeze acc))
+            :@string
+              (begin
+                (while (< at (string/size-of coll))
+                  (let [item (%grapheme-at coll at)]
+                    (when (p item) (push acc item)))
+                  (assign at (%grapheme-end coll at)))
+                acc)))
       (or (array? coll) (bytes? coll))
         ; Read as map reads it: live for a mutable collection.
         (let* [len (length coll)
@@ -3580,6 +3639,8 @@
    :add add
    :del del
    :pop pop
+   :string/grapheme-at string/grapheme-at
+   :string/grapheme-end string/grapheme-end
    :map map
    :filter filter
    :fold fold

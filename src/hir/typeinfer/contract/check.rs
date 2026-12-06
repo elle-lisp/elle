@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-06
 //! Discharging one call-position site: its op's contract row, against the operand types the inference proved.
 //!
 //! docs/intrinsics.md
@@ -169,6 +169,30 @@ pub(super) fn check_op(
                         TypeInterner::describe(ty(0))
                     ),
                 )
+            }
+        }
+        Contract::TextOffset => {
+            if !STRING_FAMILY.contains(&ty(0)) {
+                reject(
+                    site,
+                    op,
+                    format!(
+                        "container argument is not a statically-proven string \
+                         or @string (inferred: {})",
+                        TypeInterner::describe(ty(0))
+                    ),
+                )
+            } else if !interner.subtype(ty(1), TypeInterner::INT) {
+                reject(
+                    site,
+                    op,
+                    format!(
+                        "the offset is not a proven int (inferred: {})",
+                        TypeInterner::describe(ty(1))
+                    ),
+                )
+            } else {
+                Ok(())
             }
         }
         Contract::Get => {

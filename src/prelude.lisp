@@ -1,5 +1,5 @@
 (elle/epoch 22)
-;; audited: 2026-12-05
+;; audited: 2026-12-06
 ;; Elle standard prelude: the macros every program is expanded against.
 ;; docs/stdlib.md
 ;;
@@ -312,9 +312,11 @@
 ;; (docs/macros/types.md). A list walks its cells. A string or an @string
 ;; keeps a byte offset, since get on a string counts from the first byte, and
 ;; after BODY the offset moves to the end of the grapheme that then holds it
-;; (docs/loops.md). Any other indexed sequence counts from zero up to its
-;; length. A mutable one's test reads the length on every
-;; pass, so an element BODY pushes is visited and a pop ends the walk; an
+;; (docs/loops.md). The offset has a local of its own, which only ever holds an
+;; integer, and each kind of string has its own arm, so %grapheme-at and
+;; %grapheme-end prove their operands there (docs/intrinsics.md). Any other
+;; indexed sequence counts from zero up to its length. A mutable one's test
+;; reads the length on every pass, so an element BODY pushes is visited and a pop ends the walk; an
 ;; immutable one's cannot change and is read once. A fiber is resumed once per
 ;; pass.
 ;;
@@ -358,7 +360,8 @@
                      (begin
                        (fiber/resume seq)
                        nil)
-                   _ 0)]
+                   _ 0)
+             @offset 0]
          (let [broke (while (match (type-of seq)
                               :list (pair? at)
                               :fiber
@@ -366,26 +369,23 @@
                                   (when (fiber/signaled? seq :error)
                                     (fiber/propagate seq))
                                   (%not (= (fiber/status seq) :dead)))
-                              (or :string :@string) (< at (string/size-of seq))
+                              :string (< offset (string/size-of seq))
+                              :@string (< offset (string/size-of seq))
                               (or :@array :@bytes) (< at (length seq))
                               _ (< at n))
                        (let [,var (match (type-of seq)
                                     :list (first at)
                                     :fiber (fiber/value seq)
-                                    (or :string :@string)
-                                      (string/grapheme-at seq at)
+                                    :string (%grapheme-at seq offset)
+                                    :@string (%grapheme-at seq offset)
                                     _ (get seq at))]
                          ,...body)
-                       (assign
-                         at
-                         (match (type-of seq)
-                           :list (rest at)
-                           :fiber
-                             (begin
-                               (fiber/resume seq)
-                               nil)
-                           (or :string :@string) (string/grapheme-end seq at)
-                           _ (+ at 1))))]
+                       (match (type-of seq)
+                         :list (assign at (rest at))
+                         :fiber (fiber/resume seq)
+                         :string (assign offset (%grapheme-end seq offset))
+                         :@string (assign offset (%grapheme-end seq offset))
+                         _ (assign at (+ at 1))))]
            (match (type-of seq)
              :fiber
                (if (= (fiber/status seq) :dead) (fiber/value seq) broke)

@@ -1,3 +1,8 @@
+// audited: 2026-12-06
+//! The `%`-intrinsic ops: each one's source name and arity, and how it lowers and allocates.
+//!
+//! docs/intrinsics.md
+
 /// Known %-intrinsic operations with fixed type/alloc/escape behavior.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum IntrinsicOp {
@@ -30,7 +35,7 @@ pub enum IntrinsicOp {
     BitNot,
     Shl,
     Shr,
-    // Comparison (missing)
+    // Comparison: not-equal
     Ne,
     // Type predicates
     IsNil,
@@ -55,8 +60,8 @@ pub enum IntrinsicOp {
     Get,
     Put,
     /// Monomorphic struct/array put, immutable input: fresh immutable twin
-    /// (`%put-struct` / `%put-array`). Precise `Struct`/`Array` return + `Fresh`
-    /// effect, distinct from the polymorphic `%put`.
+    /// (`%put-struct` / `%put-array`). A precise `Struct`/`Array` return,
+    /// which the polymorphic `%put` lacks.
     PutStruct,
     PutArray,
     /// Monomorphic struct/array put, mutable input: in-place funnel store returning
@@ -94,7 +99,7 @@ pub enum IntrinsicOp {
     Push,
     /// Monomorphic array push, immutable input: `%push-array` — returns a fresh
     /// immutable `Array` twin (the polymorphic `%array-push`'s immutable case made
-    /// a distinct op so it can carry a precise `Array` return type / `Fresh` effect).
+    /// a distinct op so it can carry a precise `Array` return type).
     PushArray,
     /// Monomorphic array push, mutable input: `%push-array-mut` — in-place funnel
     /// store, returns arg0 (`MutableArray`). The mutability the name pins is the
@@ -118,6 +123,13 @@ pub enum IntrinsicOp {
     StringPushMut,
     /// Append byte to @bytes (or create new bytes).
     BytesPush,
+    /// The grapheme that holds a byte offset of a string or @string (a FRESH
+    /// string), or nil before the start or at or past the end: `%grapheme-at`.
+    /// No opcode reads a grapheme, so it lowers to a call on its native.
+    GraphemeAt,
+    /// The byte offset where that grapheme ends (an immediate int): 0 before the
+    /// start, the size at or past the end. `%grapheme-end`, a native call too.
+    GraphemeEnd,
     // Mutability
     Freeze,
     Thaw,
@@ -194,6 +206,8 @@ impl IntrinsicOp {
             Self::StringPush => "%string-push",
             Self::StringPushMut => "%string-push-mut",
             Self::BytesPush => "%bytes-push",
+            Self::GraphemeAt => "%grapheme-at",
+            Self::GraphemeEnd => "%grapheme-end",
             Self::Freeze => "%freeze",
             Self::Thaw => "%thaw",
             Self::Identical => "%identical?",
@@ -268,6 +282,8 @@ impl IntrinsicOp {
             "%string-push" => Some(Self::StringPush),
             "%string-push-mut" => Some(Self::StringPushMut),
             "%bytes-push" => Some(Self::BytesPush),
+            "%grapheme-at" => Some(Self::GraphemeAt),
+            "%grapheme-end" => Some(Self::GraphemeEnd),
             "%freeze" => Some(Self::Freeze),
             "%thaw" => Some(Self::Thaw),
             "%identical?" => Some(Self::Identical),
@@ -340,6 +356,8 @@ impl IntrinsicOp {
             | Self::StringPush
             | Self::StringPushMut
             | Self::BytesPush
+            | Self::GraphemeAt
+            | Self::GraphemeEnd
             | Self::Identical => (2, 2),
             Self::Put
             | Self::PutStruct
@@ -357,8 +375,8 @@ impl IntrinsicOp {
     /// this HIR node. `Put`/`Del` mutate the input collection
     /// in place; `Get`/`Length`/`TypeOf` return a value or
     /// immediate that already lives somewhere (or doesn't need a
-    /// region at all); see the Intrinsic walk in `regions.rs` for
-    /// how those flow.
+    /// region at all); see the Intrinsic walk in
+    /// src/hir/region/infer/walk/intrinsic.rs for how those flow.
     pub fn allocates(self) -> bool {
         matches!(self, Self::Pair | Self::Freeze | Self::Thaw)
     }
@@ -367,9 +385,11 @@ impl IntrinsicOp {
     /// inline opcode (docs/intrinsics.md § Lowering)? The storing, removing,
     /// and copying ops ride the escape-correct native path: their region
     /// accounting (cross-region edge recording, call-result regions, `%pop`'s
-    /// moved-out element) lives in the natives. The analyzer routes a
-    /// call-position use of these through `analyze_call` to the registered
-    /// NativeFn; everything else becomes an `Intrinsic` opcode node.
+    /// moved-out element) lives in the natives. `%grapheme-at` and
+    /// `%grapheme-end` ride it too, since no opcode reads a grapheme. The
+    /// analyzer routes a call-position use of these through `analyze_call` to
+    /// the registered NativeFn; everything else becomes an `Intrinsic` opcode
+    /// node.
     pub fn routes_native_funnel(self) -> bool {
         matches!(
             self,
@@ -396,6 +416,8 @@ impl IntrinsicOp {
                 | Self::PopBytes
                 | Self::Freeze
                 | Self::Thaw
+                | Self::GraphemeAt
+                | Self::GraphemeEnd
         )
     }
 
@@ -407,7 +429,7 @@ impl IntrinsicOp {
     /// `emit_alloc`/`DecrefRegion` model used by the *unconditionally*-
     /// allocating `%pair`/`%freeze`/`%thaw`. These ops
     /// mint their region inside the opcode handler and pass-through-retain
-    /// (`src/vm/types.rs::run_alloc_intrinsic`); the region walk marks the
+    /// (`run_alloc_intrinsic` in src/vm/types/intrinsic.rs); the region walk marks the
     /// result a `call_result_region`, and `Hir::allocates` reports `true` so
     /// ANF names the result — without that synthetic binding the result has no
     /// slot and its `DecrefValueRegion` is orphaned when the value is consumed
