@@ -18,9 +18,9 @@
 
 (defn reads-by-op [shape what]
   "Assert that the FHIR SHAPE reads each grapheme by the two ops, for WHAT."
-  (assert (string/contains? shape "(%grapheme-at ")
+  (assert (string/contains? shape "(%grapheme-at#")
           (string what ": the read is %grapheme-at"))
-  (assert (string/contains? shape "(%grapheme-end ")
+  (assert (string/contains? shape "(%grapheme-end#")
           (string what ": the advance is %grapheme-end"))
   (assert (not (string/contains? shape "string/grapheme-at"))
           (string what ": no read calls string/grapheme-at"))
