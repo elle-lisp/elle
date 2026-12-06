@@ -13,6 +13,9 @@ mod pty {
 mod readahead {
     include!("tty/readahead.rs");
 }
+mod stall {
+    include!("tty/stall.rs");
+}
 
 use crate::common::eval_source;
 use elle::Value;
@@ -61,7 +64,8 @@ fn a_pty_slave_is_a_terminal_of_the_size_its_master_set() {
 // The peer types a line and a byte with no newline in one write. Canonical mode
 // answers the line alone, so the byte waits in the kernel. The counter-factual:
 // a change that kept the modes answers no byte, and one made with TCSAFLUSH
-// throws the byte away; either way the second read times out.
+// throws the byte away; either way the second read times out. The peer reads
+// to Elle's last word, as a screen shows all output (tty/stall.rs).
 #[test]
 fn canonical_off_hands_a_read_the_byte_after_the_line() {
     let pty = Pty::new();
@@ -72,11 +76,12 @@ fn canonical_off_hands_a_read_the_byte_after_the_line() {
              (assert (= "line" (port/read-line p :timeout 5)) "canonical input answers a line")
              (port/set-options p :canonical false)
              (assert (= "x" (port/read p 8 :timeout 5)) "the byte with no newline is input now")
+             (port/write p "done\n")
              :ok)"#,
         |mut user| {
             user.until("ready")?;
             user.type_in("line\nx");
-            Some(())
+            user.until("done").map(|_| ())
         },
     );
     assert_eq!(ran, Ok(()));
