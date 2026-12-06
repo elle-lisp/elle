@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-05
 // The one order of all values: `Ord` and `Hash` on `Value` agree on kinds, mutable twins, NaN and sets.
 //
 // docs/types.md
@@ -44,7 +44,7 @@ fn twins(h: &TestHeap, n: i64) -> Vec<(Value, Value)> {
     let text = format!("s{n}");
     vec![
         (c.array(ints(&[n])), c.array_mut(ints(&[n]))),
-        (c.string(&text), c.string_mut(text.clone().into_bytes())),
+        (c.string(&text), c.string_mut(text)),
         (c.bytes(vec![n as u8]), c.bytes_mut(vec![n as u8])),
         (
             c.struct_from(entries(&[("a", n)])),

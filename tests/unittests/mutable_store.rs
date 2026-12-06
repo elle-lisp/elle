@@ -1,6 +1,6 @@
-// audited: 2026-10-23
-// The mutable-store seam: its read guards, the byte splice, and the borrow rule
-// that refuses a write under a live read.
+// audited: 2026-12-05
+// The mutable-store seam: its read guards, the byte and string splices, and the
+// borrow rule that refuses a write under a live read.
 //
 // docs/impl/mutable.md
 //
@@ -13,7 +13,7 @@
 use elle::primitives::ctx::TestHeap;
 use elle::value::arena::{
     bytes_splice, capture_store_with_rebind, lbox_store_with_rebind, push_with_incref,
-    set_add_with_incref, struct_put_with_rebind,
+    set_add_with_incref, string_splice, struct_put_with_rebind,
 };
 use elle::value::heap::CellOrigin;
 use elle::value::types::TableKey;
@@ -37,7 +37,7 @@ fn an_array_read_shows_the_elements_in_order() {
 #[test]
 fn a_byte_read_shows_the_bytes_of_its_own_kind() {
     let h = TestHeap::new();
-    let s = h.ctx().string_mut(b"hello".to_vec());
+    let s = h.ctx().string_mut("hello".to_string());
     let b = h.ctx().bytes_mut(vec![1, 2, 3]);
     assert_eq!(&s.string_mut_read().unwrap()[..], b"hello");
     assert_eq!(&b.bytes_mut_read().unwrap()[..], &[1, 2, 3]);
@@ -97,10 +97,30 @@ fn a_splice_appends_inserts_removes_and_overwrites() {
 #[test]
 fn a_splice_edits_a_string_store() {
     let h = TestHeap::new();
-    let s = h.ctx().string_mut(b"hello".to_vec());
-    bytes_splice(h.heap(), s, 5..5, b", world");
-    assert_eq!(bytes_splice(h.heap(), s, 0..1, b"j"), b"h".to_vec());
+    let s = h.ctx().string_mut("h\u{e9}llo".to_string());
+    string_splice(h.heap(), s, 6..6, ", world");
+    assert_eq!(string_splice(h.heap(), s, 0..1, "j"), "h");
+    assert_eq!(string_splice(h.heap(), s, 1..3, "e"), "\u{e9}");
     assert_eq!(&s.string_mut_read().unwrap()[..], b"jello, world");
+}
+
+// An @string holds valid UTF-8, so its one write refuses a range that ends
+// inside a code point: the bytes it would leave are not text.
+#[test]
+#[should_panic(expected = "splits a code point")]
+fn a_string_splice_inside_a_code_point_panics() {
+    let h = TestHeap::new();
+    let s = h.ctx().string_mut("h\u{e9}llo".to_string());
+    string_splice(h.heap(), s, 2..2, "x");
+}
+
+// The byte splice takes bytes, so it is no write an @string accepts.
+#[test]
+#[should_panic(expected = "expected @bytes")]
+fn a_byte_splice_on_a_string_store_panics() {
+    let h = TestHeap::new();
+    let s = h.ctx().string_mut("hello".to_string());
+    bytes_splice(h.heap(), s, 0..1, &[0xff]);
 }
 
 #[test]

@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-05
 //! The stable ABI's predicates agree with the accessors they guard: each value a predicate accepts, its accessors read.
 //!
 //! docs/plugins.md
@@ -108,7 +108,7 @@ fn every_string_and_bytes_the_predicates_accept_reads_through_the_accessors() {
         ),
         (
             "@string",
-            crate::value::build::string_mut(&mut heap, text.as_bytes().to_vec(), region),
+            crate::value::build::string_mut(&mut heap, text.to_string(), region),
         ),
     ];
     let bytes = [

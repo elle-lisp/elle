@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-05
 //! The policy rows for data, mutable stores and capture cells, sealed under every column.
 //!
 //! docs/impl/send.md
@@ -72,7 +72,7 @@ fn every_store(heap: &mut FiberHeap) -> Vec<(Value, &'static str)> {
             "LArrayMut",
         ),
         (
-            build::string_mut(heap, b"abc".to_vec(), region),
+            build::string_mut(heap, "abc".to_string(), region),
             "LStringMut",
         ),
         (build::bytes_mut(heap, vec![1, 2], region), "LBytesMut"),

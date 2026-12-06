@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-05
 // `Eq`, `Hash` and `Ord` on `Value` agree, and `Ord` is a total order, over generated values.
 //
 // docs/types.md
@@ -125,7 +125,7 @@ fn thawed(v: &Value) -> Value {
     } else if let Some(pair) = v.as_pair() {
         h.ctx().pair(thawed(&pair.first), thawed(&pair.rest))
     } else if let Some(text) = v.as_str() {
-        h.ctx().string_mut(text.as_bytes().to_vec())
+        h.ctx().string_mut(text.to_string())
     } else {
         *v
     }

@@ -1,4 +1,4 @@
-// audited: 2026-12-03
+// audited: 2026-12-05
 // The byte store of an @string or @bytes: an extent of its container's region,
 // grown by the splice, owning nothing outside it.
 //
@@ -10,7 +10,7 @@
 // extent of the container's region.
 
 use elle::primitives::ctx::TestHeap;
-use elle::value::arena::{bytes_append, bytes_splice, region_of};
+use elle::value::arena::{bytes_append, bytes_splice, region_of, string_append};
 use elle::value::repr::TAG_BYTES;
 use elle::value::store::ByteStore;
 use elle::Value;
@@ -27,10 +27,10 @@ fn address(ptr: *const u8) -> Value {
 fn a_grown_byte_store_lies_in_its_containers_region() {
     let h = TestHeap::new();
     let b = h.ctx().bytes_mut(vec![1, 2, 3]);
-    let s = h.ctx().string_mut(b"abc".to_vec());
+    let s = h.ctx().string_mut("abc".to_string());
     for _ in 0..4 {
         bytes_append(h.heap(), b, &[0; 1000]);
-        bytes_append(h.heap(), s, &[b'x'; 1000]);
+        string_append(h.heap(), s, &"x".repeat(1000));
     }
     for v in [b, s] {
         let read = v
@@ -62,14 +62,14 @@ fn a_byte_store_owns_nothing_to_drop() {
 #[test]
 fn a_string_store_grows_past_three_doublings_and_reads_back() {
     let h = TestHeap::new();
-    let s = h.ctx().string_mut(Vec::new());
-    let mut want = Vec::new();
+    let s = h.ctx().string_mut(String::new());
+    let mut want = String::new();
     for n in 0..100u8 {
-        let piece = [b'a' + n % 26];
-        bytes_append(h.heap(), s, &piece);
-        want.extend_from_slice(&piece);
+        let piece = char::from(b'a' + n % 26).to_string();
+        string_append(h.heap(), s, &piece);
+        want.push_str(&piece);
     }
-    assert_eq!(&s.string_mut_read().unwrap()[..], &want[..]);
+    assert_eq!(&s.string_mut_read().unwrap()[..], want.as_bytes());
 }
 
 // A cross-thread channel delivers a pointer into the sender's heap, so a

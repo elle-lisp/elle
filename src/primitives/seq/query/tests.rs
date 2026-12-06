@@ -81,7 +81,7 @@ fn the_rest_of_a_short_string_is_empty() {
 #[test]
 fn the_rest_of_an_at_string_is_a_copy() {
     with_test_ctx(|ctx| {
-        let src = ctx.string_mut("h\u{e9}llo".as_bytes().to_vec());
+        let src = ctx.string_mut("h\u{e9}llo".to_string());
         let v = seq_rest(&src, ctx).expect("a rest");
         let src_ptr = src.string_mut_read().unwrap().as_ptr();
         let v_bytes = v
