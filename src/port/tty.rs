@@ -101,8 +101,9 @@ pub(crate) struct Kept(Cell<Option<libc::termios>>);
 
 impl Kept {
     /// Turn `ECHO` or `ICANON` on or off; `None` leaves that mode alone. The
-    /// first change keeps the terminal's modes. `TCSADRAIN` lets the output
-    /// written before it go first, and keeps the input not yet read.
+    /// first change keeps the terminal's modes. `TCSANOW` keeps the input not
+    /// yet read, and never waits for the terminal to read its output: on macOS
+    /// `TCSADRAIN` waits for ever on a pty whose master reads nothing.
     pub(crate) fn change(
         &self,
         fd: RawFd,
@@ -124,17 +125,23 @@ impl Kept {
                 None => {}
             }
         }
-        set(fd, libc::TCSADRAIN, &t)
+        set(fd, libc::TCSANOW, &t)
     }
 
     /// Put back the kept modes and forget them, and answer whether any were
-    /// kept. `TCSAFLUSH` throws away the input not yet read, so a late answer
-    /// to a query reaches no reader.
+    /// kept. The flush after the modes throws away the input not yet read, so
+    /// a late answer to a query reaches no reader. It is `TCSAFLUSH` without
+    /// that mode's wait for the output.
     pub(crate) fn restore(&self, fd: RawFd) -> io::Result<bool> {
-        match self.0.take() {
-            Some(t) => set(fd, libc::TCSAFLUSH, &t).map(|()| true),
-            None => Ok(false),
+        let Some(t) = self.0.take() else {
+            return Ok(false);
+        };
+        set(fd, libc::TCSANOW, &t)?;
+        // SAFETY: tcflush reads no memory of ours.
+        if unsafe { libc::tcflush(fd, libc::TCIFLUSH) } < 0 {
+            return Err(io::Error::last_os_error());
         }
+        Ok(true)
     }
 }
 
