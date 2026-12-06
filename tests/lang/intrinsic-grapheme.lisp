@@ -86,8 +86,8 @@
 (assert (= (end word 3) 9) "a bare %grapheme-end reads as the site does")
 (assert (nil? (at wave -1)) "a bare op is total on a negative offset")
 (assert (= (end wave -1) 0) "and ends it at the start")
-; A bare op misused inside a function body is a broken proof today, since its
-; native declares no error; so these protect at the top level.
+; The trap: a call through a bare op is inferred silent, as the op is, so its
+; error inside a function body ends the program. These protect at the top level.
 (assert (= (get (last (protect (at [1 2] 0))) :error) :type-error)
         "a bare op refuses a value that is not a string")
 (assert (= (get (last (protect (end wave 1.5))) :error) :type-error)
