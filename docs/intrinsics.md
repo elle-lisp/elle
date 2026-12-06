@@ -1,6 +1,6 @@
 # Intrinsics
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-06 -->
 
 Intrinsics are silent bytecode operations prefixed with `%`. A `%`-intrinsic
 in **call position** is a compile-time type-checked request for the fast
@@ -89,6 +89,7 @@ instruction trusts its operands to satisfy — not only a type:
 | `%bit-and` `%bit-or` `%bit-xor` `%bit-not` `%shl` `%shr` | operands ⊑ Int |
 | `%first` `%rest` | operand is a pair |
 | `%length` `%get` `%has?` `%put` `%put-struct[-mut]` `%put-array[-mut]` `%del` `%del-struct[-mut]` `%add-set[-mut]` `%del-set[-mut]` `%pop` `%pop-string` `%pop-bytes` `%array-push` `%string-push` `%string-push-mut` `%bytes-push` | container of the op's family (with an index/key the family accepts) |
+| `%grapheme-at` `%grapheme-end` | a string or `@string`, and an offset ⊑ Int; any Int is legal |
 | `%push-array` · `%push-array-mut` | an immutable array · a mutable `@array` |
 | `%freeze` · `%thaw` | a mutable container · an immutable container (array, struct, set, string or bytes) |
 | `%eq` `%ne` `%identical?` `%not` `%pair` `%type-of` and the type predicates | none — total on every value |
@@ -204,7 +205,7 @@ type as its proof and the chain needs no second guard:
 | Ops | Result type |
 |-----|-------------|
 | `%add` `%sub` `%mul` `%div` `%rem` `%mod` | the join of the operand types, clamped to Number: two ints give Int, two floats give Float, a mixed pair gives Number |
-| `%bit-and` `%bit-or` `%bit-xor` `%bit-not` `%shl` `%shr` · `%length` · `%int` | Int |
+| `%bit-and` `%bit-or` `%bit-xor` `%bit-not` `%shl` `%shr` · `%length` · `%int` · `%grapheme-end` | Int |
 | `%float` | Float |
 | `%eq` `%ne` `%lt` `%gt` `%le` `%ge` · `%not` `%identical?` and the type predicates | Bool |
 | `%type-of` | Keyword |
@@ -212,7 +213,7 @@ type as its proof and the chain needs no second guard:
 | `%put-struct[-mut]` `%put-array[-mut]` | the variant's own container type, whatever the operand's mutability |
 | `%freeze` `%thaw` | the operand's immutable / mutable twin |
 | `%put` `%del` `%del-struct[-mut]` `%add-set[-mut]` `%del-set[-mut]` `%array-push` `%push-array[-mut]` `%string-push` `%string-push-mut` `%bytes-push` | their first operand's type — the container they store into |
-| `%first` `%rest` `%get` `%has?` `%pop` `%pop-string` `%pop-bytes` | nothing: element types are untracked |
+| `%first` `%rest` `%get` `%has?` `%pop` `%pop-string` `%pop-bytes` `%grapheme-at` | nothing: element types are untracked |
 
 The join is what makes the div family usable in an integer kernel. A
 remainder over two proven ints is an Int, so it feeds a bitwise op; a
@@ -249,7 +250,8 @@ One lowering per op; which one is a fixed property of the op, not a mode:
   The store or removal runs through the native, whose region accounting
   records cross-region edges and gives the result its call-result region.
   `%pop` rides here so its moved-out element carries that call-result
-  accounting.
+  accounting. `%grapheme-at` and `%grapheme-end` have no instruction, so they
+  lower to a call on their native too.
 
 A **wrapper** call dissolves where inference proves its operands. The compiler
 grafts the body of every known function in place of a call to it, the stdlib
@@ -441,6 +443,8 @@ Integer division and remainder by zero are errors in the stdlib wrappers;
 | `%string-push` | 2 | Append a string's bytes (or a char) to string/@string |
 | `%string-push-mut` | 2 | Monomorphic append, @string: in place, returns arg0 |
 | `%bytes-push` | 2 | Append an integer byte, or all bytes of a bytes value, to bytes/@bytes |
+| `%grapheme-at` | 2 | The grapheme that holds a byte offset of a string or @string; nil before the start, or at or past the end |
+| `%grapheme-end` | 2 | The offset where that grapheme ends; 0 before the start, the size at or past the end |
 
 ### Mutability
 

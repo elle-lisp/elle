@@ -1,6 +1,6 @@
 # Strings
 
-<!-- audited: 2026-12-05 -->
+<!-- audited: 2026-12-06 -->
 
 Strings are immutable sequences of grapheme clusters. All string operations
 use the `string/` prefix. `@"..."` creates a mutable string.
@@ -67,6 +67,29 @@ once, and builds no view. `each` walks both kinds that way ([loops](loops.md)).
 (assert (= (string/grapheme-end "a👋🏽b" 3) 9) "the grapheme ends at byte 9")
 (assert (nil? (string/grapheme-at "ab" 2)) "no grapheme starts at the end")
 (assert (= (string/grapheme-end "ab" 5) 2) "past the end, the end is the size")
+```
+
+Both refuse an offset that is not an integer with a `:type-error`, and a
+negative offset with an `:argument-error`. The intrinsics `%grapheme-at` and
+`%grapheme-end` read the same graphemes with no check, over an offset and a
+string or `@string` the compiler proves ([intrinsics](intrinsics.md)). Each is
+total on every integer. Before the start, `%grapheme-at` answers nil and
+`%grapheme-end` answers 0. So a walk over a proven string with them is silent.
+
+```lisp
+(defn graphemes-in-word []
+  "Count the graphemes of a fixed word by a walk that cannot raise."
+  (silent!)
+  (let [word "a👋🏽b"
+        @offset 0
+        @n 0]
+    (while (%not (%nil? (%grapheme-at word offset)))
+      (assign n (%add n 1))
+      (assign offset (%grapheme-end word offset)))
+    n))
+(assert (= (graphemes-in-word) 3) "a silent walk reads each grapheme once")
+(assert (nil? (%grapheme-at "ab" -1)) "no grapheme holds a negative offset")
+(assert (= (%grapheme-end "ab" -1) 0) "before the start, the end is the start")
 ```
 
 Grapheme count and byte count differ for multi-byte characters:
