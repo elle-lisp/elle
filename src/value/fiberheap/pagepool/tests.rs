@@ -1,10 +1,12 @@
-// audited: 2026-11-11
+// audited: 2026-12-07
 //! Unit tests for the page pool: page classes, alignment, the cache bound, and a recycle that writes nothing.
 //!
 //! docs/impl/region/model.md
 //! docs/impl/memory.md
 
 use super::*;
+
+mod budget;
 
 /// The host's page size, asked of the OS here rather than taken from the module
 /// under test — the independent expectation the ladder must agree with.
