@@ -169,6 +169,30 @@ fn each_heap_object_stamps_the_tag_its_predicate_accepts() {
     assert_eq!(template.tag_name(), "template");
 }
 
+/// The encoding names every tag a value can carry, each once, with the name
+/// its tag answers, and names no other tag.
+///
+/// The counter-factual: an encoding built from a hand list, which a new tag
+/// or a renumbered twin leaves behind. The image fingerprint then stays the
+/// same across a change that misreads every stored value.
+#[test]
+fn the_encoding_names_every_tag_a_value_carries() {
+    let encoding = tag_encoding();
+    let parts: Vec<&str> = encoding.split(',').collect();
+    let valid: Vec<u64> = every_tag()
+        .filter(|&tag| with_tag(tag).malformed_reason().is_none())
+        .collect();
+    for &tag in &valid {
+        let want = format!("{}={tag}", with_tag(tag).tag_name());
+        assert_eq!(
+            parts.iter().filter(|&&part| part == want).count(),
+            1,
+            "{want} in {encoding}"
+        );
+    }
+    assert_eq!(parts.len(), valid.len(), "{encoding}");
+}
+
 /// A value carried as its two words comes back as the same value, immediate
 /// and heap alike.
 #[test]

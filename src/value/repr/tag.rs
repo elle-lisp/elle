@@ -160,6 +160,13 @@ pub(crate) fn heap_value_tag(tag: HeapTag) -> u64 {
     }
 }
 
+/// Every tag a value can carry, each as `name=tag`, joined by commas. An image
+/// records it in its fingerprint, because a stored value keeps its tag.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn tag_encoding() -> String {
+    String::new()
+}
+
 impl Value {
     /// The byte offset of the tag inside a `Value`, for code that reads or
     /// writes a value in memory as its two words.
