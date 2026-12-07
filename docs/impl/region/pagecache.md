@@ -13,10 +13,10 @@ budget of bytes.
 | Flag | Sets | Default |
 |---|---|---|
 | `--page-pool-max` | the floor: the budget a pool starts with, and never goes below | 4 MiB |
-| `--page-pool-ceiling` | the most the budget grows to | 64 MiB |
+| `--page-pool-ceiling` | the most the budget grows to | 64 MiB, or the floor if that is larger |
 
-A ceiling below the floor is an error. A ceiling equal to the floor fixes the
-budget.
+A ceiling given below the floor is an error. A ceiling equal to the floor fixes
+the budget.
 
 A page the pool gives back costs an `mmap` and a zero-fill the next time its
 class is claimed, in proportion to its length. The pool cannot know at a release
