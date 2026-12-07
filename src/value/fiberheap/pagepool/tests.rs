@@ -7,6 +7,7 @@
 use super::*;
 
 mod budget;
+mod decay;
 
 /// The host's page size, asked of the OS here rather than taken from the module
 /// under test — the independent expectation the ladder must agree with.
