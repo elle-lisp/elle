@@ -1,6 +1,6 @@
 # fiberheap
 
-<!-- audited: 2026-12-03 -->
+<!-- audited: 2026-12-07 -->
 
 The per-VM heap: the physical region allocator, its page cache, and the two ways a region is reclaimed.
 
@@ -42,7 +42,7 @@ is reclaimed.
 | [parcel.rs](parcel.rs) | The `FiberHeap` methods that detach a sealed region and attach a parcel's pages |
 | [regionstore.rs](regionstore.rs) | `RegionStore` and `Reclaim`, with the minting, counting, forest, pointer, free, mint-scope, hydration and parcel code under `regionstore/` |
 | [regionpool.rs](regionpool.rs) | `RegionPool`: one region's pages and cursors, with the page header, the image layout and a parcel's pages under `regionpool/` |
-| [pagepool.rs](pagepool.rs) | `PagePool`: the page cache by size class, with the mapping itself under `pagepool/` |
+| [pagepool.rs](pagepool.rs) | `PagePool`: the claim and release paths, with the cache and the mapping under `pagepool/` |
 | [freelog.rs](freelog.rs) | The `--trace=free` log that names the free behind a stale read |
 | [census.rs](census.rs) | The `--trace=census` heap census after boot ([sealing](../../../docs/impl/image/sealing.md)) |
 

@@ -1,4 +1,4 @@
-// audited: 2026-11-27
+// audited: 2026-12-07
 //! Two configurations: `Config` is set once at startup and read anywhere,
 //! `RuntimeConfig` rides on one VM and a running program may change it.
 //!
@@ -253,9 +253,13 @@ pub struct Config {
     /// (docs/impl/region/model.md).
     pub region_page_size: usize,
 
-    /// Maximum bytes to cache in the per-thread page pool
-    /// (CLI: --page-pool-max). Default: 4MB.
+    /// The floor of the per-thread page pool's budget, in bytes
+    /// (`--page-pool-max`, docs/impl/region/pagecache.md).
     pub page_pool_max: usize,
+
+    /// The most the page pool's budget grows to (`--page-pool-ceiling`).
+    /// `None` = 64 MiB, or the floor if that is larger.
+    pub page_pool_ceiling: Option<usize>,
 
     /// The Unicode segmentation generation new VMs default to, resolved
     /// once at startup from `--unicode=` and the main file's `(unicode! …)`
@@ -304,6 +308,7 @@ impl Default for Config {
             trace_keywords: Vec::new(),
             region_page_size: crate::value::fiberheap::pagepool::base_page(),
             page_pool_max: 4 * 1024 * 1024,
+            page_pool_ceiling: None,
             unicode: None,
             help: false,
             version: false,
@@ -325,6 +330,12 @@ impl Config {
     /// The Unicode segmentation generation new VMs default to.
     pub fn unicode_generation(&self) -> crate::segment::Generation {
         self.unicode.unwrap_or(crate::segment::Generation::NEWEST)
+    }
+
+    /// The page pool's budget, from its floor to its ceiling.
+    pub fn page_pool_budget(&self) -> std::ops::RangeInclusive<usize> {
+        let ceiling = self.page_pool_ceiling.unwrap_or(64 << 20);
+        self.page_pool_max..=ceiling.max(self.page_pool_max)
     }
 
     /// The boot-image policy this process starts instances with.
