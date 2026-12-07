@@ -11,7 +11,10 @@ const MIB: usize = 1 << 20;
 fn an_unset_ceiling_is_64_mib_or_a_larger_floor() {
     // The counter-factual: a fixed 64 MiB default would make a floor of
     // 128 MiB an error for a program that never named a ceiling.
-    assert_eq!(parse_args(&[]).unwrap().page_pool_budget(), 4 * MIB..=64 * MIB);
+    assert_eq!(
+        parse_args(&[]).unwrap().page_pool_budget(),
+        4 * MIB..=64 * MIB
+    );
     let floor = format!("--page-pool-max={}", 128 * MIB);
     assert_eq!(
         parse_args(&[&floor]).unwrap().page_pool_budget(),

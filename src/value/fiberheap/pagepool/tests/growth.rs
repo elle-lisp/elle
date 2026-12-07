@@ -61,7 +61,11 @@ fn growth_stops_at_the_ceiling() {
     for _ in 0..4 {
         pass(&mut pool, 10);
     }
-    assert_eq!(pool.budget(), 6 * base_page(), "the budget passed its ceiling");
+    assert_eq!(
+        pool.budget(),
+        6 * base_page(),
+        "the budget passed its ceiling"
+    );
     assert_eq!(
         pass(&mut pool, 10),
         4,
