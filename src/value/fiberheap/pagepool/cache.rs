@@ -30,10 +30,14 @@ impl List {
         self.pages.last().map(MmapPage::len)
     }
 
-    /// End the interval: unmap the pages no claim reached, and answer their
-    /// bytes.
-    fn decay(&mut self) -> usize {
-        let stale = self.pages.drain(..self.low).map(|page| page.len()).sum();
+    /// End the interval, and answer the bytes of the pages it unmapped: under
+    /// `decay`, the pages no claim reached; otherwise none.
+    fn end_interval(&mut self, decay: bool) -> usize {
+        let stale = if decay {
+            self.pages.drain(..self.low).map(|page| page.len()).sum()
+        } else {
+            0
+        };
         self.low = self.pages.len();
         stale
     }
@@ -50,6 +54,9 @@ pub(super) struct PageCache {
     debt: usize,
     /// Claims since the cache was made, which mark the decay intervals.
     claims: u64,
+    /// Whether a release found no room during the current interval, which
+    /// decides whether the interval ends in decay.
+    refused: bool,
 }
 
 impl PageCache {
@@ -61,6 +68,7 @@ impl PageCache {
             max,
             debt: 0,
             claims: 0,
+            refused: false,
         }
     }
 
@@ -70,12 +78,14 @@ impl PageCache {
     }
 
     /// Count a claim of `class`, and answer a cached page of it if the cache
-    /// holds one. The claim that ends an interval first unmaps what decayed.
+    /// holds one. The claim that ends an interval in which a release found no
+    /// room first unmaps what decayed.
     pub fn claim(&mut self, class: usize) -> Option<MmapPage> {
         self.claims += 1;
         if self.claims.is_multiple_of(INTERVAL) {
+            let decay = std::mem::take(&mut self.refused);
             for list in &mut self.lists {
-                self.bytes -= list.decay();
+                self.bytes -= list.end_interval(decay);
             }
         }
         self.take(class)
@@ -103,6 +113,7 @@ impl PageCache {
                 .rev()
                 .find(|&c| self.lists[c].page_len().is_some_and(|l| l <= self.debt));
             let Some(victim) = covered else {
+                self.refused = true;
                 if larger
                     .into_iter()
                     .any(|c| self.lists[c].page_len().is_some())
