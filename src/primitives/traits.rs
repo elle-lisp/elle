@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-05
 //! Trait table primitives: attach a table, read it back, and resolve the method a collection operator dispatches through.
 //!
 //! docs/traits.md
@@ -147,7 +147,10 @@ unsafe fn clone_with_traits(
             elements: ctx.alloc_slice::<crate::value::Value>(elements.as_slice()),
             traits: table,
         })),
-        HeapObject::LStringMut { data, .. } => Ok(ctx.string_mut_with_traits(&data.read(), table)),
+        HeapObject::LStringMut { data, .. } => {
+            let text = String::from_utf8(data.read().to_vec()).expect("an @string holds UTF-8");
+            Ok(ctx.string_mut_with_traits(&text, table))
+        }
         HeapObject::LBytes { data, .. } => Ok(ctx.alloc(HeapObject::LBytes {
             data: ctx.alloc_slice::<u8>(data.as_slice()),
             traits: table,

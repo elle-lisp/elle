@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-05
 //! The mutable-container constructors: each builds a container's store in its region, then its shell.
 //!
 //! docs/impl/mutable.md
@@ -125,22 +125,24 @@ pub(crate) fn capture_cell_with_traits(
     )
 }
 
-/// Allocate a mutable `@string` into `region` on `heap`.
+/// Allocate a mutable `@string` into `region` on `heap`. It takes text, so an
+/// `@string` holds valid UTF-8 from the moment it exists, and every write
+/// keeps it so ([`crate::value::arena::string_splice`]).
 #[inline]
-pub(crate) fn string_mut(heap: &mut FiberHeap, bytes: Vec<u8>, region: RuntimeRegion) -> Value {
+pub(crate) fn string_mut(heap: &mut FiberHeap, text: String, region: RuntimeRegion) -> Value {
     let traits = default_traits_for(heap, HeapTag::LStringMut);
-    string_mut_with_traits(heap, &bytes, traits, region)
+    string_mut_with_traits(heap, &text, traits, region)
 }
 
-/// Allocate a mutable `@string` carrying `traits`, and its bytes, into
+/// Allocate a mutable `@string` carrying `traits`, and its text, into
 /// `region` on `heap`.
 pub(crate) fn string_mut_with_traits(
     heap: &mut FiberHeap,
-    bytes: &[u8],
+    text: &str,
     traits: Value,
     region: RuntimeRegion,
 ) -> Value {
-    let data = ByteStore::new_in(heap, region, bytes);
+    let data = ByteStore::new_in(heap, region, text.as_bytes());
     heap.alloc_in_region(HeapObject::LStringMut { data, traits }, region)
 }
 

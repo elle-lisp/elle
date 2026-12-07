@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-06
 //! The declarative contract table: one soundness row per intrinsic op.
 //!
 //! docs/intrinsics.md
@@ -11,7 +11,7 @@ use super::*;
 /// The type set a container op's first operand may inhabit.
 pub(super) const ARRAY_FAMILY: &[TyId] = &[TypeInterner::ARRAY, TypeInterner::MUTABLE_ARRAY];
 pub(super) const STRUCT_FAMILY: &[TyId] = &[TypeInterner::STRUCT, TypeInterner::MUTABLE_STRUCT];
-const STRING_FAMILY: &[TyId] = &[TypeInterner::STRING, TypeInterner::MUTABLE_STRING];
+pub(super) const STRING_FAMILY: &[TyId] = &[TypeInterner::STRING, TypeInterner::MUTABLE_STRING];
 const BYTES_FAMILY: &[TyId] = &[TypeInterner::BYTES, TypeInterner::MUTABLE_BYTES];
 const SET_FAMILY: &[TyId] = &[TypeInterner::SET, TypeInterner::MUTABLE_SET];
 
@@ -38,6 +38,9 @@ pub(super) enum Contract {
         families: &'static [TyId],
         what: &'static str,
     },
+    /// A string or @string, and an offset ⊑ Int (`%grapheme-at`/`%grapheme-end`).
+    /// Each native is total on every integer, so the offset needs no range.
+    TextOffset,
     /// `%get`: container-dependent key legality (array/string index ⊑ Int;
     /// struct keys proven hashable — the surface `get` raises :type-error for
     /// an unhashable key, and the opcode's unreachable-by-proof path panics).
@@ -213,6 +216,7 @@ pub(super) fn op_contract(op: IntrinsicOp) -> Contract {
             families: BYTES_FAMILY,
             what: "bytes",
         },
+        GraphemeAt | GraphemeEnd => Contract::TextOffset,
         Freeze => Contract::Container {
             families: FREEZE_DOMAIN,
             what: "mutable container",

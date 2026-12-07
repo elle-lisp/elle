@@ -1,11 +1,11 @@
-// audited: 2026-12-01
+// audited: 2026-12-06
 //! Call analysis: the signal each call raises across function boundaries.
 //!
 //! docs/signals/inference.md
 
 use super::*;
 use crate::error::LResult;
-use crate::hir::expr::CallArg;
+use crate::hir::expr::{CallArg, IntrinsicOp};
 use crate::syntax::{Syntax, SyntaxKind};
 
 impl<'a> Analyzer<'a> {
@@ -49,7 +49,13 @@ impl<'a> Analyzer<'a> {
 
         // Interprocedural signal tracking: what signal does CALLING this function have?
         // First, get the raw callee signal (before polymorphic resolution)
-        let raw_callee_signal = self.get_raw_callee_signal(&func);
+        // A call-position `%`-op site raises nothing: the contract gate proves
+        // its operands or refuses the program.
+        let raw_callee_signal = if IntrinsicOp::of_site(&func, &args, self.arena).is_some() {
+            Signal::silent()
+        } else {
+            self.get_raw_callee_signal(&func)
+        };
 
         // Refine a call to `emit` when its first argument is known at compile
         // time. `(emit :kw)` and `(emit :kw v)` over a literal keyword or set

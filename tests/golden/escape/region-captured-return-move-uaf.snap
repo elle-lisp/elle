@@ -37,16 +37,16 @@
   b35(at) local mutated=true immutable=false needs_capture=false
   b36(~) local mutated=false immutable=true needs_capture=false
   b37(~) local mutated=false immutable=true needs_capture=false
-  b38(broke) local mutated=false immutable=true needs_capture=false
-  b39(at) local mutated=true immutable=false needs_capture=false
-  b40(~) local mutated=false immutable=true needs_capture=false
-  b41(~) local mutated=false immutable=true needs_capture=false
+  b38(offset) local mutated=true immutable=false needs_capture=false
+  b39(broke) local mutated=false immutable=true needs_capture=false
+  b40(at) local mutated=true immutable=false needs_capture=false
+  b41(offset) local mutated=true immutable=false needs_capture=false
   b42(~) local mutated=false immutable=true needs_capture=false
-  b43(a) local mutated=false immutable=true needs_capture=false
+  b43(~) local mutated=false immutable=true needs_capture=false
   b44(~) local mutated=false immutable=true needs_capture=false
-  b45(b) local mutated=false immutable=true needs_capture=false
+  b45(a) local mutated=false immutable=true needs_capture=false
   b46(~) local mutated=false immutable=true needs_capture=false
-  b47(~) local mutated=false immutable=true needs_capture=false
+  b47(b) local mutated=false immutable=true needs_capture=false
   b48(~) local mutated=false immutable=true needs_capture=false
   b49(~) local mutated=false immutable=true needs_capture=false
   b50(~) local mutated=false immutable=true needs_capture=false
@@ -57,7 +57,7 @@
   b55(~) local mutated=false immutable=true needs_capture=false
   b56(~) local mutated=false immutable=true needs_capture=false
   b57(~) local mutated=false immutable=true needs_capture=false
-  b58(~) local mutated=false immutable=true needs_capture=false
+  b58(b) local mutated=false immutable=true needs_capture=false
   b59(~) local mutated=false immutable=true needs_capture=false
   b60(~) local mutated=false immutable=true needs_capture=false
   b61(~) local mutated=false immutable=true needs_capture=false
@@ -68,13 +68,13 @@
   b66(~) local mutated=false immutable=true needs_capture=false
   b67(~) local mutated=false immutable=true needs_capture=false
   b68(~) local mutated=false immutable=true needs_capture=false
-  b69(~) local mutated=false immutable=true needs_capture=false
-  b70(i) local mutated=false immutable=true needs_capture=false
+  b69(b) local mutated=false immutable=true needs_capture=false
+  b70(~) local mutated=false immutable=true needs_capture=false
   b71(~) local mutated=false immutable=true needs_capture=false
   b72(~) local mutated=false immutable=true needs_capture=false
   b73(~) local mutated=false immutable=true needs_capture=false
   b74(~) local mutated=false immutable=true needs_capture=false
-  b75(val) local mutated=false immutable=true needs_capture=false
+  b75(~) local mutated=false immutable=true needs_capture=false
   b76(~) local mutated=false immutable=true needs_capture=false
   b77(~) local mutated=false immutable=true needs_capture=false
   b78(~) local mutated=false immutable=true needs_capture=false
@@ -84,23 +84,51 @@
   b82(~) local mutated=false immutable=true needs_capture=false
   b83(~) local mutated=false immutable=true needs_capture=false
   b84(~) local mutated=false immutable=true needs_capture=false
-  b85(a) local mutated=false immutable=true needs_capture=false
+  b85(~) local mutated=false immutable=true needs_capture=false
   b86(~) local mutated=false immutable=true needs_capture=false
   b87(~) local mutated=false immutable=true needs_capture=false
-  b88(G#0) local mutated=false immutable=true needs_capture=false
+  b88(~) local mutated=false immutable=true needs_capture=false
   b89(~) local mutated=false immutable=true needs_capture=false
-  b90(G#1) local mutated=false immutable=true needs_capture=false
+  b90(~) local mutated=false immutable=true needs_capture=false
   b91(~) local mutated=false immutable=true needs_capture=false
   b92(~) local mutated=false immutable=true needs_capture=false
   b93(~) local mutated=false immutable=true needs_capture=false
-  b94(~) local mutated=false immutable=true needs_capture=false
+  b94(i) local mutated=false immutable=true needs_capture=false
   b95(~) local mutated=false immutable=true needs_capture=false
   b96(~) local mutated=false immutable=true needs_capture=false
-  b97(args) local mutated=false immutable=true needs_capture=false
-  b98(stdout) local mutated=false immutable=true needs_capture=false
+  b97(~) local mutated=false immutable=true needs_capture=false
+  b98(~) local mutated=false immutable=true needs_capture=false
   b99(~) local mutated=false immutable=true needs_capture=false
   b100(~) local mutated=false immutable=true needs_capture=false
-  b101(~) local mutated=false immutable=true needs_capture=false
+  b101(val) local mutated=false immutable=true needs_capture=false
+  b102(~) local mutated=false immutable=true needs_capture=false
+  b103(~) local mutated=false immutable=true needs_capture=false
+  b104(~) local mutated=false immutable=true needs_capture=false
+  b105(~) local mutated=false immutable=true needs_capture=false
+  b106(~) local mutated=false immutable=true needs_capture=false
+  b107(~) local mutated=false immutable=true needs_capture=false
+  b108(~) local mutated=false immutable=true needs_capture=false
+  b109(~) local mutated=false immutable=true needs_capture=false
+  b110(~) local mutated=false immutable=true needs_capture=false
+  b111(~) local mutated=false immutable=true needs_capture=false
+  b112(~) local mutated=false immutable=true needs_capture=false
+  b113(a) local mutated=false immutable=true needs_capture=false
+  b114(~) local mutated=false immutable=true needs_capture=false
+  b115(~) local mutated=false immutable=true needs_capture=false
+  b116(G#0) local mutated=false immutable=true needs_capture=false
+  b117(~) local mutated=false immutable=true needs_capture=false
+  b118(G#1) local mutated=false immutable=true needs_capture=false
+  b119(~) local mutated=false immutable=true needs_capture=false
+  b120(~) local mutated=false immutable=true needs_capture=false
+  b121(~) local mutated=false immutable=true needs_capture=false
+  b122(~) local mutated=false immutable=true needs_capture=false
+  b123(~) local mutated=false immutable=true needs_capture=false
+  b124(~) local mutated=false immutable=true needs_capture=false
+  b125(args) local mutated=false immutable=true needs_capture=false
+  b126(stdout) local mutated=false immutable=true needs_capture=false
+  b127(~) local mutated=false immutable=true needs_capture=false
+  b128(~) local mutated=false immutable=true needs_capture=false
+  b129(~) local mutated=false immutable=true needs_capture=false
 [lambda_captures]
 [return_frontier]
   []
@@ -134,87 +162,125 @@
     block43: DecrefValueRegion v230
     block31: DecrefValueRegion v233
     block9: DecrefValueRegion v235
-    block44: DecrefValueRegion v257
-    block44: DecrefValueRegion v259
-    block57: DecrefValueRegion v281
-    block51: DecrefValueRegion v285
-    block69: DecrefValueRegion v313
-    block70: DecrefValueRegion v321
-    block72: DecrefValueRegion v333
-    block72: DecrefValueRegion v337
-    block113: DecrefValueRegion v421
-    block113: DecrefRegion s3
-    block113: DecrefValueRegion v426
-    block116: IncrefValueRegion v429
-    block116: DecrefValueRegion v430
-    block116: DecrefValueRegion v433
-    block139: DecrefValueRegion v490
-    block139: DecrefValueRegion v492
-    block139: DecrefRegion s4
-    block139: DecrefRegion s5
-    block139: DecrefValueRegion v497
-    block142: IncrefValueRegion v500
-    block142: DecrefValueRegion v501
-    block142: DecrefValueRegion v504
-    block141: DecrefValueRegion v512
-    block192: DecrefValueRegion v608
-    block192: DecrefRegion s6
-    block192: DecrefValueRegion v613
-    block195: IncrefValueRegion v616
-    block195: DecrefValueRegion v617
-    block195: DecrefValueRegion v620
-    block220: DecrefValueRegion v678
-    block220: DecrefRegion s7
-    block220: DecrefValueRegion v683
-    block223: IncrefValueRegion v686
-    block223: DecrefValueRegion v687
-    block223: DecrefValueRegion v690
-    block267: DecrefValueRegion v779
-    block267: DecrefValueRegion v781
-    block267: DecrefRegion s8
-    block267: DecrefRegion s9
-    block267: DecrefValueRegion v786
-    block270: IncrefValueRegion v789
-    block270: DecrefValueRegion v790
-    block270: DecrefValueRegion v793
-    block62: DecrefValueRegion v802
-    block62: DecrefValueRegion v804
-    block62: DecrefValueRegion v806
-    block274: DecrefValueRegion v839
-    block274: DecrefValueRegion v850
-    block274: DecrefValueRegion v852
-    block274: DecrefValueRegion v854
-    block274: DecrefValueRegion v863
-    block274: DecrefValueRegion v866
-    block288: DecrefValueRegion v891
-    block298: DecrefValueRegion v923
-    block298: DecrefRegion s10
-    block298: DecrefValueRegion v928
-    block301: IncrefValueRegion v931
-    block301: DecrefValueRegion v932
-    block301: DecrefValueRegion v935
-    block282: DecrefValueRegion v941
-    block282: IncrefRegion s11
-    block61: DecrefValueRegion v947
-    block306: DecrefValueRegion v968
-    block306: DecrefValueRegion v971
-    block307: DecrefValueRegion v979
-    block303: DecrefValueRegion v983
-    block303: DecrefValueRegion v993
-    block303: DecrefValueRegion v1003
-    block312: DecrefValueRegion v1022
-    block312: DecrefValueRegion v1027
-    block312: DecrefRegion s12
-    block312: DecrefValueRegion v1040
-    block312: DecrefRegion s13
-    block314: IncrefValueRegion v1043
-    block314: DecrefValueRegion v1044
-    block313: DecrefValueRegion v1047
-    block313: DecrefValueRegion v1049
-    block313: DecrefValueRegion v1051
-    block313: DecrefValueRegion v1068
-    block313: DecrefValueRegion v1073
-    block313: DecrefValueRegion v1076
-    block313: DecrefValueRegion v1082
-    block313: DecrefValueRegion v1085
-    block313: IncrefValueRegion v1087
+    block44: DecrefValueRegion v263
+    block44: DecrefValueRegion v265
+    block61: DecrefValueRegion v287
+    block55: DecrefValueRegion v291
+    block73: DecrefValueRegion v323
+    block74: DecrefValueRegion v331
+    block76: DecrefValueRegion v343
+    block76: DecrefValueRegion v347
+    block115: DecrefValueRegion v428
+    block115: DecrefRegion s3
+    block115: DecrefValueRegion v433
+    block118: IncrefValueRegion v436
+    block118: DecrefValueRegion v437
+    block118: DecrefValueRegion v440
+    block127: DecrefValueRegion v479
+    block127: DecrefValueRegion v481
+    block127: DecrefRegion s4
+    block127: DecrefRegion s5
+    block127: DecrefValueRegion v486
+    block130: IncrefValueRegion v489
+    block130: DecrefValueRegion v490
+    block130: DecrefValueRegion v493
+    block129: DecrefValueRegion v501
+    block169: DecrefValueRegion v583
+    block169: DecrefRegion s6
+    block169: DecrefValueRegion v588
+    block172: IncrefValueRegion v591
+    block172: DecrefValueRegion v592
+    block172: DecrefValueRegion v595
+    block181: DecrefValueRegion v634
+    block181: DecrefValueRegion v636
+    block181: DecrefRegion s7
+    block181: DecrefRegion s8
+    block181: DecrefValueRegion v641
+    block184: IncrefValueRegion v644
+    block184: DecrefValueRegion v645
+    block184: DecrefValueRegion v648
+    block183: DecrefValueRegion v656
+    block225: DecrefValueRegion v741
+    block225: DecrefRegion s9
+    block225: DecrefValueRegion v746
+    block228: IncrefValueRegion v749
+    block228: DecrefValueRegion v750
+    block228: DecrefValueRegion v753
+    block251: DecrefValueRegion v810
+    block251: DecrefValueRegion v812
+    block251: DecrefRegion s10
+    block251: DecrefRegion s11
+    block251: DecrefValueRegion v817
+    block254: IncrefValueRegion v820
+    block254: DecrefValueRegion v821
+    block254: DecrefValueRegion v824
+    block253: DecrefValueRegion v832
+    block302: DecrefValueRegion v925
+    block302: DecrefRegion s12
+    block302: DecrefValueRegion v930
+    block305: IncrefValueRegion v933
+    block305: DecrefValueRegion v934
+    block305: DecrefValueRegion v937
+    block330: DecrefValueRegion v995
+    block330: DecrefRegion s13
+    block330: DecrefValueRegion v1000
+    block333: IncrefValueRegion v1003
+    block333: DecrefValueRegion v1004
+    block333: DecrefValueRegion v1007
+    block377: DecrefValueRegion v1096
+    block377: DecrefValueRegion v1098
+    block377: DecrefRegion s14
+    block377: DecrefRegion s15
+    block377: DecrefValueRegion v1103
+    block380: IncrefValueRegion v1106
+    block380: DecrefValueRegion v1107
+    block380: DecrefValueRegion v1110
+    block66: DecrefValueRegion v1119
+    block66: DecrefValueRegion v1121
+    block66: DecrefValueRegion v1123
+    block66: DecrefValueRegion v1125
+    block66: DecrefValueRegion v1127
+    block384: DecrefValueRegion v1178
+    block384: DecrefValueRegion v1189
+    block384: DecrefValueRegion v1191
+    block384: DecrefValueRegion v1193
+    block384: DecrefValueRegion v1195
+    block384: DecrefValueRegion v1197
+    block384: DecrefValueRegion v1206
+    block384: DecrefValueRegion v1209
+    block402: IncrefRegion s16
+    block405: DecrefValueRegion v1235
+    block408: DecrefValueRegion v1246
+    block408: DecrefValueRegion v1248
+    block410: DecrefValueRegion v1259
+    block410: DecrefValueRegion v1261
+    block420: DecrefValueRegion v1292
+    block420: DecrefRegion s17
+    block420: DecrefValueRegion v1297
+    block423: IncrefValueRegion v1300
+    block423: DecrefValueRegion v1301
+    block423: DecrefValueRegion v1304
+    block398: DecrefValueRegion v1311
+    block65: DecrefValueRegion v1317
+    block428: DecrefValueRegion v1338
+    block428: DecrefValueRegion v1341
+    block429: DecrefValueRegion v1349
+    block425: DecrefValueRegion v1353
+    block425: DecrefValueRegion v1363
+    block425: DecrefValueRegion v1373
+    block434: DecrefValueRegion v1392
+    block434: DecrefValueRegion v1397
+    block434: DecrefRegion s18
+    block434: DecrefValueRegion v1410
+    block434: DecrefRegion s19
+    block436: IncrefValueRegion v1413
+    block436: DecrefValueRegion v1414
+    block435: DecrefValueRegion v1417
+    block435: DecrefValueRegion v1419
+    block435: DecrefValueRegion v1421
+    block435: DecrefValueRegion v1438
+    block435: DecrefValueRegion v1443
+    block435: DecrefValueRegion v1446
+    block435: DecrefValueRegion v1452
+    block435: DecrefValueRegion v1455
+    block435: IncrefValueRegion v1457

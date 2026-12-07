@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-05
 //! The walk's arms for a mutable store and a capture cell: reserve the shell, then fill it through the store funnels.
 //!
 //! docs/impl/send/walk.md
@@ -58,8 +58,9 @@ pub(super) fn copy_store(
         }
         // Bytes name no value, so these copy whole.
         HeapObject::LStringMut { data, .. } => {
-            let bytes = data.try_read().ok_or_else(borrowed)?.to_vec();
-            build::string_mut_with_traits(heap, &bytes, carried, region)
+            let text = String::from_utf8(data.try_read().ok_or_else(borrowed)?.to_vec())
+                .expect("an @string holds UTF-8");
+            build::string_mut_with_traits(heap, &text, carried, region)
         }
         HeapObject::LBytesMut { data, .. } => {
             let bytes = data.try_read().ok_or_else(borrowed)?.to_vec();

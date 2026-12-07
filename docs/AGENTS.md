@@ -26,6 +26,7 @@ Up: [..](../AGENTS.md)
 - [errors.md](errors.md) — **Error Handling** Errors in Elle are values signaled via fibers.
 - [ffi.md](ffi.md) — **FFI** Elle calls C functions through libffi, with keyword type descriptors, reified signatures and explicit marshalling.
 - [fmt.md](fmt.md) — **elle fmt** Opinionated code formatter for Elle.
+- [format.md](format.md) — **Formatting** `string/format` fills the placeholders of a template with values, by position or by name.
 - [functions.md](functions.md) — **Functions** How to make, call, compose and inspect functions, and how deep recursion may go.
 - [include.md](include.md) — **Including a file** `include-file` splices a file's forms in place of the include, wherever the expander meets it.
 - [intrinsics.md](intrinsics.md) — **Intrinsics** Intrinsics are silent bytecode operations prefixed with `%`.

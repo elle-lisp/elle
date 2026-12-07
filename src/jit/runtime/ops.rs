@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-05
 //! The JIT's runtime helpers for the type tests and the intrinsic data operations.
 //!
 //! docs/impl/jit.md
@@ -125,13 +125,8 @@ pub extern "C" fn elle_jit_length(
         b.len()
     } else if let Some(b) = v.bytes_mut_read() {
         b.len()
-    } else if let Some(r) = v.with_string(|s| crate::segment::grapheme_count(s, gen)) {
-        r
-    } else if let Some(b) = v.string_mut_read() {
-        crate::segment::grapheme_count(
-            std::str::from_utf8(&b).expect("%length: @string invalid UTF-8"),
-            gen,
-        )
+    } else if let Some(n) = v.with_text(|s| crate::segment::grapheme_count(s, gen)) {
+        n
     } else {
         panic!("%length: unsupported type {}", v.type_name())
     };

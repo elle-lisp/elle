@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-06
 //! The intrinsic operand proofs: prove-or-reject, per docs/intrinsics.md.
 //!
 //! A `%`-intrinsic in call position is a compile-time type-checked request for
@@ -39,7 +39,7 @@ mod walk;
 // Sibling submodules reach these declarative/per-site helpers through the
 // root's `super::*`; the entry point below reaches `walk`.
 use check::check_op;
-use table::{op_contract, Contract, ARRAY_FAMILY, STRUCT_FAMILY};
+use table::{op_contract, Contract, ARRAY_FAMILY, STRING_FAMILY, STRUCT_FAMILY};
 use walk::walk;
 
 /// Nonzero-divisor flow environment: bindings proven ≠ 0 on the current path.
@@ -110,4 +110,39 @@ pub(super) fn check_intrinsic_operand_proofs(
         &mut env,
         &FxHashSet::default(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::signals::Signal;
+
+    /// A bare `%`-op checks its arguments at run time, so its native declares
+    /// `:error` exactly when its op carries an obligation. The counter-factual:
+    /// a native that declares silence while it can raise makes every call
+    /// through its value silent, and a misuse there ends the program with a
+    /// broken proof instead of a catchable error.
+    #[test]
+    fn each_native_declares_error_exactly_when_its_op_has_an_obligation() {
+        let mut ops = 0;
+        for def in crate::primitives::registration::canonical_defs() {
+            if !def.name.starts_with('%') || def.name.len() == 1 {
+                continue;
+            }
+            let op = IntrinsicOp::from_name(def.name)
+                .unwrap_or_else(|| panic!("{} is a %-native with no op", def.name));
+            let declared = if has_obligation(op) {
+                Signal::errors()
+            } else {
+                Signal::silent()
+            };
+            assert_eq!(
+                def.signal, declared,
+                "{} declares the wrong signal",
+                def.name
+            );
+            ops += 1;
+        }
+        assert!(ops >= 70, "only {ops} %-natives are registered");
+    }
 }

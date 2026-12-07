@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-05
 //! The ergonomic `ctx.*` allocation surface: one constructor per heap type,
 //! each born on the ctx's heap in the ctx's own region.
 //! docs/impl/region/ctx.md
@@ -67,10 +67,11 @@ ctx_ctors! {
     lbox (value: Value);
     /// Allocate a compiler capture cell into the call's region.
     capture_cell (value: Value, origin: crate::value::heap::CellOrigin);
-    /// Allocate a mutable `@string` into the call's region.
-    string_mut (bytes: Vec<u8>);
+    /// Allocate a mutable `@string` into the call's region. It takes text, so
+    /// an `@string` holds valid UTF-8 from the moment it exists.
+    string_mut (text: String);
     /// Allocate a mutable `@string` carrying `traits` into the call's region.
-    string_mut_with_traits (bytes: &[u8], traits: Value);
+    string_mut_with_traits (text: &str, traits: Value);
     /// Allocate immutable bytes into the call's region.
     bytes (data: Vec<u8>);
     /// Allocate `len` zero bytes into the call's region, with no Rust buffer

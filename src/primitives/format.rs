@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-05
 //! The `string/format` primitive: it parses the template, then substitutes positional or named arguments.
 //!
 //! src/primitives/format/overview.md
@@ -22,20 +22,9 @@ pub(crate) fn prim_string_format(
     args: &[Value],
 ) -> (SignalBits, Value) {
     // Template is the first argument — arity enforced by VM (AtLeast(1))
-    let template = match args[0].with_string(|s| s.to_string()) {
-        Some(s) => s,
-        None => {
-            return (
-                SIG_ERROR,
-                ctx.error(
-                    "type-error",
-                    format!(
-                        "string/format: template must be string, got {}",
-                        args[0].type_name()
-                    ),
-                ),
-            );
-        }
+    let template = match crate::primitives::string::as_text(&args[0], "string/format", ctx) {
+        Ok(text) => text,
+        Err(e) => return e,
     };
 
     // Parse placeholders

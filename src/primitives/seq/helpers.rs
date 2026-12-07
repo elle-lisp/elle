@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-12-05
 //! Container dispatch and result-building helpers shared by seq operations.
 //!
 //! docs/impl/region/ctx.md
@@ -42,21 +42,13 @@ where
 }
 
 /// Run `f` over a string's text, whether immutable or @mutable.
-/// Returns None for non-string types and for @strings with invalid UTF-8.
+/// Returns None for non-string types.
 pub(super) fn with_text<F, R>(val: &Value, f: F) -> Option<R>
 where
     F: FnOnce(&str, bool) -> R,
 {
-    // Check immutable string via HeapTag to avoid consuming f in with_string
-    if val.is_string() {
-        return val.with_string(|s| f(s, false));
-    }
-    if let Some(bytes) = val.string_mut_read() {
-        if let Ok(s) = std::str::from_utf8(&bytes) {
-            return Some(f(s, true));
-        }
-    }
-    None
+    let mutable = val.is_string_mut();
+    val.with_text(|s| f(s, mutable))
 }
 
 /// Run `f` over byte content, whether immutable or @mutable.
@@ -85,7 +77,7 @@ pub(super) fn make_array(elems: Vec<Value>, mutable: bool, ctx: &mut NativeCtx) 
 /// Build a string Value, preserving mutability.
 pub(super) fn make_string(s: String, mutable: bool, ctx: &mut NativeCtx) -> Value {
     if mutable {
-        ctx.string_mut(s.into_bytes())
+        ctx.string_mut(s)
     } else {
         ctx.string(s)
     }

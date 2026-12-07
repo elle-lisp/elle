@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-05
 //! `get` — the polymorphic read, one arm per collection shape.
 //!
 //! docs/structs.md
@@ -60,8 +60,8 @@ pub(crate) fn prim_get(
         }
     }
 
-    // @string (mutable string — indexed by grapheme cluster position)
-    if let Some(bytes) = args[0].string_mut_read() {
+    // A string or an @string, indexed by grapheme cluster position
+    if args[0].is_string() || args[0].is_string_mut() {
         let index = match args[1].as_int() {
             Some(i) => i,
             None => {
@@ -70,38 +70,28 @@ pub(crate) fn prim_get(
                     ctx.error(
                         "type-error",
                         format!(
-                            "get: @string index must be integer, got {}",
+                            "get: {} index must be integer, got {}",
+                            args[0].type_name(),
                             args[1].type_name()
                         ),
                     ),
                 )
             }
         };
-        let s = match std::str::from_utf8(&bytes) {
-            Ok(s) => s,
-            Err(e) => {
-                return (
-                    SIG_ERROR,
-                    ctx.error(
-                        "encoding-error",
-                        format!("get: @string contains invalid UTF-8: {}", e),
-                    ),
-                )
-            }
-        };
         let gen = ctx.unicode_generation();
-        if index >= 0 {
-            match crate::segment::graphemes(s, gen).nth(index as usize) {
-                Some(g) => return (SIG_OK, ctx.string(g)),
-                None => return (SIG_OK, default),
-            }
-        } else {
-            let graphemes: Vec<&str> = crate::segment::graphemes(s, gen).collect();
-            match resolve_index(index, graphemes.len()) {
-                Some(i) => return (SIG_OK, ctx.string(graphemes[i])),
-                None => return (SIG_OK, default),
-            }
-        }
+        let found = args[0]
+            .with_text(|s| {
+                if index >= 0 {
+                    crate::segment::graphemes(s, gen)
+                        .nth(index as usize)
+                        .map(|g| ctx.string(g))
+                } else {
+                    let graphemes: Vec<&str> = crate::segment::graphemes(s, gen).collect();
+                    resolve_index(index, graphemes.len()).map(|i| ctx.string(graphemes[i]))
+                }
+            })
+            .expect("a string or an @string");
+        return (SIG_OK, found.unwrap_or(default));
     }
 
     // Bytes (immutable binary data — indexed by byte position)
@@ -168,42 +158,6 @@ pub(crate) fn prim_get(
                 );
             }
         }
-    }
-
-    // String (immutable grapheme cluster sequence)
-    if args[0].is_string() {
-        let gen = ctx.unicode_generation();
-        return args[0]
-            .with_string(|s| {
-                let index = match args[1].as_int() {
-                    Some(i) => i,
-                    None => {
-                        return (
-                            SIG_ERROR,
-                            ctx.error(
-                                "type-error",
-                                format!(
-                                    "get: string index must be integer, got {}",
-                                    args[1].type_name()
-                                ),
-                            ),
-                        )
-                    }
-                };
-                if index >= 0 {
-                    match crate::segment::graphemes(s, gen).nth(index as usize) {
-                        Some(g) => (SIG_OK, ctx.string(g)),
-                        None => (SIG_OK, default),
-                    }
-                } else {
-                    let graphemes: Vec<&str> = crate::segment::graphemes(s, gen).collect();
-                    match resolve_index(index, graphemes.len()) {
-                        Some(i) => (SIG_OK, ctx.string(graphemes[i])),
-                        None => (SIG_OK, default),
-                    }
-                }
-            })
-            .unwrap();
     }
 
     // Struct (mutable keyed collection)

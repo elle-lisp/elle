@@ -442,15 +442,24 @@
 ;; `@array`/`@struct`/`@set` `-mut` arms); the immutable `:string` and both `:bytes`
 ;; arms keep the polymorphic `%string-push`/`%bytes-push` (no monomorphic `@bytes`
 ;; byte-copy variant exists yet); the `_` fallbacks keep the polymorphic
-;; `%array-push`/`%put`.
+;; `%array-push`/`%put`. The two string arms test `string/joins?` before the op,
+;; because a push must leave the last grapheme as it was (docs/strings.md).
 
 (defn push [coll val]
-  "Append val to coll. Mutates @array/@string/@bytes in place; returns new collection for immutable types."
+  "Append val to coll. Mutates @array/@string/@bytes in place; returns new collection for immutable types. A string value that joins the last grapheme of a string emits an :argument-error (string/joins?)."
   (match (type-of coll)
     :array (%push-array coll val)
     :@array (%push-array-mut coll val)
-    :string (%string-push coll val)
-    :@string (%string-push-mut coll val)
+    :string
+      (if (and (string? val) (string/joins? coll val))
+        (error {:error :argument-error
+                :message "push: the value joins the last grapheme of the string"})
+        (%string-push coll val))
+    :@string
+      (if (and (string? val) (string/joins? coll val))
+        (error {:error :argument-error
+                :message "push: the value joins the last grapheme of the string"})
+        (%string-push-mut coll val))
     :bytes (%bytes-push coll val)
     :@bytes (%bytes-push coll val)
     _
@@ -528,6 +537,45 @@
       (error {:error :type-error
               :message (string "pop: expected a mutable @array, @string, or @bytes, got "
                                (type coll))})))
+
+;; The validating reads by byte offset. Each refuses what its intrinsic answers
+;; for, a negative offset, then reaches `%grapheme-at` or `%grapheme-end` in the
+;; arm that proves its string (docs/strings.md).
+(defn string/grapheme-at [s offset]
+  "The grapheme that holds the byte at an offset of a string or @string, or nil at or past the end. It segments that grapheme alone. A negative offset emits an :argument-error."
+  (when (%not (%int? offset))
+    (error {:error :type-error
+            :message (string "string/grapheme-at: expected an integer offset, got "
+                             (type offset))}))
+  (when (%lt offset 0)
+    (error {:error :argument-error
+            :message (string "string/grapheme-at: offset must not be negative, got "
+                             offset)}))
+  (match (type-of s)
+    :string (%grapheme-at s offset)
+    :@string (%grapheme-at s offset)
+    _
+      (error {:error :type-error
+              :message (string "string/grapheme-at: expected string or @string, got "
+                               (type s))})))
+
+(defn string/grapheme-end [s offset]
+  "The byte offset where the grapheme that holds an offset of a string or @string ends, or the size at or past the end. A negative offset emits an :argument-error."
+  (when (%not (%int? offset))
+    (error {:error :type-error
+            :message (string "string/grapheme-end: expected an integer offset, got "
+                             (type offset))}))
+  (when (%lt offset 0)
+    (error {:error :argument-error
+            :message (string "string/grapheme-end: offset must not be negative, got "
+                             offset)}))
+  (match (type-of s)
+    :string (%grapheme-end s offset)
+    :@string (%grapheme-end s offset)
+    _
+      (error {:error :type-error
+              :message (string "string/grapheme-end: expected string or @string, got "
+                               (type s))})))
 
 ;; ── Derived predicates and numeric helpers ───────────────────────────
 
@@ -759,7 +807,26 @@
       m (m coll f)
       (trait/iterable? coll)
         (trait/rebuild coll (map f (trait/elements coll)))
-      (or (array? coll) (string? coll) (bytes? coll))
+      (string? coll)
+        ; get on a string counts from the first byte, so the walk keeps a byte
+        ; offset, as each does (docs/loops.md). Each arm proves one kind of
+        ; string, so the intrinsics read it unchecked.
+        (let [@at 0
+              acc @[]]
+          (match (type-of coll)
+            :string
+              (begin
+                (while (< at (string/size-of coll))
+                  (push acc (f (%grapheme-at coll at)))
+                  (assign at (%grapheme-end coll at)))
+                (freeze acc))
+            :@string
+              (begin
+                (while (< at (string/size-of coll))
+                  (push acc (f (%grapheme-at coll at)))
+                  (assign at (%grapheme-end coll at)))
+                acc)))
+      (or (array? coll) (bytes? coll))
         ; A mutable collection's length is read on every step, since f may push
         ; or pop; an immutable one's cannot change (docs/loops.md).
         (let* [len (length coll)
@@ -797,7 +864,26 @@
       m (m coll p)
       (trait/iterable? coll)
         (trait/rebuild coll (filter p (trait/elements coll)))
-      (or (array? coll) (string? coll) (bytes? coll))
+      (string? coll)
+        ; Stepped by a byte offset, as map steps.
+        (let [@at 0
+              acc @[]]
+          (match (type-of coll)
+            :string
+              (begin
+                (while (< at (string/size-of coll))
+                  (let [item (%grapheme-at coll at)]
+                    (when (p item) (push acc item)))
+                  (assign at (%grapheme-end coll at)))
+                (freeze acc))
+            :@string
+              (begin
+                (while (< at (string/size-of coll))
+                  (let [item (%grapheme-at coll at)]
+                    (when (p item) (push acc item)))
+                  (assign at (%grapheme-end coll at)))
+                acc)))
+      (or (array? coll) (bytes? coll))
         ; Read as map reads it: live for a mutable collection.
         (let* [len (length coll)
                live (mutable? coll)
@@ -2640,32 +2726,28 @@
        A join that arrives later loses nothing: `get-completion` re-derives
        the status from the fiber's own, which is what `retire-fiber` already
        relies on for every fiber it drops at completion."
-        (each [id _] in (pairs pending)
-          (del pending id))
-        (each [f _] in (pairs fiber-io)
-          (del fiber-io f))
-        (each [f _] in (pairs fiber-park)
-          (del fiber-park f))
-        (each [f _] in (pairs fiber-join)
-          (del fiber-join f))
-        (each [f _] in (pairs waiters)
-          (del waiters f))
-        (each [f _] in (pairs select-sets)
-          (del select-sets f))
-        (each [f _] in (pairs completed)
-          (del completed f))
-        (each [k _] in (pairs park-queues)
-          (del park-queues k))
-        (each [id _] in (pairs forwarded-pending)
-          (del forwarded-pending id))
-        (each [f _] in (pairs aborting)
-          (del aborting f))
-        (each f in (->array joined)
-          (del joined f))
-        (each f in (->array entry-fibers)
-          (del entry-fibers f))
-        (each f in (->array scheduler-killed)
-          (del scheduler-killed f))
+        ; One loop per helper, not one per table: each `each` expands in
+        ; place, and a function of a dozen expansions costs the WASM tier's
+        ; compile gigabytes (docs/impl/wasm.md).
+        (defn forget-keys [table]
+          (each [k _] in (pairs table)
+            (del table k)))
+        (defn forget-members [members]
+          (each m in (->array members)
+            (del members m)))
+        (forget-keys pending)
+        (forget-keys fiber-io)
+        (forget-keys fiber-park)
+        (forget-keys fiber-join)
+        (forget-keys waiters)
+        (forget-keys select-sets)
+        (forget-keys completed)
+        (forget-keys park-queues)
+        (forget-keys forwarded-pending)
+        (forget-keys aborting)
+        (forget-members joined)
+        (forget-members entry-fibers)
+        (forget-members scheduler-killed)
         (while (> (length runnable) 0) (dequeue)))
 
       (defn report []
@@ -3557,6 +3639,8 @@
    :add add
    :del del
    :pop pop
+   :string/grapheme-at string/grapheme-at
+   :string/grapheme-end string/grapheme-end
    :map map
    :filter filter
    :fold fold

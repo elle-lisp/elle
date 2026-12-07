@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-05
 //! Type-introspection opcodes: the `is-*` predicates, and the queries `type-of`,
 //! `length`, `identical?`, `ne` and `bit-not`.
 //!
@@ -252,13 +252,8 @@ pub(crate) fn handle_length(vm: &mut VM) {
         b.len()
     } else if let Some(b) = val.bytes_mut_read() {
         b.len()
-    } else if let Some(r) = val.with_string(|s| crate::segment::grapheme_count(s, gen)) {
-        r
-    } else if let Some(b) = val.string_mut_read() {
-        crate::segment::grapheme_count(
-            std::str::from_utf8(&b).expect("%length: @string invalid UTF-8"),
-            gen,
-        )
+    } else if let Some(n) = val.with_text(|s| crate::segment::grapheme_count(s, gen)) {
+        n
     } else {
         panic!("%length: unsupported type {}", val.type_name())
     };

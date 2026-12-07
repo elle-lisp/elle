@@ -1,4 +1,4 @@
-// audited: 2026-11-16
+// audited: 2026-12-05
 //! Compile-time templates for heap literals, each materialized fresh into its literal's region on every run.
 //!
 //! docs/impl/region/model.md
@@ -150,7 +150,7 @@ impl ConstTemplate {
             }
 
             ConstTemplate::String(s) => build::string(heap, s, region),
-            ConstTemplate::StringMut(s) => build::string_mut(heap, s.as_bytes().to_vec(), region),
+            ConstTemplate::StringMut(s) => build::string_mut(heap, s.to_string(), region),
             ConstTemplate::Pair(car, cdr) => {
                 let first = car.materialize(heap, region, symbols.as_deref_mut());
                 let rest = cdr.materialize(heap, region, symbols);

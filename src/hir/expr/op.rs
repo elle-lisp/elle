@@ -1,3 +1,8 @@
+// audited: 2026-12-06
+//! The `%`-intrinsic ops: each one's source name and arity, and how it lowers and allocates.
+//!
+//! docs/intrinsics.md
+
 /// Known %-intrinsic operations with fixed type/alloc/escape behavior.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum IntrinsicOp {
@@ -30,7 +35,7 @@ pub enum IntrinsicOp {
     BitNot,
     Shl,
     Shr,
-    // Comparison (missing)
+    // Comparison: not-equal
     Ne,
     // Type predicates
     IsNil,
@@ -54,52 +59,35 @@ pub enum IntrinsicOp {
     Length,
     Get,
     Put,
-    /// Monomorphic struct/array put, immutable input: fresh immutable twin
-    /// (`%put-struct` / `%put-array`). Precise `Struct`/`Array` return + `Fresh`
-    /// effect, distinct from the polymorphic `%put`.
+    /// `%put-struct` / `%put-array`: put into an immutable container, answering
+    /// a fresh twin, with the precise return the polymorphic `%put` lacks.
     PutStruct,
     PutArray,
-    /// Monomorphic struct/array put, mutable input: in-place funnel store returning
-    /// arg0 (`%put-struct-mut` / `%put-array-mut`, `MutableStruct`/`MutableArray`).
-    /// `-mut` is valid only on a proven mutable container (the monomorphization
-    /// contract).
+    /// `%put-struct-mut` / `%put-array-mut`: store in place, answering arg0. A
+    /// `-mut` op is valid only on a proven mutable container.
     PutStructMut,
     PutArrayMut,
-    /// Monomorphic set add: `%add-set` inserts into an immutable set, returning a
-    /// fresh `Set`; `%add-set-mut` inserts into a mutable `@set` in place, returning
-    /// it. Both share the polymorphic `add`/`prim_add` runtime body (which freezes
-    /// the element and dispatches on the container's runtime mutability); the precise
-    /// `Set`/`MutableSet` return is the monomorphization win. These are the silent
-    /// funnel natives the stdlib `add` type-dispatch wrapper lowers to on a proven
-    /// set — the set-family peer of `%put-*`/`%push-*`.
+    /// `%add-set` adds to an immutable set and answers a fresh `Set`;
+    /// `%add-set-mut` adds to an `@set` in place and answers it. Both run the
+    /// polymorphic `add` body; the stdlib `add` reaches them on a proven set.
     AddSet,
     AddSetMut,
     Del,
-    /// Monomorphic struct/set remove, immutable input: fresh immutable twin without
-    /// the key/element (`%del-struct` / `%del-set`, `Struct`/`Set`). The immutable
-    /// case of the polymorphic `%del`, made a distinct op so it carries a precise
-    /// return type — its container is genuinely dead in the arm (a fresh copy is
-    /// returned), so it gets its ordinary `decref_point`.
+    /// `%del-struct` / `%del-set`: remove from an immutable container, answering
+    /// a fresh twin. Its container is dead in the arm, so it keeps its ordinary
+    /// `decref_point`.
     DelStruct,
     DelSet,
-    /// Monomorphic struct/set remove, mutable input: in-place remove returning arg0
-    /// (`%del-struct-mut` / `%del-set-mut`, `MutableStruct`/`MutableSet`). The `-mut`
-    /// variant is valid only on a proven mutable container (the monomorphization
-    /// contract). It returns its container pass-through, the remove-half peer of
-    /// `%put-*-mut`/`%add-set-mut`, so the dispatch wrapper's container compensation
-    /// covers it (`RegionInfo::funnel_container_sites`).
+    /// `%del-struct-mut` / `%del-set-mut`: remove in place, answering arg0, so
+    /// the dispatch wrapper's container compensation covers it
+    /// (`RegionInfo::funnel_container_sites`).
     DelStructMut,
     DelSetMut,
     Has,
     Push,
-    /// Monomorphic array push, immutable input: `%push-array` — returns a fresh
-    /// immutable `Array` twin (the polymorphic `%array-push`'s immutable case made
-    /// a distinct op so it can carry a precise `Array` return type / `Fresh` effect).
+    /// `%push-array`: push onto an immutable array, answering a fresh `Array`.
     PushArray,
-    /// Monomorphic array push, mutable input: `%push-array-mut` — in-place funnel
-    /// store, returns arg0 (`MutableArray`). The mutability the name pins is the
-    /// monomorphization contract: the `-mut` variant is
-    /// only valid on a proven `@array`.
+    /// `%push-array-mut`: push onto an `@array` in place, answering arg0.
     PushArrayMut,
     Pop,
     /// Monomorphic `@string` pop: `%pop-string` — remove and return the last
@@ -118,6 +106,13 @@ pub enum IntrinsicOp {
     StringPushMut,
     /// Append byte to @bytes (or create new bytes).
     BytesPush,
+    /// The grapheme that holds a byte offset of a string or @string (a FRESH
+    /// string), or nil before the start or at or past the end: `%grapheme-at`.
+    /// No opcode reads a grapheme, so it lowers to a call on its native.
+    GraphemeAt,
+    /// The byte offset where that grapheme ends (an immediate int): 0 before the
+    /// start, the size at or past the end. `%grapheme-end`, a native call too.
+    GraphemeEnd,
     // Mutability
     Freeze,
     Thaw,
@@ -126,6 +121,27 @@ pub enum IntrinsicOp {
 }
 
 impl IntrinsicOp {
+    /// The op a call node is a call-position site of: a call whose callee is
+    /// the `%`-primitive binding itself, over operands it names one by one.
+    /// Only `(%op …)` written in call position builds that node, since a call
+    /// through the op's value calls another binding. The contract gate proves
+    /// such a site or refuses the program (src/hir/typeinfer/contract.rs), so
+    /// the site raises nothing, whatever its native declares for a misuse.
+    pub fn of_site(
+        func: &super::Hir,
+        args: &[super::CallArg],
+        arena: &crate::hir::arena::BindingArena,
+    ) -> Option<Self> {
+        let super::HirKind::Var(b) = &func.kind else {
+            return None;
+        };
+        let binding = arena.get(*b);
+        if !binding.is_primitive || args.iter().any(|a| a.spliced) {
+            return None;
+        }
+        Self::from_name(crate::primitives::registration::static_name(binding.name)?)
+    }
+
     /// Name as it appears in source code (with % prefix).
     pub fn name(self) -> &'static str {
         match self {
@@ -194,6 +210,8 @@ impl IntrinsicOp {
             Self::StringPush => "%string-push",
             Self::StringPushMut => "%string-push-mut",
             Self::BytesPush => "%bytes-push",
+            Self::GraphemeAt => "%grapheme-at",
+            Self::GraphemeEnd => "%grapheme-end",
             Self::Freeze => "%freeze",
             Self::Thaw => "%thaw",
             Self::Identical => "%identical?",
@@ -268,6 +286,8 @@ impl IntrinsicOp {
             "%string-push" => Some(Self::StringPush),
             "%string-push-mut" => Some(Self::StringPushMut),
             "%bytes-push" => Some(Self::BytesPush),
+            "%grapheme-at" => Some(Self::GraphemeAt),
+            "%grapheme-end" => Some(Self::GraphemeEnd),
             "%freeze" => Some(Self::Freeze),
             "%thaw" => Some(Self::Thaw),
             "%identical?" => Some(Self::Identical),
@@ -340,6 +360,8 @@ impl IntrinsicOp {
             | Self::StringPush
             | Self::StringPushMut
             | Self::BytesPush
+            | Self::GraphemeAt
+            | Self::GraphemeEnd
             | Self::Identical => (2, 2),
             Self::Put
             | Self::PutStruct
@@ -357,8 +379,8 @@ impl IntrinsicOp {
     /// this HIR node. `Put`/`Del` mutate the input collection
     /// in place; `Get`/`Length`/`TypeOf` return a value or
     /// immediate that already lives somewhere (or doesn't need a
-    /// region at all); see the Intrinsic walk in `regions.rs` for
-    /// how those flow.
+    /// region at all); see the Intrinsic walk in
+    /// src/hir/region/infer/walk/intrinsic.rs for how those flow.
     pub fn allocates(self) -> bool {
         matches!(self, Self::Pair | Self::Freeze | Self::Thaw)
     }
@@ -367,9 +389,11 @@ impl IntrinsicOp {
     /// inline opcode (docs/intrinsics.md § Lowering)? The storing, removing,
     /// and copying ops ride the escape-correct native path: their region
     /// accounting (cross-region edge recording, call-result regions, `%pop`'s
-    /// moved-out element) lives in the natives. The analyzer routes a
-    /// call-position use of these through `analyze_call` to the registered
-    /// NativeFn; everything else becomes an `Intrinsic` opcode node.
+    /// moved-out element) lives in the natives. `%grapheme-at` and
+    /// `%grapheme-end` ride it too, since no opcode reads a grapheme. The
+    /// analyzer routes a call-position use of these through `analyze_call` to
+    /// the registered NativeFn; everything else becomes an `Intrinsic` opcode
+    /// node.
     pub fn routes_native_funnel(self) -> bool {
         matches!(
             self,
@@ -396,6 +420,8 @@ impl IntrinsicOp {
                 | Self::PopBytes
                 | Self::Freeze
                 | Self::Thaw
+                | Self::GraphemeAt
+                | Self::GraphemeEnd
         )
     }
 
@@ -407,7 +433,7 @@ impl IntrinsicOp {
     /// `emit_alloc`/`DecrefRegion` model used by the *unconditionally*-
     /// allocating `%pair`/`%freeze`/`%thaw`. These ops
     /// mint their region inside the opcode handler and pass-through-retain
-    /// (`src/vm/types.rs::run_alloc_intrinsic`); the region walk marks the
+    /// (`run_alloc_intrinsic` in src/vm/types/intrinsic.rs); the region walk marks the
     /// result a `call_result_region`, and `Hir::allocates` reports `true` so
     /// ANF names the result — without that synthetic binding the result has no
     /// slot and its `DecrefValueRegion` is orphaned when the value is consumed

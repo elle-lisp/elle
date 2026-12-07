@@ -1,4 +1,4 @@
-// audited: 2026-10-23
+// audited: 2026-12-05
 //! The default traitsets' method structs, the immutable tables that hold them, and the native methods they name.
 //!
 //! docs/traits.md
@@ -351,7 +351,7 @@ pub(super) fn trait_coll_empty_new(
         return (SIG_OK, ctx.string(""));
     }
     if coll.is_string_mut() {
-        return (SIG_OK, ctx.string_mut(vec![]));
+        return (SIG_OK, ctx.string_mut(String::new()));
     }
     if coll.as_bytes().is_some() {
         return (SIG_OK, ctx.bytes(vec![]));

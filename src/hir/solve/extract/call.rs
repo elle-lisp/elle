@@ -1,11 +1,11 @@
-// audited: 2026-11-09
+// audited: 2026-12-06
 //! How a call becomes facts: its arguments, its callee's variable, and the calls the analyzer leaves uncharged.
 //!
 //! docs/impl/solver.md
 
 use super::{AVal, CallSite, Extractor, PendingExportCall};
 use crate::hir::solve::model::{bit_positions, SiteId, VarId, VarKey};
-use crate::hir::{CallArg, Hir, HirKind};
+use crate::hir::{CallArg, Hir, HirKind, IntrinsicOp};
 use crate::value::fiber::SignalBits;
 
 impl<'a> Extractor<'a> {
@@ -19,6 +19,11 @@ impl<'a> Extractor<'a> {
             let v = self.aval(&a.expr);
             let v = self.var_of(v);
             self.model.facts.arg.insert((site, i as u32, v));
+        }
+        // A call-position `%`-op site raises nothing: the contract gate proves it
+        // or refuses the program, and the analyzer charges it nothing.
+        if IntrinsicOp::of_site(func, args, self.unit.arena).is_some() {
+            return;
         }
         let callee = self.aval(func);
         // A collection literal and a qualified name build a call whose signal

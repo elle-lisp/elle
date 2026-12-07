@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-06
 //! Value accessors for extracting typed data from Values.
 //!
 //! docs/impl/values.md
@@ -80,6 +80,23 @@ impl Value {
     #[inline]
     pub fn with_string<R>(&self, f: impl FnOnce(&str) -> R) -> Option<R> {
         self.as_str().map(f)
+    }
+
+    /// Read the text of a string or an `@string` through `f`. `None` for every
+    /// other value. An `@string` stays borrowed until `f` returns, so `f` must
+    /// not write to it. The read costs nothing per byte: an `@string` is built
+    /// from text and written only through `string_splice`, which keeps it UTF-8.
+    pub fn with_text<R>(&self, f: impl FnOnce(&str) -> R) -> Option<R> {
+        if let Some(text) = self.as_str() {
+            return Some(f(text));
+        }
+        let bytes = self.string_mut_read()?;
+        // SAFETY: every @string is built from text (`build::string_mut`) and
+        // written only through `arena::string_splice`, which splices text at
+        // code point boundaries, so its bytes are valid UTF-8. A check here
+        // would read the whole store on every call, and a walk calls once per
+        // grapheme (tests/impl/string-walk-linear.lisp).
+        Some(f(unsafe { std::str::from_utf8_unchecked(&bytes) }))
     }
 
     /// Compare two string values lexicographically.

@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-05
 //! The sequence primitives: `first`, `second`, `rest`, `list`, `length`, `empty?`, `->array` and `->list`.
 //!
 //! docs/traits.md
@@ -182,7 +182,7 @@ primitive! {
     "rest" => prim_rest {
         signal: Signal::errors(),
         arity: Arity::Exact(1),
-        doc: "Get the rest of a sequence. Returns type-preserving empty for empty input.",
+        doc: "Get the rest of a sequence. Returns type-preserving empty for empty input. An immutable string's rest is a view, not a copy.",
         params: &["sequence"],
         category: "list",
         example: "(rest (list 1 2 3))",
