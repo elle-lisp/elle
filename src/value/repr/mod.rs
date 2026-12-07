@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-07
 //! The 16-byte tagged-union `Value`: its tags, its immediate predicates, and its scalar serde.
 //!
 //! docs/impl/values.md
@@ -21,6 +21,7 @@ mod accessors;
 pub(crate) use accessors::tag_type_name;
 mod constructors;
 pub(crate) mod eq;
+pub(crate) mod tag;
 mod traits;
 
 #[cfg(test)]
