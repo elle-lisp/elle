@@ -1,6 +1,6 @@
 # Region representation — id-spaces, per-execution model, layout
 
-<!-- audited: 2026-12-05 -->
+<!-- audited: 2026-12-07 -->
 
 Implementation-facing. How the compiler and runtime represent regions: the two
 id-spaces, the per-activation physical-region model, the page layout, and how an
@@ -114,8 +114,8 @@ execution, is [template.md](template.md).
 
 A per-thread page pool with size classes hands pages to regions on demand and
 takes them back when their region frees, by a count reaching zero or by its
-owner's subtree drop. A page released past the pool's `max_cached` bound is
-`munmap`ed at once. Regions never share pages (Rule 6). `RegionStore` holds one
+owner's subtree drop. [The page cache](pagecache.md) decides which of those
+pages the pool keeps. Regions never share pages (Rule 6). `RegionStore` holds one
 `Reclaim` per physical region: a count for a `Counted` region, an owner for an
 `Owned` one ([ownership.md](ownership.md)). One region per value, unmerged, is
 the baseline: it claims a page per allocation — correct but expensive. Two kinds of *merging* amortize that cost, both
@@ -184,9 +184,8 @@ Two consequences worth stating, because both are easy to get wrong:
 - **Do not discard the page's frames at claim.** `madvise(MADV_DONTNEED)` on a
   page about to be written hands memory back that the very next store faults
   straight in — a system call and a fault per claim, for no resident-memory
-  reduction. Cached bytes are bounded by the pool's `max_cached`, and a page
-  past that bound is `munmap`ed on release; that is where memory genuinely
-  returns to the OS.
+  reduction. Memory returns to the OS where [the page cache](pagecache.md)
+  unmaps a page.
 - **A page in the free list keeps its header.** A cached page still carries the
   `(region_id, generation, store)` stamp of the region that died on it, which
   is exactly what a pointer outliving that region finds: the ids match, the
