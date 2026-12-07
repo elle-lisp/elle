@@ -1,6 +1,6 @@
 # Warts
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-06 -->
 
 Where Elle surprises a programmer from another Lisp: the intentional differences,
 then the known limitations.
@@ -40,6 +40,8 @@ The three that shape whole programs are in [AGENTS.md](../AGENTS.md) and
 
 ## Known limitations
 
+- **A local binding does not shadow a macro.** A call through a macro's name
+  expands the macro, whatever binds the name ([macros.md](macros.md)).
 - **A macro cannot be exported from a module.** A module's `defmacro` is not a
   value its export struct can name ([macros.md](macros.md)).
 - **A macro cannot return an improper list.** The expander converts a macro's

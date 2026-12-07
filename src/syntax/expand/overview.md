@@ -1,12 +1,12 @@
 # syntax/expand
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-06 -->
 
 The expander: it turns each macro call into the form its transformer returns, with hygienic scopes, and lowers quasiquote to code.
 
 [Macros](../../../docs/macros.md) holds macros as a program writes them: hygiene,
-`syntax/<-datum`, `macro?`, `expand-macro`, `begin-for-syntax` and the
-prelude's macros. This file holds how the expander delivers them.
+`syntax/<-datum`, `macro?`, `expand-macro`, `begin-for-syntax` and how a
+form's head finds its macro. This file holds how the expander delivers them.
 
 The expander expands macros with hygiene, registers `defmacro`, lowers
 quasiquote, answers `macro?` and `expand-macro`, evaluates `begin-for-syntax`,
