@@ -34,20 +34,16 @@ TAG_CPOINTER (9)    raw C pointer address
 TAG_NATIVE_FN (10)  prim_id (index into the primitive registry)
 ```
 
-A **native-fn is an immediate**: its tag is below `TAG_HEAP_START`, and its
-payload is a `prim_id`. That is a dense `u32` index minted by `prim_id_of(def)`
-against the process-global
-[primitive registry](../../src/primitives/registry.rs), seeded from
-`ALL_TABLES` plus the ffi tables. `prim_def(id)` is the inverse, resolving a
-native-fn back to its `&'static PrimitiveDef`. Every native call resolves its
-def through `prim_def`, so `prim_def` takes no lock and never waits for a
-thread inside `prim_id_of`. Only `prim_id_of` locks, to find a def or to append
-one. A native-fn allocates nothing and belongs to no region
-(it is not heap, so `region_of` is `None`), and two native-fns are equal iff
-their `prim_id`s match. Because the identity is a position-stable index rather
-than a pointer, the immediate crosses to another thread unchanged, and every
-thread reads one registry. `prim_table_snapshot()` materializes an indexable
-table that agrees with these payloads, for the WASM host's dispatch.
+A **native-fn is an immediate**, and its payload is a `prim_id`: a dense `u32`
+index that `prim_id_of(def)` mints in the process-global
+[primitive registry](../../src/primitives/registry.rs). `prim_def(id)` is the
+inverse, resolving a native-fn back to its `&'static PrimitiveDef`. A
+native-fn allocates nothing and belongs to no region (it is not heap, so
+`region_of` is `None`), and two native-fns are equal iff their `prim_id`s
+match. Because the identity is a position-stable index rather than a pointer,
+the immediate crosses to another thread unchanged. `prim_table_snapshot()`
+materializes an indexable table that agrees with these payloads, for the WASM
+host's dispatch.
 
 ## Heap types
 
@@ -59,21 +55,21 @@ a reference-counted handle.
 ```text
 Tag                   HeapObject variant
 ──────────────────────────────────────────────────────────
-TAG_STRING_MUT (11)   LStringMut { data: ByteStore, traits }
 TAG_ARRAY (12)        LArray { elements: RegionSlice<Value>, traits }
-TAG_ARRAY_MUT (13)    LArrayMut { data: ArrayStore, traits }
+TAG_ARRAY_MUT (12|M)  LArrayMut { data: ArrayStore, traits }
 TAG_STRUCT (14)       LStruct { data: RegionSlice<(TableKey, Value)>, traits }
-TAG_STRUCT_MUT (15)   LStructMut { data: StructStore, traits }
+TAG_STRUCT_MUT (14|M) LStructMut { data: StructStore, traits }
 TAG_CONS (16)         Pair { first: Value, rest: Value, traits }
 TAG_CLOSURE (17)      Closure { closure: Closure, traits }
 TAG_BYTES (18)        LBytes { data: RegionSlice<u8>, traits }
-TAG_BYTES_MUT (19)    LBytesMut { data: ByteStore, traits }
+TAG_BYTES_MUT (18|M)  LBytesMut { data: ByteStore, traits }
 TAG_SET (20)          LSet { data: RegionSlice<Value>, traits }
-TAG_SET_MUT (21)      LSetMut { data: SetStore, traits }
+TAG_SET_MUT (20|M)    LSetMut { data: SetStore, traits }
 TAG_LBOX (22)         LBox { cell: CellStore, traits }
 TAG_FIBER (23)        Fiber { handle: FiberHandle, traits }
 TAG_SYNTAX (24)       Syntax { syntax: Syntax, traits }
 TAG_STRING (26)       LString { s: RegionSlice<u8>, traits }
+TAG_STRING_MUT (26|M) LStringMut { data: ByteStore, traits }
 TAG_FFI_SIG (27)      FFISignature(Signature, CifCache)
 TAG_FFI_TYPE (28)     FFIType(TypeDesc)
 TAG_LIB_HANDLE (29)   LibHandle(u32)
@@ -86,9 +82,10 @@ TAG_CLOSURE_TEMPLATE (35) ClosureTemplate(ClosureTemplate)  # never user-visible
 TAG_MACRO (36)        Macro { name, params, template, transformer, traits }
 ```
 
-The tag numbers are not contiguous and are not in HeapObject declaration order:
-`TAG_NATIVE_FN` sits at 10, just below `TAG_HEAP_START` = 11, and `TAG_STRING`
-at 26. They are a numbering apart from `HeapTag`'s, and every use names them
+`M` is `TAG_MUTABLE`, bit 9, which "Reading a tag" below describes. The tag
+numbers are not contiguous and are not in HeapObject declaration order:
+`TAG_NATIVE_FN` sits at 10, below `TAG_HEAP_START` = 12, and `TAG_STRING` at
+26. They are a numbering apart from `HeapTag`'s, and every use names them
 rather than their values. `Float` (the heap-NaN variant) has no live tag: all floats are immediate
 (`TAG_FLOAT`), and `HeapObject::Float` is never allocated. See
 [heap.rs](../../src/value/heap.rs) for the authoritative list.
@@ -172,15 +169,21 @@ mutable twins. The compiler refuses a use anywhere else, so code elsewhere asks:
 | Question | Ask |
 |---|---|
 | Is it on the heap? | `Value::is_heap` |
-| Which type is it? | a predicate, such as `Value::is_string`, or `Kind::of` |
+| Which type is it? | a predicate, such as `Value::is_string`, or `Value::type_name` |
 | Which tag does a heap object stamp? | `HeapObject::value_tag` |
 | Which compare does emitted code make? | a `TagTest` |
 | How does a value cross unread? | `Value::to_bits` and `Value::from_bits` |
 
+The low 8 bits of a tag name its kind. A string, array, struct, bytes and set
+each have a mutable twin, whose tag is the kind's tag with `TAG_MUTABLE`
+(bit 9) set. No other tag sets a bit above the kind. A box, a capture cell
+and a parameter are mutable but have no twin, so their tags carry no bit 9.
+
 A `TagTest` is a short list of `(mask, bits)` pairs, and a tag passes when
-`tag & mask == bits` for any pair. The JIT and the WASM emitter compile those
-pairs, and the Rust predicates evaluate the same constants, so a compiled
-test and an interpreted one cannot disagree. A value that crosses into
+`tag & mask == bits` for any pair. A test that takes both twins masks out
+`TAG_MUTABLE`, so it is one pair. The WASM emitter compiles those pairs, and
+the JIT's helpers and the Rust predicates evaluate the same constants, so a
+compiled test and an interpreted one cannot disagree. A value that crosses into
 compiled code, linear memory or an image travels as its two words, and the
 side that reads it asks the questions above. Any other tag names one value,
 stays public, and a test compares it exactly.
@@ -205,11 +208,9 @@ pointing into whatever region the caller's key came from. The struct would
 pin that region for its whole life, and a chain of `put`s would pin one
 region per link.
 
-The split reproduces what the owned representation did. A string key used to
-copy its bytes, and `intern_into` copies them too. A `Heap` key — a pair, a
-set, a struct, a fiber, a closure — used to alias its value, and it still
-aliases. Interning one would break the identity that a fiber or closure key
-depends on.
+A `Heap` key, such as a pair, a fiber or a closure, aliases its value even
+when stored, because interning it would break a fiber's or a closure's
+identity.
 
 Every store site interns: the constructors in
 [build.rs](../../src/value/build.rs), the `@struct` store funnel in
