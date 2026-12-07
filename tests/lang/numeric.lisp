@@ -1,5 +1,4 @@
 (elle/epoch 22)
-; audited: 2026-12-05 (#1692)
 ; Mixed int/float arithmetic, IEEE 754 values and hashing, and the sequence helpers filed beside them.
 ; docs/types.md
 
