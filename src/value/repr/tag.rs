@@ -25,6 +25,10 @@ pub const TAG_CPOINTER: u64 = 9;
 // is a prim_id that `primitives::prim_def` resolves.
 pub const TAG_NATIVE_FN: u64 = 10;
 
+/// The bit that makes a kind's tag the tag of its mutable twin.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(in crate::value::repr) const TAG_MUTABLE: u64 = 1 << 9;
+
 /// The first heap tag: `Value::is_heap` answers `tag >= TAG_HEAP_START`.
 pub(in crate::value::repr) const TAG_HEAP_START: u64 = 11;
 pub(in crate::value::repr) const TAG_STRING: u64 = 26;

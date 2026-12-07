@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-07
 //! The type name of each built-in tag, and the keyword `type-of` answers for it, read from one table the build fills.
 //!
 //! docs/impl/symbol.md
@@ -83,6 +83,12 @@ const KEYWORDS: [u64; TAG_COUNT] = {
 /// The type name of a value with tag `tag`, where the tag alone decides it.
 pub(crate) fn tag_type_name(tag: u64) -> Option<&'static str> {
     NAMES.get(tag as usize).copied().flatten()
+}
+
+/// Every type name a tag alone decides, for a check that a name is a type.
+#[cfg(test)]
+pub(crate) fn type_names() -> impl Iterator<Item = &'static str> {
+    ENTRIES.iter().map(|(_, name)| *name)
 }
 
 impl Value {

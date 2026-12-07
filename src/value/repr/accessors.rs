@@ -1,4 +1,4 @@
-// audited: 2026-12-06
+// audited: 2026-12-07
 //! Value accessors for extracting typed data from Values.
 //!
 //! docs/impl/values.md
@@ -20,6 +20,8 @@ mod stores;
 
 mod typename;
 pub(crate) use typename::tag_type_name;
+#[cfg(test)]
+pub(crate) use typename::type_names;
 
 impl Value {
     // =========================================================================

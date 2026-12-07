@@ -4,15 +4,24 @@
 //! docs/impl/values.md
 
 use super::*;
-use crate::value::repr::TAG_LAST;
+use crate::value::repr::{tag_type_name, TAG_LAST};
 
 /// A predicate that reads a value's tag alone.
 type Predicate = fn(&Value) -> bool;
 
-/// Every tag a value carries, and two past the last, which none does.
-fn every_tag() -> impl Iterator<Item = u64> {
+/// Every kind, and two past the last, which none is.
+fn every_kind() -> std::ops::RangeInclusive<u64> {
     0..=TAG_LAST + 2
 }
+
+/// Every tag a value carries, and more that none does: each kind, alone and
+/// with the mutable bit.
+fn every_tag() -> impl Iterator<Item = u64> {
+    every_kind().flat_map(|kind| [kind, kind | TAG_MUTABLE])
+}
+
+/// The tags of the kinds that have a mutable twin.
+const TWIN_KINDS: [u64; 5] = [TAG_STRING, TAG_ARRAY, TAG_STRUCT, TAG_BYTES, TAG_SET];
 
 /// A value with tag `tag` over a payload no predicate reads.
 fn with_tag(tag: u64) -> Value {
@@ -53,6 +62,70 @@ fn each_tag_test_passes_the_tags_its_predicate_accepts() {
             assert_eq!(test.matches(tag), expected, "{name}.matches at tag {tag}");
             assert_eq!(emitted(test, tag), expected, "{name} emitted at tag {tag}");
         }
+    }
+}
+
+/// A test that takes both twins of a kind is one masked compare.
+///
+/// The counter-factual: two exact compares, one per twin, which pass the same
+/// tags and cost emitted code a second compare on every call.
+#[test]
+fn a_test_of_both_twins_is_one_compare() {
+    for (name, test) in [("STRING", TagTest::STRING), ("BYTES", TagTest::BYTES)] {
+        assert_eq!(test.pairs().len(), 1, "{name}");
+    }
+}
+
+/// Each mutable twin's tag is its kind's tag with the mutable bit set, and
+/// that tag names the twin's type.
+///
+/// The counter-factual: a twin with a tag of its own, which a test of both
+/// twins has to compare apart.
+#[test]
+fn each_mutable_twin_is_its_kind_with_the_mutable_bit() {
+    let twins = [
+        (HeapTag::LString, HeapTag::LStringMut, "@string"),
+        (HeapTag::LArray, HeapTag::LArrayMut, "@array"),
+        (HeapTag::LStruct, HeapTag::LStructMut, "@struct"),
+        (HeapTag::LBytes, HeapTag::LBytesMut, "@bytes"),
+        (HeapTag::LSet, HeapTag::LSetMut, "@set"),
+    ];
+    for (kind, twin, name) in twins {
+        let tag = heap_value_tag(kind);
+        assert_eq!(tag & TAG_MUTABLE, 0, "{kind:?} carries no mutable bit");
+        assert_eq!(
+            heap_value_tag(twin),
+            tag | TAG_MUTABLE,
+            "{twin:?} is {kind:?} with the mutable bit"
+        );
+        let value = with_tag(tag | TAG_MUTABLE);
+        assert_eq!(value.malformed_reason(), None, "{name}");
+        assert_eq!(value.tag_name(), name);
+        assert_eq!(value.type_name(), name);
+    }
+}
+
+/// The mutable bit makes a tag only on a kind with a mutable twin. On any
+/// other kind the tag is malformed, and names no type.
+///
+/// The counter-factual: a box, which is mutable, stamped with the bit. Its
+/// tag would then name a type no predicate accepts.
+#[test]
+fn only_a_kind_with_a_twin_takes_the_mutable_bit() {
+    for kind in every_kind() {
+        let tag = kind | TAG_MUTABLE;
+        let twin = TWIN_KINDS.contains(&kind);
+        let value = with_tag(tag);
+        assert_eq!(
+            value.malformed_reason().is_none(),
+            twin,
+            "kind {kind} with the mutable bit"
+        );
+        assert_eq!(
+            tag_type_name(tag).is_some(),
+            twin,
+            "kind {kind} with the mutable bit"
+        );
     }
 }
 

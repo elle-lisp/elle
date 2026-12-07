@@ -19,6 +19,8 @@
 
 mod accessors;
 pub(crate) use accessors::tag_type_name;
+#[cfg(test)]
+pub(crate) use accessors::type_names;
 mod constructors;
 pub(crate) mod eq;
 pub(crate) mod tag;
