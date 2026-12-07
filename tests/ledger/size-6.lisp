@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-05
+; audited: 2026-12-06
 ; The size ledger of tests/ratchet/size.lisp, part 6: each source over the cap at its 500-token bucket.
 (producer "tests/ratchet/size.lisp")
 ["tests/integration/rustsource.rs" :tokens 3500]
@@ -27,7 +27,6 @@
 ["tests/lang/io.lisp" :tokens 4000]
 ["tests/lang/lexical-scope.lisp" :tokens 3500]
 ["tests/lang/negindex.lisp" :tokens 3000]
-["tests/lang/numeric.lisp" :tokens 4500]
 ["tests/lang/pipeline.lisp" :tokens 10000]
 ["tests/lang/port-deadline.lisp" :tokens 3000]
 ["tests/lang/port-read-exact.lisp" :tokens 3000]

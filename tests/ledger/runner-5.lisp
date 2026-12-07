@@ -7,6 +7,7 @@
 ["tests/impl/region-break-tail-moved.lisp" :objects 0]
 ["tests/impl/region-refused-call-args.lisp" :objects 0]
 ["tests/impl/string-walk-linear.lisp" :objects 0]
+["tests/lang/assert.lisp" :objects 0]
 ["tests/lang/leek-stale.lisp" :objects 0]
 ["tests/lang/leek-structs.lisp" :objects 0]
 ["tests/lang/leek-taken.lisp" :objects 0]

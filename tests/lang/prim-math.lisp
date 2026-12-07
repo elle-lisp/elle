@@ -1,8 +1,7 @@
-(elle/epoch 15)
-# audited: 2026-11-11
-# sqrt, log, pow, trig, the math/ rounding names and the constants answer as documented.
-# docs/stdlib.md
-#
+(elle/epoch 22)
+; audited: 2026-12-06
+; abs, sqrt, log, pow, trig, floor, ceil, round, their math/ names and the constants answer as documented.
+; docs/stdlib.md
 
 (assert (= (sqrt 16) 4.0) "sqrt int")
 (assert (= (sqrt 16.0) 4.0) "sqrt float")
@@ -10,20 +9,74 @@
 (let [[ok? _] (protect ((fn [] (sqrt "hello"))))]
   (assert (not ok?) "sqrt type error"))
 
-# log
+; log
 (assert (< (abs (- (log (math/e)) 1.0)) 1e-10) "log(e) = 1")
 (assert (< (abs (- (log 8 2) 3.0)) 1e-10) "log base 2 of 8 = 3")
 
-# pow
+; pow
 (assert (= (pow 2 8) 256) "pow int positive")
 (assert (= (pow 2 -1) 0.5) "pow int negative exponent")
 (assert (< (abs (- (pow 4.0 0.5) 2.0)) 1e-10) "pow float")
 
-# trig
+; trig
 (assert (= (sin 0) 0.0) "sin(0) = 0")
 (assert (= (cos 0) 1.0) "cos(0) = 1")
 
-# rounding under its math/ names
+; abs
+(assert (= (abs 5) 5) "abs pos int")
+(assert (= (abs -5) 5) "abs neg int")
+(assert (= (abs 0) 0) "abs zero")
+(assert (= (abs 3.5) 3.5) "abs pos float")
+(assert (= (abs -3.5) 3.5) "abs neg float")
+(assert (= (abs 0.0) 0.0) "abs zero float")
+(def [ok _] (protect (abs "x")))
+(assert (not ok) "abs rejects string")
+; The absolute value of the smallest integer has no integer to wrap to.
+(def [ok _] (protect (abs -9223372036854775808)))
+(assert (not ok) "abs i64::MIN overflows")
+
+; floor
+(assert (= (floor 3) 3) "floor int passthrough")
+(assert (= (floor -3) -3) "floor neg int passthrough")
+(assert (= (floor 3.0) 3) "floor exact float")
+(assert (= (floor 3.7) 3) "floor pos float")
+(assert (= (floor 3.2) 3) "floor pos float low")
+(assert (= (floor -3.2) -4) "floor neg float")
+(assert (= (floor -3.7) -4) "floor neg float high")
+(assert (= (floor -3.0) -3) "floor neg exact float")
+(assert (= (floor 0.5) 0) "floor 0.5")
+(assert (= (floor -0.5) -1) "floor -0.5")
+(def [ok _] (protect (floor "x")))
+(assert (not ok) "floor rejects string")
+
+; ceil
+(assert (= (ceil 3) 3) "ceil int passthrough")
+(assert (= (ceil -3) -3) "ceil neg int passthrough")
+(assert (= (ceil 3.0) 3) "ceil exact float")
+(assert (= (ceil 3.2) 4) "ceil pos float")
+(assert (= (ceil 3.7) 4) "ceil pos float high")
+(assert (= (ceil -3.2) -3) "ceil neg float")
+(assert (= (ceil -3.7) -3) "ceil neg float high")
+(assert (= (ceil -3.0) -3) "ceil neg exact float")
+(assert (= (ceil 0.5) 1) "ceil 0.5")
+(assert (= (ceil -0.5) 0) "ceil -0.5")
+(def [ok _] (protect (ceil "x")))
+(assert (not ok) "ceil rejects string")
+
+; round
+(assert (= (round 3) 3) "round int passthrough")
+(assert (= (round 3.4) 3) "round down")
+(assert (= (round 3.5) 4) "round half up")
+(assert (= (round 3.6) 4) "round up")
+(assert (= (round -3.4) -3) "round neg down")
+(assert (= (round -3.5) -4) "round neg half away")
+(assert (= (round -3.6) -4) "round neg up")
+(assert (= (round 0.5) 1) "round 0.5")
+(assert (= (round -0.5) -1) "round -0.5")
+(def [ok _] (protect (round "x")))
+(assert (not ok) "round rejects string")
+
+; rounding under its math/ names
 (assert (= math/floor floor) "math/floor is floor")
 (assert (= math/ceil ceil) "math/ceil is ceil")
 (assert (= math/round round) "math/round is round")
@@ -39,7 +92,7 @@
 (let [[ok? _] (protect ((fn [] (math/round "hello"))))]
   (assert (not ok?) "math/round type error"))
 
-# constants
+; constants
 (assert (float? (math/pi)) "pi is float")
 (assert (float? (math/e)) "e is float")
 (assert (= (math/inf) (/ 1.0 0.0)) "inf")

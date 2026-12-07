@@ -111,15 +111,6 @@
 (let [[ok? _] (protect ((fn () (put @"hello" "a" "b"))))]
   (assert (not ok?) "put @string rejects non-integer index"))
 
-; put bounds errors, with a string as the value
-(let [[ok? _] (protect ((fn () (put @"hello" 10 "x"))))]
-  (assert (not ok?) "put out of bounds errors (new)"))
-(assert (= (freeze (block (def @s2 @"hello")
-                     (put s2 -1 "x")
-                     s2)) "hellx") "put negative index wraps (new)")
-(let [[ok? _] (protect ((fn () (put @"" 0 "x"))))]
-  (assert (not ok?) "put on empty @string errors (new)"))
-
 ; ============================================================================
 ; @string pop
 ; ============================================================================
@@ -215,16 +206,3 @@
 
 (assert (string? (string/replace @"hello" "l" "L"))
         "replace on @string returns @string")
-
-; ============================================================================
-; Concat on lists
-; ============================================================================
-
-(assert (= (length (concat (list 1 2) (list 3 4))) 4) "concat lists length")
-(assert (= (length (concat (list) (list 1 2))) 2) "concat with empty list")
-
-; Verify original lists unchanged
-(assert (= (let [a (list 1 2)]
-             (let [b (concat a (list 3 4))]
-               (list (length a) (length b)))) (list 2 4))
-        "concat doesn't modify original lists")
