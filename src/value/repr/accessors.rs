@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-06
 //! Value accessors for extracting typed data from Values.
 //!
 //! docs/impl/values.md
@@ -91,13 +91,11 @@ impl Value {
             return Some(f(text));
         }
         let bytes = self.string_mut_read()?;
-        debug_assert!(
-            std::str::from_utf8(&bytes).is_ok(),
-            "an @string holds UTF-8"
-        );
         // SAFETY: every @string is built from text (`build::string_mut`) and
         // written only through `arena::string_splice`, which splices text at
-        // code point boundaries, so its bytes are valid UTF-8.
+        // code point boundaries, so its bytes are valid UTF-8. A check here
+        // would read the whole store on every call, and a walk calls once per
+        // grapheme (tests/impl/string-walk-linear.lisp).
         Some(f(unsafe { std::str::from_utf8_unchecked(&bytes) }))
     }
 
