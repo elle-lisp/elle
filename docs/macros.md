@@ -1,6 +1,6 @@
 # Macros
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-06 -->
 
 Elle's macros run as ordinary Elle code at expansion time, and are hygienic by
 sets of scopes; `syntax/<-datum` breaks hygiene on purpose.
@@ -47,6 +47,27 @@ replaces the call. The body usually builds its result with quasiquote.
   (assert (string/contains? (get err :message) "expand-macro")))
 ```
 
+## A macro's name is not a binding
+
+The expander finds a macro by the spelling of a form's head, in one table for
+the whole unit. A `let`, a `def` or a parameter that takes a macro's name does
+not shadow it, so a call through the name expands the macro. When the macro
+accepts the arguments, the program answers a wrong value and no error names the
+cause. A value position reads the binding.
+
+Give a local function a name no macro holds; [stdlib.md](stdlib.md) lists the
+prelude's. [binding.md](macros/binding.md) states the rule that replaces
+this one.
+
+```lisp
+(defn call-zero [when] (when 0))
+(assert (nil? (call-zero (fn [x] (+ x 1)))) "the call expands when")
+(assert (= 42 (let [when 42] when)) "a value reads the binding")
+(assert (= [1 2] (eval '(begin (def m 1) (defmacro m [] 2) [m (m)]))))
+(let [[_ err] (protect (eval '(let [try (fn [x] x)] (try 0))))]
+  (assert (string/contains? (get err :message) "macro 'try'")))
+```
+
 ## A template builds code
 
 A quasiquote in a macro body, or in a `begin-for-syntax` definition, builds
@@ -79,9 +100,7 @@ define a macro. The inner level reaches the defined macro as a quasiquote.
 (assert (= (quoted-when) '(when true 1)) "a quote a macro returns stays data")
 ```
 
-Two limits, both listed in [warts.md](warts.md): a macro cannot return an
-improper list such as `(pair 1 2)`, and a macro cannot be exported from a
-module.
+[warts.md](warts.md) lists a macro's limits.
 
 ## A template places each argument once
 
@@ -242,9 +261,10 @@ wins. In the swap above, with call-site scope `{0}` and intro scope `3`:
 | caller's `tmp`, scopes `{0}` | macro's `tmp`, `{0, 3}` | no, so it is invisible |
 
 **Referential transparency.** A free name in a template resolves where the macro
-was defined, not where it is called. Inside a local frame, a binding is visible
-to a template reference only if it carries that reference's intro scope. A
-call-site `let` therefore cannot shadow a name the template uses:
+was defined, not where it is called, unless the name heads a macro call. Inside
+a local frame, a binding is visible to a template reference only if it carries
+that reference's intro scope. A call-site `let` therefore cannot shadow a name
+the template uses:
 
 ```lisp
 (defn helper [x] (* x 10))
@@ -253,9 +273,6 @@ call-site `let` therefore cannot shadow a name the template uses:
 (let [helper (fn [x] :shadowed)]
   (assert (= (scaled 2) 20)))   ; the template's helper is the top-level one
 ```
-
-`gensym` is still available for a unique name that has nothing to do with
-hygiene, such as a generated global.
 
 ### An expansion depends on its unit alone
 
@@ -302,30 +319,11 @@ strips the scopes and returns the plain value.
 
 ## Syntax objects
 
-[syntax.md](macros/syntax.md) states what a transformer receives, and the
-`syntax/` operations that read and rebuild a node.
-[syntax-case.md](macros/syntax-case.md) states `syntax-case`.
-
-## Macros in the prelude
-
-[src/prelude.lisp](../src/prelude.lisp) defines the everyday forms as ordinary macros:
-
-| Macro | Purpose |
-|-------|---------|
-| `defn`, `let*` | Function definition; sequential `let` alias |
-| `when`, `unless`, `case` | Conditionals |
-| `if-let`, `when-let`, `when-ok` | Conditional binding |
-| `try`/`catch`, `protect`, `defer`, `with` | Errors and cleanup |
-| `each`, `forever`, `repeat` | Loops |
-| `->`, `->>`, `as->`, `some->` | Threading |
-| `apply` | Spread the final argument |
-| `yield*` | Delegate to a sub-fiber, yielding its values |
-| `ffi/defbind`, `ffi/with-stack` | FFI convenience |
-
-`match`, `cond`, `if` and `while` are special forms, not macros.
+[syntax.md](macros/syntax.md) states the `syntax/` operations that read and
+rebuild a node, and [syntax-case.md](macros/syntax-case.md) states `syntax-case`.
 
 ## Implementation
 
-[The expander's design](../src/syntax/expand/overview.md) documents its
-dispatch, argument wrapping, the transformer cache, and its invariants. [impl/syntax.md](impl/syntax.md) documents the syntax tree the
-expander rewrites.
+[The expander's design](../src/syntax/expand/overview.md) states how the
+expander delivers a macro, and [impl/syntax.md](impl/syntax.md) states the
+syntax tree it rewrites.

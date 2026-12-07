@@ -1,11 +1,14 @@
 # Macros: a macro is a binding
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-06 -->
 
 A name binds a macro as it binds any value, and a form is a macro call when its head resolves to a static binding that holds a macro.
 
 [overview.md](overview.md) defines the terms this document uses.
 [static.md](static.md) states how a program makes a static binding of its own.
+The One walker part of [plan.md](plan.md) builds this design, and
+[macros.md](../macros.md) states what a binding of a macro's name does until
+then.
 
 ## One namespace
 

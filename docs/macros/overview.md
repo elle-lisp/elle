@@ -1,6 +1,6 @@
 # Macros: the design
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-12-06 -->
 
 Where macros are going: a macro is a lexical binding and a sealed value, the analyzer expands it, and the fold answers questions of type.
 
@@ -10,16 +10,10 @@ order it lands in, the parts that are built, and the decisions still open.
 
 ## Where the macro system stands
 
-The expander finds a macro by the spelling of a form's head, in one table for
-the whole unit. Each claim below runs as written:
+[macros.md](../macros.md) states how the expander finds a macro today. Each
+claim below runs as written:
 
 ```lisp
-; A local binding does not shadow a macro.
-(assert (= 2 (let [when (fn [a b] :local)] (when 1 2))))
-
-; A macro and a variable of one name are two things.
-(assert (= [1 2] (eval '(begin (def m 1) (defmacro m [] 2) [m (m)]))))
-
 ; A definition in a function body reaches the code after that function.
 (assert (= 1 (eval '(begin (defn f [] (defmacro inner [] 1) (inner)) (inner)))))
 
