@@ -199,16 +199,17 @@ impl PagePool {
     /// Pops from the free list if available (O(1)), otherwise mmaps fresh. A
     /// fresh mapping is zero; a recycled page holds whatever its last region
     /// wrote, because the claimant writes every slot before anything reads it
-    /// (docs/impl/region/model.md). So a claim is a
-    /// free-list pop — no system call, no page byte touched, and no fault on
-    /// memory that is already resident. The caller stamps the header, which
-    /// until then still carries the dead region's stamp.
+    /// (docs/impl/region/model.md). So a recycled page costs a free-list pop:
+    /// no system call for it, no page byte touched, and no fault on memory
+    /// that is already resident. The claim that ends a decay interval also
+    /// unmaps the stale pages of every class. The caller stamps the header,
+    /// which until then still carries the dead region's stamp.
     pub fn claim(&mut self, size: usize) -> MmapPage {
         let size = size.next_power_of_two().max(base_page());
         record_claim(size);
         self.counters.claims += 1;
         self.counters.bytes += size as u64;
-        if let Some(page) = self.cache.pop(size_class(size)) {
+        if let Some(page) = self.cache.claim(size_class(size)) {
             self.counters.recycles += 1;
             // Nothing to do to the page: the caller stamps the header and
             // writes every slot it hands out.
