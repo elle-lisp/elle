@@ -1,12 +1,13 @@
 # MCP Server
 
-<!-- audited: 2026-11-27 -->
+<!-- audited: 2026-12-07 -->
 
 The Elle MCP server gives a coding assistant structured access to an Elle codebase over the Model Context Protocol.
 
 The [MCP](https://modelcontextprotocol.io) server is written in Elle and maintained in a
 [separate repository](https://github.com/elle-lisp/mcp), included as a
-git submodule under `mcp/`. It communicates via JSON-RPC 2.0 on stdio.
+git submodule under `mcp/`. It speaks JSON-RPC 2.0, one message per line,
+on stdio or on a socket.
 
 **See also:** [Agent Reasoning in Elle](analysis/agent-reasoning.md) for how to use MCP + portrait together. [Portrait](analysis/portrait.md) for local file analysis. [Analysis directory](analysis/) for an overview of code understanding tools. [The eval tool](mcp-eval.md) for its contract.
 
@@ -14,9 +15,8 @@ git submodule under `mcp/`. It communicates via JSON-RPC 2.0 on stdio.
 
 The server maintains a persistent RDF knowledge graph (via the oxigraph
 plugin) that represents the structure of both Elle and Rust source code.
-It exposes 21 tools that let an AI agent query, analyze, evaluate,
-refactor code through the graph, and orchestrate test runs with result
-tracking.
+Its tools let an AI agent query, analyze, evaluate and refactor code
+through the graph, and run tests and record their results.
 
 ## Tools
 
@@ -115,7 +115,6 @@ The graph does not record which capture a function mutates. `impact` and
 | `urn:elle:Def` | `name`, `file` |
 | `urn:elle:Macro` | `name`, `file` |
 | `urn:elle:Primitive` | `name`, `category`, `arity`, `doc`, `param`, `alias`, and the signal predicates of a function |
-| `urn:elle:Import` | `name`, `path`, `file` — written by the bulk scripts only |
 
 ### Rust entities (`urn:rust:` namespace)
 
@@ -152,9 +151,12 @@ elle mcp/mcp-server.lisp
 # Explicit store path
 elle mcp/mcp-server.lisp -- /path/to/store
 
-# Via environment variable
-ELLE_MCP_STORE=/path/to/store elle mcp/mcp-server.lisp
+# One process for several clients, on a unix or TCP socket
+elle mcp/mcp-server.lisp --listen unix:///run/user/1000/elle-mcp.sock
+elle mcp/mcp-server.lisp --listen tcp://127.0.0.1:7331 -- /path/to/store
 ```
+
+`tcp://` has no authentication, so bind it to the loopback address.
 
 The store is persistent — graph data survives across server restarts.
 The `.elle-mcp/` directory is gitignored.
@@ -166,21 +168,20 @@ Rust function triples load in a background fiber so the server can
 handle requests while the graph loads. This keeps MCP client connection
 timeouts from firing on large codebases.
 
-SPARQL queries sent via `sparql_query` have a 30-second timeout. A request
-line longer than 10,000,000 characters is rejected with a `-32600` error.
+A `sparql_query` has no timeout. A request line longer than 10,000,000
+characters is rejected with a `-32600` error.
 
-When population completes, the server emits a JSON-RPC notification whose
-`rust` field counts the Rust files it loaded:
+When population completes, the server sends every open connection a
+notification whose `rust` field counts the Rust files it loaded. A
+connection that opens later gets the notification when it connects:
 
 ```json
 {"jsonrpc":"2.0","method":"notifications/model/populated","params":{"primitives":true,"rust":406}}
 ```
 
-Tools that query the graph (`sparql_query`, `trace`, etc.) return
-whatever data is available — results may be incomplete until the
-notification arrives. Tools that don't depend on the graph
-(`initialize`, `ping`, `tools/list`, `analyze_file`, `portrait`, etc.)
-work immediately.
+Until that notification arrives, a tool that queries the graph, such as
+`sparql_query` or `trace`, answers from the part already loaded. The other
+tools work at once.
 
 The Rust scan reads `src/`, `plugins/*/src/`, `tests/`, `benches/` and
 `patches/`, so build artifacts under `target/` are never parsed.
@@ -188,13 +189,12 @@ The Rust scan reads `src/`, `plugins/*/src/`, `tests/`, `benches/` and
 ## Populating the graph
 
 The server populates the graph incrementally via `analyze_file`. For
-bulk loading, use the supporting scripts. They read each file's forms rather
-than analyzing it, so they write names, files, parameters, docstrings and
-imports, and no signals:
+bulk loading, use the supporting scripts. They analyze each file and write
+the triples the server writes, through the same schema modules:
 
 ```bash
 # Extract Elle source graph + Rust source graph, load into store
-elle mcp/load-all.lisp
+elle mcp/load-all.lisp -- /path/to/store
 
 # Extract Elle graph only
 elle mcp/elle-graph.lisp
@@ -352,14 +352,15 @@ gating pushes on test status.
 ```
 
 Parameters:
-- `mode` (required) — `"smoke"` runs `make smoke`, `"test"` runs `make test`,
-  and `"single"` runs one file with `$ELLE`, else `./target/debug/elle`
+- `mode` (required) — `"smoke"` runs `make smoke` and `"test"` runs
+  `make test`, both on the release binaries. `"single"` runs one file.
 - `path` — the file, required for `"single"`
-- `jit` (optional) — `"off"`, `"eager"` or `"adaptive"`. A make target gets it
-  as `ELLE_JIT` in the environment, which the binary does not read. A single
-  file gets `"off"` as `--jit=0`, which makes the JIT eager, and `"eager"` as
-  `--jit=1`, a threshold of one call ([config.md](config.md)). So a `"single"`
-  run with `jit` set runs another policy than the one it names.
+- `elle` — the binary for `"single"`, `./target/release/elle` by default
+- `jit` — the JIT policy for `"single"`: `"off"` passes `--jit=off`,
+  `"eager"` passes `--jit=0`, and `"adaptive"` passes no flag
+  ([config.md](config.md))
+
+A `"smoke"` or `"test"` run that names `elle` or `jit` is refused.
 
 The answer:
 ```json
@@ -422,10 +423,14 @@ The knowledge graph is a snapshot of compiler analysis at the time each file was
 **Source code is ground truth.** If the graph contradicts the source, the source wins.
 
 The server watches the tree and re-analyzes a `.lisp` file when it is created
-or written: it drops the cached analysis, clears the file's old triples, and
-loads fresh ones. It also sends a `notifications/model/updated` notification
-naming the functions whose signal changed. `analyze_file` on a file the server
-has already analyzed answers from that cache.
+or written. One save can give several change events, so the server waits
+until the file has had no change for 250 ms and no analysis of it runs. It then
+drops the cached analysis, clears the file's old triples, and loads fresh ones.
+Every open connection gets a `notifications/model/updated` notification that
+names the functions added, removed, or whose signal changed.
+
+`analyze_file` on a file the server has already analyzed answers from that
+cache. A request for a file whose analysis is running is refused; ask again.
 
 **After refactoring:** a change made via `compile_rename` or `compile_extract`
 comes back as new source text. Write it to the file, and the watcher
@@ -446,14 +451,14 @@ and code understanding.
 
 | File | Purpose |
 |------|---------|
+| [graph.lisp](https://github.com/elle-lisp/mcp/blob/main/graph.lisp) | The files the server and the scripts read, and the triples they write |
 | [elle-graph.lisp](https://github.com/elle-lisp/mcp/blob/main/elle-graph.lisp) | Extract RDF triples from Elle source files |
 | [rust-graph.lisp](https://github.com/elle-lisp/mcp/blob/main/rust-graph.lisp) | Extract RDF triples from Rust source files via syn plugin |
 | [lib/rdf/elle.lisp](../lib/rdf/elle.lisp) | Elle→RDF triple generation (`std/rdf/elle`) |
 | [lib/rdf/rust.lisp](../lib/rdf/rust.lisp) | Rust→RDF triple generation (`std/rdf/rust`) |
 | [load-all.lisp](https://github.com/elle-lisp/mcp/blob/main/load-all.lisp) | Extract both graphs and load into the store |
 | [demo-queries.lisp](https://github.com/elle-lisp/mcp/blob/main/demo-queries.lisp) | Example SPARQL queries |
-| [test-mcp.lisp](https://github.com/elle-lisp/mcp/blob/main/test-mcp.lisp) | Smoke test: spawns server, exercises the tools |
-| [semantic-graph.lisp](https://github.com/elle-lisp/mcp/blob/main/semantic-graph.lisp) | Semantic graph analysis utilities |
+| [README.md](https://github.com/elle-lisp/mcp/blob/main/README.md) | The tests, and the command that runs each one |
 
 ## Dependencies
 
