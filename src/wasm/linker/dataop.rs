@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-07
 //! The WASM host's data-operation dispatch: one opcode routed to the value
 //! constructors and intrinsic bodies it stands for.
 //!
@@ -30,6 +30,7 @@ pub(super) fn read_reg_pairs(
     }
     pairs
 }
+
 /// Dispatch a data operation by opcode. `vm` is the host's driving VM, so the
 /// intrinsic arms (`IntrLength`/`Get`/`Put`/…) run their `PrimFn` bodies through a
 /// VM-bearing `NativeCtx` (docs/impl/region/ctx.md).
@@ -352,13 +353,13 @@ pub fn dispatch_data_op(
             );
             (SIG_OK, r)
         }
-        x if x == DataOp::IntrIdenticalOp as i32 => (
-            SIG_OK,
-            Value::bool(args[0].tag == args[1].tag && args[0].payload == args[1].payload),
-        ),
+        x if x == DataOp::IntrIdenticalOp as i32 => {
+            (SIG_OK, Value::bool(args[0].bit_identical(args[1])))
+        }
         _ => err("internal-error", &format!("rt_data_op: unknown op {op}")),
     }
 }
+
 /// Read args from linear memory as `Vec<Value>`.
 pub(super) fn read_args_from_memory(
     caller: &mut Caller<'_, ElleHost>,

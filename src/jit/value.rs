@@ -1,4 +1,8 @@
+// audited: 2026-12-07
 //! JIT value type with guaranteed C ABI layout.
+//!
+//! docs/impl/jit.md
+//! docs/impl/values.md
 //!
 //! `JitValue` replaces the `(u64, u64)` tuple return type used by all
 //! `extern "C"` JIT helpers. With `#[repr(C)]`, the two-field struct is
@@ -15,20 +19,17 @@ pub struct JitValue {
 }
 
 impl JitValue {
+    /// The value's two words, carried unread.
     #[inline]
     pub fn from_value(v: crate::value::Value) -> Self {
-        JitValue {
-            tag: v.tag,
-            payload: v.payload,
-        }
+        let (tag, payload) = v.to_bits();
+        JitValue { tag, payload }
     }
 
+    /// The value these two words carry.
     #[inline]
     pub fn to_value(self) -> crate::value::Value {
-        crate::value::Value {
-            tag: self.tag,
-            payload: self.payload,
-        }
+        crate::value::Value::from_bits(self.tag, self.payload)
     }
 
     #[inline]

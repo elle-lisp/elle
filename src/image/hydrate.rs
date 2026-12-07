@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-07
 //! The hydrator: map an image's pages privately, relocate them, and install
 //! them as a freshly minted counted region.
 //!
@@ -16,7 +16,7 @@ use crate::hir::region::RuntimeRegion;
 use crate::value::fiberheap::pagepool::MmapPage;
 use crate::value::fiberheap::FiberHeap;
 use crate::value::heap::HeapObject;
-use crate::value::repr::{TAG_HEAP_START, TAG_NATIVE_FN};
+use crate::value::repr::TAG_NATIVE_FN;
 use crate::value::Value;
 
 use super::format::{
@@ -129,14 +129,17 @@ pub fn hydrate(
 
     // Root, checked before mapping.
     let obj_size = std::mem::size_of::<HeapObject>() as u64;
+    // The payload is still a page offset here, and heap residence reads the
+    // tag alone.
+    let tag_is_heap = Value::from_bits(header.root_tag, 0).is_heap();
     if header.root_is_heap {
-        if header.root_tag < TAG_HEAP_START || header.root_payload + obj_size > pages_len {
+        if !tag_is_heap || header.root_payload + obj_size > pages_len {
             return Err(corrupt("bad heap root"));
         }
         if header.n_pages == 0 {
             return Err(corrupt("heap root with no pages"));
         }
-    } else if header.root_tag >= TAG_HEAP_START {
+    } else if tag_is_heap {
         return Err(corrupt("immediate root with a heap tag"));
     } else if header.n_pages != 0 {
         // Only a graph that allocated nothing has an immediate root, so pages
@@ -149,10 +152,7 @@ pub fn hydrate(
     let root = if !header.root_is_heap && header.root_tag == TAG_NATIVE_FN {
         Value::native_fn(verify::primitive_at(&t.prims, header.root_payload)?)
     } else {
-        Value {
-            tag: header.root_tag,
-            payload: header.root_payload,
-        }
+        Value::from_bits(header.root_tag, header.root_payload)
     };
 
     // Replay the name table before the region is minted: the

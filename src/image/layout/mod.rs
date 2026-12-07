@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-07
 //! Layout probes for the records the dumper writes into page bytes: each
 //! variant's discriminant byte and the byte extents of its leaf fields.
 //!
@@ -222,7 +222,7 @@ pub(crate) fn fingerprint_component() -> String {
     let (key_at, value_at) = entry_offsets();
     let mut out = format!(
         "layout=value:tag@{},payload@{};slice:ptr@{},len@{}+{};pair:first@{},rest@{},traits@{};entry:key@{},value@{}",
-        offset_of!(Value, tag),
+        Value::TAG_OFFSET,
         offset_of!(Value, payload),
         sp,
         sl,
@@ -279,7 +279,7 @@ pub(crate) fn paint_stack(pattern: u8, depth: usize) -> u64 {
 /// `Value`s. A `RegionSlice`'s header must also be laid out alike for every
 /// element type, since one pair of extents describes all of them.
 fn assert_nested_layout() {
-    assert_eq!(offset_of!(Value, tag), 0, "image layout probe: Value.tag");
+    assert_eq!(Value::TAG_OFFSET, 0, "image layout probe: Value.tag");
     assert_eq!(
         offset_of!(Value, payload) + 8,
         size_of::<Value>(),

@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-07
 //! A self tail call's trip starts as a fresh activation does: a slot this trip never wrote reads nil.
 //!
 //! docs/impl/jit.md
@@ -137,7 +137,7 @@ fn a_self_tail_call_trip_reads_nil_from_a_slot_an_earlier_trip_wrote() {
             args.as_ptr(),
             1,
             &mut vm as *mut crate::vm::VM as *mut (),
-            me.tag,
+            me.to_bits().0,
             me.payload,
         )
     }

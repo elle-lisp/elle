@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-07
 // src/wasm/overview.md
 //! Emitting the intrinsic opcodes as WASM: type predicates, data access, and
 //! the collection operations that cross to the host.
@@ -30,29 +30,10 @@ impl WasmEmitter {
             }
             InstrRef::IsInt { dst, src } => self.emit_tag_check(f, *dst, *src, TAG_INT),
             InstrRef::IsFloat { dst, src } => self.emit_tag_check(f, *dst, *src, TAG_FLOAT),
-            InstrRef::IsString { dst, src } => {
-                // string = TAG_STRING or TAG_STRING_MUT
-                f.instruction(&Instruction::LocalGet(self.tag_local(*src)));
-                f.instruction(&Instruction::I64Const(TAG_STRING as i64));
-                f.instruction(&Instruction::I64Eq);
-                f.instruction(&Instruction::LocalGet(self.tag_local(*src)));
-                f.instruction(&Instruction::I64Const(TAG_STRING_MUT as i64));
-                f.instruction(&Instruction::I64Eq);
-                f.instruction(&Instruction::I32Or);
-                self.emit_bool_from_i32(f, *dst);
-            }
+            InstrRef::IsString { dst, src } => self.emit_tag_test(f, *dst, *src, TagTest::STRING),
             InstrRef::IsKeyword { dst, src } => self.emit_tag_check(f, *dst, *src, TAG_KEYWORD),
             InstrRef::IsSymbolCheck { dst, src } => self.emit_tag_check(f, *dst, *src, TAG_SYMBOL),
-            InstrRef::IsBytes { dst, src } => {
-                f.instruction(&Instruction::LocalGet(self.tag_local(*src)));
-                f.instruction(&Instruction::I64Const(TAG_BYTES as i64));
-                f.instruction(&Instruction::I64Eq);
-                f.instruction(&Instruction::LocalGet(self.tag_local(*src)));
-                f.instruction(&Instruction::I64Const(TAG_BYTES_MUT as i64));
-                f.instruction(&Instruction::I64Eq);
-                f.instruction(&Instruction::I32Or);
-                self.emit_bool_from_i32(f, *dst);
-            }
+            InstrRef::IsBytes { dst, src } => self.emit_tag_test(f, *dst, *src, TagTest::BYTES),
             InstrRef::IsBox { dst, src } => self.emit_tag_check(f, *dst, *src, TAG_LBOX),
             InstrRef::IsClosure { dst, src } => self.emit_tag_check(f, *dst, *src, TAG_CLOSURE),
             InstrRef::IsFiber { dst, src } => self.emit_tag_check(f, *dst, *src, TAG_FIBER),

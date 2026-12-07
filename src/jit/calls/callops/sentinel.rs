@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-07
 //! The tail call a compiled callee leaves pending when it returns the
 //! tail-call sentinel, run for `elle_jit_call` and for a direct self-call.
 //!
@@ -53,10 +53,7 @@ pub extern "C" fn elle_jit_self_call_tail(
     vm: *mut (),
 ) -> JitValue {
     let vm = unsafe { &mut *(vm as *mut crate::vm::VM) };
-    let func = Value {
-        tag: self_tag,
-        payload: self_payload,
-    };
+    let func = Value::from_bits(self_tag, self_payload);
     let Some(closure) = func.as_closure() else {
         vm.set_error("type-error", format!("Cannot call {}", vm.show_value(func)));
         return JitValue::nil();

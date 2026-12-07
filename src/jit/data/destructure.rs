@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-07
 //! Destructuring and safe-accessor helpers for JIT-compiled code, and the syntax view `match` reads through.
 //!
 //! docs/impl/jit.md
@@ -14,7 +14,7 @@ use crate::value::{Mutability, Value};
 /// No match arm covered the scrutinee: signals :match-error carrying it.
 #[no_mangle]
 pub extern "C" fn elle_jit_match_fail(tag: u64, payload: u64, vm: *mut ()) -> JitValue {
-    let val = Value { tag, payload };
+    let val = Value::from_bits(tag, payload);
     let vm = unsafe { &mut *(vm as *mut crate::vm::VM) };
     let err = vm.escaping_match_fail(val);
     vm.fiber.signal = Some((crate::value::SIG_ERROR, err));
@@ -25,7 +25,7 @@ pub extern "C" fn elle_jit_match_fail(tag: u64, payload: u64, vm: *mut ()) -> Ji
 /// unchanged (docs/macros/syntax.md). Never signals.
 #[no_mangle]
 pub extern "C" fn elle_jit_syntax_view(tag: u64, payload: u64, vm: *mut ()) -> JitValue {
-    let val = Value { tag, payload };
+    let val = Value::from_bits(tag, payload);
     let vm = unsafe { &mut *(vm as *mut crate::vm::VM) };
     JitValue::from_value(crate::vm::types::syntax_view(vm, val))
 }
@@ -33,7 +33,7 @@ pub extern "C" fn elle_jit_syntax_view(tag: u64, payload: u64, vm: *mut ()) -> J
 /// First for destructuring: returns car if cons, signals error otherwise.
 #[no_mangle]
 pub extern "C" fn elle_jit_first_destructure(tag: u64, payload: u64, vm: *mut ()) -> JitValue {
-    let val = Value { tag, payload };
+    let val = Value::from_bits(tag, payload);
     match val.as_pair() {
         Some(pair) => JitValue::from_value(pair.first),
         None => {
@@ -50,7 +50,7 @@ pub extern "C" fn elle_jit_first_destructure(tag: u64, payload: u64, vm: *mut ()
 /// Rest for destructuring: returns cdr if cons, signals error otherwise.
 #[no_mangle]
 pub extern "C" fn elle_jit_rest_destructure(tag: u64, payload: u64, vm: *mut ()) -> JitValue {
-    let val = Value { tag, payload };
+    let val = Value::from_bits(tag, payload);
     match val.as_pair() {
         Some(pair) => JitValue::from_value(pair.rest),
         None => {
@@ -72,7 +72,7 @@ pub extern "C" fn elle_jit_array_ref_destructure(
     index: u64,
     vm: *mut (),
 ) -> JitValue {
-    let val = Value { tag, payload };
+    let val = Value::from_bits(tag, payload);
     let idx = index as usize;
     let vm_ref = unsafe { &mut *(vm as *mut crate::vm::VM) };
     let found = match val.array_mut_read() {
@@ -109,7 +109,12 @@ pub extern "C" fn elle_jit_array_slice_from(
     index: u64,
     vm: *mut (),
 ) -> JitValue {
-    slice_from(Value { tag, payload }, index, vm, Mutability::Immutable)
+    slice_from(
+        Value::from_bits(tag, payload),
+        index,
+        vm,
+        Mutability::Immutable,
+    )
 }
 
 /// ArrayMutSliceFrom: as [`elle_jit_array_slice_from`], for an @array alone.
@@ -120,7 +125,12 @@ pub extern "C" fn elle_jit_array_mut_slice_from(
     index: u64,
     vm: *mut (),
 ) -> JitValue {
-    slice_from(Value { tag, payload }, index, vm, Mutability::Mutable)
+    slice_from(
+        Value::from_bits(tag, payload),
+        index,
+        vm,
+        Mutability::Mutable,
+    )
 }
 
 /// The slice of `kind` both helpers build, through the interpreter's
@@ -144,7 +154,7 @@ fn slice_from(val: Value, index: u64, vm: *mut (), kind: Mutability) -> JitValue
 /// First with silent nil: returns car if cons, NIL otherwise.
 #[no_mangle]
 pub extern "C" fn elle_jit_first_or_nil(tag: u64, payload: u64) -> JitValue {
-    let val = Value { tag, payload };
+    let val = Value::from_bits(tag, payload);
     match val.as_pair() {
         Some(pair) => JitValue::from_value(pair.first),
         None => JitValue::nil(),
@@ -154,7 +164,7 @@ pub extern "C" fn elle_jit_first_or_nil(tag: u64, payload: u64) -> JitValue {
 /// Rest with silent empty-list: returns cdr if cons, EMPTY_LIST otherwise.
 #[no_mangle]
 pub extern "C" fn elle_jit_rest_or_nil(tag: u64, payload: u64) -> JitValue {
-    let val = Value { tag, payload };
+    let val = Value::from_bits(tag, payload);
     match val.as_pair() {
         Some(pair) => JitValue::from_value(pair.rest),
         None => JitValue::empty_list(),
@@ -164,7 +174,7 @@ pub extern "C" fn elle_jit_rest_or_nil(tag: u64, payload: u64) -> JitValue {
 /// Array length: returns length as int for array or @array, 0 otherwise.
 #[no_mangle]
 pub extern "C" fn elle_jit_array_len(tag: u64, payload: u64) -> JitValue {
-    let val = Value { tag, payload };
+    let val = Value::from_bits(tag, payload);
     let len = if let Some(arr) = val.array_mut_read() {
         arr.len() as i64
     } else if let Some(arr) = val.as_array() {
@@ -178,7 +188,7 @@ pub extern "C" fn elle_jit_array_len(tag: u64, payload: u64) -> JitValue {
 /// Array ref with silent nil: returns element at index, NIL if out of bounds or not array.
 #[no_mangle]
 pub extern "C" fn elle_jit_array_ref_or_nil(tag: u64, payload: u64, index: u64) -> JitValue {
-    let val = Value { tag, payload };
+    let val = Value::from_bits(tag, payload);
     let idx = index as usize;
     let result = if let Some(arr) = val.array_mut_read() {
         arr.get(idx).copied()

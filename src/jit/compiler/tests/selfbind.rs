@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-07
 //! A self tail call binds its new arguments as the prologue binds a call's: a celled parameter in a cell, a rest parameter in a list.
 //!
 //! docs/impl/jit.md
@@ -19,7 +19,7 @@ fn run_as_self(code: &crate::jit::JitCode, vm: &mut crate::vm::VM, args: &[Value
             args.as_ptr(),
             args.len() as u32,
             vm as *mut crate::vm::VM as *mut (),
-            me.tag,
+            me.to_bits().0,
             me.payload,
         )
     }

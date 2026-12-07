@@ -1,4 +1,4 @@
-// audited: 2026-11-13
+// audited: 2026-12-07
 //! The array-call JIT entry points, the conversion of an interpreter callee's result, and where the JIT builds an environment.
 //!
 //! docs/impl/jit.md
@@ -23,10 +23,7 @@ pub extern "C" fn elle_jit_call_array(
     region_id: u32,
     args_region: u32,
 ) -> JitValue {
-    let args_val = Value {
-        tag: args_array_tag,
-        payload: args_array_payload,
-    };
+    let args_val = Value::from_bits(args_array_tag, args_array_payload);
     let vm_ref = unsafe { &mut *(vm as *mut crate::vm::VM) };
     let args_slot = crate::hir::region::StaticRegion::new(args_region)
         .expect("JIT region slot is nonzero — emitter invariant");
@@ -84,10 +81,7 @@ pub extern "C" fn elle_jit_tail_call_array(
     region_id: u32,
     args_region: u32,
 ) -> JitValue {
-    let args_val = Value {
-        tag: args_array_tag,
-        payload: args_array_payload,
-    };
+    let args_val = Value::from_bits(args_array_tag, args_array_payload);
     let vm_ref = unsafe { &mut *(vm as *mut crate::vm::VM) };
     let args_slot = crate::hir::region::StaticRegion::new(args_region)
         .expect("JIT region slot is nonzero — emitter invariant");

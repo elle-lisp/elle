@@ -1,4 +1,4 @@
-// audited: 2026-12-03
+// audited: 2026-12-07
 // The store of an @set: its members in its container's region, grown by the
 // add funnel, owning nothing outside it.
 //
@@ -17,17 +17,11 @@ use elle::primitives::ctx::TestHeap;
 use elle::syntax::Syntax;
 use elle::value::arena::{region_of, set_add_with_incref, set_del_with_decref};
 use elle::value::heap::{HeapObject, Pair};
-use elle::value::repr::TAG_ARRAY;
 use elle::value::store::SetStore;
 use elle::Value;
 
 fn ints(ns: &[i64]) -> BTreeSet<Value> {
     ns.iter().map(|&n| Value::int(n)).collect()
-}
-
-/// A heap value at `ptr`, for the region store's ownership check.
-fn address(ptr: *const Value) -> Value {
-    Value::from_heap_ptr(ptr as *const (), TAG_ARRAY)
 }
 
 fn members(set: Value) -> Vec<Value> {
@@ -52,7 +46,9 @@ fn a_grown_set_store_lies_in_its_containers_region() {
     let read = set.set_mut_read().expect("an @set");
     let first: *const Value = read.iter().next().expect("a member");
     assert!(
-        h.heap().owning_region_of(address(first)).is_some(),
+        h.heap()
+            .owning_region_of(Value::at_backing(first as *const ()))
+            .is_some(),
         "a grown @set keeps its members outside every region of its heap"
     );
     assert_eq!(

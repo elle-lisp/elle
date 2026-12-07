@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-07
 //! Inline arithmetic, comparison, and unary emission.
 //!
 //! docs/impl/wasm.md
@@ -234,6 +234,27 @@ impl WasmEmitter {
         f.instruction(&Instruction::LocalGet(self.tag_local(src)));
         f.instruction(&Instruction::I64Const(expected_tag as i64));
         f.instruction(&Instruction::I64Eq);
+        self.emit_bool_from_i32(f, dst);
+    }
+
+    /// Emit `test` over the tag of `src`: one masked compare per pair, each
+    /// folded into a running or that starts false.
+    pub(in crate::wasm) fn emit_tag_test(
+        &self,
+        f: &mut Function,
+        dst: Reg,
+        src: Reg,
+        test: TagTest,
+    ) {
+        f.instruction(&Instruction::I32Const(0));
+        for pair in test.pairs() {
+            f.instruction(&Instruction::LocalGet(self.tag_local(src)));
+            f.instruction(&Instruction::I64Const(pair.mask as i64));
+            f.instruction(&Instruction::I64And);
+            f.instruction(&Instruction::I64Const(pair.bits as i64));
+            f.instruction(&Instruction::I64Eq);
+            f.instruction(&Instruction::I32Or);
+        }
         self.emit_bool_from_i32(f, dst);
     }
 

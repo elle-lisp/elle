@@ -1,4 +1,4 @@
-// audited: 2026-12-03
+// audited: 2026-12-07
 //! Which heap compiles a unit and which heap runs it, on every path a compiled unit reaches a VM.
 //!
 //! docs/impl/region/template.md
@@ -21,11 +21,8 @@ const LAMBDA: &str = "(fn [x] x)";
 /// Whether the payload of the closure `v` lies in a region of `heap`.
 fn payload_on(heap: &FiberHeap, v: Value) -> bool {
     let closure = v.as_closure().expect("the program's value is a closure");
-    heap.owning_region_of(Value::from_heap_ptr(
-        closure.template.payload_backing(),
-        crate::value::repr::TAG_ARRAY,
-    ))
-    .is_some()
+    heap.owning_region_of(Value::at_backing(closure.template.payload_backing()))
+        .is_some()
 }
 
 /// A bare VM, and a compile context on a heap of its own.

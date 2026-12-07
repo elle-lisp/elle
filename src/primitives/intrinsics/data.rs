@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-07
 //! The `%`-intrinsic bodies over data: the type predicates, the collection reads and writes, and freeze and thaw.
 //!
 //! docs/intrinsics.md
@@ -318,8 +318,5 @@ pub(super) fn prim_identical(
     _ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    (
-        SIG_OK,
-        Value::bool(args[0].tag == args[1].tag && args[0].payload == args[1].payload),
-    )
+    (SIG_OK, Value::bool(args[0].bit_identical(args[1])))
 }

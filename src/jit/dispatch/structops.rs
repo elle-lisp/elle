@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-07
 //! The JIT's struct access helpers: a keyed read that answers nil, a key's presence, a keyed read that signals, and the rest of a struct.
 //!
 //! docs/impl/jit.md
@@ -14,14 +14,8 @@ pub extern "C" fn elle_jit_struct_get_or_nil(
     key_payload: u64,
     _vm: *mut (),
 ) -> JitValue {
-    let val = Value {
-        tag: src_tag,
-        payload: src_payload,
-    };
-    let key_val = Value {
-        tag: key_tag,
-        payload: key_payload,
-    };
+    let val = Value::from_bits(src_tag, src_payload);
+    let key_val = Value::from_bits(key_tag, key_payload);
     let key = match crate::value::heap::TableKey::from_value(&key_val) {
         Some(k) => k,
         None => return JitValue::nil(),
@@ -48,14 +42,8 @@ pub extern "C" fn elle_jit_struct_has_key(
     key_tag: u64,
     key_payload: u64,
 ) -> JitValue {
-    let val = Value {
-        tag: src_tag,
-        payload: src_payload,
-    };
-    let key = Value {
-        tag: key_tag,
-        payload: key_payload,
-    };
+    let val = Value::from_bits(src_tag, src_payload);
+    let key = Value::from_bits(key_tag, key_payload);
     JitValue::from_value(Value::bool(val.struct_holds_key(key)))
 }
 
@@ -68,14 +56,8 @@ pub extern "C" fn elle_jit_struct_get_destructure(
     key_payload: u64,
     vm: *mut (),
 ) -> JitValue {
-    let val = Value {
-        tag: src_tag,
-        payload: src_payload,
-    };
-    let key_val = Value {
-        tag: key_tag,
-        payload: key_payload,
-    };
+    let val = Value::from_bits(src_tag, src_payload);
+    let key_val = Value::from_bits(key_tag, key_payload);
     let vm_ref = unsafe { &mut *(vm as *mut crate::vm::VM) };
     let key = match crate::value::heap::TableKey::from_value(&key_val) {
         Some(k) => k,
@@ -125,10 +107,7 @@ pub extern "C" fn elle_jit_struct_rest(
     count: u64,
     vm: *mut (),
 ) -> JitValue {
-    let val = Value {
-        tag: src_tag,
-        payload: src_payload,
-    };
+    let val = Value::from_bits(src_tag, src_payload);
     let count = count as usize;
     let exclude_vals = unsafe { std::slice::from_raw_parts(exclude_ptr, count) };
     let vm_ref = unsafe { &mut *(vm as *mut crate::vm::VM) };

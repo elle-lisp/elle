@@ -1,7 +1,8 @@
-// audited: 2026-10-23
-// docs/impl/jit.md
+// audited: 2026-12-07
 //! Where a store into a stack slot puts a `Value`: the tag and the payload at
 //! the offsets a load reads, at the stride the runtime walks.
+//!
+//! docs/impl/jit.md
 
 use super::*;
 use crate::jit::translate::{finalize_function, store_value_slot};
@@ -10,7 +11,7 @@ use cranelift_codegen::ir::{MemFlagsData, StackSlotData, StackSlotKind};
 
 const WORD: usize = std::mem::size_of::<u64>();
 const STRIDE: usize = std::mem::size_of::<Value>();
-const TAG: usize = std::mem::offset_of!(Value, tag);
+const TAG: usize = Value::TAG_OFFSET;
 const PAYLOAD: usize = std::mem::offset_of!(Value, payload);
 
 /// Marks a word no store wrote. Neither half of a probe `Value` equals it.

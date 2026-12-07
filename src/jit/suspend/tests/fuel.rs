@@ -1,4 +1,4 @@
-// audited: 2026-11-27
+// audited: 2026-12-07
 //! The frame `elle_jit_fuel_pause` parks: at the charging instruction, with the
 //! interpreter's layout, and with no resume value.
 //!
@@ -43,7 +43,7 @@ fn a_fuel_pause_parks_the_frame_at_the_charging_instruction() {
             spilled.as_ptr(),
             0,
             &mut vm as *mut crate::vm::VM as *mut () as u64,
-            closure_val.tag,
+            closure_val.to_bits().0,
             closure_val.payload,
         );
 
@@ -97,7 +97,7 @@ fn a_resumed_pause_runs_the_charging_instruction_on_the_spilled_stack() {
             spilled.as_ptr(),
             0,
             vm_ptr as u64,
-            closure_val.tag,
+            closure_val.to_bits().0,
             closure_val.payload,
         );
         crate::jit::dispatch::elle_jit_pop_region_map(vm_ptr);

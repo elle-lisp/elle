@@ -1,4 +1,4 @@
-// audited: 2026-12-02
+// audited: 2026-12-07
 //! Where a closure call meets the JIT: the hotness counter, the code cache, and the trampolines back into the interpreter.
 //!
 //! docs/impl/jit.md
@@ -98,11 +98,11 @@ impl VM {
 
         // If hot, not already pending, and not already rejected, submit
         // background compilation. The rejection check is the negative cache
-        // (docs/impl/jit.md): a function whose LIR the
-        // JIT has rejected can only ever reproduce the identical rejection, so
-        // re-submitting is pure wasted work. Under eager JIT (threshold 0,
-        // every call "hot") the absence of this check re-submits un-jit'able
-        // hot functions on every call and saturates the background worker.
+        // (docs/impl/jit.md): a function whose LIR the JIT has rejected can only
+        // reproduce the same rejection, so a second submit is wasted work. Under
+        // eager JIT (threshold 0, every call "hot") the absence of this check
+        // re-submits un-jit'able hot functions on every call and saturates the
+        // background worker.
         if is_hot
             && !self.jit_pending.contains_key(&(bytecode_ptr as usize))
             && !self.jit_rejections.contains_key(&bytecode_ptr)
@@ -300,7 +300,7 @@ impl VM {
                 args.as_ptr(),
                 args.len() as u32,
                 self as *mut VM as *mut (),
-                func_value.tag,
+                func_value.to_bits().0,
                 func_value.payload,
             )
         }

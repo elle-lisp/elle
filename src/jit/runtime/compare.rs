@@ -1,49 +1,35 @@
+// audited: 2026-12-07
+//! The JIT's runtime helpers for the comparison operators.
+//!
+//! docs/impl/jit.md
+
 use super::*;
 
 /// Equality comparison — the language `=` via `values_eq`: numeric
 /// coercion and IEEE 754 floats at every depth, compositional through
 /// collections. One source of truth with the interpreter's Eq
 /// instruction and the `=` primitive — any local fast path here would
-/// let the JIT tier disagree with the VM (the old copy returned true
-/// for bitwise-identical NaN and coerced int-int through f64).
+/// let the JIT tier disagree with the VM, for example on a NaN.
 #[no_mangle]
 pub extern "C" fn elle_jit_eq(a_tag: u64, a_payload: u64, b_tag: u64, b_payload: u64) -> JitValue {
-    let a = Value {
-        tag: a_tag,
-        payload: a_payload,
-    };
-    let b = Value {
-        tag: b_tag,
-        payload: b_payload,
-    };
+    let a = Value::from_bits(a_tag, a_payload);
+    let b = Value::from_bits(b_tag, b_payload);
     JitValue::bool_val(crate::arithmetic::values_eq(&a, &b))
 }
 
 /// Not equal comparison (inverse of elle_jit_eq).
 #[no_mangle]
 pub extern "C" fn elle_jit_ne(a_tag: u64, a_payload: u64, b_tag: u64, b_payload: u64) -> JitValue {
-    let a = Value {
-        tag: a_tag,
-        payload: a_payload,
-    };
-    let b = Value {
-        tag: b_tag,
-        payload: b_payload,
-    };
+    let a = Value::from_bits(a_tag, a_payload);
+    let b = Value::from_bits(b_tag, b_payload);
     JitValue::bool_val(!crate::arithmetic::values_eq(&a, &b))
 }
 
 /// Less than comparison
 #[no_mangle]
 pub extern "C" fn elle_jit_lt(a_tag: u64, a_payload: u64, b_tag: u64, b_payload: u64) -> JitValue {
-    let a = Value {
-        tag: a_tag,
-        payload: a_payload,
-    };
-    let b = Value {
-        tag: b_tag,
-        payload: b_payload,
-    };
+    let a = Value::from_bits(a_tag, a_payload);
+    let b = Value::from_bits(b_tag, b_payload);
     if let (Some(ai), Some(bi)) = (a.as_int(), b.as_int()) {
         return JitValue::bool_val(ai < bi);
     }
@@ -62,14 +48,8 @@ pub extern "C" fn elle_jit_lt(a_tag: u64, a_payload: u64, b_tag: u64, b_payload:
 /// Less than or equal comparison
 #[no_mangle]
 pub extern "C" fn elle_jit_le(a_tag: u64, a_payload: u64, b_tag: u64, b_payload: u64) -> JitValue {
-    let a = Value {
-        tag: a_tag,
-        payload: a_payload,
-    };
-    let b = Value {
-        tag: b_tag,
-        payload: b_payload,
-    };
+    let a = Value::from_bits(a_tag, a_payload);
+    let b = Value::from_bits(b_tag, b_payload);
     if let (Some(ai), Some(bi)) = (a.as_int(), b.as_int()) {
         return JitValue::bool_val(ai <= bi);
     }
@@ -88,14 +68,8 @@ pub extern "C" fn elle_jit_le(a_tag: u64, a_payload: u64, b_tag: u64, b_payload:
 /// Greater than comparison
 #[no_mangle]
 pub extern "C" fn elle_jit_gt(a_tag: u64, a_payload: u64, b_tag: u64, b_payload: u64) -> JitValue {
-    let a = Value {
-        tag: a_tag,
-        payload: a_payload,
-    };
-    let b = Value {
-        tag: b_tag,
-        payload: b_payload,
-    };
+    let a = Value::from_bits(a_tag, a_payload);
+    let b = Value::from_bits(b_tag, b_payload);
     if let (Some(ai), Some(bi)) = (a.as_int(), b.as_int()) {
         return JitValue::bool_val(ai > bi);
     }
@@ -114,14 +88,8 @@ pub extern "C" fn elle_jit_gt(a_tag: u64, a_payload: u64, b_tag: u64, b_payload:
 /// Greater than or equal comparison
 #[no_mangle]
 pub extern "C" fn elle_jit_ge(a_tag: u64, a_payload: u64, b_tag: u64, b_payload: u64) -> JitValue {
-    let a = Value {
-        tag: a_tag,
-        payload: a_payload,
-    };
-    let b = Value {
-        tag: b_tag,
-        payload: b_payload,
-    };
+    let a = Value::from_bits(a_tag, a_payload);
+    let b = Value::from_bits(b_tag, b_payload);
     if let (Some(ai), Some(bi)) = (a.as_int(), b.as_int()) {
         return JitValue::bool_val(ai >= bi);
     }
@@ -136,7 +104,3 @@ pub extern "C" fn elle_jit_ge(a_tag: u64, a_payload: u64, b_tag: u64, b_payload:
     }
     type_error_jv("number, string, or keyword")
 }
-
-// =============================================================================
-// Type Checking
-// =============================================================================

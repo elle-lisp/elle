@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-07
 //! The heap-object read-back: whether a variant rebuilt from its canonical
 //! bytes kept every field its extents carry.
 //!
@@ -62,8 +62,7 @@ pub(super) fn fields_intact(original: &HeapObject, rebuilt: &HeapObject) -> bool
             },
         ) => {
             let (av, bv) = (a.template.value(), b.template.value());
-            av.tag == bv.tag
-                && av.payload == bv.payload
+            av.bit_identical(bv)
                 && a.env.as_ptr() == b.env.as_ptr()
                 && a.env.len() == b.env.len()
                 && a.squelch_mask == b.squelch_mask
@@ -75,7 +74,7 @@ pub(super) fn fields_intact(original: &HeapObject, rebuilt: &HeapObject) -> bool
         }
         // Compared as raw words, for the reason a closure's template is.
         (HeapObject::Macro { mac: a, traits: ta }, HeapObject::Macro { mac: b, traits: tb }) => {
-            let words = |m: &Macro| m.values().map(|v| (v.tag, v.payload));
+            let words = |m: &Macro| m.values().map(|v| v.to_bits());
             words(a) == words(b) && ta == tb
         }
         _ => false,

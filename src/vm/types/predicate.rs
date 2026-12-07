@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-07
 //! Type-introspection opcodes: the `is-*` predicates, and the queries `type-of`,
 //! `length`, `identical?`, `ne` and `bit-not`.
 //!
@@ -271,16 +271,14 @@ pub(crate) fn handle_identical(vm: &mut VM) {
         .stack
         .pop()
         .expect("VM bug: Stack underflow on Identical");
-    // Bitwise tag+payload equality (pointer identity for heap values)
-    vm.fiber
-        .stack
-        .push(Value::bool(a.tag == b.tag && a.payload == b.payload));
+    vm.fiber.stack.push(Value::bool(a.bit_identical(b)));
 }
 
 pub(crate) fn handle_ne(vm: &mut VM) {
     let b = vm.fiber.stack.pop().expect("VM bug: Stack underflow on Ne");
     let a = vm.fiber.stack.pop().expect("VM bug: Stack underflow on Ne");
-    // Fast path: bitwise identical → not equal is false
+    // Fast path: equal under `PartialEq` (floats by bit pattern, immutable heap
+    // values by contents) answers false.
     if a == b {
         vm.fiber.stack.push(Value::FALSE);
         return;

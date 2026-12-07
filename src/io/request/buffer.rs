@@ -1,4 +1,4 @@
-//! audited: 2026-11-11
+// audited: 2026-12-07
 //! Unsafe in-place buffer fill helpers for io completions.
 //!
 //! docs/impl/io/bytes.md
@@ -72,7 +72,7 @@ pub(crate) unsafe fn truncate_buffer(buffer: &Value, new_len: usize) {
 ///
 /// After `truncate_buffer` has set the correct length, this validates the
 /// buffer content as UTF-8 and transmutes the HeapObject from `LBytes` to
-/// `LString` without copying data. The returned Value has `TAG_STRING` and
+/// `LString` without copying data. The returned Value is a string that
 /// points to the same heap allocation.
 ///
 /// This works because `LBytes` and `LString` have identical field layouts:
@@ -92,7 +92,7 @@ pub(crate) unsafe fn truncate_buffer(buffer: &Value, new_len: usize) {
 ///
 /// # Returns
 ///
-/// `Ok(Value)` with `TAG_STRING` on valid UTF-8.
+/// `Ok(Value)`, a string, on valid UTF-8.
 /// `Err(Value)` with an encoding error on invalid UTF-8.
 pub(crate) unsafe fn bytes_to_string_in_place(
     buffer: Value,
@@ -100,7 +100,6 @@ pub(crate) unsafe fn bytes_to_string_in_place(
 ) -> Result<Value, Value> {
     use crate::value::heap::HeapObject;
     use crate::value::region_slice::RegionSlice;
-    use crate::value::repr::TAG_STRING;
 
     let ptr = buffer.as_heap_ptr().expect("buffer must be heap value") as *mut HeapObject;
 
@@ -137,8 +136,8 @@ pub(crate) unsafe fn bytes_to_string_in_place(
         },
     );
 
-    // Return new Value with TAG_STRING, same heap pointer
-    Ok(Value::from_heap_ptr(ptr as *const (), TAG_STRING))
+    // The same heap pointer, now stamped with the string tag
+    Ok(Value::from_heap_ptr(ptr as *const (), (*ptr).value_tag()))
 }
 
 /// Overwrite one field of a pre-allocated **immutable** struct in place.

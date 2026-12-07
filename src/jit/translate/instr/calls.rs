@@ -1,4 +1,4 @@
-// audited: 2026-11-27
+// audited: 2026-12-07
 //! How a call leaves compiled code: its fuel charge, the self-tail-call loop,
 //! the direct self-call, the call helper, and `MakeClosure`.
 //!
@@ -209,8 +209,9 @@ impl<'a> FunctionTranslator<'a> {
                 let captures_addr = self.spill_regs(builder, captures);
                 let count = builder.ins().iconst(I64, captures.len() as i64);
                 let region_val = self.emit_resolve_alloc_region(builder, *region)?;
-                let child_tag = builder.ins().iconst(I64, header.tag as i64);
-                let child_payload = builder.ins().iconst(I64, header.payload as i64);
+                let (header_tag, header_payload) = header.to_bits();
+                let child_tag = builder.ins().iconst(I64, header_tag as i64);
+                let child_payload = builder.ins().iconst(I64, header_payload as i64);
                 let func_ref = self
                     .module
                     .declare_func_in_func(self.helpers.make_closure, builder.func);

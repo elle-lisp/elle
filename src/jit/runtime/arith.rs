@@ -1,3 +1,8 @@
+// audited: 2026-12-07
+//! The JIT's runtime helpers for arithmetic, bitwise, unary and conversion operators.
+//!
+//! docs/impl/jit.md
+
 use super::*;
 
 /// Integer addition with overflow check
@@ -7,14 +12,8 @@ use super::*;
 /// Returns NIL on type error.
 #[no_mangle]
 pub extern "C" fn elle_jit_add(a_tag: u64, a_payload: u64, b_tag: u64, b_payload: u64) -> JitValue {
-    let a = Value {
-        tag: a_tag,
-        payload: a_payload,
-    };
-    let b = Value {
-        tag: b_tag,
-        payload: b_payload,
-    };
+    let a = Value::from_bits(a_tag, a_payload);
+    let b = Value::from_bits(b_tag, b_payload);
     if let (Some(ai), Some(bi)) = (a.as_int(), b.as_int()) {
         match ai.checked_add(bi) {
             Some(r) => JitValue::from_value(Value::int(r)),
@@ -30,14 +29,8 @@ pub extern "C" fn elle_jit_add(a_tag: u64, a_payload: u64, b_tag: u64, b_payload
 /// Integer subtraction
 #[no_mangle]
 pub extern "C" fn elle_jit_sub(a_tag: u64, a_payload: u64, b_tag: u64, b_payload: u64) -> JitValue {
-    let a = Value {
-        tag: a_tag,
-        payload: a_payload,
-    };
-    let b = Value {
-        tag: b_tag,
-        payload: b_payload,
-    };
+    let a = Value::from_bits(a_tag, a_payload);
+    let b = Value::from_bits(b_tag, b_payload);
     if let (Some(ai), Some(bi)) = (a.as_int(), b.as_int()) {
         match ai.checked_sub(bi) {
             Some(r) => JitValue::from_value(Value::int(r)),
@@ -53,14 +46,8 @@ pub extern "C" fn elle_jit_sub(a_tag: u64, a_payload: u64, b_tag: u64, b_payload
 /// Integer multiplication
 #[no_mangle]
 pub extern "C" fn elle_jit_mul(a_tag: u64, a_payload: u64, b_tag: u64, b_payload: u64) -> JitValue {
-    let a = Value {
-        tag: a_tag,
-        payload: a_payload,
-    };
-    let b = Value {
-        tag: b_tag,
-        payload: b_payload,
-    };
+    let a = Value::from_bits(a_tag, a_payload);
+    let b = Value::from_bits(b_tag, b_payload);
     if let (Some(ai), Some(bi)) = (a.as_int(), b.as_int()) {
         match ai.checked_mul(bi) {
             Some(r) => JitValue::from_value(Value::int(r)),
@@ -76,14 +63,8 @@ pub extern "C" fn elle_jit_mul(a_tag: u64, a_payload: u64, b_tag: u64, b_payload
 /// Integer division
 #[no_mangle]
 pub extern "C" fn elle_jit_div(a_tag: u64, a_payload: u64, b_tag: u64, b_payload: u64) -> JitValue {
-    let a = Value {
-        tag: a_tag,
-        payload: a_payload,
-    };
-    let b = Value {
-        tag: b_tag,
-        payload: b_payload,
-    };
+    let a = Value::from_bits(a_tag, a_payload);
+    let b = Value::from_bits(b_tag, b_payload);
     if let (Some(ai), Some(bi)) = (a.as_int(), b.as_int()) {
         if bi == 0 {
             type_error_jv("non-zero divisor")
@@ -103,14 +84,8 @@ pub extern "C" fn elle_jit_div(a_tag: u64, a_payload: u64, b_tag: u64, b_payload
 /// Integer remainder
 #[no_mangle]
 pub extern "C" fn elle_jit_rem(a_tag: u64, a_payload: u64, b_tag: u64, b_payload: u64) -> JitValue {
-    let a = Value {
-        tag: a_tag,
-        payload: a_payload,
-    };
-    let b = Value {
-        tag: b_tag,
-        payload: b_payload,
-    };
+    let a = Value::from_bits(a_tag, a_payload);
+    let b = Value::from_bits(b_tag, b_payload);
     if let (Some(ai), Some(bi)) = (a.as_int(), b.as_int()) {
         if bi == 0 {
             type_error_jv("non-zero divisor")
@@ -139,14 +114,8 @@ pub extern "C" fn elle_jit_bit_and(
     b_tag: u64,
     b_payload: u64,
 ) -> JitValue {
-    let a = Value {
-        tag: a_tag,
-        payload: a_payload,
-    };
-    let b = Value {
-        tag: b_tag,
-        payload: b_payload,
-    };
+    let a = Value::from_bits(a_tag, a_payload);
+    let b = Value::from_bits(b_tag, b_payload);
     if let (Some(ai), Some(bi)) = (a.as_int(), b.as_int()) {
         JitValue::from_value(Value::int(ai & bi))
     } else {
@@ -162,14 +131,8 @@ pub extern "C" fn elle_jit_bit_or(
     b_tag: u64,
     b_payload: u64,
 ) -> JitValue {
-    let a = Value {
-        tag: a_tag,
-        payload: a_payload,
-    };
-    let b = Value {
-        tag: b_tag,
-        payload: b_payload,
-    };
+    let a = Value::from_bits(a_tag, a_payload);
+    let b = Value::from_bits(b_tag, b_payload);
     if let (Some(ai), Some(bi)) = (a.as_int(), b.as_int()) {
         JitValue::from_value(Value::int(ai | bi))
     } else {
@@ -185,14 +148,8 @@ pub extern "C" fn elle_jit_bit_xor(
     b_tag: u64,
     b_payload: u64,
 ) -> JitValue {
-    let a = Value {
-        tag: a_tag,
-        payload: a_payload,
-    };
-    let b = Value {
-        tag: b_tag,
-        payload: b_payload,
-    };
+    let a = Value::from_bits(a_tag, a_payload);
+    let b = Value::from_bits(b_tag, b_payload);
     if let (Some(ai), Some(bi)) = (a.as_int(), b.as_int()) {
         JitValue::from_value(Value::int(ai ^ bi))
     } else {
@@ -203,14 +160,8 @@ pub extern "C" fn elle_jit_bit_xor(
 /// Shift left
 #[no_mangle]
 pub extern "C" fn elle_jit_shl(a_tag: u64, a_payload: u64, b_tag: u64, b_payload: u64) -> JitValue {
-    let a = Value {
-        tag: a_tag,
-        payload: a_payload,
-    };
-    let b = Value {
-        tag: b_tag,
-        payload: b_payload,
-    };
+    let a = Value::from_bits(a_tag, a_payload);
+    let b = Value::from_bits(b_tag, b_payload);
     if let (Some(ai), Some(bi)) = (a.as_int(), b.as_int()) {
         JitValue::from_value(Value::int(ai.wrapping_shl(bi as u32)))
     } else {
@@ -221,14 +172,8 @@ pub extern "C" fn elle_jit_shl(a_tag: u64, a_payload: u64, b_tag: u64, b_payload
 /// Shift right (arithmetic)
 #[no_mangle]
 pub extern "C" fn elle_jit_shr(a_tag: u64, a_payload: u64, b_tag: u64, b_payload: u64) -> JitValue {
-    let a = Value {
-        tag: a_tag,
-        payload: a_payload,
-    };
-    let b = Value {
-        tag: b_tag,
-        payload: b_payload,
-    };
+    let a = Value::from_bits(a_tag, a_payload);
+    let b = Value::from_bits(b_tag, b_payload);
     if let (Some(ai), Some(bi)) = (a.as_int(), b.as_int()) {
         JitValue::from_value(Value::int(ai.wrapping_shr(bi as u32)))
     } else {
@@ -243,7 +188,7 @@ pub extern "C" fn elle_jit_shr(a_tag: u64, a_payload: u64, b_tag: u64, b_payload
 /// Numeric negation
 #[no_mangle]
 pub extern "C" fn elle_jit_neg(tag: u64, payload: u64) -> JitValue {
-    let a = Value { tag, payload };
+    let a = Value::from_bits(tag, payload);
     if let Some(ai) = a.as_int() {
         match ai.checked_neg() {
             Some(r) => JitValue::from_value(Value::int(r)),
@@ -259,14 +204,14 @@ pub extern "C" fn elle_jit_neg(tag: u64, payload: u64) -> JitValue {
 /// Logical NOT
 #[no_mangle]
 pub extern "C" fn elle_jit_not(tag: u64, payload: u64) -> JitValue {
-    let a = Value { tag, payload };
+    let a = Value::from_bits(tag, payload);
     JitValue::from_value(Value::bool(!a.is_truthy()))
 }
 
 /// Bitwise NOT
 #[no_mangle]
 pub extern "C" fn elle_jit_bit_not(tag: u64, payload: u64) -> JitValue {
-    let a = Value { tag, payload };
+    let a = Value::from_bits(tag, payload);
     if let Some(ai) = a.as_int() {
         JitValue::from_value(Value::int(!ai))
     } else {
@@ -281,7 +226,7 @@ pub extern "C" fn elle_jit_bit_not(tag: u64, payload: u64) -> JitValue {
 /// Convert to float: int → float, float → identity, else type error.
 #[no_mangle]
 pub extern "C" fn elle_jit_int_to_float(tag: u64, payload: u64) -> JitValue {
-    let a = Value { tag, payload };
+    let a = Value::from_bits(tag, payload);
     if let Some(n) = a.as_int() {
         JitValue::from_value(Value::float(n as f64))
     } else if a.as_float().is_some() {
@@ -294,7 +239,7 @@ pub extern "C" fn elle_jit_int_to_float(tag: u64, payload: u64) -> JitValue {
 /// Convert to int: float → truncate to int, int → identity, else type error.
 #[no_mangle]
 pub extern "C" fn elle_jit_float_to_int(tag: u64, payload: u64) -> JitValue {
-    let a = Value { tag, payload };
+    let a = Value::from_bits(tag, payload);
     if let Some(f) = a.as_float() {
         JitValue::from_value(Value::int(f as i64))
     } else if a.as_int().is_some() {
@@ -303,7 +248,3 @@ pub extern "C" fn elle_jit_float_to_int(tag: u64, payload: u64) -> JitValue {
         type_error_jv("number")
     }
 }
-
-// =============================================================================
-// Comparison Operations
-// =============================================================================

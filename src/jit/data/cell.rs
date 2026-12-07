@@ -1,4 +1,4 @@
-// audited: 2026-11-17
+// audited: 2026-12-07
 //! Capture-cell (box) operations for JIT-compiled code.
 //!
 //! docs/impl/region/rules.md
@@ -26,7 +26,7 @@ pub extern "C" fn elle_jit_make_capture(
     mutated: u64,
     vm: *mut (),
 ) -> JitValue {
-    let val = Value { tag, payload };
+    let val = Value::from_bits(tag, payload);
     // The driving VM's own heap, via the threaded vm pointer (docs/impl/region/ctx.md).
     let heap = unsafe { &mut *(*(vm as *mut crate::vm::VM)).heap_ptr };
     JitValue::from_value(crate::value::build::capture_cell(
@@ -53,7 +53,7 @@ pub extern "C" fn elle_jit_make_capture(
 /// exactly as the interpreter does.
 #[no_mangle]
 pub extern "C" fn elle_jit_make_capture_owned(tag: u64, payload: u64, vm: *mut ()) -> JitValue {
-    let val = Value { tag, payload };
+    let val = Value::from_bits(tag, payload);
     // The driving instance's heap, reached through the threaded vm pointer
     // (docs/impl/region/ctx.md).
     let heap = unsafe { &mut *(*(vm as *mut crate::vm::VM)).heap_ptr };
@@ -122,10 +122,7 @@ pub extern "C" fn elle_jit_collect_moved_rest_list(
 /// Load value from a CaptureCell
 #[no_mangle]
 pub extern "C" fn elle_jit_load_capture_cell(cell_tag: u64, cell_payload: u64) -> JitValue {
-    let cell = Value {
-        tag: cell_tag,
-        payload: cell_payload,
-    };
+    let cell = Value::from_bits(cell_tag, cell_payload);
     if let Some(inner) = cell.capture_cell_get() {
         JitValue::from_value(inner)
     } else {
@@ -136,7 +133,8 @@ pub extern "C" fn elle_jit_load_capture_cell(cell_tag: u64, cell_payload: u64) -
         debug_assert!(
             false,
             "JIT capture-cell load: expected capture cell, got tag {} payload {:#x}",
-            cell.tag, cell.payload
+            cell.to_bits().0,
+            cell.payload
         );
         eprintln!("JIT type error: expected capture cell");
         JitValue::nil()
@@ -149,7 +147,7 @@ pub extern "C" fn elle_jit_load_capture_cell(cell_tag: u64, cell_payload: u64) -
 /// is.
 #[no_mangle]
 pub extern "C" fn elle_jit_load_capture(tag: u64, payload: u64) -> JitValue {
-    let val = Value { tag, payload };
+    let val = Value::from_bits(tag, payload);
     if val.is_capture_cell() {
         if let Some(inner) = val.capture_cell_get() {
             JitValue::from_value(inner)
@@ -171,14 +169,8 @@ pub extern "C" fn elle_jit_store_capture_cell(
     val_payload: u64,
     vm: *mut (),
 ) -> JitValue {
-    let cell = Value {
-        tag: cell_tag,
-        payload: cell_payload,
-    };
-    let val = Value {
-        tag: val_tag,
-        payload: val_payload,
-    };
+    let cell = Value::from_bits(cell_tag, cell_payload);
+    let val = Value::from_bits(val_tag, val_payload);
     if cell.is_capture_cell() {
         // The funnel tracks cross-region refs relative to the cell's region
         // — the JIT twin of the interpreter's UpdateCapture (Rule 5, capture
@@ -193,7 +185,8 @@ pub extern "C" fn elle_jit_store_capture_cell(
         debug_assert!(
             false,
             "JIT capture-cell store: expected capture cell, got tag {} payload {:#x}",
-            cell.tag, cell.payload
+            cell.to_bits().0,
+            cell.payload
         );
         eprintln!("JIT type error: expected capture cell");
     }
@@ -213,10 +206,7 @@ pub extern "C" fn elle_jit_store_capture(
 ) -> JitValue {
     let idx = index as usize;
     let slot = unsafe { *env_ptr.add(idx) };
-    let new_val = Value {
-        tag: val_tag,
-        payload: val_payload,
-    };
+    let new_val = Value::from_bits(val_tag, val_payload);
 
     if slot.is_capture_cell() {
         // The funnel tracks cross-region refs relative to the cell's region

@@ -1,4 +1,7 @@
+// audited: 2026-12-07
 //! Data construction and type-predicate helpers for JIT-compiled code.
+//!
+//! docs/impl/jit.md
 //!
 //! Constructors (`elle_jit_pair`, `elle_jit_make_array`,
 //! `elle_jit_materialize_const`) allocate into the explicit region resolved by
@@ -18,14 +21,8 @@ pub extern "C" fn elle_jit_pair(
     region: u32,
     vm: *mut (),
 ) -> JitValue {
-    let head = Value {
-        tag: car_tag,
-        payload: car_payload,
-    };
-    let tail = Value {
-        tag: cdr_tag,
-        payload: cdr_payload,
-    };
+    let head = Value::from_bits(car_tag, car_payload);
+    let tail = Value::from_bits(cdr_tag, cdr_payload);
     // The driving VM's own heap, via the threaded vm pointer (docs/impl/region/ctx.md).
     let heap = unsafe { &mut *(*(vm as *mut crate::vm::VM)).heap_ptr };
     JitValue::from_value(crate::value::build::pair(
@@ -39,10 +36,7 @@ pub extern "C" fn elle_jit_pair(
 /// Extract car from a cons cell
 #[no_mangle]
 pub extern "C" fn elle_jit_first(pair_tag: u64, pair_payload: u64) -> JitValue {
-    let pair = Value {
-        tag: pair_tag,
-        payload: pair_payload,
-    };
+    let pair = Value::from_bits(pair_tag, pair_payload);
     match pair.as_pair() {
         Some(pair) => JitValue::from_value(pair.first),
         None => {
@@ -55,10 +49,7 @@ pub extern "C" fn elle_jit_first(pair_tag: u64, pair_payload: u64) -> JitValue {
 /// Extract cdr from a cons cell
 #[no_mangle]
 pub extern "C" fn elle_jit_rest(pair_tag: u64, pair_payload: u64) -> JitValue {
-    let pair = Value {
-        tag: pair_tag,
-        payload: pair_payload,
-    };
+    let pair = Value::from_bits(pair_tag, pair_payload);
     match pair.as_pair() {
         Some(pair) => JitValue::from_value(pair.rest),
         None => {
@@ -112,48 +103,48 @@ pub extern "C" fn elle_jit_materialize_const(ptr: i64, region: u32, vm: *mut ())
 /// Check if value is a pair (pair cell)
 #[no_mangle]
 pub extern "C" fn elle_jit_is_pair(tag: u64, payload: u64) -> JitValue {
-    let val = Value { tag, payload };
+    let val = Value::from_bits(tag, payload);
     JitValue::bool_val(val.is_pair())
 }
 
 /// Check if value is an immutable array
 #[no_mangle]
 pub extern "C" fn elle_jit_is_array(tag: u64, payload: u64) -> JitValue {
-    let val = Value { tag, payload };
+    let val = Value::from_bits(tag, payload);
     JitValue::bool_val(val.is_array())
 }
 
 /// Check if value is a mutable @array
 #[no_mangle]
 pub extern "C" fn elle_jit_is_array_mut(tag: u64, payload: u64) -> JitValue {
-    let val = Value { tag, payload };
+    let val = Value::from_bits(tag, payload);
     JitValue::bool_val(val.is_array_mut())
 }
 
 /// Check if value is an immutable struct
 #[no_mangle]
 pub extern "C" fn elle_jit_is_struct(tag: u64, payload: u64) -> JitValue {
-    let val = Value { tag, payload };
+    let val = Value::from_bits(tag, payload);
     JitValue::bool_val(val.is_struct())
 }
 
 /// Check if value is a mutable @struct
 #[no_mangle]
 pub extern "C" fn elle_jit_is_struct_mut(tag: u64, payload: u64) -> JitValue {
-    let val = Value { tag, payload };
+    let val = Value::from_bits(tag, payload);
     JitValue::bool_val(val.is_struct_mut())
 }
 
 /// Check if value is an immutable set
 #[no_mangle]
 pub extern "C" fn elle_jit_is_set(tag: u64, payload: u64) -> JitValue {
-    let val = Value { tag, payload };
+    let val = Value::from_bits(tag, payload);
     JitValue::bool_val(val.is_set())
 }
 
 /// Check if value is a mutable @set
 #[no_mangle]
 pub extern "C" fn elle_jit_is_set_mut(tag: u64, payload: u64) -> JitValue {
-    let val = Value { tag, payload };
+    let val = Value::from_bits(tag, payload);
     JitValue::bool_val(val.is_set_mut())
 }

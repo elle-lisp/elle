@@ -1,7 +1,8 @@
-// audited: 2026-11-27
-// docs/impl/jit.md
+// audited: 2026-12-07
 //! `FunctionTranslator`: the register-to-variable mapping every LIR instruction
 //! and terminator is lowered to Cranelift IR through.
+//!
+//! docs/impl/jit.md
 //!
 //! ## Variable layout
 //!
@@ -133,7 +134,7 @@ pub(crate) fn load_value_slot(
     index: u32,
 ) -> (cranelift_codegen::ir::Value, cranelift_codegen::ir::Value) {
     const STRIDE: i32 = std::mem::size_of::<crate::value::Value>() as i32;
-    const TAG: i32 = std::mem::offset_of!(crate::value::Value, tag) as i32;
+    const TAG: i32 = crate::value::Value::TAG_OFFSET as i32;
     const PAYLOAD: i32 = std::mem::offset_of!(crate::value::Value, payload) as i32;
 
     let flags = MemFlagsData::trusted();
@@ -152,7 +153,7 @@ pub(crate) fn store_value_slot(
     payload: cranelift_codegen::ir::Value,
 ) {
     const STRIDE: i32 = std::mem::size_of::<crate::value::Value>() as i32;
-    const TAG: i32 = std::mem::offset_of!(crate::value::Value, tag) as i32;
+    const TAG: i32 = crate::value::Value::TAG_OFFSET as i32;
     const PAYLOAD: i32 = std::mem::offset_of!(crate::value::Value, payload) as i32;
 
     let offset = index as i32 * STRIDE;

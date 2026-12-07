@@ -1,4 +1,4 @@
-// audited: 2026-11-23
+// audited: 2026-12-07
 //! A compiled call runs its callee's cached code without taking a count on it.
 //!
 //! docs/impl/jit.md
@@ -17,10 +17,7 @@ extern "C" fn answers_its_count(
     self_payload: u64,
 ) -> JitValue {
     let vm = unsafe { &*(vm as *const VM) };
-    let me = Value {
-        tag: self_tag,
-        payload: self_payload,
-    };
+    let me = Value::from_bits(self_tag, self_payload);
     let key = me
         .as_closure()
         .expect("the callee is a closure")
@@ -68,7 +65,7 @@ fn a_compiled_call_takes_no_count_on_its_code() {
                 let f = crate::primitives::ctx::NativeCtx::with_region_vm(region, heap, vm_ptr)
                     .closure(closure);
                 let got = elle_jit_call(
-                    f.tag,
+                    f.to_bits().0,
                     f.payload,
                     std::ptr::null(),
                     0,

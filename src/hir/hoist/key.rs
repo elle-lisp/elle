@@ -1,4 +1,4 @@
-// audited: 2026-11-17
+// audited: 2026-12-07
 //! The key two constants share exactly when they hold the same contents, a float compared by its bits.
 //!
 //! docs/impl/hoist.md
@@ -78,9 +78,10 @@ fn write(hir: &Hir, out: &mut Vec<u8>) {
         // An immediate, or on the macro path a syntax object: its 16 bytes
         // are its identity either way.
         HirKind::Quote(v) => {
+            let (tag, payload) = v.to_bits();
             out.push(tag::VALUE);
-            out.extend_from_slice(&v.tag.to_be_bytes());
-            out.extend_from_slice(&v.payload.to_be_bytes());
+            out.extend_from_slice(&tag.to_be_bytes());
+            out.extend_from_slice(&payload.to_be_bytes());
         }
         other => unreachable!("no constant holds {other:?}"),
     }

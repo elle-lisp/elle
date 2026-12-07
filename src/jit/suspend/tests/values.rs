@@ -1,4 +1,4 @@
-// audited: 2026-11-27
+// audited: 2026-12-07
 //! What `elle_jit_yield` parks for each yield point: its resume offset, the values of every type unchanged, and the slots the params own.
 //!
 //! docs/impl/jit-closure.md
@@ -23,12 +23,12 @@ fn test_jit_yield_multiple_yield_points() {
         ];
 
         elle_jit_yield(
-            Value::int(0).tag,
+            Value::int(0).to_bits().0,
             Value::int(0).payload,
             spilled.as_ptr(),
             1,
             &mut vm as *mut crate::vm::VM as *mut () as u64,
-            closure_val.tag,
+            closure_val.to_bits().0,
             closure_val.payload,
             crate::value::fiber::SIG_YIELD.raw(),
         );
@@ -59,12 +59,12 @@ fn test_jit_yield_preserves_value_types() {
         ];
 
         elle_jit_yield(
-            Value::int(0).tag,
+            Value::int(0).to_bits().0,
             Value::int(0).payload,
             spilled.as_ptr(),
             0,
             &mut vm as *mut crate::vm::VM as *mut () as u64,
-            closure_val.tag,
+            closure_val.to_bits().0,
             closure_val.payload,
             crate::value::fiber::SIG_YIELD.raw(),
         );
@@ -112,12 +112,12 @@ fn test_jit_yield_parks_the_params_own_slots() {
         ];
 
         elle_jit_yield(
-            Value::int(0).tag,
+            Value::int(0).to_bits().0,
             Value::int(0).payload,
             spilled.as_ptr(),
             0,
             &mut vm as *mut crate::vm::VM as *mut () as u64,
-            closure_val.tag,
+            closure_val.to_bits().0,
             closure_val.payload,
             crate::value::fiber::SIG_YIELD.raw(),
         );

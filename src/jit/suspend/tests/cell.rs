@@ -1,4 +1,4 @@
-// audited: 2026-11-27
+// audited: 2026-12-07
 //! Where `elle_jit_yield` parks a local a nested closure captures: its cell in the env, nil on the stack.
 //!
 //! docs/impl/jit-closure.md
@@ -42,12 +42,12 @@ fn a_celled_local_parks_in_its_env_slot() {
         ];
 
         elle_jit_yield(
-            Value::int(0).tag,
+            Value::int(0).to_bits().0,
             Value::int(0).payload,
             spilled.as_ptr(),
             0,
             &mut vm as *mut crate::vm::VM as *mut () as u64,
-            closure_val.tag,
+            closure_val.to_bits().0,
             closure_val.payload,
             crate::value::fiber::SIG_YIELD.raw(),
         );

@@ -1,10 +1,15 @@
+// audited: 2026-12-07
+//! The JIT's runtime helpers answer as the interpreter does: arithmetic, comparison, equality and pop.
+//!
+//! docs/impl/jit.md
+
 use super::*;
 
 #[test]
 fn test_add_integers() {
     let a = Value::int(10);
     let b = Value::int(20);
-    let v = elle_jit_add(a.tag, a.payload, b.tag, b.payload).to_value();
+    let v = elle_jit_add(a.to_bits().0, a.payload, b.to_bits().0, b.payload).to_value();
     assert_eq!(v.as_int(), Some(30));
 }
 
@@ -12,7 +17,7 @@ fn test_add_integers() {
 fn test_sub_integers() {
     let a = Value::int(30);
     let b = Value::int(10);
-    let v = elle_jit_sub(a.tag, a.payload, b.tag, b.payload).to_value();
+    let v = elle_jit_sub(a.to_bits().0, a.payload, b.to_bits().0, b.payload).to_value();
     assert_eq!(v.as_int(), Some(20));
 }
 
@@ -20,7 +25,7 @@ fn test_sub_integers() {
 fn test_mul_integers() {
     let a = Value::int(6);
     let b = Value::int(7);
-    let v = elle_jit_mul(a.tag, a.payload, b.tag, b.payload).to_value();
+    let v = elle_jit_mul(a.to_bits().0, a.payload, b.to_bits().0, b.payload).to_value();
     assert_eq!(v.as_int(), Some(42));
 }
 
@@ -30,15 +35,15 @@ fn test_comparison() {
     let b = Value::int(20);
 
     assert_eq!(
-        elle_jit_lt(a.tag, a.payload, b.tag, b.payload),
+        elle_jit_lt(a.to_bits().0, a.payload, b.to_bits().0, b.payload),
         JitValue::bool_val(true)
     );
     assert_eq!(
-        elle_jit_gt(a.tag, a.payload, b.tag, b.payload),
+        elle_jit_gt(a.to_bits().0, a.payload, b.to_bits().0, b.payload),
         JitValue::bool_val(false)
     );
     assert_eq!(
-        elle_jit_eq(a.tag, a.payload, a.tag, a.payload),
+        elle_jit_eq(a.to_bits().0, a.payload, a.to_bits().0, a.payload),
         JitValue::bool_val(true)
     );
 }
@@ -49,9 +54,18 @@ fn test_not() {
     let f = Value::FALSE;
     let n = Value::NIL;
 
-    assert_eq!(elle_jit_not(t.tag, t.payload), JitValue::bool_val(false));
-    assert_eq!(elle_jit_not(f.tag, f.payload), JitValue::bool_val(true));
-    assert_eq!(elle_jit_not(n.tag, n.payload), JitValue::bool_val(true));
+    assert_eq!(
+        elle_jit_not(t.to_bits().0, t.payload),
+        JitValue::bool_val(false)
+    );
+    assert_eq!(
+        elle_jit_not(f.to_bits().0, f.payload),
+        JitValue::bool_val(true)
+    );
+    assert_eq!(
+        elle_jit_not(n.to_bits().0, n.payload),
+        JitValue::bool_val(true)
+    );
 }
 
 #[test]
@@ -68,12 +82,22 @@ fn test_eq_heap_values() {
         );
 
         assert_eq!(
-            elle_jit_eq(list1.tag, list1.payload, list2.tag, list2.payload),
+            elle_jit_eq(
+                list1.to_bits().0,
+                list1.payload,
+                list2.to_bits().0,
+                list2.payload
+            ),
             JitValue::bool_val(true),
             "equal lists must be eq"
         );
         assert_eq!(
-            elle_jit_ne(list1.tag, list1.payload, list2.tag, list2.payload),
+            elle_jit_ne(
+                list1.to_bits().0,
+                list1.payload,
+                list2.to_bits().0,
+                list2.payload
+            ),
             JitValue::bool_val(false),
             "equal lists must not be ne"
         );
@@ -83,7 +107,12 @@ fn test_eq_heap_values() {
             h.ctx().pair(Value::int(3), Value::EMPTY_LIST),
         );
         assert_eq!(
-            elle_jit_eq(list1.tag, list1.payload, list3.tag, list3.payload),
+            elle_jit_eq(
+                list1.to_bits().0,
+                list1.payload,
+                list3.to_bits().0,
+                list3.payload
+            ),
             JitValue::bool_val(false),
             "different lists must not be eq"
         );
@@ -91,14 +120,14 @@ fn test_eq_heap_values() {
         let s1 = h.ctx().string("hello");
         let s2 = h.ctx().string("hello");
         assert_eq!(
-            elle_jit_eq(s1.tag, s1.payload, s2.tag, s2.payload),
+            elle_jit_eq(s1.to_bits().0, s1.payload, s2.to_bits().0, s2.payload),
             JitValue::bool_val(true),
             "equal strings must be eq"
         );
 
         let s3 = h.ctx().string("world");
         assert_eq!(
-            elle_jit_eq(s1.tag, s1.payload, s3.tag, s3.payload),
+            elle_jit_eq(s1.to_bits().0, s1.payload, s3.to_bits().0, s3.payload),
             JitValue::bool_val(false),
             "different strings must not be eq"
         );
@@ -112,15 +141,15 @@ fn test_lt_strings() {
         let a = h.ctx().string("apple");
         let b = h.ctx().string("banana");
         assert_eq!(
-            elle_jit_lt(a.tag, a.payload, b.tag, b.payload),
+            elle_jit_lt(a.to_bits().0, a.payload, b.to_bits().0, b.payload),
             JitValue::bool_val(true)
         );
         assert_eq!(
-            elle_jit_lt(b.tag, b.payload, a.tag, a.payload),
+            elle_jit_lt(b.to_bits().0, b.payload, a.to_bits().0, a.payload),
             JitValue::bool_val(false)
         );
         assert_eq!(
-            elle_jit_lt(a.tag, a.payload, a.tag, a.payload),
+            elle_jit_lt(a.to_bits().0, a.payload, a.to_bits().0, a.payload),
             JitValue::bool_val(false)
         );
     });
@@ -133,11 +162,11 @@ fn test_gt_strings() {
         let a = h.ctx().string("banana");
         let b = h.ctx().string("apple");
         assert_eq!(
-            elle_jit_gt(a.tag, a.payload, b.tag, b.payload),
+            elle_jit_gt(a.to_bits().0, a.payload, b.to_bits().0, b.payload),
             JitValue::bool_val(true)
         );
         assert_eq!(
-            elle_jit_gt(b.tag, b.payload, a.tag, a.payload),
+            elle_jit_gt(b.to_bits().0, b.payload, a.to_bits().0, a.payload),
             JitValue::bool_val(false)
         );
     });
@@ -150,15 +179,15 @@ fn test_le_strings() {
         let a = h.ctx().string("apple");
         let b = h.ctx().string("banana");
         assert_eq!(
-            elle_jit_le(a.tag, a.payload, b.tag, b.payload),
+            elle_jit_le(a.to_bits().0, a.payload, b.to_bits().0, b.payload),
             JitValue::bool_val(true)
         );
         assert_eq!(
-            elle_jit_le(a.tag, a.payload, a.tag, a.payload),
+            elle_jit_le(a.to_bits().0, a.payload, a.to_bits().0, a.payload),
             JitValue::bool_val(true)
         );
         assert_eq!(
-            elle_jit_le(b.tag, b.payload, a.tag, a.payload),
+            elle_jit_le(b.to_bits().0, b.payload, a.to_bits().0, a.payload),
             JitValue::bool_val(false)
         );
     });
@@ -171,15 +200,15 @@ fn test_ge_strings() {
         let a = h.ctx().string("banana");
         let b = h.ctx().string("apple");
         assert_eq!(
-            elle_jit_ge(a.tag, a.payload, b.tag, b.payload),
+            elle_jit_ge(a.to_bits().0, a.payload, b.to_bits().0, b.payload),
             JitValue::bool_val(true)
         );
         assert_eq!(
-            elle_jit_ge(a.tag, a.payload, a.tag, a.payload),
+            elle_jit_ge(a.to_bits().0, a.payload, a.to_bits().0, a.payload),
             JitValue::bool_val(true)
         );
         assert_eq!(
-            elle_jit_ge(b.tag, b.payload, a.tag, a.payload),
+            elle_jit_ge(b.to_bits().0, b.payload, a.to_bits().0, a.payload),
             JitValue::bool_val(false)
         );
     });
@@ -197,11 +226,11 @@ fn test_lt_keywords() {
         (y, x)
     };
     assert_eq!(
-        elle_jit_lt(a.tag, a.payload, b.tag, b.payload),
+        elle_jit_lt(a.to_bits().0, a.payload, b.to_bits().0, b.payload),
         JitValue::bool_val(true)
     );
     assert_eq!(
-        elle_jit_lt(b.tag, b.payload, a.tag, a.payload),
+        elle_jit_lt(b.to_bits().0, b.payload, a.to_bits().0, a.payload),
         JitValue::bool_val(false)
     );
 }
@@ -255,17 +284,14 @@ fn pop_track_removes_cross_region_value() {
         // post-push state (baseline + 1) — held now by the returned value.
         let mut jit_ctx = crate::jit::JitCtx::new(&mut vm as *mut crate::vm::VM);
         let popped = elle_jit_pop(
-            arr.tag,
+            arr.to_bits().0,
             arr.payload,
             &mut jit_ctx as *mut crate::jit::JitCtx,
         );
-        let popped_val = Value {
-            tag: popped.tag,
-            payload: popped.payload,
-        };
+        let popped_val = Value::from_bits(popped.tag, popped.payload);
         assert_eq!(
-            (popped_val.tag, popped_val.payload),
-            (cross.tag, cross.payload),
+            popped_val.to_bits(),
+            cross.to_bits(),
             "elle_jit_pop must return the popped Value"
         );
         let rc_after_pop = region_rc(unsafe { &*heap_ptr }, source_rid);

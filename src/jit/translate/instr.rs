@@ -1,6 +1,7 @@
-// audited: 2026-11-21
-// src/jit/overview.md
+// audited: 2026-12-07
 //! Translating one LIR instruction to Cranelift IR.
+//!
+//! src/jit/overview.md
 //!
 //! The match here hands the instructions it does not name to `calls`, which
 //! hands its rest to `async_ops`, which hands its rest to `predicates`. Each arm
@@ -53,8 +54,9 @@ impl<'a> FunctionTranslator<'a> {
             }
 
             InstrRef::ValueConst { dst, value } => {
-                let tag = builder.ins().iconst(I64, value.tag as i64);
-                let payload = builder.ins().iconst(I64, value.payload as i64);
+                let (value_tag, value_payload) = value.to_bits();
+                let tag = builder.ins().iconst(I64, value_tag as i64);
+                let payload = builder.ins().iconst(I64, value_payload as i64);
                 self.def_var_pair(builder, dst.0, tag, payload);
             }
 

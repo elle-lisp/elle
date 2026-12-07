@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-12-07
 //! The push helpers mutate a mutable @array in place, count the region of what they insert, and copy an immutable one.
 //!
 //! docs/impl/jit.md
@@ -22,16 +22,18 @@ fn array_push_mutates_in_place_and_returns_same_value() {
         let arr_region = unsafe { (*vm.heap_ptr).new_runtime_region() };
         let arr = ctx_in(&mut vm, arr_region).array_mut(vec![]);
         let v = Value::int(42);
-        let ret = elle_jit_array_push(arr.tag, arr.payload, v.tag, v.payload, vm_arg(&mut vm));
+        let ret = elle_jit_array_push(
+            arr.to_bits().0,
+            arr.payload,
+            v.to_bits().0,
+            v.payload,
+            vm_arg(&mut vm),
+        );
         let ret_val = ret.to_value();
         // Returned Value must be identical (same heap object) to the input.
-        assert_eq!(
-            ret_val.tag, arr.tag,
-            "elle_jit_array_push must return the same @array (tag mismatch)"
-        );
-        assert_eq!(
-            ret_val.payload, arr.payload,
-            "elle_jit_array_push must return the same @array (payload mismatch)"
+        assert!(
+            ret_val.bit_identical(arr),
+            "elle_jit_array_push must return the same @array"
         );
         // Input @array must reflect the push.
         let inner = arr.array_mut_read().expect("input is @array");
@@ -60,9 +62,9 @@ fn array_push_track_inserts_cross_region_value() {
         );
         let rc_before = region_rc(unsafe { &*heap_ptr }, source_rid);
         let _ret = elle_jit_array_push(
-            arr.tag,
+            arr.to_bits().0,
             arr.payload,
-            cross.tag,
+            cross.to_bits().0,
             cross.payload,
             vm_arg(&mut vm),
         );
@@ -93,16 +95,16 @@ fn intr_push_track_inserts_cross_region_value() {
         let rc_before = region_rc(unsafe { &*heap_ptr }, source_rid);
         let mut jit_ctx = crate::jit::JitCtx::new(&mut vm as *mut VM);
         let ret = elle_jit_push(
-            arr.tag,
+            arr.to_bits().0,
             arr.payload,
-            cross.tag,
+            cross.to_bits().0,
             cross.payload,
             &mut jit_ctx as *mut _,
         );
         let ret_val = ret.to_value();
         assert_eq!(
-            (ret_val.tag, ret_val.payload),
-            (arr.tag, arr.payload),
+            ret_val.to_bits(),
+            arr.to_bits(),
             "elle_jit_push must return the same @array Value"
         );
         let rc_after = region_rc(unsafe { &*heap_ptr }, source_rid);
@@ -131,9 +133,9 @@ fn push_immutable_result_is_fresh_region() {
     let arr = ctx_in(&mut vm, source).array(vec![Value::int(1), Value::int(2)]);
     let mut jit_ctx = crate::jit::JitCtx::new(&mut vm as *mut VM);
     let result = elle_jit_push(
-        arr.tag,
+        arr.to_bits().0,
         arr.payload,
-        Value::int(3).tag,
+        Value::int(3).to_bits().0,
         Value::int(3).payload,
         &mut jit_ctx as *mut _,
     )

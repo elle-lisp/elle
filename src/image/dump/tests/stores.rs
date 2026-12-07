@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-07
 //! The policy rows for data, mutable stores and capture cells, sealed under every column.
 //!
 //! docs/impl/send.md
@@ -94,7 +94,11 @@ fn a_mutable_store_is_body_wherever_the_column_admits_it() {
         }
         for policy in [OPT_IN, MOVE] {
             let copy = admits(&mut heap, store, policy);
-            assert_eq!(copy.tag, store.tag, "{variant} changed variant");
+            assert_eq!(
+                copy.to_bits().0,
+                store.to_bits().0,
+                "{variant} changed variant"
+            );
             assert_eq!(
                 copy,
                 store,

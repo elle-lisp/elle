@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-07
 //! Calling a precached per-closure module from a full-module `rt_call`,
 //! through a fresh standalone store.
 //!
@@ -126,24 +126,12 @@ pub(in crate::wasm) fn call_precached_closure(
     args: &[crate::value::Value],
     self_val: crate::value::Value,
 ) -> CallOutcome {
-    use crate::value::repr::TAG_HEAP_START;
-
     let engine = caller.engine().clone();
     let mut host = ElleHost::new();
 
     // Use the standalone module's OWN const pool — its rt_load_const
     // indices are relative to this pool, not the full module's.
-    host.const_pool = pc.const_pool.clone();
-    let mut pool_to_handle = Vec::with_capacity(host.const_pool.len());
-    for value in &host.const_pool {
-        if value.tag >= TAG_HEAP_START {
-            let handle = host.handles.insert(*value);
-            pool_to_handle.push(handle);
-        } else {
-            pool_to_handle.push(0);
-        }
-    }
-    host.pool_to_handle = pool_to_handle;
+    host.install_const_pool(pc.const_pool.clone());
     // Copy precached_closures so nested calls can dispatch too.
     host.precached_closures = caller.data().precached_closures.clone();
     // Inherit the enclosing call's driving VM so this nested host's primitives
