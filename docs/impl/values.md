@@ -1,6 +1,6 @@
 # Values
 
-<!-- audited: 2026-12-05 -->
+<!-- audited: 2026-12-07 -->
 
 Every Elle value is a 16-byte tagged union: an 8-byte tag and an 8-byte
 payload.
@@ -160,6 +160,30 @@ initialized to `NIL`. The five infrastructure variants (`Float`, `LibHandle`,
 `FFISignature`, `FFIType`, `ClosureTemplate`) do not. `with-traits` accepts only
 a struct (`LStruct` or `LStructMut`) as the table to store here. The field is
 invisible to equality, ordering, and hashing.
+
+## Reading a tag
+
+Only [the repr module](../../src/value/repr/mod.rs) reads or builds the bits of
+a tag that says whether a value is mutable or on the heap, so a change to that
+encoding changes one module. The `tag` field and `TAG_HEAP_START` are private
+to it. So are the tags of a string, array, struct, bytes and set, and of their
+mutable twins. The compiler refuses a use anywhere else, so code elsewhere asks:
+
+| Question | Ask |
+|---|---|
+| Is it on the heap? | `Value::is_heap` |
+| Which type is it? | a predicate, such as `Value::is_string`, or `Kind::of` |
+| Which tag does a heap object stamp? | `HeapObject::value_tag` |
+| Which compare does emitted code make? | a `TagTest` |
+| How does a value cross unread? | `Value::to_bits` and `Value::from_bits` |
+
+A `TagTest` is a short list of `(mask, bits)` pairs, and a tag passes when
+`tag & mask == bits` for any pair. The JIT and the WASM emitter compile those
+pairs, and the Rust predicates evaluate the same constants, so a compiled
+test and an interpreted one cannot disagree. A value that crosses into
+compiled code, linear memory or an image travels as its two words, and the
+side that reads it asks the questions above. Any other tag names one value,
+stays public, and a test compares it exactly.
 
 ## Struct keys
 
