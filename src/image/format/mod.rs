@@ -58,7 +58,7 @@ pub(crate) fn pages_offset_for(base_page: usize) -> usize {
 /// field, a moved discriminant, or a renumbered opcode.
 pub fn fingerprint() -> String {
     format!(
-        "elle-image v{} rustc={} target={}-{} page={} value={}/{} heapobject={}/{} regionslice={}/{} epoch={} {} {} {}",
+        "elle-image v{} rustc={} target={}-{} page={} value={}/{} heapobject={}/{} regionslice={}/{} epoch={} tags={} {} {} {}",
         VERSION,
         env!("ELLE_RUSTC"),
         std::env::consts::ARCH,
@@ -71,6 +71,7 @@ pub fn fingerprint() -> String {
         size_of::<RegionSlice<u8>>(),
         align_of::<RegionSlice<u8>>(),
         crate::epoch::rules::CURRENT_EPOCH,
+        crate::value::repr::tag::tag_encoding(),
         instruction_set(
             "isa",
             (0..=u8::MAX).map_while(crate::compiler::bytecode::Instruction::from_byte),

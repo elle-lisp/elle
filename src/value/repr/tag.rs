@@ -162,9 +162,16 @@ pub(crate) fn heap_value_tag(tag: HeapTag) -> u64 {
 
 /// Every tag a value can carry, each as `name=tag`, joined by commas. An image
 /// records it in its fingerprint, because a stored value keeps its tag.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn tag_encoding() -> String {
-    String::new()
+    let mut parts = Vec::new();
+    for kind in 0..=TAG_LAST {
+        for tag in [kind, kind | TAG_MUTABLE] {
+            if let Some(name) = Value::known_tag_name(tag) {
+                parts.push(format!("{name}={tag}"));
+            }
+        }
+    }
+    parts.join(",")
 }
 
 impl Value {
