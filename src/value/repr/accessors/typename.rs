@@ -7,11 +7,27 @@
 use super::*;
 use crate::value::repr::{
     TAG_CLOSURE_TEMPLATE, TAG_CPOINTER, TAG_EMPTY_LIST, TAG_FLOAT, TAG_INT, TAG_KEYWORD, TAG_LAST,
-    TAG_MACRO, TAG_NATIVE_FN, TAG_NIL, TAG_SYMBOL,
+    TAG_MACRO, TAG_MUTABLE, TAG_NATIVE_FN, TAG_NIL, TAG_SYMBOL,
 };
 
-/// One entry past the largest tag.
-const TAG_COUNT: usize = TAG_LAST as usize + 1;
+/// One entry past the largest kind.
+const KIND_COUNT: usize = TAG_LAST as usize + 1;
+
+/// A slot for every kind, then one for every kind's mutable twin.
+const SLOT_COUNT: usize = 2 * KIND_COUNT;
+
+/// The table slot of `tag`: its kind's own slot, or the slot past every kind
+/// for a twin. `None` for a tag that is neither.
+const fn slot(tag: u64) -> Option<usize> {
+    let kind = tag & !TAG_MUTABLE;
+    if kind > TAG_LAST {
+        None
+    } else if tag & TAG_MUTABLE == 0 {
+        Some(kind as usize)
+    } else {
+        Some(KIND_COUNT + kind as usize)
+    }
+}
 
 /// Each tag whose type name the tag alone decides, with that name. An
 /// external object's name lives in the object, so its tag is absent, as is
@@ -53,14 +69,19 @@ const ENTRIES: [(u64, &str); 34] = [
     (TAG_MACRO, "macro"),
 ];
 
-/// [`ENTRIES`] indexed by tag. A tag listed twice fails the build.
-const NAMES: [Option<&str>; TAG_COUNT] = {
-    let mut names = [None; TAG_COUNT];
+/// [`ENTRIES`] indexed by [`slot`]. A tag listed twice, or a tag with no
+/// slot, fails the build.
+const NAMES: [Option<&str>; SLOT_COUNT] = {
+    let mut names = [None; SLOT_COUNT];
     let mut i = 0;
     while i < ENTRIES.len() {
         let (tag, name) = ENTRIES[i];
-        assert!(names[tag as usize].is_none(), "a tag listed twice");
-        names[tag as usize] = Some(name);
+        let at = match slot(tag) {
+            Some(at) => at,
+            None => panic!("a tag with no slot"),
+        };
+        assert!(names[at].is_none(), "a tag listed twice");
+        names[at] = Some(name);
         i += 1;
     }
     names
@@ -68,21 +89,21 @@ const NAMES: [Option<&str>; TAG_COUNT] = {
 
 /// The keyword hash of each name in [`NAMES`], computed when the crate
 /// compiles.
-const KEYWORDS: [u64; TAG_COUNT] = {
-    let mut hashes = [0; TAG_COUNT];
-    let mut tag = 0;
-    while tag < TAG_COUNT {
-        if let Some(name) = NAMES[tag] {
-            hashes[tag] = crate::value::keyword::keyword_hash(name);
+const KEYWORDS: [u64; SLOT_COUNT] = {
+    let mut hashes = [0; SLOT_COUNT];
+    let mut at = 0;
+    while at < SLOT_COUNT {
+        if let Some(name) = NAMES[at] {
+            hashes[at] = crate::value::keyword::keyword_hash(name);
         }
-        tag += 1;
+        at += 1;
     }
     hashes
 };
 
 /// The type name of a value with tag `tag`, where the tag alone decides it.
 pub(crate) fn tag_type_name(tag: u64) -> Option<&'static str> {
-    NAMES.get(tag as usize).copied().flatten()
+    NAMES[slot(tag)?]
 }
 
 /// Every type name a tag alone decides, for a check that a name is a type.
@@ -102,8 +123,8 @@ impl Value {
     /// The keyword `type-of` answers for this value. Only an external
     /// object's name is hashed here.
     pub fn type_keyword(&self) -> Value {
-        match tag_type_name(self.tag) {
-            Some(_) => Value::keyword_from_hash(KEYWORDS[self.tag as usize]),
+        match slot(self.tag).filter(|&at| NAMES[at].is_some()) {
+            Some(at) => Value::keyword_from_hash(KEYWORDS[at]),
             None => Value::keyword(self.type_name()),
         }
     }

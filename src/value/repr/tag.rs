@@ -4,7 +4,7 @@
 //! docs/impl/values.md
 //!
 //! A tag that encodes heap residence or mutability is private to the repr
-//! module. Code elsewhere asks a predicate, `Kind::of`, a [`TagTest`] or
+//! module. Code elsewhere asks a predicate, a [`TagTest`] or
 //! [`heap_value_tag`], so a change to that encoding stays in this module.
 
 use super::Value;
@@ -25,24 +25,24 @@ pub const TAG_CPOINTER: u64 = 9;
 // is a prim_id that `primitives::prim_def` resolves.
 pub const TAG_NATIVE_FN: u64 = 10;
 
-/// The bit that makes a kind's tag the tag of its mutable twin.
-#[cfg_attr(not(test), allow(dead_code))]
+/// The bit that makes a kind's tag the tag of its mutable twin. Only a string,
+/// array, struct, bytes or set kind takes it.
 pub(in crate::value::repr) const TAG_MUTABLE: u64 = 1 << 9;
 
-/// The first heap tag: `Value::is_heap` answers `tag >= TAG_HEAP_START`.
-pub(in crate::value::repr) const TAG_HEAP_START: u64 = 11;
+/// The first heap kind: `Value::is_heap` answers `tag >= TAG_HEAP_START`.
+pub(in crate::value::repr) const TAG_HEAP_START: u64 = 12;
 pub(in crate::value::repr) const TAG_STRING: u64 = 26;
-pub(in crate::value::repr) const TAG_STRING_MUT: u64 = 11;
+pub(in crate::value::repr) const TAG_STRING_MUT: u64 = TAG_STRING | TAG_MUTABLE;
 pub(in crate::value::repr) const TAG_ARRAY: u64 = 12;
-pub(in crate::value::repr) const TAG_ARRAY_MUT: u64 = 13;
+pub(in crate::value::repr) const TAG_ARRAY_MUT: u64 = TAG_ARRAY | TAG_MUTABLE;
 pub(in crate::value::repr) const TAG_STRUCT: u64 = 14;
-pub(in crate::value::repr) const TAG_STRUCT_MUT: u64 = 15;
+pub(in crate::value::repr) const TAG_STRUCT_MUT: u64 = TAG_STRUCT | TAG_MUTABLE;
 pub const TAG_CONS: u64 = 16;
 pub const TAG_CLOSURE: u64 = 17;
 pub(in crate::value::repr) const TAG_BYTES: u64 = 18;
-pub(in crate::value::repr) const TAG_BYTES_MUT: u64 = 19;
+pub(in crate::value::repr) const TAG_BYTES_MUT: u64 = TAG_BYTES | TAG_MUTABLE;
 pub(in crate::value::repr) const TAG_SET: u64 = 20;
-pub(in crate::value::repr) const TAG_SET_MUT: u64 = 21;
+pub(in crate::value::repr) const TAG_SET_MUT: u64 = TAG_SET | TAG_MUTABLE;
 pub const TAG_LBOX: u64 = 22;
 pub const TAG_CAPTURE_CELL: u64 = 34;
 pub const TAG_FIBER: u64 = 23;
@@ -59,8 +59,8 @@ pub const TAG_THREAD: u64 = 33;
 // agreement check (UAF oracle) still fires on a template/instance confusion.
 pub const TAG_CLOSURE_TEMPLATE: u64 = 35;
 pub const TAG_MACRO: u64 = 36;
-/// The largest tag. A tag past it is malformed, and a table indexed by tag
-/// takes one entry more.
+/// The largest kind. A tag is a kind up to it, or a twin kind with
+/// `TAG_MUTABLE`; any other tag is malformed.
 pub const TAG_LAST: u64 = TAG_MACRO;
 
 /// One compare: a tag passes when `tag & mask == bits`.
@@ -78,6 +78,14 @@ impl TagMatch {
             bits: tag,
         }
     }
+
+    /// The compare that passes `kind` and its mutable twin.
+    const fn either_twin(kind: u64) -> TagMatch {
+        TagMatch {
+            mask: !TAG_MUTABLE,
+            bits: kind,
+        }
+    }
 }
 
 /// A type test that emitted code makes. A tag passes when any of its pairs
@@ -87,11 +95,9 @@ pub struct TagTest(&'static [TagMatch]);
 
 impl TagTest {
     /// A string or an @string.
-    pub const STRING: TagTest =
-        TagTest(&[TagMatch::exact(TAG_STRING), TagMatch::exact(TAG_STRING_MUT)]);
+    pub const STRING: TagTest = TagTest(&[TagMatch::either_twin(TAG_STRING)]);
     /// A bytes value or an @bytes value.
-    pub const BYTES: TagTest =
-        TagTest(&[TagMatch::exact(TAG_BYTES), TagMatch::exact(TAG_BYTES_MUT)]);
+    pub const BYTES: TagTest = TagTest(&[TagMatch::either_twin(TAG_BYTES)]);
     /// An immutable array.
     pub const ARRAY: TagTest = TagTest(&[TagMatch::exact(TAG_ARRAY)]);
     /// An @array.
