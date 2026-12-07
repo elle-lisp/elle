@@ -1,5 +1,5 @@
 // audited: 2026-12-07
-//! Unit tests for the page cache's decay: the pages no claim reached in an interval leave the budget.
+//! Unit tests for the page cache's decay: after a release finds no room, the pages no claim reached leave the budget.
 //!
 //! docs/impl/region/pagecache.md
 
@@ -17,14 +17,18 @@ fn churn_until(pool: &mut PagePool, n: usize, claims: u64) {
 
 #[test]
 fn decay_unmaps_the_pages_no_claim_reached_in_an_interval() {
-    // Three base pages and a four-page page sit in the cache, and every claim
-    // after them takes the newest base page and gives it back. The other two
-    // base pages and the four-page page are stale. The first interval holds
-    // them all, because they arrived during it.
+    // Three base pages and a four-page page sit in a budget of eight base
+    // pages, and every claim after them takes the newest base page and gives
+    // it back. The other two base pages and the four-page page are stale. The
+    // first interval holds them all, because they arrived during it. In the
+    // second, a two-page page finds no room.
     let interval = cache::INTERVAL;
-    let mut pool = PagePool::default();
-    let pages = claim_all(&mut pool, &[1, 1, 1, 4]);
+    let mut pool = PagePool::new(base_page(), 8 * base_page());
+    let mut pages = claim_all(&mut pool, &[1, 1, 1, 4, 2]);
+    let pair = pages.pop().unwrap();
     give_all(&mut pool, pages);
+    churn_until(&mut pool, 1, interval);
+    give_back(&mut pool, pair);
     churn_until(&mut pool, 1, 2 * interval - 1);
     assert_eq!(
         pool.cached_bytes(),
@@ -38,6 +42,23 @@ fn decay_unmaps_the_pages_no_claim_reached_in_an_interval() {
         "decay kept a stale page, or unmapped the one the claims reached",
     );
     assert!(!holds(&mut pool, 4), "decay kept the stale four-page page");
+}
+
+#[test]
+fn an_interval_with_no_refused_release_unmaps_nothing() {
+    // The same stale pages, on a budget no release fills. The counter-factual:
+    // decay at every interval unmaps the pages a program's next phase claims,
+    // and a compile maps several times the pages it maps with no decay.
+    let interval = cache::INTERVAL;
+    let mut pool = PagePool::default();
+    let pages = claim_all(&mut pool, &[1, 1, 1, 4]);
+    give_all(&mut pool, pages);
+    churn_until(&mut pool, 1, 3 * interval);
+    assert_eq!(
+        pool.cached_bytes(),
+        7 * base_page(),
+        "decay unmapped pages in an interval that refused no release",
+    );
 }
 
 #[test]
