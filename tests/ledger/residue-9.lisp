@@ -4,6 +4,7 @@
 (producer "elle test")
 ["tests/impl/each-grapheme-ops.lisp" :residue 0]
 ["tests/impl/string-walk-linear.lisp" :residue 0]
+["tests/lang/assert.lisp" :residue 0]
 ["tests/lang/grapheme-write.lisp" :residue 0]
 ["tests/lang/http-bytes.lisp" :residue 29]
 ["tests/lang/http-text.lisp" :residue 0]
