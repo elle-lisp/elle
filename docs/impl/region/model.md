@@ -167,7 +167,8 @@ page.
 **A page moves between a region and the pool untouched, in both directions.**
 `release` pushes it onto a size-class free list; `claim` pops it and hands it
 straight back. Neither reads nor writes a byte of it, and neither makes a
-system call. So on the hot path of a small short-lived region — mint, claim,
+system call for it. A release or a claim may unmap other pages
+([the page cache](pagecache.md)). So on the hot path of a small short-lived region — mint, claim,
 write one object, free — the page costs the write and nothing else. That
 matters because the hot path is the *common* path: one region per value is the
 baseline above, so a program allocates regions at the rate it allocates values.
