@@ -51,8 +51,9 @@ pass claims the same large pages each time, and the cache serves them.
 
 ## Decay
 
-The pool counts claims, and every 1024 claims end an interval. At the end of an
-interval, each class unmaps the pages that no claim reached during it, oldest
+The pool counts claims, and every 1024 claims end an interval. An interval in
+which the pool refused a released page for lack of room ends in decay. Each
+class then unmaps the pages that no claim reached during the interval, oldest
 first. That count is the fewest pages the class's list held at any point in the
 interval. A page released during the interval is never part of it.
 
@@ -60,6 +61,11 @@ Without decay, a page that no claim takes holds its share of the budget for the
 rest of the run. That happens to the last pages of a large region that dies
 once, and to the base pages of a burst of small values. Every release then finds
 the budget full, and the debt never evicts a page of a smaller class.
+
+An interval with no such refusal ends with the cache as it is. A stale page
+costs nothing until the budget is full. A program's phases also differ in how
+many pages of a class each one claims, so a page one interval left alone is
+often one the next interval claims.
 
 The interval counts claims rather than time. The pool runs no timer, and a pool
 that sees no claims has no traffic to serve. Decay leaves the debt as it is.
