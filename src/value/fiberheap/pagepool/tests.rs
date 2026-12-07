@@ -212,18 +212,16 @@ fn release_and_reclaim() {
 
 #[test]
 fn cache_limit_drops_excess() {
-    // A cache with room for exactly two base pages.
-    let cap = 2 * base_page();
+    // A cache with room for exactly eight base pages. A smaller budget would
+    // put a base page over the share cap (docs/impl/region/pagecache.md).
+    let cap = 8 * base_page();
     let mut pool = PagePool::new(base_page(), cap);
-    let p1 = pool.claim(base_page());
-    let p2 = pool.claim(base_page());
-    let p3 = pool.claim(base_page());
-    let (d1, d2, d3) = (all_of(&p1), all_of(&p2), all_of(&p3));
-    pool.release(p1, d1);
-    pool.release(p2, d2);
-    assert_eq!(pool.cached_bytes(), cap);
-    // Third release exceeds limit → dropped (munmapped)
-    pool.release(p3, d3);
+    let pages: Vec<MmapPage> = (0..9).map(|_| pool.claim(base_page())).collect();
+    for page in pages {
+        let dirty = all_of(&page);
+        pool.release(page, dirty);
+    }
+    // The ninth release exceeds the limit, so that page is unmapped.
     assert_eq!(pool.cached_bytes(), cap);
 }
 

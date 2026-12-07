@@ -1,12 +1,13 @@
-// audited: 2026-11-12
+// audited: 2026-12-07
 //! Per-thread page cache for region allocation.
 //!
 //! docs/impl/region/model.md
+//! docs/impl/region/pagecache.md
 //!
 //! `PagePool` caches mmap'd pages organized by size class. When a region
 //! needs a new page, it claims one from the pool (or mmaps fresh). When a
-//! region is freed, its pages are returned to the pool for reuse. Pages
-//! exceeding the cache limit are munmapped immediately.
+//! region is freed, its pages return to the pool, and `PageCache` decides
+//! which of them the pool keeps.
 //!
 //! A page moves between a region and the cache untouched, in both directions:
 //! no system call, no byte read or written, because the claimant stamps the
@@ -15,9 +16,11 @@
 //! read through a pointer that outlived its region detonates instead of
 //! returning plausible bytes. See docs/impl/region/model.md.
 
+mod cache;
 mod hist;
 mod page;
 
+use cache::PageCache;
 pub(crate) use hist::dump_page_hist;
 use hist::record_claim;
 #[cfg(test)]
@@ -162,14 +165,9 @@ impl PoolCounters {
 /// Per-thread page cache.
 ///
 /// Caches pages by size class for reuse across region lifetimes.
-/// When the cache exceeds `max_cached` bytes, excess pages are munmapped.
 pub(crate) struct PagePool {
-    /// Free lists per size class (index by `size_class()`).
-    free_lists: Vec<Vec<MmapPage>>,
-    /// Total cached bytes across all size classes.
-    cached_bytes: usize,
-    /// Maximum bytes to cache. Pages beyond this are munmapped on release.
-    max_cached: usize,
+    /// The released pages kept for reuse, within the `--page-pool-max` budget.
+    cache: PageCache,
     /// Initial page size for new regions (CLI: --region-page-size).
     initial_page_size: usize,
     /// Live traffic counters. See [`PoolCounters`].
@@ -179,9 +177,7 @@ pub(crate) struct PagePool {
 impl PagePool {
     pub fn new(initial_page_size: usize, max_cached: usize) -> Self {
         PagePool {
-            free_lists: (0..NUM_CLASSES).map(|_| Vec::new()).collect(),
-            cached_bytes: 0,
-            max_cached,
+            cache: PageCache::new(max_cached),
             initial_page_size,
             counters: PoolCounters::default(),
         }
@@ -212,15 +208,11 @@ impl PagePool {
         record_claim(size);
         self.counters.claims += 1;
         self.counters.bytes += size as u64;
-        let class = size_class(size);
-        if class < NUM_CLASSES {
-            if let Some(page) = self.free_lists[class].pop() {
-                self.cached_bytes -= page.len();
-                self.counters.recycles += 1;
-                // Nothing to do to the page: the caller stamps the header and
-                // writes every slot it hands out.
-                return page;
-            }
+        if let Some(page) = self.cache.pop(size_class(size)) {
+            self.counters.recycles += 1;
+            // Nothing to do to the page: the caller stamps the header and
+            // writes every slot it hands out.
+            return page;
         }
         MmapPage::new(size).expect("pagepool: mmap failed")
     }
@@ -235,9 +227,9 @@ impl PagePool {
     /// read through a pointer that outlived its region finds zeros and detonates
     /// at the deref instead of returning the dead region's bytes.
     ///
-    /// A page the cache has no room for is munmapped, and is never scrubbed:
-    /// `munmap` erases the work, and an unmapped address faults on its own.
-    pub fn release(&mut self, mut page: MmapPage, dirty: PageDirty) {
+    /// A page the cache refuses is munmapped, and is never scrubbed: `munmap`
+    /// erases the work, and an unmapped address faults on its own.
+    pub fn release(&mut self, page: MmapPage, dirty: PageDirty) {
         if crate::value::fiberheap::freelog::guard_armed() {
             page.guard_and_leak();
             return;
@@ -247,30 +239,25 @@ impl PagePool {
             // unmaps it (see `MmapPage::file_backed`).
             return;
         }
-        let size = page.len();
-        let class = size_class(size.next_power_of_two().max(base_page()));
-        if class < NUM_CLASSES && self.cached_bytes + size <= self.max_cached {
-            self.cached_bytes += size;
+        let class = size_class(page.len().next_power_of_two().max(base_page()));
+        if let Some(kept) = self.cache.admit(class, page) {
             if crate::value::fiberheap::freelog::scrub_armed() {
-                page.reset(&dirty);
+                kept.reset(&dirty);
             }
-            self.free_lists[class].push(page);
         }
-        // else: page is dropped here → munmap
     }
 
     /// Total cached bytes.
     pub fn cached_bytes(&self) -> usize {
-        self.cached_bytes
+        self.cache.bytes()
     }
 
     /// The page a `size`-class claim would recycle next, for the tests that
     /// read or mark a cached page's bytes behind the pool's back.
     #[cfg(test)]
     pub fn peek_cached(&mut self, size: usize) -> Option<&mut MmapPage> {
-        self.free_lists
-            .get_mut(size_class(size.next_power_of_two().max(base_page())))?
-            .last_mut()
+        self.cache
+            .peek(size_class(size.next_power_of_two().max(base_page())))
     }
 }
 
