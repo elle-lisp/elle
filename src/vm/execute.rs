@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-07
 //! Bytecode execution entry points, and the opening and closing of an
 //! activation. The tail-call trampoline is in `trampoline.rs`, and its arm
 //! for a tail callee the JIT compiled in `compiled.rs`.
@@ -77,9 +77,10 @@
 //! `fiber/resume` runs fully and the thunk produces its real result. Prefer it
 //! over a raw `execute_bytecode_saving_stack` for any caller that runs a thunk
 //! as part of the *current* fiber's execution (`eval`, the module loaders,
-//! `arena/allocs`, the test-setup module loader). Do NOT use it when running a
-//! *child fiber's* body (`do_fiber_first_resume`): there `SIG_SWITCH` must
-//! propagate to the child's own driving `do_fiber_resume`, not be driven here.
+//! `arena/allocs`, the test-setup module loader, an FFI callback). Do NOT use
+//! it when running a *child fiber's* body (`do_fiber_first_resume`): there
+//! `SIG_SWITCH` must propagate to the child's own driving `do_fiber_resume`,
+//! not be driven here.
 //!
 //! ### Rules for new callers
 //!
@@ -375,7 +376,8 @@ impl VM {
     /// Run a thunk on the CURRENT fiber to completion, driving the
     /// fiber-resume (`SIG_SWITCH`) trampoline. This is the safe entry for
     /// re-entrant callers whose thunk is part of *this* fiber's execution
-    /// (`eval`, the module loaders, `arena/allocs`, the test-setup module loader).
+    /// (`eval`, the module loaders, `arena/allocs`, the test-setup module
+    /// loader, an FFI callback).
     ///
     /// It wraps [`Self::execute_bytecode_saving_stack`] with the same
     /// `SIG_SWITCH`-draining loop the root dispatch ([`VM::execute_code`])

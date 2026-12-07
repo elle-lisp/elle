@@ -1,6 +1,6 @@
 # VM
 
-<!-- audited: 2026-11-19 -->
+<!-- audited: 2026-12-07 -->
 
 The VM executes bytecode on a fiber's operand stack, with each local in a stack slot above the frame base.
 
@@ -190,7 +190,7 @@ that compiled code handed back.
 | `call_transformer`, `run_at_expansion` | [expansion.rs](expansion.rs) | Macro transformers and `begin-for-syntax` definitions, under the expansion fuel budget, with the unit they expand lent to `gensym` |
 | `call_closure` | [call.rs](call.rs) | Trait methods |
 | JIT helpers | [callops.rs](../jit/calls/callops.rs) | Run an uncompiled callee, or any callee once the native stack is low |
-| The WASM host | [linker.rs](../wasm/linker.rs), [linker.rs](../wasm/lazy/linker.rs) | Falls back to bytecode for a callee the module does not hold |
+| The WASM host | [bytecode.rs](../wasm/linker/bytecode.rs), [linker.rs](../wasm/lazy/linker.rs) | Falls back to bytecode for a callee the module does not hold |
 | FFI callback | [callback.rs](../ffi/callback.rs) | Runs a closure a C function calls back |
 
 A host that runs code on the current fiber cannot hold a suspension of that
@@ -239,8 +239,9 @@ Key methods:
   tail call's callee in place of the activation's body.
 - `run_thunk_to_completion`: `execute_bytecode_saving_stack` plus the
   `SIG_SWITCH` drain loop. It is the safe entry for a re-entrant caller that
-  runs a thunk on the current fiber: `eval`, `arena/allocs`, the test-setup
-  module loader and the WASM host's bytecode fallback.
+  runs a thunk on the current fiber: `eval`, the module loaders,
+  `arena/allocs`, the test-setup module loader, the WASM host's bytecode
+  fallback and an FFI callback.
 - `resume_suspended`: replays a `Vec<SuspendedFrame>`, and handles re-yields
   and errors. A frame that raises parks through `park_raised`, which records
   the raise site in the delivery ledger.
