@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-07
 //! Region table: maps a physical region id → RegionEntry (RegionPool + RC).
 //!
 //! `RegionStore` lives on `FiberHeap` and owns the `PagePool` (per-thread
@@ -260,12 +260,12 @@ const MAX_PLAUSIBLE_REGION_ID: u32 = 1 << 28;
 impl RegionStore {
     pub fn new(
         initial_page_size: usize,
-        max_cached: usize,
+        budget: std::ops::RangeInclusive<usize>,
         trace: crate::config::TraceCell,
     ) -> Self {
         RegionStore {
             regions: Vec::new(),
-            pool: PagePool::new(initial_page_size, max_cached),
+            pool: PagePool::growing(initial_page_size, budget),
             next_physical: 2,
             free_physical: Vec::new(),
             generations: Vec::new(),
@@ -325,7 +325,7 @@ impl Default for RegionStore {
     fn default() -> Self {
         Self::new(
             super::pagepool::base_page(),
-            4 * 1024 * 1024,
+            4 << 20..=4 << 20,
             std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0)),
         )
     }

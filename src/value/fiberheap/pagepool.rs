@@ -166,7 +166,8 @@ impl PoolCounters {
 ///
 /// Caches pages by size class for reuse across region lifetimes.
 pub(crate) struct PagePool {
-    /// The released pages kept for reuse, within the `--page-pool-max` budget.
+    /// The released pages kept for reuse, within a budget that grows from
+    /// `--page-pool-max` to `--page-pool-ceiling`.
     cache: PageCache,
     /// Initial page size for new regions (CLI: --region-page-size).
     initial_page_size: usize,
@@ -175,12 +176,31 @@ pub(crate) struct PagePool {
 }
 
 impl PagePool {
+    /// A pool whose budget is fixed at `max_cached` bytes.
     pub fn new(initial_page_size: usize, max_cached: usize) -> Self {
+        Self::growing(initial_page_size, max_cached..=max_cached)
+    }
+
+    /// A pool whose budget starts at the floor of `budget` and grows with
+    /// demand to its ceiling.
+    pub fn growing(initial_page_size: usize, budget: std::ops::RangeInclusive<usize>) -> Self {
         PagePool {
-            cache: PageCache::new(max_cached),
+            cache: PageCache::new(budget),
             initial_page_size,
             counters: PoolCounters::default(),
         }
+    }
+
+    /// The cache's budget now.
+    #[cfg(test)]
+    pub fn budget(&self) -> usize {
+        self.cache.budget()
+    }
+
+    /// The claims the cache's current decay interval lasts.
+    #[cfg(test)]
+    pub fn decay_interval(&self) -> u64 {
+        self.cache.interval()
     }
 
     /// This pool's live traffic counters.

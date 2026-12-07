@@ -3,10 +3,13 @@
 //!
 //! docs/impl/region/pagecache.md
 
-use super::{MmapPage, NUM_CLASSES};
+use super::{base_page, class_size_of, MmapPage, NUM_CLASSES};
 
-/// The claims in one decay interval.
-pub(super) const INTERVAL: u64 = 1024;
+/// The fewest claims in one decay interval.
+const INTERVAL: u64 = 1024;
+
+/// The claims an interval lasts for each base page the budget holds.
+const CLAIMS_PER_PAGE: u64 = 8;
 
 /// One size class's cached pages, oldest first, and the fewest the list has
 /// held since the current interval began: the pages no claim reached.
@@ -48,26 +51,40 @@ impl List {
 pub(super) struct PageCache {
     lists: [List; NUM_CLASSES],
     bytes: usize,
+    /// The budget now, from `floor` to `ceiling`.
     max: usize,
+    floor: usize,
+    ceiling: usize,
     /// The bytes refused at a release while a larger class held a page, less
     /// the bytes of the pages evicted since.
     debt: usize,
-    /// Claims since the cache was made, which mark the decay intervals.
-    claims: u64,
-    /// Whether a release found no room during the current interval, which
-    /// decides whether the interval ends in decay.
+    /// The pages each class is owed: refused for lack of room, and not yet
+    /// mapped fresh again.
+    owed: [usize; NUM_CLASSES],
+    /// Claims since the current interval began.
+    since: u64,
+    /// Whether a release found no room during the current interval.
     refused: bool,
 }
 
 impl PageCache {
-    /// An empty cache whose pages may hold `max` bytes together.
-    pub fn new(max: usize) -> Self {
+    /// An empty cache whose budget starts at the floor of `budget` and grows
+    /// to its ceiling.
+    pub fn new(budget: std::ops::RangeInclusive<usize>) -> Self {
+        let (floor, ceiling) = budget.into_inner();
+        debug_assert!(
+            floor <= ceiling,
+            "a page budget's ceiling is below its floor"
+        );
         PageCache {
             lists: std::array::from_fn(|_| List::default()),
             bytes: 0,
-            max,
+            max: floor,
+            floor,
+            ceiling,
             debt: 0,
-            claims: 0,
+            owed: [0; NUM_CLASSES],
+            since: 0,
             refused: false,
         }
     }
@@ -77,18 +94,53 @@ impl PageCache {
         self.bytes
     }
 
+    /// The budget now.
+    #[cfg(test)]
+    pub fn budget(&self) -> usize {
+        self.max
+    }
+
+    /// The claims the current interval lasts.
+    pub fn interval(&self) -> u64 {
+        INTERVAL.max(CLAIMS_PER_PAGE * (self.max / base_page()) as u64)
+    }
+
     /// Count a claim of `class`, and answer a cached page of it if the cache
-    /// holds one. The claim that ends an interval in which a release found no
-    /// room first unmaps what decayed.
+    /// holds one. The claim that ends an interval first unmaps what decayed. A
+    /// claim the cache cannot serve pays a page the class is owed.
     pub fn claim(&mut self, class: usize) -> Option<MmapPage> {
-        self.claims += 1;
-        if self.claims.is_multiple_of(INTERVAL) {
-            let decay = std::mem::take(&mut self.refused);
-            for list in &mut self.lists {
-                self.bytes -= list.end_interval(decay);
-            }
+        self.since += 1;
+        if self.since >= self.interval() {
+            self.since = 0;
+            self.end_interval();
         }
-        self.take(class)
+        let page = self.take(class);
+        if page.is_none() {
+            self.grow(class);
+        }
+        page
+    }
+
+    /// Decay after a refusal, or above the floor, and lower the budget by what
+    /// decayed, never below the floor.
+    fn end_interval(&mut self) {
+        let decay = std::mem::take(&mut self.refused) || self.max > self.floor;
+        let mut stale = 0;
+        for list in &mut self.lists {
+            stale += list.end_interval(decay);
+        }
+        self.bytes -= stale;
+        self.max = self.max.saturating_sub(stale).max(self.floor);
+    }
+
+    /// Grow the budget by one page of `class`, up to the ceiling, if the class
+    /// is owed a page.
+    fn grow(&mut self, class: usize) {
+        let Some(owed) = self.owed.get_mut(class).filter(|n| **n > 0) else {
+            return;
+        };
+        *owed -= 1;
+        self.max = (self.max + class_size_of(base_page(), class)).min(self.ceiling);
     }
 
     /// Take the newest page of `class` out of the cache.
@@ -114,6 +166,9 @@ impl PageCache {
                 .find(|&c| self.lists[c].page_len().is_some_and(|l| l <= self.debt));
             let Some(victim) = covered else {
                 self.refused = true;
+                if (self.owed[class] + 1) * len <= self.ceiling {
+                    self.owed[class] += 1;
+                }
                 if larger
                     .into_iter()
                     .any(|c| self.lists[c].page_len().is_some())
