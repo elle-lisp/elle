@@ -8,7 +8,7 @@ use super::*;
 
 /// Claim and release a page `n` base pages long until the pool has counted
 /// `claims`.
-fn churn_until(pool: &mut PagePool, n: usize, claims: u64) {
+pub(super) fn churn_until(pool: &mut PagePool, n: usize, claims: u64) {
     while pool.counters().claims() < claims {
         let page = pool.claim(n * base_page());
         give_back(pool, page);
@@ -22,8 +22,8 @@ fn decay_unmaps_the_pages_no_claim_reached_in_an_interval() {
     // it back. The other two base pages and the four-page page are stale. The
     // first interval holds them all, because they arrived during it. In the
     // second, a two-page page finds no room.
-    let interval = cache::INTERVAL;
     let mut pool = PagePool::new(base_page(), 8 * base_page());
+    let interval = pool.decay_interval();
     let mut pages = claim_all(&mut pool, &[1, 1, 1, 4, 2]);
     let pair = pages.pop().unwrap();
     give_all(&mut pool, pages);
@@ -49,8 +49,8 @@ fn an_interval_with_no_refused_release_unmaps_nothing() {
     // The same stale pages, on a budget no release fills. The counter-factual:
     // decay at every interval unmaps the pages a program's next phase claims,
     // and a compile maps several times the pages it maps with no decay.
-    let interval = cache::INTERVAL;
     let mut pool = PagePool::default();
+    let interval = pool.decay_interval();
     let pages = claim_all(&mut pool, &[1, 1, 1, 4]);
     give_all(&mut pool, pages);
     churn_until(&mut pool, 1, 3 * interval);
@@ -67,8 +67,8 @@ fn decay_after_an_eviction_unmaps_only_the_pages_left() {
     // Decay must then unmap what is left of the class, and must not count the
     // eviction as a claim. A page longer than the budget ticks the claim
     // count and touches no list.
-    let interval = cache::INTERVAL;
     let mut pool = PagePool::new(base_page(), 8 * base_page());
+    let interval = pool.decay_interval();
     let base = claim_all(&mut pool, &[1; 9]);
     let large = pool.claim(4 * base_page());
     give_back(&mut pool, large);
@@ -98,7 +98,7 @@ fn a_stale_burst_cannot_lock_a_larger_page_out() {
     let mut pool = PagePool::default();
     let burst = claim_all(&mut pool, &vec![1; 4 * 1024 * 1024 / base_page()]);
     give_all(&mut pool, burst);
-    let interval = cache::INTERVAL;
+    let interval = pool.decay_interval();
     while pool.counters().claims() < 3 * interval {
         let page = pool.claim(2 * base_page());
         give_back(&mut pool, page);
@@ -129,7 +129,7 @@ fn small_values_recycle_after_a_large_region_dies() {
     }
     let region = claim_all(&mut pool, &lengths);
     give_all(&mut pool, region);
-    let interval = cache::INTERVAL;
+    let interval = pool.decay_interval();
     while pool.counters().claims() < 2 * interval {
         let small = claim_all(&mut pool, &[1; 100]);
         give_all(&mut pool, small);
