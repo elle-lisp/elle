@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-07
 // Registers every integration test file, which is what makes one run.
 //
 // tests/overview.md
@@ -185,6 +185,9 @@ mod suites {
 }
 mod variants {
     include!("variants.rs");
+}
+mod noffi {
+    include!("noffi.rs");
 }
 mod capacity {
     include!("capacity.rs");
