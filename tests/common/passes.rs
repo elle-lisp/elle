@@ -1,13 +1,14 @@
-// audited: 2026-11-29
+// audited: 2026-12-07
 //! The `elle test` passes a suite target runs, read off `make --dry-run`.
 //!
 //! docs/testing.md
 //! rig/overview.md
 //!
 //! `suites.rs` asks what the default build's targets run, and `variants.rs`
-//! what each other build's run. Both read a recipe the same way — one pass per
-//! `elle test` batch line — and a second copy of that reading is a second answer
-//! to "what is a pass". The assertions both make about a pass are in checks.rs.
+//! and `noffi.rs` what each other build's run. All read a recipe the same way —
+//! one pass per `elle test` batch line — and a second copy of that reading is a
+//! second answer to "what is a pass". The assertions they make about a pass are
+//! in checks.rs.
 
 use std::collections::BTreeSet;
 

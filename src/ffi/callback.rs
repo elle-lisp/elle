@@ -1,4 +1,4 @@
-// audited: 2026-11-13
+// audited: 2026-12-07
 //! FFI callback trampolines.
 //!
 //! docs/ffi.md
@@ -12,7 +12,7 @@
 //! code calls the resulting function pointer, the trampoline:
 //! 1. Reads C arguments using the signature's type descriptors
 //! 2. Calls the Elle closure on the VM captured at creation, via
-//!    `execute_bytecode_saving_stack`
+//!    `VM::run_thunk_to_completion`
 //! 3. Writes the return value back to the result buffer
 //!
 //! # Limitations
@@ -147,12 +147,14 @@ unsafe extern "C" fn trampoline_callback(
     // C-invoked trampoline is an entry into a closure body like any other.
     vm.pending_entry_closure = userdata.closure_value;
     let depth = vm.fiber.param_depth();
-    let exec = vm.execute_bytecode_saving_stack(&closure.template.code(), &new_env_rc);
+    // The closure runs on the current fiber, so a fiber it resumes (a `defer`,
+    // `protect` or `try` body) must be driven here, inside the C call.
+    let bits = vm.run_thunk_to_completion(&closure.template.code(), &new_env_rc);
     vm.fiber.call_depth -= 1;
 
     // 4. Handle result
     use crate::value::fiber::{SIG_ERROR, SIG_OK};
-    match exec.bits {
+    match bits {
         SIG_OK => {
             let (_, value) = vm.fiber.signal.take().unwrap_or((SIG_OK, Value::NIL));
             if let Err(e) = write_return_value(result, &value, &sig.ret, vm.heap()) {
@@ -169,12 +171,12 @@ unsafe extern "C" fn trampoline_callback(
         _ => {
             // Yield or other signal inside a callback is not supported, and C
             // cannot hold the park, so the callback refuses it.
-            vm.refuse_hosted_park(exec.bits, depth);
+            vm.refuse_hosted_park(bits, depth);
             let err_region = vm.heap().new_runtime_region();
             let err = crate::value::error_val_in(
                 vm.heap(),
                 "ffi-error",
-                format!("callback: unexpected signal {} from closure", exec.bits),
+                format!("callback: unexpected signal {} from closure", bits),
                 err_region,
             );
             vm.ffi_mut().set_callback_error(err);

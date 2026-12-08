@@ -1,10 +1,10 @@
 # FFI
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-07 -->
 
 Elle calls C functions through libffi, with keyword type descriptors, reified signatures and explicit marshalling.
 
-The design follows Janet's FFI. The implementation lives in src/ffi, and
+The implementation lives in src/ffi, and
 [its overview](../src/ffi/overview.md) documents the marshalling layer and its
 invariants. The primitives live in
 [src/primitives/loading.rs](../src/primitives/loading.rs) and
@@ -40,10 +40,6 @@ invariants. The primitives live in
 
 ; Call it
 (ffi/call sqrt-ptr sqrt-sig 2.0)         ; => 1.4142135623730951
-
-; Or use the convenience macro
-(ffi/defbind sqrt libc "sqrt" :double [:double])
-(sqrt 2.0)                               ; => 1.4142135623730951
 ```
 
 
@@ -381,21 +377,26 @@ that range. Data that is not UTF-8 is an error.
 takes one: a `qsort` comparator, an iteration callback, and the like.
 
 ```lisp
-(def cmp-sig (ffi/signature :int [:ptr :ptr]))
-(def cmp-fn (fn (a b)
-  (let [va (ffi/read a :int)
-        vb (ffi/read b :int)]
-    (- va vb))))
+(def compared @[])
+(def cb-ptr
+  (ffi/callback (ffi/signature :int [:ptr :ptr])
+    (fn (a b)
+      (defer (push compared :done)
+        (- (ffi/read a :int) (ffi/read b :int))))))
 
-(def cb-ptr (ffi/callback cmp-sig cmp-fn))
-; cb-ptr is now a C function pointer that can be passed to qsort
-
-; When done:
+(def nums (ffi/malloc 12))
+(ffi/write nums (ffi/array :int 3) [3 1 2])
+(ffi/call (ffi/lookup (ffi/native nil) "qsort")
+          (ffi/signature :void [:ptr :size :size :ptr]) nums 3 4 cb-ptr)
+(assert (= (ffi/read nums (ffi/array :int 3)) [1 2 3]))
+(assert (not (empty? compared)))
+(ffi/free nums)
 (ffi/callback-free cb-ptr)
 ```
 
 The closure's arity must admit the signature's argument count. A callback
-converts each C argument as `ffi/call` converts a return value.
+converts each C argument as `ffi/call` converts a return value. The closure
+may resume fibers of its own, so `try`, `protect` and `defer` work inside it.
 
 A callback has these limits:
 
@@ -408,7 +409,8 @@ A callback has these limits:
 - **No string return**: `ffi/callback` rejects a return type that holds
   `:string`. The C string would be freed before C could read it. Return a
   `:ptr` to memory the program owns.
-- **No yield**: A yield or any other signal from the closure becomes an error.
+- **No yield**: A yield or any other signal that leaves the closure becomes an
+  error.
 - **Manual lifetime**: Free a callback with `ffi/callback-free` when C no
   longer holds it.
 
@@ -419,8 +421,6 @@ A callback has these limits:
 the symbol, makes the signature, and defines a wrapper function.
 
 ```lisp
-; Usage: (ffi/defbind name lib "c-name" return-type [arg-types...])
-
 (ffi/defbind abs libc "abs" :int [:int])
 (ffi/defbind my-sqrt libc "sqrt" :double [:double])
 (ffi/defbind strlen libc "strlen" :size [:string])
@@ -451,8 +451,6 @@ A C pointer is an immediate value that holds the raw address. A C NULL is nil:
 
 - Nil passes NULL for a `:ptr` or `:string` argument.
 - A NULL `:ptr` return value is nil.
-- `ffi/free` on nil is a no-op, as C `free(NULL)` is.
-- `ffi/string` on nil returns nil.
 - `ffi/read` and `ffi/write` on nil are errors.
 
 `ptr/add`, `ptr/diff`, `ptr/to-int` and `ptr/from-int` do pointer arithmetic
