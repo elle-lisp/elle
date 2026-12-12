@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-11
 //! The hydrator: map an image's pages privately, relocate them, and install
 //! them as a freshly minted counted region.
 //!
@@ -15,8 +15,6 @@ use std::path::Path;
 use crate::hir::region::RuntimeRegion;
 use crate::value::fiberheap::pagepool::MmapPage;
 use crate::value::fiberheap::FiberHeap;
-use crate::value::heap::HeapObject;
-use crate::value::repr::TAG_NATIVE_FN;
 use crate::value::Value;
 
 use super::format::{
@@ -123,37 +121,9 @@ pub fn hydrate(
     let mut meta = vec![0u8; meta_len as usize];
     source.read_exact_at(&mut meta, meta_off)?;
 
-    // The verifier's first pass: every table decoded and
+    // The verifier's first pass: every table and the root decoded and
     // bounds-checked before a byte of the image is mapped.
     let t = verify::tables(&header, &meta)?;
-
-    // Root, checked before mapping.
-    let obj_size = std::mem::size_of::<HeapObject>() as u64;
-    // The payload is still a page offset here, and heap residence reads the
-    // tag alone.
-    let tag_is_heap = Value::from_bits(header.root_tag, 0).is_heap();
-    if header.root_is_heap {
-        if !tag_is_heap || header.root_payload + obj_size > pages_len {
-            return Err(corrupt("bad heap root"));
-        }
-        if header.n_pages == 0 {
-            return Err(corrupt("heap root with no pages"));
-        }
-    } else if tag_is_heap {
-        return Err(corrupt("immediate root with a heap tag"));
-    } else if header.n_pages != 0 {
-        // Only a graph that allocated nothing has an immediate root, so pages
-        // beside one are drift. They would leave the payload word read as an
-        // offset by one branch, and as a value by another.
-        return Err(corrupt("immediate root beside a pages section"));
-    }
-    // A native-fn root's payload is a primitive-table index, since the header
-    // is not a slot any stream can name.
-    let root = if !header.root_is_heap && header.root_tag == TAG_NATIVE_FN {
-        Value::native_fn(verify::primitive_at(&t.prims, header.root_payload)?)
-    } else {
-        Value::from_bits(header.root_tag, header.root_payload)
-    };
 
     // Replay the name table before the region is minted: the
     // spellings are what let this instance print the image's symbols and
@@ -172,7 +142,7 @@ pub fn hydrate(
     crate::lir::lower::raise_static_regions_to(static_region_watermark);
 
     // An immediate-rooted image maps nothing; the region is empty.
-    if header.n_pages == 0 {
+    if let Some(root) = t.immediate_root {
         let region = heap.install_hydrated_region(Vec::new(), &[], 0);
         return Ok(Hydrated {
             root,
