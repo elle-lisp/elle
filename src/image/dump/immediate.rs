@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-07
 //! The walk's arm for an immediate: what the policy answers for a value with no heap object, and the spelling it leaves.
 //!
 //! docs/impl/send/walk.md
@@ -19,7 +19,7 @@ use super::{primitive_name, ImageError};
 
 /// Answer the immediate `v` as its own copy, or refuse it.
 pub(super) fn copy_immediate(v: Value, walk: &mut Walk) -> Result<Value, ImageError> {
-    match v.tag {
+    match v.to_bits().0 {
         TAG_INT | TAG_FLOAT | TAG_NIL | TAG_TRUE | TAG_FALSE | TAG_EMPTY_LIST => Ok(v),
         // A symbol and a keyword payload are name hashes, so the value means
         // the same thing in every process; only the spelling has to travel

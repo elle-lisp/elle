@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-07
 //! The tail-call JIT entry point: a native, parameter or collection callee answers it, and a closure leaves for the trampoline.
 //!
 //! docs/impl/jit.md
@@ -75,10 +75,7 @@ pub(super) fn jit_tail_call_inner(
     handoff: TailHandoff,
 ) -> JitValue {
     let vm = unsafe { &mut *(vm as *mut crate::vm::VM) };
-    let func = Value {
-        tag: func_tag,
-        payload: func_payload,
-    };
+    let func = Value::from_bits(func_tag, func_payload);
 
     // Handle native functions, run as a call in call position runs one. A
     // suspend leaves every stash standing for the replay, so it makes every

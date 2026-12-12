@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-07
 //! Which child-table entry `LirView::child_of` names, against the table the emitter wrote.
 //!
 //! docs/impl/jit-closure.md
@@ -31,7 +31,7 @@ fn reachable(t: ClosureTemplate, seen: &mut Vec<*const ()>, out: &mut Vec<Closur
 
 /// Each header as the two words compiled code bakes in.
 fn words(v: Value) -> (u64, u64) {
-    (v.tag, v.payload)
+    v.to_bits()
 }
 
 /// For every `MakeClosure` the standard library compiles to, the entry

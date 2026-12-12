@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-07
 //! The walk's carried arm: reserve a slot in the scratch region, and record the Rust-side object a parcel carries for it.
 //!
 //! docs/impl/send/walk.md
@@ -41,7 +41,7 @@ pub(super) fn carry(
     let entry = Carried::take(v, obj, traits)
         .map_err(|what| walk.policy.refused(Class::ChannelOrType, what))?;
     let slot = heap.reserve_slot(region);
-    let copy = Value::from_heap_ptr(slot.addr() as *const (), v.tag);
+    let copy = Value::from_heap_ptr(slot.addr() as *const (), v.to_bits().0);
     walk.visited.insert(v.payload as usize, copy);
     walk.carry(slot, entry);
     Ok(copy)

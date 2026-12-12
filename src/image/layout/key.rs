@@ -1,4 +1,4 @@
-// audited: 2026-09-08
+// audited: 2026-12-07
 //! The struct-key half of the layout probe: exemplars and field extents for
 //! every `TableKey` variant a dumped struct entry can hold.
 //!
@@ -118,7 +118,7 @@ impl Probed for TableKey {
             // reads a string key's bytes — has nothing to read.
             (TableKey::String(a), TableKey::String(b))
             | (TableKey::Array(a), TableKey::Array(b))
-            | (TableKey::Heap(a), TableKey::Heap(b)) => a.tag == b.tag && a.payload == b.payload,
+            | (TableKey::Heap(a), TableKey::Heap(b)) => a.bit_identical(*b),
             _ => false,
         }
     }

@@ -1,9 +1,14 @@
+// audited: 2026-12-07
+//! Builds the Wasmtime linker: each submodule registers one family of `elle::rt_*` host functions.
+//!
+//! docs/impl/wasm.md
+
 use super::*;
 
-// Re-export the value-repr names that `linker.rs` imports for this module's
-// use, so the `closure` submodule can reach them as `super::…` and `linker.rs`
-// keeps consuming its own imports (otherwise they'd read as unused).
-pub(super) use super::{Value, TAG_HEAP_START};
+// Re-export the `Value` that `linker.rs` imports, so the `closure` submodule
+// can reach it as `super::Value` and `linker.rs` keeps consuming its own import
+// (otherwise it would read as unused).
+pub(super) use super::Value;
 
 // Host-function registrations are split by concern; each submodule's `register`
 // installs one cohesive family of `elle::rt_*` imports. `create_linker` calls

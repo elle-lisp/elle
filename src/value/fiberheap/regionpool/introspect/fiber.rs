@@ -1,4 +1,4 @@
-// audited: 2026-10-20
+// audited: 2026-12-07
 //! The cross-region references a fiber object holds: its closure, its result, its closure value and its parameter baseline.
 //!
 //! docs/impl/region/model.md
@@ -73,7 +73,7 @@ pub(super) fn fiber_edges(handle: &FiberHandle, check: &mut impl FnMut(&Value)) 
         // same way as any cross-region ref.
         if !fib.closure.env.is_empty() {
             let p = fib.closure.env.as_ptr() as *const ();
-            backing = Value::from_heap_ptr(p, crate::value::repr::TAG_ARRAY);
+            backing = Value::at_backing(p);
         }
         template_val = fib.closure.template.value();
         for v in fib.closure.env.iter() {

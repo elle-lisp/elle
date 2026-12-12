@@ -1,4 +1,4 @@
-// audited: 2026-11-27
+// audited: 2026-12-07
 //! The frame `elle_jit_yield` parks from a site that keeps some locals: each local it does not keep reads nil.
 //!
 //! docs/impl/jit-closure.md
@@ -35,12 +35,12 @@ fn a_local_the_site_does_not_keep_parks_as_nil() {
             Value::int(40),
         ];
         elle_jit_yield(
-            Value::int(0).tag,
+            Value::int(0).to_bits().0,
             Value::int(0).payload,
             spilled.as_ptr(),
             0,
             &mut vm as *mut crate::vm::VM as *mut () as u64,
-            closure_val.tag,
+            closure_val.to_bits().0,
             closure_val.payload,
             SIG_YIELD.raw(),
         );
@@ -74,12 +74,12 @@ fn a_celled_local_the_site_does_not_keep_parks_as_nil() {
         // An integer stands in for each cell: the layout is the claim.
         let spilled = [Value::int(21), Value::int(999)];
         elle_jit_yield(
-            Value::int(0).tag,
+            Value::int(0).to_bits().0,
             Value::int(0).payload,
             spilled.as_ptr(),
             0,
             &mut vm as *mut crate::vm::VM as *mut () as u64,
-            closure_val.tag,
+            closure_val.to_bits().0,
             closure_val.payload,
             SIG_YIELD.raw(),
         );

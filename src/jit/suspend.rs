@@ -1,4 +1,4 @@
-// audited: 2026-11-27
+// audited: 2026-12-07
 //! Side-exit helpers for JIT-compiled code: a yield, a park at a site, a fuel pause and a kill.
 //!
 //! docs/impl/jit.md
@@ -60,7 +60,7 @@ fn check_parked_frame(
                      fn={name} resume_ip={resume_ip} {section}[{i}] \
                      tag=0x{:x} payload=0x{:x} (env_len={} stack_len={} \
                      num_params={} num_locals={})",
-                    v.tag,
+                    v.to_bits().0,
                     v.payload,
                     env.len(),
                     stack.len(),
@@ -174,14 +174,8 @@ pub extern "C" fn elle_jit_yield(
     signal_bits: u64,
 ) -> JitValue {
     let vm = unsafe { &mut *(vm as *mut crate::vm::VM) };
-    let yielded = Value {
-        tag: yielded_tag,
-        payload: yielded_payload,
-    };
-    let closure_val = Value {
-        tag: closure_tag,
-        payload: closure_payload,
-    };
+    let yielded = Value::from_bits(yielded_tag, yielded_payload);
+    let closure_val = Value::from_bits(closure_tag, closure_payload);
 
     let closure = closure_val
         .as_closure()
@@ -309,10 +303,7 @@ pub extern "C" fn elle_jit_yield_through_call(
     if sig.intersects(crate::value::fiber::SIG_HALT) {
         return YIELD_SENTINEL;
     }
-    let closure_val = Value {
-        tag: closure_tag,
-        payload: closure_payload,
-    };
+    let closure_val = Value::from_bits(closure_tag, closure_payload);
 
     let closure = closure_val
         .as_closure()

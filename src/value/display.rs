@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-07
 //! Display and Debug implementations for values.
 //!
 //! docs/impl/symbol.md
@@ -119,9 +119,8 @@ pub(crate) fn fmt_value(
         // for `quote`. This matches the `string`/`println` path
         // (src/primitives/convert.rs), so a list of symbols renders the same
         // `(a b c)` everywhere it appears: a bare `Display`, a struct field, an
-        // error's `:syntax` form. A symbol stays
-        // distinguishable from a `"string"` in Debug mode (strings quote) and
-        // from a `:keyword` always.
+        // error's `:syntax` form. A symbol stays distinguishable from a
+        // `"string"` in Debug mode (strings quote) and from a `:keyword` always.
         return match symbols.and_then(|s| s.name(id)) {
             Some(name) => write!(f, "{}", name),
             None => write!(f, "#<symbol:{:#x}>", id.0),
@@ -140,7 +139,7 @@ pub(crate) fn fmt_value(
     if let Some(addr) = v.as_pointer() {
         return write!(f, "<pointer 0x{:x}>", addr);
     }
-    // Native-fn is an immediate (tag below the heap boundary) — never deref.
+    // A native fn is an immediate, so it has no heap object to deref.
     if v.is_native_fn() {
         return write!(f, "<native-fn>");
     }
@@ -167,7 +166,12 @@ pub(crate) fn fmt_value(
 
     // Handle heap values.
     if !v.is_heap() {
-        return write!(f, "<unknown:tag={:#x},payload={:#x}>", v.tag, v.payload);
+        return write!(
+            f,
+            "<unknown:tag={:#x},payload={:#x}>",
+            v.to_bits().0,
+            v.payload
+        );
     }
 
     // Pair cell (list).

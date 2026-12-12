@@ -1,4 +1,7 @@
-//! Handle table: maps opaque u64 handles to `Rc<HeapObject>`.
+// audited: 2026-12-07
+//! Handle table: maps opaque u64 handles to the heap values WASM code holds.
+//!
+//! docs/impl/wasm.md
 //!
 //! WASM code sees heap values as `(tag: i64, payload: i64)` where
 //! `payload` is a handle index. The host resolves handles to actual
@@ -79,26 +82,24 @@ impl Default for HandleTable {
 
 /// Read `nargs` values from a memory slice at `args_ptr`.
 ///
-/// Each value is 16 bytes: `(tag: i64le, payload: i64le)`. Heap values
-/// (tag >= TAG_HEAP_START) are resolved through `handles`.
+/// Each value is 16 bytes: `(tag: i64le, payload: i64le)`. A heap value's
+/// payload is a handle, resolved through `handles`.
 pub fn read_args_from_slice(
     data: &[u8],
     handles: &HandleTable,
     args_ptr: usize,
     nargs: usize,
-) -> Vec<crate::value::Value> {
-    use crate::value::repr::TAG_HEAP_START;
-    use crate::value::Value;
-
+) -> Vec<Value> {
     let mut args = Vec::with_capacity(nargs);
     for i in 0..nargs {
         let offset = args_ptr + i * 16;
         let tag = i64::from_le_bytes(data[offset..offset + 8].try_into().unwrap()) as u64;
         let payload = i64::from_le_bytes(data[offset + 8..offset + 16].try_into().unwrap()) as u64;
-        let value = if tag < TAG_HEAP_START {
-            Value { tag, payload }
-        } else {
+        let carried = Value::from_bits(tag, payload);
+        let value = if carried.is_heap() {
             handles.get(payload)
+        } else {
+            carried
         };
         args.push(value);
     }

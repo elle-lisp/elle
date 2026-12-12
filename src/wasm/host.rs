@@ -1,12 +1,13 @@
-// audited: 2026-10-06
+// audited: 2026-12-11
 //! Wasmtime host state and primitive dispatch: everything the compiled module
 //! reaches across the boundary for.
 //!
 //! docs/impl/wasm.md
 //!
-//! Two parts that are not dispatch live beside it: `host/frames.rs`, each
-//! fiber's parked frames, and `host/io.rs`, what a top-level primitive's
-//! I/O does when no scheduler is there to take it.
+//! Three parts that are not dispatch live beside it: `host/frames.rs`, each
+//! fiber's parked frames, `host/io.rs`, what a top-level primitive's I/O does
+//! when no scheduler is there to take it, and `host/values.rs`, how a value
+//! crosses into compiled code and back.
 //!
 //! The host state (`ElleHost`) lives in the Wasmtime `Store` and holds the
 //! handle table heap objects are named by, the flattened primitive dispatch
@@ -20,13 +21,13 @@
 use crate::io::AnyBackend;
 use crate::primitives::def::PrimitiveDef;
 use crate::value::fiber::SignalBits;
-use crate::value::repr::TAG_HEAP_START;
 use crate::value::Value;
 
 use super::handle::HandleTable;
 
 mod frames;
 mod io;
+mod values;
 
 pub use frames::{BytecodePark, ParkedFrame, WasmSuspensionFrame};
 
@@ -179,7 +180,7 @@ pub struct ElleHost {
     /// re-invoking a suspended function; consumed by rt_get_resume_value.
     pub resume_value: Option<(i64, i64)>,
     /// Mapping from const pool index → handle table index for heap values.
-    /// Immediate values (tag < TAG_HEAP_START) have 0 here (unused).
+    /// Immediate values have 0 here (unused).
     pub pool_to_handle: Vec<u64>,
     /// The module's dual-compiled code. Populated from `EmitResult` so
     /// `rt_make_closure` can give a WASM closure a code object the bytecode VM
@@ -278,35 +279,6 @@ impl ElleHost {
             vm,
             self.calling_withheld(vm),
         )
-    }
-
-    /// Convert a Value to its WASM representation (tag, payload).
-    /// Immediate values pass through directly. Heap values get a handle.
-    pub fn value_to_wasm(&mut self, value: Value) -> (i64, i64) {
-        let tag = value.tag;
-        if tag < TAG_HEAP_START {
-            // Immediate: tag and payload pass through as-is
-            (tag as i64, value.payload as i64)
-        } else {
-            // Heap: insert into handle table, payload becomes handle
-            let handle = self.handles.insert(value);
-            (tag as i64, handle as i64)
-        }
-    }
-
-    /// Convert WASM representation (tag, payload) back to a Value.
-    /// Immediate values are reconstructed directly. Heap values are
-    /// looked up in the handle table.
-    pub fn wasm_to_value(&self, tag: i64, payload: i64) -> Value {
-        let tag = tag as u64;
-        if tag < TAG_HEAP_START {
-            Value {
-                tag,
-                payload: payload as u64,
-            }
-        } else {
-            self.handles.get(payload as u64)
-        }
     }
 
     /// Dispatch a primitive call.

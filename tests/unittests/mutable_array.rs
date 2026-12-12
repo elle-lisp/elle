@@ -1,4 +1,4 @@
-// audited: 2026-12-03
+// audited: 2026-12-07
 // The store of an @array: an extent of Value in its container's region, grown
 // by the funnels, owning nothing outside it.
 //
@@ -15,17 +15,11 @@ use elle::value::arena::{
     drain_tail_with_decref, extend_with_incref, insert_with_incref, pop_with_decref,
     push_with_incref, region_of, remove_at_with_decref, set_at_with_rebind, with_array_mut_neutral,
 };
-use elle::value::repr::TAG_ARRAY;
 use elle::value::store::ArrayStore;
 use elle::Value;
 
 fn ints(ns: &[i64]) -> Vec<Value> {
     ns.iter().map(|&n| Value::int(n)).collect()
-}
-
-/// A heap value at `ptr`, for the region store's ownership check.
-fn address(ptr: *const Value) -> Value {
-    Value::from_heap_ptr(ptr as *const (), TAG_ARRAY)
 }
 
 fn elements(arr: Value) -> Vec<Value> {
@@ -44,7 +38,9 @@ fn a_grown_array_store_lies_in_its_containers_region() {
     }
     let read = arr.array_mut_read().expect("an @array");
     assert!(
-        h.heap().owning_region_of(address(read.as_ptr())).is_some(),
+        h.heap()
+            .owning_region_of(Value::at_backing(read.as_ptr() as *const ()))
+            .is_some(),
         "a grown @array keeps its elements outside every region of its heap"
     );
     assert_eq!(

@@ -1,12 +1,12 @@
-// audited: 2026-10-06
-// docs/impl/wasm.md
-// docs/impl/region/template.md
-//! Constant-pool and closure-construction host functions:
-//! `rt_load_const` and `rt_make_closure`.
+// audited: 2026-12-07
+//! Constant-pool and closure-construction host functions: `rt_load_const` and `rt_make_closure`.
+//!
+//! docs/impl/wasm.md
+//! docs/impl/region/template.md
 
 use wasmtime::*;
 
-use super::{Value, TAG_HEAP_START};
+use super::Value;
 use crate::wasm::host::ElleHost;
 
 pub(super) fn register(linker: &mut Linker<ElleHost>) -> Result<()> {
@@ -15,16 +15,7 @@ pub(super) fn register(linker: &mut Linker<ElleHost>) -> Result<()> {
         "elle",
         "rt_load_const",
         |caller: Caller<'_, ElleHost>, index: i32| -> (i64, i64) {
-            let host = caller.data();
-            let value = host.const_pool[index as usize];
-
-            if value.tag < TAG_HEAP_START {
-                (value.tag as i64, value.payload as i64)
-            } else {
-                // Heap value — use pre-computed handle from create_store.
-                let handle = host.pool_to_handle[index as usize];
-                (value.tag as i64, handle as i64)
-            }
+            caller.data().const_to_wasm(index as usize)
         },
     )?;
 
@@ -68,13 +59,9 @@ pub(super) fn register(linker: &mut Linker<ElleHost>) -> Result<()> {
             let mut captures = Vec::with_capacity(num_captures as usize);
             for i in 0..num_captures as usize {
                 let offset = captures_ptr as usize + i * 16;
-                let tag = read_i64(offset) as u64;
-                let payload = read_i64(offset + 8) as u64;
-                let value = if tag < TAG_HEAP_START {
-                    Value { tag, payload }
-                } else {
-                    caller.data().handles.get(payload)
-                };
+                let value = caller
+                    .data()
+                    .wasm_to_value(read_i64(offset), read_i64(offset + 8));
                 captures.push(value);
             }
 

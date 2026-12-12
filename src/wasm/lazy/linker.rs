@@ -1,4 +1,4 @@
-// audited: 2026-10-06
+// audited: 2026-12-07
 //! The tiered linker: host functions for a standalone per-closure module,
 //! with `rt_call` dispatching back into the VM for bytecode callees.
 //!
@@ -293,14 +293,7 @@ pub(super) fn create_tiered_linker(engine: &Engine) -> Result<Linker<TieredHost>
         "elle",
         "rt_load_const",
         |caller: Caller<'_, TieredHost>, index: i32| -> (i64, i64) {
-            let host = &caller.data().inner;
-            let value = host.const_pool[index as usize];
-            if value.tag < TAG_HEAP_START {
-                (value.tag as i64, value.payload as i64)
-            } else {
-                let handle = host.pool_to_handle[index as usize];
-                (value.tag as i64, handle as i64)
-            }
+            caller.data().inner.const_to_wasm(index as usize)
         },
     )?;
 

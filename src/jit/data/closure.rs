@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-07
 //! The helper compiled code calls for a `MakeClosure`: the interpreter's own builder, over a header the code holds as a constant.
 //!
 //! docs/impl/jit-closure.md
@@ -30,10 +30,7 @@ pub extern "C" fn elle_jit_make_closure(
     } else {
         unsafe { std::slice::from_raw_parts(captures, count as usize) }
     };
-    let child = TemplateRef::region(Value {
-        tag: child_tag,
-        payload: child_payload,
-    });
+    let child = TemplateRef::region(Value::from_bits(child_tag, child_payload));
     // The driving VM's own heap, via the threaded vm pointer (docs/impl/region/ctx.md).
     let heap = unsafe { &mut *(*(vm as *mut crate::vm::VM)).heap_ptr };
     JitValue::from_value(crate::vm::closure::materialize_closure_in_region(

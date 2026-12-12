@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-11
 //! Inline arithmetic, comparison, and unary emission.
 //!
 //! docs/impl/wasm.md
@@ -222,19 +222,6 @@ impl WasmEmitter {
                 f.instruction(&Instruction::LocalSet(self.pay_local(dst)));
             }
         }
-    }
-
-    pub(in crate::wasm) fn emit_tag_check(
-        &self,
-        f: &mut Function,
-        dst: Reg,
-        src: Reg,
-        expected_tag: u64,
-    ) {
-        f.instruction(&Instruction::LocalGet(self.tag_local(src)));
-        f.instruction(&Instruction::I64Const(expected_tag as i64));
-        f.instruction(&Instruction::I64Eq);
-        self.emit_bool_from_i32(f, dst);
     }
 
     pub(super) fn emit_bool_from_i32(&self, f: &mut Function, dst: Reg) {

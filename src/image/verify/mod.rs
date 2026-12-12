@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-11
 //! The verifier's first pass: every table decoded and bounds-checked before
 //! anything is mapped.
 //!
@@ -14,6 +14,7 @@ use std::mem::size_of;
 use crate::primitives::def::PrimitiveDef;
 use crate::value::fiberheap::regionpool::HEADER_SIZE;
 use crate::value::heap::{HeapObject, HeapTag};
+use crate::value::repr::TAG_NATIVE_FN;
 use crate::value::Value;
 
 use super::format::{
@@ -50,8 +51,10 @@ pub(crate) struct Tables<'a> {
     pub recons: Vec<(u64, Ctor)>,
     /// The name table's spellings, for the display memo's replay.
     pub names: Vec<&'a str>,
-    /// The primitive table's spellings, which a native-fn root indexes.
-    pub prims: Vec<&'a str>,
+    /// The root when it is an immediate, or `None` when it names an object
+    /// in the pages. An immediate root and an empty pages section come
+    /// together.
+    pub immediate_root: Option<Value>,
 }
 
 /// The def a primitive-table index names, for this process.
@@ -190,6 +193,34 @@ pub(crate) fn tables<'a>(header: &Header, meta: &'a [u8]) -> Result<Tables<'a>, 
         recons.push((slot, Ctor::decode(raw)?));
     }
 
+    // The root. The payload is still a page offset here, and heap residence
+    // reads the tag alone.
+    let tag_is_heap = Value::from_bits(header.root_tag, 0).is_heap();
+    if header.root_is_heap {
+        if !tag_is_heap || header.root_payload + obj_size > pages_len {
+            return Err(corrupt("bad heap root"));
+        }
+        if header.n_pages == 0 {
+            return Err(corrupt("heap root with no pages"));
+        }
+    } else if tag_is_heap {
+        return Err(corrupt("immediate root with a heap tag"));
+    } else if header.n_pages != 0 {
+        // Only a graph that allocated nothing has an immediate root, so pages
+        // beside one are drift. They would leave the payload word read as an
+        // offset by one branch, and as a value by another.
+        return Err(corrupt("immediate root beside a pages section"));
+    }
+    // A native-fn root's payload is a primitive-table index, since the header
+    // is not a slot any stream can name.
+    let immediate_root = if header.root_is_heap {
+        None
+    } else if header.root_tag == TAG_NATIVE_FN {
+        Some(Value::native_fn(primitive_at(&prims, header.root_payload)?))
+    } else {
+        Some(Value::from_bits(header.root_tag, header.root_payload))
+    };
+
     Ok(Tables {
         pages,
         objects,
@@ -198,6 +229,6 @@ pub(crate) fn tables<'a>(header: &Header, meta: &'a [u8]) -> Result<Tables<'a>, 
         prim_slots,
         recons,
         names: format::read_names(name_table)?,
-        prims,
+        immediate_root,
     })
 }

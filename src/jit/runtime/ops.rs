@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-07
 //! The JIT's runtime helpers for the type tests and the intrinsic data operations.
 //!
 //! docs/impl/jit.md
@@ -41,8 +41,7 @@ pub extern "C" fn elle_jit_is_float(tag: u64, _payload: u64) -> JitValue {
 /// Check if value is a string (immutable or mutable)
 #[no_mangle]
 pub extern "C" fn elle_jit_is_string(tag: u64, _payload: u64) -> JitValue {
-    use crate::value::repr::{TAG_STRING, TAG_STRING_MUT};
-    JitValue::bool_val(tag == TAG_STRING || tag == TAG_STRING_MUT)
+    JitValue::bool_val(crate::value::repr::tag::TagTest::STRING.matches(tag))
 }
 
 /// Check if value is a keyword
@@ -62,8 +61,7 @@ pub extern "C" fn elle_jit_is_symbol_check(tag: u64, _payload: u64) -> JitValue 
 /// Check if value is bytes (immutable or mutable)
 #[no_mangle]
 pub extern "C" fn elle_jit_is_bytes(tag: u64, _payload: u64) -> JitValue {
-    use crate::value::repr::{TAG_BYTES, TAG_BYTES_MUT};
-    JitValue::bool_val(tag == TAG_BYTES || tag == TAG_BYTES_MUT)
+    JitValue::bool_val(crate::value::repr::tag::TagTest::BYTES.matches(tag))
 }
 
 /// Check if value is a box (lbox)
@@ -90,7 +88,7 @@ pub extern "C" fn elle_jit_is_fiber(tag: u64, _payload: u64) -> JitValue {
 /// Get type keyword for a value
 #[no_mangle]
 pub extern "C" fn elle_jit_type_of(tag: u64, payload: u64) -> JitValue {
-    let v = Value { tag, payload };
+    let v = Value::from_bits(tag, payload);
     JitValue::from_value(v.type_keyword())
 }
 
@@ -103,7 +101,7 @@ pub extern "C" fn elle_jit_length(
     payload: u64,
     jit_ctx: *mut crate::jit::JitCtx,
 ) -> JitValue {
-    let v = Value { tag, payload };
+    let v = Value::from_bits(tag, payload);
     let gen = unsafe { &*(*jit_ctx).vm() }.unicode_generation();
     let len = if v.is_empty_list() || v.is_nil() {
         0
@@ -136,14 +134,8 @@ pub extern "C" fn elle_jit_length(
 /// Polymorphic get — panics on unsupported types (intrinsic contract).
 #[no_mangle]
 pub extern "C" fn elle_jit_get(obj_tag: u64, obj_pay: u64, key_tag: u64, key_pay: u64) -> JitValue {
-    let obj = Value {
-        tag: obj_tag,
-        payload: obj_pay,
-    };
-    let key = Value {
-        tag: key_tag,
-        payload: key_pay,
-    };
+    let obj = Value::from_bits(obj_tag, obj_pay);
+    let key = Value::from_bits(key_tag, key_pay);
     use crate::value::TableKey;
     let result = if let Some(elems) = obj.as_array() {
         elems[key.as_int().expect("%get: index must be int") as usize]
@@ -174,18 +166,9 @@ pub extern "C" fn elle_jit_put(
     val_pay: u64,
     jit_ctx: *mut crate::jit::JitCtx,
 ) -> JitValue {
-    let obj = Value {
-        tag: obj_tag,
-        payload: obj_pay,
-    };
-    let key = Value {
-        tag: key_tag,
-        payload: key_pay,
-    };
-    let val = Value {
-        tag: val_tag,
-        payload: val_pay,
-    };
+    let obj = Value::from_bits(obj_tag, obj_pay);
+    let key = Value::from_bits(key_tag, key_pay);
+    let val = Value::from_bits(val_tag, val_pay);
     // Same per-call result-region discipline as the interp handler
     // (`handle_intr_put`) and `dispatch_native_call`: mint a fresh region, run
     // the prim into it, pass-through-retain. The compiler emits the matching
@@ -212,14 +195,8 @@ pub extern "C" fn elle_jit_del(
     key_pay: u64,
     jit_ctx: *mut crate::jit::JitCtx,
 ) -> JitValue {
-    let obj = Value {
-        tag: obj_tag,
-        payload: obj_pay,
-    };
-    let key = Value {
-        tag: key_tag,
-        payload: key_pay,
-    };
+    let obj = Value::from_bits(obj_tag, obj_pay);
+    let key = Value::from_bits(key_tag, key_pay);
     let vm = unsafe { (*jit_ctx).vm() };
     let (bits, result) =
         crate::vm::types::run_alloc_intrinsic(vm, unsafe { (*vm).heap_ptr }, |ctx| {
@@ -241,14 +218,8 @@ pub extern "C" fn elle_jit_has(
     key_pay: u64,
     jit_ctx: *mut crate::jit::JitCtx,
 ) -> JitValue {
-    let obj = Value {
-        tag: obj_tag,
-        payload: obj_pay,
-    };
-    let key = Value {
-        tag: key_tag,
-        payload: key_pay,
-    };
+    let obj = Value::from_bits(obj_tag, obj_pay);
+    let key = Value::from_bits(key_tag, key_pay);
     // `%has?` is Immediate (no allocation), but `prim_has_key` is a PrimFn, so it
     // needs a `NativeCtx`; a `boundary` ctx over the threaded VM mints its own
     // (unused) region.
@@ -282,14 +253,8 @@ pub extern "C" fn elle_jit_push(
     val_pay: u64,
     jit_ctx: *mut crate::jit::JitCtx,
 ) -> JitValue {
-    let arr = Value {
-        tag: arr_tag,
-        payload: arr_pay,
-    };
-    let val = Value {
-        tag: val_tag,
-        payload: val_pay,
-    };
+    let arr = Value::from_bits(arr_tag, arr_pay);
+    let val = Value::from_bits(val_tag, val_pay);
     let vm = unsafe { (*jit_ctx).vm() };
     let (bits, result) =
         crate::vm::types::run_alloc_intrinsic(vm, unsafe { (*vm).heap_ptr }, |ctx| {
@@ -317,14 +282,8 @@ pub extern "C" fn elle_jit_string_push(
     val_pay: u64,
     jit_ctx: *mut crate::jit::JitCtx,
 ) -> JitValue {
-    let coll = Value {
-        tag: coll_tag,
-        payload: coll_pay,
-    };
-    let val = Value {
-        tag: val_tag,
-        payload: val_pay,
-    };
+    let coll = Value::from_bits(coll_tag, coll_pay);
+    let val = Value::from_bits(val_tag, val_pay);
     let vm = unsafe { (*jit_ctx).vm() };
     let (bits, result) =
         crate::vm::types::run_alloc_intrinsic(vm, unsafe { (*vm).heap_ptr }, |ctx| {
@@ -355,14 +314,8 @@ pub extern "C" fn elle_jit_bytes_push(
     val_pay: u64,
     jit_ctx: *mut crate::jit::JitCtx,
 ) -> JitValue {
-    let coll = Value {
-        tag: coll_tag,
-        payload: coll_pay,
-    };
-    let val = Value {
-        tag: val_tag,
-        payload: val_pay,
-    };
+    let coll = Value::from_bits(coll_tag, coll_pay);
+    let val = Value::from_bits(val_tag, val_pay);
     let vm = unsafe { (*jit_ctx).vm() };
     let (bits, result) =
         crate::vm::types::run_alloc_intrinsic(vm, unsafe { (*vm).heap_ptr }, |ctx| {
@@ -391,7 +344,7 @@ pub extern "C" fn elle_jit_pop(
     payload: u64,
     jit_ctx: *mut crate::jit::JitCtx,
 ) -> JitValue {
-    let v = Value { tag, payload };
+    let v = Value::from_bits(tag, payload);
     assert!(v.is_array_mut(), "%pop: expected @array");
     // The heap comes from the threaded `JitCtx`'s VM — this instance's own heap,
     // not a per-thread slot (docs/impl/region/ctx.md).
@@ -417,7 +370,7 @@ pub extern "C" fn elle_jit_freeze(
     region: u32,
     jit_ctx: *mut crate::jit::JitCtx,
 ) -> JitValue {
-    let v = Value { tag, payload };
+    let v = Value::from_bits(tag, payload);
     let region = crate::hir::region::RuntimeRegion::new(region)
         .expect("%freeze: JIT alloc region slot resolves nonzero — emitter invariant");
     let vm_ptr = unsafe { (*jit_ctx).vm() };
@@ -447,7 +400,7 @@ pub extern "C" fn elle_jit_thaw(
     region: u32,
     jit_ctx: *mut crate::jit::JitCtx,
 ) -> JitValue {
-    let v = Value { tag, payload };
+    let v = Value::from_bits(tag, payload);
     let region = crate::hir::region::RuntimeRegion::new(region)
         .expect("%thaw: JIT alloc region slot resolves nonzero — emitter invariant");
     let vm_ptr = unsafe { (*jit_ctx).vm() };

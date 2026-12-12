@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-07
 //! Emitting one LIR instruction as WASM.
 //!
 //! docs/impl/wasm.md
@@ -99,14 +99,16 @@ impl WasmEmitter {
             }
             InstrRef::IsNil { dst, src } => self.emit_tag_check(f, *dst, *src, TAG_NIL),
             InstrRef::IsPair { dst, src } => self.emit_tag_check(f, *dst, *src, TAG_CONS),
-            InstrRef::IsArray { dst, src } => self.emit_tag_check(f, *dst, *src, TAG_ARRAY),
-            InstrRef::IsArrayMut { dst, src } => self.emit_tag_check(f, *dst, *src, TAG_ARRAY_MUT),
-            InstrRef::IsStruct { dst, src } => self.emit_tag_check(f, *dst, *src, TAG_STRUCT),
-            InstrRef::IsStructMut { dst, src } => {
-                self.emit_tag_check(f, *dst, *src, TAG_STRUCT_MUT)
+            InstrRef::IsArray { dst, src } => self.emit_tag_test(f, *dst, *src, TagTest::ARRAY),
+            InstrRef::IsArrayMut { dst, src } => {
+                self.emit_tag_test(f, *dst, *src, TagTest::ARRAY_MUT)
             }
-            InstrRef::IsSet { dst, src } => self.emit_tag_check(f, *dst, *src, TAG_SET),
-            InstrRef::IsSetMut { dst, src } => self.emit_tag_check(f, *dst, *src, TAG_SET_MUT),
+            InstrRef::IsStruct { dst, src } => self.emit_tag_test(f, *dst, *src, TagTest::STRUCT),
+            InstrRef::IsStructMut { dst, src } => {
+                self.emit_tag_test(f, *dst, *src, TagTest::STRUCT_MUT)
+            }
+            InstrRef::IsSet { dst, src } => self.emit_tag_test(f, *dst, *src, TagTest::SET),
+            InstrRef::IsSetMut { dst, src } => self.emit_tag_test(f, *dst, *src, TagTest::SET_MUT),
             InstrRef::LoadLocal { dst, slot } => {
                 if self.is_closure {
                     f.instruction(&Instruction::LocalGet(self.local_slot_tag(*slot)));

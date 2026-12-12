@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-07
 //! Lazy (tiered) WASM compilation.
 //!
 //! docs/impl/wasm.md
@@ -13,7 +13,6 @@
 //!   WASM closure → rt_call → host → VM (for bytecode closures)
 
 use crate::lir::LirView;
-use crate::value::repr::TAG_HEAP_START;
 use crate::value::{SignalBits, Value};
 use rustc_hash::FxHashMap;
 use std::rc::Rc;
@@ -193,17 +192,7 @@ impl WasmTier {
 
         // Create a fresh Store with the const pool and VM pointer.
         let mut host = ElleHost::new();
-        let mut pool_to_handle = Vec::with_capacity(compiled.const_pool.len());
-        for value in &compiled.const_pool {
-            if value.tag >= TAG_HEAP_START {
-                let handle = host.handles.insert(*value);
-                pool_to_handle.push(handle);
-            } else {
-                pool_to_handle.push(0);
-            }
-        }
-        host.const_pool = compiled.const_pool.clone();
-        host.pool_to_handle = pool_to_handle;
+        host.install_const_pool(compiled.const_pool.clone());
         // The inner host dispatches primitives, so it carries the driving VM too
         // (the lazy `rt_call`/`rt_data_op` reach it via `caller.data().vm`).
         host.vm = vm;

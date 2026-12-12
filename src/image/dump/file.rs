@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-07
 //! The image file's bytes, assembled from a sealed copy: the header, the pages, the streams and the tables.
 //!
 //! docs/impl/image/format.md
@@ -113,7 +113,7 @@ pub(super) fn bytes(body: Body<'_>, static_region_watermark: u32) -> Result<Vec<
         n_file_slots: file_slots.len() as u64,
         n_prim_slots: prim_slots.len() as u64,
         n_recons: emitted.recons.len() as u64,
-        root_tag: copied.tag,
+        root_tag: copied.to_bits().0,
         root_payload,
         root_is_heap,
         names_len: name_table.len() as u64,

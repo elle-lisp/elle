@@ -1,16 +1,16 @@
-// audited: 2026-12-01
+// audited: 2026-12-07
 //! The image file's geometry and the fingerprint that gates hydration, with
 //! the codecs its tables are written and read through.
 //!
 //! docs/impl/image/format.md
 //!
 //! One header block of `HEADER_BLOCK` bytes zero-padded to `pages_offset()`,
-//! then the pages section, then the metadata sections (page table, the four
-//! relocation streams, object index, and the three string tables).
-//! Pages are stored largest first. So packing them contiguously keeps every
-//! page's offset a multiple of its size, the self-alignment the masked-header
-//! walk requires. Since the section starts on a base-page boundary, every file
-//! offset also stays legal for `mmap`. All integers are little-endian u64 unless noted.
+//! then the pages section, then the metadata sections (page table, the
+//! relocation streams, object index, and the string tables). Pages are stored
+//! largest first. So packing them contiguously keeps every page's offset a
+//! multiple of its size, the self-alignment the masked-header walk requires.
+//! Since the section starts on a base-page boundary, every file offset also
+//! stays legal for `mmap`. All integers are little-endian u64 unless noted.
 
 mod header;
 mod sections;
@@ -58,7 +58,7 @@ pub(crate) fn pages_offset_for(base_page: usize) -> usize {
 /// field, a moved discriminant, or a renumbered opcode.
 pub fn fingerprint() -> String {
     format!(
-        "elle-image v{} rustc={} target={}-{} page={} value={}/{} heapobject={}/{} regionslice={}/{} epoch={} {} {} {}",
+        "elle-image v{} rustc={} target={}-{} page={} value={}/{} heapobject={}/{} regionslice={}/{} epoch={} tags={} {} {} {}",
         VERSION,
         env!("ELLE_RUSTC"),
         std::env::consts::ARCH,
@@ -71,6 +71,7 @@ pub fn fingerprint() -> String {
         size_of::<RegionSlice<u8>>(),
         align_of::<RegionSlice<u8>>(),
         crate::epoch::rules::CURRENT_EPOCH,
+        crate::value::repr::tag::tag_encoding(),
         instruction_set(
             "isa",
             (0..=u8::MAX).map_while(crate::compiler::bytecode::Instruction::from_byte),
@@ -177,7 +178,7 @@ pub(crate) fn read_names(buf: &[u8]) -> Result<Vec<&str>, ImageError> {
 
 /// A standard stream a hydrating instance can open for itself.
 ///
-/// The three are spelled here rather than reached through `PortKind`, whose
+/// The streams are spelled here rather than reached through `PortKind`, whose
 /// other variants own a descriptor this process opened — nothing an image can
 /// carry, and nothing another process could reopen from a name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -320,8 +321,9 @@ mod tests {
     // not a multiple of the OS page size. That size is a property of the host,
     // not of the format: 4 KiB on Linux x86-64, 16 KiB on macOS arm64. The
     // counter-factual: a fixed 4 KiB start would pass every check a 4 KiB host
-    // can run, then fail every hydration test with EINVAL on a 16 KiB one. Asserting over HOST_PAGE_SIZES, not over base_page(),
-    // is what makes this test able to fail here.
+    // can run, then fail every hydration test with EINVAL on a 16 KiB one.
+    // Asserting over HOST_PAGE_SIZES, not over base_page(), is what makes this
+    // test able to fail here.
     #[test]
     fn pages_section_starts_on_a_boundary_of_every_host_page_size() {
         for p in HOST_PAGE_SIZES {
@@ -371,6 +373,21 @@ mod tests {
         assert!(
             fingerprint().contains(&format!("page={}", base_page())),
             "fingerprint omits the page size: {}",
+            fingerprint()
+        );
+    }
+
+    // A stored value keeps its tag, so the fingerprint records every tag
+    // (docs/impl/image/format.md). The counter-factual: a build that
+    // renumbers the @array tag maps an image dumped before it, and reads
+    // every stored @array as whatever type now owns the old number.
+    #[test]
+    fn the_fingerprint_records_every_value_tag() {
+        let encoding = crate::value::repr::tag::tag_encoding();
+        assert!(!encoding.is_empty(), "the tag encoding names no tag");
+        assert!(
+            fingerprint().contains(&encoding),
+            "fingerprint omits the tag encoding: {}",
             fingerprint()
         );
     }

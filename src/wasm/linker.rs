@@ -1,4 +1,4 @@
-// audited: 2026-10-06
+// audited: 2026-12-07
 //! Host function registration for the Wasmtime linker, and the collection-call
 //! fallback both dispatch sites share.
 //!
@@ -10,7 +10,6 @@
 use wasmtime::*;
 
 use super::host::ElleHost;
-use crate::value::repr::TAG_HEAP_START;
 use crate::value::Value;
 use crate::wasm::outcome::CallOutcome;
 

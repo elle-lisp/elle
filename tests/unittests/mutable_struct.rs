@@ -1,4 +1,4 @@
-// audited: 2026-12-03
+// audited: 2026-12-07
 // The store of a @struct: its entries in its container's region, grown by the
 // put funnel, owning nothing outside it.
 //
@@ -13,7 +13,6 @@ use elle::hir::region::RuntimeRegion;
 use elle::primitives::ctx::TestHeap;
 use elle::value::arena::{region_of, struct_put_with_rebind, struct_remove_with_decref};
 use elle::value::heap::{HeapObject, HeapTag, Pair};
-use elle::value::repr::TAG_ARRAY;
 use elle::value::store::StructStore;
 use elle::value::types::TableKey;
 use elle::Value;
@@ -63,7 +62,7 @@ fn a_grown_struct_store_lies_in_its_containers_region() {
     let st = ints(&h, 0..1000);
     let read = st.struct_mut_read().expect("an @struct");
     let (_, first) = read.iter().next().expect("an entry");
-    let at = Value::from_heap_ptr(first as *const Value as *const (), TAG_ARRAY);
+    let at = Value::at_backing(first as *const Value as *const ());
     assert!(
         h.heap().owning_region_of(at).is_some(),
         "a grown @struct keeps its entries outside every region of its heap"

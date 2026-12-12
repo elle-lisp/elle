@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-07
 //! The 16-byte tagged-union `Value`: its tags, its immediate predicates, and its scalar serde.
 //!
 //! docs/impl/values.md
@@ -6,7 +6,7 @@
 //! Every value is exactly 16 bytes:
 //!
 //! ```text
-//! tag:     u64 — type discriminant (TAG_* constants below)
+//! tag:     u64 — type discriminant (the TAG_* constants in tag.rs)
 //! payload: u64 — type-specific data:
 //!                integers:  i64 reinterpreted as u64
 //!                floats:    f64::to_bits()
@@ -19,66 +19,16 @@
 
 mod accessors;
 pub(crate) use accessors::tag_type_name;
+#[cfg(test)]
+pub(crate) use accessors::type_names;
 mod constructors;
 pub(crate) mod eq;
+pub(crate) mod tag;
+pub use tag::*;
 mod traits;
 
 #[cfg(test)]
 mod tests;
-
-// =============================================================================
-// Tag Constants
-// =============================================================================
-
-pub const TAG_INT: u64 = 0;
-pub const TAG_FLOAT: u64 = 1;
-pub const TAG_NIL: u64 = 2;
-pub const TAG_TRUE: u64 = 3;
-pub const TAG_FALSE: u64 = 4;
-pub const TAG_EMPTY_LIST: u64 = 5;
-pub const TAG_SYMBOL: u64 = 6;
-pub const TAG_KEYWORD: u64 = 7;
-pub const TAG_UNDEFINED: u64 = 8;
-pub const TAG_CPOINTER: u64 = 9;
-
-// Native-fns are immediate: the tag sits below TAG_HEAP_START, and the payload
-// is a prim_id that `primitives::prim_def` resolves. Every use names a tag by
-// its constant, never by its number.
-pub const TAG_NATIVE_FN: u64 = 10;
-
-// Heap types (tag >= TAG_HEAP_START means is_heap() is true)
-pub const TAG_HEAP_START: u64 = 11;
-pub const TAG_STRING: u64 = 26;
-pub const TAG_STRING_MUT: u64 = 11;
-pub const TAG_ARRAY: u64 = 12;
-pub const TAG_ARRAY_MUT: u64 = 13;
-pub const TAG_STRUCT: u64 = 14;
-pub const TAG_STRUCT_MUT: u64 = 15;
-pub const TAG_CONS: u64 = 16;
-pub const TAG_CLOSURE: u64 = 17;
-pub const TAG_BYTES: u64 = 18;
-pub const TAG_BYTES_MUT: u64 = 19;
-pub const TAG_SET: u64 = 20;
-pub const TAG_SET_MUT: u64 = 21;
-pub const TAG_LBOX: u64 = 22;
-pub const TAG_CAPTURE_CELL: u64 = 34;
-pub const TAG_FIBER: u64 = 23;
-pub const TAG_SYNTAX: u64 = 24;
-pub const TAG_FFI_SIG: u64 = 27;
-pub const TAG_FFI_TYPE: u64 = 28;
-pub const TAG_LIB_HANDLE: u64 = 29;
-pub const TAG_MANAGED_PTR: u64 = 30;
-pub const TAG_EXTERNAL: u64 = 31;
-pub const TAG_PARAMETER: u64 = 32;
-pub const TAG_THREAD: u64 = 33;
-// Region-allocated closure template (HeapObject::ClosureTemplate). Never a
-// user-visible value; tag distinct from TAG_CLOSURE so the arena's tag/object
-// agreement check (UAF oracle) still fires on a template/instance confusion.
-pub const TAG_CLOSURE_TEMPLATE: u64 = 35;
-pub const TAG_MACRO: u64 = 36;
-/// The largest tag. A tag past it is malformed, and a table indexed by tag
-/// takes one entry more.
-pub const TAG_LAST: u64 = TAG_MACRO;
 
 // =============================================================================
 // Value Struct
@@ -88,12 +38,12 @@ pub const TAG_LAST: u64 = TAG_MACRO;
 ///
 /// This is exactly 16 bytes and implements Copy.
 ///
-/// `tag` is one of the TAG_* constants above.
+/// `tag` is one of the TAG_* constants, and only this module reads it.
 /// `payload` interpretation depends on `tag` — see module-level docs.
 #[derive(Clone, Copy)]
 #[repr(C)]
 pub struct Value {
-    pub(crate) tag: u64,
+    pub(in crate::value::repr) tag: u64,
     pub(crate) payload: u64,
 }
 

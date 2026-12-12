@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-12-07
 //! The intrinsic bodies count what they store and move what they pop: push, bulk byte append, and pop.
 //!
 //! docs/impl/region/rules.md
@@ -7,10 +7,10 @@ use super::*;
 use crate::value::arena::{alloc_in_fresh_region, region_rc};
 use crate::value::heap::{HeapObject, Pair};
 
-/// Counterfactual: `%array-push` (the funnel native `prim_push` every
-/// compiled call-position use lowers to) must call
-/// `incref_inserted_element` on the pushed value so its source region's
-/// RC accounts for the new reference from the destination @array.
+/// Counterfactual: every compiled call-position use of `%array-push` lowers to
+/// the funnel native `prim_push`. It must call `incref_inserted_element` on the
+/// pushed value, so its source region's RC counts the new reference from the
+/// destination @array.
 /// Without this, the source region's RC stays at its baseline. When the
 /// destination @array is later freed, cascade decref drops the entry's
 /// source region RC, and frees it while the pushed value is still live
@@ -63,8 +63,8 @@ fn push_track_inserts_cross_region_value() {
 /// `%string-push` bulk-appending a whole string. Without it, `push-all` /
 /// `append` / `concat` walk a bytes source one byte at a time through the VM:
 /// O(n) interpreted iterations with a large constant, orders of magnitude
-/// slower than the text bulk path. The
-/// single-integer form must keep working, so both are pinned here.
+/// slower than the text bulk path. The single-integer form must keep working,
+/// so both are pinned here.
 #[test]
 fn bytes_push_bulk_appends_bytes_value() {
     crate::value::arena::with_test_region(|| {
@@ -118,12 +118,12 @@ fn bytes_push_bulk_appends_bytes_value() {
 /// call-position use lowers to) MOVES the popped element out to the caller. It
 /// does two things in lockstep. It releases the container's stored reference
 /// (`decref_removed_element`, undoing the push's `incref_inserted_element`). And
-/// it holds the caller's owning reference (the pass-through retain), taken
-/// BEFORE the release so a sole-owned element's region is never transiently
-/// freed under the returned Value (the free-before-retain UAF;
-/// `arena::pop_with_decref`, the `raw-pop` oracle probe). So the source
-/// region's RC is UNCHANGED from the push state after the pop, and returns to
-/// baseline only when the caller releases the moved-out result.
+/// it holds the caller's owning reference (the pass-through retain). It takes
+/// that retain BEFORE the release, so a sole-owned element's region is never
+/// freed under the returned Value (`arena::pop_with_decref`, the `raw-pop`
+/// oracle probe). So the source region's RC is UNCHANGED from the push state
+/// after the pop, and returns to baseline only when the caller releases the
+/// moved-out result.
 ///
 /// Two defects this pins. Forgetting the release leaves RC one too high, a
 /// region-RC leak, the symmetric defect of
@@ -169,8 +169,8 @@ fn pop_track_removes_cross_region_value() {
         };
         assert_eq!(bits, SIG_OK);
         assert_eq!(
-            (popped.tag, popped.payload),
-            (cross.tag, cross.payload),
+            popped.to_bits(),
+            cross.to_bits(),
             "prim_pop must return the popped Value"
         );
         // The MOVE: the container's stored reference is released and the caller's

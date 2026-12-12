@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-07
 //! The rules a native's declaration keeps, checked on hand-built declarations and on every registered one.
 //!
 //! docs/spec/signature.md
@@ -156,7 +156,7 @@ fn a_fresh_mutable_result_returns_no_parameter() {
 
 /// Whether `name` is a keyword `type-of` answers for some tag.
 fn a_type(name: &str) -> bool {
-    (0..64).any(|tag| crate::value::repr::tag_type_name(tag) == Some(name))
+    crate::value::repr::type_names().any(|known| known == name)
 }
 
 #[test]

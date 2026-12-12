@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-07
 //! The JIT's region helpers: each mirrors one arm of the interpreter's region dispatch in src/vm/dispatch/region.rs.
 //!
 //! docs/impl/region/mechanism.md
@@ -98,7 +98,7 @@ pub extern "C" fn elle_jit_decref_region(vm: *mut (), slot: u32) {
 /// back via `IncrefValueRegion`.
 #[no_mangle]
 pub extern "C" fn elle_jit_decref_value_region(tag: u64, payload: u64, vm: *mut ()) {
-    let value = Value { tag, payload };
+    let value = Value::from_bits(tag, payload);
     // The heap is the driving VM's own — threaded explicitly through the helper
     // ABI so two embedded instances each reach their own heap, never a per-thread
     // slot (docs/impl/region/ctx.md).
@@ -114,7 +114,7 @@ pub extern "C" fn elle_jit_decref_value_region(tag: u64, payload: u64, vm: *mut 
 /// caller-owned region. Mirrors the interpreter's `DecrefCellRegion` arm.
 #[no_mangle]
 pub extern "C" fn elle_jit_decref_cell_region(tag: u64, payload: u64, vm: *mut ()) {
-    let value = Value { tag, payload };
+    let value = Value::from_bits(tag, payload);
     let heap = unsafe { &mut *(*(vm as *mut crate::vm::VM)).heap_ptr };
     if let Some(region) = crate::value::arena::region_of(heap, value) {
         heap.decref_region(region);
@@ -127,7 +127,7 @@ pub extern "C" fn elle_jit_decref_cell_region(tag: u64, payload: u64, vm: *mut (
 /// consumes.
 #[no_mangle]
 pub extern "C" fn elle_jit_incref_value_region(tag: u64, payload: u64, vm: *mut ()) {
-    let value = Value { tag, payload };
+    let value = Value::from_bits(tag, payload);
     let heap = unsafe { &mut *(*(vm as *mut crate::vm::VM)).heap_ptr };
     let r = crate::value::arena::result_region_of(heap, value);
     crate::value::arena::incref_for_escape(heap, r, crate::value::arena::EscapeSite::ReturnValue);
@@ -150,14 +150,8 @@ pub extern "C" fn elle_jit_adopt_region(
     child_payload: u64,
     vm: *mut (),
 ) {
-    let parent = Value {
-        tag: parent_tag,
-        payload: parent_payload,
-    };
-    let child = Value {
-        tag: child_tag,
-        payload: child_payload,
-    };
+    let parent = Value::from_bits(parent_tag, parent_payload);
+    let child = Value::from_bits(child_tag, child_payload);
     let heap = unsafe { &mut *(*(vm as *mut crate::vm::VM)).heap_ptr };
     let parent_region = crate::value::arena::result_region_of(heap, parent);
     let child_region = crate::value::arena::result_region_of(heap, child);
@@ -187,14 +181,8 @@ pub extern "C" fn elle_jit_adopt_cell_region(
     child_payload: u64,
     vm: *mut (),
 ) {
-    let parent = Value {
-        tag: parent_tag,
-        payload: parent_payload,
-    };
-    let child = Value {
-        tag: child_tag,
-        payload: child_payload,
-    };
+    let parent = Value::from_bits(parent_tag, parent_payload);
+    let child = Value::from_bits(child_tag, child_payload);
     let heap = unsafe { &mut *(*(vm as *mut crate::vm::VM)).heap_ptr };
     let parent_region = crate::value::arena::region_of(heap, parent);
     let child_region = crate::value::arena::region_of(heap, child);
@@ -218,10 +206,7 @@ pub extern "C" fn elle_jit_adopt_cell_region(
 #[no_mangle]
 pub extern "C" fn elle_jit_adopt_into_activation(child_tag: u64, child_payload: u64, vm: *mut ()) {
     let vm = unsafe { &mut *(vm as *mut crate::vm::VM) };
-    let child = Value {
-        tag: child_tag,
-        payload: child_payload,
-    };
+    let child = Value::from_bits(child_tag, child_payload);
     let child_region = crate::value::arena::result_region_of(unsafe { &mut *vm.heap_ptr }, child);
     if let Some(c) = child_region {
         // Idempotent on an already-Owned child, mirroring the interpreter arm:

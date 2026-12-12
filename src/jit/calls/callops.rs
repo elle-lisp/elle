@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-07
 //! The helpers a compiled call site enters: dispatch by callee kind, and the
 //! tail-call and parameter-frame steps around it.
 //!
@@ -32,10 +32,7 @@ pub extern "C" fn elle_jit_call(
 ) -> JitValue {
     let offered = read_handoff(handoff);
     let vm = unsafe { &mut *(vm as *mut crate::vm::VM) };
-    let func = Value {
-        tag: func_tag,
-        payload: func_payload,
-    };
+    let func = Value::from_bits(func_tag, func_payload);
 
     // Dispatch to native function — zero-copy args via *const Value.
     if let Some(def) = func.as_native_def() {

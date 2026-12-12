@@ -1,4 +1,4 @@
-// audited: 2026-11-27
+// audited: 2026-12-07
 //! The frame `elle_jit_yield` parks: the env holds captures, params and a slot
 //! per local past them, and locals then operands fill its stack.
 //!
@@ -37,12 +37,12 @@ fn test_jit_yield_builds_correct_suspended_frame() {
         let yielded = Value::int(100);
 
         let result = elle_jit_yield(
-            yielded.tag,
+            yielded.to_bits().0,
             yielded.payload,
             spilled.as_ptr(),
             0,
             &mut vm as *mut crate::vm::VM as *mut () as u64,
-            closure_val.tag,
+            closure_val.to_bits().0,
             closure_val.payload,
             crate::value::fiber::SIG_YIELD.raw(),
         );
@@ -86,12 +86,12 @@ fn test_jit_yield_zero_locals_zero_operands() {
         let yielded = Value::NIL;
 
         let result = elle_jit_yield(
-            yielded.tag,
+            yielded.to_bits().0,
             yielded.payload,
             spilled.as_ptr(),
             0,
             &mut vm as *mut crate::vm::VM as *mut () as u64,
-            closure_val.tag,
+            closure_val.to_bits().0,
             closure_val.payload,
             crate::value::fiber::SIG_YIELD.raw(),
         );
@@ -115,12 +115,12 @@ fn test_jit_yield_only_operands_no_locals() {
         let spilled: Vec<Value> = vec![Value::int(1), Value::int(2)];
 
         elle_jit_yield(
-            Value::int(0).tag,
+            Value::int(0).to_bits().0,
             Value::int(0).payload,
             spilled.as_ptr(),
             0,
             &mut vm as *mut crate::vm::VM as *mut () as u64,
-            closure_val.tag,
+            closure_val.to_bits().0,
             closure_val.payload,
             crate::value::fiber::SIG_YIELD.raw(),
         );
@@ -142,12 +142,12 @@ fn test_jit_yield_only_locals_no_operands() {
         let spilled: Vec<Value> = vec![Value::int(100), Value::int(200), Value::int(300)];
 
         elle_jit_yield(
-            Value::int(0).tag,
+            Value::int(0).to_bits().0,
             Value::int(0).payload,
             spilled.as_ptr(),
             0,
             &mut vm as *mut crate::vm::VM as *mut () as u64,
-            closure_val.tag,
+            closure_val.to_bits().0,
             closure_val.payload,
             crate::value::fiber::SIG_YIELD.raw(),
         );
@@ -175,12 +175,12 @@ fn test_jit_yield_large_spill() {
         let spilled: Vec<Value> = (0..30).map(Value::int).collect();
 
         elle_jit_yield(
-            Value::int(0).tag,
+            Value::int(0).to_bits().0,
             Value::int(0).payload,
             spilled.as_ptr(),
             0,
             &mut vm as *mut crate::vm::VM as *mut () as u64,
-            closure_val.tag,
+            closure_val.to_bits().0,
             closure_val.payload,
             crate::value::fiber::SIG_YIELD.raw(),
         );

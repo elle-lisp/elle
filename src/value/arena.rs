@@ -1,4 +1,4 @@
-// audited: 2026-11-19
+// audited: 2026-12-07
 //! Arena allocation layer.
 //!
 //! docs/impl/region/rules.md
@@ -110,7 +110,7 @@ pub fn region_of(heap: &FiberHeap, val: Value) -> Option<RuntimeRegion> {
     if let Some(reason) = val.malformed_reason() {
         panic!(
             "region_of: a malformed value reached the RC funnel — {reason}: tag=0x{:x} payload=0x{:x}",
-            val.tag, val.payload
+            val.to_bits().0, val.payload
         );
     }
     let ptr = val.as_heap_ptr()?;
@@ -157,11 +157,10 @@ pub fn incref_region(heap: &mut FiberHeap, id: Option<RuntimeRegion>) {
 /// The exhaustive set of Rule 5 escape sites — every place a runtime
 /// reference-count is *raised* because a value escapes the scope it was born
 /// in. This enum is the escape-site list Rule 5 asks for
-/// (docs/impl/region/rules.md), and the list being complete is correctness for
-/// the RC half. Every
-/// runtime escape incref goes through [`incref_for_escape`], so `git grep
-/// EscapeSite` enumerates the whole set in one greppable place. A missing arm
-/// is a missing incref (a use-after-free); a spurious one is a leak.
+/// (docs/impl/region/rules.md), and the RC half is correct only when the list
+/// is complete. Every runtime escape incref goes through [`incref_for_escape`],
+/// so `git grep EscapeSite` enumerates the whole set in one place. A missing
+/// arm is a missing incref (a use-after-free); a spurious one is a leak.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EscapeSite {
     /// A value stored into a mutable container (push/put/add/insert, or a
@@ -412,7 +411,7 @@ pub unsafe fn deref(value: Value) -> &'static HeapObject {
     // Compute the diagnostic only on mismatch — keep the happy path (every
     // deref in debug builds) free of the free-log lookup + allocation.
     #[cfg(debug_assertions)]
-    if value.tag != obj.value_tag() {
+    if value.to_bits().0 != obj.value_tag() {
         let attribution = crate::value::fiberheap::freelog::describe(value.payload as usize)
             .unwrap_or_else(|| "free-log empty (run with --trace=free)".to_string());
         panic!(
@@ -420,7 +419,7 @@ pub unsafe fn deref(value: Value) -> &'static HeapObject {
              (variant's expected tag=0x{:x}) payload=0x{:x} first8=0x{:016x}; \
              {}\n    expansion context: {}; \
              see docs/impl/region/diagnostics.md",
-            value.tag,
+            value.to_bits().0,
             obj.type_name(),
             obj.value_tag(),
             value.payload,

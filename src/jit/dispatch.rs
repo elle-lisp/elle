@@ -1,4 +1,4 @@
-// audited: 2026-11-11
+// audited: 2026-12-07
 //! Runtime dispatch helpers for JIT-compiled code: array mutation, parameter
 //! frames, the signal bound, and re-exports.
 //!
@@ -46,14 +46,8 @@ pub extern "C" fn elle_jit_array_push(
     vm: *mut (),
 ) -> JitValue {
     let vm = unsafe { &mut *(vm as *mut crate::vm::VM) };
-    let array_val = Value {
-        tag: array_tag,
-        payload: array_payload,
-    };
-    let value_val = Value {
-        tag: val_tag,
-        payload: val_payload,
-    };
+    let array_val = Value::from_bits(array_tag, array_payload);
+    let value_val = Value::from_bits(val_tag, val_payload);
     if array_val.is_array_mut() {
         JitValue::from_value(crate::value::arena::push_with_incref(
             unsafe { &mut *vm.heap_ptr },
@@ -86,14 +80,8 @@ pub extern "C" fn elle_jit_array_extend(
     vm: *mut (),
 ) -> JitValue {
     let vm = unsafe { &mut *(vm as *mut crate::vm::VM) };
-    let array_val = Value {
-        tag: array_tag,
-        payload: array_payload,
-    };
-    let source_val = Value {
-        tag: source_tag,
-        payload: source_payload,
-    };
+    let array_val = Value::from_bits(array_tag, array_payload);
+    let source_val = Value::from_bits(source_tag, source_payload);
 
     let source_elems: Vec<Value> = if let Some(elems) = source_val.array_to_vec() {
         elems
@@ -189,10 +177,7 @@ pub extern "C" fn elle_jit_check_signal_bound(
     allowed_bits: u64,
     vm: *mut (),
 ) -> JitValue {
-    let val = Value {
-        tag: src_tag,
-        payload: src_payload,
-    };
+    let val = Value::from_bits(src_tag, src_payload);
     let allowed = SignalBits::from_i64(allowed_bits as i64);
     if let Some(message) = crate::signals::bound::violation(val, allowed) {
         let vm_ref = unsafe { &mut *(vm as *mut crate::vm::VM) };

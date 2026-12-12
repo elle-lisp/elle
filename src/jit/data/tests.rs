@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-12-07
 //! Unit tests for the JIT data helpers: cons, arrays, capture cells, and the
 //! prologue's own-region env values.
 //!
@@ -23,17 +23,17 @@ fn test_cons_car_cdr() {
     let head = Value::int(1);
     let tail = Value::int(2);
     let pair = elle_jit_pair(
-        head.tag,
+        head.to_bits().0,
         head.payload,
-        tail.tag,
+        tail.to_bits().0,
         tail.payload,
         fresh(heap),
         vm_ptr,
     )
     .to_value();
 
-    let car_val = elle_jit_first(pair.tag, pair.payload).to_value();
-    let cdr_val = elle_jit_rest(pair.tag, pair.payload).to_value();
+    let car_val = elle_jit_first(pair.to_bits().0, pair.payload).to_value();
+    let cdr_val = elle_jit_rest(pair.to_bits().0, pair.payload).to_value();
 
     assert_eq!(car_val.as_int(), Some(1));
     assert_eq!(cdr_val.as_int(), Some(2));
@@ -47,9 +47,9 @@ fn test_is_pair() {
     let head = Value::int(1);
     let tail = Value::int(2);
     let pair = elle_jit_pair(
-        head.tag,
+        head.to_bits().0,
         head.payload,
-        tail.tag,
+        tail.to_bits().0,
         tail.payload,
         fresh(heap),
         vm_ptr,
@@ -57,11 +57,11 @@ fn test_is_pair() {
     .to_value();
 
     assert_eq!(
-        elle_jit_is_pair(pair.tag, pair.payload),
+        elle_jit_is_pair(pair.to_bits().0, pair.payload),
         JitValue::bool_val(true)
     );
     assert_eq!(
-        elle_jit_is_pair(Value::int(42).tag, Value::int(42).payload),
+        elle_jit_is_pair(Value::int(42).to_bits().0, Value::int(42).payload),
         JitValue::bool_val(false)
     );
 }
@@ -89,7 +89,7 @@ fn test_cell_operations() {
     let vm_ptr = &mut vm as *mut crate::vm::VM as *mut ();
     let v = Value::int(42);
     let cell = elle_jit_make_capture(
-        v.tag,
+        v.to_bits().0,
         v.payload,
         fresh(heap),
         crate::value::SymbolId::of("jit-cell").0,
@@ -99,13 +99,19 @@ fn test_cell_operations() {
     .to_value();
     assert!(cell.is_capture_cell());
 
-    let loaded = elle_jit_load_capture_cell(cell.tag, cell.payload).to_value();
+    let loaded = elle_jit_load_capture_cell(cell.to_bits().0, cell.payload).to_value();
     assert_eq!(loaded.as_int(), Some(42));
 
     let new_val = Value::int(100);
-    elle_jit_store_capture_cell(cell.tag, cell.payload, new_val.tag, new_val.payload, vm_ptr);
+    elle_jit_store_capture_cell(
+        cell.to_bits().0,
+        cell.payload,
+        new_val.to_bits().0,
+        new_val.payload,
+        vm_ptr,
+    );
 
-    let loaded2 = elle_jit_load_capture_cell(cell.tag, cell.payload).to_value();
+    let loaded2 = elle_jit_load_capture_cell(cell.to_bits().0, cell.payload).to_value();
     assert_eq!(loaded2.as_int(), Some(100));
 }
 
@@ -147,7 +153,7 @@ fn prologue_capture_cell_gets_its_own_region_not_callers() {
         let heap = vm.heap_ptr;
         let vm_ptr = vm as *mut crate::vm::VM as *mut ();
         let v = Value::int(42);
-        let cell = elle_jit_make_capture_owned(v.tag, v.payload, vm_ptr).to_value();
+        let cell = elle_jit_make_capture_owned(v.to_bits().0, v.payload, vm_ptr).to_value();
         assert!(cell.is_capture_cell());
         let region = crate::value::arena::region_of(unsafe { &*heap }, cell)
             .expect("a heap-allocated capture cell must have a region");
@@ -157,7 +163,7 @@ fn prologue_capture_cell_gets_its_own_region_not_callers() {
              — it must mint its own per-value region like populate_env"
         );
         // The wrapped value is reachable (alloc_obj scanned + increfed it).
-        let loaded = elle_jit_load_capture_cell(cell.tag, cell.payload).to_value();
+        let loaded = elle_jit_load_capture_cell(cell.to_bits().0, cell.payload).to_value();
         assert_eq!(loaded.as_int(), Some(42));
     });
 }
@@ -213,9 +219,9 @@ fn walk_rest_list(
             "JIT-prologue rest cons commingled into the caller's region (Rule 6) \
              — the list must mint its own region like args_to_list"
         );
-        let car = elle_jit_first(cur.tag, cur.payload).to_value();
+        let car = elle_jit_first(cur.to_bits().0, cur.payload).to_value();
         assert_eq!(car.as_int(), Some(regions.len() as i64 + 1));
-        cur = elle_jit_rest(cur.tag, cur.payload).to_value();
+        cur = elle_jit_rest(cur.to_bits().0, cur.payload).to_value();
         regions.push(region);
     }
     assert_eq!(regions.len(), 3, "rest list must have all 3 elements");

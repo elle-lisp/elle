@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-07
 //! The cross-region references a region pool's objects hold, which the alloc funnel counts and the free cascade releases.
 //!
 //! docs/impl/region/model.md
@@ -135,10 +135,7 @@ impl RegionPool {
                 // immutable for its lifetime: the alloc scan increfs the same
                 // edge the free cascade decrefs.
                 if !closure.env.is_empty() {
-                    let backing = Value::from_heap_ptr(
-                        closure.env.as_ptr() as *const (),
-                        crate::value::repr::TAG_ARRAY,
-                    );
+                    let backing = Value::at_backing(closure.env.as_ptr() as *const ());
                     check(&backing);
                 }
                 for v in closure.env.iter() {
@@ -190,10 +187,7 @@ impl RegionPool {
             // dangling, not a page.
             HeapObject::LString { s: backing, .. } | HeapObject::LBytes { data: backing, .. } => {
                 if !backing.is_empty() {
-                    let value = Value::from_heap_ptr(
-                        backing.as_ptr() as *const (),
-                        crate::value::repr::TAG_BYTES,
-                    );
+                    let value = Value::at_backing(backing.as_ptr() as *const ());
                     check(&value);
                 }
             }
@@ -213,8 +207,7 @@ impl RegionPool {
                 // construction, so the payload's own backing covers them all,
                 // the child table's headers included. Synthesize a heap Value
                 // at it, as the closure-env arm does.
-                let payload =
-                    Value::from_heap_ptr(t.payload_backing(), crate::value::repr::TAG_ARRAY);
+                let payload = Value::at_backing(t.payload_backing());
                 check(&payload);
                 // The payload's constant pool. A string or quoted literal is a
                 // `MaterializeConst` allocation rather than a pool value. But a

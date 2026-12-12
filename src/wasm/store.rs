@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-07
 //! Wasmtime Engine/Store/Linker setup, and the closure-env builder both
 //! WASM hosts share.
 //!
@@ -7,7 +7,6 @@
 use wasmtime::*;
 
 use super::host::ElleHost;
-use crate::value::repr::TAG_HEAP_START;
 use crate::value::Value;
 
 mod call;
@@ -102,23 +101,7 @@ pub fn create_store(
     // Start the env stack above this module's widest args region so no call's
     // args overwrite a live closure env (emit::env_stack_base).
     host.env_stack_ptr = env_stack_base;
-
-    // Pre-load heap constants into handle table and build a mapping from
-    // const pool index → handle index. Immediate values (symbols, keywords,
-    // etc.) are NOT inserted into the handle table, so pool indices and
-    // handle indices diverge when the pool contains a mix of types.
-    let mut pool_to_handle = Vec::with_capacity(const_pool.len());
-    for value in &const_pool {
-        if value.tag >= TAG_HEAP_START {
-            let handle = host.handles.insert(*value);
-            pool_to_handle.push(handle);
-        } else {
-            pool_to_handle.push(0); // unused for immediates
-        }
-    }
-
-    host.const_pool = const_pool;
-    host.pool_to_handle = pool_to_handle;
+    host.install_const_pool(const_pool);
     host.closure_bytecodes = closure_bytecodes;
     Store::new(engine, host)
 }

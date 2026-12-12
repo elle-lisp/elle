@@ -1,6 +1,6 @@
 # The image file
 
-<!-- audited: 2026-10-22 -->
+<!-- audited: 2026-12-07 -->
 
 The byte layout of an image, and the fingerprint that decides whether this
 binary may map it.
@@ -153,7 +153,7 @@ instance instead, and neither of its words is known at dump time — so the entr
 rewrites both, and the dumper leaves the slot zero.
 
 A tag is a kind in its high word and that kind's argument in the low one, so a
-constructor added later needs no re-encoding. Two kinds ship. The default
+constructor added later needs no re-encoding. These kinds ship. The default
 traitset names the heap tag whose table to look up. An instance whose trait
 tables are not built refuses the load by name, rather than writing nil into a
 traits slot and leaving a value that answers no protocol. The standard-stream
@@ -163,9 +163,9 @@ edge into that region is counted like any other.
 
 ## The watermarks bound what a fresh instance may mint
 
-Two counters reach the body, and both are process-local. A process-wide
-counter mints parameter ids from zero, and another mints static region slots,
-the region operands the lowerer writes into bytecode.
+Process-local counters reach the body. One mints parameter ids from zero, and
+another mints static region slots, the region operands the lowerer writes into
+bytecode.
 
 A parameter is compared by id and nothing else. An instance minting from its
 own start would therefore hand out an id the body already uses, and a new
@@ -199,8 +199,14 @@ largest variant. The field types, `TableKey` and the syntax node are still
 therefore valid only for a binary whose layout agrees with the dumper's. The
 fingerprint records the format version,
 the rustc version and target, the OS base page size, `size_of`/`align_of` for
-`Value`, `HeapObject` and `RegionSlice`, `CURRENT_EPOCH`, both instruction
-sets, and the probed layouts below.
+`Value`, `HeapObject` and `RegionSlice`, `CURRENT_EPOCH`, every tag a `Value`
+can carry, both instruction sets, and the probed layouts below.
+
+A `Value` crosses as its two words, in every slot that holds one and in the
+header's root, so the tag keeps the dumping build's numbering. A build that
+renumbers a tag reads a stored `@array` as another type, and no layout probe
+sees that. The fingerprint therefore records each tag with its name
+([values.md](../values.md) owns the encoding).
 
 An instruction set is recorded as its length and a hash of its names in byte
 order. A payload's bytecode and its LIR body's nodes store opcodes as bytes,
@@ -217,7 +223,7 @@ fingerprint component records the number. An image written under another
 encoding falls back to a source boot rather than grafting a body it cannot
 read.
 
-The three boot sources are not fingerprint inputs. An image built before
+The boot sources are not fingerprint inputs. An image built before
 somebody edited stdlib.lisp has a layout this binary can map and a library it
 must not answer with. So the boot configuration carries a digest of its sources
 in the body and refuses a mismatch there ([boot.md](boot.md)). Recording them
@@ -239,7 +245,7 @@ the discriminant byte and each leaf field's offset and length
 ([measurements.md](measurements.md) records the probe mechanism and the
 measured layout). It records the field offsets of every record the dumper
 assembles as well: a syntax node, a code payload, the payload's LIR body, and
-the four LIR records the body names, and the width of the scope ids a node
+the LIR records the body names, and the width of the scope ids a node
 lists. A build whose layout reorders a field or
 moves the discriminant fails the fingerprint instead of hydrating garbage, so
 the two-stage embed build cannot pass with a shifted layout. The same extents

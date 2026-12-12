@@ -1,4 +1,4 @@
-// audited: 2026-09-29
+// audited: 2026-12-07
 //! The copying helpers allocate into the region the emitter threads to them, and reach the VM through the threaded `JitCtx`.
 //!
 //! docs/impl/jit.md
@@ -25,8 +25,13 @@ fn freeze_allocates_into_threaded_region() {
     // A mutable @array born in `source`; freeze copies it into `target`.
     let arr = ctx_in(&mut vm, source).array_mut(vec![Value::int(1), Value::int(2)]);
     let mut jit_ctx = crate::jit::JitCtx::new(&mut vm as *mut VM);
-    let result =
-        elle_jit_freeze(arr.tag, arr.payload, target.get(), &mut jit_ctx as *mut _).to_value();
+    let result = elle_jit_freeze(
+        arr.to_bits().0,
+        arr.payload,
+        target.get(),
+        &mut jit_ctx as *mut _,
+    )
+    .to_value();
     assert!(result.is_array(), "freeze yields an immutable array");
     assert_eq!(
         region_of(&vm, result),
@@ -51,8 +56,13 @@ fn thaw_allocates_into_threaded_region() {
     // An immutable array born in `source`; thaw copies it into `target`.
     let arr = ctx_in(&mut vm, source).array(vec![Value::int(1), Value::int(2)]);
     let mut jit_ctx = crate::jit::JitCtx::new(&mut vm as *mut VM);
-    let result =
-        elle_jit_thaw(arr.tag, arr.payload, target.get(), &mut jit_ctx as *mut _).to_value();
+    let result = elle_jit_thaw(
+        arr.to_bits().0,
+        arr.payload,
+        target.get(),
+        &mut jit_ctx as *mut _,
+    )
+    .to_value();
     assert!(result.is_array_mut(), "thaw yields a mutable @array");
     assert_eq!(
         region_of(&vm, result),
@@ -84,11 +94,11 @@ fn jit_intrinsics_use_threaded_vm() {
     let key = Value::keyword("k");
     let one = Value::int(1);
     let put_val = elle_jit_put(
-        empty.tag,
+        empty.to_bits().0,
         empty.payload,
-        key.tag,
+        key.to_bits().0,
         key.payload,
-        one.tag,
+        one.to_bits().0,
         one.payload,
         ctx_ptr,
     )
@@ -96,12 +106,18 @@ fn jit_intrinsics_use_threaded_vm() {
     assert!(put_val.is_struct(), "put yields an immutable struct");
 
     // has: queries the just-built struct (boundary_vm path).
-    let has = elle_jit_has(put_val.tag, put_val.payload, key.tag, key.payload, ctx_ptr);
+    let has = elle_jit_has(
+        put_val.to_bits().0,
+        put_val.payload,
+        key.to_bits().0,
+        key.payload,
+        ctx_ptr,
+    );
     assert_eq!(has, JitValue::bool_val(true), "has? finds the inserted key");
 
     // freeze: with_region_vm path, copies a mutable @array into `region`.
     let arr = ctx_in(&mut vm, region).array_mut(vec![Value::int(1)]);
-    let fr_val = elle_jit_freeze(arr.tag, arr.payload, region.get(), ctx_ptr).to_value();
+    let fr_val = elle_jit_freeze(arr.to_bits().0, arr.payload, region.get(), ctx_ptr).to_value();
     assert!(fr_val.is_array(), "freeze yields an immutable array");
 
     unsafe {

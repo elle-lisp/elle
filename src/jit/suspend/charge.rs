@@ -1,4 +1,4 @@
-// audited: 2026-11-27
+// audited: 2026-12-07
 //! The two exits at a compiled charge site: the fuel pause, which parks the frame, and the kill, which parks nothing.
 //!
 //! docs/impl/jit-fuel.md
@@ -34,10 +34,7 @@ pub extern "C" fn elle_jit_fuel_pause(
     closure_payload: u64,
 ) -> JitValue {
     let vm = unsafe { &mut *(vm as *mut crate::vm::VM) };
-    let closure_val = Value {
-        tag: closure_tag,
-        payload: closure_payload,
-    };
+    let closure_val = Value::from_bits(closure_tag, closure_payload);
 
     let closure = closure_val
         .as_closure()

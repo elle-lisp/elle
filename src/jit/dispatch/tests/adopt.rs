@@ -1,4 +1,4 @@
-// audited: 2026-09-29
+// audited: 2026-12-07
 //! The adopt and group-free helpers resolve their Values to runtime regions and do what the interpreter's handlers do.
 //!
 //! docs/impl/region/owner.md
@@ -43,9 +43,9 @@ fn adopt_region_freezes_child_and_subtree_drops_with_parent() {
     let before = live_regions(&vm);
 
     elle_jit_adopt_region(
-        parent.tag,
+        parent.to_bits().0,
         parent.payload,
-        child.tag,
+        child.to_bits().0,
         child.payload,
         vm_arg(&mut vm),
     );
@@ -91,7 +91,7 @@ fn adopt_into_activation_adopts_into_lazily_minted_node() {
         "fresh child region starts Counted(1)"
     );
 
-    elle_jit_adopt_into_activation(child.tag, child.payload, vm_arg(&mut vm));
+    elle_jit_adopt_into_activation(child.to_bits().0, child.payload, vm_arg(&mut vm));
 
     assert_eq!(
         region_rc(unsafe { &*heap_ptr }, child_rid),
@@ -120,7 +120,7 @@ fn adopt_into_activation_immediate_child_mints_no_node() {
     let mut vm = VM::new();
     let before = live_regions(&vm);
     let n = Value::int(42);
-    elle_jit_adopt_into_activation(n.tag, n.payload, vm_arg(&mut vm));
+    elle_jit_adopt_into_activation(n.to_bits().0, n.payload, vm_arg(&mut vm));
     assert!(
         vm.take_activation_dues().is_empty(),
         "an immediate child must not mint an owner node"

@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-07
 // The byte store of an @string or @bytes: an extent of its container's region,
 // grown by the splice, owning nothing outside it.
 //
@@ -11,14 +11,8 @@
 
 use elle::primitives::ctx::TestHeap;
 use elle::value::arena::{bytes_append, bytes_splice, region_of, string_append};
-use elle::value::repr::TAG_BYTES;
 use elle::value::store::ByteStore;
 use elle::Value;
-
-/// A heap value at `ptr`, for the region store's ownership check.
-fn address(ptr: *const u8) -> Value {
-    Value::from_heap_ptr(ptr as *const (), TAG_BYTES)
-}
 
 // The trap: the ownership check walks the page headers below the pointer, and
 // a `Vec`'s buffer is a `malloc` with no header. A store on the Rust heap can
@@ -38,7 +32,9 @@ fn a_grown_byte_store_lies_in_its_containers_region() {
             .or_else(|| v.string_mut_read())
             .expect("a byte store");
         assert!(
-            h.heap().owning_region_of(address(read.as_ptr())).is_some(),
+            h.heap()
+                .owning_region_of(Value::at_backing(read.as_ptr() as *const ()))
+                .is_some(),
             "a grown {} keeps its bytes outside every region of its heap",
             v.type_name()
         );

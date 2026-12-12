@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-07
 //! Replaying a fiber's suspended frame chain: each frame's stack, region map and
 //! dues are restored before its body is re-entered.
 //!
@@ -197,7 +197,9 @@ impl VM {
                                     "resume_suspended: frame {i} carries a malformed \
                                      value — {reason}: ip={} {section}[{vi}] \
                                      tag=0x{:x} payload=0x{:x}",
-                                    frame.ip, v.tag, v.payload,
+                                    frame.ip,
+                                    v.to_bits().0,
+                                    v.payload,
                                 );
                             }
                         }

@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-07
 //! Encoding an `InstrRef` into a node, and a terminator into a block record, against the function's own tables.
 //!
 //! docs/impl/lir.md
@@ -91,7 +91,7 @@ impl Tables {
     /// since then name.
     pub(super) fn retract(&mut self, mark: TableMark) {
         for v in &self.values.as_slice()[mark.values..] {
-            self.value_ix.remove(&(v.tag, v.payload));
+            self.value_ix.remove(&v.to_bits());
         }
         self.pool.truncate(mark.pool);
         self.consts.truncate(mark.consts);
@@ -120,7 +120,7 @@ impl Tables {
 
     /// The value's index in the table, each value once.
     fn value(&mut self, v: Value) -> u32 {
-        let key = (v.tag, v.payload);
+        let key = v.to_bits();
         if let Some(&ix) = self.value_ix.get(&key) {
             return ix;
         }

@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-11
 // src/wasm/overview.md
 //! Emitting the intrinsic opcodes as WASM: type predicates, data access, and
 //! the collection operations that cross to the host.
@@ -30,29 +30,10 @@ impl WasmEmitter {
             }
             InstrRef::IsInt { dst, src } => self.emit_tag_check(f, *dst, *src, TAG_INT),
             InstrRef::IsFloat { dst, src } => self.emit_tag_check(f, *dst, *src, TAG_FLOAT),
-            InstrRef::IsString { dst, src } => {
-                // string = TAG_STRING or TAG_STRING_MUT
-                f.instruction(&Instruction::LocalGet(self.tag_local(*src)));
-                f.instruction(&Instruction::I64Const(TAG_STRING as i64));
-                f.instruction(&Instruction::I64Eq);
-                f.instruction(&Instruction::LocalGet(self.tag_local(*src)));
-                f.instruction(&Instruction::I64Const(TAG_STRING_MUT as i64));
-                f.instruction(&Instruction::I64Eq);
-                f.instruction(&Instruction::I32Or);
-                self.emit_bool_from_i32(f, *dst);
-            }
+            InstrRef::IsString { dst, src } => self.emit_tag_test(f, *dst, *src, TagTest::STRING),
             InstrRef::IsKeyword { dst, src } => self.emit_tag_check(f, *dst, *src, TAG_KEYWORD),
             InstrRef::IsSymbolCheck { dst, src } => self.emit_tag_check(f, *dst, *src, TAG_SYMBOL),
-            InstrRef::IsBytes { dst, src } => {
-                f.instruction(&Instruction::LocalGet(self.tag_local(*src)));
-                f.instruction(&Instruction::I64Const(TAG_BYTES as i64));
-                f.instruction(&Instruction::I64Eq);
-                f.instruction(&Instruction::LocalGet(self.tag_local(*src)));
-                f.instruction(&Instruction::I64Const(TAG_BYTES_MUT as i64));
-                f.instruction(&Instruction::I64Eq);
-                f.instruction(&Instruction::I32Or);
-                self.emit_bool_from_i32(f, *dst);
-            }
+            InstrRef::IsBytes { dst, src } => self.emit_tag_test(f, *dst, *src, TagTest::BYTES),
             InstrRef::IsBox { dst, src } => self.emit_tag_check(f, *dst, *src, TAG_LBOX),
             InstrRef::IsClosure { dst, src } => self.emit_tag_check(f, *dst, *src, TAG_CLOSURE),
             InstrRef::IsFiber { dst, src } => self.emit_tag_check(f, *dst, *src, TAG_FIBER),
@@ -135,5 +116,39 @@ impl WasmEmitter {
             }
             _ => unreachable!("emit_instr_intrinsics: instruction handled earlier"),
         }
+    }
+
+    pub(in crate::wasm) fn emit_tag_check(
+        &self,
+        f: &mut Function,
+        dst: Reg,
+        src: Reg,
+        expected_tag: u64,
+    ) {
+        f.instruction(&Instruction::LocalGet(self.tag_local(src)));
+        f.instruction(&Instruction::I64Const(expected_tag as i64));
+        f.instruction(&Instruction::I64Eq);
+        self.emit_bool_from_i32(f, dst);
+    }
+
+    /// Emit `test` over the tag of `src`: one masked compare per pair, each
+    /// folded into a running or that starts false.
+    pub(in crate::wasm) fn emit_tag_test(
+        &self,
+        f: &mut Function,
+        dst: Reg,
+        src: Reg,
+        test: TagTest,
+    ) {
+        f.instruction(&Instruction::I32Const(0));
+        for pair in test.pairs() {
+            f.instruction(&Instruction::LocalGet(self.tag_local(src)));
+            f.instruction(&Instruction::I64Const(pair.mask as i64));
+            f.instruction(&Instruction::I64And);
+            f.instruction(&Instruction::I64Const(pair.bits as i64));
+            f.instruction(&Instruction::I64Eq);
+            f.instruction(&Instruction::I32Or);
+        }
+        self.emit_bool_from_i32(f, dst);
     }
 }

@@ -1,4 +1,4 @@
-// audited: 2026-11-14
+// audited: 2026-12-07
 //! The interpreter's `DecrefPostponed`: a held postponed slot releases its value and stamps both slots, and an empty one changes nothing.
 //!
 //! docs/impl/region/operand.md
@@ -77,7 +77,7 @@ fn an_empty_postponed_slot_leaves_the_route_to_the_release_behind_the_call() {
         "the handler leaves the operand stack as it found it"
     );
     assert!(
-        (vm.fiber.stack[0].tag, vm.fiber.stack[0].payload) == (pair.tag, pair.payload),
+        vm.fiber.stack[0].bit_identical(pair),
         "the route still holds the value for the release behind the call"
     );
     assert_eq!(

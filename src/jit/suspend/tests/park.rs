@@ -1,4 +1,4 @@
-// audited: 2026-11-27
+// audited: 2026-12-07
 //! The JIT side-exits park the activation's owner node, so the resumed activation's completion frees it.
 //!
 //! docs/impl/region/owner.md
@@ -52,15 +52,15 @@ fn jit_yield_parks_owner_node_for_resume_completion() {
         elle_jit_push_region_map(vm_ptr);
 
         let (child, child_rid, gen_before) = fresh_member(unsafe { &mut *heap_ptr });
-        elle_jit_adopt_into_activation(child.tag, child.payload, vm_ptr);
+        elle_jit_adopt_into_activation(child.to_bits().0, child.payload, vm_ptr);
 
         let r = elle_jit_yield(
-            Value::NIL.tag,
+            Value::NIL.to_bits().0,
             Value::NIL.payload,
             std::ptr::null(),
             0,
             vm_ptr as u64,
-            closure_val.tag,
+            closure_val.to_bits().0,
             closure_val.payload,
             SIG_YIELD.raw(),
         );
@@ -115,7 +115,7 @@ fn jit_yield_through_call_parks_owner_node_for_resume_completion() {
     for _ in 0..50 {
         elle_jit_push_region_map(vm_ptr);
         let (child, child_rid, gen_before) = fresh_member(unsafe { &mut *heap_ptr });
-        elle_jit_adopt_into_activation(child.tag, child.payload, vm_ptr);
+        elle_jit_adopt_into_activation(child.to_bits().0, child.payload, vm_ptr);
 
         // A callee suspended (its own park already in fiber.suspended in the
         // real flow — absent here, the helper starts the chain); the JIT
@@ -125,7 +125,7 @@ fn jit_yield_through_call_parks_owner_node_for_resume_completion() {
             std::ptr::null(),
             0,
             vm_ptr as u64,
-            closure_val.tag,
+            closure_val.to_bits().0,
             closure_val.payload,
         );
         assert_eq!(r, YIELD_SENTINEL);

@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-07
 //! The per-variant answers of a heap object: its tag, its trait table, its value tag, its type name, and its debug form.
 //!
 //! docs/impl/values.md
@@ -79,49 +79,11 @@ impl HeapObject {
         }
     }
 
-    /// Get the Value-level TAG_* constant for this heap object.
-    /// Used by the allocator to stamp the tag into the returned Value.
+    /// The value tag this heap object stamps: the allocator writes it into the
+    /// returned `Value`. Panics on a float, which is never allocated.
     #[inline]
     pub fn value_tag(&self) -> u64 {
-        use crate::value::repr::{
-            TAG_ARRAY, TAG_ARRAY_MUT, TAG_BYTES, TAG_BYTES_MUT, TAG_CAPTURE_CELL, TAG_CLOSURE,
-            TAG_CLOSURE_TEMPLATE, TAG_CONS, TAG_EXTERNAL, TAG_FFI_SIG, TAG_FFI_TYPE, TAG_FIBER,
-            TAG_LBOX, TAG_LIB_HANDLE, TAG_MACRO, TAG_MANAGED_PTR, TAG_PARAMETER, TAG_SET,
-            TAG_SET_MUT, TAG_STRING, TAG_STRING_MUT, TAG_STRUCT, TAG_STRUCT_MUT, TAG_SYNTAX,
-            TAG_THREAD,
-        };
-        match self {
-            HeapObject::LString { .. } => TAG_STRING,
-            HeapObject::LStringMut { .. } => TAG_STRING_MUT,
-            HeapObject::LArray { .. } => TAG_ARRAY,
-            HeapObject::LArrayMut { .. } => TAG_ARRAY_MUT,
-            HeapObject::LStruct { .. } => TAG_STRUCT,
-            HeapObject::LStructMut { .. } => TAG_STRUCT_MUT,
-            HeapObject::Pair(_) => TAG_CONS,
-            HeapObject::Closure { .. } => TAG_CLOSURE,
-            HeapObject::LBytes { .. } => TAG_BYTES,
-            HeapObject::LBytesMut { .. } => TAG_BYTES_MUT,
-            HeapObject::LSet { .. } => TAG_SET,
-            HeapObject::LSetMut { .. } => TAG_SET_MUT,
-            HeapObject::LBox { .. } => TAG_LBOX,
-            HeapObject::CaptureCell { .. } => TAG_CAPTURE_CELL,
-            HeapObject::Fiber { .. } => TAG_FIBER,
-            HeapObject::Syntax { .. } => TAG_SYNTAX,
-            HeapObject::FFISignature(_, _) => TAG_FFI_SIG,
-            HeapObject::FFIType(_) => TAG_FFI_TYPE,
-            HeapObject::LibHandle(_) => TAG_LIB_HANDLE,
-            HeapObject::ManagedPointer { .. } => TAG_MANAGED_PTR,
-            HeapObject::External { .. } => TAG_EXTERNAL,
-            HeapObject::Parameter { .. } => TAG_PARAMETER,
-            HeapObject::ThreadHandle { .. } => TAG_THREAD,
-            HeapObject::ClosureTemplate(_) => TAG_CLOSURE_TEMPLATE,
-            HeapObject::Macro { .. } => TAG_MACRO,
-            // Every float is an immediate (TAG_FLOAT, payload = f64::to_bits()),
-            // so HeapObject::Float is never allocated.
-            HeapObject::Float(_) => {
-                panic!("HeapObject::Float must not be allocated — floats are immediate")
-            }
-        }
+        crate::value::repr::tag::heap_value_tag(self.tag())
     }
 
     /// The type name of this object: its value tag's entry in the one table

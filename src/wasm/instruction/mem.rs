@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-07
 // src/wasm/overview.md
 //! Linear-memory marshalling and constant materialization helpers.
 //!
@@ -11,10 +11,11 @@ use super::*;
 impl WasmEmitter {
     /// Emit a ValueConst (immediate inline or heap via const pool).
     pub(in crate::wasm) fn emit_value_const(&mut self, f: &mut Function, dst: Reg, value: Value) {
-        if value.tag < TAG_HEAP_START {
-            f.instruction(&Instruction::I64Const(value.tag as i64));
+        if !value.is_heap() {
+            let (tag, payload) = value.to_bits();
+            f.instruction(&Instruction::I64Const(tag as i64));
             f.instruction(&Instruction::LocalSet(self.tag_local(dst)));
-            f.instruction(&Instruction::I64Const(value.payload as i64));
+            f.instruction(&Instruction::I64Const(payload as i64));
             f.instruction(&Instruction::LocalSet(self.pay_local(dst)));
         } else {
             let idx = self.const_pool.len() as i32;
