@@ -1,6 +1,6 @@
-// audited: 2026-11-27
-//! Pins the configuration: trace cells, the starting tier, the refused flags
-//! and the page size.
+// audited: 2026-12-07
+//! Pins the configuration: trace cells, the starting tier, the refused flags,
+//! the page size and the page pool's budget.
 //!
 //! docs/config.md
 
@@ -9,6 +9,7 @@ use crate::value::fiberheap::pagepool::base_page;
 
 mod cache;
 mod jit;
+mod pool;
 mod verifier;
 
 /// Trace state is per-instance: a `RuntimeConfig` reads and writes its own

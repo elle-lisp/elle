@@ -1,6 +1,6 @@
-// audited: 2026-10-20
+// audited: 2026-12-07
 // Each variant build's targets: the binaries they build, their features, and
-// the suite pass each runs on them.
+// the suite pass each runs on them. noffi.rs holds the no-features build's pass.
 //
 // docs/testing.md
 // bins/overview.md
@@ -200,47 +200,6 @@ fn a_variant_binary_lands_beside_elle_and_never_over_it() {
              `elle`:\n  {line}"
         );
     }
-}
-
-// The build with no features cannot compile a file that calls an `ffi/`
-// primitive, so its pass leaves those out and runs every other language file.
-// Nor can it run the runner, whose store reaches SQLite through FFI, so the
-// runner is the default build and each child is the no-features binary.
-//
-// The counter-factual for the host: with none, the runner is whatever `ELLE`
-// names. If that is the no-features binary the pass dies importing its store,
-// and if it is the default build the pass tests the default build twice.
-#[test]
-fn smoke_noffi_runs_the_language_suite_without_the_ffi_files() {
-    let pass = &the_pass("smoke-noffi");
-    assert!(pass.files.is_subset(&lang_files()));
-    let skipped = lang_files().len() - pass.files.len();
-    assert!(
-        (1..=20).contains(&skipped),
-        "the no-features pass leaves out {skipped} language files; the FFI \
-         files are a handful"
-    );
-    assert_eq!(
-        pass.isolate(),
-        Some(""),
-        "each no-features child runs with no flag"
-    );
-    let noffi = make_expand("ELLE_NOFFI");
-    assert_ne!(
-        noffi,
-        make_expand("ELLE"),
-        "the no-features binary is a file of its own, beside the runner's build"
-    );
-    assert_eq!(
-        pass.host(),
-        Some(noffi.as_str()),
-        "each language file runs as a child of the no-features build"
-    );
-    let build = make_dry_run("elle-noffi").expect("dry run");
-    assert!(
-        build.contains(&noffi),
-        "`make elle-noffi` leaves nothing at {noffi}, where the pass looks:\n{build}"
-    );
 }
 
 // The thread-pool build's rig runs the implementation suite too: some of its

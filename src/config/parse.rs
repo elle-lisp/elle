@@ -1,4 +1,4 @@
-// audited: 2026-12-02
+// audited: 2026-12-07
 //! `Config::parse`: read elle's own flags off the front of an argv, and hand back
 //! the program and its arguments. Every flag `elle --help` lists is recognized here.
 //!
@@ -46,6 +46,15 @@ impl Config {
             i += 1;
         }
 
+        if let Some(ceiling) = config
+            .page_pool_ceiling
+            .filter(|c| *c < config.page_pool_max)
+        {
+            return Err(format!(
+                "--page-pool-ceiling: {ceiling} is below --page-pool-max {}",
+                config.page_pool_max
+            ));
+        }
         if let Some(expr) = eval_expr {
             remaining.insert(0, format!("--eval:{expr}"));
         }
@@ -75,6 +84,11 @@ impl Config {
             self.page_pool_max = rest
                 .parse()
                 .map_err(|_| format!("--page-pool-max: expected integer, got '{}'", rest))?;
+        } else if let Some(rest) = arg.strip_prefix("--page-pool-ceiling=") {
+            self.page_pool_ceiling =
+                Some(rest.parse().map_err(|_| {
+                    format!("--page-pool-ceiling: expected integer, got '{}'", rest)
+                })?);
         } else if let Some(rest) = arg.strip_prefix("--jit-verify=") {
             self.jit_verifier = JitVerifier::from_flag(rest)?;
         } else if let Some(rest) = arg

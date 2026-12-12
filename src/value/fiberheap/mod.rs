@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-07
 //! Per-instance heap ownership.
 //!
 //! docs/impl/region/model.md
@@ -122,7 +122,7 @@ impl FiberHeap {
         FiberHeap {
             region_store: RegionStore::new(
                 cfg.region_page_size,
-                cfg.page_pool_max,
+                cfg.page_pool_budget(),
                 std::sync::Arc::clone(&trace),
             ),
             alloc_count: 0,
