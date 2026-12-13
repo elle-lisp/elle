@@ -1,23 +1,41 @@
-// audited: 2026-12-07
+// audited: 2026-12-12
 //! Each tag test, each heap object's tag and a value's two words agree with the predicates that read a tag.
 //!
 //! docs/impl/values.md
 
 use super::*;
-use crate::value::repr::{tag_type_name, TAG_LAST};
+use crate::value::repr::tag_type_name;
 
 /// A predicate that reads a value's tag alone.
 type Predicate = fn(&Value) -> bool;
 
-/// Every kind, and two past the last, which none is.
+/// Every value the low byte of a tag can hold, which spans every kind and
+/// more that name none.
 fn every_kind() -> std::ops::RangeInclusive<u64> {
-    0..=TAG_LAST + 2
+    0..=0xFF
 }
 
-/// Every tag a value carries, and more that none does: each kind, alone and
-/// with the mutable bit.
+/// Every tag a value carries, and more that none does: each kind, with and
+/// without the heap bit and the mutable bit, under every value of the length
+/// bits.
 fn every_tag() -> impl Iterator<Item = u64> {
-    every_kind().flat_map(|kind| [kind, kind | TAG_MUTABLE])
+    every_kind().flat_map(|kind| {
+        [0, TAG_HEAP].into_iter().flat_map(move |heap| {
+            [0, TAG_MUTABLE].into_iter().flat_map(move |mutable| {
+                (0..16).map(move |len| kind | heap | mutable | (len << TAG_LEN_SHIFT))
+            })
+        })
+    })
+}
+
+/// Every tag a value carries: the well-formed ones among [`every_tag`].
+fn every_valid_tag() -> impl Iterator<Item = u64> {
+    every_tag().filter(|&tag| with_tag(tag).malformed_reason().is_none())
+}
+
+/// The tag of an inline string `len` bytes long.
+fn inline_tag(len: u64) -> u64 {
+    TAG_STRING_INLINE | (len << TAG_LEN_SHIFT)
 }
 
 /// The tags of the kinds that have a mutable twin.
@@ -34,12 +52,13 @@ fn emitted(test: TagTest, tag: u64) -> bool {
     test.pairs().iter().any(|pair| tag & pair.mask == pair.bits)
 }
 
-/// Each tag test passes exactly the tags its predicate accepts, both as Rust
-/// evaluates it and as emitted code does.
+/// Each tag test passes exactly the well-formed tags its predicate accepts,
+/// both as Rust evaluates it and as emitted code does.
 ///
 /// The counter-factual: an `IsString` that compared one tag would pass a
-/// string and fail an @string. The interpreter's `string?` answers true for
-/// both, so a compiled tier and the interpreter would disagree on an @string.
+/// string and fail an @string or an inline string. The interpreter's `string?`
+/// answers true for all three, so a compiled tier and the interpreter would
+/// disagree on the other two.
 #[test]
 fn each_tag_test_passes_the_tags_its_predicate_accepts() {
     let tests: [(&str, TagTest, Predicate); 8] = [
@@ -57,7 +76,7 @@ fn each_tag_test_passes_the_tags_its_predicate_accepts() {
         ("SET_MUT", TagTest::SET_MUT, Value::is_set_mut),
     ];
     for (name, test, predicate) in tests {
-        for tag in every_tag() {
+        for tag in every_valid_tag() {
             let expected = predicate(&with_tag(tag));
             assert_eq!(test.matches(tag), expected, "{name}.matches at tag {tag}");
             assert_eq!(emitted(test, tag), expected, "{name} emitted at tag {tag}");
@@ -105,16 +124,16 @@ fn each_mutable_twin_is_its_kind_with_the_mutable_bit() {
     }
 }
 
-/// The mutable bit makes a tag only on a kind with a mutable twin. On any
-/// other kind the tag is malformed, and names no type.
+/// The mutable bit makes a tag only on a heap kind with a mutable twin. On
+/// any other kind the tag is malformed, and names no type.
 ///
 /// The counter-factual: a box, which is mutable, stamped with the bit. Its
 /// tag would then name a type no predicate accepts.
 #[test]
 fn only_a_kind_with_a_twin_takes_the_mutable_bit() {
     for kind in every_kind() {
-        let tag = kind | TAG_MUTABLE;
-        let twin = TWIN_KINDS.contains(&kind);
+        let tag = kind | TAG_HEAP | TAG_MUTABLE;
+        let twin = TWIN_KINDS.contains(&(kind | TAG_HEAP));
         let value = with_tag(tag);
         assert_eq!(
             value.malformed_reason().is_none(),
@@ -169,19 +188,155 @@ fn each_heap_object_stamps_the_tag_its_predicate_accepts() {
     assert_eq!(template.tag_name(), "template");
 }
 
+/// Every heap object but a float, which is never allocated.
+const HEAP_OBJECTS: [HeapTag; 25] = [
+    HeapTag::LString,
+    HeapTag::LStringMut,
+    HeapTag::LArray,
+    HeapTag::LArrayMut,
+    HeapTag::LStruct,
+    HeapTag::LStructMut,
+    HeapTag::LBytes,
+    HeapTag::LBytesMut,
+    HeapTag::LSet,
+    HeapTag::LSetMut,
+    HeapTag::Pair,
+    HeapTag::Closure,
+    HeapTag::LBox,
+    HeapTag::CaptureCell,
+    HeapTag::Fiber,
+    HeapTag::Syntax,
+    HeapTag::FFISignature,
+    HeapTag::FFIType,
+    HeapTag::LibHandle,
+    HeapTag::ManagedPointer,
+    HeapTag::External,
+    HeapTag::Parameter,
+    HeapTag::ThreadHandle,
+    HeapTag::ClosureTemplate,
+    HeapTag::Macro,
+];
+
+/// The tag of every immediate kind but the inline string.
+const IMMEDIATES: [u64; 11] = [
+    TAG_INT,
+    TAG_FLOAT,
+    TAG_NIL,
+    TAG_TRUE,
+    TAG_FALSE,
+    TAG_EMPTY_LIST,
+    TAG_SYMBOL,
+    TAG_KEYWORD,
+    TAG_UNDEFINED,
+    TAG_CPOINTER,
+    TAG_NATIVE_FN,
+];
+
+/// Every heap object stamps a tag with the heap bit, no immediate tag carries
+/// it, and `is_heap` answers that bit alone over every well-formed tag.
+///
+/// The counter-factual: a heap test that compares a tag against the first heap
+/// kind. An inline string holds its length above its kind, so that compare
+/// reads an inline string as a pointer and dereferences its bytes.
+#[test]
+fn the_heap_bit_alone_says_a_value_is_on_the_heap() {
+    for object in HEAP_OBJECTS {
+        let tag = heap_value_tag(object);
+        assert_ne!(tag & TAG_HEAP, 0, "{object:?} stamps the heap bit");
+    }
+    for tag in IMMEDIATES {
+        assert_eq!(tag & TAG_HEAP, 0, "immediate tag {tag} carries no heap bit");
+    }
+    for tag in every_valid_tag() {
+        let on_heap = tag & TAG_HEAP != 0;
+        assert_eq!(with_tag(tag).is_heap(), on_heap, "is_heap at tag {tag:#x}");
+    }
+}
+
+/// An inline string's tag is well formed up to 8 bytes, and names a string
+/// that is not on the heap. Past 8 bytes, under the heap or the mutable bit,
+/// or on another kind, the length bits make a malformed tag.
+///
+/// The counter-factual: a check that admits a length of 15, which the payload
+/// cannot hold, so a read of that string runs past its value's 16 bytes.
+#[test]
+fn an_inline_string_tag_holds_eight_bytes_at_most() {
+    for len in 0..16 {
+        let tag = inline_tag(len);
+        let value = with_tag(tag);
+        let valid = len <= INLINE_MAX as u64;
+        assert_eq!(
+            value.malformed_reason().is_none(),
+            valid,
+            "an inline string of {len} bytes"
+        );
+        if valid {
+            assert!(
+                !value.is_heap(),
+                "an inline string of {len} bytes is no heap value"
+            );
+            assert!(
+                value.is_string(),
+                "an inline string of {len} bytes is a string"
+            );
+            assert!(
+                !value.is_string_mut(),
+                "an inline string of {len} bytes is immutable"
+            );
+            assert!(
+                TagTest::STRING.matches(tag),
+                "the string test passes {len} bytes"
+            );
+            assert_eq!(value.tag_name(), "string");
+            assert_eq!(value.type_name(), "string");
+        }
+        if len > 0 {
+            for bits in [TAG_HEAP, TAG_MUTABLE, TAG_HEAP | TAG_MUTABLE] {
+                assert!(
+                    with_tag(tag | bits).malformed_reason().is_some(),
+                    "a length of {len} under bits {bits:#x}"
+                );
+            }
+        }
+    }
+    for kind in every_kind().filter(|&kind| kind != TAG_STRING_INLINE) {
+        assert!(
+            with_tag(kind | (1 << TAG_LEN_SHIFT))
+                .malformed_reason()
+                .is_some(),
+            "kind {kind} with a length"
+        );
+    }
+}
+
+/// A mutable tag without the heap bit is malformed. An inline value has no
+/// identity, so nothing can write to it.
+///
+/// The counter-factual: an `@string` tag that carries no heap bit, which a
+/// heap test then reads as an inline string and never dereferences.
+#[test]
+fn the_mutable_bit_needs_the_heap_bit() {
+    for twin in TWIN_KINDS {
+        let tag = (twin & !TAG_HEAP) | TAG_MUTABLE;
+        assert!(
+            with_tag(tag).malformed_reason().is_some(),
+            "the mutable bit without the heap bit at {tag:#x}"
+        );
+    }
+}
+
 /// The encoding names every tag a value can carry, each once, with the name
 /// its tag answers, and names no other tag.
 ///
-/// The counter-factual: an encoding built from a hand list, which a new tag
-/// or a renumbered twin leaves behind. The image fingerprint then stays the
-/// same across a change that misreads every stored value.
+/// The counter-factual: an encoding built from a hand list, or from a walk
+/// of the kinds alone, which a new tag, a renumbered twin or an inline length
+/// leaves behind. The image fingerprint then stays the same across a change
+/// that misreads every stored value.
 #[test]
 fn the_encoding_names_every_tag_a_value_carries() {
     let encoding = tag_encoding();
     let parts: Vec<&str> = encoding.split(',').collect();
-    let valid: Vec<u64> = every_tag()
-        .filter(|&tag| with_tag(tag).malformed_reason().is_none())
-        .collect();
+    let valid: Vec<u64> = every_valid_tag().collect();
     for &tag in &valid {
         let want = format!("{}={tag}", with_tag(tag).tag_name());
         assert_eq!(

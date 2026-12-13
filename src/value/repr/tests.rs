@@ -1,10 +1,11 @@
-// audited: 2026-12-01
+// audited: 2026-12-12
 //! A scalar `Value` decodes from its wire form to itself or to an error, never to a panic or to another value.
 //!
 //! docs/impl/graft.md
 
 use super::*;
 
+mod inline;
 mod malformed;
 
 /// A body fragment's bytes that do not decode are a body the payload does not

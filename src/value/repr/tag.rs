@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-12
 //! A tag's encoding: the constants, the compares emitted code makes, each heap object's tag, and a value's two words.
 //!
 //! docs/impl/values.md
@@ -28,6 +28,19 @@ pub const TAG_NATIVE_FN: u64 = 10;
 /// The bit that makes a kind's tag the tag of its mutable twin. Only a string,
 /// array, struct, bytes or set kind takes it.
 pub(in crate::value::repr) const TAG_MUTABLE: u64 = 1 << 9;
+
+/// The bit that says a value's payload points at a heap object.
+#[allow(dead_code)]
+pub(in crate::value::repr) const TAG_HEAP: u64 = 1 << 8;
+/// Where an inline string's length, in bytes, sits in its tag.
+#[allow(dead_code)]
+pub(in crate::value::repr) const TAG_LEN_SHIFT: u64 = 10;
+/// The tag of the empty inline string: the string kind with no heap bit.
+#[allow(dead_code)]
+pub(in crate::value::repr) const TAG_STRING_INLINE: u64 = 26;
+/// The most bytes an inline string holds.
+#[allow(dead_code)]
+pub(crate) const INLINE_MAX: usize = 8;
 
 /// The first heap kind: `Value::is_heap` answers `tag >= TAG_HEAP_START`.
 pub(in crate::value::repr) const TAG_HEAP_START: u64 = 12;
