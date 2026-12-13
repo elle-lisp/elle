@@ -1,6 +1,6 @@
 # Values
 
-<!-- audited: 2026-12-07 -->
+<!-- audited: 2026-12-12 -->
 
 Every Elle value is a 16-byte tagged union: an 8-byte tag and an 8-byte
 payload.
@@ -32,7 +32,11 @@ TAG_KEYWORD (7)     keyword hash (keyword_hash — the name hash)
 TAG_UNDEFINED (8)   unused (compiler sentinel; never user-visible)
 TAG_CPOINTER (9)    raw C pointer address
 TAG_NATIVE_FN (10)  prim_id (index into the primitive registry)
+TAG_STRING (26)     an inline string's bytes, its length in tag bits 10–13
 ```
+
+A string of 8 bytes or fewer is an **inline string**, held in the value
+itself ([inline strings](inline.md)).
 
 A **native-fn is an immediate**, and its payload is a `prim_id`: a dense `u32`
 index that `prim_id_of(def)` mints in the process-global
@@ -53,42 +57,40 @@ backing is a `RegionStore`. `Value` is `Copy` — it is just a tag + pointer, no
 a reference-counted handle.
 
 ```text
-Tag                   HeapObject variant
+Tag (kind|H)            HeapObject variant
 ──────────────────────────────────────────────────────────
-TAG_ARRAY (12)        LArray { elements: RegionSlice<Value>, traits }
-TAG_ARRAY_MUT (12|M)  LArrayMut { data: ArrayStore, traits }
-TAG_STRUCT (14)       LStruct { data: RegionSlice<(TableKey, Value)>, traits }
-TAG_STRUCT_MUT (14|M) LStructMut { data: StructStore, traits }
-TAG_CONS (16)         Pair { first: Value, rest: Value, traits }
-TAG_CLOSURE (17)      Closure { closure: Closure, traits }
-TAG_BYTES (18)        LBytes { data: RegionSlice<u8>, traits }
-TAG_BYTES_MUT (18|M)  LBytesMut { data: ByteStore, traits }
-TAG_SET (20)          LSet { data: RegionSlice<Value>, traits }
-TAG_SET_MUT (20|M)    LSetMut { data: SetStore, traits }
-TAG_LBOX (22)         LBox { cell: CellStore, traits }
-TAG_FIBER (23)        Fiber { handle: FiberHandle, traits }
-TAG_SYNTAX (24)       Syntax { syntax: Syntax, traits }
-TAG_STRING (26)       LString { s: RegionSlice<u8>, traits }
-TAG_STRING_MUT (26|M) LStringMut { data: ByteStore, traits }
-TAG_FFI_SIG (27)      FFISignature(Signature, CifCache)
-TAG_FFI_TYPE (28)     FFIType(TypeDesc)
-TAG_LIB_HANDLE (29)   LibHandle(u32)
-TAG_MANAGED_PTR (30)  ManagedPointer { addr, traits }
-TAG_EXTERNAL (31)     External { obj: ExternalObject, traits }
-TAG_PARAMETER (32)    Parameter { id: u32, default: Value, traits }
-TAG_THREAD (33)       ThreadHandle { handle, traits }
-TAG_CAPTURE_CELL (34) CaptureCell { cell: CellStore, origin, traits }
-TAG_CLOSURE_TEMPLATE (35) ClosureTemplate(ClosureTemplate)  # never user-visible
-TAG_MACRO (36)        Macro { name, params, template, transformer, traits }
+TAG_ARRAY (12|H)        LArray { elements: RegionSlice<Value>, traits }
+TAG_ARRAY_MUT (12|H|M)  LArrayMut { data: ArrayStore, traits }
+TAG_STRUCT (14|H)       LStruct { data: RegionSlice<(TableKey, Value)>, traits }
+TAG_STRUCT_MUT (14|H|M) LStructMut { data: StructStore, traits }
+TAG_CONS (16|H)         Pair { first: Value, rest: Value, traits }
+TAG_CLOSURE (17|H)      Closure { closure: Closure, traits }
+TAG_BYTES (18|H)        LBytes { data: RegionSlice<u8>, traits }
+TAG_BYTES_MUT (18|H|M)  LBytesMut { data: ByteStore, traits }
+TAG_SET (20|H)          LSet { data: RegionSlice<Value>, traits }
+TAG_SET_MUT (20|H|M)    LSetMut { data: SetStore, traits }
+TAG_LBOX (22|H)         LBox { cell: CellStore, traits }
+TAG_FIBER (23|H)        Fiber { handle: FiberHandle, traits }
+TAG_SYNTAX (24|H)       Syntax { syntax: Syntax, traits }
+TAG_STRING (26|H)       LString { s: RegionSlice<u8>, traits }
+TAG_STRING_MUT (26|H|M) LStringMut { data: ByteStore, traits }
+TAG_FFI_SIG (27|H)      FFISignature(Signature, CifCache)
+TAG_FFI_TYPE (28|H)     FFIType(TypeDesc)
+TAG_LIB_HANDLE (29|H)   LibHandle(u32)
+TAG_MANAGED_PTR (30|H)  ManagedPointer { addr, traits }
+TAG_EXTERNAL (31|H)     External { obj: ExternalObject, traits }
+TAG_PARAMETER (32|H)    Parameter { id: u32, default: Value, traits }
+TAG_THREAD (33|H)       ThreadHandle { handle, traits }
+TAG_CAPTURE_CELL (34|H) CaptureCell { cell: CellStore, origin, traits }
+TAG_CLOSURE_TEMPLATE (35|H) ClosureTemplate(ClosureTemplate)  # never user-visible
+TAG_MACRO (36|H)        Macro { name, params, template, transformer, traits }
 ```
 
-`M` is `TAG_MUTABLE`, bit 9, which "Reading a tag" below describes. The tag
-numbers are not contiguous and are not in HeapObject declaration order:
-`TAG_NATIVE_FN` sits at 10, below `TAG_HEAP_START` = 12, and `TAG_STRING` at
-26. They are a numbering apart from `HeapTag`'s, and every use names them
-rather than their values. `Float` (the heap-NaN variant) has no live tag: all floats are immediate
-(`TAG_FLOAT`), and `HeapObject::Float` is never allocated. See
-[heap.rs](../../src/value/heap.rs) for the authoritative list.
+`H` is `TAG_HEAP` and `M` is `TAG_MUTABLE` (see "Reading a tag"). The kinds
+are a numbering apart from `HeapTag`'s, and every use names a tag rather than
+its value. `Float` has no live tag: all floats are immediate (`TAG_FLOAT`), and
+`HeapObject::Float` is never allocated. See [heap.rs](../../src/value/heap.rs)
+for the authoritative list.
 
 ### Heap allocation
 
@@ -144,7 +146,8 @@ holds the source's region, and the free-time cascade releases it. `slice` and
 `string` declare `Fresh` with `embeds: &[0]`, so the ownership forest sees the
 containment ([effects](region/effects.md)). `rest` declares `Opaque`, and the
 region walk records its result as a read out of its argument, so the ownership
-cut never claims the source while the view may name it. The payload copies that
+cut never claims the source while the view may name it. A view of 8 bytes or
+fewer copies instead ([inline strings](inline.md)). The payload copies that
 remain are the ones a backing in another region cannot serve. `with-traits`
 clones into its own region, the dumper's walk copies the bytes for an image and
 a parcel alike, and a slice or a rest of a mutable value copies because a write
@@ -161,10 +164,11 @@ invisible to equality, ordering, and hashing.
 ## Reading a tag
 
 Only [the repr module](../../src/value/repr/mod.rs) reads or builds the bits of
-a tag that says whether a value is mutable or on the heap, so a change to that
-encoding changes one module. The `tag` field and `TAG_HEAP_START` are private
-to it. So are the tags of a string, array, struct, bytes and set, and of their
-mutable twins. The compiler refuses a use anywhere else, so code elsewhere asks:
+a tag that say whether a value is mutable, on the heap or an inline string, so
+a change to that encoding changes one module. The `tag` field, `TAG_HEAP`,
+`TAG_MUTABLE` and the length bits are private to it. So are the tags of a
+string, array, struct, bytes and set, and of their mutable twins. The compiler
+refuses a use anywhere else, so code elsewhere asks:
 
 | Question | Ask |
 |---|---|
@@ -174,19 +178,28 @@ mutable twins. The compiler refuses a use anywhere else, so code elsewhere asks:
 | Which compare does emitted code make? | a `TagTest` |
 | How does a value cross unread? | `Value::to_bits` and `Value::from_bits` |
 
-The low 8 bits of a tag name its kind. A string, array, struct, bytes and set
-each have a mutable twin, whose tag is the kind's tag with `TAG_MUTABLE`
-(bit 9) set. No other tag sets a bit above the kind. A box, a capture cell
-and a parameter are mutable but have no twin, so their tags carry no bit 9.
+| Bits | Meaning | Set on |
+|---|---|---|
+| 0–7 | the kind | every tag |
+| 8 | `TAG_HEAP`: the payload points at a `HeapObject` | every heap tag |
+| 9 | `TAG_MUTABLE`: the mutable twin of its kind | a heap string, array, struct, bytes or set |
+| 10–13 | an inline string's length in bytes, 0 to 8 | an inline string |
+
+No tag sets a bit above 13, and any other combination is malformed. An inline
+value has no identity, so it cannot be mutable, and no inline tag carries
+bit 9. A box, a capture cell and a parameter are mutable but have no twin, so
+their tags carry no bit 9. `Value::is_heap` reads bit 8 alone.
 
 A `TagTest` is a short list of `(mask, bits)` pairs, and a tag passes when
 `tag & mask == bits` for any pair. A test that takes both twins masks out
-`TAG_MUTABLE`, so it is one pair. The WASM emitter compiles those pairs, and
-the JIT's helpers and the Rust predicates evaluate the same constants, so a
-compiled test and an interpreted one cannot disagree. A value that crosses into
-compiled code, linear memory or an image travels as its two words, and the
-side that reads it asks the questions above. Any other tag names one value,
-stays public, and a test compares it exactly.
+`TAG_MUTABLE`, so it is one pair. The string test also masks out `TAG_HEAP` and
+the length bits, so a heap string, an `@string` and an inline string of any
+length pass one compare. The WASM emitter compiles those pairs, and the JIT's
+helpers and the Rust predicates evaluate the same constants, so a compiled test
+and an interpreted one cannot disagree on a well-formed tag. A value that
+crosses into compiled code, linear memory or an image travels as its two words,
+and the side that reads it asks the questions above. Any other tag names one
+value, stays public, and a test compares it exactly.
 
 ## Struct keys
 
@@ -260,32 +273,6 @@ own reader.
 A struct's keys cross a thread or a process inside its region's pages. The
 dumper's walk copies each key as it copies a value
 ([the walk](send/walk.md)), so no key form of its own crosses.
-
-## Closures
-
-A `Closure` stores three `Copy` fields:
-- A `TemplateRef` naming its code object
-- Captured values (`RegionSlice<Value>`)
-- A per-instance squelch mask
-
-Everything a definition shares between its instances lives in the code
-object's payload: bytecode, constants, arity, docstring, signal profile and
-source locations. The payload is written once per lambda into its compile
-unit's code region ([region/template.md](region/template.md) owns that split).
-
-## Arity
-
-```text
-Exact(n)       exactly n arguments
-AtLeast(n)     n or more (variadic with &)
-Range(n, m)    n required, up to m (with &opt)
-```
-
-## Equality
-
-`=` performs structural equality. It crosses mutability boundaries
-(an array and an @array with the same contents are equal). Closures
-compare by reference identity; native-fns by `prim_id`.
 
 ## Hashing
 
