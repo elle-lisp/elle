@@ -23,7 +23,7 @@ claims no page and maps no memory.
 | Constructor | A result of 8 bytes or fewer |
 |---|---|
 | `build::string`, a primitive's `ctx.string` | inline |
-| a string literal, which materializes through `build::string` | inline |
+| a string literal | a constant: the analyzer makes it a quoted immediate (`HirKind::string_literal`), so no region is assigned to it |
 | a string view: `slice`, `rest`, `string` over bytes | inline |
 | a bytes view | bytes copied into the call's region, because the source may be an inline string, whose bytes have no address in a region |
 | `with-traits` | a heap string, because the table needs a field to live in |
@@ -55,6 +55,10 @@ An inline string crosses wherever an integer crosses, as its two words. The
 region funnel answers no region for it, so no incref or release ever names it.
 Compiled code and WASM linear memory carry it unread, and an image or a parcel
 stores it in the slot that holds it.
+
+A port write hands the kernel its bytes by address, so it copies an inline
+string at submission, as it copies an `@string`
+([a write's bytes](io/bytes.md)).
 
 The plugin ABI's `as_string` answers a pointer that outlives the call. An
 inline string's bytes have no address beyond the copy of the value the call

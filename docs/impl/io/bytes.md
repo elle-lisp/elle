@@ -1,6 +1,6 @@
 # Where a stream operation's bytes live
 
-<!-- audited: 2026-12-05 -->
+<!-- audited: 2026-12-12 -->
 
 A read lands in the caller's region and a write leaves from the payload's, and the operation holds both while the kernel works.
 
@@ -117,7 +117,7 @@ program reads no error context on a ring build.
 
 ## A write leaves from the payload
 
-An immutable string or bytes payload lives in region pages. Both backends hand
+A heap string or an immutable bytes payload lives in region pages. Both backends hand
 the kernel its address: the ring in the SQE, and in each resubmission of the
 unwritten tail; a pool worker in its `writev(2)`. No byte of it is copied.
 
@@ -134,18 +134,20 @@ that names it ([write.rs](../../../src/io/uring/write.rs)).
 backend asks about a write's bytes: the parts that lie in region pages, or a
 copy taken once. No backend asks which of the two primitives made the write.
 
-Four payloads are copied once instead. Another fiber can write to a mutable
-`@string` or `@bytes` while the operation waits, and that write shifts its bytes
-or moves them to a larger extent under the kernel
-([mutable stores](../mutable.md)). Parts held in an `@array` are copied for the
-same reason, since another fiber can replace a part and release the one the
-kernel is reading. Any other value is written as its display text, which exists
-only once it is formatted. And a pool operation that carries no stop pipe
-copies, for the reason in the last section. A gathered write with any part of
-the first two kinds copies all of its parts into one buffer. So a write is
-either read where it lies or copied once, and never a mix. The copy of the
-first two kinds is taken at submission, and a write that waits in line behind
-another on its port takes it when it joins the line ([writes](write.md)).
+These payloads are copied once instead. An inline string lies in its value,
+which has no address in any region ([inline strings](../inline.md)). Another
+fiber can write to a mutable `@string` or `@bytes` while the operation waits,
+and that write shifts its bytes or moves them to a larger extent under the
+kernel ([mutable stores](../mutable.md)). Parts held in an `@array` are copied
+for the same reason, since another fiber can replace a part and release the one
+the kernel is reading. Any other value is written as its display text, which
+exists only once it is formatted. And a pool operation that carries no stop
+pipe copies, for the reason in the last section. A gathered write with an
+inline, mutable or `@array`-held part copies all of its parts into one buffer.
+So a write is either read where it lies or copied once, and never a mix. The
+copy of those parts is taken at submission, and a write that waits in line
+behind another on its port takes it when it joins the line
+([writes](write.md)).
 
 ## The kernel's operand is held until the completion arrives
 
@@ -234,6 +236,9 @@ the whole process shares, and its teardown is not a backend's.
 - `a_write_hands_the_kernel_the_payload_where_it_lies`
   ([bytes.rs](../../../src/io/aio/tests/bytes.rs)) changes a payload after its
   write parks. The peer receives the changed bytes.
+- `a_short_string_is_copied_at_submission`
+  ([outgoing tests](../../../src/io/outgoing/tests.rs)) holds a write to a copy of
+  an inline string.
 - `a_mutable_payload_is_written_as_it_was_at_submission`
   ([mutable.rs](../../../src/io/aio/tests/mutable.rs)) overwrites and grows an
   `@bytes` after its write parks. The peer receives the bytes the write was
