@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-05
+; audited: 2026-12-13
 ; The ledger of tests/impl/oracle.lisp, part 2: the stdlib scratch family, each shape's per-call rate beside its crest.
 (producer "tests/impl/oracle.lisp")
 ; The crest's own live-growth row: a list of n pairs, whose high-water mark
@@ -20,17 +20,17 @@
 ["each-string" :objects 0 :root :f1a]
 ["each-string" :regions 0 :root :f1a]
 ["each-string" :crest 0 :root :f1a]
-; The objects a walk over eight graphemes builds: one grapheme a pass, no view.
-["each-string" :allocs 8]
-; A break out of a string walk. It builds its string and one grapheme.
+; A walk over eight graphemes builds nothing: each grapheme is inline.
+["each-string" :allocs 0]
+; A break out of a string walk. Its string and its grapheme are inline.
 ["each-string-break" :objects 0]
 ["each-string-break" :regions 0]
-["each-string-break" :allocs 2]
-; A map and a filter over eight graphemes: one grapheme a pass, the
-; accumulator, and the frozen result.
+["each-string-break" :allocs 0]
+; A map and a filter over eight inline graphemes: the accumulator and
+; the frozen result.
 ["map-string" :objects 0]
-["map-string" :allocs 10]
+["map-string" :allocs 2]
 ["filter-string" :objects 0]
-["filter-string" :allocs 10]
+["filter-string" :allocs 2]
 ["map-unfused" :crest 0 :root :f1a]
 ["filter-unfused" :crest 0 :root :f1a]

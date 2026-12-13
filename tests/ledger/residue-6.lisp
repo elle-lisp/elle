@@ -4,17 +4,17 @@
 (producer "elle test")
 ["tests/lang/chan-select-deadline.lisp" :residue 0]
 ["tests/lang/chan-select-fiber.lisp" :residue 2]
-["tests/lang/check-bits.lisp" :residue 49]
-["tests/lang/check-choices.lisp" :residue 10788]
-["tests/lang/check-edges.lisp" :residue 131278]
-["tests/lang/check-elements.lisp" :residue 51279]
-["tests/lang/check-failures.lisp" :residue 5875]
-["tests/lang/check-functions.lisp" :residue 14471]
-["tests/lang/check.lisp" :residue 16754]
-["tests/lang/check-replay.lisp" :residue 3028]
-["tests/lang/check-run.lisp" :residue 28128]
-["tests/lang/check-shrinks.lisp" :residue 55227]
-["tests/lang/check-skip.lisp" :residue 50827]
+["tests/lang/check-bits.lisp" :residue 45]
+["tests/lang/check-choices.lisp" :residue 10784]
+["tests/lang/check-edges.lisp" :residue 131274]
+["tests/lang/check-elements.lisp" :residue 51275]
+["tests/lang/check-failures.lisp" :residue 5871]
+["tests/lang/check-functions.lisp" :residue 14467]
+["tests/lang/check.lisp" :residue 16750]
+["tests/lang/check-replay.lisp" :residue 3024]
+["tests/lang/check-run.lisp" :residue 28124]
+["tests/lang/check-shrinks.lisp" :residue 55223]
+["tests/lang/check-skip.lisp" :residue 50823]
 ["tests/lang/cli.lisp" :residue 31]
 ["tests/lang/closures.lisp" :residue 0]
 ["tests/lang/color.lisp" :residue 0]
@@ -51,7 +51,7 @@
 ["tests/lang/def-onward.lisp" :residue 0]
 ["tests/lang/def-placement.lisp" :residue 0]
 ["tests/lang/def-shadow.lisp" :residue 24]
-["tests/lang/destructuring.lisp" :residue 4]
+["tests/lang/destructuring.lisp" :residue 3]
 ["tests/lang/destructuring-rest-wildcard.lisp" :residue 0]
 ["tests/lang/determinism.lisp" :residue 0]
 ["tests/lang/dns.lisp" :residue 0]
@@ -72,13 +72,13 @@
 ["tests/lang/errors.lisp" :residue 0]
 ["tests/lang/eval-env.lisp" :residue 0]
 ["tests/lang/eval.lisp" :residue 3]
-["tests/lang/event-manager.lisp" :residue 158]
+["tests/lang/event-manager.lisp" :residue 156]
 ["tests/lang/ev-join-repeat.lisp" :residue 0]
 ["tests/lang/ev-run-error.lisp" :residue 0]
-["tests/lang/ev-run-error-teardown.lisp" :residue 126]
-["tests/lang/ev-run-teardown-join.lisp" :residue 10]
+["tests/lang/ev-run-error-teardown.lisp" :residue 125]
+["tests/lang/ev-run-teardown-join.lisp" :residue 9]
 ["tests/lang/ev-run-teardown.lisp" :residue 0]
-["tests/lang/ev-unjoined-error.lisp" :residue 52]
+["tests/lang/ev-unjoined-error.lisp" :residue 51]
 ["tests/lang/expansion-units.lisp" :residue 2]
 ["tests/lang/ffi-bool.lisp" :residue 15]
 ["tests/lang/ffi.lisp" :residue 9]
@@ -107,10 +107,10 @@
 ["tests/lang/framing-records.lisp" :residue 116]
 ["tests/lang/fuel-apply-fold.lisp" :residue 0]
 ["tests/lang/fuel.lisp" :residue 0]
-["tests/lang/functional.lisp" :residue 25 :note
+["tests/lang/functional.lisp" :residue 24 :note
  "distinct of a mutable element strands what a set freezes, #1471"]
 ["tests/lang/genserver-down.lisp" :residue 5]
-["tests/lang/genserver.lisp" :residue 6]
+["tests/lang/genserver.lisp" :residue 5]
 ["tests/lang/git.lisp" :residue 0]
 ["tests/lang/git-write.lisp" :residue 0]
 ["tests/lang/glean-calls.lisp" :residue 0]
@@ -131,22 +131,22 @@
 ["tests/lang/glean-slots.lisp" :residue 0]
 ["tests/lang/glean-stores.lisp" :residue 0]
 ["tests/lang/grapheme.lisp" :residue 0]
-["tests/lang/grpc.lisp" :residue 1914]
-["tests/lang/gtk4-display.lisp" :residue 408]
-["tests/lang/gtk4.lisp" :residue 24]
-["tests/lang/guard-facts.lisp" :residue 5]
-["tests/lang/gun-content.lisp" :residue 23]
-["tests/lang/gun-content-refused.lisp" :residue 52 :note
+["tests/lang/grpc.lisp" :residue 1718]
+["tests/lang/gtk4-display.lisp" :residue 403]
+["tests/lang/gtk4.lisp" :residue 21]
+["tests/lang/guard-facts.lisp" :residue 3]
+["tests/lang/gun-content.lisp" :residue 10]
+["tests/lang/gun-content-refused.lisp" :residue 33 :note
  "the each template that places its body once strands these; the cause is not yet split"]
-["tests/lang/gun-graph.lisp" :residue 22 :note
+["tests/lang/gun-graph.lisp" :residue 17 :note
  "the each template that places its body once strands these; the cause is not yet split"]
-["tests/lang/gun-link.lisp" :residue 349 :note
+["tests/lang/gun-link.lisp" :residue 288 :note
  "the each template that places its body once strands these; the cause is not yet split"]
-["tests/lang/gun.lisp" :residue 52 :note
+["tests/lang/gun.lisp" :residue 29 :note
  "the each template that places its body once strands these; the cause is not yet split"]
-["tests/lang/gun-map.lisp" :residue 443 :note
+["tests/lang/gun-map.lisp" :residue 381 :note
  "the each template that places its body once strands these; the cause is not yet split"]
-["tests/lang/gun-mesh-errors.lisp" :residue 1110 :note
+["tests/lang/gun-mesh-errors.lisp" :residue 1027 :note
  "the each template that places its body once strands these; the cause is not yet split"]
-["tests/lang/gun-mesh.lisp" :residue 1128 :note
+["tests/lang/gun-mesh.lisp" :residue 1040 :note
  "the each template that places its body once strands these; the cause is not yet split"]

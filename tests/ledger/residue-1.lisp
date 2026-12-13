@@ -80,7 +80,7 @@
 ["tests/impl/dissolution-map-fuse.lisp" :residue 0]
 ["tests/impl/dissolution-map-indexed-fuse.lisp" :residue 0]
 ["tests/impl/dissolution-mixed-fuse.lisp" :residue 0]
-["tests/impl/dissolution-search-fuse.lisp" :residue 4]
+["tests/impl/dissolution-search-fuse.lisp" :residue 0]
 ["tests/impl/dissolution-take-while-fuse.lisp" :residue 0]
 ["tests/impl/dumps.lisp" :residue 0]
 ["tests/impl/escape-golden.lisp" :residue 2]

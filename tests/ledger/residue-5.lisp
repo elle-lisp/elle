@@ -7,7 +7,7 @@
 ["tests/impl/region-tail-move-borrow-uaf.lisp" :residue 0]
 ["tests/impl/region-tail-move-toplevel-uaf.lisp" :residue 0]
 ["tests/impl/region-tail-operand-arm.lisp" :residue 0]
-["tests/impl/region-tail-operand-bound-uaf.lisp" :residue 1801]
+["tests/impl/region-tail-operand-bound-uaf.lisp" :residue 301]
 ["tests/impl/region-tail-operand-bound.lisp" :residue 0]
 ["tests/impl/region-tail-operand-arm-uaf.lisp" :residue 0]
 ["tests/impl/region-tail-operand-arm-uaf-syncjit.lisp" :residue 0]
@@ -27,8 +27,8 @@
 ["tests/impl/region-toplevel-capture-release-uaf.lisp" :residue 0]
 ["tests/impl/region-toplevel-init-release.lisp" :residue 0]
 ["tests/impl/region-toplevel-literal.lisp" :residue 0]
-["tests/impl/region-toplevel-mutable-reassign.lisp" :residue 9]
-["tests/impl/region-toplevel-reassign-loop.lisp" :residue 231]
+["tests/impl/region-toplevel-mutable-reassign.lisp" :residue 8]
+["tests/impl/region-toplevel-reassign-loop.lisp" :residue 230]
 ["tests/impl/region-toplevel-reassign-thunk-uaf.lisp" :residue 8]
 ["tests/impl/region-traits-capture-adopt-uaf.lisp" :residue 0]
 ["tests/impl/region-traits-table-uaf.lisp" :residue 0]
@@ -58,7 +58,7 @@
 ["tests/impl/string-push-value.lisp" :residue 11]
 ["tests/impl/sync-keys.lisp" :residue 0]
 ["tests/impl/tailcall-reclaim.lisp" :residue 0]
-["tests/impl/telemetry-jit-yield.lisp" :residue 634 :note
+["tests/impl/telemetry-jit-yield.lisp" :residue 459 :note
  "each closure the std/http modules export adds to the count"]
 ["tests/impl/tier.lisp" :residue 0]
 ["tests/impl/trace.lisp" :residue 0]
