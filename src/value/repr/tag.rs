@@ -10,6 +10,9 @@
 use super::Value;
 use crate::value::heap::HeapTag;
 
+mod encoding;
+pub(crate) use encoding::tag_encoding;
+
 pub const TAG_INT: u64 = 0;
 pub const TAG_FLOAT: u64 = 1;
 pub const TAG_NIL: u64 = 2;
@@ -190,25 +193,6 @@ pub(crate) fn heap_value_tag(tag: HeapTag) -> u64 {
             panic!("HeapObject::Float must not be allocated — floats are immediate")
         }
     }
-}
-
-/// Every tag a value can carry, each as `name=tag`, joined by commas. An image
-/// records it in its fingerprint, because a stored value keeps its tag. The
-/// walk covers every kind under every value of the heap, mutable and length
-/// bits, so no well-formed tag escapes it.
-pub(crate) fn tag_encoding() -> String {
-    let mut parts = Vec::new();
-    for kind in 0..=KIND_LAST {
-        for form in [0, TAG_HEAP, TAG_HEAP | TAG_MUTABLE, TAG_MUTABLE] {
-            for len in 0..=(TAG_LEN_MASK >> TAG_LEN_SHIFT) {
-                let tag = kind | form | (len << TAG_LEN_SHIFT);
-                if let Some(name) = Value::known_tag_name(tag) {
-                    parts.push(format!("{name}={tag}"));
-                }
-            }
-        }
-    }
-    parts.join(",")
 }
 
 impl Value {

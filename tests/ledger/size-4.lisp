@@ -86,4 +86,3 @@
 ["src/value/keyword/vocabulary.rs" :tokens 3000]
 ["src/value/region_slice.rs" :tokens 3000]
 ["src/value/repr/eq.rs" :tokens 3500]
-["src/value/repr/mod.rs" :tokens 3000]
