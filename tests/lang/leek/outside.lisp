@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-12
 ; The clean units of leek's tests that load a heap constant: none frees the constant, and leek gives each of them no verdict.
 ; src/leek/plant.md
 ; tests/lang/overview.md
@@ -36,7 +36,7 @@
 
   ; One host string is the constant of each load that names `text`. `twin`
   ; holds the same characters, and is another host value.
-  (def text "abc")
+  (def text "a constant text")
   (def twin (freeze (thaw text)))
 
   ; Closure 0 answers the constant.

@@ -1,4 +1,4 @@
-// audited: 2026-11-19
+// audited: 2026-12-12
 //! The coalescing predicate: which region mints a static slot can name, and which stay value-resolved.
 //!
 //! docs/impl/region/mechanism.md
@@ -244,12 +244,12 @@ fn coalescible_accepts_returned_var_bound_to_fresh_pair() {
 
 #[test]
 fn coalescible_accepts_returned_string_literal() {
-    // `"hi"` — the unit returns a string literal, a `MaterializeConst`
+    // `"hello, world"` — the unit returns a string literal, a `MaterializeConst`
     // allocation with its own live region (the `String` arm in
     // src/hir/region/infer/walk.rs), so coalescible.
     // A function returns no literal: it reads one its unit built
     // (docs/impl/hoist.md), so the unit's root is where a literal returns.
-    let (lowerer, hir) = make_lowerer("\"hi\"");
+    let (lowerer, hir) = make_lowerer("\"hello, world\"");
     let mut found = false;
     for p in return_value_ptrs(&hir) {
         let v = unsafe { &*p };
@@ -261,7 +261,7 @@ fn coalescible_accepts_returned_string_literal() {
             );
         }
     }
-    assert!(found, "expected a returned String node in \"hi\"");
+    assert!(found, "expected a returned String node in \"hello, world\"");
 }
 
 #[test]

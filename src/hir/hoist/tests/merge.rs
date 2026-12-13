@@ -1,4 +1,4 @@
-// audited: 2026-11-16
+// audited: 2026-12-12
 //! Which equal constants the hoist binds once, and which two it keeps apart.
 //!
 //! docs/impl/hoist.md
@@ -17,9 +17,13 @@ fn bound(source: &str) -> usize {
 
 #[test]
 fn equal_strings_in_two_fns_share_one_binding() {
-    let (hir, _) = hoisted(r#"(begin (fn [x] (f x "|")) (fn [y] (g y "|")))"#);
-    assert_eq!(moved_strings(&hir), ["|"], "one binding holds the string");
-    let b = moved_string(&hir, "|").expect("the string moved");
+    let (hir, _) = hoisted(r#"(begin (fn [x] (f x "a separator")) (fn [y] (g y "a separator")))"#);
+    assert_eq!(
+        moved_strings(&hir),
+        ["a separator"],
+        "one binding holds the string"
+    );
+    let b = moved_string(&hir, "a separator").expect("the string moved");
     let readers = lambdas(&hir)
         .into_iter()
         .filter(|l| capture_of(l, b).is_some())
@@ -71,7 +75,12 @@ fn equal_items_under_different_constructors_stay_apart() {
 
 #[test]
 fn a_raises_string_stays_beside_an_equal_one_that_moves() {
-    let (hir, _) = hoisted(r#"(fn [x] (f x "boom") (if x (emit :error "boom") nil))"#);
-    assert_eq!(moved_strings(&hir), ["boom"], "the read moves");
-    assert_eq!(strings_in_fns(&hir), ["boom"], "the raise keeps its own");
+    let (hir, _) =
+        hoisted(r#"(fn [x] (f x "a boom message") (if x (emit :error "a boom message") nil))"#);
+    assert_eq!(moved_strings(&hir), ["a boom message"], "the read moves");
+    assert_eq!(
+        strings_in_fns(&hir),
+        ["a boom message"],
+        "the raise keeps its own"
+    );
 }

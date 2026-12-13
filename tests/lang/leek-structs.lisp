@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-12
 ; Leek holds the struct that struct or @struct makes: a region whose items are each key and each value, read through its copy.
 ; src/leek/natives.md
 ;
@@ -42,9 +42,9 @@
 (expect-run (leek [boxed]) true []
             "a struct read back out of an array is itself")
 
-; struct copies a string key into its own value, so the struct holds a second
+; struct copies a heap string key into its own value, so the struct holds a second
 ; heap value.
-(expect-stop (stop-of [(template-of 0 "k")  ; 0  region 0
+(expect-stop (stop-of [(template-of 0 "a long key")  ; 0  region 0
                        (const-of 1 7)  ; 1
                        (native-of 2 "struct")  ; 2
                        (call-of 3 2 [0 1])] 3)  ; 3
@@ -68,7 +68,7 @@
             "the rest of a mutable struct is a struct")
 
 ; @struct copies a string key into its own value, as struct does.
-(expect-stop (stop-of [(template-of 0 "k")  ; 0  region 0
+(expect-stop (stop-of [(template-of 0 "a long key")  ; 0  region 0
                        (const-of 1 7)  ; 1
                        (native-of 2 "@struct")  ; 2
                        (call-of 3 2 [0 1])] 3)  ; 3

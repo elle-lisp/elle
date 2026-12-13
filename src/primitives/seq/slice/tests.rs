@@ -1,6 +1,6 @@
-// audited: 2026-10-22
-//! A slice of an immutable string or bytes points into its source; a slice of
-//! a mutable one is a copy.
+// audited: 2026-12-12
+//! A slice of an immutable string or bytes past eight bytes points into its source; a
+//! slice of a mutable one is a copy.
 //!
 //! docs/impl/values.md
 
@@ -22,9 +22,9 @@ fn str_ptr(v: &Value) -> *const u8 {
 #[test]
 fn a_slice_of_immutable_bytes_points_into_its_source() {
     with_test_ctx(|ctx| {
-        let src = ctx.bytes(b"hello world".to_vec());
-        let v = seq_slice(&src, 2, 5, ctx).expect("a slice");
-        assert_eq!(v.as_bytes().unwrap(), b"llo");
+        let src = ctx.bytes(b"hello world, said the test".to_vec());
+        let v = seq_slice(&src, 2, 13, ctx).expect("a slice");
+        assert_eq!(v.as_bytes().unwrap(), b"llo world, ");
         assert_eq!(
             bytes_ptr(&v),
             unsafe { bytes_ptr(&src).add(2) },
@@ -38,16 +38,16 @@ fn a_slice_of_immutable_bytes_points_into_its_source() {
 #[test]
 fn a_slice_of_a_string_points_into_its_source_at_the_grapheme_boundary() {
     with_test_ctx(|ctx| {
-        let src = ctx.string("héllo");
-        let v = seq_slice(&src, 1, 3, ctx).expect("a slice");
-        assert_eq!(v.with_string(str::to_string).unwrap(), "él");
+        let src = ctx.string("héllo, wide world");
+        let v = seq_slice(&src, 1, 12, ctx).expect("a slice");
+        assert_eq!(v.with_string(str::to_string).unwrap(), "éllo, wide ");
         assert_eq!(
             str_ptr(&v),
             unsafe { str_ptr(&src).add(1) },
             "the slice must start at the second grapheme's first byte"
         );
-        let rest = seq_slice(&src, 2, 5, ctx).expect("a slice");
-        assert_eq!(rest.with_string(str::to_string).unwrap(), "llo");
+        let rest = seq_slice(&src, 2, 13, ctx).expect("a slice");
+        assert_eq!(rest.with_string(str::to_string).unwrap(), "llo, wide w");
         assert_eq!(str_ptr(&rest), unsafe { str_ptr(&src).add(3) });
     });
 }

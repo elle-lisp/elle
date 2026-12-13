@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-12
 //! The stable ABI's constructors allocate where their ctx says, and the calling instance learns each name a plugin hands over.
 //!
 //! docs/impl/region/ctx.md
@@ -88,7 +88,7 @@ fn distinct_ctxs_route_to_distinct_regions() {
     let r2 = heap.new_runtime_region();
     assert_ne!(r1, r2, "test needs two distinct regions");
 
-    let a = "a";
+    let a = "a string past eight bytes";
     let v1 = {
         let mut c = ctx_over(&mut heap, r1);
         unsafe { to_value(make_string(&mut c, a.as_ptr(), a.len())) }

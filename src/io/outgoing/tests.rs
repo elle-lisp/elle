@@ -1,4 +1,4 @@
-// audited: 2026-11-12
+// audited: 2026-12-12
 //! The iovecs a gathered write hands the kernel: where its tail starts, and how much one write carries.
 //!
 //! docs/impl/io/bytes.md
@@ -112,5 +112,30 @@ fn a_tail_carries_at_most_the_bytes_one_write_takes() {
         named(&parts, 10, 10),
         [(1, 0, 10)],
         "a limit that ends on a part's last byte takes no iovec past it",
+    );
+}
+
+/// An inline string's bytes lie in its value, in no region, so a write copies
+/// them at submission and never hands the kernel their address
+/// (docs/impl/inline.md). A heap string is still sent where it lies.
+///
+/// The counter-factual: the region read over an inline string, which answers
+/// the address of its own copy of the value, a stack slot that is gone by the
+/// time the kernel reads it.
+#[test]
+fn a_short_string_is_copied_at_submission() {
+    let mut heap = crate::value::fiberheap::FiberHeap::new();
+    let region = heap.new_runtime_region();
+    let short = crate::value::build::string(&mut heap, "late\n", region);
+    let write = Outgoing::one(short);
+    assert!(
+        write.in_region().is_none(),
+        "a short string is sent from a copy"
+    );
+    assert_eq!(write.copy_at_submission().as_deref(), Some(&b"late\n"[..]));
+    let long = crate::value::build::string(&mut heap, "a payload past eight bytes", region);
+    assert!(
+        Outgoing::one(long).in_region().is_some(),
+        "a heap string is sent where it lies"
     );
 }

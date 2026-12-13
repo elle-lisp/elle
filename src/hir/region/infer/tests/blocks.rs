@@ -1,4 +1,4 @@
-// audited: 2026-11-17
+// audited: 2026-12-12
 // docs/impl/region/anchors.md
 //! `block`/`break`: where a release the break jumps over is anchored, and where that window stops.
 //!
@@ -58,10 +58,10 @@ fn first_string(hir: &Hir) -> Option<HirId> {
 
 #[test]
 fn break_value_region_dies_no_earlier_than_the_block() {
-    // `(block (break "s"))` — the string is the block's value, reached only by
+    // `(block (break "the s text"))` — the string is the block's value, reached only by
     // the break. A `decref_point` inside the block body is jumped over, so the
     // release must be anchored at the `Block` node or later.
-    let (hir, _arena, info) = pipeline("(block (break \"s\"))");
+    let (hir, _arena, info) = pipeline("(block (break \"the s text\"))");
     let block = first_block(&hir).expect("a Block node");
     let s = first_string(&hir).expect("a String node");
     let r = *info
@@ -93,7 +93,7 @@ fn break_value_region_reaches_a_binding_that_names_the_block() {
     // holds the broken value's region. Without that flow the binding-chain
     // `decref_point` extension cannot see the region and the release stays at
     // the block, under the binding's later reads.
-    let (hir, _arena, info) = pipeline("(let [r (block (break \"s\"))] r)");
+    let (hir, _arena, info) = pipeline("(let [r (block (break \"the s text\"))] r)");
     let s = first_string(&hir).expect("a String node");
     let string_r = *info
         .alloc_region
@@ -117,7 +117,7 @@ fn break_value_region_reaches_a_binding_that_names_the_block() {
 fn break_value_region_outlives_a_later_read_of_the_block_result() {
     // The soundness half of the flow above: `r` is read AFTER the block, so the
     // broken value's release must be anchored past that read, not at the block.
-    let (hir, _arena, info) = pipeline("(let [r (block (break \"s\"))] (%string? r))");
+    let (hir, _arena, info) = pipeline("(let [r (block (break \"the s text\"))] (%string? r))");
     let block = first_block(&hir).expect("a Block node");
     let s = first_string(&hir).expect("a String node");
     let r = *info
@@ -207,7 +207,7 @@ fn a_release_the_break_jumps_over_is_pinned_to_the_block() {
     // over it and it never runs at all.
     let (hir, arena, info) = pipeline(
         "(defn t [u] \
-           (block (let [x (string \"s\" u)] (if (%int? u) (break 1) nil) (%string? x))) \
+           (block (let [x (string \"the s text\" u)] (if (%int? u) (break 1) nil) (%string? x))) \
            nil)",
     );
     let block = first_block(&hir).expect("a Block node");
@@ -232,7 +232,7 @@ fn a_release_before_the_break_site_stays_where_it_is() {
     // but a pass that hoists the whole body has stopped being a window.
     let (hir, arena, info) = pipeline(
         "(defn t [u] \
-           (block (let [x (string \"s\" u)] (%string? x)) (if (%int? u) (break 1) nil) 0) \
+           (block (let [x (string \"the s text\" u)] (%string? x)) (if (%int? u) (break 1) nil) 0) \
            nil)",
     );
     let block = first_block(&hir).expect("a Block node");
@@ -254,7 +254,7 @@ fn a_release_before_the_break_site_stays_where_it_is() {
 fn a_block_with_no_break_leaves_its_releases_in_the_body() {
     // The control for the pin above: with no break there is no jump and no
     // window, so nothing moves.
-    let (hir, _arena, info) = pipeline("(block (let [x \"s\"] (%string? x)) 0)");
+    let (hir, _arena, info) = pipeline("(block (let [x \"the s text\"] (%string? x)) 0)");
     let block = first_block(&hir).expect("a Block node");
     let dp = first_string_decref_point(&hir, &info);
     let order = compute_order(&hir);
@@ -315,7 +315,7 @@ fn a_lambda_nested_in_the_block_keeps_its_own_activations_release() {
     let (hir, arena, info) = pipeline(
         "(defn t [u] \
            (block (if (%int? u) (break 1) nil) \
-             (let [f (fn [] (let [x (string \"s\" u)] (%string? x)))] (f))) \
+             (let [f (fn [] (let [x (string \"the s text\" u)] (%string? x)))] (f))) \
            nil)",
     );
     let block = first_block(&hir).expect("a Block node");
@@ -342,7 +342,7 @@ fn a_frame_replacing_exit_in_the_body_refuses_the_window() {
     let (hir, arena, info) = pipeline(
         "(defn g [n] n) \
          (defn h [n] (block (if (%int? n) (break 1) nil) \
-                        (let [x (string \"s\" n)] (%string? x)) \
+                        (let [x (string \"the s text\" n)] (%string? x)) \
                         (g n)))",
     );
     let block = first_block(&hir).expect("a Block node");
@@ -373,7 +373,7 @@ fn a_return_mint_in_the_body_does_not_refuse_the_window() {
     // and `x` strands once per call that breaks. That is every lookup helper
     // written as a block of guarded breaks.
     let (hir, arena, info) = pipeline(
-        "(defn h [n] (block (let [x (string \"s\" n)] (if (%int? n) (break 1) nil) \
+        "(defn h [n] (block (let [x (string \"the s text\" n)] (if (%int? n) (break 1) nil) \
                               (%string? x))))",
     );
     let block = first_block(&hir).expect("a Block node");
@@ -397,7 +397,7 @@ fn break_through_a_branch_anchors_both_arms_at_the_block() {
     // `if` in break position hands EITHER arm to the block, so neither arm may
     // be anchored inside the body.
     let (hir, arena, info) = pipeline(
-        "(defn t [u] (block (break (if (%int? u) (string \"a\" u) (string \"b\" u)))) nil)",
+        "(defn t [u] (block (break (if (%int? u) (string \"the a text\" u) (string \"the b text\" u)))) nil)",
     );
     let block = first_block(&hir).expect("a Block node");
     let order = compute_order(&hir);
