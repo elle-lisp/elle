@@ -1,11 +1,12 @@
-// audited: 2026-11-18
-//! One read of a kind's contents, whichever of its two forms the value has.
+// audited: 2026-12-12
+//! One read of a kind's contents, whichever form the value has.
 //!
 //! docs/impl/mutable.md
 //!
-//! An immutable container holds a slice and its mutable twin holds a store
-//! behind a read guard. Each function here hands a closure the contents of
-//! either, so the order and the hash each state a kind's rule once. A member
+//! An immutable container holds a slice, an inline string holds its bytes in
+//! the value, and a mutable twin holds a store behind a read guard. Each
+//! function here hands a closure the contents of any of them, so the order and
+//! the hash each state a kind's rule once. A member
 //! and an entry are `Copy`, and each view hands them out by value, so two
 //! views of two values yield one item type and compare as iterators.
 
@@ -13,10 +14,13 @@ use crate::value::heap::{deref, HeapObject};
 use crate::value::types::TableKey;
 use crate::value::Value;
 
-/// The bytes of a string, an `@string`, bytes or `@bytes`.
-pub(super) fn with_bytes<R>(v: &Value, f: impl FnOnce(&[u8]) -> R) -> R {
+/// The bytes of a string of either form, an `@string`, bytes or `@bytes`.
+pub(in crate::value::repr) fn with_bytes<R>(v: &Value, f: impl FnOnce(&[u8]) -> R) -> R {
+    if let Some(bytes) = v.inline_bytes() {
+        return f(bytes);
+    }
     // SAFETY: the caller holds a value of the string or bytes kind, which is
-    // a heap value.
+    // a heap value when it is no inline string.
     match unsafe { deref(*v) } {
         HeapObject::LString { s, .. } => f(s.as_slice()),
         HeapObject::LBytes { data, .. } => f(data.as_slice()),

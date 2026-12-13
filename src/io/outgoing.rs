@@ -1,4 +1,4 @@
-//! audited: 2026-11-12
+//! audited: 2026-12-12
 //! `Outgoing`, a write's bytes: one payload or the parts of a gathered write,
 //! read where they lie or copied once.
 //!
@@ -113,11 +113,16 @@ fn immutable_parts(parts: Value) -> Option<impl Iterator<Item = Value> + Clone> 
     }))
 }
 
-/// The bytes an immutable string or bytes holds in its region.
+/// The bytes an immutable string or bytes holds in its region. `None` for an
+/// inline string, whose bytes lie in `data` itself, a copy on this stack, and
+/// so in no region: a write copies them (docs/impl/inline.md).
 ///
 /// The borrow is not tied to `data`: a region's bytes stay where they are for
 /// as long as the region lives, and the write's hold keeps it alive.
 fn region_bytes<'a>(data: Value) -> Option<&'a [u8]> {
+    if !data.is_heap() {
+        return None;
+    }
     let bytes = data
         .as_bytes()
         .or_else(|| data.as_str().map(str::as_bytes))?;
@@ -136,17 +141,21 @@ fn append_parts(parts: impl Iterator<Item = Value> + Clone, out: &mut Vec<u8>) {
 fn payload_size(data: Value) -> usize {
     region_bytes(data)
         .map(<[u8]>::len)
+        .or_else(|| data.as_str().map(str::len))
         .or_else(|| data.bytes_mut_read().map(|b| b.len()))
         .or_else(|| data.string_mut_read().map(|s| s.len()))
         .unwrap_or(0)
 }
 
-/// Append a payload's bytes to `out`. A mutable `@string` or `@bytes` is
-/// copied because another fiber can grow it and move its bytes; any other
-/// value is written as its display text.
+/// Append a payload's bytes to `out`. An inline string is copied because its
+/// bytes lie in no region, and a mutable `@string` or `@bytes` because another
+/// fiber can grow it and move its bytes; any other value is written as its
+/// display text.
 fn append_payload(data: Value, out: &mut Vec<u8>) {
     if let Some(bytes) = region_bytes(data) {
         out.extend_from_slice(bytes);
+    } else if let Some(text) = data.as_str() {
+        out.extend_from_slice(text.as_bytes());
     } else if let Some(b) = data.bytes_mut_read() {
         out.extend_from_slice(&b);
     } else if let Some(b) = data.string_mut_read() {

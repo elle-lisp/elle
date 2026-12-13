@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-12
 //! Region-and-heap-explicit value construction, one constructor per heap type.
 //!
 //! docs/impl/region/ctx.md
@@ -27,9 +27,14 @@ pub(crate) use mutable::*;
 pub(crate) use syntax::{macro_value, syntax, syntax_resident};
 pub(crate) use view::{bytes_view, string_view};
 
-/// Allocate a string (bytes inline in the arena) into `region` on `heap`.
+/// A string over `s`: an inline string when it fits, which allocates nothing,
+/// and otherwise a heap string whose bytes lie in `region` on `heap`
+/// (docs/impl/inline.md).
 #[inline]
 pub(crate) fn string(heap: &mut FiberHeap, s: impl AsRef<str>, region: RuntimeRegion) -> Value {
+    if let Some(inline) = Value::inline_string(s.as_ref()) {
+        return inline;
+    }
     let slice = heap.alloc_region_slice_in_region::<u8>(s.as_ref().as_bytes(), region);
     let traits = default_traits_for(heap, HeapTag::LString);
     heap.alloc_in_region(HeapObject::LString { s: slice, traits }, region)

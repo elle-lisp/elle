@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-12
 //! `meta/location`: the form that answers the file, line and column it was written at.
 //!
 //! docs/modules.md
@@ -18,7 +18,7 @@ impl<'a> Analyzer<'a> {
             return Err(span.compile_err("meta/location takes no arguments"));
         }
         let file = match span.source_path() {
-            Some(path) => HirKind::String(path),
+            Some(path) => HirKind::string_literal(path),
             None => HirKind::Nil,
         };
         let field = |key: &str, value: HirKind| {

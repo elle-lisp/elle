@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-12-12
 //! The transfer function: one node's type, given the environment the ascent has built so far.
 //!
 //! The binding forms, the branching forms and the call rules are each a
@@ -23,6 +23,9 @@ impl Infer<'_> {
             HirKind::Int(_) => TypeInterner::INT,
             HirKind::Float(_) => TypeInterner::FLOAT,
             HirKind::String(_) => TypeInterner::STRING,
+            // A short string literal is the quote of an inline string
+            // (`HirKind::string_literal`), and still a string.
+            HirKind::Quote(v) if v.is_string() => TypeInterner::STRING,
             HirKind::Keyword(_) => TypeInterner::KEYWORD,
             HirKind::EmptyList => TypeInterner::EMPTY_LIST,
 

@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-12
 //! The 16-byte tagged-union `Value`: its tags, its immediate predicates, and its scalar serde.
 //!
 //! docs/impl/values.md
@@ -14,6 +14,7 @@
 //!                keywords:  u64 FNV-1a hash of the name
 //!                native fn: u32 prim_id
 //!                cpointer:  usize address
+//!                inline string: up to 8 bytes, the rest zero
 //!                heap:      *const () pointer to HeapObject
 //! ```
 
@@ -154,7 +155,7 @@ impl Value {
     /// Check if this is a heap pointer.
     #[inline]
     pub fn is_heap(&self) -> bool {
-        self.tag >= TAG_HEAP_START
+        self.tag & TAG_HEAP != 0
     }
 
     /// Check if this value is truthy (everything except nil and false).
@@ -172,7 +173,8 @@ impl Value {
     ///
     /// A conservative structural check for the park/resume tripwires
     /// (`elle_jit_yield`, `resume_suspended`). The tag must be one of the
-    /// `TAG_*` constants, each of which `tag_name` names. A heap tag must carry
+    /// `TAG_*` constants or an inline string's, each of which `tag_name`
+    /// names. A heap tag must carry
     /// an 8-byte-aligned payload above the first page, where no mapping ever
     /// lands. A permutation of valid values passes. The check catches torn or
     /// zeroed slots, and a slot a freed page's recycled bytes spell, not
@@ -207,6 +209,9 @@ impl Value {
     /// them. Both [`Value::tag_name`] and [`Value::malformed_reason`] read it,
     /// so a tag the trace calls invalid is a tag the tripwires refuse.
     fn known_tag_name(tag: u64) -> Option<&'static str> {
+        if let Some(len) = inline_len(tag) {
+            return (len <= INLINE_MAX).then_some("string");
+        }
         Some(match tag {
             TAG_INT => "int",
             TAG_FLOAT => "float",
@@ -285,8 +290,9 @@ impl Value {
 //
 // HIR derives serde so a body fragment can be encoded (docs/impl/graft.md),
 // and a node that holds a datum holds a `Value`. Only a scalar crosses: int,
-// float, bool, nil, the empty list, symbol, keyword, and a native-fn
-// immediate. A symbol and a keyword carry their name's hash, which is the same
+// float, bool, nil, the empty list, symbol, keyword, a native-fn immediate, and
+// an inline string, which a short string literal is (docs/impl/inline.md). A
+// symbol and a keyword carry their name's hash, which is the same
 // in every process. A prim id is valid against the primitive tables of the
 // build that wrote it, and a boot image, which carries fragments to another
 // process, keys on that build. Every malformed input must come back as a serde
@@ -317,6 +323,9 @@ impl serde::Serialize for Value {
             ScalarPayload::Int(n)
         } else if let Some(f) = self.as_float() {
             ScalarPayload::Float(f)
+        } else if let Some(text) = self.as_str() {
+            // Not heap, so an inline string: its bytes are the value.
+            ScalarPayload::InlineString(text.to_string())
         } else {
             return Err(Error::custom("unsupported scalar Value"));
         };
@@ -334,6 +343,15 @@ impl<'de> serde::Deserialize<'de> for Value {
             ScalarPayload::Float(f) => Value::float(f),
             ScalarPayload::Symbol(hash) => Value::symbol(crate::value::SymbolId(hash)),
             ScalarPayload::Keyword(hash) => Value::keyword_from_hash(hash),
+            ScalarPayload::InlineString(text) => match Value::inline_string(&text) {
+                Some(v) => v,
+                None => {
+                    return Err(serde::de::Error::custom(format!(
+                        "an inline string of {} bytes",
+                        text.len()
+                    )))
+                }
+            },
             ScalarPayload::NativeFn(id) => match crate::primitives::prim_def(id) {
                 Some(def) => Value::native_fn(def),
                 // Bytes a build with other primitive tables wrote are no
@@ -357,4 +375,5 @@ enum ScalarPayload {
     Symbol(u64),
     Keyword(u64),
     NativeFn(u32),
+    InlineString(String),
 }

@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-12
 //! Value accessors for extracting typed data from Values.
 //!
 //! docs/impl/values.md
@@ -9,8 +9,11 @@ use super::{
     Value, TAG_ARRAY, TAG_ARRAY_MUT, TAG_BYTES, TAG_BYTES_MUT, TAG_CAPTURE_CELL, TAG_CLOSURE,
     TAG_CONS, TAG_EXTERNAL, TAG_FALSE, TAG_FFI_SIG, TAG_FFI_TYPE, TAG_FIBER, TAG_LBOX,
     TAG_LIB_HANDLE, TAG_MACRO, TAG_MANAGED_PTR, TAG_NATIVE_FN, TAG_PARAMETER, TAG_SET, TAG_SET_MUT,
-    TAG_STRING, TAG_STRING_MUT, TAG_STRUCT, TAG_STRUCT_MUT, TAG_SYNTAX, TAG_THREAD, TAG_TRUE,
+    TAG_STRING, TAG_STRING_INLINE, TAG_STRING_MUT, TAG_STRUCT, TAG_STRUCT_MUT, TAG_SYNTAX,
+    TAG_THREAD, TAG_TRUE,
 };
+// The bits only the string predicate reads.
+use super::{TAG_HEAP, TAG_LEN_MASK};
 
 mod predicates;
 
@@ -58,12 +61,28 @@ impl Value {
     // Heap Value Extractors
     // =========================================================================
 
-    /// The contents of an immutable string, borrowed from its region pages.
-    /// `None` for every other value, `@string` included: a mutable store is
-    /// read through a guard ([`Value::string_mut_read`]).
+    /// The bytes of an inline string, borrowed from this value's own payload,
+    /// so the borrow lives no longer than the value it reads.
+    #[inline]
+    pub(in crate::value::repr) fn inline_bytes(&self) -> Option<&[u8]> {
+        let len = super::inline_len(self.tag)?.min(super::INLINE_MAX);
+        // SAFETY: the payload is eight bytes inside `self`, and `len` is at
+        // most eight.
+        Some(unsafe { std::slice::from_raw_parts(&self.payload as *const u64 as *const u8, len) })
+    }
+
+    /// The contents of an immutable string: borrowed from this value for an
+    /// inline string, and from its region pages for a heap string. `None` for
+    /// every other value, `@string` included: a mutable store is read through a
+    /// guard ([`Value::string_mut_read`]).
     #[inline]
     pub fn as_str(&self) -> Option<&str> {
         use crate::value::heap::{deref, HeapObject};
+        if let Some(bytes) = self.inline_bytes() {
+            // SAFETY: an inline string is built from a `&str` alone
+            // (`Value::inline_string`), so its bytes are UTF-8.
+            return Some(unsafe { std::str::from_utf8_unchecked(bytes) });
+        }
         if !self.is_heap() {
             return None;
         }

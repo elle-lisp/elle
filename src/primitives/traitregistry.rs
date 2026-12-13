@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-12
 //! Per-instance trait registry: default traitsets stamped at allocation.
 //!
 //! docs/traits.md
@@ -84,9 +84,14 @@ pub fn reset_default_traits(heap: &mut FiberHeap) {
 /// Read the traits field from a value.
 ///
 /// Returns the traits @struct for heap objects, or `Value::NIL` for
-/// immediates and infrastructure types. No fallback, no registry lookup.
-pub fn get_traitset(val: &Value) -> Value {
+/// immediates and infrastructure types. An inline string has no field, and
+/// answers `heap`'s default string traitset, which a heap string of the same
+/// bytes carries (docs/impl/inline.md). No other fallback, no other lookup.
+pub fn get_traitset(heap: &FiberHeap, val: &Value) -> Value {
     if !val.is_heap() {
+        if val.is_string() {
+            return heap.default_traits_for(HeapTag::LString);
+        }
         return Value::NIL;
     }
     unsafe { crate::value::heap::deref(*val).traits() }
@@ -106,7 +111,7 @@ pub fn dispatch_trait_method(
     args: &[Value],
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
 ) -> (SignalBits, Value) {
-    let traits_val = get_traitset(val);
+    let traits_val = get_traitset(ctx.heap_mut(), val);
     if traits_val.is_nil() {
         return (
             SIG_ERROR,

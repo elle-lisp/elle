@@ -1,4 +1,4 @@
-// audited: 2026-11-17
+// audited: 2026-12-12
 //! The abstract value of an expression: what the extractor knows a callee, an argument or an export may be.
 //!
 //! docs/impl/solver.md
@@ -79,10 +79,10 @@ impl<'a> Extractor<'a> {
 
     fn call_aval(&mut self, hir: &'a Hir, func: &'a Hir, args: &'a [CallArg]) -> AVal {
         if self.is_prim_named(func, "import/load-file") {
-            if let Some(HirKind::String(literal)) = args.first().map(|a| &a.expr.kind) {
+            if let Some(literal) = args.first().and_then(|a| a.expr.kind.literal_text()) {
                 if literal.ends_with(".lisp") {
                     let site = self.site(hir.id);
-                    let path = literal.clone();
+                    let path = literal.to_string();
                     return AVal::ModuleRef { path, site };
                 }
             }

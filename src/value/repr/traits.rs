@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-12
 //! Trait implementations for Value (PartialEq, Eq, Hash, Ord).
 //!
 //! docs/types.md
@@ -15,7 +15,8 @@ mod kind;
 mod ord;
 mod view;
 
-pub(super) use kind::stores_values;
+pub(super) use kind::{stores_values, Kind};
+pub(super) use view::with_bytes;
 
 impl PartialEq for Value {
     fn eq(&self, other: &Self) -> bool {

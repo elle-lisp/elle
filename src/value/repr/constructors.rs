@@ -1,4 +1,4 @@
-// audited: 2026-10-20
+// audited: 2026-12-12
 //! Value constructors for immediate (non-heap) types.
 //!
 //! Heap values are built through the region-and-heap-explicit
@@ -10,9 +10,30 @@
 //! docs/impl/values.md
 //! docs/impl/region/ctx.md
 
-use super::{Value, TAG_CPOINTER, TAG_FLOAT, TAG_INT, TAG_KEYWORD, TAG_SYMBOL};
+use super::{
+    Value, INLINE_MAX, TAG_CPOINTER, TAG_FLOAT, TAG_INT, TAG_KEYWORD, TAG_LEN_SHIFT,
+    TAG_STRING_INLINE, TAG_SYMBOL,
+};
 
 impl Value {
+    /// The inline string over `text`, or `None` when `text` is longer than
+    /// [`INLINE_MAX`] bytes. Every byte past the text is zero, so two equal
+    /// strings are the same 16 bytes (docs/impl/inline.md). Only the string
+    /// constructors call this; a caller with text calls `build::string`.
+    #[inline]
+    pub(crate) fn inline_string(text: &str) -> Option<Self> {
+        let bytes = text.as_bytes();
+        if bytes.len() > INLINE_MAX {
+            return None;
+        }
+        let mut word = [0u8; INLINE_MAX];
+        word[..bytes.len()].copy_from_slice(bytes);
+        Some(Value {
+            tag: TAG_STRING_INLINE | ((bytes.len() as u64) << TAG_LEN_SHIFT),
+            payload: u64::from_ne_bytes(word),
+        })
+    }
+
     // =========================================================================
     // Immediate Value Constructors
     // =========================================================================

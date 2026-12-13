@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-12
 //! The `lower_expr` dispatch: one arm per `HirKind`, then the retains and releases the solver placed at the node.
 //!
 //! docs/impl/lir.md
@@ -37,6 +37,14 @@ impl<'a> Lowerer<'a> {
             HirKind::Int(n) => self.emit_const(ConstRef::Int(*n)),
             HirKind::Float(f) => self.emit_const(ConstRef::Float(*f)),
             HirKind::String(s) => {
+                // A literal that fits is a `Quote` (`HirKind::string_literal`):
+                // materialized here it would allocate nothing, and the release
+                // of its region would name a region no allocation claimed.
+                debug_assert!(
+                    Value::inline_string(s).is_none(),
+                    "a string literal of {} bytes reached lowering as a String",
+                    s.len()
+                );
                 // A string literal is an ordinary allocation (not a pool load):
                 // materialize it fresh into its OWN solver-assigned region. The
                 // region is resolved from `current_hir_id` (this String node),
