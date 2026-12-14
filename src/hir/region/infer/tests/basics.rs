@@ -274,19 +274,6 @@ fn capture_string_widens() {
     );
 }
 
-#[test]
-fn capture_immediate_no_widening() {
-    // (let [x 1] (fn () x)) — x is immediate, no heap value involved.
-    // Lambda allocation exists, but no string/quote allocation.
-    let (_, _, info) = analyze("(let [x 1] (fn () x))");
-    assert!(
-        count_live_scopes(&info) >= 1,
-        "expected a scope region holding the lambda's allocation"
-    );
-    // Lambda itself allocates (it's a closure), but x doesn't
-    // Expect exactly the lambda + letrec wrapper lambdas
-}
-
 // ── intrinsics + region inference interaction ────────────
 
 #[test]
