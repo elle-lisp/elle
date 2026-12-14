@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-14
 ; The runner's residue ledger, part 2 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/impl/jit-medium-instructions.lisp" :residue 0]
@@ -86,7 +86,8 @@
 ["tests/impl/region-break-tail-moved.lisp" :residue 0]
 ["tests/impl/region-break-tail-carry-uaf.lisp" :residue 7]
 ["tests/impl/region-break-transfer.lisp" :residue 0]
-["tests/impl/region-break-transfer-uaf.lisp" :residue 0]
+["tests/impl/region-break-transfer-uaf.lisp" :residue 6001 :note
+ "witness h breaks out of a forever and strands its reassigned slice and the slice's source (#1689)"]
 ["tests/impl/region-bytes-view-uaf.lisp" :residue 2]
 ["tests/impl/region-call-func-position-reread.lisp" :residue 0]
 ["tests/impl/region-call-move-uaf.lisp" :residue 0]
