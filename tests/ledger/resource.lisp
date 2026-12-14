@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-17
+; audited: 2026-12-14
 ; The ledger of tests/impl/resource.lisp: each scenario's net heap objects and its peak, pinned at what the tree reads.
 (producer "tests/impl/resource.lisp")
 ; The byte total the file prints has no row: a page's size is the platform's.
@@ -38,5 +38,7 @@
 ["tco-pair-replace" :peak 2]
 ["string-build-100" :allocs 0]
 ["string-build-100" :peak 1]
+["string-build-long-100" :allocs 0]
+["string-build-long-100" :peak 100]
 ["keyword-build-20" :allocs 0]
 ["keyword-build-20" :peak 1]

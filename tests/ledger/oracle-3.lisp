@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-13
+; audited: 2026-12-14
 ; The ledger of tests/impl/oracle.lisp, part 3: what a probe builds per op, where its rate reads the release of a value it builds.
 (producer "tests/impl/oracle.lisp")
 ; The allocation gauge's live-growth row: a pair per op, dropped at once. A
@@ -39,6 +39,11 @@
 ["read-get-struct" :allocs 1]
 ["read-has-struct" :allocs 1]
 ["read-length" :allocs 1]
+; The long siblings (probe/long.lisp): main's readings, each string over 8
+; bytes.
+["read-long" :allocs 1]
+["mut-string-long" :allocs 2]
+["native-tail-push-string-long" :allocs 3]
 ; The injected abort delivery (probe/abort.lisp).
 ["abort-masked" :allocs 4]
 ["abort-escape" :allocs 7]
