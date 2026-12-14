@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-05
+; audited: 2026-12-14
 ;; Every argument a string operation reads as text takes an @string as well as a string.
 ;; docs/strings.md
 
@@ -8,7 +8,8 @@
 ; ============================================================================
 
 (assert (= (string/find "hello" @"ll") 2) "find takes an @string needle")
-(assert (string/contains? "hello" @"ell") "contains? takes an @string needle")
+(assert (string/contains? "hello, needle" @"lo, needle")
+        "contains? takes an @string needle")
 (assert (string/starts-with? "hello" @"he")
         "starts-with? takes an @string prefix")
 (assert (string/ends-with? "hello" @"lo") "ends-with? takes an @string suffix")
@@ -20,7 +21,7 @@
         "replace takes an @string to put in")
 (assert (= (string/join ["a" "b"] @"-") "a-b") "join takes an @string separator")
 (assert (= (string/join [@"a" "b"] "-") "a-b") "join takes @string parts")
-(assert (has? "hello" @"ell") "has? takes an @string substring")
+(assert (has? "hello, needle" @"lo, needle") "has? takes an @string substring")
 
 ; ============================================================================
 ; The subject

@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-05
+; audited: 2026-12-14
 ; The runner's residue ledger, part 9 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/impl/each-grapheme-ops.lisp" :residue 0]
@@ -37,7 +37,7 @@
 ["tests/lang/string-escapes.lisp" :residue 0]
 ["tests/lang/string-ops.lisp" :residue 0]
 ["tests/lang/string-text.lisp" :residue 2 :note
- "has? freezes an @string needle into its call region, and nothing releases it"]
+ "has? freezes an @string needle over 8 bytes into its call region, and nothing releases it (#1686)"]
 ["tests/lang/string.lisp" :residue 0]
 ["tests/lang/strings.lisp" :residue 0]
 ["tests/lang/struct-apply-orphan.lisp" :residue 0]
