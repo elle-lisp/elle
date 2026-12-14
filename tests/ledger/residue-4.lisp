@@ -96,7 +96,8 @@
 ["tests/impl/region-spawn-recycle.lisp" :residue 0]
 ["tests/impl/region-splice-args.lisp" :residue 0]
 ["tests/impl/region-splice-args-uaf.lisp" :residue 0]
-["tests/impl/region-splice-tail-return.lisp" :residue 0]
+["tests/impl/region-splice-tail-return.lisp" :residue 3 :note
+ "the loop reassigns two top-level vars, which keep their final strings (#1571)"]
 ["tests/impl/region-squelch-discard.lisp" :residue 0]
 ["tests/impl/region-squelch-fiber-uaf.lisp" :residue 0]
 ["tests/impl/region-squelch-nested.lisp" :residue 0]
