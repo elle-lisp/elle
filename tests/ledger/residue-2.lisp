@@ -114,7 +114,8 @@
 ["tests/impl/region-capture-cell-shared-slot-leak.lisp" :residue 0]
 ["tests/impl/region-capture-cell-string-accum-uaf.lisp" :residue 0]
 ["tests/impl/region-captured-return-move-uaf.lisp" :residue 2]
-["tests/impl/region-capture-fuse-uaf.lisp" :residue 1]
+["tests/impl/region-capture-fuse-uaf.lisp" :residue 8 :note
+ "the top-level fold and the top-level let whose captured cell accumulates keep their strings (#1571)"]
 ["tests/impl/region-capture-self-assign-uaf.lisp" :residue 0]
 ["tests/impl/region-cell-alias-after.lisp" :residue 0]
 ["tests/impl/region-cell-alias-branch.lisp" :residue 0]
