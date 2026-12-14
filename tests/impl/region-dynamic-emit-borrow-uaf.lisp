@@ -34,9 +34,8 @@
 ; subject per iteration keeps region ids churning, so a recycled id detonates on its
 ; generation stamp.
 ;
-; Each payload string ends in the 10 bytes `-heap-elem`, so it runs over 8
-; bytes: a shorter string lives in its value and has no page to free
-; (docs/impl/inline.md).
+; Each payload string runs over 8 bytes: a shorter string lives in its value
+; and has no page to free (docs/impl/inline.md).
 
 (def sig :yield)
 
@@ -58,7 +57,7 @@
 
 ; ── (c) STATEMENT position, a captured `let`-local ───────────────────────────
 (defn w-local [n]
-  (let [s (string "local" n "-heap-elem")]
+  (let [s (string "captured" n)]
     (let [inner (fiber/new (fn ()
                              (emit sig s)
                              0) |:yield|)]
@@ -162,15 +161,15 @@
     (assign a (w-module))
     (assign b (w-module-tail))
     (assign c (w-local i))
-    (assign d (w-param-tail (string "param" i "-heap-elem")))
-    (assign e (w-fiber-value (string "value" i "-heap-elem")))
-    (assign f (w-stored (string "stored" i "-heap-elem")))
-    (assign g (w-twice (string "twice" i "-heap-elem")))
-    (assign h (c-literal (string "lit" i "-heap-elem")))
-    (assign k (c-literal-tail (string "littail" i "-heap-elem")))
-    (assign l (c-allocated (string "alloc" i "-heap-elem")))
-    (assign m (c-read (string "read" i "-heap-elem")))
-    (assign n (c-completed (string "done" i "-heap-elem")))
+    (assign d (w-param-tail (string "parameter" i)))
+    (assign e (w-fiber-value (string "fibervalue" i)))
+    (assign f (w-stored (string "container" i)))
+    (assign g (w-twice (string "repeated" i)))
+    (assign h (c-literal (string "literals" i)))
+    (assign k (c-literal-tail (string "tailcall" i)))
+    (assign l (c-allocated (string "allocated" i)))
+    (assign m (c-read (string "readonly" i)))
+    (assign n (c-completed (string "complete" i)))
     ; The witness (f) sink is a module-level container by design; read the stored
     ; borrow back out — it must still be alive — then drain so the driver's own
     ; retention stays flat.
