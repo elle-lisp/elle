@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-14
 ; Leek writes any immediate a ValueConst holds, and a MaterializeConst makes a leaf, an array or one pair from its template.
 ; src/leek/rules.md
 ;
@@ -9,10 +9,10 @@
 ; would run past the struct and the mutable array. One that took a template's
 ; items unread would run past `(1 2)`, whose tail is a second pair, and past
 ; the array and the pair that hold a string. A leek that counted the host
-; value of a leaf would answer 3 for the ArrayMutLen of "abc". A leek that
-; kept one template in two regions would read the two leaves of `leaf-equals`
-; back as one, and report the other unreached. A leek with no copy of a leaf
-; would raise the host's error in `leaf-paired`.
+; value of a leaf would answer the length of `text` for its ArrayMutLen. A
+; leek that kept one template in two regions would read the two leaves of
+; `leaf-equals` back as one, and report the other unreached. A leek with no
+; copy of a leaf would raise the host's error in `leaf-paired`.
 
 (def {:const-of const-of
       :expect-run expect-run
@@ -35,13 +35,16 @@
   (expect-run (leek [(function [(make-block 0 [(value-of 0 v)] (ret 0))])]) v []
               (string "a ValueConst of the immediate " v)))
 
-(each [template read want what] in [["abc" (kind-of :type-of 1 0) :string
+; A template of this text makes a leaf.
+(def text "abc, a leaf of text")
+
+(each [template read want what] in [[text (kind-of :type-of 1 0) :string
                                      "the type of a string template"]
-                                    ["abc" (kind-of :is-string 1 0) true
+                                    [text (kind-of :is-string 1 0) true
                                      "a string template is a string"]
-                                    ["abc" (kind-of :is-bytes 1 0) false
+                                    [text (kind-of :is-bytes 1 0) false
                                      "a string template is no bytes"]
-                                    ["abc" (kind-of :array-mut-len 1 0) 0
+                                    [text (kind-of :array-mut-len 1 0) 0
                                      "a leaf is no array"]
                                     [(bytes 1 2) (kind-of :type-of 1 0) :bytes
                                      "the type of a bytes template"]
@@ -58,8 +61,8 @@
   (expect-run (leek [(template-reader template read)]) want [] what))
 
 (each [template reason what] in [['(1 2) :no-rule "a list of two pairs"]
-                                 [["s"] :no-rule "an array that holds a string"]
-                                 [(pair "s" nil) :no-rule
+                                 [[text] :no-rule "an array that holds a string"]
+                                 [(pair text nil) :no-rule
                                   "a pair that holds a string"]
                                  [{:a 1} :no-rule "a struct"]
                                  [@[1] :no-rule "a mutable array"]
@@ -70,7 +73,7 @@
 
 (def unfreed
   (function [(make-block 0
-                         [(template-of 0 "abc")  ; 0  s, region 0
+                         [(template-of 0 text)  ; 0  s, region 0
                           (const-of 1 nil)]  ; 1
                          (ret 1))]))  ; 2
 (expect-run (leek [unfreed]) nil

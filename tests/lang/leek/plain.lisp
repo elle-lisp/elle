@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-14
 ; The clean units of leek's tests that read a region by a kind whose result is an immediate: leek gives each of them no verdict.
 ; src/leek/plant.md
 ; tests/lang/overview.md
@@ -67,11 +67,13 @@
                             (const-of 1 nil)]  ; 3
                            (ret 1))]))  ; 4
 
+  (def text "abc, a leaf of text")
+
   (defn text-compare [op other]
-    "A function that returns what the Compare OP gives for the string abc and
-   the string OTHER, each a leaf of its own."
+    "A function that returns what the Compare OP gives for `text` and the
+   string OTHER, each a leaf of its own."
     (function [(make-block 0
-                           [(template-of 0 "abc")  ; 0  s, region 0
+                           [(template-of 0 text)  ; 0  s, region 0
                             (template-of 1 other)  ; 1  t, region 1
                             (op-of :compare 2 op 0 1)  ; 2
                             (release 0)  ; 3
@@ -97,5 +99,6 @@
    :equal-inside equal-inside
    :same same
    :src-reader src-reader
+   :text text
    :text-compare text-compare
    :twins twins})
