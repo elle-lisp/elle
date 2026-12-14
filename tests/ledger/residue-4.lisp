@@ -48,7 +48,8 @@
 ["tests/impl/region-or-tail-move-borrow-uaf.lisp" :residue 0]
 ["tests/impl/region-outgoing-edge-table.lisp" :residue 0]
 ["tests/impl/region-pair-edge-leak.lisp" :residue 0]
-["tests/impl/region-pair-heap-content-uaf.lisp" :residue 601]
+["tests/impl/region-pair-heap-content-uaf.lisp" :residue 1001 :note
+ "the top-level cursor that walks the chain keeps the whole chain (#1571)"]
 ["tests/impl/region-pop-tail-moves-out-uaf.lisp" :residue 0]
 ["tests/impl/region-pop-wrapper-types.lisp" :residue 0]
 ["tests/impl/region-port-write-effect.lisp" :residue 0]
