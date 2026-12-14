@@ -44,10 +44,12 @@
 ["tests/impl/region-native-result-leak.lisp" :residue 0]
 ["tests/impl/region-native-tail-compound-leak.lisp" :residue 0]
 ["tests/impl/region-native-tail-moved-leak.lisp" :residue 0]
-["tests/impl/region-native-tail-moved-uaf.lisp" :residue 0]
+["tests/impl/region-native-tail-moved-uaf.lisp" :residue 6 :note
+ "the loop reassigns five top-level vars, which keep their final strings (#1571)"]
 ["tests/impl/region-native-tail-move.lisp" :residue 0]
 ["tests/impl/region-native-tail-mutual-cycle-uaf.lisp" :residue 0]
-["tests/impl/region-native-tail-return-uaf.lisp" :residue 0]
+["tests/impl/region-native-tail-return-uaf.lisp" :residue 4 :note
+ "the loop reassigns three top-level vars, which keep their final strings (#1571)"]
 ["tests/impl/region-or-tail-move-borrow-uaf.lisp" :residue 0]
 ["tests/impl/region-outgoing-edge-table.lisp" :residue 0]
 ["tests/impl/region-pair-edge-leak.lisp" :residue 0]
