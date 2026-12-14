@@ -21,7 +21,8 @@
  "the loop that reassigns the top-level acc keeps its final value (#1571)"]
 ["tests/impl/region-map-indexed-fuse-uaf.lisp" :residue 0]
 ["tests/impl/region-match-bind-loop.lisp" :residue 0]
-["tests/impl/region-match-bind-loop-uaf.lisp" :residue 3]
+["tests/impl/region-match-bind-loop-uaf.lisp" :residue 5 :note
+ "w-capture tail-calls the closure it assigned to a var, which strands that closure and its string (#1704)"]
 ["tests/impl/region-match-dead-arm-leak.lisp" :residue 0]
 ["tests/impl/region-match-dispatch-store-leak.lisp" :residue 0]
 ["tests/impl/region-match-rest-tail-move-uaf.lisp" :residue 0]

@@ -7,9 +7,9 @@
 ; reads its rest list, so the list takes one region. Every element is a heap
 ; value in a region of its own: a string over 8 bytes, because a shorter one
 ; lives in its value (docs/impl/inline.md). Some are passed twice, and the
-; caller reads each result after the list is gone. Counterfactual: a list region whose free
-; releases an element it does not count, or a cell freed before its last read,
-; faults here. The loop runs past the JIT threshold, so both tiers build lists.
+; caller reads each result after the list is gone. Counterfactual: a list
+; region whose free releases an element it does not count, or a cell freed
+; before its last read, faults here. The loop runs past the JIT threshold, so both tiers build lists.
 
 (defn first-of [& xs]
   "first, which answers an element."
