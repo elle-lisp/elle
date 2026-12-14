@@ -1,3 +1,12 @@
+// audited: 2026-12-14
+//! The capture, fiber and native-store facets: which bindings each marks as leaving their activation.
+//!
+//! Each string literal runs over 8 bytes. A shorter one is an immediate with no
+//! region, so a binding that held it would name no live value
+//! (docs/impl/inline.md).
+//!
+//! docs/impl/escape.md
+
 use super::*;
 
 /// The tightened capture facet (precision-point-3, applied transitively): a
@@ -12,7 +21,7 @@ use super::*;
 /// escape.
 #[test]
 fn capture_by_called_in_place_closure_does_not_escape() {
-    let src = "(def make (fn () (let [up \"x\"] \
+    let src = "(def make (fn () (let [up \"x-heap-elem\"] \
                    (let [inner (fn () (length up))] \
                      (let [wrap (fn () (inner))] (wrap))))))";
     let (hir, arena, escape) = escape_of(src);
@@ -48,7 +57,7 @@ fn capture_by_called_in_place_closure_does_not_escape() {
 /// reaches `p`.
 #[test]
 fn capture_consumer_escapes_upvalues_of_escaping_closures() {
-    let src = "(def make (fn () (let [p \"x\"] (let [c (fn () (length p))] c))))";
+    let src = "(def make (fn () (let [p \"x-heap-elem\"] (let [c (fn () (length p))] c))))";
     let (hir, arena, cc) = compile_with_cc(src);
     let escape = analyze_escape(&hir, &arena, &cc);
 
@@ -79,7 +88,7 @@ fn capture_consumer_escapes_upvalues_of_escaping_closures() {
 /// and fail here).
 #[test]
 fn lexical_capture_is_not_escape() {
-    let src = "(def f (fn () (let [p \"x\"] (let [c (fn () (length p))] (c)))))";
+    let src = "(def f (fn () (let [p \"x-heap-elem\"] (let [c (fn () (length p))] (c)))))";
     let (hir, arena, cc) = compile_with_cc(src);
     let escape = analyze_escape(&hir, &arena, &cc);
 
@@ -107,7 +116,7 @@ fn lexical_capture_is_not_escape() {
 /// (`handle_emit` increfs at runtime), so it is verified structurally.
 #[test]
 fn fiber_emit_value_escapes() {
-    let src = "(fiber/new (fn () (let [s \"x\"] (yield s) 0)) |:yield|)";
+    let src = "(fiber/new (fn () (let [s \"x-heap-elem\"] (yield s) 0)) |:yield|)";
     let (hir, arena, cc) = compile_with_cc(src);
     let escape = analyze_escape(&hir, &arena, &cc);
 
@@ -153,7 +162,7 @@ fn fiber_emit_value_escapes() {
 /// stored-borrowed-param divergence), which is a separate concern.
 #[test]
 fn native_store_arg_escapes_send_message_not_channel() {
-    let src = "(def f (fn (c) (let [m \"hi\"] (chan/send c m))))";
+    let src = "(def f (fn (c) (let [m \"hi-heap-elem\"] (chan/send c m))))";
     let mut symbols = crate::symbol::SymbolTable::new();
     let (hir, arena) = compile_fhir(src, &mut symbols);
     let meta = crate::primitives::build_primitive_meta(&mut symbols);
@@ -183,7 +192,7 @@ fn native_store_spec() {
     // chan/send stores+sends the message (arg 1): `m` escapes its activation; the
     // channel `c` (arg 0) is the target, not a source.
     assert_binding_escape(
-        "(def f (fn (c) (let [m \"hi\"] (chan/send c m))))",
+        "(def f (fn (c) (let [m \"hi-heap-elem\"] (chan/send c m))))",
         &[("m", true, false), ("c", false, false)],
     );
     // chan/recv is Fresh — its argument is not stored.
@@ -192,7 +201,7 @@ fn native_store_spec() {
     // the `body` *binding* does not escape. But `body`'s own body IS `s`, so `s`
     // flows to that closure's tail and return-escapes (independent of fiber/new).
     assert_binding_escape(
-        "(def f (fn () (let [s \"x\"] (let [body (fn () s)] (fiber/new body |:yield|)))))",
+        "(def f (fn () (let [s \"x-heap-elem\"] (let [body (fn () s)] (fiber/new body |:yield|)))))",
         &[("s", true, true), ("body", false, false)],
     );
     // fiber/resume declares `Delivers { args: [1] }`: the resume value is installed
@@ -202,7 +211,7 @@ fn native_store_spec() {
     // delivery TARGET, not a source, so it does not escape — the same positive /
     // negative pair `chan/send` makes above.
     assert_binding_escape(
-        "(def f (fn (fb) (let [v \"hi\"] (fiber/resume fb v))))",
+        "(def f (fn (fb) (let [v \"hi-heap-elem\"] (fiber/resume fb v))))",
         &[("v", true, false), ("fb", false, false)],
     );
 }
