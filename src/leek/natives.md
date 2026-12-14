@@ -1,6 +1,6 @@
 # A native in leek
 
-<!-- audited: 2026-12-02 -->
+<!-- audited: 2026-12-14 -->
 
 Leek runs a Call of a native on copies of its arguments, checks the call against the native's `:spec`, and keeps what the `:spec` says.
 
@@ -51,7 +51,7 @@ Leek stops with `:bad-spec` where the call does not fit the `:spec`:
 | The `:spec` says | The call fits when |
 |------------------|--------------------|
 | an immediate result | the result is an immediate |
-| a fresh result | the result is new, and mutable exactly where `:mutable` says so; each copy it holds is reached from an argument at a `:returned` or a `[:stored :result]` parameter |
+| a fresh result | the result is an inline string, or the result is new, and mutable exactly where `:mutable` says so; each copy it holds is reached from an argument at a `:returned` or a `[:stored :result]` parameter |
 | `[:itself i]` | the result is argument `i` |
 | an alias | the result is an immediate, or a copy reached from an argument at a `:returned` parameter |
 | no parameter stored into `[:param j]` | the copy of argument `j` holds what it held before the call |
@@ -73,14 +73,14 @@ Leek keeps of a call that fits what its `:spec` says:
 | The `:spec` says | What leek does |
 |------------------|----------------|
 | a parameter stored into `[:param j]` | writes the copy of argument `j` back into its region, and moves nothing |
-| a fresh result | makes a region that holds the native's result, and gives it to the fiber: a pair, or an array, a struct or a set, mutable or not, over its items; or a leaf of a string or bytes, mutable or not |
+| a fresh result | writes an inline string as it is. For any other result, makes a region that holds it, and gives it to the fiber: a pair, or an array, a struct or a set, mutable or not, over its items; or a leaf of a string or bytes, mutable or not |
 | `[:itself i]` | writes argument `i` |
 | an alias or an immediate result | writes the native's result |
 
 A fresh result of any other type, as a box, stops leek with `:no-rule`. So
 does a new value inside a fresh result, because a region holds one value:
-`(list 1 2)` makes two pairs, `struct` and `@struct` each copy a string key or
-an array key into their own value, and `set` copies a mutable element into an
+`(list 1 2)` makes two pairs, `struct` and `@struct` each copy a string key that
+is no inline string, or an array key, into their own value, and `set` copies a mutable element into an
 immutable one.
 
 A native whose result lies over the memory of an argument names that

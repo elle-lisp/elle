@@ -1,6 +1,6 @@
 # The rules of leek
 
-<!-- audited: 2026-12-02 -->
+<!-- audited: 2026-12-14 -->
 
 What a rule of leek is, the step it runs on, the effect it answers, and what the rule of each kind does.
 
@@ -112,11 +112,12 @@ region holds:
 
 | `:template` | The value of the region |
 |-------------|-------------------------|
-| a string or bytes | a leaf: a copy of the template that no other region holds |
+| a string whose copy is no inline string, or bytes | a leaf: a copy of the template that no other region holds |
 | an array of immediates | an array of those elements |
 | a pair of two immediates, as the list `(1)` | a pair of the two |
+| a string of 8 bytes or fewer that the host holds on the heap, as `with-traits` makes | none: leek stops with `:no-rule`, because its copy is an inline string, which no region can hold |
 | any other heap value | none: leek stops with `:no-rule`, because the template holds a second heap value, or a value leek has no shape for |
-| an immediate | none: leek stops with `:bad-operand` |
+| an immediate, an inline string included | none: leek stops with `:bad-operand` |
 
 The first ValueConst of a heap constant reads the constant as a template, by
 the rows above. So the region of a constant holds a copy of it, and a constant

@@ -1,6 +1,6 @@
 # Leek
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-14 -->
 
 Leek runs a unit of the region IR on regions it holds as data, and reports each step where the run breaks a memory invariant.
 
@@ -82,10 +82,17 @@ the step makes: a pair, an array, a struct or a set, mutable or not, a closure,
 a cell, a fiber value or a leaf. The items of a struct, mutable or not, are
 each key, then that key's value, in the order of the host's struct, and the
 items of a set are its elements in the host's order. A leaf is one host value
-that holds no item, and that leek reads whole: a string or bytes, mutable or
-not, or the error value of a raise ([fibers](fibers.md)). A
-pointer is `[:heap n]`, where `n` numbers the regions in the order the run
-makes them. No immediate is an array, so no pointer reads as an immediate.
+that holds no item, and that leek reads whole: a string that is no inline
+string, bytes, each mutable or not, or the error value of a raise
+([fibers](fibers.md)). A pointer is `[:heap n]`, where `n` numbers the regions
+in the order the run makes them. No immediate is an array, so no pointer reads
+as an immediate.
+
+An inline string lives in its value ([inline strings](../../docs/impl/inline.md)),
+so it is an immediate, and no step makes a region for it. It has no identity,
+so two equal inline strings are one value. Leek knows an inline string as a
+string that is `%identical?` to a copy of itself. A short string that the host
+holds on the heap fails that test, so it stays a leaf.
 
 Each region has an owner: the first fiber, the region of a container or of a
 fiber value, or the outside ([the memory model](../../docs/spec/memory.md)).
