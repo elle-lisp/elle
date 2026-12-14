@@ -2,6 +2,11 @@
 ; audited: 2026-12-14
 ; The runner's residue ledger, part 5 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
+["tests/impl/region-tail-frame-exit-uaf.lisp" :residue 4682 :note
+ "witness e13 assigns its closure to a top-level var, which keeps every closure it displaces (#1571)"]
+["tests/impl/region-tail-late-mint-uaf.lisp" :residue 0]
+["tests/impl/region-tail-late-mint-unmint.lisp" :residue 0]
+["tests/impl/region-tail-let-borrow-uaf.lisp" :residue 0]
 ["tests/impl/region-tail-merged-pair-uaf.lisp" :residue 4]
 ["tests/impl/region-tail-move-arg.lisp" :residue 0]
 ["tests/impl/region-tail-move-borrow-uaf.lisp" :residue 0]
@@ -20,6 +25,7 @@
 ["tests/impl/region-tail-operand-retained-uaf.lisp" :residue 0]
 ["tests/impl/region-tail-repeated-arg-uaf.lisp" :residue 0]
 ["tests/impl/region-tail-signal-exit.lisp" :residue 0]
+["tests/impl/region-tailloop-uniqueness.lisp" :residue 0]
 ["tests/impl/region-tail-signal-exit-uaf.lisp" :residue 0]
 ["tests/impl/region-take-while-fuse-uaf.lisp" :residue 0]
 ["tests/impl/region-template-payload.lisp" :residue 0]
