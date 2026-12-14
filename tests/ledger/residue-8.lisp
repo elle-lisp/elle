@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-14
 ; The runner's residue ledger, part 8 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/lang/operators.lisp" :residue 0]
@@ -126,13 +126,15 @@
 ["tests/lang/leek-twice.lisp" :residue 0]
 ["tests/lang/leek-kinds.lisp" :residue 7]
 ["tests/lang/leek-natives.lisp" :residue 0]
-["tests/lang/leek-refusals.lisp" :residue 174]
+["tests/lang/leek-refusals.lisp" :residue 175 :note
+ "leek's inline? is a module-level closure, which teardown leaves alive"]
 ["tests/lang/leek-closures.lisp" :residue 0]
 ["tests/lang/leek-frames.lisp" :residue 0]
 ["tests/lang/leek-moves.lisp" :residue 4]
 ["tests/lang/leek-run.lisp" :residue 0]
 ["tests/lang/cases.lisp" :residue 0]
-["tests/lang/leek-plant.lisp" :residue 7752]
+["tests/lang/leek-plant.lisp" :residue 7759 :note
+ "the strings lengthened past 8 bytes are constants with regions"]
 ["tests/lang/leek-cells.lisp" :residue 58]
 ["tests/lang/leek-plain.lisp" :residue 7]
 ["tests/lang/leek-types.lisp" :residue 15]
@@ -146,7 +148,9 @@
 ["tests/lang/leek-declared.lisp" :residue 0]
 ["tests/lang/leek-fibers.lisp" :residue 169]
 ["tests/lang/leek-raise.lisp" :residue 73]
-["tests/lang/leek-structs.lisp" :residue 109]
+["tests/lang/leek-structs.lisp" :residue 110 :note
+ "leek's inline? is a module-level closure, which teardown leaves alive"]
 ["tests/lang/leek-entries.lisp" :residue 261]
-["tests/lang/leek-shapes.lisp" :residue 135]
+["tests/lang/leek-shapes.lisp" :residue 141 :note
+ "the strings lengthened past 8 bytes are constants with regions, and leek's inline? is a module-level closure"]
 ["tests/impl/leek-lowered.lisp" :residue 3]

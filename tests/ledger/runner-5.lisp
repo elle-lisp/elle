@@ -3,6 +3,7 @@
 ; The runner's charge ledger, part 5 of 5: the objects each file's second run in-process leaves live in the runner's heap.
 (producer "elle test")
 ["tests/impl/each-grapheme-ops.lisp" :objects 0]
+["tests/impl/leek-inline.lisp" :objects 0]
 ["tests/impl/leek-lowered.lisp" :objects 0]
 ["tests/impl/region-break-tail-moved.lisp" :objects 0]
 ["tests/impl/region-refused-call-args.lisp" :objects 0]

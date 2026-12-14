@@ -3,6 +3,7 @@
 ; The runner's residue ledger, part 9 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/impl/each-grapheme-ops.lisp" :residue 0]
+["tests/impl/leek-inline.lisp" :residue 0]
 ["tests/impl/string-walk-linear.lisp" :residue 0]
 ["tests/impl/string-walk-pages.lisp" :residue 0]
 ["tests/lang/assert.lisp" :residue 0]
