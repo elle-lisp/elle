@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-14
 //! Def-use chains over HIR, and the origin of the value each node produces.
 //!
 //! One forward walk over the tree builds three tables:
@@ -29,8 +29,8 @@ pub enum ValueOrigin {
     Binding(Binding),
     /// Opaque result of a call or an `eval`
     CallResult,
-    /// A lambda, string literal, compound or heap quote, `MakeCell`, or
-    /// allocating intrinsic
+    /// A lambda, a string literal over 8 bytes, a compound or heap quote, a
+    /// `MakeCell`, or an allocating intrinsic
     Allocation,
     /// deref-cell (value unknown statically)
     CellDeref,
@@ -114,8 +114,9 @@ impl DefUseBuilder {
 
             // Allocations
             HirKind::String(_) | HirKind::QuoteConst(_) => ValueOrigin::Allocation,
-            // `Quote` holds an immediate (`'5`, `'foo`) or, on the
-            // macro-hygiene path alone, a pre-baked heap syntax object.
+            // `Quote` holds an immediate (`'5`, `'foo`, a string literal of 8
+            // bytes or fewer) or, on the macro-hygiene path alone, a pre-baked
+            // heap syntax object.
             HirKind::Quote(v) => {
                 if v.is_heap() {
                     ValueOrigin::Allocation
