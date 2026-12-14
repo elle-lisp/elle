@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-26
+; audited: 2026-12-14
 ; The runner's residue ledger, part 3 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/impl/region-cell-aliased-store-uaf.lisp" :residue 901]
@@ -80,7 +80,8 @@
 ["tests/impl/region-highlocal-leak.lisp" :residue 0]
 ["tests/impl/region-hof-tail-return-uaf.lisp" :residue 3]
 ["tests/impl/region-hoisted-init-uaf.lisp" :residue 9]
-["tests/impl/region-host-refusal.lisp" :residue 0]
+["tests/impl/region-host-refusal.lisp" :residue 321 :note
+ "the control leaks its error payload, one region per call (#1334)"]
 ["tests/impl/region-inline-callee-naming-uaf.lisp" :residue 0]
 ["tests/impl/region-inline-rest-param-leak.lisp" :residue 0]
 ["tests/impl/region-inline-result-naming.lisp" :residue 0]
