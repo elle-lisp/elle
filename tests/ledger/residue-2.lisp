@@ -90,7 +90,8 @@
  "witness h breaks out of a forever and strands its reassigned slice and the slice's source (#1689)"]
 ["tests/impl/region-bytes-view-uaf.lisp" :residue 2]
 ["tests/impl/region-call-func-position-reread.lisp" :residue 0]
-["tests/impl/region-call-move-uaf.lisp" :residue 0]
+["tests/impl/region-call-move-uaf.lisp" :residue 41 :note
+ "shape 2 asserts on a field of a caught error bound to e, which shadows math/e (#1702)"]
 ["tests/impl/region-call-result-alias-uaf.lisp" :residue 0]
 ["tests/impl/region-call-traffic.lisp" :residue 0]
 ["tests/impl/region-capability-denial-resume-leak.lisp" :residue 2]
