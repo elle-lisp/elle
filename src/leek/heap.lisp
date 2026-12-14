@@ -1,6 +1,6 @@
 (elle/epoch 22)
 ; audited: 2026-12-14
-; Leek's regions: making one per allocation or constant, the Move that changes its owner, and freeing it with what it owns.
+; Leek's regions: making one per allocation or constant, the owner of each, and freeing it with what it owns.
 ; src/leek/overview.md
 
 (fn []
@@ -49,16 +49,6 @@
   (defn outside? [heap n]
     "Whether the outside owns the region N."
     (= :outside (get (region-at heap n) :owner)))
-
-  (defn owned-by? [heap r n]
-    "Whether the chain of owners of the region R reaches the region N. The
-     chain ends at the fiber or at the outside."
-    (cond
-      (= r n) true
-      (nil? (get (region-at heap r) :owner)) false
-      (outside? heap r) false
-      true
-        (owned-by? heap (get (region-at heap r) :owner) n)))
 
   (defn constant-of [heap host]
     "The pointer to the region of the constant HOST, or nil before its first
@@ -133,51 +123,6 @@
       (let-go heap))
     (put region :items (freeze items)))
 
-  (defn holds? [heap n v]
-    "Whether the value of the region N holds the pointer V among its items."
-    (among? (get (region-at heap n) :items) v))
-
-  (defn move-into [heap v c]
-    "Run a Move of V into the container C, and answer whether the moves
-     document accepts it. A Move of an immediate changes nothing."
-    (def r (when (pointer? v) (region-at heap (get v 1))))
-    (cond
-      (nil? r) true
-      (not (= (get heap :running) (get r :owner))) false
-      (not (pointer? c)) false
-      (owned-by? heap (get c 1) (get v 1)) false
-      true
-        (begin
-          (put r :owner (get c 1))
-          true)))
-
-  (defn fiber? [heap o]
-    "Whether the owner O is a fiber: nil for the first, or a fiber value's region."
-    (or (nil? o) (and (number? o) (= :fiber (get (region-at heap o) :shape)))))
-
-  (defn move-out [heap v]
-    "Run a Move of V to the running fiber, and answer whether leek accepts it.
-     A Move of an immediate, or of a value that fiber owns, changes nothing.
-     The fiber takes no value from the outside or from the first fiber. From
-     a fiber value it takes the payload, which the Move writes nil over, or a
-     value the fiber value owns and no longer holds."
-    (def r (when (pointer? v) (region-at heap (get v 1))))
-    (def o (when r (get r :owner)))
-    (defn take []
-      (put r :owner (get heap :running))
-      true)
-    (cond
-      (nil? r) true
-      (= (get heap :running) o) true
-      (= :outside o) false
-      (nil? o) false
-      (and (fiber? heap o) (among? [(get (items-of heap [:heap o]) 1)] v))
-        (begin
-          (store heap [:heap o] [(get (items-of heap [:heap o]) 0) nil])
-          (take))
-      (holds? heap o v) false
-      true (take)))
-
   (defn doomed [heap n]
     "The numbers of the region N and of each region its free frees: each region
      N owns, but one that N's fiber has freed where N is a fiber value that is
@@ -229,10 +174,9 @@
    :alloc-leaf alloc-leaf
    :host-of host-of
    :store-leaf store-leaf
+   :among? among?
    :store store
    :outside? outside?
    :constant-of constant-of
    :give-outside give-outside
-   :move-into move-into
-   :move-out move-out
    :free free})
