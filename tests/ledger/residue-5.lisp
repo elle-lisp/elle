@@ -29,7 +29,8 @@
 ["tests/impl/region-toplevel-init-release.lisp" :residue 0]
 ["tests/impl/region-toplevel-literal.lisp" :residue 0]
 ["tests/impl/region-toplevel-mutable-reassign.lisp" :residue 8]
-["tests/impl/region-toplevel-reassign-loop.lisp" :residue 230]
+["tests/impl/region-toplevel-reassign-loop.lisp" :residue 231 :note
+ "the gauge chain keeps every prior by design, and each top-level cell keeps its final value (#1571)"]
 ["tests/impl/region-toplevel-reassign-thunk-uaf.lisp" :residue 8]
 ["tests/impl/region-traits-capture-adopt-uaf.lisp" :residue 0]
 ["tests/impl/region-traits-table-uaf.lisp" :residue 0]
