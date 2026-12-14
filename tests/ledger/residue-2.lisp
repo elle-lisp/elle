@@ -14,8 +14,10 @@
 ["tests/impl/jit-selfcall-cost.lisp" :residue 0]
 ["tests/impl/jit-selfcall-squelch.lisp" :residue 0]
 ["tests/impl/jit-selfcall-tail.lisp" :residue 0]
-["tests/impl/jit-self-tail-bind-guardfree.lisp" :residue 20]
-["tests/impl/jit-self-tail-bind.lisp" :residue 20]
+["tests/impl/jit-self-tail-bind-guardfree.lisp" :residue 82 :note
+ "each self tail call of grow strands the cell of its celled heap string (#1502)"]
+["tests/impl/jit-self-tail-bind.lisp" :residue 82 :note
+ "each self tail call of grow strands the cell of its celled heap string (#1502)"]
 ["tests/impl/jit-stats.lisp" :residue 0]
 ["tests/impl/jit-stdlib-walks.lisp" :residue 189]
 ["tests/impl/jit-string-const.lisp" :residue 0]
