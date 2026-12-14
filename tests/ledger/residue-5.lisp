@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-14
 ; The runner's residue ledger, part 5 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/impl/region-tail-merged-pair-uaf.lisp" :residue 4]
@@ -7,7 +7,8 @@
 ["tests/impl/region-tail-move-borrow-uaf.lisp" :residue 0]
 ["tests/impl/region-tail-move-toplevel-uaf.lisp" :residue 0]
 ["tests/impl/region-tail-operand-arm.lisp" :residue 0]
-["tests/impl/region-tail-operand-bound-uaf.lisp" :residue 301]
+["tests/impl/region-tail-operand-bound-uaf.lisp" :residue 1801 :note
+ "u3, u4, u5 and u9 read the parameter after the binder and u6 borrows out of it, so the rule releases none (#1606)"]
 ["tests/impl/region-tail-operand-bound.lisp" :residue 0]
 ["tests/impl/region-tail-operand-arm-uaf.lisp" :residue 0]
 ["tests/impl/region-tail-operand-arm-uaf-syncjit.lisp" :residue 0]
