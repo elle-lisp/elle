@@ -88,7 +88,8 @@
 ["tests/impl/region-break-transfer.lisp" :residue 0]
 ["tests/impl/region-break-transfer-uaf.lisp" :residue 6001 :note
  "witness h breaks out of a forever and strands its reassigned slice and the slice's source (#1689)"]
-["tests/impl/region-bytes-view-uaf.lisp" :residue 2]
+["tests/impl/region-bytes-view-uaf.lisp" :residue 67 :note
+ "the top-level each over the 64 views keeps its list and the views (#1571)"]
 ["tests/impl/region-call-func-position-reread.lisp" :residue 0]
 ["tests/impl/region-call-move-uaf.lisp" :residue 41 :note
  "shape 2 asserts on a field of a caught error bound to e, which shadows math/e (#1702)"]
