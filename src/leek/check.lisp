@@ -1,10 +1,11 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# Reading back a native's call in leek: the region a host value is the copy of, and whether what the native answered and stored fits its :spec.
-# src/leek/natives.md
+(elle/epoch 22)
+; audited: 2026-12-14
+; Reading back a native's call in leek: the region a host value is the copy of, and whether what the native answered and stored fits its :spec.
+; src/leek/natives.md
 
 (fn []
   (def {:pointer? pointer?
+        :inline? inline?
         :immediate? immediate?
         :items-of items-of
         :shape-of shape-of
@@ -103,13 +104,15 @@
       (match (get spec :result)
         :immediate (immediate? r)
         :fresh
-          (and (not (immediate? r)) (nil? (region-of copies r))
-               (= (get spec :mutable) (mutable? r))
-               (let [roots (handed (fn [mode]
-                                     (or (= :returned mode)
-                                       (= [:stored :result] mode))))]
-                 (all? (fn [x] (or (nil? (region-of copies x)) (from? x roots)))
-                       (parts r))))
+          (or (inline? r)
+              (and (not (immediate? r)) (nil? (region-of copies r))
+                   (= (get spec :mutable) (mutable? r))
+                   (let [roots (handed (fn [mode]
+                                         (or (= :returned mode)
+                                           (= [:stored :result] mode))))]
+                     (all? (fn [x]
+                             (or (nil? (region-of copies x)) (from? x roots)))
+                           (parts r)))))
         [:itself i] (%identical? r (argument i))
         :alias
           (or (immediate? r) (from? r (handed (fn [mode] (= :returned mode)))))

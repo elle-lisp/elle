@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-14
 ; Leek's regions: making one per allocation or constant, the Move that changes its owner, and freeing it with what it owns.
 ; src/leek/overview.md
 
@@ -14,10 +14,16 @@
     "Whether V is a pointer, [:heap n], and not an immediate."
     (and (array? v) (= :heap (get v 0))))
 
+  (defn inline? [x]
+    "Whether X is an inline string: a string with no identity, so that a copy
+     of it is X itself."
+    (and (string? x) (not (mutable? x)) (%identical? x (freeze (thaw x)))))
+
   (defn immediate? [x]
-    "Whether X is an immediate: no heap value of the subject's."
+    "Whether X is an immediate: no heap value of the subject's. An inline
+     string is one."
     (or (nil? x) (= () x) (boolean? x) (number? x) (symbol? x) (keyword? x)
-        (native-fn? x)))
+        (native-fn? x) (inline? x)))
 
   (defn region-at [heap n]
     "The region numbered N."
@@ -210,6 +216,7 @@
   {:make-heap make-heap
    :regions-of regions-of
    :pointer? pointer?
+   :inline? inline?
    :immediate? immediate?
    :region-at region-at
    :note note
