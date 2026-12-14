@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-14
 ; The runner's residue ledger, part 4 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/impl/region-jit-tail-suspend.lisp" :residue 0]
@@ -73,7 +73,8 @@
 ["tests/impl/region-return-arm-escape-leak.lisp" :residue 0]
 ["tests/impl/region-return-coalesce.lisp" :residue 0]
 ["tests/impl/region-scope.lisp" :residue 0]
-["tests/impl/region-search-fuse-uaf.lisp" :residue 3]
+["tests/impl/region-search-fuse-uaf.lisp" :residue 168 :note
+ "each prefixed find strands its earlier transforms (#1703), and a top-level search keeps its accumulator (#1571)"]
 ["tests/impl/region-selfrec-captured-tail-release.lisp" :residue 0]
 ["tests/impl/region-selfrec-dead-arm-leak.lisp" :residue 0]
 ["tests/impl/region-selfrec-fiber-release.lisp" :residue 0]
