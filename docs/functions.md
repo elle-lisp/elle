@@ -1,6 +1,6 @@
 # Functions
 
-<!-- audited: 2026-11-22 -->
+<!-- audited: 2026-12-14 -->
 
 How to make, call, compose and inspect functions, and how deep recursion may go.
 
@@ -77,14 +77,15 @@ is a compile error.
 ## Calling a value
 
 A call accepts a function or a parameter, and a collection is often callable
-as sugar over an accessor. A call whose callee is an immediate known at compile
-time is a compile error: a literal nil, `()`, boolean, number or keyword, a
-quoted symbol, or an immutable binding to one. Any other callee is checked
-when the call runs.
+as sugar over an accessor. A call is a compile error when its callee is known
+at compile time to be nil, `()`, a boolean, a number, a keyword or a symbol.
+The callee may be a literal, a quoted value, or an immutable binding to one.
+Any other callee is checked when the call runs.
 
 ```lisp
 (assert (= 1 ({:a 1} :a)) "a struct call reads a field")
 (assert (|1 2| 1) "a set call tests membership")
+(assert (= "b" ("abc" 1)) "a string call reads a grapheme")
 
 (defn compiles? [form] (first (protect (eval form))))
 (assert (not (compiles? '(fn [] (:k 3)))) "a keyword callee does not compile")
