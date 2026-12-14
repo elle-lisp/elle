@@ -45,8 +45,8 @@
 ; Every witness reads the subject's HEAP contents after the branch, through a
 ; chain long enough that an over-early free faults rather than reading stale but
 ; still-mapped bytes. A fresh subject per iteration keeps region ids churning so
-; a freed region is recycled under the reader. Each string ends in the 10 bytes
-; `-heap-elem`, so it runs over 8 bytes and is a heap link in that chain: a
+; a freed region is recycled under the reader. Each string starts with
+; `allocated `, so it runs over 8 bytes and is a heap link in that chain: a
 ; shorter string lives in its value (docs/impl/inline.md).
 
 ; ── witnesses: a value live-in to a branch survives its later use ─────────────
@@ -55,9 +55,9 @@
 ; it, so the moved release must land after the read that consumes the branch.
 (defn w-result (i t)
   (let [r (match t
-            :a (list (string "p" i "-heap-elem") i)
-            :b (list (string "q" i "-heap-elem") i)
-            _ (list (string "r" i "-heap-elem") i))]
+            :a (list (string "allocated p" i) i)
+            :b (list (string "allocated q" i) i)
+            _ (list (string "allocated r" i) i))]
     (length (first r))))
 
 ; (b) the arm STORES the subject into a container that outlives the frame, and it
@@ -121,7 +121,7 @@
         (var k 0)
         (var n 0)
         (while (%lt k 8)
-          (let [x (list (string "l" i "-" k "-heap-elem") k)]
+          (let [x (list (string "allocated l" i "-" k) k)]
             (assign n (%add n (length (first x)))))
           (assign k (%add k 1)))
         n)
@@ -168,7 +168,7 @@
 (defn w-born-in-arm (i t)
   (match t
     :a
-      (let [x (list (string "y" i "-heap-elem") i)]
+      (let [x (list (string "allocated y" i) i)]
         (length (first x)))
     _ 0))
 
@@ -229,7 +229,7 @@
   (match t
     :a
       (let [f (fn (j)
-                (let [x (list (string "m" i "-" j "-heap-elem") j)]
+                (let [x (list (string "allocated m" i "-" j) j)]
                   (length (first x))))]
         (%add (f 1) (f 2)))
     :b 1
@@ -338,7 +338,7 @@
   (fn (i acc)
     (if (%lt i 0)
       acc
-      (w-acc-walk (%sub i 1) (pair (string "w" i "-heap-elem") acc)))))
+      (w-acc-walk (%sub i 1) (pair (string "allocated w" i) acc)))))
 
 ; (h8) the `cond` face: a clause TEST is a conditional position, so the subject's
 ; release can sit in a test no path but the later clauses' reaches. The window
@@ -415,48 +415,46 @@
 (var am 0)
 (while (%lt i 3000)
   (assign a (w-result i :a))
-  (assign b (w-store (list (string "s" i "-heap-elem") i) :a))
-  (assign c (w-return (list (string "c" i "-heap-elem") i) :a))
-  (assign d (w-capture (list (string "d" i "-heap-elem") i) :a))
-  (assign m (w-escaping-read (list (string "n" i "-heap-elem") i) :a))
+  (assign b (w-store (list (string "allocated s" i) i) :a))
+  (assign c (w-return (list (string "allocated c" i) i) :a))
+  (assign d (w-capture (list (string "allocated d" i) i) :a))
+  (assign m (w-escaping-read (list (string "allocated n" i) i) :a))
   (assign e (w-loop i :a))
-  (assign v (w-loop-read (list (string "v" i "-heap-elem") i) :a))
-  (assign w (w-loop-read (list (string "w" i "-heap-elem") i) :z))
-  (assign x (w-loop-read-store (list (string "x" i "-heap-elem") i) :a))
+  (assign v (w-loop-read (list (string "allocated v" i) i) :a))
+  (assign w (w-loop-read (list (string "allocated w" i) i) :z))
+  (assign x (w-loop-read-store (list (string "allocated x" i) i) :a))
   (assign y (w-born-in-arm i :a))
   (assign z (w-born-in-arm i :z))
   ; Every element is a string: the walking arm measures each one it reaches.
   (assign
     aa
-    (w-cursor (list (string "aa" i "-heap-elem") (string "aa2" i "-heap-elem"))
-              :a))
+    (w-cursor (list (string "allocated aa" i) (string "allocated aa2" i)) :a))
   (assign
     ab
-    (w-cursor (list (string "ab" i "-heap-elem") (string "ab2" i "-heap-elem"))
-              :z))
-  (assign ac (w-cursor-store (list (string "ac" i "-heap-elem") i) :a))
-  (assign al (w-arm-holder (list (string "al" i "-heap-elem") i) :a))
-  (assign am (w-arm-holder (list (string "am" i "-heap-elem") i) :z))
+    (w-cursor (list (string "allocated ab" i) (string "allocated ab2" i)) :z))
+  (assign ac (w-cursor-store (list (string "allocated ac" i) i) :a))
+  (assign al (w-arm-holder (list (string "allocated al" i) i) :a))
+  (assign am (w-arm-holder (list (string "allocated am" i) i) :z))
   (assign f (w-lambda i :a))
-  (assign g (w-park (list (string "g" i "-heap-elem") i) :a))
-  (assign h (w-tail (list (string "h" i "-heap-elem") i) :b))
-  (assign p (w-tail (list (string "p" i "-heap-elem") i) :a))
-  (assign q (w-tail-store (list (string "q" i "-heap-elem") i) :a))
-  (assign r (w-tail-return (list (string "r" i "-heap-elem") i) :a))
-  (assign aj (w-binder-capture (list (string "aj" i "-heap-elem") i) :a))
-  (assign ak (w-binder-store (list (string "ak" i "-heap-elem") i) :a))
-  (assign s (w-cap-return-read (list (string "s" i "-heap-elem") i) 0))
-  (assign t (w-cap-return-read (list (string "t" i "-heap-elem") i) 2))
+  (assign g (w-park (list (string "allocated g" i) i) :a))
+  (assign h (w-tail (list (string "allocated h" i) i) :b))
+  (assign p (w-tail (list (string "allocated p" i) i) :a))
+  (assign q (w-tail-store (list (string "allocated q" i) i) :a))
+  (assign r (w-tail-return (list (string "allocated r" i) i) :a))
+  (assign aj (w-binder-capture (list (string "allocated aj" i) i) :a))
+  (assign ak (w-binder-store (list (string "allocated ak" i) i) :a))
+  (assign s (w-cap-return-read (list (string "allocated s" i) i) 0))
+  (assign t (w-cap-return-read (list (string "allocated t" i) i) 2))
   (assign u (length (first (w-acc-walk 3 ()))))
-  (assign ad (w-cond (list (string "ad" i "-heap-elem") i) 0))
-  (assign ae (w-cond (list (string "ae" i "-heap-elem") i) 9))
-  (assign ag (w-cond-store (list (string "ag" i "-heap-elem") i) 0))
-  (assign ah (w-or-short (list (string "ah" i "-heap-elem") i) true))
-  (assign ai (w-or-short (list (string "ai" i "-heap-elem") i) false))
+  (assign ad (w-cond (list (string "allocated ad" i) i) 0))
+  (assign ae (w-cond (list (string "allocated ae" i) i) 9))
+  (assign ag (w-cond-store (list (string "allocated ag" i) i) 0))
+  (assign ah (w-or-short (list (string "allocated ah" i) i) true))
+  (assign ai (w-or-short (list (string "allocated ai" i) i) false))
   (assign
     j
-    (w-if (list (string "j" i "-heap-elem") (string "jj" i "-heap-elem")) true))
-  (assign k (c-plain (list (string "k" i "-heap-elem") i)))
+    (w-if (list (string "allocated j" i) (string "allocated jj" i)) true))
+  (assign k (c-plain (list (string "allocated k" i) i)))
   ; The sink is a module-level container by design (witness b stores into it);
   ; drain it so the driver's own retention stays flat.
   (assign sink @[])
