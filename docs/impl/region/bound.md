@@ -1,6 +1,6 @@
 # A tail-call operand bound by a branch
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-12-14 -->
 
 The release each arm of a binding's branch init owes, where a tail call later reads the binding whole.
 
@@ -39,7 +39,7 @@ holds the string:
   (while (%lt j 200) (f) (assign j (%add j 1)))
   (- (arena/region-count) r0))
 (assert (= (trimmed-length ["a" " "]) 1) "the array arm hands the call s itself")
-(assert (< (stranded-by (fn [] (trimmed-length (string "ab " 1 "  ")))) 50)
+(assert (< (stranded-by (fn [] (trimmed-length (string "abcdefgh " 1 "  ")))) 50)
         "the string arm releases s before the call")
 ```
 
