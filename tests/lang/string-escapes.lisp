@@ -1,12 +1,12 @@
-(elle/epoch 13)
-# audited: 2026-09-23
-# The string escapes: what each one epoch 13 reads stands for, which escapes
-# fail to read, and the reading a source that declares epoch 12 keeps. Before
-# epoch 13 an unknown escape read as the character after its backslash, so
-# "\0" held the digit 0 and nothing said so.
-# docs/syntax.md
+(elle/epoch 22)
+; audited: 2026-12-14
+; The string escapes: what each one epoch 13 reads stands for, which escapes
+; fail to read, and the reading a source that declares epoch 12 keeps. Before
+; epoch 13 an unknown escape read as the character after its backslash, so
+; "\0" held the digit 0 and nothing said so.
+; docs/syntax.md
 
-# ── the escapes epoch 13 adds ───────────────────────────────────────────
+; ── the escapes epoch 13 adds ───────────────────────────────────────────
 
 (assert (= "\x41\x42" "AB") "a hex escape names an ASCII character")
 (assert (= (string/size-of "\x00") 1) "a hex escape is one byte")
@@ -19,12 +19,12 @@
 (assert (= "\u{1F600}" "😀") "a unicode escape reaches past the BMP")
 (assert (= (freeze @"\x41") "A") "a mutable string reads the same escapes")
 
-# ── the five escapes every epoch reads ──────────────────────────────────
+; ── the five escapes every epoch reads ──────────────────────────────────
 
 (assert (= (string/size-of "\n\t\r\\\"") 5)
         "each shared escape is one character")
 
-# ── the escapes epoch 13 refuses ────────────────────────────────────────
+; ── the escapes epoch 13 refuses ────────────────────────────────────────
 
 (defn reads? [text]
   (let [[ok? _] (protect (read text))]
@@ -37,10 +37,11 @@
 (assert (not (reads? "\"\\x4\"")) "a hex escape takes two digits")
 (assert (not (reads? "\"\\u{d800}\"")) "a surrogate is not a scalar value")
 (assert (not (reads? "\"\\u{110000}\"")) "U+110000 is not a scalar value")
-(assert (reads? "\"\\x7f\"") "\\x7f is the last hex escape")
-(assert (reads? "\"\\u{10FFFF}\"") "U+10FFFF is the last scalar value")
+(assert (reads? "\"\\x7f is the last\"") "\\x7f is the last hex escape")
+(assert (reads? "\"\\u{10FFFF} is the last\"")
+        "U+10FFFF is the last scalar value")
 
-# ── a source that declares epoch 12 keeps its reading ───────────────────
+; ── a source that declares epoch 12 keeps its reading ───────────────────
 
 (assert (= (read-all "(elle/epoch 12) \"\\x41\\0\\u{e9}\\q\"")
            (list '(elle/epoch 12) "x410u{e9}q"))
