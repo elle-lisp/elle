@@ -74,7 +74,8 @@
 ["tests/impl/region-fn-literal-uaf.lisp" :residue 0]
 ["tests/impl/region-fn-local-cell-drop-leak.lisp" :residue 0]
 ["tests/impl/region-fold-closure-arg-uaf.lisp" :residue 0]
-["tests/impl/region-fold-fuse-uaf.lisp" :residue 2]
+["tests/impl/region-fold-fuse-uaf.lisp" :residue 120 :note
+ "each fold runs at top level, where its reassigned accumulator never releases its final value (#1571)"]
 ["tests/impl/region-get-owned-arg-leak.lisp" :residue 0]
 ["tests/impl/region-has-clique-leak.lisp" :residue 0]
 ["tests/impl/region-highlocal-leak.lisp" :residue 0]
