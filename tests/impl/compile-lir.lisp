@@ -1,17 +1,17 @@
-(elle/epoch 18)
-# audited: 2026-11-21
-# compile/lir answers each function of a unit in the data form, naming the binding each slot holds.
-# docs/spec/form.md
-#
-# The extractor that reads a function's facts reads this form, and the release
-# diff names each value by the binding the form gives its slot. A form that
-# kept fn/flow's Debug strings, or that dropped the slot names, would leave the
-# extractor nothing it could read safely.
+(elle/epoch 22)
+; audited: 2026-12-14
+; compile/lir answers each function of a unit in the data form, naming the binding each slot holds.
+; docs/spec/form.md
+;
+; The extractor that reads a function's facts reads this form, and the release
+; diff names each value by the binding the form gives its slot. A form that
+; kept fn/flow's Debug strings, or that dropped the slot names, would leave the
+; extractor nothing it could read safely.
 
 (def source
   (string "(defn f [coll]\n" "  (def a @[])\n" "  (push a (get coll 0))\n"
           "  (length a))\n" "(defn g [c] (if c (fn [] c) 2))\n"
-          "(defn h [] (def s \"hi\") s)\n"
+          "(defn h [] (def s \"hoisted text\") s)\n"
           "(defn m [] (var x [1 2]) (def set-x (fn [] (assign x [3 4])))\n"
           "  (set-x) (match x [p q] p _ 0))\n"))
 (def unit (compile/lir source "<compile-lir>"))
@@ -31,7 +31,7 @@
 (defn labels [f]
   (map (fn [b] (get b :label)) (get f :blocks)))
 
-# ── A function's header ───────────────────────────────────────────────
+; ── A function's header ───────────────────────────────────────────────
 
 (def f (named 'f))
 (assert (not (nil? f)) "the binder's name is a symbol")
@@ -40,17 +40,17 @@
 (assert (= 'coll (get (get f :slots) 0))
         "the parameter holds the slot of its index")
 (assert (not (nil? (find (fn [s] (= s 'a)) (get f :slots)))) "a slot holds a")
-# `find` answers the element it finds, so a search for nil reads nil whether
-# or not it finds one.
+; `find` answers the element it finds, so a search for nil reads nil whether
+; or not it finds one.
 (assert (not (empty? (filter nil? (get f :slots))))
         "a temporary's slot has a nil entry")
 (assert (not (nil? (find (fn [l] (= l (get f :entry))) (labels f))))
         "the entry is the label of one of the blocks")
 
-# ── Compiler-made bindings ────────────────────────────────────────────
+; ── Compiler-made bindings ────────────────────────────────────────────
 
-# The test never writes the temp's name, so only compile/lir can teach the
-# instance its spelling.
+; The test never writes the temp's name, so only compile/lir can teach the
+; instance its spelling.
 (defn spelling [s]
   "The name s prints as, or nil where the instance cannot spell it."
   (let [[ok? text] (protect (string s))]
@@ -66,8 +66,9 @@
                 (and (symbol? s) (string? (spelling s))))
             "every slot reads nil, :synthetic, or a symbol the instance spells")))
 
-# The constant hoist moves h's literal into the entry function, so h captures
-# a binding the compiler made, which has no name.
+; The constant hoist moves h's literal into the entry function, so h captures
+; a binding the compiler made, which has no name. The literal is over 8 bytes:
+; a shorter one lives in its value, and the hoist leaves it in place.
 (def h (named 'h))
 (assert (not (nil? (find (fn [c] (= c :synthetic)) (get h :captures))))
         "a capture of a nameless compiler binding reads :synthetic")
@@ -76,7 +77,7 @@
     (assert (or (= c :synthetic) (and (symbol? c) (string? (spelling c))))
             "every capture reads :synthetic or a symbol the instance spells")))
 
-# ── Blocks and instructions ───────────────────────────────────────────
+; ── Blocks and instructions ───────────────────────────────────────────
 
 (each b in (get f :blocks)
   (assert (integer? (get b :label)) "a block's label is an integer")
@@ -90,7 +91,7 @@
 (assert (not (nil? (find (fn [b] (= :return (get (get b :term) :kind)))
                          (get f :blocks)))) "f returns")
 
-# ── Branches and closures ─────────────────────────────────────────────
+; ── Branches and closures ─────────────────────────────────────────────
 
 (def g (named 'g))
 (def branch
@@ -105,12 +106,12 @@
 (assert (= ['c] (get inner :captures))
         "the closure a make-closure names captures c")
 
-# ── Values ─────────────────────────────────────────────────────────────
+; ── Values ─────────────────────────────────────────────────────────────
 
-# The constant hoist (docs/impl/hoist.md) moves a literal into the entry
-# function, so its materialize-const may stand in any function of the unit.
+; The constant hoist (docs/impl/hoist.md) moves a literal into the entry
+; function, so its materialize-const may stand in any function of the unit.
 (def consts (mapcat (fn [fun] (of-kind fun :materialize-const)) unit))
-(assert (not (nil? (find (fn [i] (= "hi" (get i :template))) consts)))
+(assert (not (nil? (find (fn [i] (= "hoisted text" (get i :template))) consts)))
         "a heap literal's template is the literal")
 (def prims (compile/primitives))
 (defn prim [name]
@@ -120,7 +121,7 @@
                          (of-kind f :value-const))))
         "a value-const holds the native function compile/primitives names")
 
-# ── Region declarations ───────────────────────────────────────────────
+; ── Region declarations ───────────────────────────────────────────────
 
 (def pop-prim (prim "%pop"))
 (assert (= :pass-through (get pop-prim :effect))
@@ -140,7 +141,7 @@
             (get (prim "fiber/resume") :effect-args)])
         "fiber/resume delivers its value")
 
-# ── Refusals ───────────────────────────────────────────────────────────
+; ── Refusals ───────────────────────────────────────────────────────────
 
 (def [ok? err] (protect (compile/lir 1 "<compile-lir>")))
 (assert (and (not ok?) (= :type-error (get err :error)))
