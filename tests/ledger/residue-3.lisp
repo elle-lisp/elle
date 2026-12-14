@@ -8,7 +8,8 @@
 ["tests/impl/region-cell-feeder.lisp" :residue 3]
 ["tests/impl/region-cell-forward-chain.lisp" :residue 2]
 ["tests/impl/region-cell-forward-chain-uaf.lisp" :residue 0]
-["tests/impl/region-chan-send-owned-param-uaf.lisp" :residue 3]
+["tests/impl/region-chan-send-owned-param-uaf.lisp" :residue 4 :note
+ "the top-level var r keeps the last receive result, its message and its string (#1571)"]
 ["tests/impl/region-chan-send-recv.lisp" :residue 0]
 ["tests/impl/region-closure-struct.lisp" :residue 0]
 ["tests/impl/region-closure-template.lisp" :residue 0]
