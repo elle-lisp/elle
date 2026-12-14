@@ -34,6 +34,15 @@
 (assert (= bracketed "(((element-x)element-y)element-z)")
         "left-fold order preserved through a heap accumulator")
 
+; A named 2-arg combinator inlined into the fold: the step is a top-level `defn`
+; whose body is cloned into the loop, and the displaced prior acc must survive the
+; read that builds its successor.
+(defn joinf [acc s]
+  (string acc s))
+(def named-joined (fold joinf "" ["p-heap-elem" "q-heap-elem" "r-heap-elem"]))
+(assert (= named-joined "p-heap-elemq-heap-elemr-heap-elem")
+        "named-combinator fold over heap accumulators")
+
 ; Heap struct elements: the combinator dereferences a heap field of each base
 ; element. A base struct must not be freed under the field read.
 (def total (fold (fn [acc r] (+ acc (get r :v))) 0 [{:v 10} {:v 20} {:v 30}]))

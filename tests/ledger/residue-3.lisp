@@ -70,11 +70,12 @@
 ["tests/impl/region-fiber-restart-uaf.lisp" :residue 0]
 ["tests/impl/region-fiber-resume-leak.lisp" :residue 0]
 ["tests/impl/region-fiber-yield-borrow-uaf.lisp" :residue 0]
-["tests/impl/region-filter-fuse-uaf.lisp" :residue 0]
+["tests/impl/region-filter-fuse-uaf.lisp" :residue 2 :note
+ "the loop that reassigns the top-level acc keeps its final value (#1571)"]
 ["tests/impl/region-fn-literal-uaf.lisp" :residue 0]
 ["tests/impl/region-fn-local-cell-drop-leak.lisp" :residue 0]
 ["tests/impl/region-fold-closure-arg-uaf.lisp" :residue 0]
-["tests/impl/region-fold-fuse-uaf.lisp" :residue 120 :note
+["tests/impl/region-fold-fuse-uaf.lisp" :residue 123 :note
  "each fold runs at top level, where its reassigned accumulator never releases its final value (#1571)"]
 ["tests/impl/region-get-owned-arg-leak.lisp" :residue 0]
 ["tests/impl/region-has-clique-leak.lisp" :residue 0]

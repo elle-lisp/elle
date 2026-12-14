@@ -16,10 +16,9 @@
 ["tests/impl/region-loop-pass-cell-leak.lisp" :residue 0]
 ["tests/impl/region-loop-test-release.lisp" :residue 0]
 ["tests/impl/region-loop-test-release-uaf.lisp" :residue 0]
-["tests/impl/region-mapcat-fuse-uaf.lisp" :residue 3 :note
- "the top-level find over a mapcat strands a transform (#1703) and keeps its accumulator (#1571)"]
-["tests/impl/region-map-fuse-uaf.lisp" :residue 5 :note
- "the top-level fold and the loop that reassigns acc keep their final values (#1571)"]
+["tests/impl/region-mapcat-fuse-uaf.lisp" :residue 0]
+["tests/impl/region-map-fuse-uaf.lisp" :residue 2 :note
+ "the loop that reassigns the top-level acc keeps its final value (#1571)"]
 ["tests/impl/region-map-indexed-fuse-uaf.lisp" :residue 0]
 ["tests/impl/region-match-bind-loop.lisp" :residue 0]
 ["tests/impl/region-match-bind-loop-uaf.lisp" :residue 3]
@@ -77,7 +76,7 @@
 ["tests/impl/region-return-arm-escape-leak.lisp" :residue 0]
 ["tests/impl/region-return-coalesce.lisp" :residue 0]
 ["tests/impl/region-scope.lisp" :residue 0]
-["tests/impl/region-search-fuse-uaf.lisp" :residue 168 :note
+["tests/impl/region-search-fuse-uaf.lisp" :residue 170 :note
  "each prefixed find strands its earlier transforms (#1703), and a top-level search keeps its accumulator (#1571)"]
 ["tests/impl/region-selfrec-captured-tail-release.lisp" :residue 0]
 ["tests/impl/region-selfrec-dead-arm-leak.lisp" :residue 0]

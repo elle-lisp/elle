@@ -92,6 +92,14 @@
            "a-heap-elem!")
         "an early decision still walks the remaining transforms")
 
+; Over a `mapcat` prefix the recorded answer is a spliced element, so it must
+; survive the per-element array it was read from.
+(def spliced
+  (find (fn [s] (string? s))
+        (mapcat (fn [s] [(length s) (string s s)]) ["a-heap-elem" "b-heap-elem"])))
+(assert (= spliced "a-heap-elema-heap-elem")
+        "find over a mapcat prefix hands a spliced element out")
+
 ; A filter prefix over heap elements: the survivor the guard passes on is the
 ; base's own element, and `find-index` answers its position among the survivors.
 (assert (= (find-index (fn [s] (= (length s) 13))

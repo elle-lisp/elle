@@ -24,8 +24,8 @@
 ; shorter string lives in its value and has no page to free
 ; (docs/impl/inline.md).
 ;
-; The composition cases use single-primitive bodies (`string`, `string?`,
-; `length`): a variadic comparison like `>` routes through `apply` and is not
+; The composition cases use single-primitive bodies (`string`, `string?`): a
+; variadic comparison like `>` routes through `apply` and is not
 ; reorder-safe, so it would decline the composition and gauge nothing.
 
 ; The function mints a fresh heap array holding two fresh heap strings per base
@@ -102,32 +102,6 @@
            (list "o7-heap-elem" "o7-heap-elem" "o8-heap-elem" "o8-heap-elem"))
         "mapcat over a map prefix fans out the transformed values")
 
-; A filter OUTER to a mapcat runs inside the inner walk and drops spliced elements
-; the fan-out already minted: those must free while the survivors stay in the
-; accumulator. The fan-out mints a fresh array to drop and a fresh string to keep.
-(def kept
-  (filter (fn [s] (string? s))
-          (mapcat (fn [s] [[s] (string s s)]) ["a-heap-elem" "b-heap-elem"])))
-(assert (= (->list kept)
-           (list "a-heap-elema-heap-elem" "b-heap-elemb-heap-elem"))
-        "a filter outer to a mapcat keeps the fresh strings")
-
-; A scalar terminal over a mapcat: each spliced element reaches the terminal's guard
-; with no array between them, so each is freed as the inner walk moves on.
-(def tallied
-  (count (fn [s] (string? s))
-         (mapcat (fn [r] [(get r :v) 3]) [{:v "a-heap-elem"} {:v "b-heap-elem"}])))
-(assert (= tallied 2)
-        "a scalar terminal over a mapcat reads each spliced element")
-
-; A search over a mapcat hands a spliced heap element back out of the loop, so the
-; answer must survive the per-element array it was read from.
-(def found
-  (find (fn [s] (string? s))
-        (mapcat (fn [s] [(length s) (string s s)]) ["a-heap-elem" "b-heap-elem"])))
-(assert (= found "a-heap-elema-heap-elem")
-        "a search over a mapcat hands a spliced element out")
-
 ; An EMPTY base freezes the accumulator the loop allocated and never filled, and
 ; the base still frees normally.
 (def empty-run (mapcat (fn [s] [s s]) []))
@@ -147,15 +121,6 @@
 (assert (= (->list declined)
            (list "a-heap-elem" "a-heap-elem" "bb-heap-elem" "bb-heap-elem"))
         "a list-returning function declines to the stdlib op")
-
-; A filter INNER to a mapcat fuses: the guard drops a base element before the
-; fan-out runs, and the survivors' heap strings reach the accumulator twice each.
-(def inner-filtered
-  (mapcat (fn [s] [s s])
-          (filter (fn [x] (string? x)) ["a-heap-elem" 2 "c-heap-elem"])))
-(assert (= (->list inner-filtered)
-           (list "a-heap-elem" "a-heap-elem" "c-heap-elem" "c-heap-elem"))
-        "a filter inner to a mapcat fuses over heap elements")
 
 ; A take-while OUTER to a mapcat gates its stage inside the fan-out's walk, so the
 ; per-element arrays are still minted and freed after the run ends.

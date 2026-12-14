@@ -111,15 +111,6 @@
 (assert (= (wrap "z-heap-elem") "<z-heap-elem>")
         "the inlined definition is still callable directly")
 
-; A named 2-arg combinator inlined into a fold over heap accumulators: the fold
-; rebuilds a heap string each step, so the displaced prior must survive the read
-; that builds its successor.
-(defn joinf [acc s]
-  (string acc s))
-(def joined (fold joinf "" ["p-heap-elem" "q-heap-elem" "r-heap-elem"]))
-(assert (= joined "p-heap-elemq-heap-elemr-heap-elem")
-        "named-combinator fold over heap accumulators")
-
 ; A named LET-body function inlined over heap element values: a fragment closes
 ; over `let` bindings, so `tag`'s body — a `let` binding a fresh heap string, then
 ; wrapping it — is grafted inline with the let's own binding re-minted per element.
