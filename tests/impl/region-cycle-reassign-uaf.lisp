@@ -1,16 +1,17 @@
-(elle/epoch 20)
-# audited: 2026-10-30
-# A cycle of top-level functions stays live and callable after one member is reassigned.
-# docs/impl/region/letrec.md
-#
-# The sidecar arms guardfree.
-#
-# A top-level `var` keeps a static-slot cell although it is reassigned, so the
-# closure-cycle merge admitted a cycle whose member's cell an `assign` later
-# repoints. The arena then took two releases and was freed while the other
-# member's cell still held a closure in it: a panic in a release build, and a
-# SIGSEGV under guardfree. Heap churn between the calls recycles a freed page,
-# so a stale read is loud.
+(elle/epoch 22)
+; audited: 2026-12-14
+; A cycle of top-level functions stays live and callable after one member is reassigned.
+; docs/impl/region/letrec.md
+;
+; The sidecar arms guardfree.
+;
+; A top-level `var` keeps a static-slot cell although it is reassigned, so the
+; closure-cycle merge admitted a cycle whose member's cell an `assign` later
+; repoints. The arena then took two releases and was freed while the other
+; member's cell still held a closure in it: a panic in a release build, and a
+; SIGSEGV under guardfree. Heap churn between the calls recycles a freed page,
+; so a stale read is loud. Each churned string runs over 8 bytes, because a
+; shorter one lives in its value and claims no page (docs/impl/inline.md).
 
 (letrec [@ping (fn [n] (if (= n 0) :old (pong n)))
          pong (fn [n] (ping (- n 1)))]
@@ -25,7 +26,7 @@
       (def @acc @[])
       (def @i 0)
       (while (< i k)
-        (push acc (string "churn-" i))
+        (push acc (string "churn-heap-elem-" i))
         (assign i (+ i 1)))
       (length acc))
 
