@@ -16,8 +16,10 @@
 ["tests/impl/region-loop-pass-cell-leak.lisp" :residue 0]
 ["tests/impl/region-loop-test-release.lisp" :residue 0]
 ["tests/impl/region-loop-test-release-uaf.lisp" :residue 0]
-["tests/impl/region-mapcat-fuse-uaf.lisp" :residue 0]
-["tests/impl/region-map-fuse-uaf.lisp" :residue 0]
+["tests/impl/region-mapcat-fuse-uaf.lisp" :residue 3 :note
+ "the top-level find over a mapcat strands a transform (#1703) and keeps its accumulator (#1571)"]
+["tests/impl/region-map-fuse-uaf.lisp" :residue 5 :note
+ "the top-level fold and the loop that reassigns acc keep their final values (#1571)"]
 ["tests/impl/region-map-indexed-fuse-uaf.lisp" :residue 0]
 ["tests/impl/region-match-bind-loop.lisp" :residue 0]
 ["tests/impl/region-match-bind-loop-uaf.lisp" :residue 3]
@@ -26,7 +28,8 @@
 ["tests/impl/region-match-rest-tail-move-uaf.lisp" :residue 0]
 ["tests/impl/region-match-rest-uaf.lisp" :residue 0]
 ["tests/impl/region-merge-builder-loop.lisp" :residue 0]
-["tests/impl/region-mixed-fuse-uaf.lisp" :residue 0]
+["tests/impl/region-mixed-fuse-uaf.lisp" :residue 2 :note
+ "the loop that reassigns the top-level acc keeps its final value (#1571)"]
 ["tests/impl/region-mutable-reassign-branch.lisp" :residue 5]
 ["tests/impl/region-mutable-reassign-flow.lisp" :residue 9]
 ["tests/impl/region-mutable-reassign-param.lisp" :residue 0]

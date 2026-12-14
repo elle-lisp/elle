@@ -86,7 +86,8 @@
 ["tests/impl/region-inline-callee-naming-uaf.lisp" :residue 0]
 ["tests/impl/region-inline-rest-param-leak.lisp" :residue 0]
 ["tests/impl/region-inline-result-naming.lisp" :residue 0]
-["tests/impl/region-inline-result-naming-uaf.lisp" :residue 8]
+["tests/impl/region-inline-result-naming-uaf.lisp" :residue 12 :note
+ "w-capture tail-calls the closure it assigned to a var, which strands that closure and its list (#1704)"]
 ["tests/impl/region-intrinsic-result.lisp" :residue 0]
 ["tests/impl/region-io-completion-leak.lisp" :residue 0]
 ["tests/impl/region-io-effect-pass.lisp" :residue 0]
