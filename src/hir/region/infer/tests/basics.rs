@@ -1,5 +1,9 @@
-// audited: 2026-11-17
+// audited: 2026-12-14
 //! The region walk's basic shapes: lets, branches, blocks, captures and intrinsics, read as allocations and scope regions.
+//!
+//! Every string literal runs over 8 bytes. A shorter one is an immediate that
+//! allocates nothing, so it would leave a region test with no allocation to
+//! read (docs/impl/inline.md).
 //!
 //! docs/impl/region/model.md
 
@@ -19,7 +23,7 @@ fn let_immediate_is_scope() {
 fn let_string_escapes_body_widens() {
     // (let [x "hello"] x) — string escapes let body; it is born in its
     // own region (unique-per-alloc), distinct from the let scope region.
-    let (_, _, info) = analyze("(let [x \"hello\"] x)");
+    let (_, _, info) = analyze("(let [x \"hello-heap-elem\"] x)");
     // The string allocation lives in its own region, not the let scope.
     let string_allocs: Vec<_> = info.alloc_region.values().collect();
     // At least one allocation should exist
@@ -31,7 +35,7 @@ fn let_string_used_locally_stays_scope() {
     // (let [x "hello"] (f x) 42) — f is an unknown call inside the scope.
     // Region inference assigns the call's allocation to the scope region.
     // The escape analysis (not region inference) validates safety.
-    let (_, _, info) = analyze("(let [x \"hello\"] (begin (f x) 42))");
+    let (_, _, info) = analyze("(let [x \"hello-heap-elem\"] (begin (f x) 42))");
     // The inner let should produce a Scope region; the unknown call
     // allocates within that scope (value flow determines escape).
     assert!(
@@ -54,7 +58,7 @@ fn lambda_capture_widens() {
 #[test]
 fn if_branches_unify() {
     // Both branches should participate in region analysis
-    let (_, _, info) = analyze("(if (cond_var) \"a\" \"b\")");
+    let (_, _, info) = analyze("(if (cond_var) \"a-heap-elem\" \"b-heap-elem\")");
     // Two string allocations should exist
     let alloc_count = info.alloc_region.len();
     assert!(
@@ -108,7 +112,7 @@ fn var_propagates_binding_var() {
     // (let [x "hello"] x) — body returns x which holds a string.
     // The string's region propagates through Var(x) so the body
     // result is recognized as heap-allocated and escapes the let scope.
-    let (_, _, info) = analyze("(let [x \"hello\"] x)");
+    let (_, _, info) = analyze("(let [x \"hello-heap-elem\"] x)");
     // The string allocation escapes the let body (it is the result).
     let _non_global_scope_allocs: Vec<_> =
         info.alloc_region.iter().filter(|(_, r)| r.0 != 0).collect();
@@ -152,7 +156,7 @@ fn break_with_string_widens_block() {
     // (block :b (break :b "hello")) — string escapes the block.
     // The string allocation is born in its own region, distinct from
     // the block scope region.
-    let (_, _, info) = analyze("(block :b (break :b \"hello\"))");
+    let (_, _, info) = analyze("(block :b (break :b \"hello-heap-elem\"))");
     // The string allocation should exist
     assert!(
         !info.alloc_region.is_empty(),
@@ -166,7 +170,7 @@ fn break_with_string_widens_block() {
 fn and_unifies_all_branches() {
     // (and "a" "b") — short-circuit means either branch could be
     // the result. Both allocations must be tracked.
-    let (_, _, info) = analyze("(and \"a\" \"b\")");
+    let (_, _, info) = analyze("(and \"a-heap-elem\" \"b-heap-elem\")");
     let alloc_count = info.alloc_region.len();
     assert!(
         alloc_count >= 2,
@@ -177,7 +181,7 @@ fn and_unifies_all_branches() {
 
 #[test]
 fn or_unifies_all_branches() {
-    let (_, _, info) = analyze("(or \"a\" \"b\")");
+    let (_, _, info) = analyze("(or \"a-heap-elem\" \"b-heap-elem\")");
     let alloc_count = info.alloc_region.len();
     assert!(
         alloc_count >= 2,
@@ -193,7 +197,7 @@ fn nested_let_propagates_through_vars() {
     // (let [x "hello"] (let [y x] y)) — y takes x's binding regions,
     // and y escapes the inner let. The string lives in its own region,
     // distinct from both let scopes.
-    let (_, _, info) = analyze("(let [x \"hello\"] (let [y x] y))");
+    let (_, _, info) = analyze("(let [x \"hello-heap-elem\"] (let [y x] y))");
     assert!(
         !info.alloc_region.is_empty(),
         "string allocation should exist"
@@ -218,7 +222,7 @@ fn if_binding_propagation() {
     // (let [x (if (cond_var) "a" "b")] x)
     // x holds a string from either branch. Each branch's string gets
     // its own region; x escapes via the body.
-    let (_, _, info) = analyze("(let [x (if (cond_var) \"a\" \"b\")] x)");
+    let (_, _, info) = analyze("(let [x (if (cond_var) \"a-heap-elem\" \"b-heap-elem\")] x)");
     // Both strings should have allocation entries
     assert!(
         info.alloc_region.len() >= 2,
@@ -234,7 +238,7 @@ fn break_string_across_let() {
     // (block :b (let [x "hello"] (break :b x)))
     // x holds a string that escapes via break. The string gets its own
     // region, distinct from the let scope it is born past.
-    let (_, _, info) = analyze("(block :b (let [x \"hello\"] (break :b x)))");
+    let (_, _, info) = analyze("(block :b (let [x \"hello-heap-elem\"] (break :b x)))");
     assert!(
         !info.alloc_region.is_empty(),
         "string allocation should exist for break escape"
@@ -258,7 +262,7 @@ fn nested_blocks_break_targets_correct() {
 fn capture_string_widens() {
     // (let [x "hello"] (fn () x)) — lambda captures x which holds
     // a string. The string must outlive the lambda's allocation site.
-    let (_, _, info) = analyze("(let [x \"hello\"] (fn () x))");
+    let (_, _, info) = analyze("(let [x \"hello-heap-elem\"] (fn () x))");
     assert!(
         count_live_scopes(&info) >= 1,
         "expected a scope region holding the lambda's allocation"
@@ -342,7 +346,8 @@ fn user_immediate_callee_no_alloc() {
     // A letrec-bound function that returns an immediate (intrinsic)
     // leaves the enclosing let scope reclaimable.
     // h returns (%add a b), which is a non-allocating intrinsic.
-    let (_, _, info) = analyze("(letrec [h (fn [a b] (%add a b))] (let [x \"hello\"] (h 1 2)))");
+    let (_, _, info) =
+        analyze("(letrec [h (fn [a b] (%add a b))] (let [x \"hello-heap-elem\"] (h 1 2)))");
     // The let scope survives because h is classified as
     // immediate-returning — its call produces no escaping allocation.
     assert!(
@@ -357,7 +362,7 @@ fn user_non_immediate_callee_forces_global() {
     // A letrec-bound function that returns a non-immediate (its arg):
     // the call's result is born in its own region, so the let scope
     // region holds no local allocs and reads as empty.
-    let (_, _, info) = analyze("(letrec [h (fn [a] a)] (let [x \"hello\"] (h x)))");
+    let (_, _, info) = analyze("(letrec [h (fn [a] a)] (let [x \"hello-heap-elem\"] (h x)))");
     // h returns Var (conservative → non-immediate), so its result
     // escapes into its own region, leaving the let scope empty.
     assert!(
