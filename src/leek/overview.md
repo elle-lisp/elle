@@ -15,12 +15,12 @@ shares no code with the compiler. `elle leek` waits for a lowering that emits
 |------|---------------|
 | [leek.lisp](leek.lisp) | `leek`: the stack of frames of each fiber, the run from step to step, each effect, each raise, and the answer |
 | [frames.lisp](frames.lisp) | A frame: its function's blocks, its registers and its closure, the jump to a block, and the roots of a stack |
-| [heap.lisp](heap.lisp) | The regions: making, owning, a Move and a free |
+| [heap.lisp](heap.lisp) | The regions: making, owning and a free |
 | [reach.lisp](reach.lisp) | What a value reaches, and the check of each invariant |
 | [kinds.lisp](kinds.lisp) | The step, the two tables of rules, and the rule of a step's kind |
 | [make.lisp](make.lisp) | The rule of each kind that makes a region |
 | [read.lisp](read.lisp) | The rule of each kind that reads an argument, a capture, an item of a region or a scrutinee |
-| [own.lisp](own.lisp) | The rules of Move, Release, Pop and StoreCaptureCell |
+| [own.lisp](own.lisp) | The rules of Move, Release, Pop and StoreCaptureCell, and the Move of a value between owners |
 | [plain.lisp](plain.lisp) | The rule of each kind whose result is an immediate |
 | [entries.lisp](entries.lisp) | The rule of each kind that reads a struct by its keys |
 | [call.lisp](call.lisp) | The rules of Call, of each kind that runs as one, and of Eval |
