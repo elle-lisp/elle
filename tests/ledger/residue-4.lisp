@@ -64,7 +64,8 @@
 ["tests/impl/region-query-clique-leak.lisp" :residue 0]
 ["tests/impl/region-query-payload-leak.lisp" :residue 0]
 ["tests/impl/region-read-meta-leak.lisp" :residue 0]
-["tests/impl/region-reassign-callresult-store.lisp" :residue 5]
+["tests/impl/region-reassign-callresult-store.lisp" :residue 10 :note
+ "the four top-level cells the loops reassign keep their final values (#1571)"]
 ["tests/impl/region-reassign-captured-cell-reader.lisp" :residue 0]
 ["tests/impl/region-reassign-return-park-uaf.lisp" :residue 2]
 ["tests/impl/region-refused-call-args.lisp" :residue 0]
