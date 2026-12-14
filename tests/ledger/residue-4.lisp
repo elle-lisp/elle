@@ -111,7 +111,8 @@
 ["tests/impl/region-tail-frame-exit-capture.lisp" :residue 0]
 ["tests/impl/region-tail-frame-exit-letrec.lisp" :residue 0]
 ["tests/impl/region-tail-frame-exit.lisp" :residue 0]
-["tests/impl/region-tail-frame-exit-uaf.lisp" :residue 3512]
+["tests/impl/region-tail-frame-exit-uaf.lisp" :residue 4682 :note
+ "witness e13 assigns its closure to a top-level var, which keeps every closure it displaces (#1571)"]
 ["tests/impl/region-tail-late-mint-uaf.lisp" :residue 0]
 ["tests/impl/region-tail-late-mint-unmint.lisp" :residue 0]
 ["tests/impl/region-tail-let-borrow-uaf.lisp" :residue 0]

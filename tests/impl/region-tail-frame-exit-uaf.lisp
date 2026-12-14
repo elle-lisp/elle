@@ -1,64 +1,66 @@
-(elle/epoch 15)
-# audited: 2026-10-20
-# A release hoisted ahead of a frame-replacing tail call frees nothing the callee can still reach.
-# docs/impl/region/relocate.md
-#
-# This is the soundness face of region-tail-frame-exit.lisp. The hoist moves a
-# release from the dead post-`TailCall` block to just before the `TailCall`:
-# EARLIER, the one place in the region system a release moves that way. On the
-# closure path it fires where no release would otherwise fire, so it needs BOTH
-# gates, and each witness below drives one of them. The **exemption**
-# covers what the call names: an argument's release must not fire before the
-# callee it was moved to reads it, and the callee closure's own region must not
-# be dropped before the frame it replaces runs. The **admission** — escape
-# proving the frame holds the region alone — covers the path the exemption
-# cannot see: a tail callee also reaches its CAPTURED environment, which no
-# argument names — but the env's hold is the funnel's counted edge, so that path
-# is admitted rather than refused, and (e3) is the row that proves the count
-# stands. A value the callee hands BACK rides that same edge one step further —
-# the callee's `Return` mints the caller's reference after the relocated release
-# has run, and the env edge is what holds the region off zero in between, which
-# (e2), (e5) and (e6) drive. (e15), (e16) and (e16b) drive the other end of the
-# same enumeration: a point neither route reaches cannot mint against the region
-# at all, so the relocated release is the last one.
-# (e7) and (e8) drive the same admission for an ENV
-# CELL's `DecrefCellRegion`, whose holder is REASSIGNED: that refusal is about a
-# release routed through the holder's slot, and this one names the cell box no
-# `assign` repoints. (e10) and (e11) drive that same box release where it is the
-# SIBLING arm's head compensation instead of the relocated copy — the arm names the
-# cell's binding nowhere, so the head route covers it, and what must survive is the
-# capturer's counted edge and the cell's own content. (e12), (e13) and (e14) drive
-# the sibling arm that READS the cell's binding, where the box release is the tail
-# compensation instead: it must post-date the arm's read, leave the capturer's
-# counted edge standing, and post-date the READER of an uncounted opcode-read
-# borrow out of the cell. A closure the frame RETURNS carries its capture on the
-# same counted edge, so it is admitted too and the edge is what must stand (e4, and
-# e9 for the cell). What the admission still refuses is a holder escape marks by a
-# facet no counted edge covers: a store into a longer-lived container (f), and a
-# fiber crossing (h).
-#
-# Every witness reads the subject's HEAP contents on the far side of the tail
-# call, through a chain long enough that an over-early free faults rather than
-# reading stale but still-mapped bytes. A fresh subject per iteration keeps
-# region ids churning so a freed region is recycled under the reader.
+(elle/epoch 22)
+; audited: 2026-12-14
+; A release hoisted ahead of a frame-replacing tail call frees nothing the callee can still reach.
+; docs/impl/region/relocate.md
+;
+; This is the soundness face of region-tail-frame-exit.lisp. The hoist moves a
+; release from the dead post-`TailCall` block to just before the `TailCall`:
+; EARLIER, the one place in the region system a release moves that way. On the
+; closure path it fires where no release would otherwise fire, so it needs BOTH
+; gates, and each witness below drives one of them. The **exemption**
+; covers what the call names: an argument's release must not fire before the
+; callee it was moved to reads it, and the callee closure's own region must not
+; be dropped before the frame it replaces runs. The **admission** — escape
+; proving the frame holds the region alone — covers the path the exemption
+; cannot see: a tail callee also reaches its CAPTURED environment, which no
+; argument names — but the env's hold is the funnel's counted edge, so that path
+; is admitted rather than refused, and (e3) is the row that proves the count
+; stands. A value the callee hands BACK rides that same edge one step further —
+; the callee's `Return` mints the caller's reference after the relocated release
+; has run, and the env edge is what holds the region off zero in between, which
+; (e2), (e5) and (e6) drive. (e15), (e16) and (e16b) drive the other end of the
+; same enumeration: a point neither route reaches cannot mint against the region
+; at all, so the relocated release is the last one.
+; (e7) and (e8) drive the same admission for an ENV
+; CELL's `DecrefCellRegion`, whose holder is REASSIGNED: that refusal is about a
+; release routed through the holder's slot, and this one names the cell box no
+; `assign` repoints. (e10) and (e11) drive that same box release where it is the
+; SIBLING arm's head compensation instead of the relocated copy — the arm names the
+; cell's binding nowhere, so the head route covers it, and what must survive is the
+; capturer's counted edge and the cell's own content. (e12), (e13) and (e14) drive
+; the sibling arm that READS the cell's binding, where the box release is the tail
+; compensation instead: it must post-date the arm's read, leave the capturer's
+; counted edge standing, and post-date the READER of an uncounted opcode-read
+; borrow out of the cell. A closure the frame RETURNS carries its capture on the
+; same counted edge, so it is admitted too and the edge is what must stand (e4, and
+; e9 for the cell). What the admission still refuses is a holder escape marks by a
+; facet no counted edge covers: a store into a longer-lived container (f), and a
+; fiber crossing (h).
+;
+; Every witness reads the subject's HEAP contents on the far side of the tail
+; call, through a chain long enough that an over-early free faults rather than
+; reading stale but still-mapped bytes. A fresh subject per iteration keeps
+; region ids churning so a freed region is recycled under the reader. Every
+; string a witness builds runs over 8 bytes, because a shorter one lives in its
+; value and has no page to free (docs/impl/inline.md).
 
 
-# The witnesses are spliced at compile time, so this is still one program
-# driving one loop — the split is a reading budget (DOCUMENTATION.md).
+; The witnesses are spliced at compile time, so this is still one program
+; driving one loop — the split is a reading budget (DOCUMENTATION.md).
 (include-file "tailexit/move.lisp")
 (include-file "tailexit/replica.lisp")
 
-# ── controls: the same reads with a NATIVE tail call ──────────────────────────
+; ── controls: the same reads with a NATIVE tail call ──────────────────────────
 (defn c-plain (i)
-  (let [x (list (string "p" i) i)]
+  (let [x (list (string "p-heap-value-" i) i)]
     (length (first x))))
 
-# ── drive: fresh subject each iteration; an over-early free faults on the read ─
-# The iteration count is a PAGE budget, not a confidence knob: `--trace=guardfree`
-# leaks every freed page `mprotect(PROT_NONE)`'d, so witnesses × iterations is
-# bounded by the process's map count and an added witness has to be paid for out of
-# the loop bound. A freed region is recycled within a handful of iterations, which is
-# what the pin actually rests on — so the bound is set for headroom, not for reach.
+; ── drive: fresh subject each iteration; an over-early free faults on the read ─
+; The iteration count is a PAGE budget, not a confidence knob: `--trace=guardfree`
+; leaks every freed page `mprotect(PROT_NONE)`'d, so witnesses × iterations is
+; bounded by the process's map count and an added witness has to be paid for out of
+; the loop bound. A freed region is recycled within a handful of iterations, which is
+; what the pin actually rests on — so the bound is set for headroom, not for reach.
 (var i 0)
 (var a 0)
 (var b 0)
@@ -151,8 +153,8 @@
   (assign sc5 (sc-escape i))
   (assign sc6 (sc-native i))
   (assign k (c-plain i))
-  # The sink is a module-level container by design (witnesses f, sc4 and sc5
-  # store into it); drain it so the driver's own retention stays flat.
+  ; The sink is a module-level container by design (witnesses f, sc4 and sc5
+  ; store into it); drain it so the driver's own retention stays flat.
   (assign sink @[])
   (assign i (%add i 1)))
 
