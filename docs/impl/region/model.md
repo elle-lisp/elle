@@ -1,6 +1,6 @@
 # Region representation — id-spaces, per-execution model, layout
 
-<!-- audited: 2026-12-07 -->
+<!-- audited: 2026-12-14 -->
 
 Implementation-facing. How the compiler and runtime represent regions: the two
 id-spaces, the per-activation physical-region model, the page layout, and how an
@@ -79,8 +79,9 @@ slot ([mechanism.md](mechanism.md)).
 
 ## Constants lower as ordinary allocations, not promoted values
 
-A heap literal — a string, an array/quoted form, a closure template — is **not**
-a pre-allocated `Value` baked into the code object. The constant pool holds the
+A heap literal — a string over 8 bytes, an array/quoted form, a closure
+template — is **not** a pre-allocated `Value` baked into the code object. A
+shorter string lives in its value ([inline strings](../inline.md)). The constant pool holds the
 literal's immutable *template* (the bytes, the structure, the closure template)
 as plain compile-time data. A `MaterializeConst` instruction builds a *fresh*
 value from that template each time it executes, into the literal's own
