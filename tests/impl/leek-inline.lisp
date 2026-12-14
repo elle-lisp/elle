@@ -10,9 +10,10 @@
 ; would stop at the array template ["ab"] with :no-rule. Such a leek would
 ; also make a region for each grapheme that `first` and `string` answer, and
 ; would read the two equal graphemes `@array` holds back as one region. A
-; leek that knew an inline string by its length would stop the template of a
-; short heap string with :bad-operand, and a leek that copied it would hold an
-; inline string in a leaf.
+; leek that read :embeds before it asked whether a result is inline would stop
+; the string over one byte. A leek that knew an inline string by its length
+; would stop the template of a short heap string with :bad-operand, and a leek
+; that copied it would hold an inline string in a leaf.
 
 (def {:call-of call-of
       :const-of const-of
@@ -75,5 +76,12 @@
                                   (length-of 7 6)  ; 7
                                   (release 6)] 7))  ; 8
               2 1 "an array holds two equal inline strings")
+
+; string decodes bytes in place, but its inline result lies over nothing.
+(expect-alone (run-of (returning [(template-of 0 (bytes "a"))  ; 0  b, region 0
+                                  (native-of 1 "string")  ; 1
+                                  (call-of 2 1 [0])  ; 2  inline
+                                  (release 0)] 2))  ; 3
+              "a" 1 "a string over one byte is inline")
 
 (println "leek-inline: ok")

@@ -37,7 +37,7 @@
       :stop-of stop-of
       :template-of template-of} ((import "./leek/helpers")))
 (def {:template-reader template-reader} ((import "./leek/consts")))
-(def {:or-nil-twin or-nil-twin :text text :text-holds text-holds}
+(def {:or-nil-twin or-nil-twin :held-text text :text-holds text-holds}
   ((import "./leek/reads")))
 
 (def both (pair 1 2))

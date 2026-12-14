@@ -96,9 +96,9 @@
                             (release 1)]  ; 9
                            (ret 5))]))  ; 10
   {:bounded bounded
+   :compared-text text
    :equal-inside equal-inside
    :same same
    :src-reader src-reader
-   :text text
    :text-compare text-compare
    :twins twins})

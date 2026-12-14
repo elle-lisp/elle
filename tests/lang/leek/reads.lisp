@@ -41,4 +41,4 @@
                             (length-of 4 3)  ; 5  reads y
                             (release 2)]  ; 6
                            (ret 4))]))  ; 7
-  {:or-nil-twin or-nil-twin :text text :text-holds text-holds})
+  {:or-nil-twin or-nil-twin :held-text text :text-holds text-holds})

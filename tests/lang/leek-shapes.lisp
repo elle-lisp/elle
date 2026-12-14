@@ -94,12 +94,10 @@
 (expect-run (run-of [byted]) true [] "bytes of bytes are new bytes")
 
 ; string decodes immutable bytes in place, so its leaf would lie over b.
-(expect-stop (stop-of [(const-of 0 97)  ; 0
-                       (native-of 1 "bytes")  ; 1
-                       (call-of 2 1 [0])  ; 2  b, region 0
-                       (native-of 3 "string")  ; 3
-                       (call-of 4 3 [2])] 4)  ; 4
-             :no-rule :call [nil 4] "string" "a string over bytes")
+(expect-stop (stop-of [(template-of 0 (bytes "abcdefghij"))  ; 0  b, region 0
+                       (native-of 1 "string")  ; 1
+                       (call-of 2 1 [0])] 2)  ; 2
+             :no-rule :call [nil 2] "string" "a string over bytes")
 
 (expect-run (told (lying {"@string" made-mutable})
                   (returning [(template-of 0 "a, a leaf of text")  ; 0  region 0

@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-14
 ; Each clean unit of leek's tests by name, with its arguments: the units the law of planting reads.
 ; src/leek/plant.md
 ; tests/lang/overview.md
@@ -51,7 +51,7 @@
      ["src-reader :is-array-mut" [(u:src-reader :is-array-mut)] []]
      ["same" [u:same] []] ["twins" [u:twins] []] ["bounded" [u:bounded] []]
      ["template-reader string"
-      [(u:template-reader "abc" (kind-of :type-of 1 0))] []]
+      [(u:template-reader u:held-text (kind-of :type-of 1 0))] []]
      ["template-reader pair"
       [(u:template-reader (quote (1)) (part-of :first 1 0))] []]
      ["template-reader array" [(u:template-reader [1 2] (length-of 1 0))] []]
@@ -68,9 +68,9 @@
       [(u:template-reader [1 2] (ref-of :array-mut-ref-or-nil 1 0 1))] []]
      ["array-mut-ref-destructure"
       [(u:template-reader [1 2] (ref-of :array-mut-ref-destructure 1 0 1))] []]
-     ["text-holds b" [(u:text-holds "b")] []] ["or-nil-twin" [u:or-nil-twin] []]
-     ["freeze-twin" [u:freeze-twin] []] ["pushes" [u:pushes] []]
-     ["suspends" [u:suspends u:gives] []]
+     ["text-holds" [(u:text-holds "c, a leaf")] []]
+     ["or-nil-twin" [u:or-nil-twin] []] ["freeze-twin" [u:freeze-twin] []]
+     ["pushes" [u:pushes] []] ["suspends" [u:suspends u:gives] []]
      ["suspends-native" [u:suspends-native] []] ["sliced" [u:sliced] []]
      ["slice-twin" [u:slice-twin] []]
      ["constant-reader string"
@@ -80,8 +80,8 @@
      ["calls-constant" [u:calls-constant u:loads-text] []]
      ["borrows-constant" [u:borrows-constant] []] ["cyclic" [u:cyclic] []]
      ["two-paths" [u:two-paths] []]
-     ["text-compare :eq" [(u:text-compare :eq "abc")] []]
-     ["text-compare :lt" [(u:text-compare :lt "abd")] []]
+     ["text-compare :eq" [(u:text-compare :eq u:compared-text)] []]
+     ["text-compare :lt" [(u:text-compare :lt "abd, a leaf of text")] []]
      ["equal-inside" [u:equal-inside] []] ["paired" [u:paired] []]
      ["head-twin" [u:head-twin] []] ["appended" [u:appended] []]
      ["listed" [u:listed] []] ["staged 1" (u:staged 1 nil) []]

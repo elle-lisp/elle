@@ -27,7 +27,7 @@
       :release release
       :ret ret
       :stop-of stop-of} ((import "./leek/helpers")))
-(def {:equal-inside equal-inside :text text :text-compare text-compare}
+(def {:compared-text text :equal-inside equal-inside :text-compare text-compare}
   ((import "./leek/plain")))
 (def after "abd, a leaf of text")
 
