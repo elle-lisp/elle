@@ -46,7 +46,7 @@ the opcodes below, and the kernel runs each in an io-wq thread:
 | Operation | Opcodes |
 |-----------|---------|
 | `Stat`, `Size`, and a `Probe` for a type | `IORING_OP_STATX` |
-| `Mkdir`, `MakeTempDir` | `IORING_OP_MKDIRAT`, with the mode the operation carries |
+| `Mkdir`, `MakeTempDir` | `IORING_OP_MKDIRAT`, with the `Mkdir`'s own mode, or `0o700` for a `MakeTempDir` |
 | `Delete`, `DeleteDir` | `IORING_OP_UNLINKAT` |
 | `Rename` | `IORING_OP_RENAMEAT` |
 | `Symlink` | `IORING_OP_SYMLINKAT` |
