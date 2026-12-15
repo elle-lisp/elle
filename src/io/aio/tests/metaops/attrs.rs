@@ -88,14 +88,15 @@ fn each_change_answers_true_and_lands_on_both_platforms() {
                     from: file.clone(),
                     to: hard.clone(),
                 },
+                // A truncate sets the modification time, so it goes first.
+                FileOp::Truncate {
+                    path: file.clone(),
+                    len: 2,
+                },
                 FileOp::SetTimes {
                     path: file.clone(),
                     accessed: stamp(1_000_000_000.0),
                     modified: stamp(1_500_000_000.25),
-                },
-                FileOp::Truncate {
-                    path: file.clone(),
-                    len: 2,
                 },
                 FileOp::Mkfifo {
                     path: dir.join_str("fifo"),
