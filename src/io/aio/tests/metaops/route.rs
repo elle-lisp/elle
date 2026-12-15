@@ -1,15 +1,15 @@
-// audited: 2026-11-20
+// audited: 2026-12-15
 //! Which platform runs a file operation on the ring's host: the kernel's own opcode, or a pool worker.
 //!
 //! docs/impl/io/platforms.md
 
 use super::super::pathops::answer_of;
 use super::*;
-use crate::io::request::{FileOp, PathTest};
+use crate::io::request::{FileOp, Mode, Owner, PathTest};
 use crate::scratch::ScratchDir;
 
-/// One of each operation that is not a walk, in `dir`, each of which answers
-/// without an error.
+/// One of each operation the ring has an opcode for, in `dir`, each of which
+/// answers without an error.
 fn calls(dir: &ScratchDir) -> Vec<FileOp> {
     let file = dir.join_str("file");
     std::fs::write(&file, "hello").unwrap();
@@ -17,6 +17,14 @@ fn calls(dir: &ScratchDir) -> Vec<FileOp> {
     std::fs::write(dir.join_str("doomed"), "").unwrap();
     let p = |s: &str| s.to_string();
     vec![
+        FileOp::Symlink {
+            target: p(&file),
+            link: dir.join_str("soft"),
+        },
+        FileOp::Link {
+            from: p(&file),
+            to: dir.join_str("hard"),
+        },
         FileOp::Stat {
             path: p(&file),
             follow: true,
@@ -31,10 +39,7 @@ fn calls(dir: &ScratchDir) -> Vec<FileOp> {
             test: PathTest::File,
         },
         FileOp::Sync { path: p(&file) },
-        FileOp::Mkdir {
-            path: dir.join_str("made"),
-            parents: false,
-        },
+        FileOp::mkdir(dir.join_str("made"), false, Mode::PRIVATE_DIR),
         FileOp::Rename {
             from: p(&file),
             to: dir.join_str("moved"),
@@ -52,20 +57,64 @@ fn calls(dir: &ScratchDir) -> Vec<FileOp> {
     ]
 }
 
-/// The four walks, in `dir`, each of which answers without an error.
-fn walks(dir: &ScratchDir) -> Vec<FileOp> {
+/// The four walks, and one of each operation whose call io_uring lacks, in
+/// `dir`, each of which answers without an error.
+fn pooled(dir: &ScratchDir) -> Vec<FileOp> {
     std::fs::create_dir(dir.join_str("tree")).unwrap();
+    let file = dir.join_str("pooled");
+    std::fs::write(&file, "hello").unwrap();
+    std::os::unix::fs::symlink(&file, dir.join_str("pooled-link")).unwrap();
+    let p = |s: &str| s.to_string();
     vec![
+        FileOp::Chmod {
+            path: p(&file),
+            mode: Mode::PRIVATE_FILE,
+        },
+        FileOp::Chown {
+            path: p(&file),
+            owner: Owner {
+                uid: None,
+                gid: None,
+            },
+            follow: true,
+        },
+        FileOp::SetTimes {
+            path: p(&file),
+            accessed: None,
+            modified: None,
+        },
+        FileOp::Truncate {
+            path: p(&file),
+            len: 1,
+        },
+        FileOp::ReadLink {
+            path: dir.join_str("pooled-link"),
+        },
+        FileOp::Mkfifo {
+            path: dir.join_str("pooled-fifo"),
+            mode: Mode::FILE,
+        },
+        FileOp::Statvfs {
+            path: dir.as_str().to_string(),
+        },
+        FileOp::CreateNew {
+            path: dir.join_str("pooled-new"),
+            mode: Mode::FILE,
+        },
+        FileOp::MakeTemp {
+            root: dir.as_str().to_string(),
+        },
+        FileOp::Probe {
+            path: p(&file),
+            test: PathTest::Readable,
+        },
         FileOp::List {
             path: dir.as_str().to_string(),
         },
         FileOp::Canonicalize {
             path: dir.as_str().to_string(),
         },
-        FileOp::Mkdir {
-            path: dir.join_str("deep/er"),
-            parents: true,
-        },
+        FileOp::mkdir(dir.join_str("deep/er"), true, Mode::DIR),
         FileOp::DeleteDir {
             path: dir.join_str("tree"),
             recursive: true,
@@ -88,14 +137,15 @@ fn workers_taken(backend: &AsyncBackend, op: FileOp) -> usize {
     taken
 }
 
-/// On the ring, every file operation but a walk runs as the kernel's own
-/// opcode and takes no pool worker. A walk takes one on either platform.
+/// On the ring, every file operation with an opcode runs as the kernel's own
+/// and takes no pool worker. A walk, and an operation whose call io_uring
+/// lacks, takes one on either platform.
 ///
 /// The counter-factual: an operation the ring sends to the pool counts a
 /// worker until its completion is reaped, so the count right after the
 /// submission says which platform runs it.
 #[test]
-fn a_file_operation_on_the_ring_takes_no_worker_unless_it_walks() {
+fn a_file_operation_on_the_ring_takes_no_worker_unless_it_has_no_opcode() {
     crate::value::arena::with_test_region(|| {
         let backend = AsyncBackend::new().unwrap();
         if !backend.is_uring() {
@@ -106,7 +156,7 @@ fn a_file_operation_on_the_ring_takes_no_worker_unless_it_walks() {
             let kind = op.kind();
             assert_eq!(workers_taken(&backend, op), 0, "{kind:?} on the ring");
         }
-        for op in walks(&dir) {
+        for op in pooled(&dir) {
             let kind = op.kind();
             assert_eq!(workers_taken(&backend, op), 1, "{kind:?} on a worker");
         }

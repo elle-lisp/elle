@@ -1,4 +1,4 @@
-//! audited: 2026-11-20
+//! audited: 2026-12-15
 //! Operations on a path's metadata on both platforms: each answer, and the error that names the path.
 //!
 //! docs/io/files.md
@@ -6,7 +6,7 @@
 
 use super::pathops::{platforms, run, run_on, Answer};
 use super::*;
-use crate::io::request::{FileOp, PathTest};
+use crate::io::request::{FileOp, Mode, PathTest};
 use crate::scratch::ScratchDir;
 
 /// The names in `dir`, sorted.
@@ -88,14 +88,8 @@ fn each_answer_is_the_value_its_primitive_returns() {
             );
             let made = dir.join_str("a/b");
             let changes = [
-                FileOp::Mkdir {
-                    path: dir.join_str("a"),
-                    parents: false,
-                },
-                FileOp::Mkdir {
-                    path: path(&made),
-                    parents: true,
-                },
+                FileOp::mkdir(dir.join_str("a"), false, Mode::DIR),
+                FileOp::mkdir(path(&made), true, Mode::DIR),
                 FileOp::DeleteDir {
                     path: path(&made),
                     recursive: false,
@@ -170,10 +164,7 @@ fn a_failed_metadata_operation_names_its_path_and_a_probe_answers_false() {
             },
             FileOp::Size { path: m() },
             FileOp::List { path: m() },
-            FileOp::Mkdir {
-                path: format!("{missing}/x"),
-                parents: false,
-            },
+            FileOp::mkdir(format!("{missing}/x"), false, Mode::DIR),
             FileOp::Delete { path: m() },
             FileOp::DeleteDir {
                 path: m(),
@@ -233,5 +224,6 @@ fn a_cancelled_temp_dir_leaves_nothing_in_its_root() {
     });
 }
 
+mod attrs;
 #[cfg(target_os = "linux")]
 mod route;
