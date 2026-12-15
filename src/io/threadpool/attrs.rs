@@ -57,19 +57,23 @@ pub(super) fn set_times(
     modified: Option<Stamp>,
 ) -> (i32, Vec<u8>) {
     let spec = |t: Option<Stamp>| match t {
-        Some(t) => libc::timespec {
-            tv_sec: t.secs() as libc::time_t,
-            tv_nsec: t.nanos() as libc::c_long,
-        },
-        None => libc::timespec {
-            tv_sec: 0,
-            tv_nsec: libc::UTIME_OMIT,
-        },
+        Some(t) => timespec(t.secs() as libc::time_t, t.nanos() as libc::c_long),
+        None => timespec(0, libc::UTIME_OMIT),
     };
     let times = [spec(accessed), spec(modified)];
     done(c_path(path).and_then(|p| {
         checked(unsafe { libc::utimensat(libc::AT_FDCWD, p.as_ptr(), times.as_ptr(), 0) })
     }))
+}
+
+/// The `timespec` of `sec` and `nsec`. Some targets pad the struct, so it
+/// starts zeroed rather than from a literal that names every field.
+fn timespec(sec: libc::time_t, nsec: libc::c_long) -> libc::timespec {
+    // SAFETY: a timespec is plain integers, for which zero is a value.
+    let mut ts: libc::timespec = unsafe { std::mem::zeroed() };
+    ts.tv_sec = sec;
+    ts.tv_nsec = nsec;
+    ts
 }
 
 /// Set the length of the file `path` names. A length past what `off_t` holds
@@ -149,6 +153,15 @@ pub(super) fn access(path: &str, test: PathTest) -> bool {
         }
     };
     c_path(path).is_ok_and(|p| unsafe {
-        libc::faccessat(libc::AT_FDCWD, p.as_ptr(), how, libc::AT_EACCESS) == 0
+        libc::faccessat(libc::AT_FDCWD, p.as_ptr(), how, BY_EFFECTIVE_IDS) == 0
     })
 }
+
+/// The flag that makes `faccessat(2)` check the effective IDs.
+#[cfg(not(target_os = "android"))]
+const BY_EFFECTIVE_IDS: libc::c_int = libc::AT_EACCESS;
+/// Bionic's `faccessat` refuses every flag, and libc names no `AT_EACCESS`
+/// there. Android runs no setuid program, so a process's real and effective
+/// IDs agree, and no flag asks the same question.
+#[cfg(target_os = "android")]
+const BY_EFFECTIVE_IDS: libc::c_int = 0;
