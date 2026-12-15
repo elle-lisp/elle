@@ -64,9 +64,9 @@ to its effective user ID.
 modification time of what `path` names, and answers true. Each time is seconds
 since the epoch, an integer or a float, as `file/stat` reports `:accessed` and
 `:modified`. A key left out leaves that time as it is. `file/set-times` follows
-a symlink. A time that is not a finite number signals `:argument-error`, and so
-does any other key. No call sets the creation time, which the filesystem keeps
-for itself.
+a symlink. A time that is not a finite number signals `:argument-error`, and
+any other key signals `:value-error`, as an unknown keyword does for every
+call. No call sets the creation time, which the filesystem keeps for itself.
 
 ```lisp
 (with-temp-dir dir
@@ -113,7 +113,7 @@ process's umask holds, so the new entry takes `mode` less the umask's bits.
 Use `file/chmod` to set bits that the umask must not change. `file/mkdir-all`
 gives the mode to every directory it makes, and leaves alone each one already
 there. A mode that is not an integer signals `:type-error`, one out of range
-signals `:argument-error`, and so does any other key.
+signals `:argument-error`, and any other key signals `:value-error`.
 
 | Call | Its mode when no `:mode` is given |
 |------|-----------------------------------|
