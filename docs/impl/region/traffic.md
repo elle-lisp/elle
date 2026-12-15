@@ -1,6 +1,6 @@
 # The traffic counters
 
-<!-- audited: 2026-11-13 -->
+<!-- audited: 2026-12-14 -->
 
 How often a heap's counts move, which is what the region system costs a program
 as it runs.
@@ -18,7 +18,7 @@ exactly ([handoff.md](handoff.md)). A read out of a collection takes one count,
 and its release gives it back:
 
 ```lisp
-(def words [(string "a" "b")])
+(def words [(string "a word " "of text")])
 
 (defn word-size []
   (def w (words 0))
@@ -36,3 +36,5 @@ and its release gives it back:
 The readings sit inside a function, because the top level releases what it
 holds at its last use there. `words` is last used by the `(word-size)`
 statement, and an assertion's message is a string built and released.
+The word runs over 8 bytes, because a shorter string lives in its value, and
+a read of it moves no count ([inline strings](../inline.md)).
