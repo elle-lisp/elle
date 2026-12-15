@@ -76,7 +76,7 @@
             "set-times follows a symlink")
     (fails-with :type-error (fn [] (file/set-times p :accessed "now")))
     (fails-with :argument-error (fn [] (file/set-times p :modified (/ 1.0 0.0))))
-    (fails-with :argument-error (fn [] (file/set-times p :created 1)))
+    (fails-with :value-error (fn [] (file/set-times p :created 1)))
     (names-path missing (fn [] (file/set-times missing :modified 1)))
 
     ; ── The access probes ─────────────────────────────────────────────
@@ -130,7 +130,7 @@
     (fails-with :type-error (fn [] (file/mkdir (path/join dir "c") :mode "rwx")))
     (fails-with :argument-error (fn []
                                   (file/mkdir (path/join dir "c") :mode 0o10000)))
-    (fails-with :argument-error (fn [] (file/mkdir (path/join dir "c") :bogus 1)))
+    (fails-with :value-error (fn [] (file/mkdir (path/join dir "c") :bogus 1)))
     (fails-with :argument-error (fn []
                                   (file/mkdir-all (path/join dir "c") :mode -1)))
     (assert (not (path/exists? (path/join dir "c")))
