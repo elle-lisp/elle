@@ -1,6 +1,6 @@
 # Cancelling an operation
 
-<!-- audited: 2026-11-20 -->
+<!-- audited: 2026-12-15 -->
 
 `io/cancel` asks an operation to stop and marks its id, and the operation answers once with a `:cancelled` error.
 
@@ -55,8 +55,8 @@ rest, and returns false.
   cooked. Retiring releases the pooled buffer, and frees a process wait's
   `siginfo_t` and the `statx` a stat on the ring fills. It closes a descriptor the completion would have wrapped
   in a port, or that a sync opened. It removes the directory a
-  `file/mktempdir` made. Nobody else learns that directory's name, so it would
-  stay in the temp root. Cooking the completion anyway would read the port,
+  `file/mktempdir` made, and the file a `file/mktemp` made. Nobody else learns
+  that name, so the entry would stay in the temp root. Cooking the completion anyway would read the port,
   the process handle or the fiber's buffer after the finished fiber's release
   freed the regions they live in. The `:cancelled` error is built from nothing
   the entry held, so building it reads none of them.
@@ -175,8 +175,8 @@ caller's `:timeout`, which `OpBound` enforces with the same poll
   cancels while it waits for a fifo's reader.
 - [retire.rs](../../../src/io/pending/tests/retire.rs) and
   [metaops.rs](../../../src/io/aio/tests/metaops.rs), for the directory a
-  cancelled `file/mktempdir` made on either platform, and the descriptor a
-  cancelled sync on the ring opened.
+  cancelled `file/mktempdir` made on either platform, the file a cancelled
+  `file/mktemp` made, and the descriptor a cancelled sync on the ring opened.
 - [walkstop.rs](../../../src/io/threadpool/tests/walkstop.rs), for a walk a
   stop ends before a step, and
   [walkcancel.rs](../../../src/io/aio/tests/walkcancel.rs), for a cancel that

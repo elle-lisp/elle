@@ -7,6 +7,7 @@ Up: [..](../AGENTS.md)
 ## Documents
 
 - [files.md](files.md) — **Files** The `file/` functions move contents through ports; the metadata calls and `path/` probes run off the scheduler thread.
+- [permissions.md](permissions.md) — **Permissions** Set a path's permission bits, owner and times, ask whether this process may use a path, and choose the bits a new entry takes.
 - [timeout.md](timeout.md) — **I/O deadlines** How long a port call, an accept, a connect or a wait may take, and how each one ends when nothing arrives.
 - [tty.md](tty.md) — **Terminals** Whether a port is a terminal, how to turn off its echo and line editing, how to put them back, and its size.
 - [write.md](write.md) — **Writing to a port** What `port/write` and `port/write-many` promise: every byte, in order, sent from where it lies.

@@ -1,6 +1,6 @@
 # The two platforms
 
-<!-- audited: 2026-11-20 -->
+<!-- audited: 2026-12-15 -->
 
 io_uring or a thread pool runs each operation, and each platform has one blocking wait that hears every completion.
 
@@ -17,6 +17,7 @@ Some work has no form on the ring, so it runs on the pool on both platforms:
 |-----------|------------------------|
 | `Resolve` | `getaddrinfo(3)` has no ring form |
 | a `File` walk | io_uring has no opcode that reads a directory |
+| a `File` operation the table below leaves out | io_uring has no opcode for its call |
 | any other `File` operation, where the kernel lacks its opcode | the ring cannot run it |
 | a read of stdin | the stdin worker, a thread of its own, reads descriptor 0 |
 
@@ -36,16 +37,20 @@ whichever platform is underneath. `IORING_OP_ASYNC_CANCEL` ends a waiting open
 A `File` operation reads or changes metadata, or syncs. The calls that move a
 file's contents are port calls ([files](../../io/files.md)). Four operations
 walk: `List`, a `Mkdir` with `parents`, a recursive `DeleteDir`, and
-`Canonicalize`. A worker runs each of them on both platforms. On the ring, every
-other operation goes in as the opcodes below, and the kernel runs each in an
-io-wq thread:
+`Canonicalize`. A worker runs each of them on both platforms. It also runs
+each operation whose call io_uring lacks: `Chmod`, `Chown`, `SetTimes`,
+`Truncate`, `ReadLink`, `Mkfifo`, `Statvfs`, `CreateNew`, `MakeTemp`, and a
+`Probe` that asks `faccessat(2)`. On the ring, every other operation goes in as
+the opcodes below, and the kernel runs each in an io-wq thread:
 
 | Operation | Opcodes |
 |-----------|---------|
-| `Stat`, `Size`, `Probe` | `IORING_OP_STATX` |
-| `Mkdir`, `MakeTempDir` | `IORING_OP_MKDIRAT` |
+| `Stat`, `Size`, and a `Probe` for a type | `IORING_OP_STATX` |
+| `Mkdir`, `MakeTempDir` | `IORING_OP_MKDIRAT`, with the mode the operation carries |
 | `Delete`, `DeleteDir` | `IORING_OP_UNLINKAT` |
 | `Rename` | `IORING_OP_RENAMEAT` |
+| `Symlink` | `IORING_OP_SYMLINKAT` |
+| `Link` | `IORING_OP_LINKAT` |
 | `Sync` | `IORING_OP_OPENAT`, then `IORING_OP_STATX` and `IORING_OP_FSYNC` on its descriptor |
 
 `Ring::open` asks the kernel once which opcodes it takes, through
