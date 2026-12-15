@@ -314,18 +314,20 @@ fn intrinsic_arithmetic_no_allocation() {
 }
 
 #[test]
-fn call_to_inlined_function_no_global() {
-    // f is defined as (fn (& args) args) in the test harness.
-    // Inlining f's body shows it returns its rest param; the result
-    // flows through bindings and each allocation gets its own region.
-    let (_, _, info) = analyze("(f 1 2)");
-    // With inlining, allocations may or may not be produced; any that
-    // exist get their own region (never the Region(0) sentinel).
-    for r in info.alloc_region.values() {
-        // Just verify we don't crash. The exact region depends on
-        // how the rest-param array is allocated.
-        let _ = r.0 == 0;
-    }
+fn call_result_gets_its_own_region() {
+    // The walk does not read the callee's body at the call site: the call
+    // to the harness stub f is opaque, and its result is born in a fresh
+    // region of its own. That region is live, and it is no scope's region.
+    let (hir, arena, _, info) = analyze_with_hir("(f 1 2)");
+    let calls = find_calls_to_primitive(&hir, "f", &arena);
+    assert_eq!(calls.len(), 1, "one call to f");
+    let r = info.alloc_region[&calls[0]];
+    assert!(info.call_result_regions.contains(&r), "a call result");
+    assert!(info.live_regions.contains(&r), "a live region");
+    assert!(
+        !info.scope_region.values().any(|s| *s == r),
+        "the call's own region, not a scope's"
+    );
 }
 
 #[test]
