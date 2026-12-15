@@ -1,4 +1,4 @@
-// audited: 2026-11-17
+// audited: 2026-12-12
 //! A reassigned cell whose init is a loop constant the hoist moved counts that init.
 //!
 //! docs/impl/hoist.md
@@ -10,8 +10,8 @@
 
 use super::*;
 
-/// The string literal `"x"` is the init of a mutable `let` binding that an inner loop
-/// reassigns, on every pass of an outer loop. The hoist binds `"x"` once,
+/// The string literal `"the x text"` is the init of a mutable `let` binding that an inner loop
+/// reassigns, on every pass of an outer loop. The hoist binds it once,
 /// before the outer loop, so the binding it makes holds the value the cell
 /// starts from. The cell must count its init: a retain at its binder, and no
 /// suppressed release of the literal's region.
@@ -21,7 +21,7 @@ fn a_cell_counts_an_init_the_hoist_moved() {
         "(def @h (fn (n)\n\
            (begin (var i 0)\n\
                   (while (%lt i n)\n\
-                    (begin (let [@s \"x\"\n\
+                    (begin (let [@s \"the x text\"\n\
                                  @j 0]\n\
                              (while (%lt j n)\n\
                                (begin (assign s (%pair j s))\n\
@@ -35,7 +35,7 @@ fn a_cell_counts_an_init_the_hoist_moved() {
         "precondition: the hoist moved the literal out of every loop"
     );
     let (s, sites) = heap_carrying_reassign(&hir, &info);
-    let x = string_literal_region(&hir, &info, "x");
+    let x = string_literal_region(&hir, &info, "the x text");
     assert!(
         info.binding_source_regions[&s].contains(&x),
         "precondition: the cell's init is the literal's value; regions={:?}",

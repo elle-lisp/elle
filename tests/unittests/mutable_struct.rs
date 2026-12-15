@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-14
 // The store of a @struct: its entries in its container's region, grown by the
 // put funnel, owning nothing outside it.
 //
@@ -161,7 +161,8 @@ fn a_put_into_freed_room_on_another_heaps_struct_claims_nothing() {
 
 // A put interns a new string key into the struct's own region. A rebind under
 // an equal key spelled in a third region keeps the key the store holds, so the
-// store never comes to point into the caller's region.
+// store never comes to point into the caller's region. The key runs over 8
+// bytes: a shorter one is interned inline, in no region (docs/impl/inline.md).
 #[test]
 fn a_rebind_keeps_the_stored_key_and_answers_the_displaced_value() {
     let h = TestHeap::new();
@@ -169,7 +170,7 @@ fn a_rebind_keeps_the_stored_key_and_answers_the_displaced_value() {
     let own = region_of(h.heap(), st).expect("an @struct lies in a region");
     let key = |h: &TestHeap| {
         let region = h.heap().new_runtime_region();
-        TableKey::from_value(&string_in(h, "k", region)).expect("a string key")
+        TableKey::from_value(&string_in(h, "a key past eight", region)).expect("a string key")
     };
     assert_eq!(
         struct_put_with_rebind(h.heap(), st, key(&h), Value::int(1)),

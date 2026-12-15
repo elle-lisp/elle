@@ -159,7 +159,7 @@
 [return_frontier]
   []
 [suppressed_decref_regions]
-  [r0, r1, r118, r19, r2, r20, r28, r3, r44, r45, r46, r47, r48, r72, r73, r96]
+  [r0, r1, r18, r19, r2, r27, r3, r42, r43, r44, r45, r46, r69, r70, r92]
 [region_instrs]
   ; entry <anon>
     block0: DecrefValueRegion v89
@@ -177,7 +177,6 @@
     block3: DecrefRegion s3
     block3: DecrefValueRegion v164
     block3: DecrefValueRegion v170
-    block3: DecrefRegion s4
     block3: DecrefValueRegion v175
     block3: DecrefValueRegion v178
     block3: DecrefValueRegion v184
@@ -185,27 +184,26 @@
     block3: DecrefValueRegion v196
     block3: IncrefValueRegion v199
     block3: DecrefValueRegion v210
+    block6: DecrefRegion s4
     block6: DecrefRegion s5
-    block6: DecrefRegion s6
     block8: IncrefValueRegion v231
     block8: DecrefValueRegion v232
     block7: DecrefValueRegion v235
     block7: DecrefValueRegion v237
-    block7: DecrefRegion s7
+    block7: DecrefRegion s6
     block7: DecrefValueRegion v244
     block7: IncrefValueRegion v247
     block7: DecrefValueRegion v258
+    block10: DecrefRegion s7
     block10: DecrefRegion s8
-    block10: DecrefRegion s9
     block12: IncrefValueRegion v279
     block12: DecrefValueRegion v280
     block11: DecrefValueRegion v283
     block11: DecrefValueRegion v285
+    block11: DecrefRegion s9
     block11: DecrefRegion s10
-    block11: DecrefRegion s11
     block11: DecrefValueRegion v305
     block11: DecrefValueRegion v311
-    block11: DecrefRegion s12
     block11: DecrefValueRegion v316
     block11: DecrefValueRegion v319
     block11: DecrefValueRegion v325
@@ -215,80 +213,75 @@
     block11: DecrefValueRegion v353
     block11: IncrefValueRegion v356
     block11: DecrefValueRegion v367
-    block14: DecrefRegion s13
-    block14: DecrefRegion s14
+    block14: DecrefRegion s11
+    block14: DecrefRegion s12
     block16: IncrefValueRegion v388
     block16: DecrefValueRegion v389
     block15: DecrefValueRegion v392
     block15: DecrefValueRegion v394
-    block15: DecrefRegion s15
+    block15: DecrefRegion s13
     block15: IncrefValueRegion v397
     block15: DecrefValueRegion v408
-    block18: DecrefRegion s16
-    block18: DecrefRegion s17
+    block18: DecrefRegion s14
+    block18: DecrefRegion s15
     block20: IncrefValueRegion v429
     block20: DecrefValueRegion v430
     block19: DecrefValueRegion v433
     block19: DecrefValueRegion v435
-    block19: DecrefRegion s18
-    block19: DecrefRegion s19
+    block19: DecrefRegion s16
+    block19: DecrefRegion s17
     block19: DecrefValueRegion v455
     block19: DecrefValueRegion v461
-    block19: DecrefRegion s20
     block19: DecrefValueRegion v466
     block19: DecrefValueRegion v469
     block19: DecrefValueRegion v475
     block19: DecrefValueRegion v478
-    block19: DecrefRegion s21
+    block19: DecrefRegion s18
     block19: DecrefValueRegion v490
     block33: DecrefValueRegion v524
-    block35: DecrefRegion s22
-    block35: DecrefRegion s23
+    block35: DecrefRegion s19
+    block35: DecrefRegion s20
     block37: IncrefValueRegion v545
     block37: DecrefValueRegion v546
     block36: DecrefValueRegion v549
     block36: DecrefValueRegion v551
     block36: DecrefValueRegion v567
-    block39: DecrefRegion s24
-    block39: DecrefRegion s25
+    block39: DecrefRegion s21
+    block39: DecrefRegion s22
     block41: IncrefValueRegion v588
     block41: DecrefValueRegion v589
     block40: DecrefValueRegion v592
     block40: DecrefValueRegion v594
-    block40: DecrefRegion s26
-    block40: DecrefRegion s27
+    block40: DecrefRegion s23
+    block40: DecrefRegion s24
     block40: DecrefValueRegion v614
     block40: DecrefValueRegion v620
-    block40: DecrefRegion s28
     block40: DecrefValueRegion v625
     block40: DecrefValueRegion v628
     block40: DecrefValueRegion v634
     block40: DecrefValueRegion v637
     block40: DecrefValueRegion v645
     block40: DecrefValueRegion v674
-    block40: DecrefRegion s29
-    block40: DecrefRegion s30
-    block40: DecrefRegion s31
-    block40: DecrefRegion s32
+    block40: DecrefRegion s25
+    block40: DecrefRegion s26
+    block40: DecrefRegion s27
+    block40: DecrefRegion s28
     block40: DecrefValueRegion v680
     block40: DecrefValueRegion v692
-    block43: DecrefRegion s33
-    block43: DecrefRegion s34
+    block43: DecrefRegion s29
+    block43: DecrefRegion s30
     block45: IncrefValueRegion v713
     block45: DecrefValueRegion v714
     block44: DecrefValueRegion v717
     block44: DecrefValueRegion v719
-    block44: DecrefRegion s35
-    block44: DecrefRegion s36
+    block44: DecrefRegion s31
+    block44: DecrefRegion s32
     block44: DecrefValueRegion v739
     block44: DecrefValueRegion v745
-    block44: DecrefRegion s37
     block44: DecrefValueRegion v750
     block44: DecrefValueRegion v753
     block44: DecrefValueRegion v759
     block44: DecrefValueRegion v762
-    block44: DecrefRegion s38
-    block44: DecrefRegion s39
     block44: IncrefValueRegion v770
     block44: DecrefValueRegion v771
     block44: DecrefValueRegion v773
@@ -299,31 +292,29 @@
     block44: DecrefValueRegion v792
     block44: DecrefValueRegion v794
     block44: DecrefValueRegion v823
-    block44: DecrefRegion s40
-    block44: DecrefRegion s41
-    block44: DecrefRegion s42
-    block44: DecrefRegion s43
+    block44: DecrefRegion s33
+    block44: DecrefRegion s34
+    block44: DecrefRegion s35
+    block44: DecrefRegion s36
     block44: DecrefValueRegion v829
     block66: DecrefValueRegion v874
-    block68: DecrefRegion s44
-    block68: DecrefRegion s45
+    block68: DecrefRegion s37
+    block68: DecrefRegion s38
     block70: IncrefValueRegion v895
     block70: DecrefValueRegion v896
     block69: DecrefValueRegion v899
     block69: DecrefValueRegion v901
     block69: DecrefValueRegion v903
-    block69: DecrefRegion s46
+    block69: DecrefRegion s39
     block69: DecrefValueRegion v923
     block69: DecrefValueRegion v929
-    block69: DecrefRegion s47
     block69: DecrefValueRegion v934
     block69: DecrefValueRegion v937
     block69: DecrefValueRegion v943
     block69: DecrefValueRegion v946
-    block69: DecrefRegion s48
+    block69: DecrefRegion s40
     block69: DecrefValueRegion v966
     block69: DecrefValueRegion v972
-    block69: DecrefRegion s49
     block69: DecrefValueRegion v977
     block69: DecrefValueRegion v980
     block69: DecrefValueRegion v986

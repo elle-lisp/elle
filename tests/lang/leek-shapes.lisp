@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-14
 ; Leek holds the set and the leaf a native makes, hands a native a copy of a leaf, and stops at a leaf over an argument.
 ; src/leek/natives.md
 ;
@@ -94,15 +94,13 @@
 (expect-run (run-of [byted]) true [] "bytes of bytes are new bytes")
 
 ; string decodes immutable bytes in place, so its leaf would lie over b.
-(expect-stop (stop-of [(const-of 0 97)  ; 0
-                       (native-of 1 "bytes")  ; 1
-                       (call-of 2 1 [0])  ; 2  b, region 0
-                       (native-of 3 "string")  ; 3
-                       (call-of 4 3 [2])] 4)  ; 4
-             :no-rule :call [nil 4] "string" "a string over bytes")
+(expect-stop (stop-of [(template-of 0 (bytes "abcdefghij"))  ; 0  b, region 0
+                       (native-of 1 "string")  ; 1
+                       (call-of 2 1 [0])] 2)  ; 2
+             :no-rule :call [nil 2] "string" "a string over bytes")
 
 (expect-run (told (lying {"@string" made-mutable})
-                  (returning [(template-of 0 "a")  ; 0  region 0
+                  (returning [(template-of 0 "a, a leaf of text")  ; 0  region 0
                               (native-of 1 "@string")  ; 1
                               (call-of 2 1 [0])  ; 2  s, region 1
                               (kind-of :type-of 3 2)  ; 3
@@ -116,19 +114,22 @@
                                (call-of 2 1 [0])] 2))  ; 2
              :no-rule :call [nil 2] "box" "a box is no shape leek holds")
 
+(def pushed-onto "a, a leaf of text")
+(def pushed-text "c, a leaf of text")
+
 (defn pushed [mode]
-  "A leek over a unit that pushes \"c\" onto the mutable string s of \"a\",
-   under a :spec of %string-push-mut whose second parameter has the mode
-   MODE, and returns whether s then equals \"ac\"."
+  "A leek over a unit that pushes `pushed-text` onto the mutable string s of
+   `pushed-onto`, under a :spec of %string-push-mut whose second parameter
+   has the mode MODE, and returns whether s then equals the two joined."
   (told (lying {"@string" made-mutable
                 "%string-push-mut" (spec-of [:returned mode] [:itself 0])})
-        (returning [(template-of 0 "a")  ; 0  region 0
+        (returning [(template-of 0 pushed-onto)  ; 0  region 0
                     (native-of 1 "@string")  ; 1
                     (call-of 2 1 [0])  ; 2  s, region 1
-                    (template-of 3 "c")  ; 3  region 2
+                    (template-of 3 pushed-text)  ; 3  region 2
                     (native-of 4 "%string-push-mut")  ; 4
                     (call-of 5 4 [2 3])  ; 5
-                    (template-of 6 "ac")  ; 6  region 3
+                    (template-of 6 (string pushed-onto pushed-text))  ; 6  region 3
                     (op-of :compare 7 :eq 2 6)  ; 7
                     (release 0)  ; 8
                     (release 2)  ; 9

@@ -1,5 +1,5 @@
-// audited: 2026-10-20
-//! The view constructors: a string or bytes header over another value's payload, with no copy.
+// audited: 2026-12-12
+//! The view constructors: a string or bytes header over another value's payload with no copy, or a copy when short.
 //!
 //! docs/impl/values.md
 
@@ -7,6 +7,7 @@ use super::lbytes;
 use crate::hir::region::RuntimeRegion;
 use crate::primitives::traitregistry::default_traits_for;
 use crate::value::heap::{HeapObject, HeapTag};
+use crate::value::repr::INLINE_MAX;
 use crate::value::FiberHeap;
 use crate::value::Value;
 
@@ -14,16 +15,25 @@ use crate::value::Value;
 /// (docs/impl/values.md). `backing` is the payload of a string or bytes
 /// resident in a region of `heap`. The alloc-time scan records that region as
 /// a cross-region reference when it is not `region`, so the source outlives
-/// the view.
+/// the view. A backing of [`INLINE_MAX`] bytes or fewer is copied into
+/// `region` instead, because it may be an inline string's, whose bytes lie in
+/// a copy of its value rather than in any region (docs/impl/inline.md).
 #[inline]
 pub(crate) fn bytes_view(heap: &mut FiberHeap, backing: &[u8], region: RuntimeRegion) -> Value {
+    if backing.len() <= INLINE_MAX {
+        let copy = heap.alloc_region_slice_in_region::<u8>(backing, region);
+        return lbytes(heap, copy, region);
+    }
     lbytes(heap, view_slice(backing), region)
 }
 
 /// An `LString` header in `region` over `backing`, a view as [`bytes_view`]
-/// is.
+/// is. A backing that fits an inline string is one, and holds a copy.
 #[inline]
 pub(crate) fn string_view(heap: &mut FiberHeap, backing: &str, region: RuntimeRegion) -> Value {
+    if let Some(inline) = Value::inline_string(backing) {
+        return inline;
+    }
     let traits = default_traits_for(heap, HeapTag::LString);
     heap.alloc_in_region(
         HeapObject::LString {

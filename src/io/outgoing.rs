@@ -1,4 +1,4 @@
-//! audited: 2026-11-12
+//! audited: 2026-12-14
 //! `Outgoing`, a write's bytes: one payload or the parts of a gathered write,
 //! read where they lie or copied once.
 //!
@@ -47,12 +47,12 @@ impl Outgoing {
 
     /// The bytes as they lie in region pages, part by part, which a write
     /// hands the kernel by address. `None` for bytes that must be copied
-    /// first: a mutable part, or the parts of an `@array`, which another fiber
-    /// can replace while the write waits.
+    /// first: a lone inline string, a mutable part, or the parts of an
+    /// `@array`, which another fiber can replace while the write waits.
     pub(crate) fn in_region(&self) -> Option<Parts<'_>> {
         match self {
             Outgoing::One(data) => region_bytes(*data).map(|bytes| smallvec![bytes]),
-            Outgoing::Many(parts) => immutable_parts(*parts)?.map(region_bytes).collect(),
+            Outgoing::Many(parts) => immutable_parts(*parts)?.map(part_bytes).collect(),
         }
     }
 
@@ -71,7 +71,7 @@ impl Outgoing {
             Outgoing::One(data) => append_payload(*data, out),
             Outgoing::Many(parts) => match parts.array_mut_read() {
                 Some(read) => append_parts(read.iter().copied(), out),
-                None => append_parts(immutable_parts(*parts).into_iter().flatten(), out),
+                None => append_parts(immutable_parts(*parts).into_iter().flatten().copied(), out),
             },
         }
     }
@@ -92,9 +92,12 @@ impl Outgoing {
     }
 }
 
-/// The parts of an immutable array or of a list, in order. `None` for any
-/// other container.
-fn immutable_parts(parts: Value) -> Option<impl Iterator<Item = Value> + Clone> {
+/// The parts of an immutable array or of a list, in order, each read in the
+/// slot that holds it. `None` for any other container.
+///
+/// The borrow is not tied to `parts`: a slot lies in the container's region
+/// pages, which never move, and the write's hold keeps the container alive.
+fn immutable_parts<'a>(parts: Value) -> Option<impl Iterator<Item = &'a Value> + Clone> {
     let array = parts.is_array();
     if !array && !parts.is_list() {
         return None;
@@ -102,22 +105,36 @@ fn immutable_parts(parts: Value) -> Option<impl Iterator<Item = Value> + Clone> 
     let mut at = 0;
     let mut rest = parts;
     Some(std::iter::from_fn(move || {
-        if array {
+        let slot: *const Value = if array {
             at += 1;
-            return parts.as_array()?.get(at - 1).copied();
-        }
-        let pair = rest.as_pair()?;
-        let first = pair.first;
-        rest = pair.rest;
-        Some(first)
+            parts.as_array()?.get(at - 1)?
+        } else {
+            let pair = rest.as_pair()?;
+            let first: *const Value = &pair.first;
+            rest = pair.rest;
+            first
+        };
+        // SAFETY: see above.
+        Some(unsafe { &*slot })
     }))
 }
 
-/// The bytes an immutable string or bytes holds in its region.
+/// The bytes a part of a gathered write holds: a heap part's in its region,
+/// and an inline string's in `slot`, the container's slot that holds it.
+fn part_bytes(slot: &Value) -> Option<&[u8]> {
+    region_bytes(*slot).or_else(|| slot.as_str().map(str::as_bytes))
+}
+
+/// The bytes an immutable string or bytes holds in its region. `None` for an
+/// inline string, whose bytes lie in `data` itself, a copy on this stack, and
+/// so in no region: `port/write` copies them (docs/impl/inline.md).
 ///
 /// The borrow is not tied to `data`: a region's bytes stay where they are for
 /// as long as the region lives, and the write's hold keeps it alive.
 fn region_bytes<'a>(data: Value) -> Option<&'a [u8]> {
+    if !data.is_heap() {
+        return None;
+    }
     let bytes = data
         .as_bytes()
         .or_else(|| data.as_str().map(str::as_bytes))?;
@@ -136,17 +153,21 @@ fn append_parts(parts: impl Iterator<Item = Value> + Clone, out: &mut Vec<u8>) {
 fn payload_size(data: Value) -> usize {
     region_bytes(data)
         .map(<[u8]>::len)
+        .or_else(|| data.as_str().map(str::len))
         .or_else(|| data.bytes_mut_read().map(|b| b.len()))
         .or_else(|| data.string_mut_read().map(|s| s.len()))
         .unwrap_or(0)
 }
 
-/// Append a payload's bytes to `out`. A mutable `@string` or `@bytes` is
-/// copied because another fiber can grow it and move its bytes; any other
-/// value is written as its display text.
+/// Append a payload's bytes to `out`. An inline string is copied because its
+/// bytes lie in no region, and a mutable `@string` or `@bytes` because another
+/// fiber can grow it and move its bytes; any other value is written as its
+/// display text.
 fn append_payload(data: Value, out: &mut Vec<u8>) {
     if let Some(bytes) = region_bytes(data) {
         out.extend_from_slice(bytes);
+    } else if let Some(text) = data.as_str() {
+        out.extend_from_slice(text.as_bytes());
     } else if let Some(b) = data.bytes_mut_read() {
         out.extend_from_slice(&b);
     } else if let Some(b) = data.string_mut_read() {

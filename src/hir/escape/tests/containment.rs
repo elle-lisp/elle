@@ -1,5 +1,8 @@
-// audited: 2026-10-21
+// audited: 2026-12-14
 //! The containment facet: which stores hand a value to a holder the frame cannot count.
+//!
+//! Each string argument runs over 8 bytes, because a shorter one is an
+//! immediate with no region (docs/impl/inline.md).
 //!
 //! docs/impl/escape.md
 
@@ -37,7 +40,7 @@ fn a_pair_operand_is_not_contained_by_a_pair_that_only_returns() {
 /// argument, so `x` inside the pair it receives is contained too.
 #[test]
 fn a_pair_operand_is_contained_by_a_pair_an_uncounted_store_holds() {
-    let src = "(def f (fn (x) (let [p (%pair x x)] (git p) nil))) (f \"s\")";
+    let src = "(def f (fn (x) (let [p (%pair x x)] (git p) nil))) (f \"s-heap-elem\")";
     let (hir, arena, escape) = escape_of(src);
     let xs = bindings_named(&hir, &arena, &["x"]);
     assert!(!xs.is_empty(), "missing `x` in `{src}`");

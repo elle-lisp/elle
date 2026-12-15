@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-12
 //! Unit tests for heap-object allocation, tags, size, and the region residence
 //! an image dump depends on.
 //!
@@ -10,9 +10,9 @@ use super::*;
 fn test_alloc_string() {
     crate::value::arena::with_test_region(|| {
         let h = crate::primitives::ctx::TestHeap::new();
-        let v = h.ctx().string("hello");
+        let v = h.ctx().string("hello, world");
         assert!(v.is_heap());
-        assert_eq!(v.with_string(|s| s.to_string()).unwrap(), "hello");
+        assert_eq!(v.with_string(|s| s.to_string()).unwrap(), "hello, world");
     });
 }
 
@@ -63,7 +63,7 @@ fn immutable_struct_entries_live_in_the_struct_region() {
 fn test_heap_tag() {
     crate::value::arena::with_test_region(|| {
         let h = crate::primitives::ctx::TestHeap::new();
-        let v = h.ctx().string("test");
+        let v = h.ctx().string("a test string");
         let s = unsafe { deref(v) };
         assert_eq!(s.tag(), HeapTag::LString);
         assert_eq!(s.type_name(), "string");

@@ -1,5 +1,5 @@
-// audited: 2026-12-01
-//! The compile-time refusal of a call whose callee is an immediate the analyzer knows.
+// audited: 2026-12-14
+//! The compile-time refusal of a call whose callee the analyzer knows is of a kind no call accepts.
 //!
 //! docs/functions.md
 //! src/hir/analyze/overview.md
@@ -28,10 +28,10 @@ impl<'a> Analyzer<'a> {
         }
     }
 
-    /// Refuse a call on `func` when its value is an immediate. A binding whose
-    /// initializer is still pending may take its value later in the pass, from
-    /// a later `letrec` initializer, so its call waits for
-    /// `report_immediate_calls`.
+    /// Refuse a call on `func` when its value is of a kind no call accepts
+    /// (`never_callable`). A binding whose initializer is still pending may
+    /// take its value later in the pass, from a later `letrec` initializer, so
+    /// its call waits for `report_refused_calls`.
     pub(super) fn check_callee(&mut self, func: &Hir, span: Span) -> LResult<()> {
         if let HirKind::Var(binding) = &func.kind {
             if self.arena.get(*binding).init_pending {
@@ -41,18 +41,18 @@ impl<'a> Analyzer<'a> {
         }
         let values = &self.constants.values;
         match crate::hir::constant_value(func, |b| values.get(b).copied()) {
-            Some(value) if !value.is_heap() => Err(self.not_callable(value, span)),
+            Some(value) if never_callable(value) => Err(self.not_callable(value, span)),
             _ => Ok(()),
         }
     }
 
     /// Report the first call that waited for its binding's initializer, when
-    /// the binding's value is an immediate.
-    pub(in crate::hir::analyze) fn report_immediate_calls(&mut self) -> LResult<()> {
+    /// the binding's value is of a kind no call accepts.
+    pub(in crate::hir::analyze) fn report_refused_calls(&mut self) -> LResult<()> {
         let pending = std::mem::take(&mut self.constants.pending);
         let refused = pending.into_iter().find_map(|(binding, span)| {
-            let value = self.constants.values.get(&binding)?;
-            (!value.is_heap()).then_some((*value, span))
+            let value = *self.constants.values.get(&binding)?;
+            never_callable(value).then_some((value, span))
         });
         match refused {
             Some((value, span)) => Err(self.not_callable(value, span)),
@@ -65,4 +65,16 @@ impl<'a> Analyzer<'a> {
         let value = value.display_with(Some(&*self.symbols));
         span.compile_err(format!("{} is not callable", value))
     }
+}
+
+/// Whether no call accepts `value`, by its kind alone. The test reads the
+/// kind, never the heap bit: a short string has no heap bit, and a call on
+/// it reads a grapheme.
+fn never_callable(value: Value) -> bool {
+    value.is_nil()
+        || value.is_empty_list()
+        || value.is_bool()
+        || value.is_number()
+        || value.is_keyword()
+        || value.is_symbol()
 }

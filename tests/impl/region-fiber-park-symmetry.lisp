@@ -1,49 +1,52 @@
-(elle/epoch 12)
-# audited: 2026-09-29
-# A parked fiber's accounting stays symmetric with its unpark: nothing the park retained leaks, nothing it owes is released.
-# docs/impl/region/park.md
-#
-# The sidecar arms guardfree and keeps the JIT off: an over-free faults under
-# the oracle, and the debug generation stamp panics at the stale deref.
-#
-# WHAT IT PINS — park/unpark symmetry for fiber suspension
-# (docs/impl/region/park.md):
-#
-#   1. The SIG_RESUME carrier is never retained at dispatch: a fiber that parks
-#      (yield) and is then dropped — or drained across several yields — frees its
-#      region (fiber + body closure + template) at its last reference. The
-#      counterfactual is the dangling carrier pass-through retain: one per
-#      suspending resume, never released, pinning every parked-then-discarded
-#      fiber's region forever.
-#   2. A suspending native TAIL call parks its post-`TailCall` continuation, so
-#      the replay runs the compiler's owned-arg releases — the nested
-#      `(fiber/resume g)`-in-tail-position shape frees the inner fiber.
-#   3. A parked non-terminal signal's escape retain (EmitEscape / SuspendEscape)
-#      is released when the fiber is killed or freed parked — the yielded struct
-#      and the capability-denial payload reclaim.
-#   4. A tail call to a literal-lambda callee defers the closure's region release
-#      to the activation's completion (the `protect`-body shape).
-#   5. A parked TERMINAL signal DISPLACED by a restart resume is released and
-#      its recorded content edge un-recorded. An `:error` fiber is resumable
-#      (the restarts system); the resume installs the resume value over the
-#      parked error result, so the free-time signal scan the park-retain +
-#      recorded edge were counting on never sees it. Without the displacement
-#      release, the fiber's free detonates the debug equivalence oracle
-#      (recorded frontier carries the dead signal edge the content scan
-#      lacks), and a fiber that errors again after the restart parks a SECOND
-#      edge — the free cascade then over-releases the payload region.
-#
-# TWO FAILURE MODES, one fixture:
-#   - UNDER-release — region-count grows per op; the asserts
-#     below catch each face.
-#   - OVER-release (a mis-fix releasing live parked state — e.g. a blanket
-#     release of a parked frame's activation-map regions, whose stale entries
-#     can name freed-and-recycled ids) — a stale-region deref once ids recycle;
-#     the guardfree trace / generation stamp faults. State-dependent, so churn
-#     runs long enough for ids to recycle.
+(elle/epoch 22)
+; audited: 2026-12-14
+; A parked fiber's accounting stays symmetric with its unpark: nothing the park retained leaks, nothing it owes is released.
+; docs/impl/region/park.md
+;
+; The sidecar arms guardfree and keeps the JIT off: an over-free faults under
+; the oracle, and the debug generation stamp panics at the stale deref.
+;
+; WHAT IT PINS — park/unpark symmetry for fiber suspension
+; (docs/impl/region/park.md):
+;
+;   1. The SIG_RESUME carrier is never retained at dispatch: a fiber that parks
+;      (yield) and is then dropped — or drained across several yields — frees its
+;      region (fiber + body closure + template) at its last reference. The
+;      counterfactual is the dangling carrier pass-through retain: one per
+;      suspending resume, never released, pinning every parked-then-discarded
+;      fiber's region forever.
+;   2. A suspending native TAIL call parks its post-`TailCall` continuation, so
+;      the replay runs the compiler's owned-arg releases — the nested
+;      `(fiber/resume g)`-in-tail-position shape frees the inner fiber.
+;   3. A parked non-terminal signal's escape retain (EmitEscape / SuspendEscape)
+;      is released when the fiber is killed or freed parked — the yielded struct
+;      and the capability-denial payload reclaim.
+;   4. A tail call to a literal-lambda callee defers the closure's region release
+;      to the activation's completion (the `protect`-body shape).
+;   5. A parked TERMINAL signal DISPLACED by a restart resume is released and
+;      its recorded content edge un-recorded. An `:error` fiber is resumable
+;      (the restarts system); the resume installs the resume value over the
+;      parked error result, so the free-time signal scan the park-retain +
+;      recorded edge were counting on never sees it. Without the displacement
+;      release, the fiber's free detonates the debug equivalence oracle
+;      (recorded frontier carries the dead signal edge the content scan
+;      lacks), and a fiber that errors again after the restart parks a SECOND
+;      edge — the free cascade then over-releases the payload region.
+;
+; TWO FAILURE MODES, one fixture:
+;   - UNDER-release — region-count grows per op; the asserts
+;     below catch each face.
+;   - OVER-release (a mis-fix releasing live parked state — e.g. a blanket
+;     release of a parked frame's activation-map regions, whose stale entries
+;     can name freed-and-recycled ids) — a stale-region deref once ids recycle;
+;     the guardfree trace / generation stamp faults. State-dependent, so churn
+;     runs long enough for ids to recycle.
+;
+; The abort payload runs over 8 bytes, because a shorter literal is an immediate
+; with no region to release (docs/impl/inline.md).
 
-# 1+3: a fiber parked at a yield (heap value) and dropped; a drained multi-yield
-# fiber; a parked fiber hard-cancelled.
+; 1+3: a fiber parked at a yield (heap value) and dropped; a drained multi-yield
+; fiber; a parked fiber hard-cancelled.
 (defn churn-parks [n]
   (def @i 0)
   (while (< i n)
@@ -66,7 +69,7 @@
       (fiber/status h))
     (assign i (+ i 1))))
 
-# 2: the nested tail resume — the inner fiber is the outer body's tail arg.
+; 2: the nested tail resume — the inner fiber is the outer body's tail arg.
 (defn churn-nested [n]
   (def @i 0)
   (while (< i n)
@@ -76,24 +79,24 @@
       (fiber/resume f))
     (assign i (+ i 1))))
 
-# 3 (denial face) + the abort unwinding faces. The non-tail abort variant is the
-# over-free shape: the aborted fiber re-parks for restarts while
-# the root's continuation still reads values around it, so any discharge that
-# releases live parked state faults here once ids recycle.
+; 3 (denial face) + the abort unwinding faces. The non-tail abort variant is the
+; over-free shape: the aborted fiber re-parks for restarts while
+; the root's continuation still reads values around it, so any discharge that
+; releases live parked state faults here once ids recycle.
 (defn churn-discards [n]
   (def @i 0)
   (while (< i n)
     (let [d (fiber/new (fn [] (println "blocked")) |:error :io| :deny |:io|)]
       (fiber/resume d)
       (get (fiber/value d) :error))
-    # A denial the PARENT does not mask, caught by the grandparent: the
-    # intermediate fiber's caught terminal signal is a propagated payload it
-    # never held, parked with the same retain + recorded edge the child's own
-    # exit takes — else its free-time signal scan drifts from the recorded
-    # table and the cascade over-releases the payload.
+    ; A denial the PARENT does not mask, caught by the grandparent: the
+    ; intermediate fiber's caught terminal signal is a propagated payload it
+    ; never held, parked with the same retain + recorded edge the child's own
+    ; exit takes — else its free-time signal scan drifts from the recorded
+    ; table and the cascade over-releases the payload.
     (let [outer (fiber/new (fn []
                              (let [inner (fiber/new (fn [] (length "x")) 0
-                                   :deny |:error|)]
+                                           :deny |:error|)]
                                (fiber/resume inner))) |:error|)]
       (fiber/resume outer)
       (fiber/status outer))
@@ -101,19 +104,19 @@
                          (yield i)
                          9) |:yield|)]
       (fiber/resume a)
-      (protect (fiber/abort a "boom")))
+      (protect (fiber/abort a "boom-heap-elem")))
     (let [b (fiber/new (fn []
                          (yield i)
                          9) |:yield|)]
       (fiber/resume b)
       (protect (begin
-                 (fiber/abort b "boom")
+                 (fiber/abort b "boom-heap-elem")
                  5)))
     (assign i (+ i 1))))
 
-# 5: the restart resume — an :error fiber's parked terminal error struct is
-# displaced by resuming it again (once, and once more after it errors again,
-# so the multiplicity face is covered), then the fiber is discarded.
+; 5: the restart resume — an :error fiber's parked terminal error struct is
+; displaced by resuming it again (once, and once more after it errors again,
+; so the multiplicity face is covered), then the fiber is discarded.
 (defn churn-restarts [n]
   (def @i 0)
   (while (< i n)
@@ -123,7 +126,7 @@
       (protect (fiber/resume f 43)))
     (assign i (+ i 1))))
 
-# 4: the literal-lambda tail callee, bare and under protect.
+; 4: the literal-lambda tail callee, bare and under protect.
 (defn churn-protect [n]
   (def @i 0)
   (while (< i n)
@@ -132,18 +135,18 @@
       v)
     (assign i (+ i 1))))
 
-# Prime: churn region ids so any freed page below is recycled onto a live region
-# (an over-free is state-dependent and only faults after recycling).
+; Prime: churn region ids so any freed page below is recycled onto a live region
+; (an over-free is state-dependent and only faults after recycling).
 (churn-parks 300)
 (churn-nested 300)
 (churn-discards 200)
 (churn-restarts 200)
 (churn-protect 300)
 
-# Measure steady-state region growth per face. The discard faces carry a named
-# bounded residual (the dead continuation's pending value releases —
-# docs/impl/region/owner.md), so their budget admits it;
-# the closed faces must be flat.
+; Measure steady-state region growth per face. The discard faces carry a named
+; bounded residual (the dead continuation's pending value releases —
+; docs/impl/region/owner.md), so their budget admits it;
+; the closed faces must be flat.
 (def p0 (arena/region-count))
 (churn-parks 500)
 (def p1 (arena/region-count))
@@ -172,10 +175,10 @@
                 " regions over 500 ops — the displaced-terminal-signal "
                 "release regressed"))
 
-# The discard faces: each op strands a bounded set of dead-continuation
-# regions (denied ≈3, abort ≈5, the grandparent-caught denial ≈2 more). Pin the
-# CEILING so the residual can only shrink: 500 ops × ~10 regions = 5000;
-# anything past 5500 means a closed mechanism regressed.
+; The discard faces: each op strands a bounded set of dead-continuation
+; regions (denied ≈3, abort ≈5, the grandparent-caught denial ≈2 more). Pin the
+; CEILING so the residual can only shrink: 500 ops × ~10 regions = 5000;
+; anything past 5500 means a closed mechanism regressed.
 (def d0 (arena/region-count))
 (churn-discards 500)
 (def d1 (arena/region-count))

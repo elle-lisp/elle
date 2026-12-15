@@ -1,4 +1,4 @@
-//! audited: 2026-11-20
+//! audited: 2026-12-12
 //! What becomes of an operation whose asking fiber has gone: the answer it
 //! gets, the operands it still holds, and the sweep that ends it.
 //!
@@ -58,7 +58,8 @@ fn a_completion_is_withheld_when_the_fiber_that_asked_is_gone() {
             let (fiber, handle) =
                 crate::value::fiber::test_fiber_in_region(heap, FiberStatus::Paused);
             let region = heap.new_runtime_region();
-            let data = crate::primitives::ctx::Alloc::with_region(region, heap).string("late\n");
+            let data =
+                crate::primitives::ctx::Alloc::with_region(region, heap).string("a late payload\n");
             let id = backend
                 .submit(
                     &IoRequest::unbounded(PortOp::write(data).into(), port),
@@ -148,7 +149,8 @@ fn a_submitted_operations_operands_outlive_the_fiber_that_asked() {
         // The asking fiber's own region, holding the payload it handed over.
         let region = heap.new_runtime_region();
         let born = heap.region_generation(region.get());
-        let data = crate::primitives::ctx::Alloc::with_region(region, heap).string("held\n");
+        let data =
+            crate::primitives::ctx::Alloc::with_region(region, heap).string("a held payload\n");
         backend
             .submit(
                 &IoRequest::unbounded(PortOp::write(data).into(), port),

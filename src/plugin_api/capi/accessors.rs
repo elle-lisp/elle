@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-12
 //! Stable-ABI value accessors, type predicates, keyword spelling and equality.
 //!
 //! docs/plugins.md
@@ -64,12 +64,18 @@ pub(in crate::plugin_api) extern "C" fn is_truthy(val: [u64; 2]) -> bool {
 
 /// The bytes of a string or an `@string`. An `@string`'s pointer outlives its
 /// read guard. It stays valid because a plugin call is synchronous and the
-/// ABI has no entry point that writes a store.
+/// ABI has no entry point that writes a store. An inline string's bytes lie in
+/// this call's copy of the value, so it answers an interned copy, which lives
+/// as long as the process (docs/impl/inline.md).
 pub(in crate::plugin_api) extern "C" fn as_string(val: [u64; 2], out_len: *mut usize) -> *const u8 {
     let v = unsafe { to_value(val) };
     let span = match v.string_mut_read() {
         Some(read) => Some((read.as_ptr(), read.len())),
-        None => v.with_string(|s| (s.as_ptr(), s.len())),
+        None if v.is_heap() => v.with_string(|s| (s.as_ptr(), s.len())),
+        None => v
+            .as_str()
+            .map(|s| intern_str(s.to_string()))
+            .map(|s| (s.as_ptr(), s.len())),
     };
     hand_out(span, out_len)
 }

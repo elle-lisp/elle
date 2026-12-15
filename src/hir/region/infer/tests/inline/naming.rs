@@ -1,4 +1,4 @@
-// audited: 2026-10-28
+// audited: 2026-12-12
 //! Pins for the callee side of the inline: once a call site re-walks a callee, its bindings and scopes name what they named before.
 //!
 //! docs/impl/region/mechanism.md
@@ -13,7 +13,7 @@ const TWO_SITES: &str = "(defn rs [s n]
                              (while (%lt (length out) n) (assign out (string out out)))
                              (slice out 0 n)))
                          (def x (rs \"abcdefghij\" 50))
-                         (rs \"zz\" 30)";
+                         (rs \"zz-literal\" 30)";
 
 /// The file-scope pipeline `analyze_full` runs, keeping the arena so a test can
 /// read binding names.
@@ -79,7 +79,7 @@ fn params(h: &Hir) -> Vec<Binding> {
 fn an_inlined_callee_names_its_bindings_by_its_own_regions() {
     // Each region a body binding names is one the callee mints: a parameter's
     // placeholder, or an allocation inside the body. The counter-factual is
-    // `out` naming the "zz" literal of the second call site — a region of the
+    // `out` naming the "zz-literal" literal of the second call site — a region of the
     // CALLER, which the reassign gate then reads as the init it donates.
     let (hir, arena, info) = analyze_named(TWO_SITES);
     let rs = callee(&hir, "s", &arena);
@@ -107,7 +107,7 @@ fn an_inlined_callee_suppresses_no_release_of_its_caller() {
     // argument twice, and the caller's own release then frees a region a later
     // allocation reuses: the corrupted `x` the end-to-end pin reads.
     let (hir, _arena, info) = analyze_named(TWO_SITES);
-    for lit in ["abcdefghij", "zz"] {
+    for lit in ["abcdefghij", "zz-literal"] {
         let r = string_literal_region(&hir, &info, lit);
         assert!(
             !info.suppressed_decref_regions.contains(&r),

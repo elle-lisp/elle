@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-12
 //! A parcel between two heaps of one thread: the pages it moves, the names it carries, and the counts it moves.
 //!
 //! docs/impl/send/parcel.md
@@ -36,12 +36,12 @@ fn region_of(got: &Attached) -> RuntimeRegion {
     got.region.expect("a heap root arrives with its region")
 }
 
-/// The list of `n` heap strings `word-0` … in a region of `heap`: two objects
+/// The list of `n` heap strings `a heap word 0` … in a region of `heap`: two objects
 /// a word, a pair and a string.
 fn words(heap: &mut FiberHeap, n: usize) -> Value {
     let region = heap.new_runtime_region();
     let items: Vec<Value> = (0..n)
-        .map(|i| build::string(heap, format!("word-{i}"), region))
+        .map(|i| build::string(heap, format!("a heap word {i}"), region))
         .collect();
     build::list(heap, items, region)
 }
@@ -92,7 +92,7 @@ fn every_attached_page_names_the_receiving_store() {
     let parcel = parcel_of(&mut src, &SymbolTable::new(), root);
     let mut dst = traited_heap();
     let near = dst.new_runtime_region();
-    let witness = build::string(&mut dst, "witness", near);
+    let witness = build::string(&mut dst, "a witness string", near);
     let page = dst.region_page_size();
     let ptr = witness.as_heap_ptr().expect("a string is a heap value");
     let (_, own) = unsafe { header_of_page_ptr(ptr, page) };
@@ -193,7 +193,7 @@ fn a_move_balances_the_region_counters() {
 fn a_heap_without_default_tables_refuses_the_attach() {
     let mut src = traited_heap();
     let region = src.new_runtime_region();
-    let root = build::string(&mut src, "traited", region);
+    let root = build::string(&mut src, "a traited string", region);
     let parcel = parcel_of(&mut src, &SymbolTable::new(), root);
     let mut bare = FiberHeap::new();
     let regions = bare.active_region_count();
@@ -217,7 +217,7 @@ fn a_heap_without_default_tables_refuses_the_attach() {
 fn detaching_a_region_with_an_outgoing_edge_panics_naming_it() {
     let mut heap = traited_heap();
     let far = heap.new_runtime_region();
-    let text = build::string(&mut heap, "far", far);
+    let text = build::string(&mut heap, "a far string", far);
     let near = heap.new_runtime_region();
     build::array(&mut heap, [text], near);
     let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {

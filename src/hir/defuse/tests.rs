@@ -1,4 +1,7 @@
-//! Unit tests (`super` is the parent impl module).
+// audited: 2026-12-12
+//! The def-use chains and value origins the dataflow pass records, read off small compiled trees.
+//!
+//! docs/impl/hir.md
 
 use super::*;
 use crate::hir::dataflow::{analyze_dataflow, DataflowInfo};
@@ -97,6 +100,6 @@ fn test_value_origin_allocation() {
 
 #[test]
 fn test_value_origin_mixed() {
-    let (_, _, info) = analyze("(if (cond_var) 1 \"hello\")");
+    let (_, _, info) = analyze("(if (cond_var) 1 \"a heap string\")");
     assert!(info.value_origin.values().any(|v| *v == ValueOrigin::Mixed));
 }

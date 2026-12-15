@@ -1,4 +1,4 @@
-// audited: 2026-11-26
+// audited: 2026-12-12
 //! An HIR body closed over the bindings it names, so it can be re-hosted in any arena.
 //!
 //! docs/impl/hir.md
@@ -32,7 +32,7 @@ pub use names::FragmentName;
 /// Move it when the fragment types change shape: the image fingerprint records
 /// it, so an image written under another encoding falls back to a source boot
 /// rather than reading those bytes as another body (docs/impl/image/format.md).
-pub const FRAGMENT_ENCODING: u32 = 2;
+pub const FRAGMENT_ENCODING: u32 = 3;
 
 /// What a fragment-local `Binding` stands for.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -349,6 +349,9 @@ fn rebind(h: &Hir, r: &mut impl Rebind) -> Option<Hir> {
         HirKind::Int(n) => HirKind::Int(*n),
         HirKind::Float(f) => HirKind::Float(*f),
         HirKind::String(s) => HirKind::String(s.clone()),
+        // A short string literal (`HirKind::string_literal`): its bytes are the
+        // value, so it names nothing and crosses in the fragment as it stands.
+        HirKind::Quote(v) if v.is_string() && !v.is_heap() => HirKind::Quote(*v),
         HirKind::Keyword(s) => HirKind::Keyword(s.clone()),
         HirKind::Var(b) => HirKind::Var(r.reference(*b)?),
         HirKind::Let { bindings, body } => {

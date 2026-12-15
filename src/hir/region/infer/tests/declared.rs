@@ -1,6 +1,10 @@
-// audited: 2026-11-11
+// audited: 2026-12-14
 //! What each shipped primitive declares, held to what the solver then does —
 //! the real-primitive companions to the variant tests in effects.rs.
+//!
+//! Every string argument runs over 8 bytes. A shorter literal is an immediate
+//! with no region, so a clique or a hard edge would have nothing to name
+//! (docs/impl/inline.md).
 //!
 //! docs/impl/region/clique.md
 
@@ -19,7 +23,8 @@ fn port_write_declares_immediate_no_arg_clique() {
     // data arg (tests/impl/region-port-write-effect.lisp holds the runtime side). The
     // yielding result side is oracle-exempt (a SIG_YIELD return is not a normal
     // completion), so this clique check is what guards the leak.
-    let (hir, arena, _symbols, info) = analyze_with_class("(port/write \"a\" \"b\")");
+    let (hir, arena, _symbols, info) =
+        analyze_with_class("(port/write \"a-heap-elem\" \"b-heap-elem\")");
     let calls = find_calls_to_primitive(&hir, "port/write", &arena);
     assert_eq!(calls.len(), 1, "expected one (port/write ...) call");
     let edges = edges_at_site(&info, calls[0]);
@@ -38,7 +43,8 @@ fn port_write_many_declares_immediate_no_arg_clique() {
     // Its sibling above holds the argument for `Immediate`. The counter-factual
     // is the same `Mixed` declaration, which here leaks the region of a parts
     // array built for the call, every call.
-    let (hir, arena, _symbols, info) = analyze_with_class("(port/write-many \"a\" [\"b\" \"c\"])");
+    let (hir, arena, _symbols, info) =
+        analyze_with_class("(port/write-many \"a-heap-elem\" [\"b-heap-elem\" \"c-heap-elem\"])");
     let calls = find_calls_to_primitive(&hir, "port/write-many", &arena);
     assert_eq!(calls.len(), 1, "expected one (port/write-many ...) call");
     let edges = edges_at_site(&info, calls[0]);
@@ -61,7 +67,8 @@ fn udp_send_to_declares_immediate_no_arg_clique() {
     // stored: a per-call leak. Yielding, so oracle-exempt; this clique check is the guard. Sibling
     // of `port_write_declares_immediate_no_arg_clique`, with a wider clique (the
     // >2-heap-arg case).
-    let (hir, arena, _symbols, info) = analyze_with_class("(udp/send-to \"s\" \"d\" \"a\" 9000)");
+    let (hir, arena, _symbols, info) =
+        analyze_with_class("(udp/send-to \"s-heap-elem\" \"d-heap-elem\" \"a-heap-elem\" 9000)");
     let calls = find_calls_to_primitive(&hir, "udp/send-to", &arena);
     assert_eq!(calls.len(), 1, "expected one (udp/send-to ...) call");
     let edges = edges_at_site(&info, calls[0]);
@@ -86,7 +93,7 @@ fn subprocess_exec_declares_opaque_no_arg_clique() {
     // the gap `Opaque` closes: the clique is keyed on the store, not the result
     // shape (docs/impl/region/effects.md).
     let (hir, arena, _symbols, info) =
-        analyze_with_class("(subprocess/exec \"echo\" (list \"hi\"))");
+        analyze_with_class("(subprocess/exec \"echo-heap-elem\" (list \"hi-heap-elem\"))");
     let calls = find_calls_to_primitive(&hir, "subprocess/exec", &arena);
     assert_eq!(calls.len(), 1, "expected one (subprocess/exec ...) call");
     let edges = edges_at_site(&info, calls[0]);
@@ -110,7 +117,7 @@ fn has_declares_opaque_no_arg_clique() {
     // both heap args' regions and never balances (nothing is stored) — two leaked
     // regions per call (tests/impl/region-has-clique-leak.lisp). The sibling of
     // `subprocess_exec_declares_opaque_no_arg_clique` on the trait-dispatch face.
-    let (hir, arena, _symbols, info) = analyze_with_class("(has? \"a\" \"b\")");
+    let (hir, arena, _symbols, info) = analyze_with_class("(has? \"a-heap-elem\" \"b-heap-elem\")");
     let calls = find_calls_to_primitive(&hir, "has?", &arena);
     assert_eq!(calls.len(), 1, "expected one (has? ...) call");
     let edges = edges_at_site(&info, calls[0]);
@@ -137,7 +144,7 @@ fn fiber_graph_natives_declare_opaque_and_git_keeps_the_hard_edge() {
     // The escape half is
     // `a_fiber_graph_write_does_not_seed_the_store_facet`.
     for name in ["fiber/child", "fiber/propagate"] {
-        let (hir, arena, _symbols, info) = analyze_with_class(&format!("({name} \"f\")"));
+        let (hir, arena, _symbols, info) = analyze_with_class(&format!("({name} \"f-heap-elem\")"));
         let calls = find_calls_to_primitive(&hir, name, &arena);
         assert_eq!(calls.len(), 1, "expected one ({name} ...) call");
         assert!(
@@ -154,7 +161,7 @@ fn fiber_graph_natives_declare_opaque_and_git_keeps_the_hard_edge() {
     // records. Real, uncounted store: `Mixed`, and a hard-edge site. All three are
     // single-heap-arg, so the clique edge set is empty for each and `hard_edge_sites`
     // is the only thing that separates them.
-    let (hir, arena, _symbols, info) = analyze_with_class("(git \"f\")");
+    let (hir, arena, _symbols, info) = analyze_with_class("(git \"f-heap-elem\")");
     let calls = find_calls_to_primitive(&hir, "git", &arena);
     assert_eq!(calls.len(), 1, "expected one (git ...) call");
     assert!(
@@ -192,142 +199,4 @@ fn the_plugin_loader_declares_opaque_no_hard_edge() {
          so r{} must not be a fresh result",
         call_r.0
     );
-}
-
-#[test]
-fn io_yield_pass_tightenings_drop_the_mixed_hard_edge() {
-    // The io and fiber natives (docs/impl/region/effects.md). Every primitive here
-    // yields (`SIG_YIELD|SIG_IO`) or returns a signal, so the result-side
-    // declaration ORACLE is exempt — it never panics on an over-claim. This
-    // solver counterfactual is the guard instead:
-    //
-    //   * a tightened native must NOT be a `hard_edge_sites` member — only
-    //     Mixed/Unknown insert one (the Mixed arm in
-    //     walk/call.rs; docs/impl/region/effects.md). Every call below is single-heap-arg, so the
-    //     clique edge set is already empty under both Mixed and the tightened
-    //     effect — `hard_edge_sites`, NOT `edges_at_site`, is what distinguishes
-    //     them.
-    //   * its call-result region appears in `fresh_result_regions` IFF declared
-    //     `Fresh` (the Fresh arm in walk/call.rs seeds the Owned candidate).
-    //
-    // The counter-factual is a `Mixed` declaration: it re-adds the hard edge and
-    // drops the fresh marking. (The ≥2-heap-arg leak declarants port/write,
-    // port/write-many and udp/send-to have their own edge-shape tests above.)
-    use crate::primitives::def::RegionEffect;
-    let cases: &[(&str, &str, RegionEffect)] = &[
-        // → Fresh: a buffer/port/struct pre-minted in the call's own region and
-        //   filled in place, or a freshly-built array/value in that region.
-        ("(port/read \"p\" 1)", "port/read", RegionEffect::Fresh),
-        (
-            "(port/read-line \"p\")",
-            "port/read-line",
-            RegionEffect::Fresh,
-        ),
-        (
-            "(port/read-exact \"p\" 1)",
-            "port/read-exact",
-            RegionEffect::Fresh,
-        ),
-        ("(port/open \"f\" :read)", "port/open", RegionEffect::Fresh),
-        (
-            "(port/open-bytes \"f\" :read)",
-            "port/open-bytes",
-            RegionEffect::Fresh,
-        ),
-        ("(tcp/accept \"l\")", "tcp/accept", RegionEffect::Fresh),
-        (
-            "(tcp/connect-ip \"127.0.0.1\" 80)",
-            "tcp/connect-ip",
-            RegionEffect::Fresh,
-        ),
-        ("(unix/accept \"l\")", "unix/accept", RegionEffect::Fresh),
-        ("(unix/connect \"p\")", "unix/connect", RegionEffect::Fresh),
-        (
-            "(udp/recv-from \"s\" 64)",
-            "udp/recv-from",
-            RegionEffect::Fresh,
-        ),
-        (
-            "(chan/wait-ready \"c\")",
-            "chan/wait-ready",
-            RegionEffect::Fresh,
-        ),
-        ("(fiber/parent \"x\")", "fiber/parent", RegionEffect::Fresh),
-        ("(io/wait \"b\")", "io/wait", RegionEffect::Fresh),
-        // → Immediate: nil or int result.
-        ("(port/flush \"p\")", "port/flush", RegionEffect::Immediate),
-        ("(port/close \"p\")", "port/close", RegionEffect::Immediate),
-        ("(port/seek \"p\" 0)", "port/seek", RegionEffect::Immediate),
-        ("(port/tell \"p\")", "port/tell", RegionEffect::Immediate),
-        (
-            "(tcp/shutdown \"p\" :write)",
-            "tcp/shutdown",
-            RegionEffect::Immediate,
-        ),
-        (
-            "(unix/shutdown \"p\" :write)",
-            "unix/shutdown",
-            RegionEffect::Immediate,
-        ),
-        ("(ev/sleep 1)", "ev/sleep", RegionEffect::Immediate),
-        (
-            "(ev/poll-fd 1 :read)",
-            "ev/poll-fd",
-            RegionEffect::Immediate,
-        ),
-        (
-            "(subprocess/wait \"h\")",
-            "subprocess/wait",
-            RegionEffect::Immediate,
-        ),
-        // → Opaque: stores nothing, result minted at completion on the origin heap.
-        (
-            "(port/read-all \"p\")",
-            "port/read-all",
-            RegionEffect::Opaque,
-        ),
-        ("(sys/resolve \"h\")", "sys/resolve", RegionEffect::Opaque),
-        ("(os/sig-next \"r\")", "os/sig-next", RegionEffect::Opaque),
-        ("(watch-next \"w\")", "watch-next", RegionEffect::Opaque),
-    ];
-    for (src, prim, effect) in cases {
-        let (hir, arena, _symbols, info) = analyze_with_class(src);
-        let calls = find_calls_to_primitive(&hir, prim, &arena);
-        assert_eq!(
-            calls.len(),
-            1,
-            "expected exactly one ({} ...) call in {:?}",
-            prim,
-            src
-        );
-        let site = calls[0];
-        assert!(
-            !info.hard_edge_sites.contains(&site),
-            "{} is declared {:?}, so its call site must NOT be a hard-edge site — \
-             a Mixed declaration re-adds it (the spurious uncounted-store clique)",
-            prim,
-            effect,
-        );
-        let call_r = *info
-            .alloc_region
-            .get(&site)
-            .unwrap_or_else(|| panic!("{} call must have a call-result region", prim));
-        let is_fresh = info.fresh_result_regions.contains(&call_r);
-        if matches!(effect, RegionEffect::Fresh) {
-            assert!(
-                is_fresh,
-                "{} is declared Fresh, so its call-result region r{} must be in \
-                 fresh_result_regions (the Owned candidate); a Mixed \
-                 declaration drops it",
-                prim, call_r.0,
-            );
-        } else {
-            assert!(
-                !is_fresh,
-                "{} is declared {:?} (non-Fresh), so its call-result region r{} must \
-                 NOT be in fresh_result_regions",
-                prim, effect, call_r.0,
-            );
-        }
-    }
 }

@@ -1,13 +1,19 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-14
 ; The runner's residue ledger, part 5 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
+["tests/impl/region-tail-frame-exit-uaf.lisp" :residue 4682 :note
+ "witness e13 assigns its closure to a top-level var, which keeps every closure it displaces (#1571)"]
+["tests/impl/region-tail-late-mint-uaf.lisp" :residue 0]
+["tests/impl/region-tail-late-mint-unmint.lisp" :residue 0]
+["tests/impl/region-tail-let-borrow-uaf.lisp" :residue 0]
 ["tests/impl/region-tail-merged-pair-uaf.lisp" :residue 4]
 ["tests/impl/region-tail-move-arg.lisp" :residue 0]
 ["tests/impl/region-tail-move-borrow-uaf.lisp" :residue 0]
 ["tests/impl/region-tail-move-toplevel-uaf.lisp" :residue 0]
 ["tests/impl/region-tail-operand-arm.lisp" :residue 0]
-["tests/impl/region-tail-operand-bound-uaf.lisp" :residue 1801]
+["tests/impl/region-tail-operand-bound-uaf.lisp" :residue 1801 :note
+ "u3, u4, u5 and u9 read the parameter after the binder and u6 borrows out of it, so the rule releases none (#1606)"]
 ["tests/impl/region-tail-operand-bound.lisp" :residue 0]
 ["tests/impl/region-tail-operand-arm-uaf.lisp" :residue 0]
 ["tests/impl/region-tail-operand-arm-uaf-syncjit.lisp" :residue 0]
@@ -19,6 +25,7 @@
 ["tests/impl/region-tail-operand-retained-uaf.lisp" :residue 0]
 ["tests/impl/region-tail-repeated-arg-uaf.lisp" :residue 0]
 ["tests/impl/region-tail-signal-exit.lisp" :residue 0]
+["tests/impl/region-tailloop-uniqueness.lisp" :residue 0]
 ["tests/impl/region-tail-signal-exit-uaf.lisp" :residue 0]
 ["tests/impl/region-take-while-fuse-uaf.lisp" :residue 0]
 ["tests/impl/region-template-payload.lisp" :residue 0]
@@ -27,8 +34,9 @@
 ["tests/impl/region-toplevel-capture-release-uaf.lisp" :residue 0]
 ["tests/impl/region-toplevel-init-release.lisp" :residue 0]
 ["tests/impl/region-toplevel-literal.lisp" :residue 0]
-["tests/impl/region-toplevel-mutable-reassign.lisp" :residue 9]
-["tests/impl/region-toplevel-reassign-loop.lisp" :residue 231]
+["tests/impl/region-toplevel-mutable-reassign.lisp" :residue 8]
+["tests/impl/region-toplevel-reassign-loop.lisp" :residue 231 :note
+ "the gauge chain keeps every prior by design, and each top-level cell keeps its final value (#1571)"]
 ["tests/impl/region-toplevel-reassign-thunk-uaf.lisp" :residue 8]
 ["tests/impl/region-traits-capture-adopt-uaf.lisp" :residue 0]
 ["tests/impl/region-traits-table-uaf.lisp" :residue 0]
@@ -58,7 +66,7 @@
 ["tests/impl/string-push-value.lisp" :residue 11]
 ["tests/impl/sync-keys.lisp" :residue 0]
 ["tests/impl/tailcall-reclaim.lisp" :residue 0]
-["tests/impl/telemetry-jit-yield.lisp" :residue 634 :note
+["tests/impl/telemetry-jit-yield.lisp" :residue 459 :note
  "each closure the std/http modules export adds to the count"]
 ["tests/impl/tier.lisp" :residue 0]
 ["tests/impl/trace.lisp" :residue 0]

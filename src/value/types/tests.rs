@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-12
 //! Unit tests of arity, symbol identity and struct keys.
 //!
 //! docs/impl/values.md
@@ -132,7 +132,7 @@ fn a_stored_string_key_is_copied_into_the_struct_region() {
 
     let heap = unsafe { &mut *heap_ptr };
     let source_region = heap.new_runtime_region();
-    let source = crate::value::build::string(heap, "name", source_region);
+    let source = crate::value::build::string(heap, "a key name", source_region);
 
     let heap = unsafe { &mut *heap_ptr };
     let struct_region = heap.new_runtime_region();
@@ -168,7 +168,7 @@ fn a_struct_does_not_pin_the_region_its_key_came_from() {
 
     let heap = unsafe { &mut *heap_ptr };
     let source_region = heap.new_runtime_region();
-    let source = crate::value::build::string(heap, "name", source_region);
+    let source = crate::value::build::string(heap, "a key name", source_region);
     let rc_before = crate::value::arena::region_rc(unsafe { &*heap_ptr }, source_region);
 
     let heap = unsafe { &mut *heap_ptr };

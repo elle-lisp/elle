@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-14
 ; The clean units of leek's tests that make a set or a leaf at a native's call: leek gives each of them no verdict.
 ; src/leek/plant.md
 ; tests/lang/overview.md
@@ -34,7 +34,7 @@
   ; go of x, so s alone reaches x until the release of s frees both.
   (def set-holds
     (function [(make-block 0
-                           [(template-of 0 "ab")  ; 0  x, region 0
+                           [(template-of 0 "ab, a leaf of text")  ; 0  x, region 0
                             (native-of 1 "set")  ; 1
                             (call-of 2 1 [0])  ; 2  s, region 1, holds x
                             (move-of 0 :into 2)  ; 3  s owns x
@@ -46,20 +46,22 @@
   (defn string-of [instrs regs]
     "A function that runs INSTRS, which leave the register 0 holding 1, then
    calls string on the registers REGS into t. It returns whether t equals
-   \"1a\", and releases t, the string it compares t with, and the register 1."
+   \"1abcdefghij\", and releases t, the string it compares t with, and the
+   register 1."
     (function [(make-block 0
                            (concat instrs
                                    [(native-of 2 "string")
                                     (call-of 3 2 regs)  ; t
-                                    (template-of 4 "1a")
+                                    (template-of 4 "1abcdefghij")
                                     (op-of :compare 5 :eq 3 4) (release 3)
                                     (release 4) (release 1)]) (ret 5))]))
 
-  ; string reads 1 and :a, and its leaf holds what it reads.
-  (def stringed (string-of [(const-of 0 1) (const-of 1 :a)] [0 1]))
+  ; string reads 1 and :abcdefghij, and its leaf holds what it reads.
+  (def stringed (string-of [(const-of 0 1) (const-of 1 :abcdefghij)] [0 1]))
 
   ; string reads the string x, at an argument it embeds none of.
-  (def string-borrows (string-of [(const-of 0 1) (template-of 1 "a")] [0 1]))
+  (def string-borrows
+    (string-of [(const-of 0 1) (template-of 1 "abcdefghij")] [0 1]))
 
   ; bytes makes b, then c of b, and c is new bytes equal to b.
   (def byted

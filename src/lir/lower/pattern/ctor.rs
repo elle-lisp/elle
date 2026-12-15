@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-12
 //! The constructor tests a decision-tree switch branches on, and the literal comparison patterns share.
 //!
 //! src/lir/lower/overview.md
@@ -93,8 +93,9 @@ impl<'a> Lowerer<'a> {
     /// Emit a comparison of `value_reg` with a pattern literal, returning a
     /// register holding the boolean result.
     ///
-    /// A STRING literal compares by content but is a HEAP value, so — unlike
-    /// the immediates — it cannot be a pooled constant. It is materialized
+    /// A STRING literal of 8 bytes or fewer is an inline string, a constant like
+    /// the immediates. A longer one compares by content but is a HEAP value, so
+    /// it cannot be a pooled constant. It is materialized
     /// fresh into a transient per-activation region, compared, and that region
     /// freed at once: a heap literal is an ordinary, reclaimable allocation
     /// (docs/impl/region/model.md), never a process-pinned constant. The string
@@ -106,6 +107,14 @@ impl<'a> Lowerer<'a> {
         lit: &PatternLiteral,
     ) -> Result<Reg, String> {
         if let PatternLiteral::String(s) = lit {
+            // A literal that fits is an inline string: a constant, which needs
+            // no region at all (docs/impl/inline.md).
+            if let Some(inline) = Value::inline_string(s) {
+                let str_reg = self.emit_value_const(inline)?;
+                let dst = self.fresh_reg();
+                self.emit(InstrRef::compare(dst, CmpOp::Eq, value_reg, str_reg));
+                return Ok(dst);
+            }
             let region = self.fresh_managed_region();
             let str_reg =
                 self.emit_materialize_in(region, &crate::value::ConstTemplate::String(s.clone()));

@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-12
 //! The HIR node — its kind, the span and signal it carries, and the identity
 //! every analysis side table keys on.
 //!
@@ -17,6 +17,7 @@ pub use lambda::{Lambda, ParamBound, VarargKind};
 mod op;
 pub use op::*;
 
+mod literal;
 mod traverse;
 
 /// Unique identifier for a HIR node. Used as a key for analysis side
@@ -95,6 +96,8 @@ pub enum HirKind {
     Bool(bool),
     Int(i64),
     Float(f64),
+    /// A string literal longer than an inline string holds; a shorter one is a
+    /// `Quote` ([`HirKind::string_literal`]).
     String(String),
     Keyword(String),
 
@@ -213,9 +216,10 @@ pub enum HirKind {
     },
 
     // === Quote ===
-    /// Quote of an IMMEDIATE datum (`'5`, `'foo`, `'()`) or a macro-hygiene
-    /// datum carrying a pre-baked `SyntaxLiteral` Value. It stores the Value
-    /// directly: an immediate, or, only on the macro path, a syntax object.
+    /// Quote of an IMMEDIATE datum (`'5`, `'foo`, `'()`, a string literal of 8
+    /// bytes or fewer) or a macro-hygiene datum carrying a pre-baked
+    /// `SyntaxLiteral` Value. It stores the Value directly: an immediate, or,
+    /// only on the macro path, a syntax object.
     Quote(Value),
     /// Quote of COMPOUND DATA (`'(a b c)`, `'[1 2]`, nested structures): stores
     /// the immutable structure as a `ConstTemplate` — plain compile-time data,

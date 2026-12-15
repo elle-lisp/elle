@@ -1,4 +1,4 @@
-// audited: 2026-11-13
+// audited: 2026-12-12
 //! Which bindings the ANF lift marks as its temps: the ones it mints, and no other.
 //!
 //! docs/impl/anf.md
@@ -83,10 +83,10 @@ fn a_binding_another_pass_makes_is_not_marked() {
     // synthetic binding lets a `var` that starts from the constant free it.
     let (hir, arena, _) = HirFixture::new()
         .stage(Stage::Anf)
-        .build(r#"(fn [n] (var i 0) (while (%lt i n) (f "x") (assign i (%add i 1))) i)"#);
+        .build(r#"(fn [n] (var i 0) (while (%lt i n) (f "a loop text") (assign i (%add i 1))) i)"#);
     let hoisted = let_binders(
         &hir,
-        |init| matches!(&init.kind, HirKind::String(s) if s == "x"),
+        |init| matches!(&init.kind, HirKind::String(s) if s == "a loop text"),
     );
     assert_eq!(hoisted.len(), 1, "the hoist moved the string");
     let b = hoisted[0];

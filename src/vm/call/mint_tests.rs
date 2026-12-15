@@ -1,4 +1,4 @@
-// audited: 2026-11-11
+// audited: 2026-12-12
 //! A collection call mints a call-result region only where it may allocate: on a string or a set.
 //!
 //! docs/impl/region/model.md
@@ -38,7 +38,7 @@ fn region_of_vm(vm: &mut VM) -> (RuntimeRegion, Alloc<'static>) {
 fn an_indexed_read_mints_no_region() {
     let mut vm = VM::new();
     let (region, ctx) = region_of_vm(&mut vm);
-    let elem = ctx.string("x");
+    let elem = ctx.string("an element string");
     let key = Value::keyword("k");
     let entry = || BTreeMap::from([(TableKey::from_value(&key).expect("a key"), elem)]);
     let cases = [
@@ -72,7 +72,7 @@ fn an_indexed_read_mints_no_region() {
 fn an_indexed_read_retains_the_element_it_answers() {
     let mut vm = VM::new();
     let (region, ctx) = region_of_vm(&mut vm);
-    let elem = ctx.string("x");
+    let elem = ctx.string("an element string");
     let array = ctx.array(vec![elem]);
     let before = vm.heap().region_rc(region);
     let (_, answer) = minted_by(&mut vm, array, &[Value::int(0)]);
@@ -86,17 +86,21 @@ fn an_indexed_read_retains_the_element_it_answers() {
     vm.heap().decref_region_if_present(region);
 }
 
-// The control: a string call builds a grapheme into the region it mints, and a
-// set call may freeze its key into one, so the count does see a mint.
+// The control: a string call builds a grapheme too long to live inline into the
+// region it mints, and a set call may freeze its key into one, so the count does
+// see a mint.
 #[test]
 fn a_string_or_set_call_mints_its_region() {
     let mut vm = VM::new();
     let (region, ctx) = region_of_vm(&mut vm);
-    let string = ctx.string("abc");
+    let string = ctx.string("a\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}c");
     let set = ctx.set([Value::int(1)].into());
     let (minted, grapheme) = minted_by(&mut vm, string, &[Value::int(1)]);
     assert_eq!(minted, 1, "a string call minted no region");
-    assert_eq!(grapheme.with_string(str::to_string).as_deref(), Some("b"));
+    assert_eq!(
+        grapheme.with_string(str::to_string).as_deref(),
+        Some("\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}")
+    );
     let fresh = crate::value::arena::region_of(vm.heap(), grapheme).expect("a heap grapheme");
     vm.heap().decref_region_if_present(fresh);
     let (minted, member) = minted_by(&mut vm, set, &[Value::int(1)]);

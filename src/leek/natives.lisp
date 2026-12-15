@@ -1,10 +1,11 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-14
 ; A Call of a native in leek: run it on a deep copy of each argument, check the call against its :spec, and keep what the :spec says.
 ; src/leek/natives.md
 
 (fn [&opt table]
   (def {:pointer? pointer?
+        :inline? inline?
         :immediate? immediate?
         :shape-of shape-of
         :alloc alloc
@@ -84,6 +85,7 @@
     (match (get spec :result)
       :fresh
         (cond
+          (inline? r) r
           (pair? r) (alloc heap :pair (items r) at)
           (array? r)
             (alloc heap (if (mutable? r) :array-mut :array) (items r) at)

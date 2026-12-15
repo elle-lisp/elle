@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-12
 //! Expression dispatch: literals, variables, the collection literals, and the
 //! turn to a special form or a call.
 //!
@@ -140,7 +140,7 @@ impl<'a> Analyzer<'a> {
             SyntaxKind::Bool(b) => Ok(Hir::silent(HirKind::Bool(*b), span)),
             SyntaxKind::Int(n) => Ok(Hir::silent(HirKind::Int(*n), span)),
             SyntaxKind::Float(f) => Ok(Hir::silent(HirKind::Float(*f), span)),
-            SyntaxKind::String(s) => Ok(Hir::silent(HirKind::String(s.to_string()), span)),
+            SyntaxKind::String(s) => Ok(Hir::silent(HirKind::string_literal(s.to_string()), span)),
             SyntaxKind::StringMut(_) => {
                 // Should never reach HIR — the expander desugars @"..." to (thaw "...")
                 unreachable!("StringMut should be desugared by the expander")

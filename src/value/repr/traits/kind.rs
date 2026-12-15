@@ -1,12 +1,12 @@
-// audited: 2026-12-01
+// audited: 2026-12-12
 //! The kind of a value: its place in the sequence the one order of all values ranks kinds by.
 //!
 //! docs/types.md
 
 use crate::value::repr::{
-    Value, TAG_ARRAY, TAG_ARRAY_MUT, TAG_BYTES, TAG_BYTES_MUT, TAG_CAPTURE_CELL, TAG_CLOSURE,
-    TAG_CLOSURE_TEMPLATE, TAG_CONS, TAG_CPOINTER, TAG_EMPTY_LIST, TAG_EXTERNAL, TAG_FALSE,
-    TAG_FFI_SIG, TAG_FFI_TYPE, TAG_FIBER, TAG_FLOAT, TAG_INT, TAG_KEYWORD, TAG_LBOX,
+    inline_len, Value, TAG_ARRAY, TAG_ARRAY_MUT, TAG_BYTES, TAG_BYTES_MUT, TAG_CAPTURE_CELL,
+    TAG_CLOSURE, TAG_CLOSURE_TEMPLATE, TAG_CONS, TAG_CPOINTER, TAG_EMPTY_LIST, TAG_EXTERNAL,
+    TAG_FALSE, TAG_FFI_SIG, TAG_FFI_TYPE, TAG_FIBER, TAG_FLOAT, TAG_INT, TAG_KEYWORD, TAG_LBOX,
     TAG_LIB_HANDLE, TAG_MACRO, TAG_MANAGED_PTR, TAG_NATIVE_FN, TAG_NIL, TAG_PARAMETER, TAG_SET,
     TAG_SET_MUT, TAG_STRING, TAG_STRING_MUT, TAG_STRUCT, TAG_STRUCT_MUT, TAG_SYMBOL, TAG_SYNTAX,
     TAG_THREAD, TAG_TRUE,
@@ -55,6 +55,9 @@ impl Kind {
     /// The kind of `v`, read from its tag alone.
     #[inline]
     pub(crate) fn of(v: &Value) -> Kind {
+        if inline_len(v.tag).is_some() {
+            return Kind::String;
+        }
         match v.tag {
             TAG_NIL => Kind::Nil,
             TAG_TRUE | TAG_FALSE => Kind::Bool,

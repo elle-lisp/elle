@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-14
 ; Leek reads an element by an OrNil kind or its default, raises at a Destructure where the value holds none, and asks the host a Has of a leaf.
 ; src/leek/rules.md
 ;
@@ -11,10 +11,10 @@
 ; the default would run past the array's end. A leek that gave a cell the
 ; default would answer nil where each of the six kinds stops. A leek whose
 ; OrNil read gave its element to the fiber would see nothing in `read-owned`.
-; A leek whose Has swapped its operands would answer false for "abc" and "b",
-; and one that handed the host a pointer would raise at both runs of
-; `text-holds`, where the host asks for a string. A leek that stopped where
-; the host raises would answer no :signal for a Has of an immediate.
+; A leek whose Has swapped its operands would answer false for `text` and its
+; substring, and one that handed the host a pointer would raise at both runs
+; of `text-holds`, where the host asks for a string. A leek that stopped
+; where the host raises would answer no :signal for a Has of an immediate.
 
 (def {:array-of array-of
       :cell-of cell-of
@@ -37,7 +37,8 @@
       :stop-of stop-of
       :template-of template-of} ((import "./leek/helpers")))
 (def {:template-reader template-reader} ((import "./leek/consts")))
-(def {:or-nil-twin or-nil-twin :text-holds text-holds} ((import "./leek/reads")))
+(def {:or-nil-twin or-nil-twin :held-text text :text-holds text-holds}
+  ((import "./leek/reads")))
 
 (def both (pair 1 2))
 
@@ -60,9 +61,9 @@
                                      "a FirstOrNil of an array"]
                                     [[1 2] (kind-of :rest-or-nil 1 0) ()
                                      "a RestOrNil of an array"]
-                                    ["abc" (kind-of :first-or-nil 1 0) nil
+                                    [text (kind-of :first-or-nil 1 0) nil
                                      "a FirstOrNil of a leaf"]
-                                    ["abc" (ref-of :array-mut-ref-or-nil 1 0 0)
+                                    [text (ref-of :array-mut-ref-or-nil 1 0 0)
                                      nil "an ArrayMutRefOrNil of a leaf"]
                                     [both (ref-of :array-mut-ref-or-nil 1 0 0)
                                      nil "an ArrayMutRefOrNil of a pair"]]
@@ -88,7 +89,7 @@
 
 (each [template read what] in [[[1 2] (kind-of :first-destructure 1 0)
                                 "a FirstDestructure of an array"]
-                               ["abc" (kind-of :rest-destructure 1 0)
+                               [text (kind-of :rest-destructure 1 0)
                                 "a RestDestructure of a leaf"]
                                [[1 2] (ref-of :array-mut-ref-destructure 1 0 2)
                                 "an ArrayMutRefDestructure past the end"]
@@ -125,16 +126,18 @@
 (expect-run (leek [or-nil-twin]) 0 []
             "an element read by a FirstOrNil, used before its owner's release")
 
-(expect-run (leek [(text-holds "b")]) true [] "a string holds its substring")
-(expect-run (leek [(text-holds "z")]) false [] "a string holds no other string")
+(expect-run (leek [(text-holds "c, a leaf")]) true []
+            "a string holds its substring")
+(expect-run (leek [(text-holds "zz, no such leaf")]) false []
+            "a string holds no other string")
 
 (each [instrs what] in [[[(const-of 0 7) (const-of 1 :k)]
                          "an :obj that is an immediate"]
                         [[(array-of 0 []) (const-of 1 :k)]
                          "an :obj that points to an array"]
-                        [[(template-of 0 "abc") (const-of 1 :k)]
+                        [[(template-of 0 text) (const-of 1 :k)]
                          "a key the host refuses"]
-                        [[(template-of 0 "abc") (array-of 1 [])]
+                        [[(template-of 0 text) (array-of 1 [])]
                          "a :key that points to an array"]]
   (expect-raise (returning (concat instrs [(has-of 2 0 1)]) 2) [nil 2]
                 (string "a Has of " what)))

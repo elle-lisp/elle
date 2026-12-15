@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-14
 ; Leek's rule of each kind that makes a region: a mutable array, a pair, a closure, a cell, a slice, and the value of a template or a constant.
 ; src/leek/rules.md
 
@@ -39,12 +39,15 @@
   (defn from-template [s t]
     "A pointer to a new region, made at the step S, that holds a copy of the
      template T: a leaf, an array of immediates, or one pair of two. Each leaf
-     is a copy of its own, so no two regions hold one host value."
+     is a copy of its own, so no two regions hold one host value. A string
+     whose copy is inline has no identity for a leaf to keep."
     (cond
       (immediate? t) (s:stop :bad-operand)
       (mutable? t) (s:stop :no-rule)
       (or (string? t) (bytes? t))
-        (alloc-leaf s:heap (freeze (thaw t)) s:at)
+        (let [copy (freeze (thaw t))]
+          (when (immediate? copy) (s:stop :no-rule))
+          (alloc-leaf s:heap copy s:at))
       (and (array? t) (all? immediate? t)) (alloc s:heap :array t s:at)
       (and (pair? t) (immediate? (first t)) (immediate? (rest t)))
         (alloc s:heap :pair [(first t) (rest t)] s:at)

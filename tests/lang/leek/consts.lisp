@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-12
 ; The clean units of leek's tests that make a region from a constant's template: leek gives each of them no verdict.
 ; src/leek/plant.md
 ; tests/lang/overview.md
@@ -29,7 +29,7 @@
 
   ; One host string is the template of two steps, so only a copy for each
   ; region tells s from t once a native hands both back.
-  (def abc "abc")
+  (def abc "abc, a leaf of text")
   (def leaf-equals
     (function [(make-block 0
                            [(template-of 0 abc)  ; 0  s, region 0

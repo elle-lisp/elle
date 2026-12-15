@@ -1,5 +1,5 @@
-// audited: 2026-12-05
-//! The rest of an immutable string points into its source, one whole grapheme in; the rest of an @string is a copy.
+// audited: 2026-12-12
+//! The rest of a long immutable string points into its source, one whole grapheme in; an @string's is a copy.
 //!
 //! docs/impl/values.md
 //! docs/strings.md
@@ -18,16 +18,19 @@ fn str_ptr(v: &Value) -> *const u8 {
 #[test]
 fn the_rest_of_an_immutable_string_points_into_its_source() {
     with_test_ctx(|ctx| {
-        let src = ctx.string("h\u{e9}llo");
+        let src = ctx.string("h\u{e9}llo, world");
         let once = seq_rest(&src, ctx).expect("a rest");
-        assert_eq!(once.with_string(str::to_string).unwrap(), "\u{e9}llo");
+        assert_eq!(
+            once.with_string(str::to_string).unwrap(),
+            "\u{e9}llo, world"
+        );
         assert_eq!(
             str_ptr(&once),
             unsafe { str_ptr(&src).add(1) },
             "the rest must start at the second grapheme's first byte"
         );
         let twice = seq_rest(&once, ctx).expect("a rest of a rest");
-        assert_eq!(twice.with_string(str::to_string).unwrap(), "llo");
+        assert_eq!(twice.with_string(str::to_string).unwrap(), "llo, world");
         assert_eq!(
             str_ptr(&twice),
             unsafe { str_ptr(&src).add(3) },
@@ -37,11 +40,12 @@ fn the_rest_of_an_immutable_string_points_into_its_source() {
 }
 
 /// The rest skips one whole cluster: a modifier sequence, a flag pair, a CRLF
-/// and a decomposed mark each span several code points.
+/// and a decomposed mark each span several code points. Each text runs on past
+/// the cluster, so its rest is too long to live inline and is a view.
 #[test]
 fn the_rest_of_a_string_starts_after_a_whole_cluster() {
     with_test_ctx(|ctx| {
-        for (text, rest, skip) in [
+        for (head, tail, skip) in [
             ("\u{1F44B}\u{1F3FD}b", "b", 8),
             (
                 "\u{1F1FA}\u{1F1F8}\u{1F1EB}\u{1F1F7}",
@@ -51,7 +55,8 @@ fn the_rest_of_a_string_starts_after_a_whole_cluster() {
             ("\r\nx", "x", 2),
             ("e\u{301}x", "x", 3),
         ] {
-            let src = ctx.string(text);
+            let (text, rest) = (format!("{head} and more"), format!("{tail} and more"));
+            let src = ctx.string(&text);
             let v = seq_rest(&src, ctx).expect("a rest");
             assert_eq!(v.with_string(str::to_string).unwrap(), rest, "{:?}", text);
             assert_eq!(

@@ -1,10 +1,10 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-14
 ; An operation and a Has of leek read the copy of each operand that points to a region, at any depth, and stop at an operand that has no copy.
 ; src/leek/rules.md
 ;
 ; The counter-factuals: a leek that handed the host a pointer would answer
-; false for the :eq of two leaves that hold abc, would stop at their :lt, and
+; false for the :eq of two leaves of equal text, would stop at their :lt, and
 ; would run past the :not of a closure and the :eq of a cell. A leek that
 ; copied one level would answer false for `equal-inside`. A leek that stopped
 ; at every pointer would stop at the :not of an array, and would stop with
@@ -27,13 +27,14 @@
       :release release
       :ret ret
       :stop-of stop-of} ((import "./leek/helpers")))
-(def {:equal-inside equal-inside :text-compare text-compare}
+(def {:compared-text text :equal-inside equal-inside :text-compare text-compare}
   ((import "./leek/plain")))
+(def after "abd, a leaf of text")
 
-(each [op other want] in [[:eq "abc" true] [:eq "abd" false] [:ne "abc" false]
-                          [:lt "abd" true] [:ge "abd" false]]
+(each [op other want] in [[:eq text true] [:eq after false] [:ne text false]
+                          [:lt after true] [:ge after false]]
   (expect-run (leek [(text-compare op other)]) want []
-              (string op " of the strings abc and " other)))
+              (string op " of the strings " text " and " other)))
 
 (expect-run (leek [equal-inside]) true []
             "an :eq of two pairs reads the regions they hold")

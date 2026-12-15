@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-12
 //! The type predicates: each reads a value's tag alone, and none dereferences the heap.
 //!
 //! docs/impl/values.md
@@ -6,10 +6,10 @@
 use super::*;
 
 impl Value {
-    /// Check if this is a string (immutable heap string).
+    /// Check if this is an immutable string, on the heap or inline.
     #[inline]
     pub fn is_string(&self) -> bool {
-        self.tag == TAG_STRING
+        self.tag & !(TAG_HEAP | TAG_LEN_MASK) == TAG_STRING_INLINE
     }
     /// Check if this is a pair cell.
     #[inline]

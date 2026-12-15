@@ -1,46 +1,48 @@
-(elle/epoch 16)
-# audited: 2026-11-17
-# A fn-local reassigned mutable is a 1-slot container whose reference to its content needs two release channels.
-# docs/impl/region/bindings.md
-#
-# The cell holds exactly one reference to whatever it currently points at. That
-# reference dies at the OVERWRITE for every displaced prior, and at the cell's
-# own DEMISE for the final, never-overwritten content. The producer's reference
-# is a second, independent claim: it dies at the store, where the cell's
-# reference takes over.
-#
-# Collapsing the three into fewer releases breaks in a different place each way.
-# Reuse the producer's release as the cell's demise and a loop breaks it: one
-# release, fired once, against whichever value the producer slot happens to hold
-# last — every earlier value keeps a reference nobody drops, per iteration. Omit
-# the demise and the final content keeps one, per call. Let the recorded
-# `cell ⊇ content` edge count the holding a second time and the cell's own store
-# double-counts it, per iteration again. So the leak faces below vary the
-# iteration count: a per-iteration strand reads ~20x a per-call one, which tells
-# the channels apart by magnitude and not just by sign.
-#
-# The over-free face is the mirror. The demise must not fire while the content
-# is still reachable — read back inside the loop, read back after it, or handed
-# to a container that outlives the cell — and the producer's release at the
-# store must not free a value the cell is still holding.
-#
-# Content produced by a native call and content the solver can name by slot
-# (`%pair`) are both driven: the model is one model, and a rate that moved for
-# only one of them would name the producer discipline rather than the container.
-#
-# The cell's INIT is content too, and a HEAP init is what separates the model's
-# gate from the model. Functionalization names a loop-carried cell twice — the
-# pre-loop version and the loop parameter its init forwards to — so a sole-held
-# check that counts bindings reads one name as two holders and refuses the whole
-# model. A `nil` init carries no region and so never exposes it, which is why
-# every heap-init face below is driven beside its nil-init twin above: a rate
-# that moves for one and not the other names the gate, not the channels.
+(elle/epoch 22)
+; audited: 2026-12-14
+; A fn-local reassigned mutable is a 1-slot container whose reference to its content needs two release channels.
+; docs/impl/region/bindings.md
+;
+; The cell holds exactly one reference to whatever it currently points at. That
+; reference dies at the OVERWRITE for every displaced prior, and at the cell's
+; own DEMISE for the final, never-overwritten content. The producer's reference
+; is a second, independent claim: it dies at the store, where the cell's
+; reference takes over.
+;
+; Collapsing the three into fewer releases breaks in a different place each way.
+; Reuse the producer's release as the cell's demise and a loop breaks it: one
+; release, fired once, against whichever value the producer slot happens to hold
+; last — every earlier value keeps a reference nobody drops, per iteration. Omit
+; the demise and the final content keeps one, per call. Let the recorded
+; `cell ⊇ content` edge count the holding a second time and the cell's own store
+; double-counts it, per iteration again. So the leak faces below vary the
+; iteration count: a per-iteration strand reads ~20x a per-call one, which tells
+; the channels apart by magnitude and not just by sign.
+;
+; The over-free face is the mirror. The demise must not fire while the content
+; is still reachable — read back inside the loop, read back after it, or handed
+; to a container that outlives the cell — and the producer's release at the
+; store must not free a value the cell is still holding.
+;
+; Content produced by a native call and content the solver can name by slot
+; (`%pair`) are both driven: the model is one model, and a rate that moved for
+; only one of them would name the producer discipline rather than the container.
+;
+; The cell's INIT is content too, and a HEAP init is what separates the model's
+; gate from the model. Functionalization names a loop-carried cell twice — the
+; pre-loop version and the loop parameter its init forwards to — so a sole-held
+; check that counts bindings reads one name as two holders and refuses the whole
+; model. A `nil` init carries no region and so never exposes it, which is why
+; every heap-init face below is driven beside its nil-init twin above: a rate
+; that moves for one and not the other names the gate, not the channels. The
+; heap init is `"init-heap-elem"`, 14 bytes: a string of 8 bytes or fewer lives
+; in its value and carries no region either (docs/impl/inline.md).
 
 (include-file "gauge/window.lisp")
 
-# ── subjects ──────────────────────────────────────────────────────
-# CALL-RESULT content carried ACROSS a loop: one assign-value region names a
-# different runtime value every iteration, so one release cannot cover them all.
+; ── subjects ──────────────────────────────────────────────────────
+; CALL-RESULT content carried ACROSS a loop: one assign-value region names a
+; different runtime value every iteration, so one release cannot cover them all.
 (defn cell-loop-call (n)
   (var last nil)
   (var i 0)
@@ -49,8 +51,8 @@
     (assign i (%add i 1)))
   0)
 
-# The same loop with STATIC-ALLOC content, holding the container fixed and
-# varying only what produced the value.
+; The same loop with STATIC-ALLOC content, holding the container fixed and
+; varying only what produced the value.
 (defn cell-loop-static (n)
   (var last nil)
   (var i 0)
@@ -59,16 +61,16 @@
     (assign i (%add i 1)))
   0)
 
-# The final-content face with no loop at all: the cell is written once through a
-# branch (which keeps the Assign alive through functionalization) and never
-# overwritten, so the ONLY channel that can release its reference is the demise.
+; The final-content face with no loop at all: the cell is written once through a
+; branch (which keeps the Assign alive through functionalization) and never
+; overwritten, so the ONLY channel that can release its reference is the demise.
 (defn cell-final (c)
   (var last nil)
   (if c (assign last {:x 1}) nil)
   0)
 
-# A cell bound INSIDE the loop body — minted per iteration, so its demise must
-# fire per iteration too, the opposite hoist from the loop-carried cell above.
+; A cell bound INSIDE the loop body — minted per iteration, so its demise must
+; fire per iteration too, the opposite hoist from the loop-carried cell above.
 (defn cell-inner (n)
   (var i 0)
   (var acc 0)
@@ -80,9 +82,9 @@
     (assign i (%add i 1)))
   acc)
 
-# The content is read back both inside the loop and after it — the latter is why
-# the demise hoist is a max over the cell's last access and not a move to the
-# loop, since a loop's parameters stay readable past the loop.
+; The content is read back both inside the loop and after it — the latter is why
+; the demise hoist is a max over the cell's last access and not a move to the
+; loop, since a loop's parameters stay readable past the loop.
 (defn cell-read (n)
   (var last nil)
   (var i 0)
@@ -93,8 +95,8 @@
     (assign i (%add i 1)))
   (+ sum (get last :x)))
 
-# Nested loops over one cell: the hoist must reach the loop that CARRIES the
-# cell, not merely the innermost one the store sits in.
+; Nested loops over one cell: the hoist must reach the loop that CARRIES the
+; cell, not merely the innermost one the store sits in.
 (defn cell-nested (n)
   (var last nil)
   (var i 0)
@@ -109,9 +111,9 @@
     (assign i (%add i 1)))
   acc)
 
-# The cell's lifetime spans a fiber PARK: the store, the yield, and the demise
-# are in one activation that suspends in between. A release that fires against a
-# parked frame's mapping is the failure this drives at.
+; The cell's lifetime spans a fiber PARK: the store, the yield, and the demise
+; are in one activation that suspends in between. A release that fires against a
+; parked frame's mapping is the failure this drives at.
 (defn cell-fiber (n)
   (let [f (fiber/new (fn []
                        (var last nil)
@@ -127,8 +129,8 @@
         (when (int? v) (assign sum (+ sum v)))))
     sum))
 
-# The cell hands its content to a longer-lived container. That store is
-# runtime-counted, so the demise must drop only the cell's own reference.
+; The cell hands its content to a longer-lived container. That store is
+; runtime-counted, so the demise must drop only the cell's own reference.
 (defn cell-escapes (n keeper)
   (var last nil)
   (var i 0)
@@ -138,31 +140,31 @@
     (assign i (%add i 1)))
   (length keeper))
 
-# ── the heap-init faces ───────────────────────────────────────────
-# The same loop-carried cell as `cell-loop-call`, differing only in that its
-# init is a heap value the cell must claim rather than `nil`.
+; ── the heap-init faces ───────────────────────────────────────────
+; The same loop-carried cell as `cell-loop-call`, differing only in that its
+; init is a heap value the cell must claim rather than `nil`.
 (defn heap-init (n)
-  (var last (string "init"))
+  (var last (string "init-heap-elem"))
   (var i 0)
   (while (%lt i n)
     (assign last {:x i})
     (assign i (%add i 1)))
   0)
 
-# The heap init is never displaced — the loop body does not run — so the content
-# drop is the ONLY channel that can release it. Called with n=0.
+; The heap init is never displaced — the loop body does not run — so the content
+; drop is the ONLY channel that can release it. Called with n=0.
 (defn heap-init-undisplaced (n)
-  (var last (string "init"))
+  (var last (string "init-heap-elem"))
   (var i 0)
   (while (%lt i n)
-    (assign last (string "v"))
+    (assign last (string "v-heap-elem"))
     (assign i (%add i 1)))
   (length last))
 
-# The init is read before the loop displaces it, and the final content is read
-# after: the drop must land after both, not at the store that displaces the init.
+; The init is read before the loop displaces it, and the final content is read
+; after: the drop must land after both, not at the store that displaces the init.
 (defn heap-init-read (n)
-  (var last (string "init"))
+  (var last (string "init-heap-elem"))
   (var i 0)
   (var sum (length last))
   (while (%lt i n)
@@ -171,11 +173,11 @@
     (assign i (%add i 1)))
   (+ sum (get last :x)))
 
-# The heap init is handed to a container that outlives the cell BEFORE the first
-# overwrite. That store is runtime-counted, so the overwrite must drop only the
-# cell's own reference and leave the keeper's holding intact.
+; The heap init is handed to a container that outlives the cell BEFORE the first
+; overwrite. That store is runtime-counted, so the overwrite must drop only the
+; cell's own reference and leave the keeper's holding intact.
 (defn heap-init-escapes (n keeper)
-  (var last (string "init"))
+  (var last (string "init-heap-elem"))
   (push keeper last)
   (var i 0)
   (while (%lt i n)
@@ -183,15 +185,15 @@
     (assign i (%add i 1)))
   (length keeper))
 
-# The heap-init twin of `cell-fiber`: the init, the overwrites that displace it
-# and the cell's demise straddle a park, so a release aimed at the forwarded init
-# fires against a parked frame's mapping. Guardfree over a pinned corpus is
-# necessary and not sufficient — a park is where an over-wide release survives
-# every non-parking pin and dies in the corpus — so the shape the gate admits
-# is driven across one here as well as in the leak dashboard.
+; The heap-init twin of `cell-fiber`: the init, the overwrites that displace it
+; and the cell's demise straddle a park, so a release aimed at the forwarded init
+; fires against a parked frame's mapping. Guardfree over a pinned corpus is
+; necessary and not sufficient — a park is where an over-wide release survives
+; every non-parking pin and dies in the corpus — so the shape the gate admits
+; is driven across one here as well as in the leak dashboard.
 (defn heap-init-fiber (n)
   (let [f (fiber/new (fn []
-                       (var last (string "init"))
+                       (var last (string "init-heap-elem"))
                        (var i 0)
                        (yield (length last))
                        (while (%lt i n)
@@ -205,18 +207,18 @@
         (when (int? v) (assign sum (+ sum v)))))
     sum))
 
-# ── edge-of-the-gate controls: correctness only, boundedness NOT claimed ───
-# Neither shape is asserted bounded here: region-cell-aliased-init.lisp and
-# region-cell-forward-chain.lisp gauge their rates. What these pin is that no
-# second release channel reaches the one reference the cell holds, because the
-# reads below see a freed value if one does.
-#
-# A genuine alias: `keep` is a DIFFERENT source name holding the same region, so
-# it is not a forwarding edge and the fold refuses it — the region-keyed
-# suppression would cancel `keep`'s own decref while it still holds the value.
-# The cell counts the init instead.
+; ── edge-of-the-gate controls: correctness only, boundedness NOT claimed ───
+; Neither shape is asserted bounded here: region-cell-aliased-init.lisp and
+; region-cell-forward-chain.lisp gauge their rates. What these pin is that no
+; second release channel reaches the one reference the cell holds, because the
+; reads below see a freed value if one does.
+;
+; A genuine alias: `keep` is a DIFFERENT source name holding the same region, so
+; it is not a forwarding edge and the fold refuses it — the region-keyed
+; suppression would cancel `keep`'s own decref while it still holds the value.
+; The cell counts the init instead.
 (defn heap-init-aliased (n)
-  (var last (string "init"))
+  (var last (string "init-heap-elem"))
   (var keep last)
   (var i 0)
   (while (%lt i n)
@@ -224,12 +226,12 @@
     (assign i (%add i 1)))
   (length keep))
 
-# Two sequential loops over one cell: the second loop's parameter forwards from
-# the first loop's, which carries a cell of its own. The fold follows the chain
-# whole, so the forwarding link emits no content drop and the reference the
-# chain hands along has one release.
+; Two sequential loops over one cell: the second loop's parameter forwards from
+; the first loop's, which carries a cell of its own. The fold follows the chain
+; whole, so the forwarding link emits no content drop and the reference the
+; chain hands along has one release.
 (defn heap-init-seq2 (n)
-  (var last (string "init"))
+  (var last (string "init-heap-elem"))
   (var i 0)
   (while (%lt i n)
     (assign last {:x i})
@@ -239,9 +241,9 @@
     (assign i (%add i 1)))
   (get last :x))
 
-# ── controls: the module-scope container, and no cell at all ──────
-# The module-scope 1-slot container (donation + frame teardown) and the same
-# loop with no cell at all bracket the diagnosis from the other side.
+; ── controls: the module-scope container, and no cell at all ──────
+; The module-scope 1-slot container (donation + frame teardown) and the same
+; loop with no cell at all bracket the diagnosis from the other side.
 (var mod-last nil)
 (defn mod-churn (n)
   (var i 0)
@@ -266,7 +268,7 @@
         (concat "control: the cell-free loop strands, delta="
                 (number->string c-none)))
 
-# ── leak face ─────────────────────────────────────────────────────
+; ── leak face ─────────────────────────────────────────────────────
 (def w-call (measure (fn () (cell-loop-call 20)) 200 2000))
 (def w-static (measure (fn () (cell-loop-static 20)) 200 2000))
 (def w-final (measure (fn () (cell-final 1)) 200 2000))
@@ -312,10 +314,10 @@
         (concat "a cell whose content is stored out strands it, delta="
                 (number->string w-esc)))
 
-# ── leak face: the heap init ──────────────────────────────────────
-# Same channels, same magnitudes: a per-iteration strand reads ~20x the
-# per-call one, so a rate here that the nil-init twin above does not show is
-# the gate refusing the model, not a channel missing from it.
+; ── leak face: the heap init ──────────────────────────────────────
+; Same channels, same magnitudes: a per-iteration strand reads ~20x the
+; per-call one, so a rate here that the nil-init twin above does not show is
+; the gate refusing the model, not a channel missing from it.
 (def h-loop (measure (fn () (heap-init 20)) 200 2000))
 (def h-undisp (measure (fn () (heap-init-undisplaced 0)) 200 2000))
 (def h-read (measure (fn () (heap-init-read 20)) 200 2000))
@@ -345,10 +347,10 @@
         (concat "a cell with a heap init whose lifetime spans a fiber park strands "
                 "its content, delta=" (number->string h-fiber)))
 
-# ── over-free face ────────────────────────────────────────────────
-# Every value the cell held must still be readable where the program reads it.
-# Under `--trace=guardfree` a premature release detonates at the stale deref;
-# the sums catch a silent recycle on the plain tiers.
+; ── over-free face ────────────────────────────────────────────────
+; Every value the cell held must still be readable where the program reads it.
+; Under `--trace=guardfree` a premature release detonates at the stale deref;
+; the sums catch a silent recycle on the plain tiers.
 (var seen 0)
 (var k 0)
 (while (%lt k 500)
@@ -357,14 +359,14 @@
   (assign seen (+ seen (cell-nested 4)))
   (assign seen (+ seen (cell-fiber 4)))
   (assign k (%add k 1)))
-# per iteration: cell-read (0+1+2+3)+3 = 9, cell-inner 0+1+2+3 = 6,
-# cell-nested Σ(i+3) for i<4 = 3+4+5+6 = 18, cell-fiber (0+1+2+3)+3 = 9
+; per iteration: cell-read (0+1+2+3)+3 = 9, cell-inner 0+1+2+3 = 6,
+; cell-nested Σ(i+3) for i<4 = 3+4+5+6 = 18, cell-fiber (0+1+2+3)+3 = 9
 (assert (%eq seen 21000)
         (concat "a fn-local cell's content did not survive its own reads, sum="
                 (number->string seen)))
 
-# The escaping face: the keeper outlives the cell, so the demise must not free
-# what the keeper still holds. Read every element back after the call.
+; The escaping face: the keeper outlives the cell, so the demise must not free
+; what the keeper still holds. Read every element back after the call.
 (var esc 0)
 (var m 0)
 (while (%lt m 500)
@@ -373,16 +375,16 @@
     (each e in keeper
       (assign esc (+ esc (get e :x)))))
   (assign m (%add m 1)))
-# per iteration: 0+1+2+3 = 6
+; per iteration: 0+1+2+3 = 6
 (assert (%eq esc 3000)
         (concat "a value the cell stored into a longer-lived container did not "
                 "survive the cell's demise, sum=" (number->string esc)))
 
-# ── over-free face: the heap init ─────────────────────────────────
-# The heap init is the reference the loop parameter's init edge forwards, so it
-# is the one an over-wide exclusion frees twice. Read it back before the first
-# overwrite, after a loop that never displaces it, and out of a container that
-# outlives the cell.
+; ── over-free face: the heap init ─────────────────────────────────
+; The heap init is the reference the loop parameter's init edge forwards, so it
+; is the one an over-wide exclusion frees twice. Read it back before the first
+; overwrite, after a loop that never displaces it, and out of a container that
+; outlives the cell.
 (var hseen 0)
 (var hk 0)
 (while (%lt hk 500)
@@ -390,10 +392,10 @@
   (assign hseen (+ hseen (heap-init-undisplaced 0)))
   (assign hseen (+ hseen (heap-init-fiber 4)))
   (assign hk (%add hk 1)))
-# per iteration: heap-init-read (length "init")=4 + (0+1+2+3) + 3 = 13,
-# heap-init-undisplaced (length "init") = 4,
-# heap-init-fiber (length "init")=4 + (0+1+2+3) + 3 = 13
-(assert (%eq hseen 15000)
+; per iteration: heap-init-read (length "init-heap-elem")=14 + (0+1+2+3) + 3 = 23,
+; heap-init-undisplaced (length "init-heap-elem") = 14,
+; heap-init-fiber (length "init-heap-elem")=14 + (0+1+2+3) + 3 = 23
+(assert (%eq hseen 30000)
         (concat "a cell's heap init did not survive its own reads, sum="
                 (number->string hseen)))
 
@@ -404,22 +406,23 @@
     (heap-init-escapes 4 keeper)
     (assign hesc (+ hesc (length (get keeper 0)))))
   (assign hm (%add hm 1)))
-# per iteration: the keeper's one element is the init string, (length "init") = 4
-(assert (%eq hesc 2000)
+; per iteration: the keeper's one element is the init string, 14 bytes
+(assert (%eq hesc 7000)
         (concat "a heap init stored into a longer-lived container did not survive "
                 "the overwrite that displaced it, sum=" (number->string hesc)))
 
-# The edge-of-the-gate controls: not asserted bounded here, but every value must
-# still be readable — a second release channel on either shape frees one of
-# these under its own reader.
+; The edge-of-the-gate controls: not asserted bounded here, but every value must
+; still be readable — a second release channel on either shape frees one of
+; these under its own reader.
 (var hrefuse 0)
 (var hr 0)
 (while (%lt hr 500)
   (assign hrefuse (+ hrefuse (heap-init-aliased 4)))
   (assign hrefuse (+ hrefuse (heap-init-seq2 4)))
   (assign hr (%add hr 1)))
-# per iteration: heap-init-aliased (length "init") = 4, heap-init-seq2 last i = 7
-(assert (%eq hrefuse 5500)
+; per iteration: heap-init-aliased (length "init-heap-elem") = 14, heap-init-seq2
+; last i = 7
+(assert (%eq hrefuse 10500)
         (concat "a refused shape's value did not survive its reader, sum="
                 (number->string hrefuse)))
 

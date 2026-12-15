@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-14
 //! The region-inference unit tests, one module per subject the solver decides.
 //!
 //! docs/impl/region/rules.md
@@ -36,6 +36,7 @@ mod emit;
 mod escape;
 mod feeder;
 mod inline;
+mod ionatives;
 mod leafcell;
 mod looprc;
 mod merge;

@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-12
 //! The type name of each built-in tag, and the keyword `type-of` answers for it, read from one table the build fills.
 //!
 //! docs/impl/symbol.md
@@ -6,21 +6,23 @@
 
 use super::*;
 use crate::value::repr::{
-    TAG_CLOSURE_TEMPLATE, TAG_CPOINTER, TAG_EMPTY_LIST, TAG_FLOAT, TAG_INT, TAG_KEYWORD, TAG_LAST,
-    TAG_MACRO, TAG_MUTABLE, TAG_NATIVE_FN, TAG_NIL, TAG_SYMBOL,
+    KIND_LAST, KIND_MASK, TAG_CLOSURE_TEMPLATE, TAG_CPOINTER, TAG_EMPTY_LIST, TAG_FLOAT, TAG_INT,
+    TAG_KEYWORD, TAG_MACRO, TAG_MUTABLE, TAG_NATIVE_FN, TAG_NIL, TAG_SYMBOL,
 };
 
 /// One entry past the largest kind.
-const KIND_COUNT: usize = TAG_LAST as usize + 1;
+const KIND_COUNT: usize = KIND_LAST as usize + 1;
 
 /// A slot for every kind, then one for every kind's mutable twin.
 const SLOT_COUNT: usize = 2 * KIND_COUNT;
 
 /// The table slot of `tag`: its kind's own slot, or the slot past every kind
-/// for a twin. `None` for a tag that is neither.
+/// for a twin. The heap bit and an inline length name no slot of their own, so
+/// an inline string and a heap string share the string's. `None` for a kind
+/// past the last.
 const fn slot(tag: u64) -> Option<usize> {
-    let kind = tag & !TAG_MUTABLE;
-    if kind > TAG_LAST {
+    let kind = tag & KIND_MASK;
+    if kind > KIND_LAST {
         None
     } else if tag & TAG_MUTABLE == 0 {
         Some(kind as usize)

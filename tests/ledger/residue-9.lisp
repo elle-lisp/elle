@@ -1,13 +1,15 @@
 (elle/epoch 22)
-; audited: 2026-12-05
+; audited: 2026-12-14
 ; The runner's residue ledger, part 9 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/impl/each-grapheme-ops.lisp" :residue 0]
+["tests/impl/leek-inline.lisp" :residue 0]
 ["tests/impl/string-walk-linear.lisp" :residue 0]
+["tests/impl/string-walk-pages.lisp" :residue 0]
 ["tests/lang/assert.lisp" :residue 0]
 ["tests/lang/ffi-callback-fiber.lisp" :residue 5]
 ["tests/lang/grapheme-write.lisp" :residue 0]
-["tests/lang/http-bytes.lisp" :residue 29]
+["tests/lang/http-bytes.lisp" :residue 23]
 ["tests/lang/http-text.lisp" :residue 0]
 ["tests/lang/intrinsic-grapheme.lisp" :residue 0]
 ["tests/lang/intrinsic-values.lisp" :residue 0]
@@ -17,7 +19,7 @@
 ["tests/lang/spawn-eval.lisp" :residue 0]
 ["tests/lang/spawn-param.lisp" :residue 0]
 ["tests/lang/spawn-refusal.lisp" :residue 0]
-["tests/lang/spec.lisp" :residue 13067 :note
+["tests/lang/spec.lisp" :residue 12996 :note
  "a document under docs/spec that holds no fence adds 2 to the count"]
 ["tests/lang/spirv.lisp" :residue 0]
 ["tests/lang/splice.lisp" :residue 2]
@@ -36,7 +38,7 @@
 ["tests/lang/string-escapes.lisp" :residue 0]
 ["tests/lang/string-ops.lisp" :residue 0]
 ["tests/lang/string-text.lisp" :residue 2 :note
- "has? freezes an @string needle into its call region, and nothing releases it"]
+ "has? freezes an @string needle over 8 bytes into its call region, and nothing releases it (#1686)"]
 ["tests/lang/string.lisp" :residue 0]
 ["tests/lang/strings.lisp" :residue 0]
 ["tests/lang/struct-apply-orphan.lisp" :residue 0]
@@ -54,7 +56,7 @@
 ["tests/lang/supervisor-basics.lisp" :residue 17]
 ["tests/lang/supervisor.lisp" :residue 21]
 ["tests/lang/supervisor-restart.lisp" :residue 24]
-["tests/lang/supervisor-start-link.lisp" :residue 21]
+["tests/lang/supervisor-start-link.lisp" :residue 20]
 ["tests/lang/supervisor-subprocess.lisp" :residue 7]
 ["tests/lang/symbol-identity.lisp" :residue 0]
 ["tests/lang/sync.lisp" :residue 2]
@@ -67,15 +69,15 @@
 ["tests/lang/table-keys.lisp" :residue 0]
 ["tests/lang/tailcalls.lisp" :residue 0]
 ["tests/lang/task.lisp" :residue 0]
-["tests/lang/telemetry-export.lisp" :residue 686 :note
+["tests/lang/telemetry-export.lisp" :residue 510 :note
  "each closure the std/http modules export adds to the count"]
-["tests/lang/telemetry-export-toplevel.lisp" :residue 630 :note
+["tests/lang/telemetry-export-toplevel.lisp" :residue 455 :note
  "each closure the std/http modules export adds to the count"]
-["tests/lang/telemetry.lisp" :residue 148]
+["tests/lang/telemetry.lisp" :residue 105]
 ["tests/lang/tempdir.lisp" :residue 0]
 ["tests/lang/threading.lisp" :residue 0]
 ["tests/lang/time-sleep.lisp" :residue 0]
-["tests/lang/tls-opts.lisp" :residue 374]
+["tests/lang/tls-opts.lisp" :residue 217]
 ["tests/lang/tls-profile.lisp" :residue 2]
 ["tests/lang/tls.lisp" :residue 2]
 ["tests/lang/toplevel-loop-var.lisp" :residue 0]

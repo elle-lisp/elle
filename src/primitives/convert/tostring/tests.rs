@@ -1,6 +1,6 @@
-//! audited: 2026-10-22
-//! `string` over immutable bytes points into them; over a string or mutable
-//! bytes it copies.
+//! audited: 2026-12-12
+//! `string` over immutable bytes past eight bytes points into them; over a string or
+//! mutable bytes it copies.
 //!
 //! docs/impl/values.md
 
@@ -17,10 +17,10 @@ fn str_ptr(v: &Value) -> *const u8 {
 #[test]
 fn string_over_immutable_bytes_points_into_them() {
     with_test_ctx(|ctx| {
-        let src = ctx.bytes(b"hello".to_vec());
+        let src = ctx.bytes(b"hello, world".to_vec());
         let (sig, s) = prim_to_string(ctx, &[src]);
         assert_eq!(sig, SIG_OK);
-        assert_eq!(s.with_string(str::to_string).unwrap(), "hello");
+        assert_eq!(s.with_string(str::to_string).unwrap(), "hello, world");
         assert_eq!(
             str_ptr(&s),
             src.as_bytes().unwrap().as_ptr(),
@@ -52,7 +52,7 @@ fn string_over_bytes_that_are_not_utf8_is_an_encoding_error() {
 #[test]
 fn string_of_a_string_is_a_copy() {
     with_test_ctx(|ctx| {
-        let src = ctx.string("hello");
+        let src = ctx.string("hello, world");
         let (sig, s) = prim_to_string(ctx, &[src]);
         assert_eq!(sig, SIG_OK);
         assert_ne!(str_ptr(&s), str_ptr(&src), "a string copies a string");
@@ -63,7 +63,7 @@ fn string_of_a_string_is_a_copy() {
 #[test]
 fn string_over_mutable_bytes_is_a_copy() {
     with_test_ctx(|ctx| {
-        let src = ctx.bytes_mut(b"hello".to_vec());
+        let src = ctx.bytes_mut(b"hello, world".to_vec());
         let (sig, s) = prim_to_string(ctx, &[src]);
         assert_eq!(sig, SIG_OK);
         let src_ptr = src.bytes_mut_read().unwrap().as_ptr();

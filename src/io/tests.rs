@@ -1,4 +1,4 @@
-//! audited: 2026-11-17
+//! audited: 2026-12-12
 //! A completion's birthplace, which builds an answer in one region and hands it over once, and the submission id.
 //!
 //! docs/impl/io/inflight.md
@@ -18,8 +18,8 @@ use super::*;
 fn a_birthplace_coins_one_region_for_every_value_it_builds() {
     let h = crate::primitives::ctx::TestHeap::new();
     let mut birth = Birthplace::on(h.heap());
-    let first = birth.alloc().string("first");
-    let second = birth.alloc().string("second");
+    let first = birth.alloc().string("the first answer");
+    let second = birth.alloc().string("the second answer");
     let region_of = |v| crate::value::arena::region_of(h.heap(), v);
     let (first_region, second_region) = (region_of(first), region_of(second));
     birth.hand_over();
@@ -42,7 +42,7 @@ fn a_birthplace_coins_one_region_for_every_value_it_builds() {
 fn a_birthplace_hands_its_region_over_once() {
     let h = crate::primitives::ctx::TestHeap::new();
     let mut birth = Birthplace::on(h.heap());
-    let _answer = birth.alloc().string("answer");
+    let _answer = birth.alloc().string("the completion answer");
     let coined = h.heap().active_region_count();
     birth.hand_over();
     assert_eq!(
@@ -111,7 +111,7 @@ fn a_birthplace_that_built_nothing_gives_its_id_back() {
 fn a_birthplace_dropped_holding_its_region_says_so() {
     let h = crate::primitives::ctx::TestHeap::new();
     let mut birth = Birthplace::on(h.heap());
-    let _answer = birth.alloc().string("answer");
+    let _answer = birth.alloc().string("the completion answer");
     drop(birth);
 }
 
@@ -127,7 +127,7 @@ fn a_birthplace_dropped_holding_its_region_says_so() {
 fn a_completion_read_straight_out_keeps_what_it_built() {
     let h = crate::primitives::ctx::TestHeap::new();
     let mut birth = Birthplace::on(h.heap());
-    let answer = birth.alloc().string("answer");
+    let answer = birth.alloc().string("the completion answer");
     let built = h.heap().active_region_count();
     let result = Completion::ok(SubmissionId::from_raw(1), birth, answer).into_result();
     assert!(result.is_ok(), "a completion built ok answered as an error");
@@ -152,7 +152,7 @@ fn a_discarded_queue_releases_what_every_completion_built() {
     let queue: Vec<Completion> = (1..=3)
         .map(|n| {
             let mut birth = Birthplace::on(h.heap());
-            let answer = birth.alloc().string("answer");
+            let answer = birth.alloc().string("the completion answer");
             Completion::ok(SubmissionId::from_raw(n), birth, answer)
         })
         .collect();

@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-12
 //! Struct keys: the form a key takes, and how keys compare, hash, and print.
 //!
 //! docs/impl/values.md
@@ -34,7 +34,7 @@ pub enum TableKey {
     Bool(bool),
     Int(i64),
     Symbol(SymbolId),
-    /// An immutable string key, held as its `LString` value. Compared and
+    /// An immutable string key, held as its string value, inline or `LString`. Compared and
     /// hashed by content, so keys spelled alike match wherever their bytes
     /// live. A mutable `@string` is refused: it could change after insertion.
     String(Value),
@@ -142,7 +142,9 @@ impl TableKey {
     pub fn intern_into(&self, heap: &mut crate::value::FiberHeap, region: RuntimeRegion) -> Self {
         match self {
             TableKey::String(v) => {
-                if crate::value::arena::region_of(heap, *v) == Some(region) {
+                // An inline string is its own copy and holds no region
+                // (docs/impl/inline.md).
+                if !v.is_heap() || crate::value::arena::region_of(heap, *v) == Some(region) {
                     return *self;
                 }
                 let text = v.as_str().expect("a string key holds a string");

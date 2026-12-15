@@ -1,18 +1,18 @@
-(elle/epoch 15)
-# audited: 2026-10-26
-# Resource consumption across representative scenarios: each one's net heap
-# objects and its high-water mark, read against the rows of
-# tests/ledger/resource.lisp.
-# docs/ratchet.md
-#
-# Uses lib/resource.lisp to measure deterministic resource counters. The
-# suite prints its table for a reader; the ratchet reads two numbers per
-# scenario out of it.
+(elle/epoch 22)
+; audited: 2026-12-14
+; Resource consumption across representative scenarios: each one's net heap
+; objects and its high-water mark, read against the rows of
+; tests/ledger/resource.lisp.
+; docs/ratchet.md
+;
+; Uses lib/resource.lisp to measure deterministic resource counters. The
+; suite prints its table for a reader; the ratchet reads two numbers per
+; scenario out of it.
 
 (def res ((import "std/resource")))
 (def r ((import "std/ratchet")))
 
-# ── Helper definitions ────────────────────────────────────────────
+; ── Helper definitions ────────────────────────────────────────────
 
 (defn fib [n]
   (if (%lt n 2)
@@ -26,12 +26,12 @@
   (if (empty? lst)
     acc
     (let [x (first lst)]
-      # The guard proves x for the silent %add (build-list only makes ints).
+      ; The guard proves x for the silent %add (build-list only makes ints).
       (when (%not (%int? x))
         (error {:error :type-error :message "sum-list: int expected"}))
       (sum-list (rest lst) (%add acc x)))))
 
-# ── Scenarios ─────────────────────────────────────────────────────
+; ── Scenarios ─────────────────────────────────────────────────────
 
 (def scenarios
   [["fib-15" (fn [] (fib 15))]
@@ -44,8 +44,8 @@
     (fn []
       (let [acc @[]]
         (each i in (range 100)
-          # The guard proves both the captured element and the (never-called)
-          # closure's param for %add.
+          ; The guard proves both the captured element and the (never-called)
+          ; closure's param for %add.
           (push acc (fn [y] (if (and (%int? i) (%int? y)) (%add i y) i))))
         (freeze acc)))]
 
@@ -53,8 +53,8 @@
     (fn []
       (let [acc @[]]
         (each i0 in (range 100)
-          # Allocation-free coerce-guard: proves the element for %add without
-          # perturbing the measured per-iteration allocation profile.
+          ; Allocation-free coerce-guard: proves the element for %add without
+          ; perturbing the measured per-iteration allocation profile.
           (let [i (if (%int? i0) i0 0)]
             (push acc {:a i :b (%add i 1) :c (%add i 2)})))
         (freeze acc)))]
@@ -94,8 +94,8 @@
 
    ["tco-alloc-10000"
     (fn []
-      # Per-parameter independence: {:a i :b (pair i nil)} does not
-      # reference prev, so no cross-generation chain. Rotation safe.
+      ; Per-parameter independence: {:a i :b (pair i nil)} does not
+      ; reference prev, so no cross-generation chain. Rotation safe.
       (letrec [loop (fn [i prev]
                       (if (= i 0)
                         prev
@@ -104,8 +104,8 @@
 
    ["tco-replace-10000"
     (fn []
-      # Struct replaced each iteration, no accumulation.
-      # prev is overwritten, never referenced by the new struct.
+      ; Struct replaced each iteration, no accumulation.
+      ; prev is overwritten, never referenced by the new struct.
       (letrec [loop (fn [i prev]
                       (if (= i 0)
                         prev
@@ -114,9 +114,9 @@
 
    ["tco-mixed-10000"
     (fn []
-      # Mixed: param 1 (prev) is replaced each iteration (rotation-safe),
-      # param 2 (acc) accumulates via pair (rotation-unsafe because
-      # (pair i acc) references acc).
+      ; Mixed: param 1 (prev) is replaced each iteration (rotation-safe),
+      ; param 2 (acc) accumulates via pair (rotation-unsafe because
+      ; (pair i acc) references acc).
       (letrec [loop (fn [i prev acc]
                       (if (= i 0) acc (loop (%sub i 1) {:x i} (pair i acc))))]
         (loop 10000 nil nil)))]
@@ -134,16 +134,16 @@
 
    ["let-drop-struct"
     (fn []
-      # Two struct bindings: a used in expr 0 only, b used in expr 1 only,
-      # so neither outlives the iteration that made it.
+      ; Two struct bindings: a used in expr 0 only, b used in expr 1 only,
+      ; so neither outlives the iteration that made it.
       (letrec [loop (fn [i]
                       (if (= i 0)
                         :done
                         (let [a {:x i}
                               b {:y (%add i 1)}]
-                          # Both structs are read before the tail call; the
-                          # coerce-guards prove the reads for %add without
-                          # allocating.
+                          ; Both structs are read before the tail call; the
+                          ; coerce-guards prove the reads for %add without
+                          ; allocating.
                           (let [ax (a :x)
                                 by (b :y)]
                             (%add (if (%int? ax) ax 0) (if (%int? by) by 0)))
@@ -152,8 +152,8 @@
 
    ["tco-pair-replace"
     (fn []
-      # Each iteration replaces prev with a new pair cell, and nothing keeps
-      # the old one.
+      ; Each iteration replaces prev with a new pair cell, and nothing keeps
+      ; the old one.
       (letrec [loop (fn [i prev]
                       (if (= i 0) prev (loop (%sub i 1) (pair i nil))))]
         (loop 10000 nil)))]
@@ -165,23 +165,33 @@
           (push acc (string "str-" i)))
         (length acc)))]
 
+   ; A string of 8 bytes or fewer lives in its value (docs/impl/inline.md), so
+   ; the array above holds 100 values and no objects. This one holds 100
+   ; strings of 14 bytes or more, each its own object.
+   ["string-build-long-100"
+    (fn []
+      (let [acc @[]]
+        (each i in (range 100)
+          (push acc (string "string-build-" i)))
+        (length acc)))]
+
    ["keyword-build-20"
     (fn []
-      # Each fresh string makes a keyword no earlier run interned.
+      ; Each fresh string makes a keyword no earlier run interned.
       (let [acc @[]]
         (each i in (range 20)
           (push acc (keyword (string "bench-kw-" i))))
         (length acc)))]])
 
-# ── Run suite ─────────────────────────────────────────────────────
+; ── Run suite ─────────────────────────────────────────────────────
 
 (println "# resource consumption benchmarks")
 (println "# allocs=net heap objects  peak=high-water mark  bytes=heap bytes delta")
 (println "# interns=new interned strings  symbols=new symbols  keywords=new keywords")
 (def results (res:suite scenarios))
 
-# ── The readings ──────────────────────────────────────────────────
-# The byte delta is printed and not read: a page's size is the platform's.
+; ── The readings ──────────────────────────────────────────────────
+; The byte delta is printed and not read: a page's size is the platform's.
 
 (each entry in results
   (let [name (entry 0)

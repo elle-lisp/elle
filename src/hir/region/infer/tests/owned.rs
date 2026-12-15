@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-12
 //! Pins the ownership cuts: the subtrees that free under one root, and the rootless cycles that free as one group.
 //!
 //! docs/impl/region/ownership.md
@@ -179,9 +179,10 @@ fn owned_subtree_refuses_may_store_clique() {
     // seed, and the refusal is the hard-edge check alone. Counterfactual against a walk that
     // ignores hard edges in the outside-references-in check. Uses the REAL classification
     // (`git` genuinely Mixed), not a forced effect.
-    let (hir, info, owned) = owned_subtrees_with_effects("(begin (git \"a\" \"b\") nil)");
-    let r_a = string_literal_region(&hir, &info, "a");
-    let r_b = string_literal_region(&hir, &info, "b");
+    let (hir, info, owned) =
+        owned_subtrees_with_effects("(begin (git \"the a text\" \"the b text\") nil)");
+    let r_a = string_literal_region(&hir, &info, "the a text");
+    let r_b = string_literal_region(&hir, &info, "the b text");
     assert!(
         !in_some_owned_subtree(&owned, r_a) && !in_some_owned_subtree(&owned, r_b),
         "may-store clique args r{}/r{} must not be Owned (each is referenced from the \

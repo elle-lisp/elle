@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-12
 //! Structural equality, parameterized by relation.
 //!
 //! docs/types.md
@@ -39,7 +39,7 @@
 //! `repr/traits/ord.rs`, and `TableKey` in `value/types/key.rs`, which answers
 //! through the other three.
 
-use super::traits::stores_values;
+use super::traits::{stores_values, with_bytes, Kind};
 use super::Value;
 use crate::value::cycle;
 use crate::value::heap::{deref, HeapObject, Pair};
@@ -54,6 +54,13 @@ pub(crate) enum Relation {
 }
 
 pub(crate) fn eq_with(a: &Value, b: &Value, rel: Relation) -> bool {
+    // Two strings compare their bytes, whatever form each takes: inline, heap
+    // or `@string` (docs/impl/inline.md). This comes before the immediate
+    // path, which would call an inline string unequal to every heap string.
+    if Kind::of(a) == Kind::String && Kind::of(b) == Kind::String {
+        return with_bytes(a, |x| with_bytes(b, |y| x == y));
+    }
+
     // Immediates: compare tag+payload, except `=` compares numbers
     // numerically (int/int exact; mixed/float promotes to f64, IEEE).
     if !a.is_heap() && !b.is_heap() {
@@ -100,18 +107,6 @@ pub(crate) fn eq_with(a: &Value, b: &Value, rel: Relation) -> bool {
         let b_obj = deref(*b);
 
         match (a_obj, b_obj) {
-            // String: immutable × immutable
-            (HeapObject::LString { s: s1, .. }, HeapObject::LString { s: s2, .. }) => s1 == s2,
-            // String × @string
-            (HeapObject::LString { s: s1, .. }, HeapObject::LStringMut { data: b2, .. })
-            | (HeapObject::LStringMut { data: b2, .. }, HeapObject::LString { s: s1, .. }) => {
-                s1.as_slice() == &*b2.read()
-            }
-            // @string × @string
-            (HeapObject::LStringMut { data: b1, .. }, HeapObject::LStringMut { data: b2, .. }) => {
-                *b1.read() == *b2.read()
-            }
-
             // Pair cells: recurse on first, iterate on rest (traits
             // intentionally excluded, like Pair::PartialEq).
             (HeapObject::Pair(c1), HeapObject::Pair(c2)) => pair_eq(c1, c2, rel),

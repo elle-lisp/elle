@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-12
 //! Compile-time templates for heap literals, each materialized fresh into its literal's region on every run.
 //!
 //! docs/impl/region/model.md
@@ -22,8 +22,9 @@ use crate::value::Value;
 
 /// The immutable template of a heap literal — a recursive tree of compile-time
 /// data mirroring the quoted datum. Leaves that are immediates (`Symbol`,
-/// `Int`, …) materialize to immediate `Value`s with no allocation; heap nodes
-/// (`String`, `Pair`, `Array`, …) allocate into the literal's region.
+/// `Int`, …) and strings that fit an inline string materialize to immediate
+/// `Value`s with no allocation; heap nodes (a longer `String`, `Pair`, `Array`,
+/// …) allocate into the literal's region.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum ConstTemplate {
     // Immediate leaves — no allocation.
@@ -81,8 +82,9 @@ impl ConstTemplate {
                 symbols.keyword(k);
                 Some(Value::keyword(k))
             }
-            ConstTemplate::String(_)
-            | ConstTemplate::StringMut(_)
+            // A string that fits lives in its value (docs/impl/inline.md).
+            ConstTemplate::String(s) => Value::inline_string(s),
+            ConstTemplate::StringMut(_)
             | ConstTemplate::Pair(_, _)
             | ConstTemplate::Array(_)
             | ConstTemplate::ArrayMut(_)

@@ -1,6 +1,6 @@
 # Hoisting constants
 
-<!-- audited: 2026-11-19 -->
+<!-- audited: 2026-12-12 -->
 
 A constant that a function or a loop reads is built once, when its compile unit starts, and every call and pass reads that one value.
 
@@ -22,14 +22,14 @@ closure captures.
   (< (string/find text part) (string/find text "(fn ")))
 
 (def unit
-  (fhir (string "(defn space? [g] (= g \" \")) (defn buf [] @\"x\")"
-                " (def greeting \"hi\")"
-                " (defn f [x] (if (nil? x) (error \"no item\") x))"
+  (fhir (string "(defn space? [g] (= g \"a separator\")) (defn buf [] @\"a thawed text\")"
+                " (def greeting \"a greeting\")"
+                " (defn f [x] (if (nil? x) (error \"no item found\") x))"
                 " [space? buf f]")))
 
-(assert (before-fn? unit "\" \"") "the string is built before any function")
+(assert (before-fn? unit "\"a separator\"") "the string is built before any function")
 
-(defn space? [g] (= g " "))
+(defn space? [g] (= g "a separator"))
 (assert (= (length (fn/captures space?)) 1) "space? captures the string it compares with")
 ```
 
@@ -37,21 +37,23 @@ closure captures.
 
 | Form | A constant when |
 |------|-----------------|
-| A string, `"…"` | always |
+| A string, `"…"` | it is longer than 8 bytes |
 | A quoted datum, `'(…)` or `'[…]` | no part of it is mutable |
 | `[…]`, `{…}`, `\|…\|` or `b[…]` | every item is an immediate or a constant, none is spliced, and the literal is silent |
 
+A string of 8 bytes or fewer lives in its value and allocates nothing
+([inline strings](inline.md)), so it stays where it is, as an integer does.
 A collection literal is silent when the analyzer checks each of its items at
 compile time. A silent literal cannot raise, so building it at the start of
 the unit changes nothing but when it is built.
 
 A mutable literal is never a constant. `@"…"`, `@[…]`, `@{…}` and `@|…|` build
 a new value on every run ([syntax](../syntax.md)). The constants inside one
-still move: `@"x"` thaws the string `"x"`, so the string moves and the thaw
-stays where it was.
+still move: `@"a thawed text"` thaws the string `"a thawed text"`, so the
+string moves and the thaw stays where it was.
 
 ```lisp
-(assert (before-fn? unit "\"x\"") "the string the thaw copies moves")
+(assert (before-fn? unit "\"a thawed text\"") "the string the thaw copies moves")
 (assert (not (before-fn? unit "%thaw#")) "the thaw stays in buf")
 ```
 
@@ -87,12 +89,12 @@ that binding replaces it.
   ([bindings](region/bindings.md)).
 
 ```lisp
-(assert (not (before-fn? unit "\"no item\"")) "a raise's constant stays")
-(assert (< (string/find unit "(letrec") (string/find unit "\"hi\""))
+(assert (not (before-fn? unit "\"no item found\"")) "a raise's constant stays")
+(assert (< (string/find unit "(letrec") (string/find unit "\"a greeting\""))
         "a top-level def's constant stays")
 
-(def shared (fhir "(defn a [g] (= g \"|\")) (defn b [g] (= g \"|\")) [a b]"))
-(assert (= (length (string/split shared "\"|\"")) 2)
+(def shared (fhir "(defn a [g] (= g \"a separator\")) (defn b [g] (= g \"a separator\")) [a b]"))
+(assert (= (length (string/split shared "\"a separator\"")) 2)
         "two functions that read one string read one binding")
 ```
 
@@ -113,11 +115,11 @@ leaves a function, returned or pushed into an array, is the one shared value.
 Reference counting holds it for as long as anything holds it.
 
 ```lisp
-(defn greeting [] "hello")
+(defn greeting [] "hello, world")
 (def kept @[])
 (push kept (greeting))
 (push kept (greeting))
-(assert (= (freeze kept) ["hello" "hello"]) "each returned copy keeps its value")
+(assert (= (freeze kept) ["hello, world" "hello, world"]) "each returned copy keeps its value")
 ```
 
 A `var` that starts from a constant and is then reassigned leaves the constant
@@ -182,7 +184,7 @@ the tree.
 
 ## Pinning tests
 
-- `hir::hoist::tests::*` — what moves and where it lands. A string, an
+- `hir::hoist::tests::*` — what moves and where it lands. A long string, an
   immutable quoted datum and a silent collection literal of constants in a
   function or a loop move to the `let` at the root, and every function around
   each one captures its binding. Equal constants share one binding, and `0.0`

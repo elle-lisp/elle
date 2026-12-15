@@ -1,3 +1,10 @@
+// audited: 2026-12-14
+//! Each escape constraint the region walk records keeps a value past the scope that made it.
+//!
+//! Each string literal runs over 8 bytes. A shorter one is an immediate that
+//! allocates nothing, so a check over every allocation would skip it
+//! (docs/impl/inline.md).
+
 use super::*;
 
 // ── push/put escape constraints ─────────────────────────────
@@ -93,11 +100,10 @@ fn call_push_widens_same_as_intrinsic() {
 
 #[test]
 fn loop_with_pair_alloc_is_live() {
-    // %pair inside a loop allocates inside the loop's scope → the
+    // %pair inside a loop allocates inside the loop's scope, so the
     // loop's region must show local allocs. The %pair is the only
-    // real allocation here: string literals are constant-pool, so
-    // they don't allocate, and Begin/Letrec register alloc_here only
-    // when a MakeCaptureCell will actually be emitted.
+    // allocation here: Begin and Letrec register one only where a
+    // MakeCaptureCell will be emitted.
     let (hir, _, info) = pipeline(
         "(def @i 0)\n\
              (while (%lt i 10) (begin (%pair i i) (assign i (%add i 1))))",
@@ -128,10 +134,10 @@ fn no_allocation_resolves_to_global() {
     // to Region(0). build_info panics if any does, so this test
     // verifies the invariant across several programs.
     for src in &[
-        "(let [x \"hello\"] x)",
+        "(let [x \"hello-heap-elem\"] x)",
         "(letrec [f (fn [x] x)] (f 1))",
         "(let [x (%pair 1 2)] x)",
-        "(block :b (break :b \"hello\"))",
+        "(block :b (break :b \"hello-heap-elem\"))",
         "(fn () 42)",
     ] {
         let (_, _, info) = analyze(src);
@@ -246,36 +252,11 @@ fn nested_pair_in_tail_call_escapes() {
 
 #[test]
 fn opaque_call_result_escapes_let() {
-    // (let [x (f 1 2)] x) — f is opaque (returns heap value).
-    // The Call result is the let body result and must escape.
+    // (let [x (f 1 2)] x) — f is opaque and returns a heap value, which
+    // is the let body's result. This test checks only that the call
+    // records an allocation; `opaque_call_in_letrec_body_escapes` checks
+    // where it lands.
     let (_, _, info) = analyze("(let [x (f 1 2)] x)");
-    // The call to f should have an alloc_region entry.
-    // It must NOT be in any scope_region (it escapes).
-    for region in info.alloc_region.values() {
-        if info.scope_region.values().any(|r| r == region) {
-            // This allocation is in a scope region.
-            // Check if a let scope owns it — if so, the call result
-            // failed to land in its own region.
-            let _scope_owner = info
-                .scope_region
-                .iter()
-                .find(|(_, r)| *r == region)
-                .map(|(id, _)| id.0);
-            // Allow allocations in scope regions for non-escaping
-            // values (the let binding init). But the CALL RESULT
-            // that IS the body should have escaped.
-            // We can't easily distinguish here, so just verify
-            // at least one alloc is NOT in a scope region.
-        }
-    }
-    // Stronger: any Let scope that has the Call as body should
-    // NOT be live (the Call escapes, so its alloc is outside).
-    // Actually, the let has binding init (f 1 2) which stays in
-    // scope, so the scope IS live. But the body's Call alloc
-    // lives in its own region, outside the scope.
-    // Verify: scope IS live (binding init stays), but we need
-    // format_regions to check which specific alloc is in scope.
-    // For now, verify the test doesn't panic (allocation exists).
     assert!(
         !info.alloc_region.is_empty(),
         "should have allocation entries"
@@ -284,17 +265,14 @@ fn opaque_call_result_escapes_let() {
 
 #[test]
 fn opaque_call_in_letrec_body_escapes() {
-    // Same test for letrec — this is the actual failing pattern.
-    // (letrec [f (fn (& args) args)] (let [x (f 1 2)] x))
-    // The Call to f in the let body must escape the let scope.
+    // The harness wraps each program in a letrec that binds f as
+    // (fn (& args) args), so the call to f in the let body is the shape
+    // that once failed. Its result is born in its own region, outside
+    // the let scope, so the let scope reads empty. The wrapper may add
+    // scopes of its own.
     let (_, _, info) = analyze("(let [x (f 1 2)] x)");
-    // The opaque Call result x is returned from the let body.
-    // It is born in its own region, outside the let scope.
     let live = count_live_scopes(&info);
     let empty = count_empty_scopes(&info);
-    // The Call result lives in its own region, so the let scope reads
-    // empty (its only alloc landed elsewhere).
-    // Note: there might be other scopes from the test wrapper.
     assert!(
             empty >= 1,
             "let with escaping opaque Call body should have at least one empty scope (live={}, empty={})",
@@ -351,82 +329,14 @@ fn push_inner_array_into_outer_widens_inner() {
     );
     eprintln!("{}", format_regions(&info, &arena, None));
 
-    // Find the inner let scope region
     let lets = find_lets(&hir);
-    let mut inner_lets: Vec<_> = lets
+    let scoped_lets = lets
         .iter()
         .filter(|id| info.scope_region.contains_key(id))
-        .copied()
-        .collect();
-    inner_lets.sort_by_key(|id| info.scope_region[id].0);
-    assert!(inner_lets.len() >= 2, "need at least 2 scoped lets");
-    let inner_let_id = inner_lets.last().unwrap();
-    let _inner_scope_r = info.scope_region[inner_let_id];
+        .count();
+    assert!(scoped_lets >= 2, "need at least 2 scoped lets");
 
-    // Find chunk's @array Call node — it's the init of the inner let.
-    // Walk the HIR to find the inner let's binding init and check its
-    // alloc_region resolves outside the inner scope.
-    #[allow(dead_code)]
-    fn find_let_init_region(hir: &Hir, inner_let_id: HirId) -> Option<Region> {
-        if let HirKind::Let { bindings, .. } = &hir.kind {
-            if hir.id == inner_let_id {
-                // The init of the first binding
-                if let Some((_, init)) = bindings.first() {
-                    // Walk init to find its allocation site
-                    return find_call_alloc(init);
-                }
-            }
-        }
-        let mut result = None;
-        hir.for_each_child(|child| {
-            if result.is_none() {
-                result = find_let_init_region(child, inner_let_id);
-            }
-        });
-        result
-    }
-    #[allow(dead_code)]
-    fn find_call_alloc(hir: &Hir) -> Option<Region> {
-        // unused — we check via binding_region instead
-        let _ = hir;
-        None
-    }
-
-    // The chunk binding's region tells us where the chunk value lives.
-    // It should be OUTSIDE the inner scope (its own region, unique-per-alloc).
-    // Look up chunk's binding in binding_region.
-    let chunk_binding = inner_lets.last().and_then(|id| {
-        // Find the binding for the inner let
-        fn find_let_bindings(hir: &Hir, target_id: HirId) -> Option<Vec<Binding>> {
-            if let HirKind::Let { bindings, .. } = &hir.kind {
-                if hir.id == target_id {
-                    return Some(bindings.iter().map(|(b, _)| *b).collect());
-                }
-            }
-            let mut result = None;
-            hir.for_each_child(|child| {
-                if result.is_none() {
-                    result = find_let_bindings(child, target_id);
-                }
-            });
-            result
-        }
-        find_let_bindings(&hir, *id)
-    });
-
-    if let Some(bindings) = chunk_binding {
-        if let Some(&chunk_binding) = bindings.first() {
-            if let Some(&chunk_region) = info.binding_region.get(&chunk_binding) {
-                // The chunk binding region is the inner scope — this is
-                // where the binding lives, not where the value's allocation
-                // resolved to. Check the alloc sites instead.
-                let _ = chunk_region;
-            }
-        }
-    }
-
-    // The definitive check: assert_body_results_escape_scopes verifies
-    // no body result's alloc_region matches its scope's region.
+    // No body result's alloc_region may match its scope's region.
     assert_body_results_escape_scopes(&info, &hir);
 }
 

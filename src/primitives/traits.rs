@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-12
 //! Trait table primitives: attach a table, read it back, and resolve the method a collection operator dispatches through.
 //!
 //! docs/traits.md
@@ -25,7 +25,7 @@ use crate::value::Value;
 
 /// (with-traits value table) → new value with trait table attached
 ///
-/// - value must be a traitable heap type (every heap type but the
+/// - value must be an inline string or a traitable heap type (every heap type but the
 ///   infrastructure ones and the macro, which `clone_with_traits` refuses)
 /// - table must be a struct, immutable or mutable
 /// - returns a new heap object with the same data and traits = table
@@ -38,8 +38,10 @@ pub(crate) fn prim_with_traits(
     let value = args[0];
     let table = args[1];
 
-    // Validate: value must be a heap-allocated traitable type
-    if !value.is_heap() {
+    // Validate: value must be a traitable heap type, or an inline string,
+    // whose traited copy goes to the heap (docs/impl/inline.md)
+    let inline_text = value.as_str().filter(|_| !value.is_heap());
+    if !value.is_heap() && inline_text.is_none() {
         return (
             SIG_ERROR,
             ctx.error(
@@ -68,6 +70,10 @@ pub(crate) fn prim_with_traits(
                 ),
             ),
         );
+    }
+
+    if let Some(text) = inline_text {
+        return (SIG_OK, heap_string(ctx, text.as_bytes(), table));
     }
 
     // Clone the heap object with new traits
@@ -112,10 +118,7 @@ unsafe fn clone_with_traits(
         // then frees the payload under the live clone, and the declared Fresh
         // effect is falsified (docs/impl/region/model.md;
         // tests/impl/region-withtraits-slice-uaf.lisp).
-        HeapObject::LString { s, .. } => Ok(ctx.alloc(HeapObject::LString {
-            s: ctx.alloc_slice::<u8>(s.as_slice()),
-            traits: table,
-        })),
+        HeapObject::LString { s, .. } => Ok(heap_string(ctx, s.as_slice(), table)),
         HeapObject::Pair(pair) => Ok(ctx.alloc(HeapObject::Pair(crate::value::heap::Pair {
             first: pair.first,
             rest: pair.rest,
@@ -223,18 +226,28 @@ unsafe fn clone_with_traits(
     }
 }
 
+/// A heap string over `bytes` with `table` as its trait table, born in the
+/// call's own region. A traited string stays on the heap whatever its length,
+/// because an inline string has no field to hold a table.
+fn heap_string(ctx: &crate::primitives::ctx::NativeCtx<'_>, bytes: &[u8], table: Value) -> Value {
+    ctx.alloc(HeapObject::LString {
+        s: ctx.alloc_slice::<u8>(bytes),
+        traits: table,
+    })
+}
+
 /// (traits value) → trait table or nil
 ///
 /// Returns the trait table attached to value. Since traits are stamped at
 /// allocation for collection types, this simply reads the traits field.
 /// Returns nil for immediates and infrastructure types.
 pub(crate) fn prim_traits(
-    _ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
+    ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
     (
         SIG_OK,
-        crate::primitives::traitregistry::get_traitset(&args[0]),
+        crate::primitives::traitregistry::get_traitset(ctx.heap_mut(), &args[0]),
     )
 }
 
@@ -245,7 +258,7 @@ pub(crate) fn prim_traits(
 /// and keeps a plain array free of the trait lookup. Every other value — a struct,
 /// a set, a closure, a box — reaches the trait layer.
 fn is_builtin_sequence(val: &Value) -> bool {
-    if val.is_empty_list() {
+    if val.is_empty_list() || val.is_string() {
         return true;
     }
     if !val.is_heap() {
@@ -308,7 +321,7 @@ pub(crate) fn prim_trait_method(
             ),
         );
     };
-    let table = crate::primitives::traitregistry::get_traitset(&args[0]);
+    let table = crate::primitives::traitregistry::get_traitset(ctx.heap_mut(), &args[0]);
     (SIG_OK, table_method(table, name))
 }
 
@@ -325,14 +338,14 @@ pub(crate) fn prim_trait_op(
 
 /// (trait/iterable? value) → bool
 pub(crate) fn prim_trait_iterable(
-    _ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
+    ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
     if is_builtin_sequence(&args[0]) {
         return (SIG_OK, Value::FALSE);
     }
     const ITER: u64 = crate::value::keyword::keyword_hash("iter");
-    let table = crate::primitives::traitregistry::get_traitset(&args[0]);
+    let table = crate::primitives::traitregistry::get_traitset(ctx.heap_mut(), &args[0]);
     let found = !table_method(table, ITER).is_nil();
     (SIG_OK, if found { Value::TRUE } else { Value::FALSE })
 }

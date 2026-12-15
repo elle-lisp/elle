@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-14
 ; The runner's residue ledger, part 2 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/impl/jit-medium-instructions.lisp" :residue 0]
@@ -14,11 +14,13 @@
 ["tests/impl/jit-selfcall-cost.lisp" :residue 0]
 ["tests/impl/jit-selfcall-squelch.lisp" :residue 0]
 ["tests/impl/jit-selfcall-tail.lisp" :residue 0]
-["tests/impl/jit-self-tail-bind-guardfree.lisp" :residue 82]
-["tests/impl/jit-self-tail-bind.lisp" :residue 82]
+["tests/impl/jit-self-tail-bind-guardfree.lisp" :residue 82 :note
+ "each self tail call of grow strands the cell of its celled heap string (#1502)"]
+["tests/impl/jit-self-tail-bind.lisp" :residue 82 :note
+ "each self tail call of grow strands the cell of its celled heap string (#1502)"]
 ["tests/impl/jit-stats.lisp" :residue 0]
 ["tests/impl/jit-stdlib-walks.lisp" :residue 189]
-["tests/impl/jit-string-const.lisp" :residue 4]
+["tests/impl/jit-string-const.lisp" :residue 0]
 ["tests/impl/jit-string-const-region.lisp" :residue 2]
 ["tests/impl/jit-string-push.lisp" :residue 0]
 ["tests/impl/jit-string-push-syncjit.lisp" :residue 0]
@@ -51,13 +53,13 @@
 ["tests/impl/mutable-bytes-pages.lisp" :residue 0]
 ["tests/impl/mutable-set-pages.lisp" :residue 0]
 ["tests/impl/mutable-struct-pages.lisp" :residue 0]
-["tests/impl/nested-loop-inner-invariant.lisp" :residue 26]
+["tests/impl/nested-loop-inner-invariant.lisp" :residue 12]
 ["tests/impl/orphan-double-pop.lisp" :residue 0]
 ["tests/impl/param-fiber-inherit.lisp" :residue 0]
 ["tests/impl/place-once.lisp" :residue 9]
 ["tests/impl/ratchet-cpu-timing.lisp" :residue 0]
 ["tests/impl/recur-after-tail-call-guardfree.lisp" :residue 0]
-["tests/impl/recur-after-yield-guardfree.lisp" :residue 2]
+["tests/impl/recur-after-yield-guardfree.lisp" :residue 0]
 ["tests/impl/recur-as-value-guardfree.lisp" :residue 0]
 ["tests/impl/recur-entry.lisp" :residue 0]
 ["tests/impl/recur-mutual-guardfree.lisp" :residue 0]
@@ -65,7 +67,7 @@
 ["tests/impl/region-arm-release-adopt-uaf.lisp" :residue 0]
 ["tests/impl/region-array-element-uaf.lisp" :residue 0]
 ["tests/impl/region-array-push-pair-loop-uaf.lisp" :residue 0]
-["tests/impl/region-borrow-callee-uaf.lisp" :residue 2005]
+["tests/impl/region-borrow-callee-uaf.lisp" :residue 2004]
 ["tests/impl/region-borrow-chain-graft-uaf.lisp" :residue 0]
 ["tests/impl/region-borrow-chain-uaf.lisp" :residue 0]
 ["tests/impl/region-boundary-park.lisp" :residue 0]
@@ -85,11 +87,14 @@
 ["tests/impl/region-break-tail-moved-uaf.lisp" :residue 0]
 ["tests/impl/region-break-tail-moved.lisp" :residue 0]
 ["tests/impl/region-break-tail-carry-uaf.lisp" :residue 7]
-["tests/impl/region-break-transfer.lisp" :residue 3]
-["tests/impl/region-break-transfer-uaf.lisp" :residue 6001]
-["tests/impl/region-bytes-view-uaf.lisp" :residue 67]
+["tests/impl/region-break-transfer.lisp" :residue 0]
+["tests/impl/region-break-transfer-uaf.lisp" :residue 6001 :note
+ "witness h breaks out of a forever and strands its reassigned slice and the slice's source (#1689)"]
+["tests/impl/region-bytes-view-uaf.lisp" :residue 67 :note
+ "the top-level each over the 64 views keeps its list and the views (#1571)"]
 ["tests/impl/region-call-func-position-reread.lisp" :residue 0]
-["tests/impl/region-call-move-uaf.lisp" :residue 41]
+["tests/impl/region-call-move-uaf.lisp" :residue 41 :note
+ "shape 2 asserts on a field of a caught error bound to e, which shadows math/e (#1702)"]
 ["tests/impl/region-call-result-alias-uaf.lisp" :residue 0]
 ["tests/impl/region-call-traffic.lisp" :residue 0]
 ["tests/impl/region-capability-denial-resume-leak.lisp" :residue 2]
@@ -109,7 +114,8 @@
 ["tests/impl/region-capture-cell-shared-slot-leak.lisp" :residue 0]
 ["tests/impl/region-capture-cell-string-accum-uaf.lisp" :residue 0]
 ["tests/impl/region-captured-return-move-uaf.lisp" :residue 2]
-["tests/impl/region-capture-fuse-uaf.lisp" :residue 8]
+["tests/impl/region-capture-fuse-uaf.lisp" :residue 8 :note
+ "the top-level fold and the top-level let whose captured cell accumulates keep their strings (#1571)"]
 ["tests/impl/region-capture-self-assign-uaf.lisp" :residue 0]
 ["tests/impl/region-cell-alias-after.lisp" :residue 0]
 ["tests/impl/region-cell-alias-branch.lisp" :residue 0]

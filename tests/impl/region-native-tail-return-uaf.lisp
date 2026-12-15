@@ -1,55 +1,34 @@
-(elle/epoch 12)
-# Counterfactual: a function whose TAIL expression returns the heap result of a
-# pass-through native — `(defn f (xs) (first xs))` / `(get xs 0)` / `(xs 0)` —
-# hands that result back to its caller WITHOUT a ReturnValue retain, so the
-# caller's `DecrefValueRegion` frees it under the caller's own borrow:
-# use-after-free.
-#
-# WITNESSED under `--trace=guardfree` (the run wiring passes that flag). Without
-# guardfree the freed page is not yet recycled, so the value reads back intact
-# and the loop "passes" — guardfree is the robust oracle, exactly as
-# region-jit-passthrough.lisp / region-mutable-reassign-param.lisp.
-#
-# THE CULPRIT (bisected, LIR-confirmed): a native tail call lowers to
-#   tailcall <native>(args)        ; result -> r_res
-#   decref-value-region <owned-arg>
-#   -> Return(r_res)               ; <-- NO incref-value-region (ReturnValue)
-# For an IMMEDIATE result (e.g. `length` -> int) the missing retain is harmless.
-# For a HEAP pass-through result (`first`/`rest`/`get`, or a collection
-# call-index `(xs i)` — all of which return a value borrowed from another region
-# with one pass-through retain from `dispatch_native_call`/`dispatch_collection_call`)
-# the function must add the ReturnValue retain before returning, or the single
-# owning reference is consumed by the caller's `DecrefValueRegion` and the value
-# is freed while still live. The native-tail Inc4 fall-through
-# (`tail_call_inner`, src/vm/call.rs) runs the compiler's post-`TailCall` block,
-# whose `Return` omits the heap-result retain.
-#
-# NOT a call_collection defect: `first` and `get` fault IDENTICALLY to the
-# call-index `(xs i)` (this file proves it), so the fix belongs to the
-# native-tail return convention, not to `call_collection`. docs/impl/region/rules.md
-# Rules 4, 5, 8.
-#
-# RED now (under guardfree): the three tail-return subjects SIGSEGV. GREEN once
-# the native-tail post-block retains a heap result before `Return`. The controls
-# — the SAME accessor whose result is CONSUMED by a borrowing native (`length`)
-# rather than tail-returned — are correct NOW.
+(elle/epoch 22)
+; audited: 2026-12-14
+; A function whose tail returns a pass-through native's heap result hands its caller a live value.
+; docs/impl/region/rules.md
+;
+; `(first xs)`, `(get xs 0)` and the call-index `(xs 0)` each return a value that
+; lives in another region, with one pass-through retain. In tail position the
+; native's fall-through (`tail_call_inner`, src/vm/call.rs) runs the compiler's
+; post-`TailCall` block, and its `Return` must retain a heap result (Rules 4, 5
+; and 8). Without that retain, the caller's `DecrefValueRegion` frees the result
+; under the caller's own read. An immediate result needs no retain.
+;
+; The sidecar arms guardfree, so a freed page faults at the read. Without
+; guardfree the page is not yet reused, and the value reads back intact. The
+; collection call-index takes the same return path as `first` and `get`, so the
+; retain belongs to the native-tail return, not to `call_collection`. A tail that
+; returns `(map ...)` or `(filter ...)` is region-hof-tail-return-uaf.lisp.
+;
+; Each element is `"xyz-heap-elem"`, 13 bytes: a string of 8 bytes or fewer
+; lives in its value, so the accessor would hand back no heap result
+; (docs/impl/inline.md).
 
-# This same defect is what the dns/parse-resolv-conf shape trips: a function
-# whose tail expression is `(freeze (filter … …))` / `(map … …)` tail-returns a
-# stdlib HOF's heap call-result, so it faults here too — `ret_map` below is that
-# manifestation, NOT a separate "filter" bug (consuming the HOF result with a
-# borrowing native is correct; only the tail-return faults).
-
-# ── controls: result consumed by a borrowing native, NOT tail-returned ─────────
-# These exercise the same `first`/`get`/call-index accessors but feed the heap
-# result to `length` (borrows, returns an immediate). Correct NOW — the bug is
-# specifically the tail-RETURN of the heap value, not the access.
-#
-# Loop sizing: hundreds of iterations is far past the adaptive-JIT threshold
-# (10 calls) while keeping the whole file inside the guardfree mapping budget
-# (vm.max_map_count): the oracle leaks one PROT_NONE mapping per FREED region
-# page, so a reclaiming stdlib-heavy loop consumes mappings per iteration and
-# an oversized count aborts on mmap exhaustion, not a UAF.
+; ── controls: the result goes to a borrowing native, not back to the caller ───
+; The same accessors, with the heap result handed to `length`, which borrows it
+; and answers an immediate. They pass whether or not the retain is there, so a
+; failure here is the harness.
+;
+; Each loop runs 500 times: far past the JIT threshold of 10 calls, and inside
+; the guardfree mapping budget (vm.max_map_count). Guardfree keeps one PROT_NONE
+; mapping per freed page, so a much longer loop aborts on mmap exhaustion rather
+; than on a use-after-free.
 
 (defn ctl_first (xs)
   (length (first xs)))
@@ -58,7 +37,7 @@
 (defn ctl_call (xs)
   (length (xs 0)))
 
-# ── subjects: tail-return the heap pass-through result ─────────────────────────
+; ── subjects: tail-return the heap pass-through result ─────────────────────────
 (defn ret_first (xs)
   (first xs))
 (defn ret_get (xs)
@@ -66,32 +45,32 @@
 (defn ret_call (xs)
   (xs 0))
 
-# ── controls run first (must stay correct) ─────────────────────────────────────
+; ── controls run first (must stay correct) ─────────────────────────────────────
 (var c 0)
 (var rc1 0)
 (while (%lt c 500)
-  (assign rc1 (ctl_first (list (concat "xy" "z"))))
-  (assign rc1 (ctl_get [(concat "xy" "z")]))
-  (assign rc1 (ctl_call [(concat "xy" "z")]))
+  (assign rc1 (ctl_first (list (concat "xyz" "-heap-elem"))))
+  (assign rc1 (ctl_get [(concat "xyz" "-heap-elem")]))
+  (assign rc1 (ctl_call [(concat "xyz" "-heap-elem")]))
   (assign c (%add c 1)))
-(assert (= rc1 3)
+(assert (= rc1 13)
         "control: borrowing-consumer accessor mis-read (harness broken)")
 
-# ── witnesses: each tail-returned heap result must survive the caller's borrow ──
+; ── witnesses: each tail-returned heap result must survive the caller's borrow ──
 (var i 0)
 (var a "")
 (var b "")
 (var d "")
 (while (%lt i 500)
-  (assign a (ret_first (list (concat "xy" "z"))))
-  (assign b (ret_get [(concat "xy" "z")]))
-  (assign d (ret_call [(concat "xy" "z")]))
+  (assign a (ret_first (list (concat "xyz" "-heap-elem"))))
+  (assign b (ret_get [(concat "xyz" "-heap-elem")]))
+  (assign d (ret_call [(concat "xyz" "-heap-elem")]))
   (assign i (%add i 1)))
-(assert (= a "xyz")
+(assert (= a "xyz-heap-elem")
         "(first xs) tail-returned: result freed under the caller's borrow")
-(assert (= b "xyz")
+(assert (= b "xyz-heap-elem")
         "(get xs 0) tail-returned: result freed under the caller's borrow")
-(assert (= d "xyz")
+(assert (= d "xyz-heap-elem")
         "(xs 0) call-index tail-returned: result freed under the caller's borrow")
 
 (println "region-native-tail-return-uaf: ok")

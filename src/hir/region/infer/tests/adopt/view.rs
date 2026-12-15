@@ -1,4 +1,4 @@
-// audited: 2026-10-20
+// audited: 2026-12-12
 //! Pins a view's embed: a container adopts the `string` or `slice` result it holds, and the source stays out of its subtree.
 //!
 //! docs/impl/region/adopt.md
@@ -13,7 +13,7 @@ fn store_adopts(edges: &ownership::AdoptEdges) -> Vec<(Region, Region)> {
 
 #[test]
 fn container_owning_an_embedding_result_keeps_the_adopt() {
-    // `(string "s")` is the canonical fresh heap value of the forest tests, and `string`
+    // `(string "the s text")` is the canonical fresh heap value of the forest tests, and `string`
     // embeds its arg 0 (the view it answers over immutable bytes). Pushed into `c`, the
     // result is an ordinary member of `c`'s subtree: the funnel edge gives it an owner,
     // and the literal it embeds is nobody's member, because an embed builds no subtree.
@@ -23,9 +23,9 @@ fn container_owning_an_embedding_result_keeps_the_adopt() {
     // whole subtree to Shared — `c` loses its subtree drop over a value it plainly owns.
     // This assertion was RED while the walk pushed the embed into `containment_edges`
     // (`read_bounded_by_the_container_keeps_the_adopt` in `tests::borrow` fell with it).
-    let src = "(let [c (@array) r (string \"s\")] (begin (%array-push c r) (length c)))";
+    let src = "(let [c (@array) r (string \"the s text\")] (begin (%array-push c r) (length c)))";
     let (hir, info, edges) = adopt_edges(src);
-    let lit = string_literal_region(&hir, &info, "s");
+    let lit = string_literal_region(&hir, &info, "the s text");
     let &(_, result) = embeds_of(&info, lit).first().unwrap_or_else(|| {
         panic!(
             "string (Fresh, embeds arg 0) must record `result ⊇ literal` for r{} in \
@@ -69,10 +69,10 @@ fn view_source_outside_the_container_stays_shared() {
     // drop-time rescue of the wrongly adopted source. With the embed read as a
     // containment edge, `s` joins `c`'s subtree and the whole subtree refuses: the
     // first assertion fails.
-    let src = "(let [s \"abcdefgh\" c (@array) v (slice s 2 6)] \
+    let src = "(let [s \"abcdefghijkl\" c (@array) v (slice s 1 11)] \
                  (begin (%array-push c v) (length c) (length s)))";
     let (hir, info, edges) = adopt_edges(src);
-    let source = string_literal_region(&hir, &info, "abcdefgh");
+    let source = string_literal_region(&hir, &info, "abcdefghijkl");
     let &(_, view) = embeds_of(&info, source).first().unwrap_or_else(|| {
         panic!(
             "slice (Fresh, embeds arg 0) must record `view ⊇ source` for r{} in \

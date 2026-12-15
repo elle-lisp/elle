@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-12
 //! The stable ABI's predicates agree with the accessors they guard: each value a predicate accepts, its accessors read.
 //!
 //! docs/plugins.md
@@ -140,4 +140,29 @@ fn every_string_and_bytes_the_predicates_accept_reads_through_the_accessors() {
             "as_bytes reads {name}"
         );
     }
+}
+
+// Spec: the pointer `as_string` answers outlives the call, a short string's
+// included (docs/impl/inline.md).
+//
+// The counter-factual: a pointer into the callee's own copy of an inline
+// string. Each call keeps that copy in the same frame slot, so the second
+// call's bytes land where the first pointer reads, and it reads "cd".
+#[test]
+fn a_short_strings_bytes_outlive_the_call_that_answers_them() {
+    let mut heap = FiberHeap::new();
+    let region = heap.new_runtime_region();
+    let first = from_value(crate::value::build::string(&mut heap, "ab", region));
+    let second = from_value(crate::value::build::string(&mut heap, "cd", region));
+    let (mut first_len, mut second_len) = (0usize, 0usize);
+    let first_ptr = as_string(first, &mut first_len);
+    let second_ptr = as_string(second, &mut second_len);
+    let read =
+        |ptr: *const u8, len: usize| unsafe { std::slice::from_raw_parts(ptr, len) }.to_vec();
+    assert_eq!(
+        read(first_ptr, first_len),
+        b"ab",
+        "the first pointer still reads its string"
+    );
+    assert_eq!(read(second_ptr, second_len), b"cd");
 }

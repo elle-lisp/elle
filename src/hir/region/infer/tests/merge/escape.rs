@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-12
 //! Where the closure-cycle merge stops: a returned cycle, a handed-out member, and a fiber crossing.
 //!
 //! docs/impl/region/letrec.md
@@ -14,7 +14,7 @@ fn merge_self_edge_refuses_clique() {
     // distinct merge roots and the predicate must refuse it. Its balancing decref is the
     // target's runtime content scan; eliminating it trades a known leak for a possible
     // UAF. Uses the REAL classification (`git` genuinely Mixed), not a forced effect.
-    let (hir, arena, _symbols, info) = analyze_with_class("(git \"a\" \"b\")");
+    let (hir, arena, _symbols, info) = analyze_with_class("(git \"the a text\" \"the b text\")");
     let calls = find_calls_to_primitive(&hir, "git", &arena);
     assert_eq!(calls.len(), 1, "expected one (git ...) call");
     let edges = edges_at_site(&info, calls[0]);

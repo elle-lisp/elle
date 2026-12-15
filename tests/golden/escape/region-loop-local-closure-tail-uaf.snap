@@ -82,36 +82,32 @@
     block4: DecrefValueRegion v73
     block4: DecrefValueRegion v75
     block4: DecrefRegion s2
-    block4: DecrefRegion s3
     block4: DecrefValueRegion v84
-    block4: DecrefRegion s4
+    block4: DecrefRegion s3
     block6: IncrefValueRegion v87
     block6: DecrefValueRegion v88
     block5: DecrefValueRegion v91
-    block5: DecrefRegion s5
+    block5: DecrefRegion s4
     block10: DecrefValueRegion v125
     block10: DecrefValueRegion v127
-    block10: DecrefRegion s6
-    block10: DecrefRegion s7
+    block10: DecrefRegion s5
     block10: DecrefValueRegion v136
-    block10: DecrefRegion s8
+    block10: DecrefRegion s6
     block12: IncrefValueRegion v139
     block12: DecrefValueRegion v140
     block11: DecrefValueRegion v143
-    block11: DecrefRegion s9
+    block11: DecrefRegion s7
     block16: DecrefValueRegion v177
     block16: DecrefValueRegion v179
-    block16: DecrefRegion s10
-    block16: DecrefRegion s11
+    block16: DecrefRegion s8
     block16: DecrefValueRegion v188
-    block16: DecrefRegion s12
+    block16: DecrefRegion s9
     block18: IncrefValueRegion v191
     block18: DecrefValueRegion v192
     block17: DecrefValueRegion v195
-    block17: DecrefRegion s13
+    block17: DecrefRegion s10
     block17: DecrefValueRegion v215
     block17: DecrefValueRegion v221
-    block17: DecrefRegion s14
     block17: DecrefValueRegion v226
     block17: DecrefValueRegion v229
     block17: DecrefValueRegion v235
@@ -122,8 +118,8 @@
     block1: IncrefValueRegion v11
     block1: DecrefValueRegion v12
   ; closure[1] drive-pair
-    block4: IncrefRegion s15
-    block4: DecrefRegion s16
+    block4: IncrefRegion s11
+    block4: DecrefRegion s12
     block4: DecrefValueRegion v20
     block3: DecrefValueRegion v28
     block3: DecrefCellRegion v30
@@ -131,11 +127,11 @@
     block1: DecrefValueRegion v39
     block1: IncrefValueRegion v36
   ; closure[2] <anon>
-    block0: IncrefRegion s17
-    block0: DecrefRegion s17
+    block0: IncrefRegion s13
+    block0: DecrefRegion s13
   ; closure[3] drive-struct
-    block4: IncrefRegion s18
-    block4: DecrefRegion s19
+    block4: IncrefRegion s14
+    block4: DecrefRegion s15
     block4: DecrefValueRegion v20
     block3: DecrefValueRegion v28
     block3: DecrefCellRegion v30
@@ -149,13 +145,13 @@
     block0: DecrefValueRegion v5
     block0: DecrefValueRegion v7
   ; closure[5] drive-read
-    block4: IncrefRegion s20
-    block4: DecrefRegion s21
+    block4: IncrefRegion s16
+    block4: DecrefRegion s17
     block4: DecrefValueRegion v24
     block4: IncrefValueRegion v27
     block19: DecrefValueRegion v54
-    block21: DecrefRegion s22
-    block21: DecrefRegion s23
+    block21: DecrefRegion s18
+    block21: DecrefRegion s19
     block23: IncrefValueRegion v75
     block23: DecrefValueRegion v76
     block23: DecrefValueRegion v79

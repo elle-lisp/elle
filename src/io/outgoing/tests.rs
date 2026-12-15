@@ -1,4 +1,4 @@
-// audited: 2026-11-12
+// audited: 2026-12-14
 //! The iovecs a gathered write hands the kernel: where its tail starts, and how much one write carries.
 //!
 //! docs/impl/io/bytes.md
@@ -113,4 +113,70 @@ fn a_tail_carries_at_most_the_bytes_one_write_takes() {
         [(1, 0, 10)],
         "a limit that ends on a part's last byte takes no iovec past it",
     );
+}
+
+/// An inline string's bytes lie in its value, in no region, so a write copies
+/// them at submission and never hands the kernel their address
+/// (docs/impl/inline.md). A heap string is still sent where it lies.
+///
+/// The counter-factual: the region read over an inline string, which answers
+/// the address of its own copy of the value, a stack slot that is gone by the
+/// time the kernel reads it.
+#[test]
+fn a_short_string_is_copied_at_submission() {
+    let mut heap = crate::value::fiberheap::FiberHeap::new();
+    let region = heap.new_runtime_region();
+    let short = crate::value::build::string(&mut heap, "late\n", region);
+    let write = Outgoing::one(short);
+    assert!(
+        write.in_region().is_none(),
+        "a short string is sent from a copy"
+    );
+    assert_eq!(write.copy_at_submission().as_deref(), Some(&b"late\n"[..]));
+    let long = crate::value::build::string(&mut heap, "a payload past eight bytes", region);
+    assert!(
+        Outgoing::one(long).in_region().is_some(),
+        "a heap string is sent where it lies"
+    );
+}
+
+/// Does `part` lie inside `slot`, the 16 bytes of a value in a container?
+fn lies_in(part: &[u8], slot: &Value) -> bool {
+    let start = slot as *const Value as usize;
+    let at = part.as_ptr() as usize;
+    at >= start && at + part.len() <= start + std::mem::size_of::<Value>()
+}
+
+/// An inline part of an immutable array or list lies in the container's slot,
+/// in region pages the write holds, so a gathered write sends it from there
+/// and copies nothing, not even the long part beside it (docs/impl/io/bytes.md).
+///
+/// The counter-factual: a short part that refuses the region read sends every
+/// part through one copy, which costs a byte per byte of the long part.
+#[test]
+fn a_short_part_is_sent_from_its_slot() {
+    let mut heap = crate::value::fiberheap::FiberHeap::new();
+    let region = heap.new_runtime_region();
+    let head = crate::value::build::string(&mut heap, "head:", region);
+    let body = crate::value::build::string(&mut heap, "a payload past eight bytes", region);
+    let tail = crate::value::build::string(&mut heap, "\r\n", region);
+    let array = crate::value::build::array(&mut heap, [head, body, tail], region);
+    let list = crate::value::build::list(&mut heap, [head, body, tail], region);
+    let list_slots = {
+        let first = list.as_pair().unwrap();
+        let last = first.rest.as_pair().unwrap().rest.as_pair().unwrap();
+        [&first.first, &last.first]
+    };
+    let array_slots = {
+        let slots = array.as_array().unwrap();
+        [&slots[0], &slots[2]]
+    };
+    for (container, [head_slot, tail_slot]) in [(array, array_slots), (list, list_slots)] {
+        let write = Outgoing::many(container);
+        let parts = write.in_region().expect("every part is sent where it lies");
+        assert_eq!(parts.concat(), b"head:a payload past eight bytes\r\n");
+        assert!(lies_in(parts[0], head_slot), "the head is read in its slot");
+        assert!(lies_in(parts[2], tail_slot), "the tail is read in its slot");
+        assert!(write.copy_at_submission().is_none(), "no copy is taken");
+    }
 }

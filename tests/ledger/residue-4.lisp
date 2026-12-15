@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-14
 ; The runner's residue ledger, part 4 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/impl/region-jit-tail-suspend.lisp" :residue 0]
@@ -16,17 +16,20 @@
 ["tests/impl/region-loop-pass-cell-leak.lisp" :residue 0]
 ["tests/impl/region-loop-test-release.lisp" :residue 0]
 ["tests/impl/region-loop-test-release-uaf.lisp" :residue 0]
-["tests/impl/region-mapcat-fuse-uaf.lisp" :residue 4]
-["tests/impl/region-map-fuse-uaf.lisp" :residue 6]
+["tests/impl/region-mapcat-fuse-uaf.lisp" :residue 0]
+["tests/impl/region-map-fuse-uaf.lisp" :residue 2 :note
+ "the loop that reassigns the top-level acc keeps its final value (#1571)"]
 ["tests/impl/region-map-indexed-fuse-uaf.lisp" :residue 0]
 ["tests/impl/region-match-bind-loop.lisp" :residue 0]
-["tests/impl/region-match-bind-loop-uaf.lisp" :residue 5]
+["tests/impl/region-match-bind-loop-uaf.lisp" :residue 5 :note
+ "w-capture tail-calls the closure it assigned to a var, which strands that closure and its string (#1704)"]
 ["tests/impl/region-match-dead-arm-leak.lisp" :residue 0]
 ["tests/impl/region-match-dispatch-store-leak.lisp" :residue 0]
 ["tests/impl/region-match-rest-tail-move-uaf.lisp" :residue 0]
 ["tests/impl/region-match-rest-uaf.lisp" :residue 0]
 ["tests/impl/region-merge-builder-loop.lisp" :residue 0]
-["tests/impl/region-mixed-fuse-uaf.lisp" :residue 2]
+["tests/impl/region-mixed-fuse-uaf.lisp" :residue 2 :note
+ "the loop that reassigns the top-level acc keeps its final value (#1571)"]
 ["tests/impl/region-mutable-reassign-branch.lisp" :residue 5]
 ["tests/impl/region-mutable-reassign-flow.lisp" :residue 9]
 ["tests/impl/region-mutable-reassign-param.lisp" :residue 0]
@@ -41,14 +44,17 @@
 ["tests/impl/region-native-result-leak.lisp" :residue 0]
 ["tests/impl/region-native-tail-compound-leak.lisp" :residue 0]
 ["tests/impl/region-native-tail-moved-leak.lisp" :residue 0]
-["tests/impl/region-native-tail-moved-uaf.lisp" :residue 6]
+["tests/impl/region-native-tail-moved-uaf.lisp" :residue 6 :note
+ "the loop reassigns five top-level vars, which keep their final strings (#1571)"]
 ["tests/impl/region-native-tail-move.lisp" :residue 0]
 ["tests/impl/region-native-tail-mutual-cycle-uaf.lisp" :residue 0]
-["tests/impl/region-native-tail-return-uaf.lisp" :residue 4]
+["tests/impl/region-native-tail-return-uaf.lisp" :residue 4 :note
+ "the loop reassigns three top-level vars, which keep their final strings (#1571)"]
 ["tests/impl/region-or-tail-move-borrow-uaf.lisp" :residue 0]
 ["tests/impl/region-outgoing-edge-table.lisp" :residue 0]
 ["tests/impl/region-pair-edge-leak.lisp" :residue 0]
-["tests/impl/region-pair-heap-content-uaf.lisp" :residue 1001]
+["tests/impl/region-pair-heap-content-uaf.lisp" :residue 1001 :note
+ "the top-level cursor that walks the chain keeps the whole chain (#1571)"]
 ["tests/impl/region-pop-tail-moves-out-uaf.lisp" :residue 0]
 ["tests/impl/region-pop-wrapper-types.lisp" :residue 0]
 ["tests/impl/region-port-write-effect.lisp" :residue 0]
@@ -58,7 +64,8 @@
 ["tests/impl/region-query-clique-leak.lisp" :residue 0]
 ["tests/impl/region-query-payload-leak.lisp" :residue 0]
 ["tests/impl/region-read-meta-leak.lisp" :residue 0]
-["tests/impl/region-reassign-callresult-store.lisp" :residue 10]
+["tests/impl/region-reassign-callresult-store.lisp" :residue 10 :note
+ "the four top-level cells the loops reassign keep their final values (#1571)"]
 ["tests/impl/region-reassign-captured-cell-reader.lisp" :residue 0]
 ["tests/impl/region-reassign-return-park-uaf.lisp" :residue 2]
 ["tests/impl/region-refused-call-args.lisp" :residue 0]
@@ -73,7 +80,8 @@
 ["tests/impl/region-return-arm-escape-leak.lisp" :residue 0]
 ["tests/impl/region-return-coalesce.lisp" :residue 0]
 ["tests/impl/region-scope.lisp" :residue 0]
-["tests/impl/region-search-fuse-uaf.lisp" :residue 168]
+["tests/impl/region-search-fuse-uaf.lisp" :residue 170 :note
+ "each prefixed find strands its earlier transforms (#1703), and a top-level search keeps its accumulator (#1571)"]
 ["tests/impl/region-selfrec-captured-tail-release.lisp" :residue 0]
 ["tests/impl/region-selfrec-dead-arm-leak.lisp" :residue 0]
 ["tests/impl/region-selfrec-fiber-release.lisp" :residue 0]
@@ -89,7 +97,8 @@
 ["tests/impl/region-spawn-recycle.lisp" :residue 0]
 ["tests/impl/region-splice-args.lisp" :residue 0]
 ["tests/impl/region-splice-args-uaf.lisp" :residue 0]
-["tests/impl/region-splice-tail-return.lisp" :residue 3]
+["tests/impl/region-splice-tail-return.lisp" :residue 3 :note
+ "the loop reassigns two top-level vars, which keep their final strings (#1571)"]
 ["tests/impl/region-squelch-discard.lisp" :residue 0]
 ["tests/impl/region-squelch-fiber-uaf.lisp" :residue 0]
 ["tests/impl/region-squelch-nested.lisp" :residue 0]
@@ -109,8 +118,3 @@
 ["tests/impl/region-tail-frame-exit-capture.lisp" :residue 0]
 ["tests/impl/region-tail-frame-exit-letrec.lisp" :residue 0]
 ["tests/impl/region-tail-frame-exit.lisp" :residue 0]
-["tests/impl/region-tail-frame-exit-uaf.lisp" :residue 4682]
-["tests/impl/region-tail-late-mint-uaf.lisp" :residue 0]
-["tests/impl/region-tail-late-mint-unmint.lisp" :residue 0]
-["tests/impl/region-tail-let-borrow-uaf.lisp" :residue 0]
-["tests/impl/region-tailloop-uniqueness.lisp" :residue 0]

@@ -1,6 +1,6 @@
-(elle/epoch 19)
-# audited: 2026-11-26
-# The runner's residue ledger, part 3 of 9: the regions each isolated child's teardown leaves alive.
+(elle/epoch 22)
+; audited: 2026-12-14
+; The runner's residue ledger, part 3 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/impl/region-cell-aliased-store-uaf.lisp" :residue 901]
 ["tests/impl/region-cell-arm-demise.lisp" :residue 0]
@@ -8,7 +8,8 @@
 ["tests/impl/region-cell-feeder.lisp" :residue 3]
 ["tests/impl/region-cell-forward-chain.lisp" :residue 2]
 ["tests/impl/region-cell-forward-chain-uaf.lisp" :residue 0]
-["tests/impl/region-chan-send-owned-param-uaf.lisp" :residue 4]
+["tests/impl/region-chan-send-owned-param-uaf.lisp" :residue 4 :note
+ "the top-level var r keeps the last receive result, its message and its string (#1571)"]
 ["tests/impl/region-chan-send-recv.lisp" :residue 0]
 ["tests/impl/region-closure-struct.lisp" :residue 0]
 ["tests/impl/region-closure-template.lisp" :residue 0]
@@ -70,21 +71,25 @@
 ["tests/impl/region-fiber-restart-uaf.lisp" :residue 0]
 ["tests/impl/region-fiber-resume-leak.lisp" :residue 0]
 ["tests/impl/region-fiber-yield-borrow-uaf.lisp" :residue 0]
-["tests/impl/region-filter-fuse-uaf.lisp" :residue 2]
+["tests/impl/region-filter-fuse-uaf.lisp" :residue 2 :note
+ "the loop that reassigns the top-level acc keeps its final value (#1571)"]
 ["tests/impl/region-fn-literal-uaf.lisp" :residue 0]
 ["tests/impl/region-fn-local-cell-drop-leak.lisp" :residue 0]
 ["tests/impl/region-fold-closure-arg-uaf.lisp" :residue 0]
-["tests/impl/region-fold-fuse-uaf.lisp" :residue 128]
+["tests/impl/region-fold-fuse-uaf.lisp" :residue 123 :note
+ "each fold runs at top level, where its reassigned accumulator never releases its final value (#1571)"]
 ["tests/impl/region-get-owned-arg-leak.lisp" :residue 0]
 ["tests/impl/region-has-clique-leak.lisp" :residue 0]
 ["tests/impl/region-highlocal-leak.lisp" :residue 0]
-["tests/impl/region-hof-tail-return-uaf.lisp" :residue 7]
+["tests/impl/region-hof-tail-return-uaf.lisp" :residue 3]
 ["tests/impl/region-hoisted-init-uaf.lisp" :residue 9]
-["tests/impl/region-host-refusal.lisp" :residue 321]
+["tests/impl/region-host-refusal.lisp" :residue 321 :note
+ "the control leaks its error payload, one region per call (#1334)"]
 ["tests/impl/region-inline-callee-naming-uaf.lisp" :residue 0]
 ["tests/impl/region-inline-rest-param-leak.lisp" :residue 0]
 ["tests/impl/region-inline-result-naming.lisp" :residue 0]
-["tests/impl/region-inline-result-naming-uaf.lisp" :residue 12]
+["tests/impl/region-inline-result-naming-uaf.lisp" :residue 12 :note
+ "w-capture tail-calls the closure it assigned to a var, which strands that closure and its list (#1704)"]
 ["tests/impl/region-intrinsic-result.lisp" :residue 0]
 ["tests/impl/region-io-completion-leak.lisp" :residue 0]
 ["tests/impl/region-io-effect-pass.lisp" :residue 0]

@@ -1,11 +1,12 @@
 # Traits
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-12 -->
 
 Every heap value but an FFI handle, signature or type carries a `traits`
 field — a pointer to a trait table (struct or @struct). Collection and
 sequence types get a shared default traitset stamped at allocation time.
-Other heap types start with `nil` traits.
+Other heap types start with `nil` traits. A string of 8 bytes or fewer lives
+in its value ([inline strings](impl/inline.md)) and answers the default.
 
 ## Reading traits
 
@@ -24,6 +25,7 @@ the traits of no value:
 
 ```lisp
 (assert (%identical? (traits [1 2]) (traits "text")) "one shared table")
+(assert (%identical? (traits "text") (traits "a longer text")) "for every string")
 (assert (not (%identical? (traits [1 2]) (traits {:a 1}))) "and another")
 
 (def probed (put (traits [1 2]) :Probe 1))
@@ -45,7 +47,14 @@ the traits of no value:
 
 The trait table can be an immutable struct or a mutable @struct.
 Data operations (get, length, first, etc.) see through traits — they
-operate on the underlying data, not the trait table.
+operate on the underlying data, not the trait table. A short string takes a
+table too:
+
+```lisp
+(def short (with-traits "ab" point-traits))
+(assert (= (traits short) point-traits))
+(assert (= short "ab") "the copy equals the string it came from")
+```
 
 ## Traits are invisible to equality
 
@@ -362,8 +371,7 @@ The teardown sweep releases the root region, and `reset_default_traits`
 clears the heap's table, so a read after teardown returns `nil` rather than a
 freed pointer. The next instance builds its own. The method handles a
 traitset carries *are* native-fns: immediate `prim_id` values that occupy no
-region. The traitset pointer in a heap object is just a pointer — no arena
-bookkeeping overhead.
+region.
 
 The traitset structs themselves carry `nil` traits, so a protocol primitive
 such as `has?` cannot take one: read a traitset with `get` and `keys`.

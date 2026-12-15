@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-12
 //! What the hoist leaves where it is, and the node ids it keeps.
 //!
 //! docs/impl/hoist.md
@@ -11,9 +11,13 @@ use super::*;
 
 #[test]
 fn a_mutable_string_literal_stays_and_the_string_it_thaws_moves() {
-    let (hir, arena) = hoisted(r#"(fn [] (f @"x"))"#);
-    assert_eq!(moved_strings(&hir), ["x"], "the thawed string moves");
-    // `@"x"` is a call through the `%thaw` binding, not an intrinsic node.
+    let (hir, arena) = hoisted(r#"(fn [] (f @"an x string"))"#);
+    assert_eq!(
+        moved_strings(&hir),
+        ["an x string"],
+        "the thawed string moves"
+    );
+    // `@"an x string"` is a call through the `%thaw` binding, not an intrinsic node.
     assert_eq!(
         calls_in_fns(&hir, &arena, "%thaw"),
         1,
@@ -24,9 +28,9 @@ fn a_mutable_string_literal_stays_and_the_string_it_thaws_moves() {
 #[test]
 fn a_mutable_collection_literal_stays_and_its_constants_move() {
     for (form, ctor) in [
-        (r#"@["a" 1]"#, "@array"),
-        (r#"@{:k "a"}"#, "@struct"),
-        (r#"@|"a"|"#, "@set"),
+        (r#"@["an a string" 1]"#, "@array"),
+        (r#"@{:k "an a string"}"#, "@struct"),
+        (r#"@|"an a string"|"#, "@set"),
         ("@b[1 2]", "@bytes"),
     ] {
         let (hir, arena) = hoisted(&format!("(fn [] (f {form}))"));
@@ -40,13 +44,17 @@ fn a_mutable_collection_literal_stays_and_its_constants_move() {
             "{form}: no constructor call moves"
         );
     }
-    let (hir, _) = hoisted(r#"(fn [] (f @["a" 1]))"#);
-    assert_eq!(moved_strings(&hir), ["a"], "an item that is a string moves");
+    let (hir, _) = hoisted(r#"(fn [] (f @["an a string" 1]))"#);
+    assert_eq!(
+        moved_strings(&hir),
+        ["an a string"],
+        "an item that is a string moves"
+    );
 }
 
 #[test]
 fn a_quoted_datum_with_a_mutable_part_stays() {
-    for form in ["'@[1 2]", r#"'@"x""#, "'[1 @[2]]"] {
+    for form in ["'@[1 2]", r#"'@"an x string""#, "'[1 @[2]]"] {
         let (hir, _) = hoisted(&format!("(fn [] (f {form}))"));
         assert!(moved(&hir).is_empty(), "{form}: nothing moves");
     }
@@ -55,10 +63,10 @@ fn a_quoted_datum_with_a_mutable_part_stays() {
 #[test]
 fn a_collection_literal_with_a_computed_item_stays_and_its_constants_move() {
     for (form, ctor) in [
-        (r#"|"a" x|"#, "set"),
-        (r#"["a" (g)]"#, "array"),
-        (r#"{(g) "a"}"#, "struct"),
-        (r#"["a" ...x]"#, "array"),
+        (r#"|"an a string" x|"#, "set"),
+        (r#"["an a string" (g)]"#, "array"),
+        (r#"{(g) "an a string"}"#, "struct"),
+        (r#"["an a string" ...x]"#, "array"),
     ] {
         let (hir, arena) = hoisted(&format!("(fn [x] (f {form}))"));
         assert_eq!(
@@ -66,7 +74,11 @@ fn a_collection_literal_with_a_computed_item_stays_and_its_constants_move() {
             1,
             "{form}: the literal stays in the fn"
         );
-        assert_eq!(moved_strings(&hir), ["a"], "{form}: its string moves");
+        assert_eq!(
+            moved_strings(&hir),
+            ["an a string"],
+            "{form}: its string moves"
+        );
     }
 }
 
@@ -75,7 +87,7 @@ fn a_collection_literal_with_a_computed_item_stays_and_its_constants_move() {
 /// around it.
 #[test]
 fn a_struct_literal_with_a_float_key_stays() {
-    for form in ["{1.5 :x}", r#"{:a 1 2.5 "b"}"#] {
+    for form in ["{1.5 :x}", r#"{:a 1 2.5 "a b string"}"#] {
         let (hir, arena) = hoisted(&format!("(fn [] (f {form}))"));
         assert_eq!(
             calls_in_fns(&hir, &arena, "struct"),
@@ -88,25 +100,25 @@ fn a_struct_literal_with_a_float_key_stays() {
 #[test]
 fn a_constant_a_raise_reads_stays() {
     for form in [
-        r#"(if (f) (emit :error "boom") nil)"#,
-        r#"(if (f) (emit :error {:error :x :message "boom"}) nil)"#,
+        r#"(if (f) (emit :error "a boom message") nil)"#,
+        r#"(if (f) (emit :error {:error :x :message "a boom message"}) nil)"#,
     ] {
         let (hir, _) = hoisted(&format!("(fn [] {form})"));
         assert!(moved(&hir).is_empty(), "{form}: nothing moves");
-        assert_eq!(strings_in_fns(&hir), ["boom"], "{form}");
+        assert_eq!(strings_in_fns(&hir), ["a boom message"], "{form}");
     }
 }
 
 #[test]
 fn a_constant_outside_every_fn_and_loop_stays() {
-    let (hir, _) = hoisted(r#"(f "x" |"y"|)"#);
+    let (hir, _) = hoisted(r#"(f "an x string" |"a y string"|)"#);
     assert!(root_let(&hir).is_none(), "nothing to move, so no let");
-    assert_eq!(strings(&hir), ["x", "y"]);
+    assert_eq!(strings(&hir), ["an x string", "a y string"]);
 }
 
 #[test]
 fn the_pass_keeps_every_node_id() {
-    let source = r#"(begin (fn [] (f "a" |"b"| '(1 2))) (g @"c" (fn [] "d")))"#;
+    let source = r#"(begin (fn [] (f "an a string" |"a b string"| '(1 2))) (g @"a c string" (fn [] "a d string")))"#;
     let (mut after, mut arena, _) = HirFixture::new().stage(Stage::Functional).build(source);
     let mut before_ids = ids(&after);
     hoist_constants(&mut after, &mut arena);
@@ -126,7 +138,7 @@ fn the_pass_keeps_every_node_id() {
 
 #[test]
 fn a_merged_constant_is_the_one_node_that_leaves() {
-    let source = r#"(begin (fn [x] (f x "a")) (fn [y] (g y "a")))"#;
+    let source = r#"(begin (fn [x] (f x "an a string")) (fn [y] (g y "an a string")))"#;
     let (mut after, mut arena, _) = HirFixture::new().stage(Stage::Functional).build(source);
     let before_ids = ids(&after);
     hoist_constants(&mut after, &mut arena);

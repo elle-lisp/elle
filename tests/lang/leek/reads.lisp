@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-14
 ; The clean units of leek's tests that read an element by an OrNil kind, or a leaf by a Has: leek gives each of them no verdict.
 ; src/leek/plant.md
 ; tests/lang/overview.md
@@ -18,10 +18,12 @@
         :ret ret
         :template-of template-of} ((import "./helpers")))
 
+  (def text "abc, a leaf of text")
+
   (defn text-holds [key]
-    "A function that returns whether the string abc holds the string KEY."
+    "A function that returns whether `text` holds the string KEY."
     (function [(make-block 0
-                           [(template-of 0 "abc")  ; 0  s, region 0
+                           [(template-of 0 text)  ; 0  s, region 0
                             (template-of 1 key)  ; 1  t, region 1
                             (has-of 2 0 1)  ; 2
                             (release 0)  ; 3
@@ -39,4 +41,4 @@
                             (length-of 4 3)  ; 5  reads y
                             (release 2)]  ; 6
                            (ret 4))]))  ; 7
-  {:or-nil-twin or-nil-twin :text-holds text-holds})
+  {:or-nil-twin or-nil-twin :held-text text :text-holds text-holds})

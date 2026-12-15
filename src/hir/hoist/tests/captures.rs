@@ -1,4 +1,4 @@
-// audited: 2026-11-17
+// audited: 2026-12-12
 //! The captures the hoist adds, so each function between the root `let` and a constant reaches its binding.
 //!
 //! docs/impl/hoist.md
@@ -12,8 +12,8 @@ use super::*;
 
 #[test]
 fn the_fn_captures_the_moved_binding_by_value() {
-    let (hir, arena) = hoisted(r#"(fn [x] (f x "|"))"#);
-    let b = moved_string(&hir, "|").expect("the string moved");
+    let (hir, arena) = hoisted(r#"(fn [x] (f x "a separator"))"#);
+    let b = moved_string(&hir, "a separator").expect("the string moved");
     assert_eq!(
         capture_of(fn_of(&hir, &arena, "x"), b),
         Some(CaptureKind::Local),
@@ -23,8 +23,8 @@ fn the_fn_captures_the_moved_binding_by_value() {
 
 #[test]
 fn every_enclosing_fn_captures_the_binding() {
-    let (hir, arena) = hoisted(r#"(fn [a] (fn [b] (fn [c] (f c "z"))))"#);
-    let z = moved_string(&hir, "z").expect("the string moved");
+    let (hir, arena) = hoisted(r#"(fn [a] (fn [b] (fn [c] (f c "a zed string"))))"#);
+    let z = moved_string(&hir, "a zed string").expect("the string moved");
     for param in ["a", "b", "c"] {
         assert_eq!(
             capture_of(fn_of(&hir, &arena, param), z),
@@ -36,7 +36,7 @@ fn every_enclosing_fn_captures_the_binding() {
 
 #[test]
 fn a_new_capture_comes_after_the_analyzers() {
-    let source = r#"(fn [x] (fn [y] (f x y "|")))"#;
+    let source = r#"(fn [x] (fn [y] (f x y "a separator")))"#;
     let (before, before_arena, _) = HirFixture::new().stage(Stage::Functional).build(source);
     let analyzed: Vec<_> = fn_of(&before, &before_arena, "y")
         .captures
@@ -48,7 +48,7 @@ fn a_new_capture_comes_after_the_analyzers() {
         "precondition: the analyzer gave the inner fn captures"
     );
     let (hir, arena) = hoisted(source);
-    let b = moved_string(&hir, "|").expect("the string moved");
+    let b = moved_string(&hir, "a separator").expect("the string moved");
     let captures = &fn_of(&hir, &arena, "y").captures;
     let kept: Vec<_> = captures[..analyzed.len()]
         .iter()
@@ -69,8 +69,8 @@ fn a_new_capture_comes_after_the_analyzers() {
 
 #[test]
 fn a_fn_that_reads_a_binding_twice_captures_it_once() {
-    let (hir, arena) = hoisted(r#"(fn [x] (f x "|") (g x "|"))"#);
-    let b = moved_string(&hir, "|").expect("the string moved");
+    let (hir, arena) = hoisted(r#"(fn [x] (f x "a separator") (g x "a separator"))"#);
+    let b = moved_string(&hir, "a separator").expect("the string moved");
     assert_eq!(
         fn_of(&hir, &arena, "x")
             .captures
@@ -84,8 +84,8 @@ fn a_fn_that_reads_a_binding_twice_captures_it_once() {
 
 #[test]
 fn a_fn_that_reads_no_constant_captures_none() {
-    let (hir, arena) = hoisted(r#"(begin (fn [x] (f x "|")) (fn [y] (g y)))"#);
-    let b = moved_string(&hir, "|").expect("the string moved");
+    let (hir, arena) = hoisted(r#"(begin (fn [x] (f x "a separator")) (fn [y] (g y)))"#);
+    let b = moved_string(&hir, "a separator").expect("the string moved");
     assert_eq!(
         capture_of(fn_of(&hir, &arena, "x"), b),
         Some(CaptureKind::Local),

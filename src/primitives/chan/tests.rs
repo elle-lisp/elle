@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-12
 //! A receive that meets a heap message of another store panics in a debug build, which finds a route that skips the walk.
 //!
 //! docs/impl/send/channels.md
@@ -35,7 +35,7 @@ fn a_receive_panics_on_a_heap_message_of_another_store() {
     let mut away = Runtime::new();
     let pair = eval(&mut home, "(chan)");
     let halves = pair.as_array().expect("chan answers an array").to_vec();
-    let word = eval(&mut home, "(string \"far\" 1)");
+    let word = eval(&mut home, "(string \"a far message\" 1)");
     let parcel = {
         let (heap, memo) = home.heap_and_symbols();
         Parcel::seal(heap, memo, halves[1]).expect("a receiver crosses")

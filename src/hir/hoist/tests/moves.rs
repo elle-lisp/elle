@@ -1,4 +1,4 @@
-// audited: 2026-11-17
+// audited: 2026-12-12
 //! What the hoist moves out of a function or a loop, and the `let` at the root it lands in.
 //!
 //! docs/impl/hoist.md
@@ -11,10 +11,10 @@ use super::*;
 
 #[test]
 fn a_string_in_a_fn_body_moves_to_a_let_at_the_root() {
-    let (hir, _) = hoisted(r#"(fn [x] (f x "|"))"#);
+    let (hir, _) = hoisted(r#"(fn [x] (f x "a separator"))"#);
     assert_eq!(
         moved_strings(&hir),
-        ["|"],
+        ["a separator"],
         "the string is the root let's init"
     );
     assert!(
@@ -25,8 +25,8 @@ fn a_string_in_a_fn_body_moves_to_a_let_at_the_root() {
 
 #[test]
 fn the_moved_binding_is_immutable_and_needs_no_cell() {
-    let (hir, arena) = hoisted(r#"(fn [x] (f x "|"))"#);
-    let b = moved_string(&hir, "|").expect("the string moved");
+    let (hir, arena) = hoisted(r#"(fn [x] (f x "a separator"))"#);
+    let b = moved_string(&hir, "a separator").expect("the string moved");
     let inner = arena.get(b);
     assert!(inner.is_immutable, "the binding is immutable");
     assert!(!inner.is_prebound, "and bound before anything reads it");
@@ -35,8 +35,8 @@ fn the_moved_binding_is_immutable_and_needs_no_cell() {
 
 #[test]
 fn a_string_in_a_loop_in_a_fn_moves_to_the_root() {
-    let (hir, _) = hoisted(&in_loop(r#"(f "|")"#));
-    assert_eq!(moved_strings(&hir), ["|"]);
+    let (hir, _) = hoisted(&in_loop(r#"(f "a separator")"#));
+    assert_eq!(moved_strings(&hir), ["a separator"]);
     assert!(
         strings_in_loops(&hir).is_empty(),
         "no string is left in the loop"
@@ -47,8 +47,8 @@ fn a_string_in_a_loop_in_a_fn_moves_to_the_root() {
 #[test]
 fn a_string_in_a_loop_outside_every_fn_moves_to_the_root() {
     let (hir, _) =
-        hoisted(r#"(begin (var i 0) (while (%lt i 3) (f "|") (assign i (%add i 1))) i)"#);
-    assert_eq!(moved_strings(&hir), ["|"]);
+        hoisted(r#"(begin (var i 0) (while (%lt i 3) (f "a separator") (assign i (%add i 1))) i)"#);
+    assert_eq!(moved_strings(&hir), ["a separator"]);
     assert!(strings_in_loops(&hir).is_empty());
 }
 
@@ -57,28 +57,28 @@ fn a_nested_loops_constants_move_to_the_root() {
     let (hir, _) = hoisted(
         r#"(fn [n] (var i 0)
              (while (%lt i n)
-               (f "outer")
+               (f "the outer text")
                (let [@j 0]
-                 (while (%lt j n) (g "inner") (assign j (%add j 1))))
+                 (while (%lt j n) (g "the inner text") (assign j (%add j 1))))
                (assign i (%add i 1)))
              i)"#,
     );
     let mut moved = moved_strings(&hir);
     moved.sort();
-    assert_eq!(moved, ["inner", "outer"]);
+    assert_eq!(moved, ["the inner text", "the outer text"]);
     assert!(strings_in_fns(&hir).is_empty());
 }
 
 #[test]
 fn a_nested_fns_constant_moves_to_the_root() {
-    let (hir, _) = hoisted(r#"(fn [] (fn [x] (f x "z")))"#);
-    assert_eq!(moved_strings(&hir), ["z"]);
+    let (hir, _) = hoisted(r#"(fn [] (fn [x] (f x "a zed string")))"#);
+    assert_eq!(moved_strings(&hir), ["a zed string"]);
     assert!(strings_in_fns(&hir).is_empty());
 }
 
 #[test]
 fn an_immutable_quoted_datum_moves() {
-    let (hir, _) = hoisted(r#"(fn [] (f '(1 "a" [2])))"#);
+    let (hir, _) = hoisted(r#"(fn [] (f '(1 "a first text" [2])))"#);
     let moved = moved(&hir);
     assert_eq!(moved.len(), 1);
     assert!(matches!(moved[0].kind, HirKind::QuoteConst(_)));
@@ -88,10 +88,10 @@ fn an_immutable_quoted_datum_moves() {
 fn a_silent_collection_literal_of_constants_moves_whole() {
     for (form, ctor) in [
         (r#"|"|" "-"|"#, "set"),
-        (r#"["a" 1 :k]"#, "array"),
+        (r#"["a first text" 1 :k]"#, "array"),
         (r#"{:k "v" "s" 2}"#, "struct"),
         ("b[1 2 3]", "bytes"),
-        (r#"[["a"] |"b"|]"#, "array"),
+        (r#"[["a first text"] |"b second text"|]"#, "array"),
     ] {
         let (hir, arena) = hoisted(&format!("(fn [] (f {form}))"));
         let moved = moved(&hir);
@@ -138,29 +138,31 @@ fn a_literal_a_fn_returns_moves_as_no_tail_call() {
 
 #[test]
 fn a_constant_a_yield_reads_moves() {
-    let (hir, _) = hoisted(r#"(fn [] (emit :yield "tick"))"#);
+    let (hir, _) = hoisted(r#"(fn [] (emit :yield "a tick message"))"#);
     assert_eq!(
         moved_strings(&hir),
-        ["tick"],
+        ["a tick message"],
         "only a raise keeps its constants"
     );
 }
 
 #[test]
 fn a_fn_inside_a_raise_moves_its_constants() {
-    let (hir, _) = hoisted(r#"(fn [x] (if x (emit :error [(fn [] (f "z"))]) nil))"#);
+    let (hir, _) = hoisted(r#"(fn [x] (if x (emit :error [(fn [] (f "a zed string"))]) nil))"#);
     assert_eq!(
         moved_strings(&hir),
-        ["z"],
+        ["a zed string"],
         "the raise builds the fn once, and the fn reads its string on each call"
     );
 }
 
 #[test]
 fn every_moved_binding_is_one_root_let() {
-    let (hir, _) = hoisted(r#"(begin (fn [] (f "a" "b")) (fn [] (g |"c"|)))"#);
+    let (hir, _) = hoisted(
+        r#"(begin (fn [] (f "a first text" "b second text")) (fn [] (g |"c third text"|)))"#,
+    );
     assert!(root_let(&hir).is_some(), "one let wraps the root");
     let mut moved = moved_strings(&hir);
     moved.sort();
-    assert_eq!(moved, ["a", "b", "c"]);
+    assert_eq!(moved, ["a first text", "b second text", "c third text"]);
 }

@@ -1,6 +1,6 @@
 # Value representation
 
-<!-- audited: 2026-10-24 -->
+<!-- audited: 2026-12-12 -->
 
 The tagged-union `Value`: its tags, its constructors, its accessors, and its
 equality, hashing and order.
@@ -25,8 +25,11 @@ container takes a guard or copies the value out
    lives in regions.
 2. **Trait tables are invisible to equality, hashing and order.** `PartialEq`,
    `Hash` and `Ord` never read a heap object's `traits` field.
-3. **`nil` ≠ empty list.** `Value::NIL` is falsy; `Value::EMPTY_LIST` is
+3. **A string's form is invisible to equality, hashing and order.** An inline
+   string and a heap string with the same bytes are one value to all three
+   ([values.md](../../../docs/impl/values.md) owns the two forms).
+4. **`nil` ≠ empty list.** `Value::NIL` is falsy; `Value::EMPTY_LIST` is
    truthy and ends every list.
-4. **Floats are bit-exact.** `Value::float(f).as_float()` answers the same
+5. **Floats are bit-exact.** `Value::float(f).as_float()` answers the same
    bits, NaN, infinity and -0.0 included.
-5. **Integers are full-range i64.** The payload holds the whole value.
+6. **Integers are full-range i64.** The payload holds the whole value.

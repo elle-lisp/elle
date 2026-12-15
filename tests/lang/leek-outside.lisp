@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-14
 ; The outside owns the region of a heap constant: leek makes it once, reports it never, and refuses each step that would free or move it.
 ; src/leek/overview.md
 ;
@@ -78,7 +78,7 @@
                [nil (length instrs)] nil (string what " of a constant")))
 
 (each [value what] in [['(1 2) "a list of two pairs"]
-                       [["s"] "an array that holds a string"]
+                       [[text] "an array that holds a string"]
                        [{:a 1} "a struct"] [@[1] "a mutable array"]]
   (expect-stop (stop-of [(value-of 0 value)] 0) :no-rule :value-const [nil 0]
                nil (string "a constant that is " what)))

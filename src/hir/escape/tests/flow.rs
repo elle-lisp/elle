@@ -1,5 +1,9 @@
-// audited: 2026-10-26
+// audited: 2026-12-14
 //! What a return, a store, a capture and a call carry out of an activation.
+//!
+//! Each string literal runs over 8 bytes. A shorter one is an immediate with no
+//! region, so a binding that held it would carry no heap value out
+//! (docs/impl/inline.md).
 //!
 //! docs/impl/escape.md
 
@@ -159,17 +163,22 @@ fn return_facet_is_narrower_than_full_escape() {
     // Stored into the returned pair: escapes via STORE; `s` itself is not the
     // tail (the fresh pair is), so it is not returned.
     check(
-        "(def f (fn (y) (let [s \"hi\"] (%pair s s)))) (f 1)",
+        "(def f (fn (y) (let [s \"hi-heap-elem\"] (%pair s s)))) (f 1)",
         "s",
         true,
         false,
     );
     // Directly returned: escapes via RETURN.
-    check("(def g (fn (y) (let [s \"hi\"] s))) (g 1)", "s", true, true);
+    check(
+        "(def g (fn (y) (let [s \"hi-heap-elem\"] s))) (g 1)",
+        "s",
+        true,
+        true,
+    );
     // Captured by a returned closure: `p` escapes via CAPTURE (the closure `c`
     // is returned and holds it), but `p` itself never flows to a tail.
     check(
-        "(def h (fn () (let [p \"x\"] (let [c (fn () (length p))] c)))) (h)",
+        "(def h (fn () (let [p \"x-heap-elem\"] (let [c (fn () (length p))] c)))) (h)",
         "p",
         true,
         false,
@@ -238,9 +247,12 @@ fn return_escape_spec() {
         &[("x", true, true)],
     );
     // returned heap binding.
-    assert_binding_escape("(let [s \"hello\"] s)", &[("s", true, true)]);
+    assert_binding_escape("(let [s \"hello-heap-elem\"] s)", &[("s", true, true)]);
     // heap binding consumed locally, not returned.
-    assert_binding_escape("(let [s \"hello\"] (length s))", &[("s", false, false)]);
+    assert_binding_escape(
+        "(let [s \"hello-heap-elem\"] (length s))",
+        &[("s", false, false)],
+    );
     // a closure reached through a returned alias chain escapes via return.
     assert_binding_escape(
         "(letrec [f (fn (x) x)] (let [g f] g))",
@@ -280,10 +292,13 @@ fn return_escape_spec() {
 fn store_escape_spec() {
     // a let-local heap value stored into a pair: `s` escapes via the STORE, not
     // the return (only the pair's own region is the tail).
-    assert_binding_escape("(let [s \"hi\"] (%pair s s))", &[("s", true, false)]);
+    assert_binding_escape(
+        "(let [s \"hi-heap-elem\"] (%pair s s))",
+        &[("s", true, false)],
+    );
     // two distinct let-locals, each stored into the pair.
     assert_binding_escape(
-        "(let [s \"hi\" t \"yo\"] (%pair s t))",
+        "(let [s \"hi-heap-elem\" t \"yo-heap-elem\"] (%pair s t))",
         &[("s", true, false), ("t", true, false)],
     );
     // a closure stored into a pair escapes via the store (and so does its lambda,
@@ -292,22 +307,25 @@ fn store_escape_spec() {
     // store reached through an alias chain: `t` is stored, and backward
     // propagation escapes the `s` it aliases.
     assert_binding_escape(
-        "(let [s \"hi\"] (let [t s] (%pair t t)))",
+        "(let [s \"hi-heap-elem\"] (let [t s] (%pair t t)))",
         &[("s", true, false), ("t", true, false)],
     );
     // pushed value: the mutable-array store rides the runtime-counted funnel, so
     // neither the value nor the collection is an escape seed.
     assert_binding_escape(
-        "(let [box @[] s \"hi\"] (%array-push box s))",
+        "(let [box @[] s \"hi-heap-elem\"] (%array-push box s))",
         &[("s", false, false), ("box", false, false)],
     );
     // put value: the mutable-struct store is the same funnel accounting.
     assert_binding_escape(
-        "(let [m @{} s \"hi\"] (%put m :k s))",
+        "(let [m @{} s \"hi-heap-elem\"] (%put m :k s))",
         &[("s", false, false), ("m", false, false)],
     );
     // a value consumed by a non-storing op does NOT escape.
-    assert_binding_escape("(let [s \"hi\"] (length s))", &[("s", false, false)]);
+    assert_binding_escape(
+        "(let [s \"hi-heap-elem\"] (length s))",
+        &[("s", false, false)],
+    );
 }
 
 /// The store facet is keyed on the declared `RegionEffect`, so a native's

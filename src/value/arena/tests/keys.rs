@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-12
 //! An `@struct` key is interned into the container's region, and costs that region nothing.
 //!
 //! docs/impl/values.md
@@ -23,7 +23,7 @@ fn a_stored_at_struct_key_is_interned_into_the_container_region() {
     let heap_ptr = crate::value::arena::leaked_test_heap();
     let heap = unsafe { &mut *heap_ptr };
     let source_region = heap.new_runtime_region();
-    let source = crate::value::build::string(heap, "name", source_region);
+    let source = crate::value::build::string(heap, "a key name", source_region);
 
     let heap = unsafe { &mut *heap_ptr };
     let container_region = heap.new_runtime_region();
@@ -56,8 +56,8 @@ fn rebinding_an_at_struct_key_interns_nothing_new() {
     let heap_ptr = crate::value::arena::leaked_test_heap();
     let heap = unsafe { &mut *heap_ptr };
     let source_region = heap.new_runtime_region();
-    let first = crate::value::build::string(heap, "name", source_region);
-    let second = crate::value::build::string(heap, "name", source_region);
+    let first = crate::value::build::string(heap, "a key name", source_region);
+    let second = crate::value::build::string(heap, "a key name", source_region);
 
     let heap = unsafe { &mut *heap_ptr };
     let container_region = heap.new_runtime_region();
@@ -102,7 +102,7 @@ fn an_interned_at_struct_key_adds_no_reference_to_the_container_region() {
     let heap_ptr = crate::value::arena::leaked_test_heap();
     let heap = unsafe { &mut *heap_ptr };
     let source_region = heap.new_runtime_region();
-    let source = crate::value::build::string(heap, "name", source_region);
+    let source = crate::value::build::string(heap, "a key name", source_region);
 
     let heap = unsafe { &mut *heap_ptr };
     let container_region = heap.new_runtime_region();
@@ -143,7 +143,7 @@ fn removing_a_constructor_interned_key_leaves_the_container_region_live() {
     let heap_ptr = crate::value::arena::leaked_test_heap();
     let heap = unsafe { &mut *heap_ptr };
     let source_region = heap.new_runtime_region();
-    let source = crate::value::build::string(heap, "name", source_region);
+    let source = crate::value::build::string(heap, "a key name", source_region);
     let probe = TableKey::from_value(&source).expect("a string is a valid key");
 
     // The constructor funnel `@{"name" 1}` goes through. It interns the key,

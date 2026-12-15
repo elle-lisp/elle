@@ -61,7 +61,6 @@
     block16: DecrefRegion s3
     block16: DecrefValueRegion v112
     block16: DecrefValueRegion v118
-    block16: DecrefRegion s4
     block16: DecrefValueRegion v123
     block16: DecrefValueRegion v126
     block16: DecrefValueRegion v132
@@ -69,27 +68,27 @@
     block16: IncrefValueRegion v137
   ; closure[0] make-adder
     block0: DecrefValueRegion v5
-    block0: IncrefRegion s5
-    block0: IncrefRegion s5
+    block0: IncrefRegion s4
+    block0: IncrefRegion s4
     block0: DecrefValueRegion v19
     block0: TailCall defer_callee_release=false
     block0: IncrefValueRegion v18
     block0: DecrefValueRegion v21
+    block0: DecrefRegion s5
     block0: DecrefRegion s6
-    block0: DecrefRegion s7
   ; closure[1] <anon>
     block0: TailCall defer_callee_release=false
     block0: IncrefValueRegion v2
     block0: DecrefValueRegion v3
   ; closure[2] <anon>
     block9: DecrefValueRegion v35
-    block9: DecrefRegion s8
+    block9: DecrefRegion s7
     block9: DecrefValueRegion v40
     block12: IncrefValueRegion v43
     block12: DecrefValueRegion v44
     block12: DecrefValueRegion v47
     block21: DecrefValueRegion v79
-    block21: DecrefRegion s9
+    block21: DecrefRegion s8
     block21: DecrefValueRegion v84
     block24: IncrefValueRegion v87
     block24: DecrefValueRegion v88

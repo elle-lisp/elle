@@ -1,4 +1,4 @@
-// audited: 2026-11-17
+// audited: 2026-12-12
 //! Each RegionEffect variant, held to the arg-clique edges it should and
 //! should not produce.
 //!
@@ -23,7 +23,8 @@ fn effect_immediate_call_emits_no_arg_clique() {
     // `identical?` declares Immediate: returns a bool, stores nothing.
     // The call must record NO may-store edges between its two heap
     // (string-literal) arguments.
-    let (hir, arena, _symbols, info) = analyze_with_class("(identical? \"a\" \"b\")");
+    let (hir, arena, _symbols, info) =
+        analyze_with_class("(identical? \"the a text\" \"the b text\")");
     let calls = find_calls_to_primitive(&hir, "identical?", &arena);
     assert_eq!(calls.len(), 1, "expected one (identical? ...) call");
     let edges = edges_at_site(&info, calls[0]);
@@ -44,7 +45,7 @@ fn effect_mixed_call_keeps_arg_clique() {
     // *declared* Mixed → clique), the boundary against over-deletion — not a forced
     // effect, which would merely re-exercise the solver's Mixed arm already covered
     // by `effect_unknown_call_keeps_arg_clique`.
-    let (hir, arena, _symbols, info) = analyze_with_class("(git \"a\" \"b\")");
+    let (hir, arena, _symbols, info) = analyze_with_class("(git \"the a text\" \"the b text\")");
     let calls = find_calls_to_primitive(&hir, "git", &arena);
     assert_eq!(calls.len(), 1, "expected one (git ...) call");
     let edges = edges_at_site(&info, calls[0]);
@@ -106,7 +107,8 @@ fn effect_delivers_call_emits_no_arg_clique() {
     // (tests/impl/region-fiber-install-clique-leak.lisp). Uses the REAL
     // classification, so an installer re-declared `Mixed` fails here as well as on
     // the rate.
-    let (hir, arena, _symbols, info) = analyze_with_class("(fiber/resume \"a\" \"b\")");
+    let (hir, arena, _symbols, info) =
+        analyze_with_class("(fiber/resume \"the a text\" \"the b text\")");
     let calls = find_calls_to_primitive(&hir, "fiber/resume", &arena);
     assert_eq!(calls.len(), 1, "expected one (fiber/resume ...) call");
     let edges = edges_at_site(&info, calls[0]);
@@ -124,8 +126,11 @@ fn effect_unknown_call_keeps_arg_clique() {
     // clique. A user function is NOT Unknown; it records no clique at all, as
     // `userfn_call_site_records_no_arg_clique` below asserts.
     use crate::primitives::def::RegionEffect;
-    let (hir, arena, _symbols, info) =
-        analyze_with_effect("(string \"a\" \"b\")", "string", RegionEffect::Unknown);
+    let (hir, arena, _symbols, info) = analyze_with_effect(
+        "(string \"the a text\" \"the b text\")",
+        "string",
+        RegionEffect::Unknown,
+    );
     let calls = find_calls_to_primitive(&hir, "string", &arena);
     assert_eq!(calls.len(), 1, "expected one (string ...) call");
     let edges = edges_at_site(&info, calls[0]);
@@ -144,8 +149,11 @@ fn effect_fresh_call_emits_no_arg_clique() {
     // Fresh: the result is freshly allocated, no argument is stored —
     // no may-store edges between heap args.
     use crate::primitives::def::RegionEffect;
-    let (hir, arena, _symbols, info) =
-        analyze_with_effect("(string \"a\" \"b\")", "string", RegionEffect::Fresh);
+    let (hir, arena, _symbols, info) = analyze_with_effect(
+        "(string \"the a text\" \"the b text\")",
+        "string",
+        RegionEffect::Fresh,
+    );
     let calls = find_calls_to_primitive(&hir, "string", &arena);
     assert_eq!(calls.len(), 1);
     let edges = edges_at_site(&info, calls[0]);
@@ -162,8 +170,11 @@ fn effect_passthrough_call_emits_no_arg_clique() {
     // is stored — no may-store edges; the dispatch pass-through retain
     // carries the result's lifetime at runtime.
     use crate::primitives::def::RegionEffect;
-    let (hir, arena, _symbols, info) =
-        analyze_with_effect("(string \"a\" \"b\")", "string", RegionEffect::PassThrough);
+    let (hir, arena, _symbols, info) = analyze_with_effect(
+        "(string \"the a text\" \"the b text\")",
+        "string",
+        RegionEffect::PassThrough,
+    );
     let calls = find_calls_to_primitive(&hir, "string", &arena);
     assert_eq!(calls.len(), 1);
     let edges = edges_at_site(&info, calls[0]);
@@ -182,15 +193,15 @@ fn effect_stores_call_emits_directed_edges_only() {
     // clique), no edges among the non-stored arguments.
     use crate::primitives::def::RegionEffect;
     let (hir, arena, _symbols, info) = analyze_with_effect(
-        "(string \"a\" \"b\" \"c\")",
+        "(string \"the a text\" \"the b text\" \"the c text\")",
         "string",
         RegionEffect::Stores { args: &[0] },
     );
     let calls = find_calls_to_primitive(&hir, "string", &arena);
     assert_eq!(calls.len(), 1);
-    let r_a = string_literal_region(&hir, &info, "a");
-    let r_b = string_literal_region(&hir, &info, "b");
-    let r_c = string_literal_region(&hir, &info, "c");
+    let r_a = string_literal_region(&hir, &info, "the a text");
+    let r_b = string_literal_region(&hir, &info, "the b text");
+    let r_c = string_literal_region(&hir, &info, "the c text");
     let mut edges = edges_at_site(&info, calls[0]);
     edges.sort_by_key(|&(s, d)| (s.0, d.0));
     let mut expected = vec![(r_a, r_b), (r_a, r_c)];
@@ -222,7 +233,7 @@ fn effect_sends_call_emits_no_arg_clique() {
     // `Sends`.
     use crate::primitives::def::RegionEffect;
     let (hir, arena, _symbols, info) = analyze_with_effect(
-        "(string \"a\" \"b\" \"c\")",
+        "(string \"the a text\" \"the b text\" \"the c text\")",
         "string",
         RegionEffect::Sends { args: &[0] },
     );
@@ -249,7 +260,7 @@ fn hard_edge_sites_marks_native_uncounted_store_sites() {
     // (docs/impl/region/effects.md). Pins
     // the inclusion side of the hard/soft split, the Mixed companion of
     // `hard_edge_sites_marks_declared_stores_sites`, through the REAL classification.
-    let (hir, arena, _symbols, info) = analyze_with_class("(git \"a\" \"b\")");
+    let (hir, arena, _symbols, info) = analyze_with_class("(git \"the a text\" \"the b text\")");
     let calls = find_calls_to_primitive(&hir, "git", &arena);
     assert_eq!(calls.len(), 1, "expected one (git ...) call");
     assert!(
@@ -264,7 +275,7 @@ fn hard_edge_sites_marks_declared_stores_sites() {
     // store is real and uncounted at compile time.
     use crate::primitives::def::RegionEffect;
     let (hir, arena, _symbols, info) = analyze_with_effect(
-        "(string \"a\" \"b\")",
+        "(string \"the a text\" \"the b text\")",
         "string",
         RegionEffect::Stores { args: &[0] },
     );
@@ -294,7 +305,7 @@ fn userfn_call_site_records_no_arg_clique() {
     // `string` call, which allocates per call: a bare literal in the lambda is
     // built once for the unit (docs/impl/hoist.md) and carries no such region.
     let (hir, arena, _symbols, info) =
-        analyze_with_class("((fn (h) (h (string \"a\") (string \"b\"))) f)");
+        analyze_with_class("((fn (h) (h (string \"the a text\") (string \"the b text\"))) f)");
     let calls = find_calls_to_primitive(&hir, "h", &arena);
     assert_eq!(calls.len(), 1, "expected one (h ...) call");
     let edges = edges_at_site(&info, calls[0]);

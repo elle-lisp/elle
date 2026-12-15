@@ -1,4 +1,4 @@
-// audited: 2026-09-21
+// audited: 2026-12-12
 //! Unit tests for the ctx surface: the region every `ctx.*` value is born in,
 //! and the spellings it records.
 //! docs/impl/region/ctx.md
@@ -51,7 +51,7 @@ fn alloc_routes_into_ctx_region() {
 #[test]
 fn rich_error_string_field_shares_the_error_region() {
     with_ctx(|ctx, ctx_region| {
-        let (bits, err) = rich_error!(ctx, "io-error", "boom", path = ctx.string("/x"));
+        let (bits, err) = rich_error!(ctx, "io-error", "boom", path = ctx.string("/a/path/to/x"));
         assert_eq!(bits, crate::value::SIG_ERROR);
         let err_region = crate::value::arena::region_of(ctx.heap_mut(), err);
         assert_eq!(
@@ -123,7 +123,7 @@ fn with_ctx_over_distinct_region<R>(f: impl FnOnce(&mut Alloc, RuntimeRegion) ->
 #[test]
 fn ctx_string_is_born_in_ctx_region() {
     with_ctx_over_distinct_region(|ctx, ctx_region| {
-        let v = ctx.string("ctx-seam");
+        let v = ctx.string("the ctx seam");
         assert_eq!(
             crate::value::arena::region_of(ctx.heap_mut(), v),
             Some(ctx_region),
@@ -131,7 +131,7 @@ fn ctx_string_is_born_in_ctx_region() {
         );
         assert_eq!(
             v.with_string(|s| s.to_string()).as_deref(),
-            Some("ctx-seam")
+            Some("the ctx seam")
         );
     });
 }
@@ -204,7 +204,7 @@ fn ctx_allocates_on_its_own_heap_not_the_tls_heap() {
     let b_before = heap_b.len();
     {
         let ctx = Alloc::with_region(region_b, &mut heap_b);
-        let _v = ctx.string("own-heap");
+        let _v = ctx.string("its own heap");
     }
     assert!(
         heap_b.len() > b_before,

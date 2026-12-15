@@ -1,6 +1,6 @@
 # The analyzer
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-14 -->
 
 How the analyzer turns expanded Syntax into HIR: binding resolution, captures, signal inference and scope checks.
 
@@ -183,13 +183,15 @@ one binding ([the lint rules](../../lint/README.md)).
    and the `letrec`'s body forms follow as file forms. A graft names a
    module binding by name across units, so a function there stays graftable.
 
-10. **A call on an immediate the analyzer knows does not compile.**
-    [Functions](../../../docs/functions.md) states the rule. `record_constant`
-    ([call/callee.rs](call/callee.rs)) keeps an immutable binding's value where
-    `hir::constant_value` answers, beside `record_lambda_facts` at a `let`, a
-    `def` and a `letrec` name. A destructured leaf holds `nil` until its
-    pattern runs, so it records nothing. `analyze_call` refuses a callee that
-    holds an immediate before it analyzes the arguments. A call through a
+10. **A call on a value no call accepts does not compile, when the analyzer
+    knows the value.** [Functions](../../../docs/functions.md) states the rule.
+    `record_constant` ([call/callee.rs](call/callee.rs)) keeps an immutable
+    binding's value where `hir::constant_value` answers, beside
+    `record_lambda_facts` at a `let`, a `def` and a `letrec` name. A
+    destructured leaf holds `nil` until its pattern runs, so it records
+    nothing. `analyze_call` refuses such a callee before it analyzes the
+    arguments. `never_callable` reads the value's kind, never its heap bit,
+    because a short string has none and is callable. A call through a
     binding whose initializer is pending waits for `settle`, because a later
     `letrec` initializer may set it.
 

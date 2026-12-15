@@ -1,26 +1,28 @@
-(elle/epoch 18)
-# audited: 2026-11-24
-# A value a loop makes and a break carries out survives both its releases wherever it goes next.
-# docs/impl/region/breakloop.md
-#
-# The pass release frees each pass's value on the passes that loop on, and the
-# exit release frees the carried value past the block. Each row hands a value
-# somewhere one of those releases could reach too early: back to the caller,
-# to a name read after the block, into a container outside the loop, or into
-# a closure. The sidecar arms guardfree, so a release that frees a live value
-# faults at the read.
+(elle/epoch 22)
+; audited: 2026-12-14
+; A value a loop makes and a break carries out survives both its releases wherever it goes next.
+; docs/impl/region/breakloop.md
+;
+; The pass release frees each pass's value on the passes that loop on, and the
+; exit release frees the carried value past the block. Each row hands a value
+; somewhere one of those releases could reach too early: back to the caller,
+; to a name read after the block, into a container outside the loop, or into
+; a closure. The sidecar arms guardfree, so a release that frees a live value
+; faults at the read. Each string starts with the 10 bytes `heap-elem-`, so it
+; runs over 8 bytes: a shorter string lives in its value and has no page to
+; free (docs/impl/inline.md).
 
 (defn returned [m]
   (var k 0)
   (forever
-    (let [b (string/repeat "x" (inc k))]
+    (let [b (string "heap-elem-" (string/repeat "x" (inc k)))]
       (when (>= k m) (break b)))
     (assign k (inc k))))
 
 (defn read-after [m]
   (var k 0)
   (let [r (forever
-            (let [b (string/repeat "y" (inc k))]
+            (let [b (string "heap-elem-" (string/repeat "y" (inc k)))]
               (when (>= k m) (break b)))
             (assign k (inc k)))]
     (string r "!")))
@@ -29,7 +31,7 @@
   (def acc @[])
   (var k 0)
   (let [r (forever
-            (let [b (string/repeat "z" (inc k))]
+            (let [b (string "heap-elem-" (string/repeat "z" (inc k)))]
               (push acc b)
               (when (>= k m) (break b)))
             (assign k (inc k)))]
@@ -39,7 +41,7 @@
   (def acc @[])
   (var k 0)
   (forever
-    (let [b (string/repeat "w" (inc k))]
+    (let [b (string "heap-elem-" (string/repeat "w" (inc k)))]
       (push acc (fn [] b))
       (when (>= k m) (break b)))
     (assign k (inc k)))
@@ -62,14 +64,16 @@
 
 (def @i 0)
 (while (< i 200)
-  (assert (= (returned-call 4) "xxxxx") "the carried value returns")
-  (assert (= (read-after-call 3) "yyyy!")
+  (assert (= (returned-call 4) "heap-elem-xxxxx") "the carried value returns")
+  (assert (= (read-after-call 3) "heap-elem-yyyy!")
           "the carried value reads after the block")
   (let [pair (kept-call 3)]
-    (assert (= (get pair 0) "zzzz") "the carried value beside the kept ones")
-    (assert (= (get pair 1) ["z" "zz" "zzz" "zzzz"])
+    (assert (= (get pair 0) "heap-elem-zzzz")
+            "the carried value beside the kept ones")
+    (assert (= (get pair 1)
+               ["heap-elem-z" "heap-elem-zz" "heap-elem-zzz" "heap-elem-zzzz"])
             "every pass's value survives in the container"))
-  (assert (= (captured-call 2) ["w" "ww" "www"])
+  (assert (= (captured-call 2) ["heap-elem-w" "heap-elem-ww" "heap-elem-www"])
           "every pass's captured value survives")
   (let [outer (stored-call 3 @[])]
     (assert (= (get (get outer 0) 0) 4)

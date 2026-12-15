@@ -1,23 +1,43 @@
-// audited: 2026-12-07
+// audited: 2026-12-12
 //! Each tag test, each heap object's tag and a value's two words agree with the predicates that read a tag.
 //!
 //! docs/impl/values.md
 
 use super::*;
-use crate::value::repr::{tag_type_name, TAG_LAST};
+use crate::value::repr::tag_type_name;
+
+mod bits;
 
 /// A predicate that reads a value's tag alone.
 type Predicate = fn(&Value) -> bool;
 
-/// Every kind, and two past the last, which none is.
+/// Every value the low byte of a tag can hold, which spans every kind and
+/// more that name none.
 fn every_kind() -> std::ops::RangeInclusive<u64> {
-    0..=TAG_LAST + 2
+    0..=0xFF
 }
 
-/// Every tag a value carries, and more that none does: each kind, alone and
-/// with the mutable bit.
+/// Every tag a value carries, and more that none does: each kind, with and
+/// without the heap bit and the mutable bit, under every value of the length
+/// bits.
 fn every_tag() -> impl Iterator<Item = u64> {
-    every_kind().flat_map(|kind| [kind, kind | TAG_MUTABLE])
+    every_kind().flat_map(|kind| {
+        [0, TAG_HEAP].into_iter().flat_map(move |heap| {
+            [0, TAG_MUTABLE].into_iter().flat_map(move |mutable| {
+                (0..16).map(move |len| kind | heap | mutable | (len << TAG_LEN_SHIFT))
+            })
+        })
+    })
+}
+
+/// Every tag a value carries: the well-formed ones among [`every_tag`].
+fn every_valid_tag() -> impl Iterator<Item = u64> {
+    every_tag().filter(|&tag| with_tag(tag).malformed_reason().is_none())
+}
+
+/// The tag of an inline string `len` bytes long.
+fn inline_tag(len: u64) -> u64 {
+    TAG_STRING_INLINE | (len << TAG_LEN_SHIFT)
 }
 
 /// The tags of the kinds that have a mutable twin.
@@ -34,12 +54,13 @@ fn emitted(test: TagTest, tag: u64) -> bool {
     test.pairs().iter().any(|pair| tag & pair.mask == pair.bits)
 }
 
-/// Each tag test passes exactly the tags its predicate accepts, both as Rust
-/// evaluates it and as emitted code does.
+/// Each tag test passes exactly the well-formed tags its predicate accepts,
+/// both as Rust evaluates it and as emitted code does.
 ///
 /// The counter-factual: an `IsString` that compared one tag would pass a
-/// string and fail an @string. The interpreter's `string?` answers true for
-/// both, so a compiled tier and the interpreter would disagree on an @string.
+/// string and fail an @string or an inline string. The interpreter's `string?`
+/// answers true for all three, so a compiled tier and the interpreter would
+/// disagree on the other two.
 #[test]
 fn each_tag_test_passes_the_tags_its_predicate_accepts() {
     let tests: [(&str, TagTest, Predicate); 8] = [
@@ -57,7 +78,7 @@ fn each_tag_test_passes_the_tags_its_predicate_accepts() {
         ("SET_MUT", TagTest::SET_MUT, Value::is_set_mut),
     ];
     for (name, test, predicate) in tests {
-        for tag in every_tag() {
+        for tag in every_valid_tag() {
             let expected = predicate(&with_tag(tag));
             assert_eq!(test.matches(tag), expected, "{name}.matches at tag {tag}");
             assert_eq!(emitted(test, tag), expected, "{name} emitted at tag {tag}");
@@ -105,16 +126,16 @@ fn each_mutable_twin_is_its_kind_with_the_mutable_bit() {
     }
 }
 
-/// The mutable bit makes a tag only on a kind with a mutable twin. On any
-/// other kind the tag is malformed, and names no type.
+/// The mutable bit makes a tag only on a heap kind with a mutable twin. On
+/// any other kind the tag is malformed, and names no type.
 ///
 /// The counter-factual: a box, which is mutable, stamped with the bit. Its
 /// tag would then name a type no predicate accepts.
 #[test]
 fn only_a_kind_with_a_twin_takes_the_mutable_bit() {
     for kind in every_kind() {
-        let tag = kind | TAG_MUTABLE;
-        let twin = TWIN_KINDS.contains(&kind);
+        let tag = kind | TAG_HEAP | TAG_MUTABLE;
+        let twin = TWIN_KINDS.contains(&(kind | TAG_HEAP));
         let value = with_tag(tag);
         assert_eq!(
             value.malformed_reason().is_none(),
@@ -172,16 +193,15 @@ fn each_heap_object_stamps_the_tag_its_predicate_accepts() {
 /// The encoding names every tag a value can carry, each once, with the name
 /// its tag answers, and names no other tag.
 ///
-/// The counter-factual: an encoding built from a hand list, which a new tag
-/// or a renumbered twin leaves behind. The image fingerprint then stays the
-/// same across a change that misreads every stored value.
+/// The counter-factual: an encoding built from a hand list, or from a walk
+/// of the kinds alone, which a new tag, a renumbered twin or an inline length
+/// leaves behind. The image fingerprint then stays the same across a change
+/// that misreads every stored value.
 #[test]
 fn the_encoding_names_every_tag_a_value_carries() {
     let encoding = tag_encoding();
     let parts: Vec<&str> = encoding.split(',').collect();
-    let valid: Vec<u64> = every_tag()
-        .filter(|&tag| with_tag(tag).malformed_reason().is_none())
-        .collect();
+    let valid: Vec<u64> = every_valid_tag().collect();
     for &tag in &valid {
         let want = format!("{}={tag}", with_tag(tag).tag_name());
         assert_eq!(

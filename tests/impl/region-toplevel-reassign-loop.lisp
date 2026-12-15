@@ -1,23 +1,25 @@
-(elle/epoch 14)
-# audited: 2026-10-11
-# A module-scope mutable reassigned in a loop releases each displaced value at
-# its overwrite, whatever produced the value.
-#
-# docs/impl/region/bindings.md
-#
-# A fresh local allocation is donated to the cell, and a call result takes the
-# counted store with its producer release pinned to the store site. The
-# counter-factual: that release suppressed beside the counted store leaves one
-# region per trip, so a 220-trip loop reads about 200 where it must read about
-# 0, and 100,000 trips of (assign s [i]) held 495 MB resident.
-#
-# Every subject is a TOP-LEVEL binding, because a fn-local cell is the other
-# half of the model and was bounded before this file. Each subject warms up for
-# 20 trips, reads the live-region count, runs 200 more trips, and reads it
-# again. The reads of each stored value run under guardfree, so a release that
-# fired too early faults instead of reading back a recycled page.
+(elle/epoch 22)
+; audited: 2026-12-14
+; A module-scope mutable reassigned in a loop releases each displaced value at
+; its overwrite, whatever produced the value.
+;
+; docs/impl/region/bindings.md
+;
+; A fresh local allocation is donated to the cell, and a call result takes the
+; counted store with its producer release pinned to the store site. The
+; counter-factual: that release suppressed beside the counted store leaves one
+; region per trip, so a 220-trip loop reads about 200 where it must read about
+; 0, and 100,000 trips of (assign s [i]) held 495 MB resident.
+;
+; Every subject is a TOP-LEVEL binding, because a fn-local cell is the other
+; half of the model and was bounded before this file. Each subject warms up for
+; 20 trips, reads the live-region count, runs 200 more trips, and reads it
+; again. The reads of each stored value run under guardfree, so a release that
+; fired too early faults instead of reading back a recycled page. The string
+; subject runs over 8 bytes, because a shorter one lives in its value and takes
+; no region (docs/impl/inline.md).
 
-# ── the gauge is live: a chained accumulator keeps every prior ───────────
+; ── the gauge is live: a chained accumulator keeps every prior ───────────
 (def @chain nil)
 (def @n 0)
 (while (%lt n 20)
@@ -32,7 +34,7 @@
         (string "the gauge must see a live chain grow by about 200 regions, got "
                 chain-growth))
 
-# ── 1. the control: a %pair opcode's region is donated ───────────────────
+; ── 1. the control: a %pair opcode's region is donated ───────────────────
 (def @p nil)
 (def @i1 0)
 (while (%lt i1 20)
@@ -48,7 +50,7 @@
         (string "a donated %pair strands its priors: live regions grew by "
                 p-growth))
 
-# ── 2. an array literal is a native call's result ────────────────────────
+; ── 2. an array literal is a native call's result ────────────────────────
 (def @a nil)
 (def @i2 0)
 (while (%lt i2 20)
@@ -64,7 +66,7 @@
         (string "an array literal strands its priors: live regions grew by "
                 a-growth))
 
-# ── 3. the list wrapper ──────────────────────────────────────────────────
+; ── 3. the list wrapper ──────────────────────────────────────────────────
 (def @l nil)
 (def @i3 0)
 (while (%lt i3 20)
@@ -79,22 +81,22 @@
 (assert (%lt l-growth 20)
         (string "a list strands its priors: live regions grew by " l-growth))
 
-# ── 4. a string, through var ─────────────────────────────────────────────
+; ── 4. a string, through var ─────────────────────────────────────────────
 (var s nil)
 (var i4 0)
 (while (%lt i4 20)
-  (assign s (string "x" i4))
+  (assign s (string "x-heap-elem-" i4))
   (assign i4 (%add i4 1)))
 (def s-before (arena/region-count))
 (while (%lt i4 220)
-  (assign s (string "x" i4))
+  (assign s (string "x-heap-elem-" i4))
   (assign i4 (%add i4 1)))
 (def s-growth (%sub (arena/region-count) s-before))
-(assert (= s "x219") "the counted cell holds its last string")
+(assert (= s "x-heap-elem-219") "the counted cell holds its last string")
 (assert (%lt s-growth 20)
         (string "a string strands its priors: live regions grew by " s-growth))
 
-# ── 5. a struct literal ──────────────────────────────────────────────────
+; ── 5. a struct literal ──────────────────────────────────────────────────
 (def @m nil)
 (def @i5 0)
 (while (%lt i5 20)
@@ -110,7 +112,7 @@
         (string "a struct literal strands its priors: live regions grew by "
                 m-growth))
 
-# ── 6. a user function's result ──────────────────────────────────────────
+; ── 6. a user function's result ──────────────────────────────────────────
 (defn build [i]
   (list i i))
 (def @u nil)
@@ -128,7 +130,7 @@
         (string "a call result strands its priors: live regions grew by "
                 u-growth))
 
-# ── 7. an element a counted read aliased out of a call result ────────────
+; ── 7. an element a counted read aliased out of a call result ────────────
 (defn pair-of [i]
   [[i] [i]])
 (def @e nil)
@@ -146,7 +148,7 @@
         (string "an aliased element strands its priors: live regions grew by "
                 e-growth))
 
-# ── 8. a store on half the trips ─────────────────────────────────────────
+; ── 8. a store on half the trips ─────────────────────────────────────────
 (def @c nil)
 (def @i8 0)
 (while (%lt i8 20)
@@ -162,7 +164,7 @@
         (string "a conditional store strands its priors: live regions grew by "
                 c-growth))
 
-# ── 9. two cells interleaved read their own values ───────────────────────
+; ── 9. two cells interleaved read their own values ───────────────────────
 (def @x nil)
 (def @y nil)
 (def @i9 0)
