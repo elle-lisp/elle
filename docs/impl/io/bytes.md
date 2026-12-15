@@ -1,6 +1,6 @@
 # Where a stream operation's bytes live
 
-<!-- audited: 2026-12-12 -->
+<!-- audited: 2026-12-14 -->
 
 A read lands in the caller's region and a write leaves from the payload's, and the operation holds both while the kernel works.
 
@@ -130,20 +130,26 @@ goes out as several writes, in order, inside the one operation. The ring keeps
 the `iovec` array in the operation's pooled buffer, where it outlives every SQE
 that names it ([write.rs](../../../src/io/uring/write.rs)).
 
+An inline string held in an immutable array or a list is a part like any
+other. Its bytes lie in the container's slot, in the container's region pages,
+so its `iovec` points at that slot. The operation holds the container, so the
+slot outlives the write, and a short separator such as `"\r\n"` never forces
+a copy of the body beside it ([inline strings](../inline.md)).
+
 `Outgoing` ([outgoing.rs](../../../src/io/outgoing.rs)) is the one type every
 backend asks about a write's bytes: the parts that lie in region pages, or a
 copy taken once. No backend asks which of the two primitives made the write.
 
-These payloads are copied once instead. An inline string lies in its value,
-which has no address in any region ([inline strings](../inline.md)). Another
+These payloads are copied once instead. An inline string that `port/write`
+sends alone lies in its value, which has no address in any region. Another
 fiber can write to a mutable `@string` or `@bytes` while the operation waits,
 and that write shifts its bytes or moves them to a larger extent under the
 kernel ([mutable stores](../mutable.md)). Parts held in an `@array` are copied
 for the same reason, since another fiber can replace a part and release the one
 the kernel is reading. Any other value is written as its display text, which
 exists only once it is formatted. And a pool operation that carries no stop
-pipe copies, for the reason in the last section. A gathered write with an
-inline, mutable or `@array`-held part copies all of its parts into one buffer.
+pipe copies, for the reason in the last section. A gathered write with a
+mutable or `@array`-held part copies all of its parts into one buffer.
 So a write is either read where it lies or copied once, and never a mix. The
 copy of those parts is taken at submission, and a write that waits in line
 behind another on its port takes it when it joins the line
@@ -238,7 +244,8 @@ the whole process shares, and its teardown is not a backend's.
   write parks. The peer receives the changed bytes.
 - `a_short_string_is_copied_at_submission`
   ([outgoing tests](../../../src/io/outgoing/tests.rs)) holds a write to a copy of
-  an inline string.
+  an inline string. `a_short_part_is_sent_from_its_slot` in the same file holds
+  a gathered write to the slot of each inline part.
 - `a_mutable_payload_is_written_as_it_was_at_submission`
   ([mutable.rs](../../../src/io/aio/tests/mutable.rs)) overwrites and grows an
   `@bytes` after its write parks. The peer receives the bytes the write was

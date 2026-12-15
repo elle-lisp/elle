@@ -1,6 +1,6 @@
 # Inline strings
 
-<!-- audited: 2026-12-12 -->
+<!-- audited: 2026-12-14 -->
 
 A string of 8 bytes or fewer lives in its `Value`, so it allocates nothing and belongs to no region.
 
@@ -56,8 +56,10 @@ region funnel answers no region for it, so no incref or release ever names it.
 Compiled code and WASM linear memory carry it unread, and an image or a parcel
 stores it in the slot that holds it.
 
-A port write hands the kernel its bytes by address, so it copies an inline
-string at submission, as it copies an `@string`
+A port write hands the kernel its bytes by address, so `port/write` copies an
+inline string at submission, as it copies an `@string`. A gathered write
+hands the kernel the address of an inline part's slot in its immutable array
+or list, which lies in that container's region pages
 ([a write's bytes](io/bytes.md)).
 
 The plugin ABI's `as_string` answers a pointer that outlives the call. An
