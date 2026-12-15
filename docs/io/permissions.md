@@ -33,7 +33,9 @@ bits above them, so mask the answer with `0o7777`.
 ## Owner and group
 
 `(file/chown path uid gid)` sets the owner and the group of what `path` names,
-and answers true. Each ID is an integer, or nil to leave it as it is.
+and answers true. Each ID is an integer from 0 to 4294967294, or nil to leave
+it as it is. The kernel reads 4294967295 as "leave it", which nil spells, so
+that ID signals `:argument-error`, as one out of range does.
 `file/chown` follows a symlink, and `file/lchown` changes the link itself.
 Only a privileged process may give a file to another user. The owner of a file
 may set its group to any group the process belongs to.
