@@ -1,4 +1,4 @@
-// audited: 2026-11-17
+// audited: 2026-12-15
 //! The path/ primitives: string operations on a path, and the calls that ask the disk about one.
 //!
 //! docs/io/files.md
@@ -184,7 +184,7 @@ fn prim_path_cwd(ctx: &mut NativeCtx<'_>, _args: &[Value]) -> (SignalBits, Value
 /// Yield the probe that asks `test` of the path in argument 0. A path that
 /// holds a NUL names nothing on the disk, so it answers false here: the
 /// submission would raise on it.
-fn probe(
+pub(crate) fn probe(
     ctx: &mut NativeCtx<'_>,
     args: &[Value],
     name: &str,

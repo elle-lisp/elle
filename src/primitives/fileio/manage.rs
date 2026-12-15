@@ -1,9 +1,11 @@
-// audited: 2026-11-17
+// audited: 2026-12-15
 //! The file/ primitives that change metadata: delete, mkdir, mktempdir and rename, and the size of a file.
 //!
 //! docs/io/files.md
 
+use super::perms::path_mode_request;
 use super::*;
+use crate::io::request::Mode;
 
 /// Delete a file
 pub(crate) fn prim_delete_file(ctx: &mut NativeCtx<'_>, args: &[Value]) -> (SignalBits, Value) {
@@ -32,24 +34,27 @@ pub(crate) fn prim_delete_directory_all(
     })
 }
 
-/// Create a uniquely-named directory under the platform temp root.
+/// Yield the operation `op` makes of the platform temp root, which names its
+/// new entry: `file/mktempdir` and `file/mktemp`.
 ///
 /// The root is `std::env::temp_dir()`, so `TMPDIR` (Unix) or `%TEMP%`
 /// (Windows) redirects it — the seam for pointing scratch space at a
 /// tmpfs like /dev/shm without any path appearing in Elle code. The root is
 /// read here, on the thread that asks; the worker picks the name.
-pub(crate) fn prim_make_temp_directory(
+pub(crate) fn temp_request(
     ctx: &mut NativeCtx<'_>,
-    _args: &[Value],
+    name: &str,
+    op: impl FnOnce(String) -> FileOp,
 ) -> (SignalBits, Value) {
     match std::env::temp_dir().into_os_string().into_string() {
-        Ok(root) => file_request(ctx, FileOp::MakeTempDir { root }),
+        Ok(root) => file_request(ctx, op(root)),
         Err(root) => (
             SIG_ERROR,
             ctx.error(
                 "io-error",
                 format!(
-                    "file/mktempdir: the temp root is not UTF-8: {}",
+                    "{}: the temp root is not UTF-8: {}",
+                    name,
                     root.to_string_lossy()
                 ),
             ),
@@ -57,25 +62,33 @@ pub(crate) fn prim_make_temp_directory(
     }
 }
 
-/// Create a directory
+/// Create a uniquely-named directory, its owner's alone, under the platform
+/// temp root.
+pub(crate) fn prim_make_temp_directory(
+    ctx: &mut NativeCtx<'_>,
+    _args: &[Value],
+) -> (SignalBits, Value) {
+    temp_request(ctx, "file/mktempdir", |root| FileOp::MakeTempDir { root })
+}
+
+/// Create a directory, with `:mode` less the umask
 pub(crate) fn prim_create_directory(
     ctx: &mut NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    path_request(ctx, args, "file/mkdir", |path| FileOp::Mkdir {
-        path,
-        parents: false,
+    path_mode_request(ctx, args, "file/mkdir", Mode::DIR, |path, mode| {
+        FileOp::mkdir(path, false, mode)
     })
 }
 
-/// Create a directory and all parent directories
+/// Create a directory and all parent directories, each with `:mode` less the
+/// umask
 pub(crate) fn prim_create_directory_all(
     ctx: &mut NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    path_request(ctx, args, "file/mkdir-all", |path| FileOp::Mkdir {
-        path,
-        parents: true,
+    path_mode_request(ctx, args, "file/mkdir-all", Mode::DIR, |path, mode| {
+        FileOp::mkdir(path, true, mode)
     })
 }
 

@@ -1,10 +1,11 @@
-// audited: 2026-11-20
+// audited: 2026-12-15
 //! The file operations a pool worker runs one entry at a time, asking before each step whether to stop.
 //!
 //! docs/impl/io/cancel.md
 //! docs/io/files.md
 
 use super::file::failed;
+use crate::io::request::Mode;
 use std::ffi::{CStr, CString};
 use std::io::ErrorKind;
 use std::os::unix::io::RawFd;
@@ -147,13 +148,17 @@ fn unlink_at(at: RawFd, name: &CStr, flags: i32) -> std::io::Result<()> {
 }
 
 /// Make the directory `path` and each missing ancestor, one at a time, as
-/// `std::fs::create_dir_all` does. An ancestor already there as a directory,
-/// or as a symlink to one, is fine, and so is one another process makes first.
-pub(super) fn make_dirs(path: &str, stop: &mut dyn FnMut() -> bool) -> (i32, Vec<u8>) {
-    report(make(Path::new(path), stop).map(|()| Vec::new()))
+/// `std::fs::create_dir_all` does, each with `mode` less the umask. An
+/// ancestor already there as a directory, or as a symlink to one, is fine and
+/// keeps its mode, and so is one another process makes first.
+pub(super) fn make_dirs(path: &str, mode: Mode, stop: &mut dyn FnMut() -> bool) -> (i32, Vec<u8>) {
+    report(make(Path::new(path), mode, stop).map(|()| Vec::new()))
 }
 
-fn make(path: &Path, stop: &mut dyn FnMut() -> bool) -> Result<(), Halt> {
+fn make(path: &Path, mode: Mode, stop: &mut dyn FnMut() -> bool) -> Result<(), Halt> {
+    use std::os::unix::fs::DirBuilderExt;
+    let mut builder = std::fs::DirBuilder::new();
+    builder.mode(mode.bits());
     // The path, then each parent in turn, the order `std` climbs in.
     let chain: Vec<&Path> = path
         .ancestors()
@@ -166,7 +171,7 @@ fn make(path: &Path, stop: &mut dyn FnMut() -> bool) -> Result<(), Halt> {
             return Ok(());
         };
         step(stop)?;
-        match std::fs::create_dir(dir) {
+        match builder.create(dir) {
             Ok(()) => break,
             Err(e) if e.kind() == ErrorKind::NotFound && made + 1 < chain.len() => made += 1,
             Err(_) if dir.is_dir() => break,
@@ -176,7 +181,7 @@ fn make(path: &Path, stop: &mut dyn FnMut() -> bool) -> Result<(), Halt> {
     // Then make each one below it.
     for dir in chain[..made].iter().rev() {
         step(stop)?;
-        match std::fs::create_dir(dir) {
+        match builder.create(dir) {
             Err(e) if !dir.is_dir() => return Err(e.into()),
             _ => {}
         }

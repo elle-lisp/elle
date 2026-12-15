@@ -1,8 +1,14 @@
-// audited: 2026-11-20
+// audited: 2026-12-15
 //! FileOp — a metadata operation or a sync on a file named by its path, and the kind of answer its completion builds.
 //!
 //! docs/impl/io/platforms.md
 //! docs/io/files.md
+//! docs/io/permissions.md
+
+use super::mode::{Mode, Owner, Stamp};
+
+mod kind;
+pub use kind::FileKind;
 
 /// An operation on a file named by its path, which the ring or a pool worker
 /// runs (docs/impl/io/platforms.md). None moves a file's contents; the calls
@@ -22,9 +28,13 @@ pub enum FileOp {
     Size { path: String },
     /// Read the names in the directory `path` names. Returns a list of strings.
     List { path: String },
-    /// Make the directory `path`, and every missing parent when `parents`
-    /// holds. Returns true.
-    Mkdir { path: String, parents: bool },
+    /// Make the directory `path` with `mode`, less the umask, and every
+    /// missing parent with it when `parents` holds. Returns true.
+    Mkdir {
+        path: String,
+        parents: bool,
+        mode: Mode,
+    },
     /// Remove the file `path` names. Returns true.
     Delete { path: String },
     /// Remove the directory `path`, and everything under it when `recursive`
@@ -32,15 +42,50 @@ pub enum FileOp {
     DeleteDir { path: String, recursive: bool },
     /// Rename `from` to `to`. Returns true.
     Rename { from: String, to: String },
-    /// Make a directory with a name nothing else holds, under `root`.
-    /// Returns its path.
+    /// Make a directory with a name nothing else holds, under `root`, that
+    /// only its owner may use. Returns its path.
     MakeTempDir { root: String },
+    /// Make an empty file the same way. Returns its path.
+    MakeTemp { root: String },
     /// Ask whether `path` names what `test` asks for. Returns a bool, and
     /// false for a path it cannot reach.
     Probe { path: String, test: PathTest },
     /// Resolve `path` to an absolute one with no symlink in it. Returns the
     /// resolved path.
     Canonicalize { path: String },
+    /// Set the permission bits of what `path` names, through a symlink.
+    /// Returns true.
+    Chmod { path: String, mode: Mode },
+    /// Give what `path` names to `owner`, through a final symlink when
+    /// `follow` holds. Returns true.
+    Chown {
+        path: String,
+        owner: Owner,
+        follow: bool,
+    },
+    /// Set the times of what `path` names, through a symlink, leaving a
+    /// `None` as it is. Returns true.
+    SetTimes {
+        path: String,
+        accessed: Option<Stamp>,
+        modified: Option<Stamp>,
+    },
+    /// Set the length of the file `path` names. Returns true.
+    Truncate { path: String, len: u64 },
+    /// Make `link` a symlink that holds `target`. Returns true.
+    Symlink { target: String, link: String },
+    /// Make `to` a second name for the file `from` names. Returns true.
+    Link { from: String, to: String },
+    /// Read the target of the symlink `path`. Returns it.
+    ReadLink { path: String },
+    /// Make a fifo at `path` with `mode`, less the umask. Returns true.
+    Mkfifo { path: String, mode: Mode },
+    /// Make an empty file at `path` with `mode`, less the umask, where
+    /// nothing is. Returns true.
+    CreateNew { path: String, mode: Mode },
+    /// Read the size and use of the filesystem that holds `path`. Returns the
+    /// statvfs struct.
+    Statvfs { path: String },
 }
 
 /// What a [`FileOp::Probe`] asks of a path.
@@ -52,74 +97,38 @@ pub enum PathTest {
     File,
     /// A directory is there.
     Dir,
+    /// This process may read it, by its effective IDs.
+    Readable,
+    /// This process may write it, by its effective IDs.
+    Writable,
+    /// This process may execute or search it, by its effective IDs.
+    Executable,
 }
 
-/// What a completion builds from a [`FileOp`]'s result, which the pending
-/// entry keeps in place of the operation.
-///
-/// A kind carries what picks the primitive its error names.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FileKind {
-    Sync,
-    Stat { follow: bool },
-    Size,
-    List,
-    Mkdir { parents: bool },
-    Delete,
-    DeleteDir { recursive: bool },
-    Rename,
-    MakeTempDir,
-    Probe(PathTest),
-    Canonicalize,
-}
-
-impl FileKind {
-    /// The primitive that raises this kind of operation, which its error names.
-    pub fn primitive(self) -> &'static str {
-        match self {
-            FileKind::Sync => "file/sync",
-            FileKind::Stat { follow: true } => "file/stat",
-            FileKind::Stat { follow: false } => "file/lstat",
-            FileKind::Size => "file/size",
-            FileKind::List => "file/ls",
-            FileKind::Mkdir { parents: false } => "file/mkdir",
-            FileKind::Mkdir { parents: true } => "file/mkdir-all",
-            FileKind::Delete => "file/delete",
-            FileKind::DeleteDir { recursive: false } => "file/delete-dir",
-            FileKind::DeleteDir { recursive: true } => "file/delete-dir-all",
-            FileKind::Rename => "file/rename",
-            FileKind::MakeTempDir => "file/mktempdir",
-            FileKind::Probe(PathTest::Exists) => "path/exists?",
-            FileKind::Probe(PathTest::File) => "path/file?",
-            FileKind::Probe(PathTest::Dir) => "path/dir?",
-            FileKind::Canonicalize => "path/canonicalize",
-        }
+impl PathTest {
+    /// Whether the test asks `faccessat(2)` rather than reading a stat.
+    pub fn asks_access(self) -> bool {
+        matches!(
+            self,
+            PathTest::Readable | PathTest::Writable | PathTest::Executable
+        )
     }
 }
 
 impl FileOp {
-    /// The kind of answer this operation's completion builds.
-    pub fn kind(&self) -> FileKind {
-        match self {
-            FileOp::Sync { .. } => FileKind::Sync,
-            FileOp::Stat { follow, .. } => FileKind::Stat { follow: *follow },
-            FileOp::Size { .. } => FileKind::Size,
-            FileOp::List { .. } => FileKind::List,
-            FileOp::Mkdir { parents, .. } => FileKind::Mkdir { parents: *parents },
-            FileOp::Delete { .. } => FileKind::Delete,
-            FileOp::DeleteDir { recursive, .. } => FileKind::DeleteDir {
-                recursive: *recursive,
-            },
-            FileOp::Rename { .. } => FileKind::Rename,
-            FileOp::MakeTempDir { .. } => FileKind::MakeTempDir,
-            FileOp::Probe { test, .. } => FileKind::Probe(*test),
-            FileOp::Canonicalize { .. } => FileKind::Canonicalize,
+    /// Make the directory `path` with `mode`, and its missing parents with it
+    /// when `parents` holds.
+    pub fn mkdir(path: impl Into<String>, parents: bool, mode: Mode) -> FileOp {
+        FileOp::Mkdir {
+            path: path.into(),
+            parents,
+            mode,
         }
     }
 
-    /// The path the operation names, which its error reports: for a rename,
-    /// the file it moves from, and for a temporary directory, the root it
-    /// makes one under.
+    /// The path the operation names, which its error reports: for a rename or
+    /// a link, the file it moves from or names again; for a symlink, the link;
+    /// and for a temporary entry, the root it makes one under.
     pub fn path(&self) -> &str {
         match self {
             FileOp::Sync { path }
@@ -130,9 +139,18 @@ impl FileOp {
             | FileOp::Delete { path }
             | FileOp::DeleteDir { path, .. }
             | FileOp::Probe { path, .. }
-            | FileOp::Canonicalize { path } => path,
-            FileOp::Rename { from, .. } => from,
-            FileOp::MakeTempDir { root } => root,
+            | FileOp::Canonicalize { path }
+            | FileOp::Chmod { path, .. }
+            | FileOp::Chown { path, .. }
+            | FileOp::SetTimes { path, .. }
+            | FileOp::Truncate { path, .. }
+            | FileOp::ReadLink { path }
+            | FileOp::Mkfifo { path, .. }
+            | FileOp::CreateNew { path, .. }
+            | FileOp::Statvfs { path } => path,
+            FileOp::Rename { from, .. } | FileOp::Link { from, .. } => from,
+            FileOp::Symlink { link, .. } => link,
+            FileOp::MakeTempDir { root } | FileOp::MakeTemp { root } => root,
         }
     }
 
@@ -140,7 +158,7 @@ impl FileOp {
     /// enter (docs/impl/io/cancel.md). A sync opens its path non-blocking, and
     /// `fsync(2)` waits on nothing outside this process. A walk takes one
     /// blocking call per entry or path component, and a stop pipe from `hub`
-    /// that it checks before each. Every other operation is one blocking call
+    /// that it checks before each. Every other operation is one blocking step
     /// that no stop pipe reaches.
     pub(in crate::io) fn bounds(
         &self,
@@ -165,7 +183,18 @@ impl FileOp {
             }
             | FileOp::Rename { .. }
             | FileOp::MakeTempDir { .. }
-            | FileOp::Probe { .. } => Bounds::uninterruptible(),
+            | FileOp::MakeTemp { .. }
+            | FileOp::Probe { .. }
+            | FileOp::Chmod { .. }
+            | FileOp::Chown { .. }
+            | FileOp::SetTimes { .. }
+            | FileOp::Truncate { .. }
+            | FileOp::Symlink { .. }
+            | FileOp::Link { .. }
+            | FileOp::ReadLink { .. }
+            | FileOp::Mkfifo { .. }
+            | FileOp::CreateNew { .. }
+            | FileOp::Statvfs { .. } => Bounds::uninterruptible(),
         }
     }
 }

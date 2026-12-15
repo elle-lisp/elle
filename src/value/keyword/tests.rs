@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-15
 //! Tests for keyword identity: the FNV-1a name hash, and the vocabulary that
 //! spells every keyword the runtime mints.
 //!
@@ -279,6 +279,12 @@ fn vocabulary_covers_accessor_mint_sites() {
         WatchEventKind::Rename,
     ] {
         spellings.push(("WatchEventKind", k.as_keyword().to_string()));
+    }
+
+    // The keys of the struct `file/statvfs` answers, which its record names.
+    let any = crate::io::request::StatvfsRecord::decode(&[0; 72]).expect("a zeroed record");
+    for (key, _) in any.fields() {
+        spellings.push(("StatvfsRecord", key.to_string()));
     }
 
     // The trace set `(vm/config)` hands back, whose keys `--trace` admits only

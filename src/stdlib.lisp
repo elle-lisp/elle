@@ -2076,8 +2076,9 @@
 
 (defn file/copy [from to]
   "Copy the file at from to to, in 64 KiB chunks, and answer true. from may be
-   a fifo. to takes the permission bits port/open gives a new file. An open
-   that fails raises :io-error, whose :path names the file it failed on."
+   a fifo. to then takes the read, write and execute bits of from, set past
+   the umask; setuid, setgid and sticky stay behind. An open that fails
+   signals :io-error, whose :path names the file it failed on."
   (file-string "file/copy" from)
   (file-string "file/copy" to)
   (with src (port/open-bytes from :read) port/close
@@ -2086,7 +2087,7 @@
         (while chunk
           (port/write dst chunk)
           (assign chunk (port/read src 65536))))))
-  true)
+  (file/chmod to (bit/and (get (file/stat from) :permissions) 0o777)))
 
 ;; ── Spawn ───────────────────────────────────────────────────────────
 

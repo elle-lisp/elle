@@ -1,27 +1,25 @@
-// audited: 2026-11-20
+// audited: 2026-12-15
 //! The operations a pool worker runs on a file named by its path, and what each reports.
 //!
 //! docs/impl/io/platforms.md
 //! docs/impl/io/cancel.md
 
+use super::attrs::{self, done};
 use super::{canon, meta, walk, Bounds, OpBound};
 use crate::io::request::FileOp;
 
 /// Run `op` to its result: a code of 0 or more and the bytes it answers with,
 /// or `-errno` and the text of the error, which the completion reports. The
-/// metadata operations run in `meta`, and the four that walk in `walk` and
+/// metadata reads run in `meta`, the changes to permissions, owners, times,
+/// links and new entries in `attrs`, and the four that walk in `walk` and
 /// `canon`.
 ///
 /// A walk asks `bounds` before each step whether to stop. Every other
-/// operation but a sync is one blocking call, which nothing interrupts; the
+/// operation but a sync is one blocking step, which nothing interrupts; the
 /// submission says so with `Bounds::uninterruptible`.
 pub(super) fn run(op: FileOp, bounds: Bounds) -> (i32, Vec<u8>) {
     let bound = OpBound::detached(bounds);
     let stop = &mut || bound.stopped();
-    let done = |r: std::io::Result<()>| match r {
-        Ok(()) => (0, Vec::new()),
-        Err(e) => failed(&e),
-    };
     match op {
         FileOp::Sync { path } => match std::ffi::CString::new(path) {
             Ok(path) => sync(&path),
@@ -33,11 +31,13 @@ pub(super) fn run(op: FileOp, bounds: Bounds) -> (i32, Vec<u8>) {
         FileOp::Mkdir {
             path,
             parents: false,
-        } => done(std::fs::create_dir(&path)),
+            mode,
+        } => done(attrs::mkdir(&path, mode)),
         FileOp::Mkdir {
             path,
             parents: true,
-        } => walk::make_dirs(&path, stop),
+            mode,
+        } => walk::make_dirs(&path, mode, stop),
         FileOp::Delete { path } => done(std::fs::remove_file(&path)),
         FileOp::DeleteDir {
             path,
@@ -51,6 +51,25 @@ pub(super) fn run(op: FileOp, bounds: Bounds) -> (i32, Vec<u8>) {
         FileOp::MakeTempDir { root } => meta::make_temp_dir(&root, &meta::TEMP_COUNTER),
         FileOp::Probe { path, test } => meta::probe(&path, test),
         FileOp::Canonicalize { path } => canon::canonicalize(&path, stop),
+        FileOp::MakeTemp { root } => meta::make_temp_file(&root, &meta::TEMP_COUNTER),
+        FileOp::Chmod { path, mode } => attrs::chmod(&path, mode),
+        FileOp::Chown {
+            path,
+            owner,
+            follow,
+        } => attrs::chown(&path, owner, follow),
+        FileOp::SetTimes {
+            path,
+            accessed,
+            modified,
+        } => attrs::set_times(&path, accessed, modified),
+        FileOp::Truncate { path, len } => attrs::truncate(&path, len),
+        FileOp::Symlink { target, link } => done(std::os::unix::fs::symlink(&target, &link)),
+        FileOp::Link { from, to } => done(std::fs::hard_link(&from, &to)),
+        FileOp::ReadLink { path } => attrs::read_link(&path),
+        FileOp::Mkfifo { path, mode } => attrs::mkfifo(&path, mode),
+        FileOp::CreateNew { path, mode } => done(attrs::create_new(&path, mode)),
+        FileOp::Statvfs { path } => attrs::statvfs(&path),
     }
 }
 
