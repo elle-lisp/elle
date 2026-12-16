@@ -1,6 +1,6 @@
 # Sending a region: the parcel
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-12-16 -->
 
 What a parcel holds, how a store detaches a sealed region into one, and how
 another store attaches it.
@@ -36,8 +36,8 @@ A parcel is `Send` by this argument, which the `unsafe impl` states:
 - No object in those pages owns memory outside them, which the detach checks.
 - Every carried object is `Send` by its own type.
 
-Dropping a parcel unmaps its pages and drops its carried entries. No destructor
-runs, because its pages hold none.
+Dropping a parcel discards its pages ([the page cache](../region/pagecache.md))
+and drops its carried entries. No destructor runs, because its pages hold none.
 
 ## Seal
 
@@ -134,8 +134,8 @@ A region enters a heap when an allocation materializes it or an attach builds
 it, and it leaves by a free, a detach or the teardown. So across a window that
 tears nothing down, the change in `arena/region-count` is the regions
 materialized, plus `attaches`, less `region-frees` and `detaches`. The
-`mapped_bytes` gauge counts a page once from its mapping to its unmapping,
-whichever thread holds it.
+`mapped_bytes` gauge counts each backing mapping from its map to its unmap,
+whichever thread holds its pages.
 
 ## Where the code lands
 

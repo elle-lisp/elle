@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-16
 //! Primitive registration: the canonical table list, the name and id indexes
 //! over it, and the startup pass that installs every def into a VM.
 //!
@@ -24,6 +24,7 @@ use super::{
 pub(crate) static ALL_TABLES: &[&[PrimitiveDef]] = &[
     allocator::PRIMITIVES,
     arena::PRIMITIVES,
+    arena::mappings::PRIMITIVES,
     arena::reclaim::PRIMITIVES,
     arena::traffic::PRIMITIVES,
     arithmetic::PRIMITIVES,
