@@ -1,17 +1,17 @@
-// audited: 2026-11-29
-//! A parcel's pages are mapped once: a move maps and unmaps none, and a parcel nobody attaches unmaps them.
+// audited: 2026-12-16
+//! A parcel's pages move with no new mapping, and a backing mapping goes when its last page does.
 //!
 //! docs/impl/send/parcel.md
+//! docs/impl/region/pagecache.md
 //!
-//! Its own binary: `mapped_bytes` is one process-wide counter, and a test
-//! that allocates region pages beside these would move it.
+//! Tests that allocate region pages must share one lock in this binary.
 //
-// Every heap here is fresh, so its page pool caches nothing and each page a
-// seal claims is a fresh mapping. The counter-factual is a move that copies at
-// the receiver: the attach would then map as many bytes again.
+// The list is large enough that sealing it claims standalone pages even if
+// the smaller pages can fit in the source heap's existing slabs. The attach
+// would map more bytes if it copied the list at the receiver.
 
 use elle::image::Parcel;
-use elle::value::fiberheap::{mapped_bytes, FiberHeap};
+use elle::value::fiberheap::{mapped_bytes, mapping_count, FiberHeap};
 use elle::value::{HeapObject, Pair, Value};
 use elle::SymbolTable;
 
@@ -63,8 +63,29 @@ fn a_parcel_nobody_attaches_unmaps_its_pages() {
     let mut src = FiberHeap::new();
     let root = long_list(&mut src, 20_000);
     let base = mapped_bytes();
+    let base_count = mapping_count();
     let parcel = Parcel::seal(&mut src, &SymbolTable::new(), root).expect("the seal");
     assert!(mapped_bytes() > base, "the seal mapped no page");
+    assert!(mapping_count() > base_count);
     drop(parcel);
     assert_eq!(mapped_bytes(), base, "the dropped parcel left pages mapped");
+    assert_eq!(mapping_count(), base_count);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn the_last_slab_slot_releases_one_backing_mapping() {
+    let _gauge = GAUGE.lock().unwrap_or_else(|e| e.into_inner());
+    let base = mapping_count();
+    let mut heap = FiberHeap::new();
+    for i in 0..2 {
+        let region = heap.new_runtime_region();
+        let _ = heap.alloc_in_region(
+            HeapObject::Pair(Pair::new(Value::int(i), Value::NIL)),
+            region,
+        );
+        assert_eq!(mapping_count(), base + 1);
+    }
+    drop(heap);
+    assert_eq!(mapping_count(), base);
 }
