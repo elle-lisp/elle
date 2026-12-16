@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-16
 //! Per-instance heap ownership.
 //!
 //! docs/impl/region/model.md
@@ -44,13 +44,17 @@ pub fn dump_page_hist() {
     pagepool::dump_page_hist();
 }
 
-/// Bytes the process's region page pools hold from the OS right now — every
-/// thread's, not just this one's: raised by each `mmap`, lowered by each
-/// `munmap`, so a thread that ends without giving its heap back shows up here.
-/// Guarded pages (`--trace=guardfree`) keep their mapping on purpose and stay
-/// counted.
+/// Bytes in the backing mappings of every region page pool in the process.
+/// Includes retained slab padding, cached pages, and guarded pages.
 pub fn mapped_bytes() -> u64 {
     pagepool::mapped_bytes()
+}
+
+/// Current backing mappings of every region page pool in the process.
+/// Counts each slab and each standalone page, including hydrated image pages,
+/// once. Guarded mappings stay counted. This does not count OS VMAs.
+pub fn mapping_count() -> u64 {
+    pagepool::mapping_count()
 }
 
 /// Tracks objects allocated by a single `with-allocator` invocation.

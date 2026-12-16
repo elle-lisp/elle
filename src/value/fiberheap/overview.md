@@ -1,6 +1,6 @@
 # fiberheap
 
-<!-- audited: 2026-12-07 -->
+<!-- audited: 2026-12-16 -->
 
 The per-VM heap: the physical region allocator, its page cache, and the two ways a region is reclaimed.
 
@@ -35,7 +35,7 @@ is reclaimed.
 
 | Module | Role |
 |--------|------|
-| [mod.rs](mod.rs) | `FiberHeap`: the store, the counts, and the instance's own trait tables, root region and code holds |
+| [mod.rs](mod.rs) | `FiberHeap`: instance state and the public backing gauges for [all page pools](../../../docs/impl/region/pagecache.md) |
 | [region.rs](region.rs) | The `FiberHeap` methods that allocate into, count, adopt and inspect the store |
 | [custom.rs](custom.rs) | The `with-allocator` stack, and the teardown `clear` and `Drop` share |
 | [dropsafety.rs](dropsafety.rs) | The three per-tag tables: which variants need `Drop`, which hold `Value`s, and which own memory outside their pages, which a detach refuses |

@@ -1,13 +1,12 @@
-// audited: 2026-12-07
-//! Per-thread page cache for region allocation.
+// audited: 2026-12-16
+//! Per-heap page cache for region allocation.
 //!
 //! docs/impl/region/model.md
 //! docs/impl/region/pagecache.md
 //!
-//! `PagePool` caches mmap'd pages organized by size class. When a region
-//! needs a new page, it claims one from the pool (or mmaps fresh). When a
-//! region is freed, its pages return to the pool, and `PageCache` decides
-//! which of them the pool keeps.
+//! `PagePool` caches pages by size class. A cache miss takes a slot from a
+//! slab on Linux for small pages, or maps a standalone page. `PageCache`
+//! decides which pages to keep when the region frees.
 //!
 //! A page moves between a region and the cache untouched, in both directions:
 //! no system call, no byte read or written, because the claimant stamps the
@@ -19,29 +18,29 @@
 mod cache;
 mod hist;
 mod page;
+#[cfg(target_os = "linux")]
+mod slab;
 
 use cache::PageCache;
 pub(crate) use hist::dump_page_hist;
 use hist::record_claim;
 #[cfg(test)]
 use page::Trim;
-pub(crate) use page::{mapped_bytes, MmapPage};
+pub(crate) use page::{mapped_bytes, mapping_count, MmapPage};
+#[cfg(target_os = "linux")]
+use std::sync::Arc;
 
 /// The smallest base page this runtime uses, and the floor
 /// `--region-page-size` applies. No supported host reports an OS page below
 /// this.
 const MIN_BASE_PAGE: usize = 4096;
 
-/// The OS base page size — the smallest region page and the unit that `mmap`,
-/// `munmap`, `mprotect`, and RSS accounting all work in. Region pages never go
-/// below this: a sub-page "page" would still cost a full OS page (no RSS win),
-/// and would break per-region `munmap` and the guardfree `mprotect` (both
-/// OS-page-granular). Size classes are powers-of-two multiples of it.
+/// The OS base page size, which is the unit for mapping, discarding, and
+/// protecting memory. Each size class is a power-of-two multiple of this size.
+/// `cached_bytes` counts cached slots, and [`mapped_bytes`] counts complete
+/// mappings. Both count only whole OS pages.
 ///
-/// Asked of the OS once and cached. Both accounting gauges the pool keeps
-/// (`cached_bytes` and [`mapped_bytes`]) count the length a page records, so
-/// that length has to be the length the kernel charges — see
-/// docs/impl/region/model.md.
+/// Asked of the OS once and cached.
 pub(crate) fn base_page() -> usize {
     static BASE: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     *BASE.get_or_init(|| derive_base_page(unsafe { libc::sysconf(libc::_SC_PAGESIZE) }))
@@ -138,7 +137,7 @@ const NUM_CLASSES: usize = 11;
 pub(crate) struct PoolCounters {
     /// Pages handed out by `claim`, fresh mappings and recycled pages alike.
     claims: u64,
-    /// Claims served from a free list instead of a fresh `mmap`.
+    /// Claims served from the cache instead of the backing allocator.
     recycles: u64,
     /// The bytes of the pages `claim` handed out.
     bytes: u64,
@@ -162,13 +161,15 @@ impl PoolCounters {
     }
 }
 
-/// Per-thread page cache.
+/// One heap's page cache.
 ///
 /// Caches pages by size class for reuse across region lifetimes.
 pub(crate) struct PagePool {
     /// The released pages kept for reuse, within a budget that grows from
     /// `--page-pool-max` to `--page-pool-ceiling`.
     cache: PageCache,
+    #[cfg(target_os = "linux")]
+    slabs: Arc<slab::Slabs>,
     /// Initial page size for new regions (CLI: --region-page-size).
     initial_page_size: usize,
     /// Live traffic counters. See [`PoolCounters`].
@@ -186,6 +187,8 @@ impl PagePool {
     pub fn growing(initial_page_size: usize, budget: std::ops::RangeInclusive<usize>) -> Self {
         PagePool {
             cache: PageCache::new(budget),
+            #[cfg(target_os = "linux")]
+            slabs: Arc::default(),
             initial_page_size,
             counters: PoolCounters::default(),
         }
@@ -216,13 +219,13 @@ impl PagePool {
 
     /// Claim a page of exactly `size` bytes.
     ///
-    /// Pops from the free list if available (O(1)), otherwise mmaps fresh. A
-    /// fresh mapping is zero; a recycled page holds whatever its last region
+    /// Pops from the free list if available. Otherwise, the backing allocator
+    /// supplies a zero-filled page. A recycled page holds whatever its last region
     /// wrote, because the claimant writes every slot before anything reads it
     /// (docs/impl/region/model.md). So a recycled page costs a free-list pop:
     /// no system call for it, no page byte touched, and no fault on memory
     /// that is already resident. The claim that ends a decay interval also
-    /// unmaps the stale pages of every class. The caller stamps the header,
+    /// discards the stale pages of every class. The caller stamps the header,
     /// which until then still carries the dead region's stamp.
     pub fn claim(&mut self, size: usize) -> MmapPage {
         let size = size.next_power_of_two().max(base_page());
@@ -234,6 +237,10 @@ impl PagePool {
             // Nothing to do to the page: the caller stamps the header and
             // writes every slot it hands out.
             return page;
+        }
+        #[cfg(target_os = "linux")]
+        if size <= slab::MAX_PAGE && !crate::config::get().has_trace("guardfree") {
+            return self.slabs.claim(size).expect("pagepool: mmap slab failed");
         }
         MmapPage::new(size).expect("pagepool: mmap failed")
     }
@@ -248,16 +255,14 @@ impl PagePool {
     /// read through a pointer that outlived its region finds zeros and detonates
     /// at the deref instead of returning the dead region's bytes.
     ///
-    /// A page the cache refuses is munmapped, and is never scrubbed: `munmap`
-    /// erases the work, and an unmapped address faults on its own.
+    /// A page the cache refuses goes to the backing allocator without scrubbing.
     pub fn release(&mut self, page: MmapPage, dirty: PageDirty) {
         if crate::value::fiberheap::freelog::guard_armed() {
             page.guard_and_leak();
             return;
         }
-        if page.file_backed {
-            // A hydrated image page: never cached, never recycled — drop
-            // unmaps it (see `MmapPage::file_backed`).
+        if page.is_file_backed() {
+            // Hydrated image pages go straight to Drop.
             return;
         }
         let class = size_class(page.len().next_power_of_two().max(base_page()));

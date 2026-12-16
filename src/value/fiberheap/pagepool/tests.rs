@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-16
 //! Unit tests for the page pool: page classes, alignment, the cache bound, and a recycle that writes nothing.
 //!
 //! docs/impl/region/model.md
@@ -9,6 +9,8 @@ use super::*;
 mod budget;
 mod decay;
 mod growth;
+#[cfg(target_os = "linux")]
+mod mappings;
 
 /// The host's page size, asked of the OS here rather than taken from the module
 /// under test — the independent expectation the ladder must agree with.
@@ -224,7 +226,7 @@ fn cache_limit_drops_excess() {
     pool.release(p1, d1);
     pool.release(p2, d2);
     assert_eq!(pool.cached_bytes(), cap);
-    // Third release exceeds limit → dropped (munmapped)
+    // Third release exceeds the limit and drops the page
     pool.release(p3, d3);
     assert_eq!(pool.cached_bytes(), cap);
 }
