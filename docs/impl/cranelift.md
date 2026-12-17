@@ -1,6 +1,6 @@
 # Cranelift
 
-<!-- audited: 2026-11-21 -->
+<!-- audited: 2026-12-17 -->
 
 The JIT and the WASM backend share one Cranelift code generator, which every build compiles optimized.
 
@@ -46,9 +46,9 @@ they share the one `regalloc2` the union of their requirements allows, so the
 JIT every default build runs gets its register allocator chosen by the WASM
 tier's pin.
 
-The two pins therefore move together. `wasmtime 49` carries Cranelift 0.136,
+The two pins therefore move together. `wasmtime 51` carries Cranelift 0.138,
 and `Cargo.toml` pins `cranelift-codegen`, `-frontend`, `-module`, `-jit`, and
-`-native` at 0.136 to match. Raising `wasmtime` means raising the JIT's
+`-native` at 0.138 to match. Raising `wasmtime` means raising the JIT's
 Cranelift in the same change, which is a code change and not only a manifest
 one. Each Cranelift line has changed a builder call the translator makes
 ([jit.md](jit.md)).
