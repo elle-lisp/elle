@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-12-17
 // Every committed lockfile holds one Cranelift, one regalloc2 and each advised
 // crate at its floor, and each variant's Cranelift is the root's.
 //
@@ -117,11 +117,17 @@ const fn floor(
 
 /// One row per crate `cargo audit` has named with a fixed release. When the
 /// audit names a newer fix, raise the row in the same change as the lock.
-const FLOORS: [Floor; 6] = [
+const FLOORS: [Floor; 8] = [
     floor(
         "wasmtime",
-        (49, 0, 6),
-        "RUSTSEC-2026-0422 to -0424, -0566 to -0573",
+        (51, 0, 1),
+        "RUSTSEC-2026-0422 to -0424, -0566 to -0573, -0633 to -0643, -0646 to -0648",
+    ),
+    floor("serde_json", (1, 0, 157), "RUSTSEC-2026-0649, -0650, -0659"),
+    floor(
+        "pin-project-lite",
+        (0, 2, 19),
+        "0.2.17 and 0.2.18 are yanked",
     ),
     floor("zstd", (0, 13, 4), "RUSTSEC-2026-0391"),
     floor("zstd-safe", (7, 4, 0), "RUSTSEC-2026-0395 to -0406"),
