@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-15
 //! IoRequest — typed I/O request descriptors.
 //!
 //! Stream primitives build IoRequest values and yield them via SIG_IO.
@@ -15,16 +15,20 @@ use std::time::Duration;
 mod bound;
 mod buffer;
 mod file;
+mod mode;
 mod process;
 mod socket;
 mod spawn;
 mod stat;
+mod statvfs;
 
 pub use bound::Bound;
 pub use file::{FileKind, FileOp, PathTest};
+pub use mode::{Mode, Owner, Stamp};
 pub use socket::*;
 pub use spawn::*;
 pub use stat::{FileType, StatRecord};
+pub use statvfs::StatvfsRecord;
 // The in-place buffer helpers, the process handle and its usage are
 // crate-internal, and are re-exported here so a caller names each as
 // `crate::io::request::<Item>`.

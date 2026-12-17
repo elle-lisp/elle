@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-12-15
 //! A file operation on the ring: the opcodes each takes, and its first SQE.
 //!
 //! docs/impl/io/platforms.md
@@ -6,7 +6,7 @@
 
 use super::*;
 use crate::io::pending::stage::FileStage;
-use crate::io::request::FileOp;
+use crate::io::request::{FileOp, Mode};
 use io_uring::{opcode, squeue, types};
 
 mod after;
@@ -15,16 +15,17 @@ pub(super) use after::after;
 /// What a stat asks `statx(2)` for, which is what std's metadata asks for.
 const STAT_MASK: u32 = libc::STATX_BASIC_STATS | libc::STATX_BTIME;
 
-/// The mode a new directory takes before the umask, as `create_dir` gives it.
-const DIR_MODE: libc::mode_t = 0o777;
-
-/// The opcodes `op` takes on the ring, or `None` for a walk, which has none.
+/// The opcodes `op` takes on the ring, or `None` for a walk or a call
+/// io_uring lacks, which have none.
 pub(super) fn opcodes(op: &FileOp) -> Option<&'static [u8]> {
     Some(match op {
+        FileOp::Probe { test, .. } if test.asks_access() => return None,
         FileOp::Stat { .. } | FileOp::Size { .. } | FileOp::Probe { .. } => &[opcode::Statx::CODE],
         FileOp::Mkdir { parents: false, .. } | FileOp::MakeTempDir { .. } => {
             &[opcode::MkDirAt::CODE]
         }
+        FileOp::Symlink { .. } => &[opcode::SymlinkAt::CODE],
+        FileOp::Link { .. } => &[opcode::LinkAt::CODE],
         FileOp::Delete { .. }
         | FileOp::DeleteDir {
             recursive: false, ..
@@ -40,7 +41,16 @@ pub(super) fn opcodes(op: &FileOp) -> Option<&'static [u8]> {
         | FileOp::DeleteDir {
             recursive: true, ..
         }
-        | FileOp::Canonicalize { .. } => return None,
+        | FileOp::Canonicalize { .. }
+        | FileOp::MakeTemp { .. }
+        | FileOp::Chmod { .. }
+        | FileOp::Chown { .. }
+        | FileOp::SetTimes { .. }
+        | FileOp::Truncate { .. }
+        | FileOp::ReadLink { .. }
+        | FileOp::Mkfifo { .. }
+        | FileOp::CreateNew { .. }
+        | FileOp::Statvfs { .. } => return None,
     })
 }
 
@@ -67,14 +77,40 @@ pub(crate) fn submit_uring_file(
                 op.kind().primitive()
             ))
         }
+        FileOp::Probe { test, .. } if test.asks_access() => {
+            return Err(format!("{}: no ring form", op.kind().primitive()))
+        }
+        FileOp::MakeTemp { .. }
+        | FileOp::Chmod { .. }
+        | FileOp::Chown { .. }
+        | FileOp::SetTimes { .. }
+        | FileOp::Truncate { .. }
+        | FileOp::ReadLink { .. }
+        | FileOp::Mkfifo { .. }
+        | FileOp::CreateNew { .. }
+        | FileOp::Statvfs { .. } => return Err(format!("{}: no ring form", op.kind().primitive())),
         FileOp::Stat { path, follow } => stat(buf, path, *follow),
         FileOp::Size { path } | FileOp::Probe { path, .. } => stat(buf, path, true),
-        FileOp::Mkdir { path, .. } => (FileStage::Whole, mkdir(place(buf, &[path])[0])),
+        FileOp::Mkdir { path, mode, .. } => {
+            (FileStage::Whole, mkdir(place(buf, &[path])[0], *mode))
+        }
         FileOp::MakeTempDir { root } => {
             let stage = FileStage::temp_dir(root);
             let making = stage.making().expect("a temporary directory names its try");
             let at = place(buf, &[making]);
-            (stage, mkdir(at[0]))
+            (stage, mkdir(at[0], Mode::PRIVATE_DIR))
+        }
+        FileOp::Symlink { target, link } => {
+            let at = place(buf, &[target, link]);
+            let cwd = types::Fd(libc::AT_FDCWD);
+            let entry = opcode::SymlinkAt::new(cwd, at[0], at[1]).build();
+            (FileStage::Whole, entry)
+        }
+        FileOp::Link { from, to } => {
+            let at = place(buf, &[from, to]);
+            let cwd = types::Fd(libc::AT_FDCWD);
+            let entry = opcode::LinkAt::new(cwd, at[0], cwd, at[1]).build();
+            (FileStage::Whole, entry)
         }
         FileOp::Delete { path } => (FileStage::Whole, unlink(place(buf, &[path])[0], 0)),
         FileOp::DeleteDir { path, .. } => {
@@ -122,10 +158,10 @@ fn stat(buf: &mut Vec<u8>, path: &str, follow: bool) -> (FileStage, squeue::Entr
     (stage, entry)
 }
 
-/// The SQE that makes the directory at `path`.
-fn mkdir(path: *const libc::c_char) -> squeue::Entry {
+/// The SQE that makes the directory at `path` with `mode`, less the umask.
+fn mkdir(path: *const libc::c_char, mode: Mode) -> squeue::Entry {
     opcode::MkDirAt::new(types::Fd(libc::AT_FDCWD), path)
-        .mode(DIR_MODE)
+        .mode(mode.bits() as libc::mode_t)
         .build()
 }
 

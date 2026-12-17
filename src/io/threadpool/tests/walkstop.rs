@@ -1,11 +1,11 @@
-// audited: 2026-11-20
+// audited: 2026-12-15
 //! A file walk a stop ends: before its first step through the hub, and between two steps when its check says so.
 //!
 //! docs/impl/io/cancel.md
 
 use super::super::*;
 use super::super::{canon, walk};
-use crate::io::request::FileOp;
+use crate::io::request::{FileOp, Mode};
 use crate::scratch::ScratchDir;
 
 /// Submit `op` with its stop already written, and answer the code it reports.
@@ -70,10 +70,7 @@ fn a_stop_written_first_ends_each_walk_before_its_first_step() {
     assert_eq!(names(&format!("{tree}/sub")), vec!["leaf"]);
 
     let deep = dir.join_str("a/b/c");
-    let mkdir = FileOp::Mkdir {
-        path: deep,
-        parents: true,
-    };
+    let mkdir = FileOp::mkdir(deep, true, Mode::DIR);
     assert_eq!(stopped_first(31, mkdir), -libc::ECANCELED, "a mkdir-all");
     assert!(
         !std::path::Path::new(&dir.join_str("a")).exists(),
@@ -152,7 +149,7 @@ fn a_mkdir_all_stops_between_two_components_and_keeps_what_it_made() {
             run += 1;
             dir.join_str(&format!("r{run}/a/b/c/d/e"))
         },
-        walk::make_dirs,
+        |path, stop| walk::make_dirs(path, Mode::DIR, stop),
         |deep| {
             assert!(!std::path::Path::new(deep).exists(), "{deep} is not made");
             let root = deep.trim_end_matches("/a/b/c/d/e");

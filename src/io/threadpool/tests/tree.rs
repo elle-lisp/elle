@@ -1,10 +1,10 @@
-// audited: 2026-11-20
+// audited: 2026-12-15
 //! What a pool worker's tree delete and mkdir-all leave on disk: what `std` leaves, and never a symlink's target removed.
 //!
 //! docs/io/files.md
 
 use super::file::run_file_op;
-use crate::io::request::FileOp;
+use crate::io::request::{FileOp, Mode};
 use crate::scratch::ScratchDir;
 use std::path::Path;
 
@@ -143,13 +143,7 @@ fn a_mkdir_all_answers_and_makes_what_std_does() {
             }
         };
         let want = code(std::fs::create_dir_all(path(&twins[0])));
-        let (got, _) = run_file_op(
-            41,
-            FileOp::Mkdir {
-                path: path(&twins[1]),
-                parents: true,
-            },
-        );
+        let (got, _) = run_file_op(41, FileOp::mkdir(path(&twins[1]), true, Mode::DIR));
         assert_eq!(got, want, "{case:?}: the code");
         assert_eq!(
             tree(twins[1].as_str()),

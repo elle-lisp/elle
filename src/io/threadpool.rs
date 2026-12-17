@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-15
 //! The thread-pool backend: the operations a worker runs, and the one channel
 //! every worker reports through.
 //!
@@ -260,6 +260,7 @@ mod pool;
 pub(in crate::io) use pool::DEFAULT_KEEPALIVE;
 use pool::{Job, WorkerPool};
 
+mod attrs;
 mod canon;
 mod child;
 mod event;

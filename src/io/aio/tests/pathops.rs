@@ -1,4 +1,4 @@
-//! audited: 2026-11-20
+//! audited: 2026-12-15
 //! File operations by path on both platforms: the id each completes under, its answer, and the error that names the path.
 //!
 //! docs/impl/io/platforms.md
@@ -14,7 +14,8 @@ pub(super) enum Answer {
     List(Vec<String>),
     Bool(bool),
     Int(i64),
-    /// A stat struct, each of [`STAT_KEYS`] it holds beside its printed value.
+    /// A stat or a statvfs struct, each of [`STAT_KEYS`] and
+    /// [`STATVFS_KEYS`] it holds beside its printed value.
     Struct(std::collections::BTreeMap<&'static str, String>),
     Nil,
 }
@@ -39,6 +40,19 @@ pub(super) const STAT_KEYS: [&str; 18] = [
     "readonly",
     "size",
     "uid",
+];
+
+/// Every key a statvfs struct holds.
+pub(super) const STATVFS_KEYS: [&str; 9] = [
+    "block-size",
+    "blocks",
+    "blocks-available",
+    "blocks-free",
+    "files",
+    "files-available",
+    "files-free",
+    "name-max",
+    "readonly",
 ];
 
 fn text(v: Value) -> String {
@@ -66,6 +80,7 @@ fn answer(v: Value) -> Answer {
         return Answer::Struct(
             STAT_KEYS
                 .iter()
+                .chain(STATVFS_KEYS.iter())
                 .filter_map(|k| {
                     sorted_struct_get(entries, &TableKey::keyword(k)).map(|v| (*k, shown(*v)))
                 })

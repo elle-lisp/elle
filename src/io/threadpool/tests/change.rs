@@ -1,4 +1,4 @@
-// audited: 2026-11-17
+// audited: 2026-12-15
 //! What a pool worker reports for a change to a path's metadata, a temporary directory's name, and a missing path.
 //!
 //! docs/io/files.md
@@ -6,7 +6,7 @@
 use super::super::meta::{make_temp_dir, temp_candidate};
 use super::file::run_file_op;
 use super::meta::ok;
-use crate::io::request::FileOp;
+use crate::io::request::{FileOp, Mode};
 use crate::scratch::ScratchDir;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -14,31 +14,19 @@ use std::sync::atomic::{AtomicU64, Ordering};
 fn a_mkdir_makes_one_level_and_a_mkdir_all_makes_every_level() {
     let dir = ScratchDir::new("tp-mkdir");
     let one = dir.join_str("one");
-    ok(FileOp::Mkdir {
-        path: one.clone(),
-        parents: false,
-    });
+    ok(FileOp::mkdir(one.clone(), false, Mode::DIR));
     assert!(std::path::Path::new(&one).is_dir());
-    let again = FileOp::Mkdir {
-        path: one,
-        parents: false,
-    };
+    let again = FileOp::mkdir(one, false, Mode::DIR);
     assert_eq!(run_file_op(1, again).0, -libc::EEXIST);
 
     let deep = dir.join_str("a/b/c");
-    let shallow = FileOp::Mkdir {
-        path: deep.clone(),
-        parents: false,
-    };
+    let shallow = FileOp::mkdir(deep.clone(), false, Mode::DIR);
     assert_eq!(
         run_file_op(1, shallow).0,
         -libc::ENOENT,
         "no parent, no mkdir"
     );
-    ok(FileOp::Mkdir {
-        path: deep.clone(),
-        parents: true,
-    });
+    ok(FileOp::mkdir(deep.clone(), true, Mode::DIR));
     assert!(std::path::Path::new(&deep).is_dir());
 }
 

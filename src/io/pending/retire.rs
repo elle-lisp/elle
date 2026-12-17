@@ -1,5 +1,5 @@
-// audited: 2026-11-20
-//! What an entry gives back when nobody will read its result: buffers, descriptors, a directory, a kernel's record.
+// audited: 2026-12-15
+//! What an entry gives back when nobody will read its result: buffers, descriptors, a temporary entry, a kernel's record.
 //!
 //! docs/impl/io/cancel.md
 //! docs/impl/io/inflight.md
@@ -11,14 +11,14 @@ use crate::io::request::FileKind;
 impl PendingOp {
     /// Give back everything this operation owns, without building a value for
     /// it. That is the pooled buffer, a descriptor the completion would have
-    /// wrapped in a port, the directory a temporary-directory operation made,
+    /// wrapped in a port, the directory or file a temporary operation made,
     /// and the `siginfo_t` a process wait allocated. A file operation on the
     /// ring gives back what its stage holds.
     ///
     /// `result_fd` is the raw completion's result code, which for a connect, an
     /// open or an accept is the descriptor the operation obtained. Nobody will
     /// take it now, so it is closed here rather than leaked. `data` is the raw
-    /// completion's bytes, which for a pool worker's temporary directory are
+    /// completion's bytes, which for a pool worker's temporary entry are
     /// its path.
     ///
     /// A process wait on the ring reaped nothing, since it asks with `WNOWAIT`,
@@ -69,6 +69,14 @@ impl PendingOp {
             } if result_fd >= 0 => {
                 use std::os::unix::ffi::OsStrExt;
                 let _ = std::fs::remove_dir(std::ffi::OsStr::from_bytes(data));
+            }
+            // A temporary file, which only a pool worker makes, likewise.
+            PendingOp::File {
+                kind: FileKind::MakeTemp,
+                ..
+            } if result_fd >= 0 => {
+                use std::os::unix::ffi::OsStrExt;
+                let _ = std::fs::remove_file(std::ffi::OsStr::from_bytes(data));
             }
             PendingOp::File { stage, .. } => stage.retire(result_fd),
             _ => {}

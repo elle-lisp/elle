@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-14
+; audited: 2026-12-17
 ; The runner's residue ledger, part 3 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/impl/region-cell-aliased-store-uaf.lisp" :residue 901]
@@ -114,3 +114,7 @@
 ["tests/impl/region-jit-tail-dispatch-deferral.lisp" :residue 0]
 ["tests/impl/region-jit-tailloop.lisp" :residue 0]
 ["tests/impl/region-jit-tail-suspend-guardfree.lisp" :residue 0]
+["tests/lang/file-links.lisp" :residue 0]
+["tests/lang/file-make.lisp" :residue 0]
+["tests/lang/file-perms.lisp" :residue 0]
+["tests/lang/caps-fs-calls.lisp" :residue 0]

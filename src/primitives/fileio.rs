@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-12-15
 //! The file/ primitives that read or change metadata or sync, and the request each file/ and path/ primitive yields.
 //!
 //! docs/io/files.md
@@ -11,7 +11,11 @@ use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_IO};
 use crate::value::types::Arity;
 use crate::value::Value;
 
+pub(crate) mod access;
+pub(crate) mod entries;
+pub(crate) mod links;
 mod manage;
+pub(crate) mod perms;
 pub(crate) use manage::*;
 
 // Each primitive that touches the disk yields its operation to the scheduler,
@@ -146,7 +150,7 @@ primitive! {
         signal: Signal::fs_io_yields_errors(),
         arity: Arity::Exact(0),
         doc: "Create a uniquely-named directory under the platform temp root \
-              (TMPDIR on Unix, %TEMP% on Windows) and return its path",
+              (TMPDIR on Unix, %TEMP% on Windows), with mode 0o700, and return its path",
         params: &[],
         category: "file",
         example: "(file/mktempdir)",
@@ -155,18 +159,19 @@ primitive! {
     }
     "file/mkdir" => prim_create_directory {
         signal: Signal::fs_io_yields_errors(),
-        arity: Arity::Exact(1),
-        doc: "Create a directory",
+        arity: Arity::AtLeast(1),
+        doc: "Create a directory, with :mode (default 0o777) less the umask",
         params: &["path"],
         category: "file",
-        example: "(file/mkdir \"new-dir\")",
+        example: "(file/mkdir \"new-dir\")\n(file/mkdir \"private\" :mode 0o700)",
         aliases: &["create-directory"],
         effect: RegionEffect::Immediate,
     }
     "file/mkdir-all" => prim_create_directory_all {
         signal: Signal::fs_io_yields_errors(),
-        arity: Arity::Exact(1),
-        doc: "Create a directory and all parent directories",
+        arity: Arity::AtLeast(1),
+        doc: "Create a directory and all parent directories, each it makes with :mode \
+              (default 0o777) less the umask",
         params: &["path"],
         category: "file",
         example: "(file/mkdir-all \"a/b/c\")",

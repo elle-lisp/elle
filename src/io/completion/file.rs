@@ -1,11 +1,11 @@
-// audited: 2026-11-20
+// audited: 2026-12-15
 //! Completion handling for a file operation by path: the answer of each kind, and the `:io-error` that names the path.
 //!
 //! docs/impl/io/platforms.md
 //! docs/io/files.md
 
 use super::*;
-use crate::io::request::{FileKind, StatRecord};
+use crate::io::request::{FileKind, StatRecord, StatvfsRecord};
 
 /// An operation of `primitive` on `path` that failed with `why`: an
 /// `:io-error` whose `:path` names the file. An open fails this way too.
@@ -49,7 +49,28 @@ pub(super) fn complete_file_op(
         FileKind::Mkdir { .. }
         | FileKind::Delete
         | FileKind::DeleteDir { .. }
-        | FileKind::Rename => Completion::ok(id, birth, Value::TRUE),
+        | FileKind::Rename
+        | FileKind::Chmod
+        | FileKind::Chown { .. }
+        | FileKind::SetTimes
+        | FileKind::Truncate
+        | FileKind::Symlink
+        | FileKind::Link
+        | FileKind::Mkfifo
+        | FileKind::CreateNew => Completion::ok(id, birth, Value::TRUE),
+        FileKind::Statvfs => match StatvfsRecord::decode(&data) {
+            Some(rec) => {
+                let answer = statvfs_struct(&birth.alloc(), &rec);
+                Completion::ok(id, birth, answer)
+            }
+            None => file_failed(
+                id,
+                birth,
+                primitive,
+                path,
+                "the worker's answer is not a statvfs",
+            ),
+        },
         FileKind::Sync => Completion::ok(id, birth, Value::NIL),
         // A probe answers in its code alone: 1 or 0.
         FileKind::Probe(_) => Completion::ok(id, birth, Value::bool(result_code > 0)),
@@ -76,7 +97,10 @@ pub(super) fn complete_file_op(
                 "the worker's answer is not a stat",
             ),
         },
-        FileKind::MakeTempDir | FileKind::Canonicalize => match String::from_utf8(data) {
+        FileKind::MakeTempDir
+        | FileKind::MakeTemp
+        | FileKind::Canonicalize
+        | FileKind::ReadLink => match String::from_utf8(data) {
             Ok(s) => {
                 let answer = birth.alloc().string(s);
                 Completion::ok(id, birth, answer)
@@ -130,6 +154,23 @@ fn stat_struct(ctx: &crate::primitives::ctx::Alloc, rec: &StatRecord) -> Value {
         fields
             .into_iter()
             .map(|(k, v)| (TableKey::keyword(k), v))
+            .collect(),
+    )
+}
+
+/// The struct `file/statvfs` answers, built from `rec` alone.
+fn statvfs_struct(ctx: &crate::primitives::ctx::Alloc, rec: &StatvfsRecord) -> Value {
+    ctx.struct_from(
+        rec.fields()
+            .into_iter()
+            .map(|(k, n)| {
+                let v = if k == "readonly" {
+                    Value::bool(rec.readonly)
+                } else {
+                    Value::int(n as i64)
+                };
+                (TableKey::keyword(k), v)
+            })
             .collect(),
     )
 }

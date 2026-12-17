@@ -1,4 +1,4 @@
-// audited: 2026-12-04
+// audited: 2026-12-15
 //! The keyword vocabulary: every spelling the Rust runtime mints from a fixed
 //! string.
 //!
@@ -125,6 +125,14 @@ pub(crate) static VOCABULARY: &[&str] = &[
     "rdev",
     "readonly",
     "uid",
+    // Filesystem keys (`file/statvfs`), beside "blocks" and "readonly" above
+    "block-size",
+    "blocks-available",
+    "blocks-free",
+    "files",
+    "files-available",
+    "files-free",
+    "name-max",
     // Compile-query and rewrite keys (`compile/signal`, `compile/bindings`,
     // `compile/call-graph`, `compile/diagnostics`, `compile/primitives`,
     // `compile/rename`)

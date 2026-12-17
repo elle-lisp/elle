@@ -1,30 +1,30 @@
-(elle/epoch 18)
-# audited: 2026-11-20
-# Denying :fs stops every primitive that resolves a filesystem path, and nothing a pure computation calls.
-# docs/signals/capabilities.md
-#
-# `:io` is the dispatch bit for requests that reach the I/O scheduler, and
-# `:fs` is the bit that means "resolves a filesystem path". A `file/` call
-# carries both, while `path/cwd` and `import` resolve a path without the
-# scheduler and carry `:fs` alone, so `:fs` is the bit that closes off
-# every path.
-#
-# The trap this file guards: before `:fs` existed, the only bit that
-# reached the disk was `:error`, which ~66% of primitives declare —
-# including `type-of` and `length`, which the compiler emits. Denying
-# `:error` to stop a write also traps the VM's own calls, and a mediator
-# answering those corrupts the child silently. The compute-loop test
-# below is what says `:fs` is worth having over `:error`.
-#
-# Arithmetic compiles to specialized bytecode that bypasses primitive
-# dispatch, so enforcement tests use `length` / `type-of` (see caps.lisp).
+(elle/epoch 22)
+; audited: 2026-12-17
+; Denying :fs stops every primitive that resolves a filesystem path, and nothing a pure computation calls.
+; docs/signals/capabilities.md
+;
+; `:io` is the dispatch bit for requests that reach the I/O scheduler, and
+; `:fs` is the bit that means "resolves a filesystem path". A `file/` call
+; carries both, while `path/cwd` and `import` resolve a path without the
+; scheduler and carry `:fs` alone, so `:fs` is the bit that closes off
+; every path.
+;
+; The trap this file guards: before `:fs` existed, the only bit that
+; reached the disk was `:error`, which ~66% of primitives declare —
+; including `type-of` and `length`, which the compiler emits. Denying
+; `:error` to stop a write also traps the VM's own calls, and a mediator
+; answering those corrupts the child silently. The compute-loop test
+; below is what says `:fs` is worth having over `:error`.
+;
+; Arithmetic compiles to specialized bytecode that bypasses primitive
+; dispatch, so enforcement tests use `length` / `type-of` (see caps.lisp).
 
 (def root (file/mktempdir))
 
-# ── The denial happens, and the write does not ────────────────────────
+; ── The denial happens, and the write does not ────────────────────────
 
-# Counterfactual: without the :fs bit this fiber runs to completion and
-# the file appears on disk.
+; Counterfactual: without the :fs bit this fiber runs to completion and
+; the file appears on disk.
 (let [victim (path/join root "ESCAPED")
       f (fiber/new (fn [] (file/write victim "x")) |:fs :error| :deny |:fs|)]
   (fiber/resume f)
@@ -39,7 +39,7 @@
     (assert (not (= (fiber/value f) "classified"))
             "the denied read never returned the contents")))
 
-# ── The payload lets a parent decide by path ──────────────────────────
+; ── The payload lets a parent decide by path ──────────────────────────
 
 (let [victim (path/join root "BY-PATH")
       f (fiber/new (fn [] (file/mkdir victim)) |:fs :error| :deny |:fs|)]
@@ -52,8 +52,8 @@
     (assert (= victim (get (get v :args) 0))
             "payload carries the path the parent decides on")))
 
-# The parent performs the call and resumes; the child reads the return
-# value and runs on to its own result.
+; The parent performs the call and resumes; the child reads the return
+; value and runs on to its own result.
 (let [allowed (path/join root "MEDIATED")
       f (fiber/new (fn []
                      (do
@@ -67,10 +67,10 @@
     (assert (= (fiber/status f) :dead) "the mediated child ran to completion")
     (assert (= "mediated" (file/read allowed)) "the parent's write landed")))
 
-# ── :fs is narrow where :error is not ─────────────────────────────────
+; ── :fs is narrow where :error is not ─────────────────────────────────
 
-# The regression guard for the coarseness that makes :error unusable as a
-# sandbox: a loop that only computes returns the same value denied or not.
+; The regression guard for the coarseness that makes :error unusable as a
+; sandbox: a loop that only computes returns the same value denied or not.
 (defn compute []
   (let [@acc 0
         @i 0]
@@ -86,31 +86,18 @@
   (assert (= (fiber/status denied) :dead)
           "a compute-only fiber under :deny |:fs| never traps"))
 
-# ── Pure path operations stay open; path syscalls do not ──────────────
+; ── Pure path operations stay open ────────────────────────────────────
 
+; caps-fs-calls.lisp shows that each call that resolves a path is denied.
 (let [f (fiber/new (fn [] (path/normalize (path/join (path/parent "/a/b") "c")))
                    |:fs :error| :deny |:fs|)]
   (assert (= "/a/c" (fiber/resume f)) "pure path string operations stay allowed")
   (assert (= (fiber/status f) :dead) "no trap for lexical path work"))
 
-(defn denied-primitive-name [body]
-  (let [f (fiber/new body |:fs :error| :deny |:fs|)]
-    (fiber/resume f)
-    (assert (= (fiber/status f) :paused) "a filesystem syscall is denied")
-    (get (fiber/value f) :primitive)))
+; ── The port route to a path is closed too ────────────────────────────
 
-(assert (= "path/exists?" (denied-primitive-name (fn [] (path/exists? root))))
-        "path/exists? reaches the filesystem and is denied")
-(assert (= "path/cwd" (denied-primitive-name (fn [] (path/cwd))))
-        "path/cwd reaches the filesystem and is denied")
-(assert (= "path/canonicalize"
-           (denied-primitive-name (fn [] (path/canonicalize root))))
-        "path/canonicalize reaches the filesystem and is denied")
-
-# ── The port route to a path is closed too ────────────────────────────
-
-# port/open resolves a path and reads its bytes. Without :fs on it, a
-# fiber denied :fs alone would open a port on the path instead.
+; port/open resolves a path and reads its bytes. Without :fs on it, a
+; fiber denied :fs alone would open a port on the path instead.
 (let [secret (path/join root "SECRET")
       f (fiber/new (fn [] (port/open secret :read)) |:fs :error| :deny |:fs|)]
   (fiber/resume f)
@@ -118,7 +105,7 @@
   (assert (= "port/open" (get (fiber/value f) :primitive))
           "the denial names port/open"))
 
-# ── The denial cannot be escaped from inside ──────────────────────────
+; ── The denial cannot be escaped from inside ──────────────────────────
 
 (let [victim (path/join root "VIA-EVAL")
       f (fiber/new (fn []
@@ -137,7 +124,7 @@
   (assert (not (path/exists? victim))
           "a child fiber with an unrestricted mask cannot re-grant :fs"))
 
-# ── Introspection, and independence from :io ──────────────────────────
+; ── Introspection, and independence from :io ──────────────────────────
 
 (assert ((fiber/caps) :fs) "the root fiber holds :fs")
 
@@ -149,13 +136,13 @@
   (assert ((fiber/caps f) :fs) ":deny |:io| leaves :fs held")
   (assert (not ((fiber/caps f) :io)) "fiber/caps omits :io when denied"))
 
-# ── The gate holds on a hot, already-compiled call site ───────────────
+; ── The gate holds on a hot, already-compiled call site ───────────────
 
-# The trap: the suite's eager profile does NOT make this claim. Eager
-# compilation compiles everything up front, so it never produces the shape that
-# matters — a function the adaptive tier compiled because it got hot, then
-# called from inside a denied fiber. Warm the function OUTSIDE any denial
-# so it is compiled by the time the denied fiber reaches it.
+; The trap: the suite's eager profile does NOT make this claim. Eager
+; compilation compiles everything up front, so it never produces the shape that
+; matters — a function the adaptive tier compiled because it got hot, then
+; called from inside a denied fiber. Warm the function OUTSIDE any denial
+; so it is compiled by the time the denied fiber reaches it.
 (defn hot-maker [p]
   (file/mkdir-all p))
 

@@ -1,6 +1,6 @@
 # Capability bits
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-15 -->
 
 What `:fs`, `:net`, `:ambient` and `:inspect` each gate, and how to tell which of them a primitive carries.
 
@@ -30,9 +30,9 @@ A call that reaches the disk through the scheduler carries both, so either
 denial blocks it. `port/open` resolves a path (`:fs`) and opens it through
 the scheduler (`:io`). Without the `:fs` bit on it, a fiber denied `:fs`
 alone could open a port on any path and read it, which is the same authority
-`file/read` grants. The `file/` primitives that take a path, and the probes
-`path/exists?`, `path/file?`, `path/dir?` and `path/canonicalize`, carry both
-for the same reason. `file/read` and the other calls that move a file's
+`file/read` grants. The `file/` primitives that take a path, and the `path/`
+probes that ask the disk, such as `path/exists?` and `path/canonicalize`, carry
+both for the same reason ([files](../io/files.md) lists them). `file/read` and the other calls that move a file's
 contents open a port, so their denial lands at the open
 ([files](../io/files.md)).
 
@@ -81,8 +81,8 @@ connected port grants it that connection.
 ## Ambient state is `:ambient`
 
 `:ambient` is the bit that means "reads or changes process state that no
-argument carries and no other bit names". The environment, the arguments and
-the pid carry it, and so do the clocks, `vm/config`, the VM's gauges, the
+argument carries and no other bit names". The environment, the arguments, the
+pid and the user and group IDs carry it, and so do the clocks, `vm/config`, the VM's gauges, the
 signal registry, `hash` and the standard ports. A fiber denied it computes from
 the values it was handed and nothing else:
 

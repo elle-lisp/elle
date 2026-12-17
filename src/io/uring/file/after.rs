@@ -1,4 +1,4 @@
-// audited: 2026-11-20
+// audited: 2026-12-15
 //! What each CQE of a file operation on the ring leads to: its answer, or its next step.
 //!
 //! docs/impl/io/platforms.md
@@ -7,7 +7,7 @@
 use super::super::resubmit::Next;
 use super::*;
 use crate::io::pending::stage::{next_temp_name, StatxBuf};
-use crate::io::request::{FileKind, FileType, PathTest, StatRecord};
+use crate::io::request::{FileKind, FileType, Mode, PathTest, StatRecord};
 use crate::io::threadpool::{out_of_names, syncable, TEMP_ATTEMPTS};
 
 /// What a file operation does after a CQE carrying `result_code`: answer, or
@@ -64,7 +64,8 @@ pub(in crate::io::uring) fn after(
             }
             _ => {
                 let making = next_temp_name(&root);
-                let entry = mkdir(place(buffer_pool.get_mut(bh), &[&making])[0]);
+                let at = place(buffer_pool.get_mut(bh), &[&making]);
+                let entry = mkdir(at[0], Mode::PRIVATE_DIR);
                 *stage = FileStage::TempDir {
                     root,
                     making,
@@ -129,6 +130,9 @@ fn answer_stat(kind: FileKind, rec: &StatRecord) -> (i32, Vec<u8>) {
                 PathTest::Exists => true,
                 PathTest::File => rec.file_type == FileType::File,
                 PathTest::Dir => rec.file_type == FileType::Dir,
+                PathTest::Readable | PathTest::Writable | PathTest::Executable => {
+                    unreachable!("{test:?}: an access probe has no ring form")
+                }
             };
             (i32::from(holds), Vec::new())
         }
