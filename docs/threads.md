@@ -1,6 +1,6 @@
 # Threads
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-12-20 -->
 
 OS threads for CPU-bound work. For I/O-bound concurrency, prefer
 `ev/spawn` / `ev/join` (see [concurrency.md](concurrency.md)).
@@ -157,8 +157,8 @@ A worker builds a whole instance of its own: a VM, a symbol table, a compile
 context, and the region heap all its values live in. The result crosses back to
 the joiner as a copy whose pages leave the worker's heap, so nothing the worker
 allocated is reachable once the thread ends. The worker therefore **owns** its
-heap: the thread's exit tears every region down and returns the pages to the
-OS. A handle that dies unjoined releases its result's pages too.
+heap: the thread's exit tears every region down and returns the memory of its
+pages to the OS. A handle that dies unjoined releases its result's pages too.
 
 This is what bounds a program that runs many workers in sequence. The test
 runner is the extreme case: it ships each corpus file to its own worker, twice
@@ -166,9 +166,9 @@ runner is the extreme case: it ships each corpus file to its own worker, twice
 runner's memory the sum of every file it has run; instead a run's peak is the
 largest single file.
 
-[worker_heap.rs](../tests/worker_heap.rs) pins the bound with the mapped-page
-gauge (`elle::value::fiberheap::mapped_bytes`), which counts the bytes the
-region page pools hold from the OS across every thread.
+[worker_heap.rs](../tests/worker_heap.rs) pins the bound with the live-page
+gauge `elle::value::fiberheap::backed_bytes`, which reads every thread
+([the page cache](impl/region/pagecache.md)).
 
 #### A worker has no scheduler
 

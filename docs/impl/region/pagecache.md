@@ -1,6 +1,6 @@
 # The page cache
 
-<!-- audited: 2026-12-16 -->
+<!-- audited: 2026-12-20 -->
 
 Which pages the region page pool keeps when their region frees, and which it gives back to the OS.
 
@@ -17,29 +17,51 @@ from the list of its class. What a recycled page holds is in
 A ceiling given below the floor is an error. A ceiling equal to the floor fixes
 the budget.
 
-## Mapping cache misses
+## Chunks
 
-On Linux, a cache miss for an anonymous page of 64 KiB or less takes a slot in
-a slab of its size class. Each page keeps its own alignment and has one region
-owner. A slab keeps its address range mapped, because unmapping single pages
-between live neighbors splits Linux virtual memory areas.
+On Linux, a cache miss for a page of 4 MiB or less takes the page from a chunk.
+A chunk is one anonymous mapping of 64 MiB, made with `MAP_NORESERVE`, and the
+process never unmaps it. So a program that holds many small regions live makes
+one Linux virtual memory area per chunk, not one per page.
 
-The pool discards each page it does not keep. A discarded slab slot drops its
-frames with `MADV_DONTNEED`, and a later claim can take the slot again. If the
-kernel refuses, the pool zeroes the slot in place. The last slot to leave
-unmaps the whole slab. Every other page has a mapping of its own: a larger
-page, an image page, and a page claimed under `--trace=guardfree`. A discard
+The process keeps one free list of chunk pages per size class, which every
+thread shares. A miss pops a page of its class from that list. When the list is
+empty, the miss takes the next page-aligned range of the newest chunk, and maps
+a new chunk when that one is full. A chunk page keeps its size class for the
+life of the process.
+
+The pool discards each page it does not keep. A discarded chunk page drops its
+frames with `MADV_DONTNEED` and joins the free list of its class. If the kernel
+refuses, the pool zeroes the page in place. Either way the page's memory goes
+back to the OS, and its address stays mapped.
+
+A chunk page carries no link to the heap or the thread that claimed it. A page
+that moves in a parcel ([the parcel](../send/parcel.md)) is discarded by the
+thread that drops it, with no call back to the thread that claimed it. Address
+space costs no memory until a page is touched, so a chunk never gives its range
+back. The process maps chunks one at a time as demand grows, because
+`RLIMIT_AS` and strict overcommit charge a mapping in full, touched or not.
+
+Every other page has a mapping of its own: a page over 4 MiB, an image page, a
+page claimed under `--trace=guardfree`, and every page on another OS. A discard
 of such a page unmaps it.
 
-The cache budget counts pages held for untouched reuse. Compare that budget
-with `(arena/mapped-bytes)` and `(arena/mapping-count)`, which read backing
-storage across the process. These gauges measure neither RSS nor VMAs.
+| Gauge | Counts | Falls when |
+|---|---|---|
+| `(arena/mapped-bytes)` | the bytes of every mapping the pools made: chunks, own mappings and image pages | the pool unmaps a page with a mapping of its own |
+| `(arena/mapping-count)` | those mappings, a chunk as one | the same |
+| `elle::value::fiberheap::backed_bytes` | the bytes of every page no pool has discarded: in a region, in a cache or in a parcel | the pool discards a page |
+
+The three gauges read the whole process, and a guarded page stays counted in
+each. They read neither RSS nor the kernel's count of virtual memory areas. The
+cache budget counts the pages held for untouched reuse, which `backed_bytes`
+includes.
 
 Run the [row diagnostic](../../../tests/impl/gauge/module-mappings.lisp) with
-`elle tests/impl/gauge/module-mappings.lisp` to sample the backing count before and
-after a module converts keyword-keyed rows to string-keyed rows. With the
-default allocator on Linux, expect the increase to be well below one mapping
-per row. The diagnostic reports the ratio without imposing a platform bound.
+`elle tests/impl/gauge/module-mappings.lisp` to sample the mapping count before
+and after a module converts keyword-keyed rows to string-keyed rows. On Linux,
+expect the increase to be a few chunks, whatever the row count. The diagnostic
+reports the ratio without imposing a platform bound.
 
 ## What a release keeps
 

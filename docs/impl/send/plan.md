@@ -1,6 +1,6 @@
 # Sending a region: the plan
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-20 -->
 
 The order the send design lands in, the pins each milestone lands with, and
 the risks still open.
@@ -121,7 +121,7 @@ guards a behavior its milestone must keep.
 - **No decode.** Attaching a parcel of 10⁴ objects claims no page in the
   receiving store. A decode would claim a page per page sent.
 - **Pages.** The attached region names the receiving store in every page
-  header, and the `mapped_bytes` gauge reads the same before and after the move.
+  header, and the `backed_bytes` gauge reads the same before and after the move.
   A parcel dropped unattached returns the gauge to its baseline.
 - **Names.** The receiver prints a symbol and a keyword it never interned.
 - **Carried.** A sender in a parcel delivers to its receiver after the attach.
@@ -239,7 +239,7 @@ guards a behavior its milestone must keep.
    replaces, before the spawn milestone lands.
 3. **A channel that holds its own half.** A parcel in a channel's prefix or
    buffer can carry that channel's last receiver. The channel then owns the
-   parcel that owns it, and the pages stay mapped until the process ends.
+   parcel that owns it, and no pool discards the pages until the process ends.
 4. **Boot keeps source order.** A boot graph that held a set or a struct
    whose order reads an address would hydrate out of order. No pin shows that
    the boot graph holds none.

@@ -1,6 +1,6 @@
 # Sending a region: the parcel
 
-<!-- audited: 2026-12-16 -->
+<!-- audited: 2026-12-20 -->
 
 What a parcel holds, how a store detaches a sealed region into one, and how
 another store attaches it.
@@ -134,8 +134,8 @@ A region enters a heap when an allocation materializes it or an attach builds
 it, and it leaves by a free, a detach or the teardown. So across a window that
 tears nothing down, the change in `arena/region-count` is the regions
 materialized, plus `attaches`, less `region-frees` and `detaches`. The
-`mapped_bytes` gauge counts each backing mapping from its map to its unmap,
-whichever thread holds its pages.
+`backed_bytes` gauge counts a page from its claim to its discard, whichever
+thread holds it ([the page cache](../region/pagecache.md)).
 
 ## Where the code lands
 

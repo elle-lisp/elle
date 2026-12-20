@@ -1,6 +1,6 @@
 # Region representation — id-spaces, per-execution model, layout
 
-<!-- audited: 2026-12-16 -->
+<!-- audited: 2026-12-20 -->
 
 Implementation-facing. How the compiler and runtime represent regions: the two
 id-spaces, the per-activation physical-region model, the page layout, and how an
@@ -155,9 +155,9 @@ things at once, and the OS query removes all four together:
   half an OS page past a page boundary, so `munmap` answers `EINVAL`. The
   mapping survives to `Drop`, which unmaps the whole rounded-up range, but until
   then the page holds 16384 bytes and records 8192.
-- **`mapped_bytes` reports the same understatement.** It records the length each
-  `mmap` asked for, not the mapping the kernel made, so the gauge that says
-  whether a worker gave its heap back is short by 4× for every class-0 page.
+- **`backed_bytes` reports the same understatement.** It adds the length each
+  page records, not what the kernel charges, so the gauge that says whether a
+  worker gave its heap back is short by 4× for every class-0 page.
 
 Every accounting claim the pool makes rests on one identity: the size a page
 records is the size the kernel charges. That holds only when class 0 is the OS
