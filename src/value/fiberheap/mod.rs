@@ -44,15 +44,14 @@ pub fn dump_page_hist() {
     pagepool::dump_page_hist();
 }
 
-/// Bytes in the backing mappings of every region page pool in the process.
-/// Includes retained slab padding, cached pages, and guarded pages.
+/// The bytes of every mapping the region page pools in the process made,
+/// chunks included (docs/impl/region/pagecache.md).
 pub fn mapped_bytes() -> u64 {
     pagepool::mapped_bytes()
 }
 
-/// Current backing mappings of every region page pool in the process.
-/// Counts each slab and each standalone page, including hydrated image pages,
-/// once. Guarded mappings stay counted. This does not count OS VMAs.
+/// The mappings `mapped_bytes` counts, a chunk as one. This is not the
+/// kernel's count of virtual memory areas.
 pub fn mapping_count() -> u64 {
     pagepool::mapping_count()
 }
@@ -61,7 +60,7 @@ pub fn mapping_count() -> u64 {
 /// region, in a page cache or in a parcel. This gauge says whether a heap gave
 /// its memory back (docs/impl/region/pagecache.md).
 pub fn backed_bytes() -> u64 {
-    todo!("the live-page gauge")
+    pagepool::backed_bytes()
 }
 
 /// Tracks objects allocated by a single `with-allocator` invocation.

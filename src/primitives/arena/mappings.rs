@@ -1,4 +1,4 @@
-// audited: 2026-12-16
+// audited: 2026-12-20
 //! Gauges for heap page claims and process-wide region backing mappings.
 //!
 //! docs/impl/region/diagnostics.md
@@ -75,7 +75,7 @@ primitive! {
     "debug/arena-mapped-bytes" => prim_arena_mapped_bytes {
         ret: RetType::Int,
         signal: Signal::ambient_errors(),
-        doc: "Return the virtual bytes held by region backing mappings across the process, including unused slab space, cached pages, and guarded mappings.",
+        doc: "Return the bytes of every mapping the region page pools made across the process: chunks, pages with a mapping of their own, and image pages. A chunk is never unmapped, so this does not fall when a page is discarded.",
         category: "debug",
         example: "(debug/arena-mapped-bytes)",
         aliases: &["arena/mapped-bytes"],
@@ -84,7 +84,7 @@ primitive! {
     "debug/arena-mapping-count" => prim_arena_mapping_count {
         ret: RetType::Int,
         signal: Signal::ambient_errors(),
-        doc: "Return the current number of region backing mappings across the process, which is not the number of OS VMAs. Each slab and each standalone mapping, image pages included, counts once, and cached and guarded mappings stay counted.",
+        doc: "Return the number of mappings the region page pools made across the process, which is not the number of OS VMAs. Each chunk and each page with a mapping of its own, image pages included, counts once.",
         category: "debug",
         example: "(debug/arena-mapping-count)",
         aliases: &["arena/mapping-count"],

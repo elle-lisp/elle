@@ -1,11 +1,9 @@
 // audited: 2026-12-20
-//! A self-aligned region page and the backing gauges for region page pools.
+//! A self-aligned region page, and the process-wide gauges of region pages and their mappings.
 //!
 //! docs/impl/region/model.md
 //! docs/impl/region/pagecache.md
 
-#[cfg(target_os = "linux")]
-use super::slab::Slot;
 use super::{base_page, PageDirty};
 use std::io;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -56,14 +54,15 @@ unsafe fn unmap(addr: usize, len: usize) {
     );
 }
 
-/// Map `len` anonymous bytes without counting them in the backing gauges yet.
-pub(super) fn map_anonymous(len: usize) -> io::Result<*mut u8> {
+/// Map `len` anonymous bytes, with `flags` beside the private anonymous ones,
+/// without counting them in the mapping gauges yet.
+pub(super) fn map_anonymous(len: usize, flags: libc::c_int) -> io::Result<*mut u8> {
     let ptr = unsafe {
         libc::mmap(
             std::ptr::null_mut(),
             len,
             libc::PROT_READ | libc::PROT_WRITE,
-            libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
+            libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | flags,
             -1,
             0,
         )
@@ -79,8 +78,9 @@ enum Backing {
     Anonymous,
     /// A private image mapping. The page pool never caches it.
     File,
+    /// A page of a chunk, which a discard returns to the chunk free lists.
     #[cfg(target_os = "linux")]
-    Slab(Slot),
+    Chunk,
 }
 
 /// An exclusive self-aligned range within a mapping.
@@ -91,6 +91,13 @@ pub(crate) struct MmapPage {
 }
 
 impl MmapPage {
+    /// The page of `len` bytes at `ptr`, counted in `backed_bytes` until its
+    /// drop. Every page is built here.
+    fn backed(ptr: *mut u8, len: usize, backing: Backing) -> Self {
+        BACKED_BYTES.fetch_add(len as u64, Ordering::Relaxed);
+        MmapPage { ptr, len, backing }
+    }
+
     /// Allocate `len` bytes of zero-initialized, self-aligned memory.
     ///
     /// Self-aligned means the returned address is a multiple of `len`.
@@ -103,10 +110,10 @@ impl MmapPage {
     pub(super) fn new(len: usize) -> io::Result<Self> {
         debug_assert!(len >= base_page() && len.is_power_of_two());
         let ptr = if len == base_page() {
-            map_anonymous(len)?
+            map_anonymous(len, 0)?
         } else {
             let alloc = len * 2;
-            let raw = map_anonymous(alloc)?;
+            let raw = map_anonymous(alloc, 0)?;
             let trim = Trim::new(raw as usize, alloc, len);
             unsafe {
                 unmap(raw as usize, trim.prefix);
@@ -115,21 +122,14 @@ impl MmapPage {
             trim.base as *mut u8
         };
         record_mapping(len);
-        Ok(Self {
-            ptr,
-            len,
-            backing: Backing::Anonymous,
-        })
+        Ok(Self::backed(ptr, len, Backing::Anonymous))
     }
 
+    /// Wrap a self-aligned page a chunk supplied.
     #[cfg(target_os = "linux")]
-    pub(super) fn from_slot(ptr: *mut u8, len: usize, slot: Slot) -> Self {
+    pub(super) fn from_chunk(ptr: *mut u8, len: usize) -> Self {
         debug_assert_eq!(ptr as usize % len, 0);
-        Self {
-            ptr,
-            len,
-            backing: Backing::Slab(slot),
-        }
+        Self::backed(ptr, len, Backing::Chunk)
     }
 
     pub(super) fn is_file_backed(&self) -> bool {
@@ -150,11 +150,7 @@ impl MmapPage {
             "hydrated page not self-aligned"
         );
         record_mapping(len);
-        MmapPage {
-            ptr,
-            len,
-            backing: Backing::File,
-        }
+        Self::backed(ptr, len, Backing::File)
     }
 
     #[inline]
@@ -203,33 +199,42 @@ impl MmapPage {
 }
 
 impl Drop for MmapPage {
+    /// Discard the page: a chunk page returns to its free list, and any other
+    /// page is unmapped.
     fn drop(&mut self) {
-        #[cfg(target_os = "linux")]
-        if let Backing::Slab(slot) = &self.backing {
-            slot.release(self.ptr, self.len);
-            return;
+        BACKED_BYTES.fetch_sub(self.len as u64, Ordering::Relaxed);
+        match self.backing {
+            #[cfg(target_os = "linux")]
+            Backing::Chunk => unsafe { super::chunk::discard(self.ptr, self.len) },
+            Backing::Anonymous | Backing::File => unsafe {
+                release_mapping(self.ptr as usize, self.len)
+            },
         }
-        unsafe { release_mapping(self.ptr as usize, self.len) };
     }
 }
 
-/// Bytes every region page pool maps right now, including unused slab slots.
-/// Guarded pages (`--trace=guardfree`) stay mapped and counted on purpose.
-///
-/// Process-wide by design. `arena/page-claims` reads one heap's claims, so it
-/// cannot see a heap another thread owns — and a worker thread's heap is
-/// exactly the memory a program that spawns workers has to get back
-/// (docs/threads.md). This is the
-/// gauge that says whether it did.
+/// The bytes of every region page no pool has discarded, process-wide.
+/// `arena/page-claims` reads one heap's claims, so it cannot see a heap another
+/// thread owns, and a worker thread's heap is the memory a program that spawns
+/// workers has to get back (docs/threads.md). Guarded pages stay counted.
+pub fn backed_bytes() -> u64 {
+    BACKED_BYTES.load(Ordering::Relaxed)
+}
+
+/// The bytes of every mapping the region page pools made: chunks, pages with
+/// a mapping of their own, and image pages. A chunk is never unmapped, so its
+/// bytes stay counted. Guarded pages stay counted.
 pub fn mapped_bytes() -> u64 {
     MAPPED_BYTES.load(Ordering::Relaxed)
 }
 
-/// Backing mappings held by all region page pools, independent of OS VMA counts.
+/// The mappings [`mapped_bytes`] counts, a chunk as one. This is not the
+/// kernel's count of virtual memory areas.
 pub fn mapping_count() -> u64 {
     MAPPING_COUNT.load(Ordering::Relaxed)
 }
 
+static BACKED_BYTES: AtomicU64 = AtomicU64::new(0);
 static MAPPED_BYTES: AtomicU64 = AtomicU64::new(0);
 static MAPPING_COUNT: AtomicU64 = AtomicU64::new(0);
 
@@ -246,6 +251,6 @@ pub(super) unsafe fn release_mapping(addr: usize, len: usize) {
     MAPPING_COUNT.fetch_sub(1, Ordering::Relaxed);
 }
 
-// SAFETY: Each MmapPage owns its range exclusively. Slab slots share only the
-// synchronized free-slot index, and a live slot prevents its slab from unmapping.
+// SAFETY: Each MmapPage owns its range exclusively. A chunk page holds no link
+// to the pool that claimed it, and its discard takes the chunk lock.
 unsafe impl Send for MmapPage {}

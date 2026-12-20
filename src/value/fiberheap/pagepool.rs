@@ -1,11 +1,11 @@
-// audited: 2026-12-16
+// audited: 2026-12-20
 //! Per-heap page cache for region allocation.
 //!
 //! docs/impl/region/model.md
 //! docs/impl/region/pagecache.md
 //!
-//! `PagePool` caches pages by size class. A cache miss takes a slot from a
-//! slab on Linux for small pages, or maps a standalone page. `PageCache`
+//! `PagePool` caches pages by size class. A cache miss takes a page from the
+//! process's chunks on Linux, or maps a page of its own. `PageCache`
 //! decides which pages to keep when the region frees.
 //!
 //! A page moves between a region and the cache untouched, in both directions:
@@ -16,19 +16,17 @@
 //! returning plausible bytes. See docs/impl/region/model.md.
 
 mod cache;
+#[cfg(target_os = "linux")]
+mod chunk;
 mod hist;
 mod page;
-#[cfg(target_os = "linux")]
-mod slab;
 
 use cache::PageCache;
 pub(crate) use hist::dump_page_hist;
 use hist::record_claim;
 #[cfg(test)]
 use page::Trim;
-pub(crate) use page::{mapped_bytes, mapping_count, MmapPage};
-#[cfg(target_os = "linux")]
-use std::sync::Arc;
+pub(crate) use page::{backed_bytes, mapped_bytes, mapping_count, MmapPage};
 
 /// The smallest base page this runtime uses, and the floor
 /// `--region-page-size` applies. No supported host reports an OS page below
@@ -168,8 +166,6 @@ pub(crate) struct PagePool {
     /// The released pages kept for reuse, within a budget that grows from
     /// `--page-pool-max` to `--page-pool-ceiling`.
     cache: PageCache,
-    #[cfg(target_os = "linux")]
-    slabs: Arc<slab::Slabs>,
     /// Initial page size for new regions (CLI: --region-page-size).
     initial_page_size: usize,
     /// Live traffic counters. See [`PoolCounters`].
@@ -187,8 +183,6 @@ impl PagePool {
     pub fn growing(initial_page_size: usize, budget: std::ops::RangeInclusive<usize>) -> Self {
         PagePool {
             cache: PageCache::new(budget),
-            #[cfg(target_os = "linux")]
-            slabs: Arc::default(),
             initial_page_size,
             counters: PoolCounters::default(),
         }
@@ -239,8 +233,8 @@ impl PagePool {
             return page;
         }
         #[cfg(target_os = "linux")]
-        if size <= slab::MAX_PAGE && !crate::config::get().has_trace("guardfree") {
-            return self.slabs.claim(size).expect("pagepool: mmap slab failed");
+        if size <= chunk::MAX_PAGE && !crate::config::get().has_trace("guardfree") {
+            return chunk::claim(size).expect("pagepool: mmap chunk failed");
         }
         MmapPage::new(size).expect("pagepool: mmap failed")
     }
