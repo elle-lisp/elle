@@ -1,5 +1,5 @@
-// audited: 2026-11-29
-//! The plain records a frozen function is made of: nodes, blocks, constants and sites.
+// audited: 2026-12-20
+//! The plain records a frozen function is made of: nodes, blocks, constants, sites and slot names.
 //!
 //! docs/impl/lir.md
 //!
@@ -8,6 +8,7 @@
 //! its meaning and nothing else.
 
 use crate::lir::Reg;
+use crate::value::SymbolId;
 
 /// The register an instruction with no destination stores, and the unused
 /// half of a node's inline uses. `Reg` ids are dense from zero, so the top
@@ -126,6 +127,42 @@ pub struct SiteRec {
     /// The site's run in the function's site-register table.
     pub(crate) regs: u32,
     pub(crate) n_regs: u32,
+}
+
+/// The binding one local slot holds, which only the data form reads
+/// (docs/spec/form.md). The name is a `SymbolId`'s word, and
+/// `SymbolId::SYNTHETIC` names a binding the compiler made with no name.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(C)]
+pub struct SlotRec {
+    pub(crate) name: u64,
+    /// One when a binding holds the slot, and zero for a slot no binding
+    /// holds, such as a temporary's.
+    pub(crate) held: u8,
+    pub(crate) pad: [u8; 7],
+}
+
+impl SlotRec {
+    /// The record of a slot that `binding` holds, or that no binding holds.
+    pub const fn of(binding: Option<SymbolId>) -> SlotRec {
+        match binding {
+            Some(name) => SlotRec {
+                name: name.0,
+                held: 1,
+                pad: [0; 7],
+            },
+            None => SlotRec {
+                name: 0,
+                held: 0,
+                pad: [0; 7],
+            },
+        }
+    }
+
+    /// The binding the slot holds, or `None` where no binding holds it.
+    pub fn binding(&self) -> Option<SymbolId> {
+        (self.held != 0).then_some(SymbolId(self.name))
+    }
 }
 
 /// `Node::flags`, bit by bit. The low four bits select a sub-operation; the

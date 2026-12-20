@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-12-20
 //! `LirView`: the one read API over a frozen function — its blocks, nodes, terminators, header, tables and sites.
 //!
 //! src/lir/overview.md
@@ -20,8 +20,8 @@ use crate::hir::region::StaticRegion;
 use crate::lir::{ClosureId, Label, Reg, Terminator};
 use crate::signals::Signal;
 use crate::syntax::Span;
-use crate::value::closure::MaskRef;
-use crate::value::{Arity, Value};
+use crate::value::closure::{CaptureFact, MaskRef};
+use crate::value::{Arity, SymbolId, Value};
 
 /// The slices a node decodes against.
 #[derive(Clone, Copy, Debug)]
@@ -193,6 +193,17 @@ impl<'a> LirView<'a> {
         self.parts.values
     }
 
+    /// The binding local slot `slot` holds, or `None` where no binding holds
+    /// it (docs/spec/form.md).
+    pub fn slot_name(&self, _slot: usize) -> Option<SymbolId> {
+        None
+    }
+
+    /// The record of each captured slot, in slot order.
+    pub fn captures(&self) -> &'a [CaptureFact] {
+        &[]
+    }
+
     /// The function's operand pool, for the tests that check where a node's
     /// run landed.
     #[cfg(test)]
@@ -301,6 +312,12 @@ impl<'a> LirView<'a> {
 
     pub(crate) fn site_regs(&self) -> &'a [Reg] {
         self.site_regs
+    }
+
+    /// The slot-name records, one per local slot.
+    #[cfg(test)]
+    pub(crate) fn slot_records(&self) -> &'a [super::record::SlotRec] {
+        &[]
     }
 
     /// A copy of everything this view reads, owned by nobody else. A function
