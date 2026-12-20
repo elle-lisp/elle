@@ -68,9 +68,15 @@ fn a_parcel_nobody_attaches_discards_its_pages() {
     let sealed_count = mapping_count();
     drop(parcel);
     assert_eq!(backed_bytes(), base, "the dropped parcel kept its pages");
-    assert_eq!(
-        mapping_count(),
-        sealed_count,
-        "the dropped parcel unmapped a chunk"
-    );
+    // On Linux the pages come from chunks, and a discard leaves a chunk mapped.
+    // On another OS each page is a mapping of its own, and a discard unmaps it.
+    let count = mapping_count();
+    if cfg!(target_os = "linux") {
+        assert_eq!(count, sealed_count, "the dropped parcel unmapped a chunk");
+    } else {
+        assert!(
+            count < sealed_count,
+            "the dropped parcel left its pages mapped: {count} mappings of {sealed_count}"
+        );
+    }
 }
