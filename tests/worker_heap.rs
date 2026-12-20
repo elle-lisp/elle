@@ -1,10 +1,10 @@
-// audited: 2026-11-29
+// audited: 2026-12-20
 //! A worker thread's heap dies with the thread, and an unjoined result's pages die with its handle.
 //!
 //! docs/threads.md
 //! docs/impl/send/spawn.md
 //!
-//! Its own binary: `mapped_bytes` is one process-wide counter, and the window
+//! Its own binary: `backed_bytes` is one process-wide counter, and the window
 //! measured below is a minute and a half wide (docs/analysis/testing.md).
 //
 // `os/spawn` stands a whole instance up on the worker: a VM, a symbol table, a
@@ -16,28 +16,30 @@
 // runner ships each corpus file to its own worker (twice, once per JIT policy),
 // and a 25-file batch peaked at 13 GB that way.
 //
-// The gauge is `mapped_bytes` — bytes the region page pools hold from the OS,
-// process-wide. `arena/page-claims` cannot serve here: it reads one heap's
-// claims, and the heap in question belongs to another thread.
+// The gauge is `backed_bytes`: the bytes of every region page no pool has
+// discarded, process-wide. `arena/page-claims` cannot serve here: it reads one
+// heap's claims, and the heap in question belongs to another thread. The
+// mapping gauges cannot serve either, because a discarded page keeps its
+// address mapped (docs/impl/region/pagecache.md).
 //
 // The measurement is a SLOPE, for the same reason the leak dashboard is: what
 // a worker costs while it runs is not a defect, and the caller's own heap moves
 // under the window. Growth per additional worker is the defect. The
 // counter-factual is a worker heap built through `VM::new`, which leaks one by
 // design for VMs whose values must outlive them. Each heavy worker then left
-// its whole instance mapped: ~7 MB of stdlib apiece, plus anything the body
+// its whole instance backed: ~7 MB of stdlib apiece, plus anything the body
 // left live.
 
 #[path = "common/mod.rs"]
 mod common;
 
 use common::eval_source;
-use elle::value::fiberheap::mapped_bytes;
+use elle::value::fiberheap::backed_bytes;
 
 use elle::image::boot::{BootImage, BootSource};
 use elle::runtime::Runtime;
 
-/// One gauge window at a time. `mapped_bytes` counts every thread's pages, so
+/// One gauge window at a time. `backed_bytes` counts every thread's pages, so
 /// two tests measuring at once would each read the other's workers.
 static GAUGE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -77,11 +79,11 @@ fn worker_heap_returns_its_pages_at_join() {
     // inside the measured window.
     run_workers(1);
 
-    let base = mapped_bytes();
+    let base = backed_bytes();
     run_workers(1);
-    let after_one = mapped_bytes().saturating_sub(base);
+    let after_one = backed_bytes().saturating_sub(base);
     run_workers(6);
-    let after_seven = mapped_bytes().saturating_sub(base);
+    let after_seven = backed_bytes().saturating_sub(base);
 
     // Seven workers must not cost seven times one. The slack is one worker's
     // instance; the pre-fix reading was ~7 MB per worker, so a regression
@@ -89,7 +91,7 @@ fn worker_heap_returns_its_pages_at_join() {
     assert!(
         after_seven < after_one + 4 * 1024 * 1024,
         "worker heaps outlive their threads: 1 worker left {after_one} bytes \
-         of region pages mapped, 7 left {after_seven} — a joined worker's heap \
+         of region pages backed, 7 left {after_seven} — a joined worker's heap \
          must go with it (docs/threads.md)",
     );
 }
@@ -114,16 +116,16 @@ fn an_image_booted_workers_mapping_goes_with_it_at_join() {
     );
     run_workers_on(&mut rt, 1);
 
-    let base = mapped_bytes();
+    let base = backed_bytes();
     run_workers_on(&mut rt, 1);
-    let after_one = mapped_bytes().saturating_sub(base);
+    let after_one = backed_bytes().saturating_sub(base);
     run_workers_on(&mut rt, 6);
-    let after_seven = mapped_bytes().saturating_sub(base);
+    let after_seven = backed_bytes().saturating_sub(base);
 
     assert!(
         after_seven < after_one + 4 * 1024 * 1024,
         "a hydrated worker's mapping outlives its thread: 1 worker left \
-         {after_one} bytes mapped, 7 left {after_seven}",
+         {after_one} bytes backed, 7 left {after_seven}",
     );
 }
 
@@ -161,21 +163,21 @@ fn run_unjoined(n: usize) {
 // first join. A handle that dies unjoined must take that result's pages with
 // it, or a program that drops handles pays for every result it never read.
 // The counter-factual is an outcome whose pages nothing unmaps: each worker
-// then leaves a result of megabytes mapped.
+// then leaves a result of megabytes backed.
 #[test]
 fn an_unjoined_handle_releases_its_results_pages() {
     let _gauge = GAUGE.lock().unwrap_or_else(|e| e.into_inner());
     run_unjoined(1);
 
-    let base = mapped_bytes();
+    let base = backed_bytes();
     run_unjoined(1);
-    let after_one = mapped_bytes().saturating_sub(base);
+    let after_one = backed_bytes().saturating_sub(base);
     run_unjoined(6);
-    let after_seven = mapped_bytes().saturating_sub(base);
+    let after_seven = backed_bytes().saturating_sub(base);
 
     assert!(
         after_seven < after_one + 4 * 1024 * 1024,
         "an unjoined result outlives its handle: 1 worker left {after_one} \
-         bytes mapped, 7 left {after_seven}",
+         bytes backed, 7 left {after_seven}",
     );
 }

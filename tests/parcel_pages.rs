@@ -1,17 +1,17 @@
-// audited: 2026-11-29
-//! A parcel's pages are mapped once: a move maps and unmaps none, and a parcel nobody attaches unmaps them.
+// audited: 2026-12-20
+//! A parcel's pages move with no new page claimed, and a dropped parcel discards them.
 //!
 //! docs/impl/send/parcel.md
+//! docs/impl/region/pagecache.md
 //!
-//! Its own binary: `mapped_bytes` is one process-wide counter, and a test
-//! that allocates region pages beside these would move it.
+//! Tests that allocate region pages must share one lock in this binary.
 //
-// Every heap here is fresh, so its page pool caches nothing and each page a
-// seal claims is a fresh mapping. The counter-factual is a move that copies at
-// the receiver: the attach would then map as many bytes again.
+// The list fills several pages, so the seal claims pages the source heap's
+// cache cannot serve. The attach would claim more page bytes if it copied the
+// list at the receiver.
 
 use elle::image::Parcel;
-use elle::value::fiberheap::{mapped_bytes, FiberHeap};
+use elle::value::fiberheap::{backed_bytes, mapping_count, FiberHeap};
 use elle::value::{HeapObject, Pair, Value};
 use elle::SymbolTable;
 
@@ -30,41 +30,53 @@ fn long_list(heap: &mut FiberHeap, n: i64) -> Value {
 }
 
 #[test]
-fn a_move_maps_and_unmaps_no_page() {
+fn a_move_claims_and_discards_no_page() {
     let _gauge = GAUGE.lock().unwrap_or_else(|e| e.into_inner());
     let mut src = FiberHeap::new();
     let root = long_list(&mut src, 20_000);
-    let base = mapped_bytes();
+    let base = backed_bytes();
     let parcel = Parcel::seal(&mut src, &SymbolTable::new(), root).expect("the seal");
-    let sealed = mapped_bytes();
-    assert!(sealed > base, "the seal mapped no page");
+    let sealed = backed_bytes();
+    assert!(sealed > base, "the seal claimed no page");
 
     let mut dst = FiberHeap::new();
     let moved = parcel
         .attach(&mut dst, &mut SymbolTable::new())
         .expect("the attach");
     assert_eq!(
-        mapped_bytes(),
+        backed_bytes(),
         sealed,
-        "the attach mapped or unmapped pages"
+        "the attach claimed or discarded pages"
     );
     assert_eq!(moved.root.list_to_vec().map(|v| v.len()), Ok(20_000));
     drop(dst);
     assert_eq!(
-        mapped_bytes(),
+        backed_bytes(),
         base,
-        "the receiving heap went, and the parcel's pages stayed mapped"
+        "the receiving heap went, and the parcel's pages stayed backed"
     );
 }
 
 #[test]
-fn a_parcel_nobody_attaches_unmaps_its_pages() {
+fn a_parcel_nobody_attaches_discards_its_pages() {
     let _gauge = GAUGE.lock().unwrap_or_else(|e| e.into_inner());
     let mut src = FiberHeap::new();
     let root = long_list(&mut src, 20_000);
-    let base = mapped_bytes();
+    let base = backed_bytes();
     let parcel = Parcel::seal(&mut src, &SymbolTable::new(), root).expect("the seal");
-    assert!(mapped_bytes() > base, "the seal mapped no page");
+    assert!(backed_bytes() > base, "the seal claimed no page");
+    let sealed_count = mapping_count();
     drop(parcel);
-    assert_eq!(mapped_bytes(), base, "the dropped parcel left pages mapped");
+    assert_eq!(backed_bytes(), base, "the dropped parcel kept its pages");
+    // On Linux the pages come from chunks, and a discard leaves a chunk mapped.
+    // On another OS each page is a mapping of its own, and a discard unmaps it.
+    let count = mapping_count();
+    if cfg!(target_os = "linux") {
+        assert_eq!(count, sealed_count, "the dropped parcel unmapped a chunk");
+    } else {
+        assert!(
+            count < sealed_count,
+            "the dropped parcel left its pages mapped: {count} mappings of {sealed_count}"
+        );
+    }
 }

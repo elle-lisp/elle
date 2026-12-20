@@ -1,6 +1,6 @@
 # Region representation — id-spaces, per-execution model, layout
 
-<!-- audited: 2026-12-14 -->
+<!-- audited: 2026-12-20 -->
 
 Implementation-facing. How the compiler and runtime represent regions: the two
 id-spaces, the per-activation physical-region model, the page layout, and how an
@@ -113,7 +113,7 @@ execution, is [template.md](template.md).
 
 ## Physical representation
 
-A per-thread page pool with size classes hands pages to regions on demand and
+Each heap's page pool, with its size classes, hands pages to regions on demand and
 takes them back when their region frees, by a count reaching zero or by its
 owner's subtree drop. [The page cache](pagecache.md) decides which of those
 pages the pool keeps. Regions never share pages (Rule 6). `RegionStore` holds one
@@ -155,9 +155,9 @@ things at once, and the OS query removes all four together:
   half an OS page past a page boundary, so `munmap` answers `EINVAL`. The
   mapping survives to `Drop`, which unmaps the whole rounded-up range, but until
   then the page holds 16384 bytes and records 8192.
-- **`mapped_bytes` reports the same understatement.** It records the length each
-  `mmap` asked for, not the mapping the kernel made, so the gauge that says
-  whether a worker gave its heap back is short by 4× for every class-0 page.
+- **`backed_bytes` reports the same understatement.** It adds the length each
+  page records, not what the kernel charges, so the gauge that says whether a
+  worker gave its heap back is short by 4× for every class-0 page.
 
 Every accounting claim the pool makes rests on one identity: the size a page
 records is the size the kernel charges. That holds only when class 0 is the OS
@@ -168,7 +168,7 @@ page.
 **A page moves between a region and the pool untouched, in both directions.**
 `release` pushes it onto a size-class free list; `claim` pops it and hands it
 straight back. Neither reads nor writes a byte of it, and neither makes a
-system call for it. A release or a claim may unmap other pages
+system call for it. A release or a claim may discard other pages
 ([the page cache](pagecache.md)). So on the hot path of a small short-lived region — mint, claim,
 write one object, free — the page costs the write and nothing else. That
 matters because the hot path is the *common* path: one region per value is the
@@ -187,7 +187,7 @@ Two consequences worth stating, because both are easy to get wrong:
   page about to be written hands memory back that the very next store faults
   straight in — a system call and a fault per claim, for no resident-memory
   reduction. Memory returns to the OS where [the page cache](pagecache.md)
-  unmaps a page.
+  discards a page.
 - **A page in the free list keeps its header.** A cached page still carries the
   `(region_id, generation, store)` stamp of the region that died on it, which
   is exactly what a pointer outliving that region finds: the ids match, the
@@ -214,8 +214,7 @@ member of the family: `--trace=guardfree` never reuses a page and so catches a
 stale read at any distance, at a mapping per freed page; the generation check
 catches a stale *region resolution*, but only in debug builds and only while
 the page is unclaimed; scrub catches a stale *content* read, in release builds
-too, for one `memset` per freed page. A page on its way to `munmap` is never
-scrubbed — an unmapped address faults on its own.
+too, for one `memset` per freed page. The scrub applies only to pages kept in the cache.
 
 [region-page-recycle.lisp](../../../tests/impl/region-page-recycle.lisp) measures what the claim path costs per
 call from Elle, through the `arena/page-claims` gauge; `pagepool::tests` pins

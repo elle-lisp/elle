@@ -1,5 +1,5 @@
-// audited: 2026-12-07
-//! The page pool's free lists and the budget they share: which released pages it keeps, and which it unmaps.
+// audited: 2026-12-16
+//! The page pool's free lists and the budget they share: which released pages it keeps, and which it discards.
 //!
 //! docs/impl/region/pagecache.md
 
@@ -33,7 +33,7 @@ impl List {
         self.pages.last().map(MmapPage::len)
     }
 
-    /// End the interval, and answer the bytes of the pages it unmapped: under
+    /// End the interval, and answer the bytes of the pages it discarded: under
     /// `decay`, the pages no claim reached; otherwise none.
     fn end_interval(&mut self, decay: bool) -> usize {
         let stale = if decay {
@@ -59,7 +59,7 @@ pub(super) struct PageCache {
     /// the bytes of the pages evicted since.
     debt: usize,
     /// The pages each class is owed: refused for lack of room, and not yet
-    /// mapped fresh again.
+    /// requested again on a cache miss.
     owed: [usize; NUM_CLASSES],
     /// Claims since the current interval began.
     since: u64,
@@ -106,7 +106,7 @@ impl PageCache {
     }
 
     /// Count a claim of `class`, and answer a cached page of it if the cache
-    /// holds one. The claim that ends an interval first unmaps what decayed. A
+    /// holds one. The claim that ends an interval first discards what decayed. A
     /// claim the cache cannot serve pays a page the class is owed.
     pub fn claim(&mut self, class: usize) -> Option<MmapPage> {
         self.since += 1;
@@ -151,8 +151,7 @@ impl PageCache {
     }
 
     /// Keep `page`, a page of `class`, and answer it in its place in the
-    /// cache. A page the cache refuses drops here, which unmaps it, and so
-    /// does a page it evicts to make room.
+    /// cache. A page the cache refuses drops here, as does a page it evicts to make room.
     pub fn admit(&mut self, class: usize, page: MmapPage) -> Option<&mut MmapPage> {
         let len = page.len();
         if class >= NUM_CLASSES || len > self.max {

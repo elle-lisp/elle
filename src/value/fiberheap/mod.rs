@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-20
 //! Per-instance heap ownership.
 //!
 //! docs/impl/region/model.md
@@ -44,13 +44,23 @@ pub fn dump_page_hist() {
     pagepool::dump_page_hist();
 }
 
-/// Bytes the process's region page pools hold from the OS right now — every
-/// thread's, not just this one's: raised by each `mmap`, lowered by each
-/// `munmap`, so a thread that ends without giving its heap back shows up here.
-/// Guarded pages (`--trace=guardfree`) keep their mapping on purpose and stay
-/// counted.
+/// The bytes of every mapping the region page pools in the process made,
+/// chunks included (docs/impl/region/pagecache.md).
 pub fn mapped_bytes() -> u64 {
     pagepool::mapped_bytes()
+}
+
+/// The mappings `mapped_bytes` counts, a chunk as one. This is not the
+/// kernel's count of virtual memory areas.
+pub fn mapping_count() -> u64 {
+    pagepool::mapping_count()
+}
+
+/// Bytes of every region page in the process that no pool has discarded: in a
+/// region, in a page cache or in a parcel. This gauge says whether a heap gave
+/// its memory back (docs/impl/region/pagecache.md).
+pub fn backed_bytes() -> u64 {
+    pagepool::backed_bytes()
 }
 
 /// Tracks objects allocated by a single `with-allocator` invocation.

@@ -1,10 +1,11 @@
-// audited: 2026-10-21
-//! An mmap-backed region page: how it is mapped self-aligned, and the gauge of
-//! bytes every pool holds from the OS.
+// audited: 2026-12-20
+//! A self-aligned region page, and the process-wide gauges of region pages and their mappings.
 //!
 //! docs/impl/region/model.md
+//! docs/impl/region/pagecache.md
 
 use super::{base_page, PageDirty};
+use std::io;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// The cut that turns an over-allocated mapping into a self-aligned page: the
@@ -45,7 +46,7 @@ unsafe fn unmap(addr: usize, len: usize) {
         return;
     }
     let rc = libc::munmap(addr as *mut libc::c_void, len);
-    debug_assert_eq!(
+    assert_eq!(
         rc,
         0,
         "munmap({addr:#x}, {len}) failed: {}",
@@ -53,22 +54,50 @@ unsafe fn unmap(addr: usize, len: usize) {
     );
 }
 
-/// An mmap-backed page of memory with a known size.
-///
-/// On Drop, the page is munmapped — the OS reclaims the physical memory
-/// immediately with no allocator caching layer.
+/// Map `len` anonymous bytes, with `flags` beside the private anonymous ones,
+/// without counting them in the mapping gauges yet.
+pub(super) fn map_anonymous(len: usize, flags: libc::c_int) -> io::Result<*mut u8> {
+    let ptr = unsafe {
+        libc::mmap(
+            std::ptr::null_mut(),
+            len,
+            libc::PROT_READ | libc::PROT_WRITE,
+            libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | flags,
+            -1,
+            0,
+        )
+    };
+    if ptr == libc::MAP_FAILED {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(ptr.cast())
+    }
+}
+
+enum Backing {
+    Anonymous,
+    /// A private image mapping. The page pool never caches it.
+    File,
+    /// A page of a chunk, which a discard returns to the chunk free lists.
+    #[cfg(target_os = "linux")]
+    Chunk,
+}
+
+/// An exclusive self-aligned range within a mapping.
 pub(crate) struct MmapPage {
     ptr: *mut u8,
     len: usize,
-    /// A hydrated image page: a `MAP_PRIVATE` view of an image file
-    /// (docs/impl/image/hydration.md). The pool neither caches nor
-    /// recycles such a page, because it maps a file rather than anonymous
-    /// memory. Its release is this page's `Drop`: `munmap`. Anonymous pages
-    /// (every other constructor) are `false`.
-    pub(super) file_backed: bool,
+    backing: Backing,
 }
 
 impl MmapPage {
+    /// The page of `len` bytes at `ptr`, counted in `backed_bytes` until its
+    /// drop. Every page is built here.
+    fn backed(ptr: *mut u8, len: usize, backing: Backing) -> Self {
+        BACKED_BYTES.fetch_add(len as u64, Ordering::Relaxed);
+        MmapPage { ptr, len, backing }
+    }
+
     /// Allocate `len` bytes of zero-initialized, self-aligned memory.
     ///
     /// Self-aligned means the returned address is a multiple of `len`.
@@ -78,65 +107,36 @@ impl MmapPage {
     /// For a base page, `mmap` already answers with a page-aligned address.
     /// For larger pages we over-allocate 2× and trim (munmap prefix/suffix) to
     /// get a `len`-aligned sub-range.
-    pub(super) fn new(len: usize) -> Option<Self> {
+    pub(super) fn new(len: usize) -> io::Result<Self> {
         debug_assert!(len >= base_page() && len.is_power_of_two());
-        if len == base_page() {
-            return Self::new_raw(len);
-        }
-        // Over-allocate to guarantee len-alignment.
-        let alloc = len * 2;
-        let raw = unsafe {
-            libc::mmap(
-                std::ptr::null_mut(),
-                alloc,
-                libc::PROT_READ | libc::PROT_WRITE,
-                libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
-                -1,
-                0,
-            )
-        };
-        if raw == libc::MAP_FAILED {
-            return None;
-        }
-        let trim = Trim::new(raw as usize, alloc, len);
-        unsafe {
-            unmap(raw as usize, trim.prefix);
-            unmap(trim.base + len, trim.suffix);
-        }
-        MAPPED_BYTES.fetch_add(len as u64, Ordering::Relaxed);
-        Some(MmapPage {
-            ptr: trim.base as *mut u8,
-            len,
-            file_backed: false,
-        })
-    }
-
-    /// Raw mmap without alignment trimming (used for base pages).
-    fn new_raw(len: usize) -> Option<Self> {
-        let ptr = unsafe {
-            libc::mmap(
-                std::ptr::null_mut(),
-                len,
-                libc::PROT_READ | libc::PROT_WRITE,
-                libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
-                -1,
-                0,
-            )
-        };
-        if ptr == libc::MAP_FAILED {
-            None
+        let ptr = if len == base_page() {
+            map_anonymous(len, 0)?
         } else {
-            MAPPED_BYTES.fetch_add(len as u64, Ordering::Relaxed);
-            Some(MmapPage {
-                ptr: ptr as *mut u8,
-                len,
-                file_backed: false,
-            })
-        }
+            let alloc = len * 2;
+            let raw = map_anonymous(alloc, 0)?;
+            let trim = Trim::new(raw as usize, alloc, len);
+            unsafe {
+                unmap(raw as usize, trim.prefix);
+                unmap(trim.base + len, trim.suffix);
+            }
+            trim.base as *mut u8
+        };
+        record_mapping(len);
+        Ok(Self::backed(ptr, len, Backing::Anonymous))
     }
 
-    /// Wrap an already-established fixed mapping (a hydrated image page) as a
-    /// file-backed page the region system owns. See [`MmapPage::file_backed`].
+    /// Wrap a self-aligned page a chunk supplied.
+    #[cfg(target_os = "linux")]
+    pub(super) fn from_chunk(ptr: *mut u8, len: usize) -> Self {
+        debug_assert_eq!(ptr as usize % len, 0);
+        Self::backed(ptr, len, Backing::Chunk)
+    }
+
+    pub(super) fn is_file_backed(&self) -> bool {
+        matches!(self.backing, Backing::File)
+    }
+
+    /// Wrap an already-established fixed mapping (a hydrated image page).
     ///
     /// # Safety
     /// `ptr` must be the base of a live `len`-byte private mapping, `len`-aligned
@@ -149,12 +149,8 @@ impl MmapPage {
             0,
             "hydrated page not self-aligned"
         );
-        MAPPED_BYTES.fetch_add(len as u64, Ordering::Relaxed);
-        MmapPage {
-            ptr,
-            len,
-            file_backed: true,
-        }
+        record_mapping(len);
+        Self::backed(ptr, len, Backing::File)
     }
 
     #[inline]
@@ -203,26 +199,58 @@ impl MmapPage {
 }
 
 impl Drop for MmapPage {
+    /// Discard the page: a chunk page returns to its free list, and any other
+    /// page is unmapped.
     fn drop(&mut self) {
-        unsafe { unmap(self.ptr as usize, self.len) };
-        MAPPED_BYTES.fetch_sub(self.len as u64, Ordering::Relaxed);
+        BACKED_BYTES.fetch_sub(self.len as u64, Ordering::Relaxed);
+        match self.backing {
+            #[cfg(target_os = "linux")]
+            Backing::Chunk => unsafe { super::chunk::discard(self.ptr, self.len) },
+            Backing::Anonymous | Backing::File => unsafe {
+                release_mapping(self.ptr as usize, self.len)
+            },
+        }
     }
 }
 
-/// Bytes every region page pool in the process holds from the OS right now:
-/// raised by each `mmap`, lowered by each `munmap`. Guarded pages
-/// (`--trace=guardfree`) keep their mapping on purpose and stay counted.
-///
-/// Process-wide by design. `arena/page-claims` reads one heap's claims, so it
-/// cannot see a heap another thread owns — and a worker thread's heap is
-/// exactly the memory a program that spawns workers has to get back
-/// (docs/threads.md). This is the
-/// gauge that says whether it did.
+/// The bytes of every region page no pool has discarded, process-wide.
+/// `arena/page-claims` reads one heap's claims, so it cannot see a heap another
+/// thread owns, and a worker thread's heap is the memory a program that spawns
+/// workers has to get back (docs/threads.md). Guarded pages stay counted.
+pub fn backed_bytes() -> u64 {
+    BACKED_BYTES.load(Ordering::Relaxed)
+}
+
+/// The bytes of every mapping the region page pools made: chunks, pages with
+/// a mapping of their own, and image pages. A chunk is never unmapped, so its
+/// bytes stay counted. Guarded pages stay counted.
 pub fn mapped_bytes() -> u64 {
     MAPPED_BYTES.load(Ordering::Relaxed)
 }
 
-static MAPPED_BYTES: AtomicU64 = AtomicU64::new(0);
+/// The mappings [`mapped_bytes`] counts, a chunk as one. This is not the
+/// kernel's count of virtual memory areas.
+pub fn mapping_count() -> u64 {
+    MAPPING_COUNT.load(Ordering::Relaxed)
+}
 
-// SAFETY: MmapPage owns its virtual memory exclusively.
+static BACKED_BYTES: AtomicU64 = AtomicU64::new(0);
+static MAPPED_BYTES: AtomicU64 = AtomicU64::new(0);
+static MAPPING_COUNT: AtomicU64 = AtomicU64::new(0);
+
+pub(super) fn record_mapping(len: usize) {
+    MAPPED_BYTES.fetch_add(len as u64, Ordering::Relaxed);
+    MAPPING_COUNT.fetch_add(1, Ordering::Relaxed);
+}
+
+/// # Safety
+/// `addr` and `len` must describe a complete mapping counted by `record_mapping`.
+pub(super) unsafe fn release_mapping(addr: usize, len: usize) {
+    unmap(addr, len);
+    MAPPED_BYTES.fetch_sub(len as u64, Ordering::Relaxed);
+    MAPPING_COUNT.fetch_sub(1, Ordering::Relaxed);
+}
+
+// SAFETY: Each MmapPage owns its range exclusively. A chunk page holds no link
+// to the pool that claimed it, and its discard takes the chunk lock.
 unsafe impl Send for MmapPage {}

@@ -1,6 +1,6 @@
 # fiberheap
 
-<!-- audited: 2026-12-07 -->
+<!-- audited: 2026-12-20 -->
 
 The per-VM heap: the physical region allocator, its page cache, and the two ways a region is reclaimed.
 
@@ -35,14 +35,14 @@ is reclaimed.
 
 | Module | Role |
 |--------|------|
-| [mod.rs](mod.rs) | `FiberHeap`: the store, the counts, and the instance's own trait tables, root region and code holds |
+| [mod.rs](mod.rs) | `FiberHeap`: the store, the counts, and the instance's own trait tables, root region and code holds; and the process-wide [page gauges](../../../docs/impl/region/pagecache.md) |
 | [region.rs](region.rs) | The `FiberHeap` methods that allocate into, count, adopt and inspect the store |
 | [custom.rs](custom.rs) | The `with-allocator` stack, and the teardown `clear` and `Drop` share |
 | [dropsafety.rs](dropsafety.rs) | The three per-tag tables: which variants need `Drop`, which hold `Value`s, and which own memory outside their pages, which a detach refuses |
 | [parcel.rs](parcel.rs) | The `FiberHeap` methods that detach a sealed region and attach a parcel's pages |
 | [regionstore.rs](regionstore.rs) | `RegionStore` and `Reclaim`, with the minting, counting, forest, pointer, free, mint-scope, hydration and parcel code under `regionstore/` |
 | [regionpool.rs](regionpool.rs) | `RegionPool`: one region's pages and cursors, with the page header, the image layout and a parcel's pages under `regionpool/` |
-| [pagepool.rs](pagepool.rs) | `PagePool`: the claim and release paths, with the cache and the mapping under `pagepool/` |
+| [pagepool.rs](pagepool.rs) | `PagePool`: the claim and release paths, with the cache, the chunks and the page mapping under `pagepool/` |
 | [freelog.rs](freelog.rs) | The `--trace=free` log that names the free behind a stale read |
 | [census.rs](census.rs) | The `--trace=census` heap census after boot ([sealing](../../../docs/impl/image/sealing.md)) |
 

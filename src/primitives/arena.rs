@@ -1,4 +1,4 @@
-// audited: 2026-11-12
+// audited: 2026-12-16
 //! Heap arena and memory management primitives — the gauges a program samples
 //! its own heap with, and the leak localizers it dumps.
 //!
@@ -10,6 +10,7 @@ use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_OK, SIG_QUERY};
 use crate::value::types::Arity;
 use crate::value::Value;
 
+pub(crate) mod mappings;
 pub(crate) mod reclaim;
 pub(crate) mod traffic;
 
@@ -85,31 +86,6 @@ pub(crate) fn prim_arena_bytes(
     _args: &[Value],
 ) -> (SignalBits, Value) {
     let bytes = ctx.heap_mut().allocated_bytes();
-    (SIG_OK, Value::int(bytes as i64))
-}
-
-/// (arena/page-claims) — pages claimed from the heap's page pool, monotonic.
-///
-/// The page dimension the object and region gauges do not show: regions never
-/// share pages, so a shape can hold its object count flat and still claim a
-/// page per call. A delta across a fixed window is that shape's page cost
-/// (docs/impl/region/model.md).
-pub(crate) fn prim_arena_page_claims(
-    ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
-    _args: &[Value],
-) -> (SignalBits, Value) {
-    let claims = ctx.heap_mut().page_claims();
-    (SIG_OK, Value::int(claims as i64))
-}
-
-/// (arena/page-bytes) — the bytes of the pages claimed from the heap's page
-/// pool, monotonic. A slope across two input sizes reads what a shape copies
-/// (docs/impl/region/diagnostics.md).
-pub(crate) fn prim_arena_page_bytes(
-    ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
-    _args: &[Value],
-) -> (SignalBits, Value) {
-    let bytes = ctx.heap_mut().page_bytes();
     (SIG_OK, Value::int(bytes as i64))
 }
 
@@ -288,24 +264,6 @@ primitive! {
         category: "debug",
         example: "(debug/arena-bytes)",
         aliases: &["arena/bytes"],
-        effect: RegionEffect::Immediate,
-    }
-    "debug/arena-page-claims" => prim_arena_page_claims {
-        ret: RetType::Int,
-        signal: Signal::ambient_errors(),
-        doc: "Return pages claimed from the heap's page pool (monotonic, never decremented on release).",
-        category: "debug",
-        example: "(debug/arena-page-claims)",
-        aliases: &["arena/page-claims"],
-        effect: RegionEffect::Immediate,
-    }
-    "debug/arena-page-bytes" => prim_arena_page_bytes {
-        ret: RetType::Int,
-        signal: Signal::errors(),
-        doc: "Return the bytes of the pages claimed from the heap's page pool (monotonic, never decremented on release).",
-        category: "debug",
-        example: "(debug/arena-page-bytes)",
-        aliases: &["arena/page-bytes"],
         effect: RegionEffect::Immediate,
     }
     "debug/arena-allocs" => prim_arena_allocs {

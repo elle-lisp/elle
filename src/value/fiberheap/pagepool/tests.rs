@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-20
 //! Unit tests for the page pool: page classes, alignment, the cache bound, and a recycle that writes nothing.
 //!
 //! docs/impl/region/model.md
@@ -224,7 +224,7 @@ fn cache_limit_drops_excess() {
     pool.release(p1, d1);
     pool.release(p2, d2);
     assert_eq!(pool.cached_bytes(), cap);
-    // Third release exceeds limit → dropped (munmapped)
+    // Third release exceeds the limit and drops the page
     pool.release(p3, d3);
     assert_eq!(pool.cached_bytes(), cap);
 }
