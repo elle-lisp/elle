@@ -1,6 +1,6 @@
 # LIR — Low-level IR
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-20 -->
 
 LIR is an SSA-form intermediate representation with virtual registers,
 basic blocks, and explicit control flow.
@@ -112,6 +112,8 @@ Freezing writes these records ([src/lir/code/](../../src/lir/code/mod.rs)):
 - **`ConstRec`** — a kind byte, an explicit seven-byte pad, and 64 bits.
 - **`SiteRec`** — a yield point, a call site or a fuel charge site: its resume
   address, its local count, and a range of the site-register table.
+- **`SlotRec`** — the binding one local slot holds: its name's word, a flag
+  that says whether any binding holds the slot, and an explicit zero pad.
 
 A function names its own parts by index everywhere. A register list longer
 than two lives in the pool, so a node is the same size whatever it carries. A
@@ -137,9 +139,8 @@ A frozen function has two homes, and both hold the same records:
 - **`LirCode`** holds the records, the tables and the function's header in
   `Vec`s. It is plain data and `Send`, and it has no byte form. It carries
   the docstring, the origin, the body fragment and the capture record for the
-  payload, and the binding each slot holds, which only
-  [the data form](../spec/form.md) reads. A copy out of a payload drops the
-  slot bindings, because no payload holds them.
+  payload. It also carries the binding each slot holds, which only
+  [the data form](../spec/form.md) reads.
   **`LirOwned`** is a `LirCode` plus its `values: Vec<Value>`.
   `finish_function` produces one per function, and a `JitTask` holds one.
 - **`LirBody`** holds them in region pages, as the `lir` field of a code
@@ -152,11 +153,11 @@ A frozen function has two homes, and both hold the same records:
   flag, as the records above carry one.
 
 A body carries only what LIR alone knows: the closure id, the entry label, the
-register count, the capture count, and the sites. The
-header fields the two share are the payload's, and a view over a payload reads
-every one of them off that one record. They are the name, the docstring, the
-origin, the arity, the signal, the local and parameter counts, and the capture
-masks. They are also the vararg kind, the rest-list layout, the region table,
+register count, the capture count, the sites, and the binding each slot holds.
+The header fields the two share are the payload's, and a view over a payload
+reads every one of them off that one record. They are the name, the docstring,
+the origin, the arity, the signal, the local and parameter counts, the capture
+masks and the capture record. They are also the vararg kind, the rest-list layout, the region table,
 the merge set and the two release tables. Freezing records the merge set and the release tables
 ascending, so a `LirCode`'s tables and a payload's agree on order as well as
 content.

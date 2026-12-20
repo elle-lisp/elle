@@ -1,6 +1,6 @@
 # The data form
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-20 -->
 
 How Elle code reads the IR as data: one struct per function of a unit, one per block, and one per instruction.
 
@@ -8,12 +8,14 @@ How Elle code reads the IR as data: one struct per function of a unit, one per b
 names the verifier and leek, which read it in this form. The rules of
 [datalog](datalog.md) read facts, and an extractor written in Elle derives
 those facts from this form. `compile/lir` answers this implementation's
-[LIR](../impl/lir.md) in it.
+[LIR](../impl/lir.md) in it, read from a closure or compiled from source text.
 
 ## A unit
 
-A unit is an array of function structs: the entry function first, then each
-closure in the order of its closure id.
+A unit is an array of function structs. A unit read from a closure starts with
+that closure's function, then each function it makes at any depth, in the order
+of its closure id. A unit compiled from source starts with the entry function,
+then each closure in the order of its closure id.
 
 | Key | Value |
 |-----|-------|
