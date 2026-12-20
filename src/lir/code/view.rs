@@ -14,7 +14,7 @@ use super::head::{Files, Head, PayloadHeader};
 use super::instr::InstrRef;
 use super::op::Op;
 use super::owned::{LirCode, LirOwned};
-use super::record::{BlockRec, ConstRec, Node, SiteRec, NO_FILE, NO_REG};
+use super::record::{BlockRec, ConstRec, Node, SiteRec, SlotRec, NO_FILE, NO_REG};
 use super::site::SiteRef;
 use crate::hir::region::StaticRegion;
 use crate::lir::{ClosureId, Label, Reg, Terminator};
@@ -195,13 +195,13 @@ impl<'a> LirView<'a> {
 
     /// The binding local slot `slot` holds, or `None` where no binding holds
     /// it (docs/spec/form.md).
-    pub fn slot_name(&self, _slot: usize) -> Option<SymbolId> {
-        None
+    pub fn slot_name(&self, slot: usize) -> Option<SymbolId> {
+        self.head.slot_names.get(slot).and_then(SlotRec::binding)
     }
 
     /// The record of each captured slot, in slot order.
     pub fn captures(&self) -> &'a [CaptureFact] {
-        &[]
+        self.head.captures
     }
 
     /// The function's operand pool, for the tests that check where a node's
@@ -315,9 +315,8 @@ impl<'a> LirView<'a> {
     }
 
     /// The slot-name records, one per local slot.
-    #[cfg(test)]
-    pub(crate) fn slot_records(&self) -> &'a [super::record::SlotRec] {
-        &[]
+    pub(crate) fn slot_records(&self) -> &'a [SlotRec] {
+        self.head.slot_names
     }
 
     /// A copy of everything this view reads, owned by nobody else. A function
@@ -356,12 +355,11 @@ impl<'a> LirView<'a> {
             frame_release_regions: self.frame_release_regions().to_vec(),
             doc: self.doc().map(str::to_string),
             origin: self.origin(),
-            // The payload holds the fragment and the capture record, and a copy
-            // leaves the pages for a reader that reads neither.
+            // The payload holds the fragment, and a copy leaves the pages for a
+            // reader that never reads it.
             fragment: Vec::new(),
-            captures: Vec::new(),
-            // No payload holds the slot names (docs/spec/form.md).
-            slot_names: Vec::new(),
+            captures: self.captures().to_vec(),
+            slot_names: self.slot_records().to_vec(),
         };
         LirOwned {
             code,

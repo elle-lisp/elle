@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-20
 //! `LirBody`: a frozen function's records in region pages, as the `lir` field of a code payload.
 //!
 //! docs/impl/lir.md
@@ -11,7 +11,7 @@
 //! code region, so the body is `repr(C)` and exactly its fields, its one pad
 //! a named field written zero (docs/impl/region/generations.md).
 
-use super::record::{BlockRec, ConstRec, Node, SiteRec};
+use super::record::{BlockRec, ConstRec, Node, SiteRec, SlotRec};
 use super::view::LirView;
 use crate::hir::region::RuntimeRegion;
 use crate::lir::Reg;
@@ -41,6 +41,9 @@ pub struct LirBody {
     pub(crate) call_sites: RegionSlice<SiteRec>,
     pub(crate) charge_sites: RegionSlice<SiteRec>,
     pub(crate) site_regs: RegionSlice<Reg>,
+    /// The binding each local slot holds, which only the data form reads
+    /// (docs/spec/form.md).
+    pub(crate) slot_names: RegionSlice<SlotRec>,
     /// Meaningful only when `has_closure_id`, so every byte of the field is
     /// written and none is an enum's uninitialized payload.
     pub(crate) closure_id: u32,
@@ -70,6 +73,7 @@ impl LirBody {
             call_sites: RegionSlice::empty(),
             charge_sites: RegionSlice::empty(),
             site_regs: RegionSlice::empty(),
+            slot_names: RegionSlice::empty(),
             closure_id: 0,
             entry: 0,
             num_regs: 0,
@@ -101,6 +105,7 @@ impl LirBody {
             call_sites: heap.alloc_region_slice_in_region(sites[1], region),
             charge_sites: heap.alloc_region_slice_in_region(sites[2], region),
             site_regs: heap.alloc_region_slice_in_region(lir.site_regs(), region),
+            slot_names: heap.alloc_region_slice_in_region(lir.slot_records(), region),
             closure_id: lir.closure_id().map_or(0, |c| c.0),
             entry: lir.entry().0,
             num_regs: lir.num_regs(),

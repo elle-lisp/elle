@@ -1,4 +1,4 @@
-// audited: 2026-11-09
+// audited: 2026-12-20
 //! The code-payload half of emit: the relocation slots and backing bytes a payload names, its LIR body's included.
 //!
 //! docs/impl/image/dumping.md
@@ -8,7 +8,7 @@
 //! many headers name it. The payload struct itself is written canonically by
 //! its `Backing`; this records what the struct names.
 
-use crate::lir::code::{BlockRec, ConstRec, Node, SiteRec};
+use crate::lir::code::{BlockRec, ConstRec, Node, SiteRec, SlotRec};
 use crate::lir::{LirBody, Reg};
 use crate::value::closure::CodePayload;
 use crate::value::region_slice::RegionSlice;
@@ -85,7 +85,8 @@ impl Emitted {
         self.records::<SiteRec>(&b.yield_points, layout::SITE_PAD, at, backings)?;
         self.records::<SiteRec>(&b.call_sites, layout::SITE_PAD, at, backings)?;
         self.records::<SiteRec>(&b.charge_sites, layout::SITE_PAD, at, backings)?;
-        self.raw::<Reg>(&b.site_regs, at, backings)
+        self.raw::<Reg>(&b.site_regs, at, backings)?;
+        self.records::<SlotRec>(&b.slot_names, layout::SLOT_PAD, at, backings)
     }
 
     /// A slice whose elements carry no padding and no pointer, so its bytes

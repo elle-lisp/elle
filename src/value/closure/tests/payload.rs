@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-20
 //! What a payload carries: the tables and masks a header reads out of it.
 //!
 //! docs/impl/region/template.md
@@ -253,12 +253,18 @@ fn every_payload_record_is_exactly_its_fields() {
     assert_eq!(
         size_of::<crate::lir::LirBody>(),
         fields!(b; nodes, blocks, pool, consts, data, files, values, yield_points, call_sites,
-            charge_sites, site_regs, closure_id, entry, num_regs, num_captures,
+            charge_sites, site_regs, slot_names, closure_id, entry, num_regs, num_captures,
             has_closure_id, pad)
     );
 
     let c = CaptureFact::new(crate::value::SymbolId(7), true);
     assert_eq!(size_of::<CaptureFact>(), fields!(c; name, assigned, pad));
+
+    let s = crate::lir::code::SlotRec::of(Some(crate::value::SymbolId(7)));
+    assert_eq!(
+        size_of::<crate::lir::code::SlotRec>(),
+        fields!(s; name, held, pad)
+    );
 
     let a = ArityRec::from(Arity::Range(1, 4));
     assert_eq!(size_of::<ArityRec>(), fields!(a; min, max, kind, pad));

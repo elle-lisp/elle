@@ -1,4 +1,4 @@
-// audited: 2026-11-09
+// audited: 2026-12-20
 //! The verifier's second pass: every mapped object against the tag its index
 //! claims, and every extent it names against the image's bounds.
 //!
@@ -210,6 +210,7 @@ fn payload_extents(p: &CodePayload) -> Vec<Named> {
         ("lir.call_sites", extent(&lir.call_sites)),
         ("lir.charge_sites", extent(&lir.charge_sites)),
         ("lir.site_regs", extent(&lir.site_regs)),
+        ("lir.slot_names", extent(&lir.slot_names)),
     ]
 }
 

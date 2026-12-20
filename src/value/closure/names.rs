@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-20
 //! The names a code payload holds outside its value slots, which a carrier spells for another instance.
 //!
 //! docs/impl/region/template.md
@@ -19,7 +19,8 @@ use super::ClosureTemplate;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PayloadName<'a> {
     /// A symbol, by its id: a fragment's binding or global, a captured
-    /// binding, a LIR symbol constant, or a capture cell's name.
+    /// binding, a LIR symbol constant, a capture cell's name, or the binding
+    /// a slot holds.
     Symbol(SymbolId),
     /// A keyword, by its payload hash: a LIR keyword constant or struct key.
     Keyword(u64),
@@ -45,7 +46,8 @@ impl<'a> PayloadName<'a> {
 impl ClosureTemplate {
     /// Call `f` on every name this code object's payload holds outside its
     /// value slots: each name its fragment holds, each captured binding's
-    /// name, and each name its LIR's records hold. The bytecode's capture-cell
+    /// name, and each name its LIR's records hold, the binding each slot holds
+    /// among them. The bytecode's capture-cell
     /// operands repeat the LIR's cell names, so they are not read. Children are
     /// code objects of their own, and are not walked.
     pub(crate) fn for_each_name(&self, mut f: impl FnMut(PayloadName<'_>)) {
@@ -63,6 +65,11 @@ impl ClosureTemplate {
         let Some(lir) = self.lir() else {
             return;
         };
+        for slot in 0..lir.num_locals() as usize {
+            if let Some(name) = lir.slot_name(slot) {
+                f(PayloadName::Symbol(name));
+            }
+        }
         for node in lir.nodes() {
             match node.instr() {
                 InstrRef::Const { value, .. }

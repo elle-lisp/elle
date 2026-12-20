@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-20
 //! The LIR half of the layout probe: where a body keeps each field, where its records keep their pads, and the body's writer.
 //!
 //! docs/impl/image/format.md
@@ -15,13 +15,13 @@
 use std::mem::{offset_of, size_of};
 use std::sync::OnceLock;
 
-use crate::lir::code::{BlockRec, ConstRec, LirBody, Node, SiteRec};
+use crate::lir::code::{BlockRec, ConstRec, LirBody, Node, SiteRec, SlotRec};
 use crate::value::region_slice::RegionSlice;
 
 /// Where a body keeps each field: the slice headers by name, and the tail.
 pub(crate) struct LirOffsets {
     /// `(name, offset)` per `RegionSlice` field, in declaration order.
-    pub slices: [(&'static str, usize); 11],
+    pub slices: [(&'static str, usize); 12],
     pub closure_id: usize,
     pub entry: usize,
     pub num_regs: usize,
@@ -44,6 +44,7 @@ pub(crate) fn lir_offsets() -> &'static LirOffsets {
             ("call_sites", offset_of!(LirBody, call_sites)),
             ("charge_sites", offset_of!(LirBody, charge_sites)),
             ("site_regs", offset_of!(LirBody, site_regs)),
+            ("slot_names", offset_of!(LirBody, slot_names)),
         ],
         closure_id: offset_of!(LirBody, closure_id),
         entry: offset_of!(LirBody, entry),
@@ -59,6 +60,8 @@ pub(crate) const BLOCK_PAD: (usize, usize) = (offset_of!(BlockRec, pad), 3);
 pub(crate) const CONST_PAD: (usize, usize) = (offset_of!(ConstRec, pad), 7);
 /// A site record's pad.
 pub(crate) const SITE_PAD: (usize, usize) = (offset_of!(SiteRec, pad), 1);
+/// A slot-name record's pad.
+pub(crate) const SLOT_PAD: (usize, usize) = (offset_of!(SlotRec, pad), 7);
 
 /// Copy `at`..`at + len` of `b`'s bytes into the same span of `dst`.
 fn raw(b: &LirBody, dst: &mut [u8], at: usize, len: usize) {
@@ -107,7 +110,7 @@ pub(crate) fn fingerprint_component() -> String {
         .map(|(name, at)| format!("{name}@{at}"))
         .collect();
     format!(
-        "lir:{},cid@{}+{},entry@{},regs@{},ncap@{};lirnode:{};lirblock:{};lirconst:{};lirsite:{}",
+        "lir:{},cid@{}+{},entry@{},regs@{},ncap@{};lirnode:{};lirblock:{};lirconst:{};lirsite:{};lirslot:{}",
         slices.join(","),
         off.closure_id,
         off.has_closure_id,
@@ -118,5 +121,6 @@ pub(crate) fn fingerprint_component() -> String {
         fields!(BlockRec; label, first, len, term_a, term_b, term_c, start, end, line, col, file, term_op, pad),
         fields!(ConstRec; kind, pad, bits),
         fields!(SiteRec; resume_ip, num_locals, delivers, pad, regs, n_regs),
+        fields!(SlotRec; name, held, pad),
     )
 }

@@ -1,11 +1,11 @@
-// audited: 2026-11-21
+// audited: 2026-12-20
 //! Freezing a finished function: its blocks' nodes into one table, its tables into exact-size `Vec`s, its header across.
 //!
 //! docs/impl/lir.md
 
 use super::encode;
 use super::Work;
-use crate::lir::code::{LirCode, LirOwned};
+use crate::lir::code::{LirCode, LirOwned, SlotRec};
 
 /// The frozen form of `work`, which leaves its header taken.
 ///
@@ -74,7 +74,7 @@ pub(super) fn freeze(work: &mut Work) -> Result<LirOwned, String> {
         origin: head.origin,
         fragment: std::mem::take(&mut head.fragment),
         captures: std::mem::take(&mut head.captures),
-        slot_names: std::mem::take(&mut head.slot_names),
+        slot_names: head.slot_names.drain(..).map(SlotRec::of).collect(),
     };
     Ok(LirOwned {
         code,

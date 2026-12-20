@@ -1,6 +1,6 @@
 # LIR
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-12-20 -->
 
 The LIR module's types, how a reader walks a frozen function, and the rules every block and register keeps.
 
@@ -42,11 +42,11 @@ The frozen form, which every other reader reads ([code/](code/mod.rs)):
 |------|---------|
 | `FrozenModule` | The lowerer's product: an entry function and its closures, which `MakeClosure` names by `ClosureId`, each a `LirOwned` |
 | `Op` | One opcode byte per `InstrRef` variant |
-| `Node`, `BlockRec`, `ConstRec`, `SiteRec` | The plain records a frozen function is made of |
+| `Node`, `BlockRec`, `ConstRec`, `SiteRec`, `SlotRec` | The plain records a frozen function is made of |
 | `LirCode` | The records, tables and header in `Vec`s: plain data, and `Send` |
 | `LirOwned` | A `LirCode` plus the `Value`s its `ValueConst` instructions load |
 | `LirBody` | The same records in region pages, as a code payload's `lir` field ([code/body.rs](code/body.rs)) |
-| `LirView` | The read API over either home: blocks, instructions, terminators, header, tables, sites |
+| `LirView` | The read API over either home: blocks, instructions, terminators, header, tables, sites, and the binding each slot and capture holds |
 | `SiteRef` | A yield point, a call site or a fuel charge site: the IP the interpreter resumes at, live registers, local count, and whether a resume delivers a value |
 | `SlotRef` | One local slot an instruction names, as a read or a store ([code/slots.rs](code/slots.rs)) |
 | `SlotLiveness`, `LiveSlots` | The local slots live into each block and around each node, and one such set ([code/live.rs](code/live.rs)) |

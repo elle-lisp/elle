@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-20
 //! What a view answers about a function as a whole, built from either home: a `LirCode`, or a body beside its payload.
 //!
 //! docs/impl/lir.md
@@ -11,12 +11,13 @@
 
 use super::body::LirBody;
 use super::owned::LirCode;
+use super::record::SlotRec;
 use crate::hir::region::StaticRegion;
 use crate::hir::VarargKind;
 use crate::signals::Signal;
 use crate::syntax::files::{self, FileId};
 use crate::syntax::Span;
-use crate::value::closure::{RestListLayout, StrKeys, VarargTag};
+use crate::value::closure::{CaptureFact, RestListLayout, StrKeys, VarargTag};
 use crate::value::region_slice::RegionSlice;
 use crate::value::Arity;
 
@@ -24,6 +25,9 @@ use crate::value::Arity;
 /// view over that body reads there (docs/impl/lir.md).
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct PayloadHeader<'a> {
+    /// The record of each captured slot, which the payload holds beside the
+    /// body.
+    pub(crate) captures: &'a [CaptureFact],
     pub(crate) name: Option<&'a str>,
     pub(crate) doc: Option<&'a str>,
     pub(crate) origin: Option<Span>,
@@ -130,6 +134,8 @@ pub(crate) struct Head<'a> {
     pub(crate) merged_slots: &'a [StaticRegion],
     pub(crate) frame_release_slots: &'a [u16],
     pub(crate) frame_release_regions: &'a [StaticRegion],
+    pub(crate) captures: &'a [CaptureFact],
+    pub(crate) slot_names: &'a [SlotRec],
 }
 
 impl<'a> Head<'a> {
@@ -154,6 +160,8 @@ impl<'a> Head<'a> {
             merged_slots: &code.merged_slots,
             frame_release_slots: &code.frame_release_slots,
             frame_release_regions: &code.frame_release_regions,
+            captures: &code.captures,
+            slot_names: &code.slot_names,
         }
     }
 
@@ -178,6 +186,8 @@ impl<'a> Head<'a> {
             merged_slots: payload.merged_slots,
             frame_release_slots: payload.frame_release_slots,
             frame_release_regions: payload.frame_release_regions,
+            captures: payload.captures,
+            slot_names: body.slot_names.as_slice(),
         }
     }
 }
