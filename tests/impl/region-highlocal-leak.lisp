@@ -1,31 +1,18 @@
-(elle/epoch 12)
-# Counterfactual: the >64-local capture-cell leak (verona Stage 3 / leak (B)).
-#
-# `capture_locals_mask` is a `u64`, so it can only name the first 64 locally
-# defined slots. The VM env builder (`populate_env`, src/vm/env.rs) and the JIT
-# prologue (src/jit/translate.rs) therefore CONSERVATIVELY allocate a
-# `CaptureCell` for EVERY local at index >= 64 — even ones no nested closure
-# captures — because the mask cannot tell them apart. Those cells have no
-# release path (the per-call env-cell class), so a function with N>64 locals
-# leaks exactly (N - 64) regions PER CALL.
-#
-# This is the dominant driver of the stdlib higher-order-function leaks: stdlib
-# `map`/`merge`/`group-by` compile to 91/135/91 locals (their sibling-fn calls
-# are opaque closure calls, not intrinsics, so they don't collapse the way the
-# same source does in user code), leaking 27/71/27 regions per call. `zip`
-# (201/call) inherits it by calling `map` ~7 times internally.
-#
-# The fix widens `capture_locals_mask` to name every local precisely, so an
-# UNcaptured local at any index gets a bare-NIL env slot (no cell, no leak),
-# while a genuinely captured local at index >= 64 is still celled correctly.
-#
-# RED before the fix (leaks (locals - 64) regions/call); bounded after.
-# docs/impl/region/rules.md Rule 8 ("Nothing leaks but true process-lifetime roots").
+(elle/epoch 22)
+; audited: 2026-12-20
+; A function with more than 64 local slots leaks no region per call, and a captured slot past 64 still works.
+; docs/impl/region/rules.md
+;
+; The capture-locals mask names every local slot, however many there are, so an
+; uncaptured local past slot 64 takes a bare env slot rather than a capture
+; cell. A mask one word wide cannot name those slots, so it cells every one, and
+; each cell leaks its region on every call: N - 64 regions per call to a
+; function with N locals.
 
-# ── a function the compiler gives > 64 local slots ────────────────
-# 80 sequential `let*` bindings — each lifts a local; none is captured by a
-# nested closure, so NONE genuinely needs a cell. With the u64 mask the env
-# builder still cells slots 64..80 (16 dead cells) every call.
+; ── a function the compiler gives > 64 local slots ────────────────
+; 80 sequential `let*` bindings — each lifts a local; none is captured by a
+; nested closure, so NONE genuinely needs a cell. With a one-word mask the env
+; builder would cell slots 64..80 (16 dead cells) every call.
 (defn many-locals [x]
   (let* [v00 (+ x 1)
          v01 (+ v00 1)
@@ -109,11 +96,12 @@
          v79 (+ v78 1)]
     v79))
 
-# Sanity: this function really exceeds 64 locals (otherwise the test proves
-# nothing — the leak only manifests above the u64 mask boundary).
-(assert (< 64 (get (fn/flow many-locals) :locals))
+; Sanity: this function really exceeds 64 locals (otherwise the test proves
+; nothing — the leak only manifests above the u64 mask boundary).
+(def local-count (length (get (get (compile/lir many-locals) 0) :slots)))
+(assert (< 64 local-count)
         (string "many-locals must have > 64 locals to exercise the >=64 path; got "
-                (get (fn/flow many-locals) :locals)))
+                local-count))
 
 (defn highlocal-region-leak [n]
   (def before (arena/region-count))
@@ -123,21 +111,21 @@
     (assign i (%add i 1)))
   (%sub (arena/region-count) before))
 
-# The leak is whole REGIONS: every dead cell is minted in its own per-execution
-# region (env_value_region) that never reaches RC 0. A 2000-call loop over a
-# function with no genuinely-captured locals must leak ~0 regions — every local
-# uses a stack slot, none needs a cell.
+; The leak is whole REGIONS: every dead cell is minted in its own per-execution
+; region (env_value_region) that never reaches RC 0. A 2000-call loop over a
+; function with no genuinely-captured locals must leak ~0 regions — every local
+; uses a stack slot, none needs a cell.
 (def d2000 (highlocal-region-leak 2000))
 (println "region-highlocal-leak: 2000 calls leaked " d2000 " regions")
 (assert (%lt d2000 50)
         (string "a function with > 64 UNcaptured locals must not leak a cell "
                 "per high local: 2000 calls leaked " d2000 " regions "
-                "(the u64 capture_locals_mask >=64 fallback over-cells)"))
+                "(a capture cell for each local past slot 64)"))
 
-# ── correctness guard: a CAPTURED local at index >= 64 still works ─
-# A nested closure captures `acc`, which is bound after > 64 throwaway locals so
-# it lands at a slot >= 64. The closure must read and mutate it correctly across
-# calls — guards the fix against UNDER-celling a genuine high-index capture.
+; ── correctness guard: a CAPTURED local at index >= 64 still works ─
+; A nested closure captures `acc`, which is bound after > 64 throwaway locals so
+; it lands at a slot >= 64. The closure must read and mutate it correctly across
+; calls — guards the fix against UNDER-celling a genuine high-index capture.
 (defn make-counter-after-many [x]
   (let* [w00 (+ x 1)
          w01 (%add w00 1)

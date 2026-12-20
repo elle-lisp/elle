@@ -24,6 +24,12 @@
 (def head (get unit 0))
 (assert (= 'g (get head :name)) "the closure's own function comes first")
 (assert (integer? (get head :id)) "and carries its closure id")
+(assert (nil? (get head :doc)) "g has no docstring")
+(defn documented [x]
+  "Adds one."
+  (+ x 1))
+(assert (= "Adds one." (get (get (compile/lir documented) 0) :doc))
+        "a function's :doc is its docstring")
 (assert (= 3 (length unit)) "then each function it makes, at any depth")
 (def ids (map (fn [f] (get f :id)) (rest unit)))
 (assert (= ids (sort ids)) "in the order of closure id")
