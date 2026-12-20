@@ -1,4 +1,4 @@
-// audited: 2026-12-17
+// audited: 2026-12-20
 // A macro body reads and changes nothing outside its unit: the :ambient and :inspect primitives, a file's compile, a host primitive.
 //
 // docs/macros.md
@@ -33,6 +33,8 @@ const AMBIENT: &[&str] = &[
     "debug/arena-extracts",
     "debug/arena-few-object-frees",
     "debug/arena-many-object-frees",
+    "debug/arena-mapped-bytes",
+    "debug/arena-mapping-count",
     "debug/arena-object-frees",
     "debug/arena-object-limit",
     "debug/arena-one-object-frees",
