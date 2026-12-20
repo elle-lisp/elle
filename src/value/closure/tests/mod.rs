@@ -1,4 +1,4 @@
-// audited: 2026-11-23
+// audited: 2026-12-20
 //! Which payload a header reads, and how long the code region behind it lives.
 //! docs/impl/region/template.md
 //!
@@ -16,6 +16,7 @@ use crate::value::types::Arity;
 mod boundary;
 mod lir;
 mod payload;
+mod slots;
 
 /// The region the payload of `closure` lives in.
 fn code_region(heap: &FiberHeap, closure: &Closure) -> RuntimeRegion {
