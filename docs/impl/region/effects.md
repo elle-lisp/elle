@@ -1,6 +1,6 @@
 # Native region effects: declared, not guessed
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-12-20 -->
 
 How each primitive declares its region behavior, and what each `RegionEffect`
 variant claims.
@@ -24,8 +24,7 @@ Every primitive declares its region behavior in its `PrimitiveDef` as a
   `Fresh` and not `Stores`. The **ownership forest**, however, must know
   *which* arguments the result embeds. Otherwise it could judge an embedded
   value externally unique and adopt it while the escaping result still
-  references it (the captured-trait-table-into-an-escaping-value shape).
-  `Fresh` alone is too vague: `popn` is `Fresh` yet embeds none of its args.
+  references it. `Fresh` alone is too vague: `popn` is `Fresh` yet embeds none of its args.
   So a `Fresh` native that embeds an argument names it in
   `PrimitiveDef::embeds`. The region walk then records an **embed edge**
   `result ⊇ arg` in `RegionInfo::embed_edges`. `with-traits` declares `&[1]`,
@@ -98,7 +97,9 @@ Every primitive declares its region behavior in its `PrimitiveDef` as a
   channel leaves the fiber and cannot be Owned, where a contained value
   stays inside the subtree. A heap result is fresh (`chan/send` returns a
   fresh `[:ok]`), so the oracle's result-side check is identical to
-  `Stores`. `chan/send` is the sole declarant today.
+  `Stores`. `chan/send` and both spawns declare it. Each may take the call's
+  move offer at a listed position, and a local send that took it takes no seam
+  retain ([detach in place](../send/detach.md)).
 - **`Funnel`** — every argument store goes through the mutable-store
   funnel, runtime-counted in the style of arena.rs `push_with_incref`. The
   funnel is the statically-complete store seam, and it also records the
