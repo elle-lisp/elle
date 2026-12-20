@@ -1,4 +1,4 @@
-// audited: 2026-11-14
+// audited: 2026-12-20
 //! Which arguments a call offers to move into its callee, and which borrowed tail arguments wait for the runtime's mint.
 //!
 //! docs/impl/region/handoff.md
@@ -9,11 +9,13 @@
 //! - `latemint` — the borrowed tail arguments the runtime mints at the
 //!   `TailCall`.
 //! - `cap` — the argument position the offers and the late mints stop at.
+//! - `native` — the offers a `Sends` native receives, and no other native.
 
 use super::*;
 
 mod cap;
 mod latemint;
+mod native;
 mod refusal;
 
 /// A call's offers, as `(position, slot)`.
@@ -123,7 +125,7 @@ fn two_arguments_named_in_place_are_both_offered() {
 
 #[test]
 fn a_call_to_a_primitive_offers_nothing() {
-    // A primitive is a native, and a native takes no move, so the call carries
+    // `string` declares no `Sends`, so it takes no move, and the call carries
     // no offer for the runtime to decline.
     let module = compile_to_lir(
         "(begin (def w (fn (xs) (let [t (xs 0)] (begin (string t) 0)))) \

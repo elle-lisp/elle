@@ -1,8 +1,9 @@
-// audited: 2026-11-30
+// audited: 2026-12-20
 //! A parcel: a sealed region detached from one store, for another store of this process to attach.
 //!
 //! docs/impl/send/parcel.md
 //! docs/impl/send/walk.md
+//! docs/impl/send/detach.md
 //!
 //! A seal runs the walk under the move policy, settles the channel halves it
 //! carries, and detaches the scratch region. An attach resolves every default
@@ -113,6 +114,29 @@ impl Parcel {
             default_traits,
             carried,
         })
+    }
+
+    /// Detach `root`'s own region into a parcel with no copy, where the caller
+    /// holds the region's only reference and the region is `root`'s whole
+    /// graph (docs/impl/send/detach.md). Answers nothing, and changes nothing,
+    /// where either fails.
+    pub fn detach_owned(
+        _heap: &mut FiberHeap,
+        _memo: &SymbolTable,
+        _root: Value,
+    ) -> Option<Parcel> {
+        todo!("detach in place")
+    }
+
+    /// Move `root`, whose only reference the caller holds and gives up, into a
+    /// parcel: detach its own region where [`Self::detach_owned`] admits it,
+    /// and seal a copy otherwise (docs/impl/send/detach.md).
+    pub fn seal_owned(
+        _heap: &mut FiberHeap,
+        _memo: &SymbolTable,
+        _root: Value,
+    ) -> Result<Parcel, ImageError> {
+        todo!("detach in place, or a copy")
     }
 
     /// Attach this parcel's pages to `heap`, replaying its names into `memo`.

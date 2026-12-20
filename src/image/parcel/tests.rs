@@ -1,4 +1,4 @@
-// audited: 2026-12-12
+// audited: 2026-12-20
 //! A parcel between two heaps of one thread: the pages it moves, the names it carries, and the counts it moves.
 //!
 //! docs/impl/send/parcel.md
@@ -10,6 +10,7 @@ use crate::value::fiberheap::regionpool::{header_if_valid, header_of_page_ptr};
 use crate::value::SymbolId;
 
 mod carried;
+mod owned;
 mod syntax;
 
 /// A heap with its default trait tables built, as VM init leaves one.
