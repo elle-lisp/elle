@@ -1,4 +1,4 @@
-// audited: 2026-11-26
+// audited: 2026-12-20
 //! `LirCode` and `LirOwned`: a frozen function's records in `Vec`s, and the values its instructions load.
 //!
 //! docs/impl/lir.md
@@ -7,13 +7,13 @@
 //! The values a `ValueConst` loads are heap pointers and are not `Send`, so
 //! they ride beside it in `LirOwned`.
 
-use super::record::{BlockRec, ConstRec, Node, SiteRec};
+use super::record::{BlockRec, ConstRec, Node, SiteRec, SlotRec};
 use crate::hir::region::StaticRegion;
 use crate::lir::{CallSiteInfo, ChargeSiteInfo, Reg, YieldPointInfo};
 use crate::signals::Signal;
 use crate::syntax::files::FileId;
 use crate::syntax::Span;
-use crate::value::{Arity, SymbolId, Value};
+use crate::value::{Arity, Value};
 
 /// A frozen function's records, tables and header.
 #[derive(Clone, Debug)]
@@ -58,9 +58,9 @@ pub struct LirCode {
     pub(crate) fragment: Vec<u8>,
     pub(crate) captures: Vec<crate::value::closure::CaptureFact>,
     /// The binding each local slot holds, which the lowerer records and only
-    /// the data form reads (docs/spec/form.md). No payload holds it, so it
-    /// does not survive a copy out of one.
-    pub(crate) slot_names: Vec<Option<SymbolId>>,
+    /// the data form reads (docs/spec/form.md). A function the lowerer did not
+    /// build, such as a test's fixture, names no slot.
+    pub(crate) slot_names: Vec<SlotRec>,
 }
 
 /// A frozen function and the values its `ValueConst` instructions load.

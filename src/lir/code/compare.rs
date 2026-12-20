@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-20
 //! Where two frozen functions first disagree, read through their views alone.
 //!
 //! docs/impl/lir.md
@@ -48,6 +48,16 @@ impl<'a> LirView<'a> {
         field!(frame_release_slots);
         field!(frame_release_regions);
         field!(values);
+        field!(captures);
+        for slot in 0..self.num_locals() as usize {
+            if self.slot_name(slot) != other.slot_name(slot) {
+                return Some(format!(
+                    "slot {slot}'s binding: {:?} against {:?}",
+                    self.slot_name(slot),
+                    other.slot_name(slot)
+                ));
+            }
+        }
         if self.capture_locals_mask().words() != other.capture_locals_mask().words() {
             return Some("capture_locals_mask".to_string());
         }

@@ -1,4 +1,4 @@
-// audited: 2026-11-19
+// audited: 2026-12-20
 //! `CodePayload` — a code object's variable-length data, inline in region pages.
 //!
 //! docs/impl/region/template.md
@@ -431,6 +431,7 @@ impl CodePayload {
             crate::lir::LirView::over_body(
                 &self.lir,
                 crate::lir::code::PayloadHeader {
+                    captures: self.captures.as_slice(),
                     name: self.name(),
                     doc: self.doc(),
                     origin: self.origin(),

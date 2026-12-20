@@ -1,16 +1,17 @@
-// audited: 2026-12-05
-//! `compile/lir`'s answer: each function of a frozen unit as Elle data, in the data form.
+// audited: 2026-12-20
+//! `compile/lir`'s answer: each function of a frozen unit or of a closure as Elle data, in the data form.
 //!
 //! docs/spec/form.md
 
 use crate::hir::arena::TEMP_NAMES;
 use crate::lir::code::form::{self, Field, Form};
 use crate::lir::code::BlockRef;
-use crate::lir::{ConstRef, FrozenModule, LirOwned};
+use crate::lir::{ConstRef, FrozenModule, LirView};
 use crate::primitives::ctx::Alloc;
 use crate::signals::registry::with_registry;
 use crate::symbol::SymbolTable;
 use crate::syntax::Span;
+use crate::value::closure::ClosureTemplate;
 use crate::value::heap::TableKey;
 use crate::value::{Arity, ConstTemplate, SymbolId, Value};
 use std::collections::BTreeMap;
@@ -19,23 +20,70 @@ use std::collections::BTreeMap;
 /// closure in the order of its closure id. Every keyword and symbol made here
 /// has its spelling recorded in `symbols`, so each one prints.
 pub fn unit(ctx: &Alloc, symbols: &mut SymbolTable, module: &FrozenModule) -> Value {
-    // A temp's name is in no source text, so nothing else teaches the
-    // instance its spelling.
-    for name in TEMP_NAMES {
-        symbols.intern(name);
-    }
-    let mut data = Data { ctx, symbols };
+    let mut data = Data::new(ctx, symbols);
     let functions: Vec<Value> = std::iter::once(&module.entry)
         .chain(&module.closures)
-        .map(|f| data.function(f))
+        .map(|f| data.function(&f.view()))
         .collect();
     ctx.array(functions)
+}
+
+/// Each function of the code object `t` as a struct: its own function, then
+/// each function it makes at any depth, in the order of closure id. Nil when
+/// `t` carries no LIR, and a function that carries none is left out.
+pub fn closure(ctx: &Alloc, symbols: &mut SymbolTable, t: &ClosureTemplate) -> Value {
+    let Some(own) = t.lir() else {
+        return Value::NIL;
+    };
+    let made = made_by(t);
+    let mut data = Data::new(ctx, symbols);
+    let mut functions = vec![data.function(&own)];
+    for child in made.values() {
+        if let Some(lir) = child.lir() {
+            functions.push(data.function(&lir));
+        }
+    }
+    ctx.array(functions)
+}
+
+/// Every code object `t`'s `MakeClosure` instructions reach, at any depth,
+/// keyed by closure id. A child table may name one code object twice.
+fn made_by(t: &ClosureTemplate) -> BTreeMap<u32, ClosureTemplate> {
+    let own = t.lir().and_then(|l| l.closure_id()).map(|c| c.0);
+    let mut made = BTreeMap::new();
+    let mut pending: Vec<ClosureTemplate> = children(t).collect();
+    while let Some(child) = pending.pop() {
+        let Some(id) = child.lir().and_then(|l| l.closure_id()).map(|c| c.0) else {
+            continue;
+        };
+        if Some(id) == own || made.contains_key(&id) {
+            continue;
+        }
+        pending.extend(children(&child));
+        made.insert(id, child);
+    }
+    made
+}
+
+fn children(t: &ClosureTemplate) -> impl Iterator<Item = ClosureTemplate> + '_ {
+    (0..t.num_children()).map(|i| t.child(i))
 }
 
 /// The ctx the values are born in, and the table that spells them.
 struct Data<'c, 'h> {
     ctx: &'c Alloc<'h>,
     symbols: &'c mut SymbolTable,
+}
+
+impl<'c, 'h> Data<'c, 'h> {
+    fn new(ctx: &'c Alloc<'h>, symbols: &'c mut SymbolTable) -> Self {
+        // A temp's name is in no source text, so nothing else teaches the
+        // instance its spelling.
+        for name in TEMP_NAMES {
+            symbols.intern(name);
+        }
+        Data { ctx, symbols }
+    }
 }
 
 impl Data<'_, '_> {
@@ -67,14 +115,14 @@ impl Data<'_, '_> {
         }
     }
 
-    fn function(&mut self, f: &LirOwned) -> Value {
-        let (view, code) = (f.view(), f.code());
+    fn function(&mut self, view: &LirView<'_>) -> Value {
         let id = view
             .closure_id()
             .map_or(Value::NIL, |c| Value::int(c.0.into()));
         let name = view
             .name()
             .map_or(Value::NIL, |n| Value::symbol(self.symbols.intern(n)));
+        let doc = view.doc().map_or(Value::NIL, |d| self.ctx.string(d));
         let (min, max) = match view.arity() {
             Arity::Exact(n) => (n, Some(n)),
             Arity::AtLeast(n) => (n, None),
@@ -82,15 +130,13 @@ impl Data<'_, '_> {
         };
         let max = max.map_or(Value::NIL, |m| Value::int(m as i64));
         let arity = self.ctx.array(vec![Value::int(min as i64), max]);
-        let captures = code.captures.iter().map(|c| self.binding(c.name()));
+        let captures = view.captures().iter().map(|c| self.binding(c.name()));
         let captures: Vec<Value> = captures.collect();
         let captures = self.ctx.array(captures);
-        // A function the lowerer did not build, such as a test's fixture,
-        // names no slot.
         let slots: Vec<Value> = (0..view.num_locals() as usize)
             .map(|i| {
-                let name = code.slot_names.get(i).copied().flatten();
-                name.map_or(Value::NIL, |name| self.binding(name))
+                view.slot_name(i)
+                    .map_or(Value::NIL, |name| self.binding(name))
             })
             .collect();
         let slots = self.ctx.array(slots);
@@ -99,6 +145,7 @@ impl Data<'_, '_> {
         self.record(vec![
             ("id", id),
             ("name", name),
+            ("doc", doc),
             ("arity", arity),
             ("params", Value::int(view.num_params() as i64)),
             ("captures", captures),

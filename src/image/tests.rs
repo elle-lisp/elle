@@ -1,4 +1,4 @@
-// audited: 2026-10-12
+// audited: 2026-12-20
 //! A closure's LIR in the body: the bytes the dumper writes for it, and the
 //! extents the verifier refuses.
 //!
@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use crate::lir::code::{BlockRec, ConstRec, Node, SiteRec};
+use crate::lir::code::{BlockRec, ConstRec, Node, SiteRec, SlotRec};
 use crate::pipeline::eval_all;
 use crate::runtime::Runtime;
 use crate::symbol::SymbolTable;
@@ -57,10 +57,15 @@ fn two_dumps_write_one_file_whatever_the_lir_pads_hold() {
     let blocks = view.block_records();
     let consts = view.const_records();
     let [yields, calls, charges] = view.site_records();
+    let slots = view.slot_records();
     assert!(
-        !blocks.is_empty() && !consts.is_empty() && !yields.is_empty() && !charges.is_empty(),
-        "the lambda must carry blocks, constants, a yield point and a charge \
-         site, or the poison below reaches nothing"
+        !blocks.is_empty()
+            && !consts.is_empty()
+            && !yields.is_empty()
+            && !charges.is_empty()
+            && !slots.is_empty(),
+        "the lambda must carry blocks, constants, a yield point, a charge site \
+         and a named slot, or the poison below reaches nothing"
     );
 
     let a = dir.path().join("a.image");
@@ -79,6 +84,9 @@ fn two_dumps_write_one_file_whatever_the_lir_pads_hold() {
         for rec in yields.iter().chain(calls).chain(charges) {
             (*(rec as *const _ as *mut SiteRec)).pad = 0xA5;
         }
+        for rec in slots {
+            (*(rec as *const _ as *mut SlotRec)).pad = [0xA5; 7];
+        }
     }
 
     let b = dir.path().join("b.image");
@@ -87,6 +95,47 @@ fn two_dumps_write_one_file_whatever_the_lir_pads_hold() {
         std::fs::read(&a).expect("read a"),
         std::fs::read(&b).expect("read b"),
         "a pad byte in a live LIR record reached the image"
+    );
+}
+
+/// A hydrated closure names the binding each slot holds, as the closure it
+/// was dumped from did, and the hydrating instance spells it. So the data
+/// form reads a closure out of an image as it reads one compiled in this
+/// process (docs/spec/form.md). Nothing else in the lambda names `x`: it is
+/// no capture, and no instruction loads it as a constant.
+///
+/// The counter-factual is a dumper that leaves the slot names out of the
+/// body, or out of the image's name table: the hydrated closure runs the
+/// same, and reads every slot as nil or as a symbol nobody can print.
+#[test]
+fn a_hydrated_closure_names_and_spells_its_slots() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut rt = Runtime::new();
+    let f = compiled(&mut rt);
+    let path = dir.path().join("slots.image");
+    dump(&mut rt, f, &path);
+
+    let mut heap = FiberHeap::new();
+    let mut symbols = SymbolTable::new();
+    let hydrated =
+        super::hydrate_path(&mut heap, &mut symbols, &path).expect("a fresh image hydrates");
+    let x = crate::value::SymbolId::of("x");
+    assert_eq!(
+        symbols.name(x),
+        Some("x"),
+        "the hydrating instance cannot spell the slot's binding"
+    );
+    let view = hydrated
+        .root
+        .as_closure()
+        .expect("the root is the closure")
+        .template
+        .lir()
+        .expect("a hydrated closure carries LIR");
+    assert_eq!(
+        view.slot_name(0),
+        Some(x),
+        "the hydrated closure does not name its parameter's slot"
     );
 }
 

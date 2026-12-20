@@ -6,4 +6,4 @@ Up: [..](../AGENTS.md)
 
 ## Documents
 
-- [README.md](README.md) — **Control Flow Graph Visualization Demo (more...)**
+- [README.md](README.md) — **Control flow graph demo** Renders the control flow graph of five Elle functions to DOT files, which Graphviz turns into SVG.

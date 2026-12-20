@@ -1,5 +1,5 @@
 digraph {
-  label="The simplest function — one block, one return. arity:1 regs:2 locals:1";
+  label="identity arity:1 locals:1";
   node [shape=record fontname="monospace" fontsize=10];
-  block0 [color="#4444cc" label="{block0|r0 ← cap[0] (raw) @13:1\llocal[0] ← r0 @13:1\lr1 ← local[0] @15:3\l|return r1}"];
+  block0 [color="#4444cc" label="{block0|load-capture-raw dst=0 index=0 @13:1\lstore-local slot=0 src=0 @13:1\lload-local dst=1 slot=0 @15:3\lincref-value-region src=1 @15:3\lload-local dst=2 slot=0 @15:3\ldecref-value-region src=2 @15:3\lconst dst=3 value=nil @15:3\lstore-local slot=0 src=3 @15:3\l|return value=1}"];
 }

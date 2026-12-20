@@ -1596,13 +1596,48 @@
 ;; ── Control flow graph rendering ────────────────────────────────────
 
 (defn fn/cfg-label (cfg)
-  "Build the label string from a CFG struct's metadata."
+  "The label of a function struct in the data form (docs/spec/form.md): its
+   :name as a string, else its :doc, else \"anonymous\"."
   (let* [name (get cfg :name)
          doc (get cfg :doc)]
-    (if (nil? name) (if (nil? doc) "anonymous" doc) name)))
+    (if (nil? name) (if (nil? doc) "anonymous" doc) (string name))))
+
+(defn fn/cfg-instr (instr)
+  "One instruction or terminator of the data form as text: its kind, then
+   key=value for each field in the order of the key's name, then @line:col
+   where it has a position."
+  (let* [at (get instr :at)
+         fields (sort (filter (fn (k) (not (or (= k "kind") (= k "at"))))
+                              (map string (keys instr))))
+         @text (string (get instr :kind))]
+    (each k fields
+      (assign text (string text " " k "=" (get instr (keyword k)))))
+    (if (nil? at) text (string text " @" (get at 0) ":" (get at 1)))))
+
+(defn fn/cfg-edges (term)
+  "The labels a terminator of the data form can pass control to."
+  (let [kind (get term :kind)]
+    (cond
+      (= kind :jump) [(get term :target)]
+      (= kind :branch) [(get term :then-label) (get term :else-label)]
+      (= kind :emit) [(get term :resume-label)]
+      true [])))
+
+(defn fn/cfg-header (cfg)
+  "A data-form function's label, arity and local-slot count, on one line."
+  (let* [[lo hi] (get cfg :arity)
+         arity (cond
+                 (nil? hi) (string lo "+")
+                 (= lo hi) (string lo)
+                 true (string lo "-" hi))]
+    (string (string/replace (fn/cfg-label cfg) "\n" " ") " arity:" arity
+            " locals:" (length (get cfg :slots)))))
 
 (defn fn/cfg-dot (cfg)
-  "Render a CFG struct as a DOT digraph string with compact instructions."
+  "Render a function struct in the data form (docs/spec/form.md) as a DOT
+   digraph string: one record per block, each instruction written as its kind,
+   then key=value for each field, then @line:col where it has a position, and
+   the terminator last."
   (letrec [dot-escape (fn (s)
                         (-> s
                             (string/replace "\"" "\\\"")
@@ -1611,149 +1646,85 @@
                             (string/replace "|" "\\|")
                             (string/replace "<" "\\<")
                             (string/replace ">" "\\>")))]
-    (let [@result (-> "digraph {\n  label=\""
-                      (append (dot-escape
-                                (string/replace (fn/cfg-label cfg) "\n" " ")))
-                      (append " arity:")
-                      (append (get cfg :arity))
-                      (append " regs:")
-                      (append (string (get cfg :regs)))
-                      (append " locals:")
-                      (append (string (get cfg :locals)))
-                      (append "\";\n  node [shape=record fontname=\"monospace\" fontsize=10];\n"))]
+    (let [@result (string "digraph {\n  label=\""
+                          (dot-escape (fn/cfg-header cfg))
+                          "\";\n  node [shape=record fontname=\"monospace\" fontsize=10];\n")]
       (each block (get cfg :blocks)
         (let* [lbl (string (get block :label))
-               display (get block :annotated)
-               term-display (get block :term-display)
-               term-kind (get block :term-kind)
-               edges (get block :edges)
+               term (get block :term)
+               term-kind (get term :kind)
                color (cond
                        (= term-kind :return) "#4444cc"
                        (= term-kind :branch) "#cc8800"
-                       (= term-kind :yield) "#008844"
+                       (= term-kind :emit) "#008844"
                        true "#444444")]
           (assign
             result
-            (-> result
-                (append "  block")
-                (append lbl)
-                (append " [color=\"")
-                (append color)
-                (append "\" label=\"{block")
-                (append lbl)))
-          (assign result (append result "|"))
-          (each instr display
+            (string result "  block" lbl " [color=\"" color "\" label=\"{block"
+                    lbl "|"))
+          (each instr (get block :instrs)
             (assign
               result
-              (-> result
-                  (append (dot-escape instr))
-                  (append "\\l"))))
+              (string result (dot-escape (fn/cfg-instr instr)) "\\l")))
           (assign
             result
-            (-> result
-                (append "|")
-                (append (dot-escape term-display))
-                (append "}\"];\n")))
-          (each edge edges
-            (assign
-              result
-              (-> result
-                  (append "  block")
-                  (append lbl)
-                  (append " -> block")
-                  (append (string edge))
-                  (append ";\n"))))))
-      (append result "}\n"))))
+            (string result "|" (dot-escape (fn/cfg-instr term)) "}\"];\n"))
+          (each edge (fn/cfg-edges term)
+            (assign result (string result "  block" lbl " -> block" edge ";\n")))))
+      (string result "}\n"))))
 
 (defn fn/cfg-mermaid (cfg)
-  "Render a CFG struct as a Mermaid flowchart with visual distinctions."
+  "Render a function struct in the data form (docs/spec/form.md) as a Mermaid
+   flowchart: one node per block, shaped by its terminator's kind, each
+   instruction written as fn/cfg-dot writes it."
   (letrec [mmd-escape (fn (s)
                         (-> s
                             (string/replace "&" "&amp;")
                             (string/replace "\"" "&quot;")))]
-    (let [@result (-> "flowchart TD\n"
-                      (append "  %% ")
-                      (append (string/replace (fn/cfg-label cfg) "\n" " "))
-                      (append " arity:")
-                      (append (get cfg :arity))
-                      (append " regs:")
-                      (append (string (get cfg :regs)))
-                      (append " locals:")
-                      (append (string (get cfg :locals)))
-                      (append "\n")
-                      (append "  classDef entry fill:#d4edda,stroke:#28a745,stroke-width:2px\n")
-                      (append "  classDef ret fill:#cce5ff,stroke:#004085,stroke-width:2px\n")
-                      (append "  classDef branch fill:#fff3cd,stroke:#856404,stroke-width:2px\n")
-                      (append "  classDef yield_block fill:#d1ecf1,stroke:#0c5460,stroke-width:2px\n")
-                      (append "  classDef normal fill:#f8f9fa,stroke:#6c757d\n"))]
+    (let [@result (string "flowchart TD\n  %% " (fn/cfg-header cfg) "\n"
+                          "  classDef entry fill:#d4edda,stroke:#28a745,stroke-width:2px\n"
+                          "  classDef ret fill:#cce5ff,stroke:#004085,stroke-width:2px\n"
+                          "  classDef branch fill:#fff3cd,stroke:#856404,stroke-width:2px\n"
+                          "  classDef emit_block fill:#d1ecf1,stroke:#0c5460,stroke-width:2px\n"
+                          "  classDef normal fill:#f8f9fa,stroke:#6c757d\n")]
       (each block (get cfg :blocks)
         (let* [lbl (string (get block :label))
-               display (get block :display)
-               term-display (get block :term-display)
-               term-kind (get block :term-kind)
-               edges (get block :edges)
-               ; Choose node shape based on terminator kind
-               ; All labels are quoted to avoid parser issues with special chars
-               open-delim (cond
-                            (= term-kind :branch) "{\""
-                            (= term-kind :return) "([\""
-                            (= term-kind :yield) "{{\""
-                            true "[\"")
-               close-delim (cond
-                             (= term-kind :branch) "\"}"
-                             (= term-kind :return) "\"])"
-                             (= term-kind :yield) "\"}}"
-                             true "\"]")  ; Build node content with compact instructions
-               @content (-> (append "block" lbl)
-                            (append "<br/>"))]
-          (each instr display
+               term (get block :term)
+               term-kind (get term :kind)
+               ; Every label is quoted, so a special character cannot reach
+               ; Mermaid's parser.
+               [open close] (cond
+                              (= term-kind :branch) ["{\"" "\"}"]
+                              (= term-kind :return) ["([\"" "\"])"]
+                              (= term-kind :emit) ["{{\"" "\"}}"]
+                              true ["[\"" "\"]"])
+               cls (cond
+                     (= (get block :label) (get cfg :entry)) "entry"
+                     (= term-kind :return) "ret"
+                     (= term-kind :branch) "branch"
+                     (= term-kind :emit) "emit_block"
+                     true "normal")
+               @content (string "block" lbl "<br/>")]
+          (each instr (get block :instrs)
             (assign
               content
-              (-> content
-                  (append "<br/>")
-                  (append (mmd-escape instr)))))  ; Add terminator separator and terminator
+              (string content "<br/>" (mmd-escape (fn/cfg-instr instr)))))
           (assign
             content
-            (-> content
-                (append "<br/>---<br/>")
-                (append (mmd-escape term-display))))  ; Emit node with shape
+            (string content "<br/>---<br/>" (mmd-escape (fn/cfg-instr term))))
           (assign
             result
-            (-> result
-                (append "  block")
-                (append lbl)
-                (append open-delim)
-                (append content)
-                (append close-delim)
-                (append "\n")))  ; Apply style class
-          (let [cls (cond
-                      (= lbl (string (get cfg :entry))) "entry"
-                      (= term-kind :return) "ret"
-                      (= term-kind :branch) "branch"
-                      (= term-kind :yield) "yield_block"
-                      true "normal")]
-            (assign
-              result
-              (-> result
-                  (append "  class block")
-                  (append lbl)
-                  (append " ")
-                  (append cls)
-                  (append "\n"))))  ; Emit edges
-          (each edge edges
-            (assign
-              result
-              (-> result
-                  (append "  block")
-                  (append lbl)
-                  (append " --> block")
-                  (append (string edge))
-                  (append "\n"))))))
+            (string result "  block" lbl open content close "\n" "  class block"
+                    lbl " " cls "\n"))
+          (each edge (fn/cfg-edges term)
+            (assign result (string result "  block" lbl " --> block" edge "\n")))))
       result)))
 
 (defn fn/cfg (target & opts)
-  "Render a closure or fiber's control flow graph as text.
-   Optional format keyword: :mermaid (default) or :dot.
+  "Render a closure's control flow graph as text, from the closure's own
+   function as compile/lir answers it. Optional format keyword: :mermaid
+   (default) or :dot. Signals :type-error for a target that is no closure, or
+   that carries no LIR.
    (fn/cfg my-fn)          => Mermaid flowchart string
    (fn/cfg my-fn :dot)     => DOT digraph string
    (fn/cfg my-fn :mermaid) => Mermaid flowchart string"
@@ -1765,18 +1736,19 @@
                          :maximum 1
                          :message "expected at most 1 format keyword"})
                  (first opts)))
-         cfg (fn/flow target)]
-    (when (nil? cfg)
+         unit (compile/lir target)]
+    (when (nil? unit)
       (error {:error :type-error :reason :no-lir :message "target has no LIR"}))
-    (cond
-      (= fmt :mermaid) (fn/cfg-mermaid cfg)
-      (= fmt :dot) (fn/cfg-dot cfg)
-      true
-        (error {:error :type-error
-                :reason :unknown-format
-                :format fmt
-                :expected |:mermaid :dot|
-                :message (string "unknown format: " fmt)}))))
+    (let [cfg (first unit)]
+      (cond
+        (= fmt :mermaid) (fn/cfg-mermaid cfg)
+        (= fmt :dot) (fn/cfg-dot cfg)
+        true
+          (error {:error :type-error
+                  :reason :unknown-format
+                  :format fmt
+                  :expected |:mermaid :dot|
+                  :message (string "unknown format: " fmt)})))))
 
 ;; ── Struct operations ───────────────────────────────────────────────
 
@@ -3696,6 +3668,9 @@
    :fn/cfg-label fn/cfg-label
    :fn/cfg-dot fn/cfg-dot
    :fn/cfg-mermaid fn/cfg-mermaid
+   :fn/cfg-instr fn/cfg-instr
+   :fn/cfg-edges fn/cfg-edges
+   :fn/cfg-header fn/cfg-header
    :*stdin* *stdin*
    :*stdout* *stdout*
    :*stderr* *stderr*

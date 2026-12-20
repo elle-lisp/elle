@@ -1,4 +1,4 @@
-// audited: 2026-11-27
+// audited: 2026-12-20
 //! The frozen form of LIR: plain records, read through one view by everything but the lowerer.
 //!
 //! src/lir/overview.md
@@ -35,7 +35,7 @@ pub use op::Op;
 pub use operand::{ArenaSlots, ConstList, ConstRef, Offer, OfferBuf, Offers, Slots, TemplateBytes};
 pub use owned::{FrozenModule, LirCode, LirOwned};
 pub(crate) use record::{flag, term};
-pub use record::{BlockRec, ConstRec, Node, SiteRec, NO_FILE, NO_REG};
+pub use record::{BlockRec, ConstRec, Node, SiteRec, SlotRec, NO_FILE, NO_REG};
 pub use site::SiteRef;
 pub use slots::SlotRef;
 pub(crate) use view::Parts;

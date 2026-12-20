@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-20
 //! A payload carries its function's LIR: the function freezing produced, in
 //! its compile unit's code region, gone when that region goes.
 //! docs/impl/region/template.md

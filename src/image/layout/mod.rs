@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-20
 //! Layout probes for the records the dumper writes into page bytes: each
 //! variant's discriminant byte and the byte extents of its leaf fields.
 //!
@@ -32,7 +32,7 @@ mod lir;
 mod payload;
 mod syntax;
 
-pub(crate) use lir::{BLOCK_PAD, CONST_PAD, SITE_PAD};
+pub(crate) use lir::{BLOCK_PAD, CONST_PAD, SITE_PAD, SLOT_PAD};
 pub(crate) use payload::{file_slot_in_payload, write_canonical_payload};
 pub(crate) use syntax::{file_slot_in_node, write_canonical_node};
 
@@ -329,6 +329,10 @@ fn assert_nested_layout() {
         (
             "SiteRec",
             RegionSlice::<crate::lir::code::SiteRec>::header_layout(),
+        ),
+        (
+            "SlotRec",
+            RegionSlice::<crate::lir::code::SlotRec>::header_layout(),
         ),
         ("Reg", RegionSlice::<crate::lir::Reg>::header_layout()),
         ("u16", RegionSlice::<u16>::header_layout()),
