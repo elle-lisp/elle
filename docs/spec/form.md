@@ -21,6 +21,7 @@ then each closure in the order of its closure id.
 |-----|-------|
 | `:id` | the closure id, or nil for the entry function |
 | `:name` | the symbol the binder gave the lambda, or nil |
+| `:doc` | the lambda's docstring, or nil |
 | `:arity` | `[min max]`, where `max` is nil for a function that takes any number past `min` |
 | `:params` | the number of parameters |
 | `:captures` | the symbol of each captured binding, or `:synthetic`, in environment order |

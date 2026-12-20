@@ -11,7 +11,7 @@ Up: [..](../AGENTS.md)
 ## Directories
 
 - [blas/](blas/AGENTS.md) — BLAS/LAPACK FFI Demo
-- [cfgviz/](cfgviz/AGENTS.md) — Control Flow Graph Visualization Demo
+- [cfgviz/](cfgviz/AGENTS.md) — Control flow graph demo
 - [conway/](conway/AGENTS.md) — Conway's Game of Life
 - [docgen/](docgen/AGENTS.md) — Documentation site generator
 - [egui/](egui/AGENTS.md) — egui

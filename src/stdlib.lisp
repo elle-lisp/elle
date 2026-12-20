@@ -1596,13 +1596,17 @@
 ;; ── Control flow graph rendering ────────────────────────────────────
 
 (defn fn/cfg-label (cfg)
-  "Build the label string from a CFG struct's metadata."
+  "The label of a function struct in the data form (docs/spec/form.md): its
+   :name as a string, else its :doc, else \"anonymous\"."
   (let* [name (get cfg :name)
          doc (get cfg :doc)]
     (if (nil? name) (if (nil? doc) "anonymous" doc) name)))
 
 (defn fn/cfg-dot (cfg)
-  "Render a CFG struct as a DOT digraph string with compact instructions."
+  "Render a function struct in the data form (docs/spec/form.md) as a DOT
+   digraph string: one record per block, each instruction written as its kind,
+   then key=value for each field, then @line:col where it has a position, and
+   the terminator last."
   (letrec [dot-escape (fn (s)
                         (-> s
                             (string/replace "\"" "\\\"")
@@ -1666,7 +1670,9 @@
       (append result "}\n"))))
 
 (defn fn/cfg-mermaid (cfg)
-  "Render a CFG struct as a Mermaid flowchart with visual distinctions."
+  "Render a function struct in the data form (docs/spec/form.md) as a Mermaid
+   flowchart: one node per block, shaped by its terminator's kind, each
+   instruction written as fn/cfg-dot writes it."
   (letrec [mmd-escape (fn (s)
                         (-> s
                             (string/replace "&" "&amp;")
@@ -1752,8 +1758,10 @@
       result)))
 
 (defn fn/cfg (target & opts)
-  "Render a closure or fiber's control flow graph as text.
-   Optional format keyword: :mermaid (default) or :dot.
+  "Render a closure's control flow graph as text, from the closure's own
+   function as compile/lir answers it. Optional format keyword: :mermaid
+   (default) or :dot. Signals :type-error for a target that is no closure, or
+   that carries no LIR.
    (fn/cfg my-fn)          => Mermaid flowchart string
    (fn/cfg my-fn :dot)     => DOT digraph string
    (fn/cfg my-fn :mermaid) => Mermaid flowchart string"
