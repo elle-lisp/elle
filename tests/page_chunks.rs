@@ -5,6 +5,10 @@
 //!
 //! Its own binary, and every test holds one lock: the tests read the process's
 //! address map and its mapping count.
+//!
+//! Linux only: on another OS each page has a mapping of its own, and a discard
+//! unmaps it.
+#![cfg(target_os = "linux")]
 //
 // The trap: while other threads map pages, the kernel hands a range one thread
 // unmapped to the next mapping another makes. A probe then finds the unmapped
