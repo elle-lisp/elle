@@ -59,8 +59,11 @@ stays correct. The WASM tier counts no references and offers nothing.
 ## The detach
 
 `Parcel::detach_owned` takes the heap, the display memo and the root, and
-answers a parcel or nothing. It changes nothing when it answers nothing, and
-the send then seals a copy as [the parcel](parcel.md) says.
+answers a parcel or nothing. It changes nothing when it answers nothing.
+`Parcel::seal_owned` tries it, then seals a copy as [the parcel](parcel.md)
+says, and a worker's result goes through it. A native calls `detach_owned` at
+an offered position, takes the offer when a parcel comes back, and seals a copy
+when nothing does.
 
 It first checks the region the root lies in:
 
@@ -118,7 +121,8 @@ claims no page, and `arena/detaches` counts it as it counts a sealed copy
 | a crossed `chan/send` of a fresh 1 MiB `@bytes` | it claims no page in the sender, and the receiver reads every byte |
 | the same send where a later form reads the message | the send copies, and both sides read their own bytes |
 | a send of an array that holds a string built by another call | the send copies |
-| a worker that answers a fresh string over 8 bytes | the join reads it, and the worker claimed no page for the result |
+| `Parcel::seal_owned` of a fresh string at one reference | it claims no page, and a second heap attaches the string |
+| a worker that answers a fresh string over 8 bytes | the join reads it |
 | a local `chan/send` with a taken move | the region count after the receive matches a send without the move |
 | a tail-position send, `(fn [c x] (chan/send c x))` | the tail call offers the move, and the send detaches |
 | a refusal at each row of both tables | `detach_owned` answers nothing and the heap's region count stays |
