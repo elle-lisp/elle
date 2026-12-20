@@ -1,4 +1,4 @@
-// audited: 2026-12-16
+// audited: 2026-12-20
 //! A self-aligned region page and the backing gauges for region page pools.
 //!
 //! docs/impl/region/model.md
@@ -129,14 +129,6 @@ impl MmapPage {
             ptr,
             len,
             backing: Backing::Slab(slot),
-        }
-    }
-
-    #[cfg(all(test, target_os = "linux"))]
-    pub(super) fn backing_base(&self) -> usize {
-        match &self.backing {
-            Backing::Slab(slot) => slot.raw_base(),
-            Backing::Anonymous | Backing::File => self.ptr as usize,
         }
     }
 

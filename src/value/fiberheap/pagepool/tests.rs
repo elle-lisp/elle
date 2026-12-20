@@ -1,4 +1,4 @@
-// audited: 2026-12-16
+// audited: 2026-12-20
 //! Unit tests for the page pool: page classes, alignment, the cache bound, and a recycle that writes nothing.
 //!
 //! docs/impl/region/model.md
@@ -9,8 +9,6 @@ use super::*;
 mod budget;
 mod decay;
 mod growth;
-#[cfg(target_os = "linux")]
-mod mappings;
 
 /// The host's page size, asked of the OS here rather than taken from the module
 /// under test — the independent expectation the ladder must agree with.

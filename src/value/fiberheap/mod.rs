@@ -1,4 +1,4 @@
-// audited: 2026-12-16
+// audited: 2026-12-20
 //! Per-instance heap ownership.
 //!
 //! docs/impl/region/model.md
@@ -55,6 +55,13 @@ pub fn mapped_bytes() -> u64 {
 /// once. Guarded mappings stay counted. This does not count OS VMAs.
 pub fn mapping_count() -> u64 {
     pagepool::mapping_count()
+}
+
+/// Bytes of every region page in the process that no pool has discarded: in a
+/// region, in a page cache or in a parcel. This gauge says whether a heap gave
+/// its memory back (docs/impl/region/pagecache.md).
+pub fn backed_bytes() -> u64 {
+    todo!("the live-page gauge")
 }
 
 /// Tracks objects allocated by a single `with-allocator` invocation.

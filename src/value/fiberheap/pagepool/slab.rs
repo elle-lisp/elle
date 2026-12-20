@@ -1,4 +1,4 @@
-// audited: 2026-12-16
+// audited: 2026-12-20
 //! Linux mappings that supply small region pages without making a VMA for each live page.
 //!
 //! docs/impl/region/pagecache.md
@@ -70,11 +70,6 @@ impl Slabs {
 }
 
 impl Slot {
-    #[cfg(test)]
-    pub(super) fn raw_base(&self) -> usize {
-        self.raw
-    }
-
     /// Return the slot without punching a hole in its slab. On Linux,
     /// DONTNEED drops the physical frames and makes the next use zero-filled.
     pub(super) fn release(&self, ptr: *mut u8, len: usize) {
