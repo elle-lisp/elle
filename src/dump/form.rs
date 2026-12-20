@@ -122,6 +122,7 @@ impl Data<'_, '_> {
         let name = view
             .name()
             .map_or(Value::NIL, |n| Value::symbol(self.symbols.intern(n)));
+        let doc = view.doc().map_or(Value::NIL, |d| self.ctx.string(d));
         let (min, max) = match view.arity() {
             Arity::Exact(n) => (n, Some(n)),
             Arity::AtLeast(n) => (n, None),
@@ -144,6 +145,7 @@ impl Data<'_, '_> {
         self.record(vec![
             ("id", id),
             ("name", name),
+            ("doc", doc),
             ("arity", arity),
             ("params", Value::int(view.num_params() as i64)),
             ("captures", captures),

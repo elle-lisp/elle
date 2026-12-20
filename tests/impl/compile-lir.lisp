@@ -1,12 +1,12 @@
 (elle/epoch 22)
-; audited: 2026-12-14
+; audited: 2026-12-20
 ; compile/lir answers each function of a unit in the data form, naming the binding each slot holds.
 ; docs/spec/form.md
 ;
 ; The extractor that reads a function's facts reads this form, and the release
-; diff names each value by the binding the form gives its slot. A form that
-; kept fn/flow's Debug strings, or that dropped the slot names, would leave the
-; extractor nothing it could read safely.
+; diff names each value by the binding the form gives its slot. A form of Debug
+; strings, or one that dropped the slot names, would leave the extractor nothing
+; it could read safely.
 
 (def source
   (string "(defn f [coll]\n" "  (def a @[])\n" "  (push a (get coll 0))\n"

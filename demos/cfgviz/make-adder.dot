@@ -1,5 +1,5 @@
 digraph {
-  label="Returns a closure — shows captured variable in LIR. arity:1 regs:3 locals:1";
+  label="make-adder arity:1 locals:1";
   node [shape=record fontname="monospace" fontsize=10];
-  block0 [color="#4444cc" label="{block0|r0 ← cap[0] (raw) @31:1\llocal[0] ← r0 @31:1\lr1 ← local[0] @33:3\lr2 ← closure(r1) @33:16\l|return r2}"];
+  block0 [color="#4444cc" label="{block0|load-capture-raw dst=0 index=0 @31:1\lstore-local slot=0 src=0 @31:1\lload-local dst=1 slot=0 @33:3\lmake-closure captures=[1] closure-id=4 dst=2 region=10085 @33:3\lincref-region region-id=10086 @33:3\lincref-region region-id=10085 @33:3\lload-local dst=3 slot=0 @33:3\ldecref-value-region src=3 @33:3\lconst dst=4 value=nil @33:3\lstore-local slot=0 src=4 @33:3\ldecref-region region-id=10085 @33:3\l|return value=2}"];
 }
