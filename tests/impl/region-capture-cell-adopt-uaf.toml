@@ -1,1 +1,3 @@
 trace = ["guardfree"]
+# Section 2 needs call-with grafted into its caller.
+graft = true

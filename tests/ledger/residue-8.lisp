@@ -145,8 +145,7 @@
 ["tests/impl/each-grapheme-ops.lisp" :residue 0]
 ["tests/impl/leek-inline.lisp" :residue 0]
 ["tests/impl/leek-lowered.lisp" :residue 3]
-["tests/impl/send-detach.lisp" :residue 2 :note
- "a top-level each over a range strands these, with or without a send (#1571)"]
+["tests/impl/send-detach.lisp" :residue 0]
 ["tests/impl/string-walk-linear.lisp" :residue 0]
 ["tests/impl/string-walk-pages.lisp" :residue 0]
 ["tests/lang/assert.lisp" :residue 0]

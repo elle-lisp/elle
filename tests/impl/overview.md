@@ -1,6 +1,6 @@
 # The implementation suite
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-12-20 -->
 
 Elle programs that check this implementation: its gauges, its tiers, its crashes
 and its mechanisms, each run on the rig.
@@ -45,6 +45,23 @@ trace = ["guardfree"]
 
 The sidecar says what the file needs; the file's header comment says why.
 
+## Keeping a call a call
+
+A file whose subject is a call turns the graft off in its sidecar
+([grafting a call](../../docs/impl/graft.md)). It never writes a callee the
+graft declines, such as one with a `block` body or an unused `&opt`. Nor does
+it reach its subject through a binding it never assigns. Each relies on a limit
+of today's compiler, and the file passes and tests nothing once the limit
+lifts.
+
+With the graft off the fold still runs, and a definition takes its parameters'
+types from the calls the unit makes. So a value that a branch or a callee
+position must not reveal to the compiler comes through `opaque`
+([value.lisp](opaque/value.lisp)). That macro answers its operand unless the
+program has more than 100 arguments, so no compile can know the value or its
+type. A ledger producer runs in process and takes no sidecar, so it hides its
+callee the same way.
+
 ## Directories
 
 The suite runs the files at the top of this directory. The directories under it
@@ -59,6 +76,8 @@ hold what those files read, and the suite runs none of them:
   check that bounds the delta, which each such file includes.
 - [profiles](profiles) holds the rig profiles, each of which a pass applies to
   every file it runs.
+- [opaque](opaque) holds `opaque`, the macro whose value no compile can know,
+  which a file includes where a graft or a fold must not decide its subject.
 
 ## The dashboards
 

@@ -1,0 +1,2 @@
+# Each call to sink stays a call that replaces the frame.
+graft = false

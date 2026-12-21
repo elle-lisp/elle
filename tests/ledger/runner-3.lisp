@@ -1,6 +1,6 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# The runner's charge ledger, part 3 of 5: the objects each file's second run in-process leaves live in the runner's heap.
+(elle/epoch 22)
+; audited: 2026-12-20
+; The runner's charge ledger, part 3 of 5: the objects each file's second run in-process leaves live in the runner's heap.
 (producer "elle test")
 ["tests/lang/process-clock.lisp" :objects 0]
 ["tests/lang/process-futex.lisp" :objects 0]
@@ -159,4 +159,3 @@
 ["tests/lang/caps-ambient.lisp" :objects 0]
 ["tests/lang/include-splice.lisp" :objects 0]
 ["tests/impl/stdlib-hof-cost.lisp" :objects 0]
-["tests/impl/region-tail-operand-let.lisp" :objects 0]

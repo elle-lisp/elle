@@ -1,1 +1,3 @@
 trace = ["guardfree"]
+# The graft turns walk-graft's wrapper calls into nested %pair.
+graft = true

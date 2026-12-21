@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-14
+; audited: 2026-12-20
 ; A pass-through result returned from a moved native tail call outlives its container on the Return node's mint.
 ; docs/impl/region/returnmint.md
 ;
@@ -15,46 +15,40 @@
 ; The trap: guardfree leaks one PROT_NONE mapping per freed page, so a loop much
 ; past a few hundred calls aborts on the mapping budget instead of a fault. A
 ; subject called by name is grafted into its caller, where no tail call exists,
-; so each is reached through a reassigned binding instead.
+; so the sidecar turns the graft off.
 ;
 ; Each element is `"xyz-heap-elem"`, 13 bytes: a string of 8 bytes or fewer
 ; lives in its value, so the read would hand back no heap result
 ; (docs/impl/inline.md).
 
-(var slot nil)
-(defn opaque [f]
-  "F, behind a binding the graft cannot resolve."
-  (assign slot f)
-  slot)
-
 (def if-first
-  (opaque (fn [xs]
-            (var n 0)
-            (if (nil? xs)
-              7
-              (begin
-                (assign n 1)
-                (first xs))))))
+  (fn [xs]
+    (var n 0)
+    (if (nil? xs)
+      7
+      (begin
+        (assign n 1)
+        (first xs)))))
 (def cond-get
-  (opaque (fn [xs]
-            (var n 0)
-            (cond
-              (nil? xs) 7
-              true
-                (begin
-                  (assign n 1)
-                  (get xs 0))))))
+  (fn [xs]
+    (var n 0)
+    (cond
+      (nil? xs) 7
+      true
+        (begin
+          (assign n 1)
+          (get xs 0)))))
 (def match-first
-  (opaque (fn [xs]
-            (var n 0)
-            (match xs
-              nil 7
-              _
-                (begin
-                  (assign n 1)
-                  (first xs))))))
-(def or-first (opaque (fn [xs] (or nil (first xs)))))
-(def and-get (opaque (fn [xs] (and true (get xs 0)))))
+  (fn [xs]
+    (var n 0)
+    (match xs
+      nil 7
+      _
+        (begin
+          (assign n 1)
+          (first xs)))))
+(def or-first (fn [xs] (or nil (first xs))))
+(def and-get (fn [xs] (and true (get xs 0))))
 
 (var i 0)
 (var a nil)

@@ -1,2 +1,4 @@
 jit = "off"
 trace = ["guardfree"]
+# The graft turns each call to `step` into its body.
+graft = true

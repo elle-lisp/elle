@@ -6,7 +6,6 @@
 ["tests/impl/each-grapheme-ops.lisp" :objects 0]
 ["tests/impl/leek-inline.lisp" :objects 0]
 ["tests/impl/leek-lowered.lisp" :objects 0]
-["tests/impl/region-break-tail-moved.lisp" :objects 0]
 ["tests/impl/region-refused-call-args.lisp" :objects 0]
 ["tests/impl/string-walk-linear.lisp" :objects 0]
 ["tests/lang/assert.lisp" :objects 0]

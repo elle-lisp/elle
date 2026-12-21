@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-14
+; audited: 2026-12-20
 ; A replica ahead of a tail call a `break` carries frees nothing the call or the caller still reads.
 ; docs/impl/region/breakpoint.md
 ;
@@ -17,11 +17,14 @@
 ; `-heap-elem`, so it runs over 8 bytes: a shorter one lives in its value,
 ; and the chain would stop at the struct (docs/impl/inline.md).
 
-; ── callees, passed in so no graft inlines the call ─────────────────────────
+; ── callees: the sidecar turns the graft off, so each witness stays a call ──
 
-(def @read-k (fn [s] (length s:k)))
-(def @same (fn [s] s))
-(def @call (fn [f] (f)))
+(defn read-k [s]
+  (length s:k))
+(defn same [s]
+  s)
+(defn call [f]
+  (f))
 
 ; ── witnesses ────────────────────────────────────────────────────────────────
 

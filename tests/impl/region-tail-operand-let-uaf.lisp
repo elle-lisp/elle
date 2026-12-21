@@ -1,31 +1,33 @@
-(elle/epoch 15)
-# audited: 2026-11-10
-# A release moved ahead of a frame-replacing tail call frees nothing the arm's value still reaches.
-# docs/impl/region/operand.md
-#
-# The soundness face of region-tail-operand-let.lisp. The operand reading
-# exempts only the regions of the value an operand produces, so the release of
-# a value a `let` binds moves ahead of the call whenever the arms hand the
-# callee something else. Each witness below hands the callee a value that
-# still reaches the bound one, and the callee reads through it after the moved
-# release has run. Under `--trace=guardfree` a freed page faults at the read.
-#
-# (u1) the arm's value embeds the bound array by a count of its own: a list
-#      over it, whose alloc-time scan counts the embedding.
-# (u2) the arm's value is an element borrowed out of the bound array through
-#      `get`, whose pass-through retain is the count the callee reads under.
-# (u3) the arm's value is the bound value itself: the ownership move, whose
-#      release stays behind the call for the callee's own release to consume.
+(elle/epoch 22)
+; audited: 2026-12-20
+; A release moved ahead of a frame-replacing tail call frees nothing the arm's value still reaches.
+; docs/impl/region/operand.md
+;
+; The soundness face of region-tail-operand-let.lisp. The operand reading
+; exempts only the regions of the value an operand produces, so the release of
+; a value a `let` binds moves ahead of the call whenever the arms hand the
+; callee something else. Each witness below hands the callee a value that
+; still reaches the bound one, and the callee reads through it after the moved
+; release has run. Under `--trace=guardfree` a freed page faults at the read.
+;
+; (u1) the arm's value embeds the bound array by a count of its own: a list
+;      over it, whose alloc-time scan counts the embedding.
+; (u2) the arm's value is an element borrowed out of the bound array through
+;      `get`, whose pass-through retain is the count the callee reads under.
+; (u3) the arm's value is the bound value itself: the ownership move, whose
+;      release stays behind the call for the callee's own release to consume.
+;
+; The sidecar turns the graft off, so each call to a sink replaces the frame.
 
-(def flag (> (length (sys/argv)) 100))
+(include-file "opaque/value.lisp")
+
+(def flag (opaque false))
 
 (defn sink-first (h)
-  (block :keep
-    (length (first h))))
+  (length (first h)))
 
 (defn sink-length (h)
-  (block :keep
-    (length h)))
+  (length h))
 
 (defn embeds (x c)
   (sink-first (let [a (array x x x)]

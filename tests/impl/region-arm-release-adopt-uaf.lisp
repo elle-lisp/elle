@@ -1,24 +1,25 @@
-(elle/epoch 15)
-# audited: 2026-11-10
-# A closure released on a branch arm frees what it adopted, so that arm must not read it.
-# docs/impl/region/adopt.md
-# docs/impl/region/compensate.md
-#
-# `dl` captures `seen` and adopts it, so the closure's release frees `seen` with
-# it. One arm calls `dl` and holds the closure's release. Every sibling arm
-# releases the closure at its head, since it never names `dl`. A sibling arm
-# that then writes `seen` writes a freed table.
-#
-# The counter-factual: the lifetime obligation read one release point per
-# region. `seen`'s last use and the closure's release both sit in the calling
-# arm, so the obligation admitted the adopt, and the head release on the
-# writing arm freed `seen` under the write. Under the sidecar's guardfree that
-# write faults.
-#
-# Each subject runs through a higher-order caller. A direct call is grafted,
-# and the graft deletes the arm that a constant argument never takes.
+(elle/epoch 22)
+; audited: 2026-12-20
+; A closure released on a branch arm frees what it adopted, so that arm must not read it.
+; docs/impl/region/adopt.md
+; docs/impl/region/compensate.md
+;
+; `dl` captures `seen` and adopts it, so the closure's release frees `seen` with
+; it. One arm calls `dl` and holds the closure's release. Every sibling arm
+; releases the closure at its head, since it never names `dl`. A sibling arm
+; that then writes `seen` writes a freed table.
+;
+; The counter-factual: the lifetime obligation read one release point per
+; region. `seen`'s last use and the closure's release both sit in the calling
+; arm, so the obligation admitted the adopt, and the head release on the
+; writing arm freed `seen` under the write. Under the sidecar's guardfree that
+; write faults.
+;
+; The sidecar turns the graft off, so each call to a subject stays a call. A
+; grafted call would let the fold delete the arm a constant argument never
+; takes.
 
-# ── subjects ─────────────────────────────────────────────────────────
+; ── subjects ─────────────────────────────────────────────────────────
 
 (defn arm-let [coll]
   (let [seen @{}]
@@ -78,8 +79,8 @@
             1)
         _ (dl coll ())))))
 
-# The admitting twin: the sibling arm names neither `dl` nor `seen`, so the
-# closure's release there frees the pair on a path that never reads them.
+; The admitting twin: the sibling arm names neither `dl` nor `seen`, so the
+; closure's release there frees the pair on a path that never reads them.
 (defn arm-dead [coll]
   (let [seen @{}]
     (let [dl (fn (lst acc)
@@ -87,8 +88,8 @@
                acc)]
       (if (array? coll) 1 (dl coll ())))))
 
-# The stdlib's `distinct` binds a list walker over a captured table and calls
-# it only for a list, so an array takes an arm that writes the table directly.
+; The stdlib's `distinct` binds a list walker over a captured table and calls
+; it only for a list, so an array takes an arm that writes the table directly.
 (defn distinct-array [coll]
   (length (distinct coll)))
 
