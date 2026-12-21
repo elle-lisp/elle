@@ -1,5 +1,5 @@
 // audited: 2026-12-20
-//! The offers a call makes a native: a `Sends` native receives one at each position it lists, and no other native receives any.
+//! The offers a call makes a native: one at each position its `takes` lists, and none to a native that lists none.
 //!
 //! docs/impl/region/handoff.md
 //! docs/impl/send/detach.md
@@ -16,8 +16,8 @@ fn offered_positions(func: &LirOwned) -> Vec<usize> {
 }
 
 #[test]
-fn a_sends_native_is_offered_its_listed_position() {
-    // `chan/send` lists the message, its position 1. `t` is read nowhere after
+fn a_native_is_offered_each_position_it_takes() {
+    // `chan/send` takes the message, its position 1. `t` is read nowhere after
     // the send, so the call is where its region is released.
     let module = compile_to_lir(
         "(begin (def w (fn (c xs) (let [t (xs 0)] (begin (chan/send c t) 0)))) \
@@ -33,8 +33,8 @@ fn a_sends_native_is_offered_its_listed_position() {
 }
 
 #[test]
-fn a_sends_native_is_offered_only_its_listed_positions() {
-    // `t` is the sender here, position 0, which `chan/send` does not list: a
+fn a_native_is_offered_only_the_positions_it_takes() {
+    // `t` is the sender here, position 0, which `chan/send` does not take: a
     // native that keeps no reference to the channel half cannot take it.
     let module = compile_to_lir(
         "(begin (def w (fn (xs) (let [t (xs 0)] (begin (chan/send t 1) 0)))) \

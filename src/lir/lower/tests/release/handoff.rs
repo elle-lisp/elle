@@ -9,7 +9,7 @@
 //! - `latemint` — the borrowed tail arguments the runtime mints at the
 //!   `TailCall`.
 //! - `cap` — the argument position the offers and the late mints stop at.
-//! - `native` — the offers a `Sends` native receives, and no other native.
+//! - `native` — the offers a native receives at the positions it takes.
 
 use super::*;
 
