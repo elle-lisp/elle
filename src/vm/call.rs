@@ -284,7 +284,7 @@ impl VM {
 
     /// Dispatch a collection-as-function call-index (`(arr i)` / `(m :k)` /
     /// `(str i)` / …) with the region routing and pass-through retain a native
-    /// primitive gets via [`VM::dispatch_native_call`].
+    /// primitive gets via [`VM::dispatch_native_call_offered`].
     ///
     /// A struct, array or bytes call reads its answer, so it runs first and
     /// mints nothing (docs/impl/region/model.md). Only a string or a set call
