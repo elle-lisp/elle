@@ -119,13 +119,14 @@ claims no page, and `arena/detaches` counts it as it counts a sealed copy
 
 | Pin | Shows |
 |-----|-------|
-| a crossed `chan/send` of a fresh 1 MiB `@bytes` | it claims no page in the sender, and the receiver reads every byte |
+| a crossed `chan/send` of a fresh 900,000-byte string | it claims no page in the sender, and the receiver reads every byte |
+| `Parcel::detach_owned` of a fresh 1 MiB `@bytes` | it claims no page, and a second heap attaches every byte |
 | the same send where a later form reads the message | the send copies, and both sides read their own bytes |
 | a send of an array that holds a string built by another call | the send copies |
 | `Parcel::seal_owned` of a fresh string at one reference | it claims no page, and a second heap attaches the string |
 | a worker that answers a fresh string over 8 bytes | the join reads it |
 | a local `chan/send` with a taken move | the region count after the receive matches a send without the move |
-| a tail-position send, `(fn [c x] (chan/send c x))` | the tail call offers the move, and the send detaches |
+| a tail-position send, `(fn [c x] (chan/send c x))`, with the graft off | the tail call offers the move, and the send detaches |
 | a refusal at each row of both tables | `detach_owned` answers nothing and the heap's region count stays |
 | the lowerer's offers to a native | a native receives offers at the positions it takes, and any other native none |
 | guardfree over each send | no page the sender freed is read |
