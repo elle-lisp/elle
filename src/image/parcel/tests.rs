@@ -11,6 +11,7 @@ use crate::value::SymbolId;
 
 mod carried;
 mod owned;
+mod refusals;
 mod syntax;
 
 /// A heap with its default trait tables built, as VM init leaves one.

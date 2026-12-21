@@ -5,9 +5,7 @@
 //! docs/impl/send/parcel.md
 //!
 //! The counter-factual for each admission is the copy: a seal claims a page for
-//! every page it fills, so a test that reads no page claim fails on it. Each
-//! refusal checks that the heap reads as it did before, because the caller then
-//! seals a copy of the same value.
+//! every page it fills, so a test that reads no page claim fails on it.
 
 use super::*;
 use crate::value::heap::{HeapTag, TableKey};
@@ -21,33 +19,6 @@ fn detached(heap: &mut FiberHeap, memo: &SymbolTable, root: Value) -> Parcel {
 /// The `traits` field of the heap value `v`.
 fn traits_of(v: Value) -> Value {
     unsafe { crate::value::heap::deref(v).traits() }
-}
-
-/// What a refused detach must leave as it was: the live regions, the counted
-/// objects, the root region's count and the detach counter.
-fn census(heap: &FiberHeap, region: RuntimeRegion) -> (usize, usize, u32, u64) {
-    let detaches = heap.reclaim_counters().detaches;
-    (
-        heap.active_region_count(),
-        heap.len(),
-        heap.region_rc(region),
-        detaches,
-    )
-}
-
-/// Assert `detach_owned` answers nothing for `root` in `region`, and leaves the
-/// heap as it found it.
-fn refused(heap: &mut FiberHeap, region: RuntimeRegion, root: Value, why: &str) {
-    let before = census(heap, region);
-    assert!(
-        Parcel::detach_owned(heap, &SymbolTable::new(), root).is_none(),
-        "the detach admitted {why}"
-    );
-    assert_eq!(
-        census(heap, region),
-        before,
-        "a refusal changed the heap: {why}"
-    );
 }
 
 #[test]
@@ -185,64 +156,4 @@ fn a_detach_in_place_counts_one_detach_and_no_free() {
     assert_eq!(src.active_region_count(), regions - 1);
     assert_eq!(src.len(), objects - 1, "the string stayed counted");
     drop(parcel);
-}
-
-#[test]
-fn a_region_another_holder_counts_is_refused() {
-    let mut heap = traited_heap();
-    let region = heap.new_runtime_region();
-    let root = build::string(&mut heap, "a string with two holders", region);
-    heap.incref_region(region);
-    refused(&mut heap, region, root, "a region at two references");
-}
-
-#[test]
-fn a_value_with_a_part_in_another_region_is_refused() {
-    let mut heap = traited_heap();
-    let far = heap.new_runtime_region();
-    let text = build::string(&mut heap, "a string in a far region", far);
-    let near = heap.new_runtime_region();
-    let root = build::array(&mut heap, [text], near);
-    refused(
-        &mut heap,
-        near,
-        root,
-        "an array whose element lies elsewhere",
-    );
-}
-
-#[test]
-fn a_region_another_region_holds_is_refused() {
-    let mut heap = traited_heap();
-    let near = heap.new_runtime_region();
-    let root = build::string(&mut heap, "a string another region holds", near);
-    let far = heap.new_runtime_region();
-    build::array(&mut heap, [root], far);
-    refused(&mut heap, near, root, "a region with an incoming edge");
-}
-
-// A user table is no default traitset, so the receiver has nothing to answer
-// the field with. The copy carries the table; the detach cannot.
-#[test]
-fn a_user_trait_table_is_refused() {
-    let mut heap = traited_heap();
-    let region = heap.new_runtime_region();
-    let table = build::struct_from(&mut heap, BTreeMap::new(), region);
-    let root = build::array_mut_with_traits(&mut heap, &[Value::int(1)], table, region);
-    refused(&mut heap, region, root, "a user trait table");
-}
-
-#[test]
-fn a_carried_value_is_refused() {
-    let mut heap = traited_heap();
-    let region = heap.new_runtime_region();
-    let root = build::external(&mut heap, "test/external", 5u32, region);
-    refused(&mut heap, region, root, "an external");
-}
-
-#[test]
-fn an_immediate_is_refused() {
-    let mut heap = traited_heap();
-    let region = heap.new_runtime_region();
-    refused(&mut heap, region, Value::int(5), "an immediate");
 }
