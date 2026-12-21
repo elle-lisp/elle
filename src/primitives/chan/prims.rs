@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-20
 //! The channel primitives: make a channel, send, receive, clone and close; the select pair lives in `select`.
 //!
 //! docs/threads.md
@@ -194,6 +194,8 @@ pub(super) fn prim_chan_new(
 /// Returns `[:ok]`, `[:full]`, or `[:disconnected]`. A heap message on a
 /// channel a half of which has left its thread crosses as a parcel, and one
 /// the move policy refuses raises `:send-error` (docs/impl/send/channels.md).
+/// A message whose last use is this call moves with no copy where it can
+/// (docs/impl/send/detach.md).
 pub(super) fn prim_chan_send(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
@@ -212,15 +214,19 @@ pub(super) fn prim_chan_send(
     let msg = args[1];
     let sealed = msg.is_heap() && sender.1.phase() != Phase::Local;
     let message = if sealed {
-        // A full channel answers before the seal copies anything.
+        // A full channel answers before the detach or the seal moves anything.
         if tx.is_full() {
             return (SIG_OK, ctx.array(vec![Value::keyword("full")]));
         }
-        match ctx.seal_parcel(msg) {
-            Ok(parcel) => Message::Sealed(parcel),
-            Err(e) => {
-                let text = format!("chan/send: cannot send {}", e.refusal());
-                return (SIG_ERROR, ctx.error("send-error", text));
+        if let Some(parcel) = ctx.detach_offered(1, msg) {
+            Message::Sealed(parcel)
+        } else {
+            match ctx.seal_parcel(msg) {
+                Ok(parcel) => Message::Sealed(parcel),
+                Err(e) => {
+                    let text = format!("chan/send: cannot send {}", e.refusal());
+                    return (SIG_ERROR, ctx.error("send-error", text));
+                }
             }
         }
     } else {
@@ -230,7 +236,11 @@ pub(super) fn prim_chan_send(
     // A race that fills the channel after the check drops the parcel.
     match tx.try_send(message) {
         Ok(()) => {
-            if !sealed {
+            // A message the frame moved here is the buffer's reference
+            // already (docs/impl/send/detach.md).
+            if !sealed && ctx.offered(1) {
+                ctx.take_offer(1);
+            } else if !sealed {
                 retain_sent_message(ctx, msg);
             }
             sender.1.wake_all();

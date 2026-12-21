@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-20
 //! Lowering a tail call: the frame-replacing `TailCall`, the relocation point it opens, and what its native fall-through owes.
 //!
 //! docs/impl/region/relocate.md
@@ -11,17 +11,16 @@ impl<'a> Lowerer<'a> {
     /// arguments and the callee. `borrowed` names the stash of each borrowed
     /// argument, which the native fall-through below releases, the late mints
     /// among them, and the arguments the call retains, which exempt no region
-    /// from the relocation.
+    /// from the relocation. `to_native` are the offers to a native callee.
     pub(super) fn lower_tail_call(
         &mut self,
         func: &Hir,
         args: &[CallArg],
-        arg_regs: Vec<Reg>,
-        func_reg: Reg,
-        arity_checked: bool,
+        (arg_regs, func_reg, arity_checked): (Vec<Reg>, Reg, bool),
         borrowed: BorrowedArgs,
+        to_native: OfferBuf,
     ) -> Result<Reg, String> {
-        // Move-on-tail-call, per argument (docs/impl/region/rules.md Rule 5).
+        // Move-on-tail-call, per argument (docs/impl/region/rules.md).
         //
         // A tail call replaces the frame, so the caller's value-based
         // release for an arg is emitted dead (after the `TailCall`, by
@@ -100,6 +99,7 @@ impl<'a> Lowerer<'a> {
             // The stashes the runtime mints only for a closure callee, and
             // otherwise stamps `nil` (docs/impl/region/handoff.md).
             late_mints: borrowed.late_mints(),
+            moves: to_native.offers(),
         });
         // From here the block runs only on the NATIVE fall-through: a
         // native pushes no bytecode frame and the dispatch loop continues
@@ -126,11 +126,10 @@ impl<'a> Lowerer<'a> {
         // retain here a heap pass-through result (`first`/`rest`/`get`, a
         // collection call-index `(xs i)`, a tail-returned HOF result) has
         // its single owning reference drained by the caller and is freed
-        // under the caller's borrow (docs/impl/region/rules.md Rules 4, 5
-        // and 8). This incref must PRECEDE the dead
-        // owned-arg `DecrefValueRegion`s (emitted next by the enclosing
-        // `lower_expr`), matching `lower_return`'s retain-before-decref
-        // ordering. The frame-replacing closure tail call never reaches
+        // under the caller's borrow (docs/impl/region/rules.md). This incref
+        // must PRECEDE the dead owned-arg `DecrefValueRegion`s (emitted next
+        // by the enclosing `lower_expr`), matching `lower_return`'s
+        // retain-before-decref ordering. The frame-replacing closure tail call never reaches
         // this instruction (the callee emits its own `Return` retain), and
         // an immediate result no-ops the incref — so it is correct
         // unconditionally. The emitter's `IncrefValueRegion` peeks the

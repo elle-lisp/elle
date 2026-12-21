@@ -1,8 +1,9 @@
-// audited: 2026-11-29
+// audited: 2026-12-20
 //! The heap's side of a parcel: a carried value's reserved slot, and a sealed region detached and attached.
 //!
 //! docs/impl/send/parcel.md
 //! docs/impl/send/walk.md
+//! docs/impl/send/detach.md
 //!
 //! The region store moves the pages; these wrappers move the heap's object
 //! count with them. A detached region's objects leave the count, an attached
@@ -78,6 +79,28 @@ impl FiberHeap {
         if let Some(target) = target {
             self.incref_region(target);
             self.record_outgoing_edge(Some(region), Some(target));
+        }
+    }
+
+    /// Whether the caller's reference is the only one `region` has, and no
+    /// other region holds it (docs/impl/send/detach.md).
+    pub(crate) fn region_held_alone(&self, region: RuntimeRegion) -> bool {
+        self.region_store.held_alone(region)
+    }
+
+    /// How many outgoing edges `region` holds to this heap's root region, where
+    /// the default traitsets live, or `None` where one ends anywhere else.
+    pub(crate) fn region_traits_edges(&self, region: RuntimeRegion) -> Option<u32> {
+        self.region_store
+            .edges_only_to(region, self.root_region_slot())
+    }
+
+    /// Give back one edge from `region` to this heap's root region, and the
+    /// reference it counted: a `traits` field a detach cleared.
+    pub(crate) fn release_traits_edge(&mut self, region: RuntimeRegion) {
+        if let Some(home) = self.root_region_slot() {
+            self.unrecord_outgoing_edge(Some(region), Some(home));
+            self.decref_region(home);
         }
     }
 

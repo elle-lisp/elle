@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-20
 //! The helpers a compiled call site enters: dispatch by callee kind, and the
 //! tail-call and parameter-frame steps around it.
 //!
@@ -18,7 +18,8 @@ use super::*;
 /// Parameters: func_tag/func_payload (the callee Value), args_ptr (*const Value),
 /// nargs, vm, region_id, and `handoff`: the call site's hand-off word, null
 /// where the call offers nothing. A closure callee takes each offer that fills
-/// an owned parameter, and the word comes back holding the positions it took.
+/// an owned parameter, a native each its `takes` lists and it keeps, and the
+/// word comes back holding the positions taken.
 /// Returns a `JitValue` for the result.
 #[no_mangle]
 pub extern "C" fn elle_jit_call(
@@ -34,15 +35,13 @@ pub extern "C" fn elle_jit_call(
     let vm = unsafe { &mut *(vm as *mut crate::vm::VM) };
     let func = Value::from_bits(func_tag, func_payload);
 
-    // Dispatch to native function — zero-copy args via *const Value.
+    // Dispatch to native function — zero-copy args via *const Value. A
+    // native may take an offer its `takes` lists, which the word reports back.
     if let Some(def) = func.as_native_def() {
-        return jit_native_call(
-            vm,
-            def,
-            args_ptr_to_value_slice(args_ptr, nargs),
-            region_id,
-            |_| {},
-        );
+        let args = args_ptr_to_value_slice(args_ptr, nargs);
+        let (result, taken) = jit_native_call(vm, def, args, (region_id, offered), |_| {});
+        write_handoff(handoff, taken);
+        return result;
     }
 
     if let Some((id, default)) = func.as_parameter() {

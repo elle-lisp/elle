@@ -1,9 +1,13 @@
-// audited: 2026-11-25
+// audited: 2026-12-20
 //! Bytecode disassembly: decode each instruction's operands into one line.
 //!
 //! docs/impl/bytecode.md
+//!
+//! call.rs decodes a call's operands.
 
 use super::*;
+
+mod call;
 
 /// Disassemble bytecode and return one string per instruction
 pub fn disassemble_lines(instructions: &[u8]) -> Vec<String> {
@@ -47,37 +51,11 @@ pub fn disassemble_lines(instructions: &[u8]) -> Vec<String> {
                 line.push_str(&format!(" (depth={}, index={})", depth, index));
                 i += 3;
             }
-            // Call carries, after the region, its moves: a count byte, then
-            // each move's `Offer::code` (`InstrRef::Call::moves`).
             Instruction::Call | Instruction::CallChecked if i + 6 < instructions.len() => {
-                let arg_count = u16_at(instructions, i);
-                let region_id = u32_at(instructions, i + 2);
-                i += 6;
-                let moves = offers(instructions, &mut i);
-                line.push_str(&format!(
-                    " (args={}, region={}, moves={})",
-                    arg_count, region_id, moves
-                ));
+                line.push_str(&call::call(instructions, &mut i));
             }
-            // TailCall carries, after the region: the adopt-callee flag (1 byte),
-            // the arena slots (a count byte then one u32 each), the stash slots
-            // (a count byte then one u16 each), and the late mints, laid out as
-            // a Call's moves (`InstrRef::TailCall`).
             Instruction::TailCall | Instruction::TailCallChecked if i + 7 < instructions.len() => {
-                let arg_count = u16_at(instructions, i);
-                let region_id = u32_at(instructions, i + 2);
-                let adopt = instructions[i + 6];
-                let end = i + 8 + 4 * instructions[i + 7] as usize;
-                let slots = instructions.get(i + 8..end).unwrap_or_default().chunks(4);
-                let slots: Vec<String> = slots.map(|s| u32_at(s, 0).to_string()).collect();
-                let borrowed = instructions.get(end).copied().unwrap_or(0) as usize;
-                i = end + 1 + borrowed * 2;
-                let late = offers(instructions, &mut i);
-                let slots = slots.join(" ");
-                line.push_str(&format!(
-                    " (args={arg_count}, region={region_id}, defer_callee_release={adopt}, \
-                     deferred_release_slots=[{slots}], borrowed_args={borrowed}, late_mints={late})"
-                ));
+                line.push_str(&call::tail_call(instructions, &mut i));
             }
             Instruction::DupN if i < instructions.len() => {
                 let offset = instructions[i];
@@ -231,19 +209,4 @@ fn u32_at(instructions: &[u8], i: usize) -> u32 {
         instructions[i + 2],
         instructions[i + 3],
     ])
-}
-
-/// A call's offers at `i`, as `[position:slot ...]`, stepping `i` past them.
-fn offers(instructions: &[u8], i: &mut usize) -> String {
-    let n = instructions.get(*i).copied().unwrap_or(0) as usize;
-    *i += 1;
-    let mut entries = Vec::with_capacity(n);
-    for _ in 0..n {
-        if let Some(code) = instructions.get(*i..*i + 3) {
-            let offer = crate::lir::Offer::of_code([code[0], code[1], code[2]]);
-            entries.push(format!("{}:{}", offer.position(), offer.slot()));
-        }
-        *i += 3;
-    }
-    format!("[{}]", entries.join(" "))
 }

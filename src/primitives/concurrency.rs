@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-20
 //! Thread primitives: `sys/spawn`, `sys/spawn-vm`, `sys/thread-id`, and
 //! `sys/unique`.
 //!
@@ -25,6 +25,8 @@ mod worker;
 /// VM. Its graph crosses as a copy, so a value the copy cannot carry (a fiber,
 /// a file port, an FFI handle) raises `:send-error` before any thread starts
 /// (docs/impl/send/spawn.md). A thread that cannot start is a `:thread-error`.
+/// A closure the frame moved here meets the detach first, which no closure
+/// passes, because its code lies in another region (docs/impl/send/detach.md).
 fn spawn_dispatch(args: &[Value], load_stdlib: bool, ctx: &mut NativeCtx) -> (SignalBits, Value) {
     if args[0].as_closure().is_some() {
         let parcel = match worker::seal_closure(args[0], ctx) {
@@ -122,6 +124,7 @@ primitive! {
         example: "(sys/spawn (fn [] (+ 1 2)))",
         aliases: &["os/spawn"],
         effect: RegionEffect::Fresh,
+        takes: &[0],
     }
     "sys/spawn-vm" => prim_spawn_vm {
         signal: Signal::ambient_errors(),
@@ -132,6 +135,7 @@ primitive! {
         example: "(sys/spawn-vm (fn [] (+ 1 2)))",
         aliases: &["os/spawn-vm"],
         effect: RegionEffect::Fresh,
+        takes: &[0],
     }
     "sys/thread-id" => prim_current_thread_id {
         signal: Signal::ambient(),

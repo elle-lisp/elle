@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-20
 //! How a call leaves compiled code: its fuel charge, the self-tail-call loop,
 //! the direct self-call, the call helper, and `MakeClosure`.
 //!
@@ -58,7 +58,7 @@ impl<'a> FunctionTranslator<'a> {
                     handoff,
                 )?;
                 if let Some(word) = word {
-                    self.discharge_handoff(builder, *moves, word);
+                    self.discharge_handoff(builder, *moves, (word, 0));
                 }
                 self.def_var_pair(builder, dst.0, rt, rp);
             }
@@ -70,6 +70,7 @@ impl<'a> FunctionTranslator<'a> {
                 defer_callee_release,
                 deferred_release_slots,
                 late_mints,
+                moves,
                 ..
             } => {
                 let (ft, fp) = self.use_var_pair(builder, func.0);
@@ -157,7 +158,7 @@ impl<'a> FunctionTranslator<'a> {
                             vm,
                             region_id_const,
                             defer,
-                            *late_mints,
+                            (*late_mints, *moves),
                         )?;
                         // Generic dispatch: a native that completes normally
                         // falls through so the post-`TailCall` releases run.
@@ -177,7 +178,7 @@ impl<'a> FunctionTranslator<'a> {
                     vm,
                     region_id_const,
                     defer,
-                    *late_mints,
+                    (*late_mints, *moves),
                 )?;
                 // A native that completes normally falls through to run the
                 // post-`TailCall` owned-arg releases; a closure (sentinel),

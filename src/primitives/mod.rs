@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-20
 //! The primitives module tree: every primitive table, the definition and
 //! registration types, and the shared argument and access helpers.
 //!
@@ -8,6 +8,7 @@ pub mod arg;
 #[macro_use]
 pub mod def;
 pub mod defmeta;
+pub mod effect;
 
 pub mod access;
 pub mod allocator;

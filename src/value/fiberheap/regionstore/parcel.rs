@@ -1,7 +1,8 @@
-// audited: 2026-11-29
+// audited: 2026-12-20
 //! A sealed region leaves the store whole, into a parcel, and a parcel's pages join a store as a region.
 //!
 //! docs/impl/send/parcel.md
+//! docs/impl/send/detach.md
 //!
 //! A detach is neither a free nor a leak, and an attach is no mint, so each
 //! has a counter of its own. Neither returns a page to the page pool.
@@ -37,6 +38,44 @@ impl RegionStore {
             .as_mut()
             .expect("a filled slot's region is live");
         entry.pool.fill_slot(slot, obj);
+    }
+
+    /// Whether `id` is counted at one reference, the caller's, is a member of
+    /// no ownership forest, has no incoming edge and is no hydrated image: the
+    /// checks [`Self::detach_region`] makes before it reads a region's objects
+    /// (docs/impl/send/detach.md).
+    pub(crate) fn held_alone(&self, id: RuntimeRegion) -> bool {
+        self.regions
+            .get(id.get() as usize)
+            .and_then(Option::as_ref)
+            .is_some_and(|entry| {
+                matches!(entry.reclaim, Reclaim::Counted(1))
+                    && entry.owned_children.is_empty()
+                    && entry.incoming.is_empty()
+                    && !entry.pool.is_image()
+            })
+    }
+
+    /// How many outgoing edges `id` holds to `home`, or `None` where one ends
+    /// anywhere else: the edges a region holds to the default traitsets its
+    /// objects name, and no other.
+    pub(crate) fn edges_only_to(
+        &self,
+        id: RuntimeRegion,
+        home: Option<RuntimeRegion>,
+    ) -> Option<u32> {
+        let entry = self
+            .regions
+            .get(id.get() as usize)
+            .and_then(Option::as_ref)?;
+        let mut count = 0;
+        for (&far, &n) in &entry.outgoing {
+            if Some(far) != home {
+                return None;
+            }
+            count += n;
+        }
+        Some(count)
     }
 
     /// Move the sealed region `id` out of this store, after checking what

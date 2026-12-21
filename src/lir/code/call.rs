@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-20
 //! The constructors that build a call which offers nothing, for a test whose subject is not the handoff.
 //!
 //! src/lir/overview.md
@@ -47,7 +47,7 @@ impl<'a> InstrRef<'a> {
     }
 
     /// A tail call of `func` with `args` that defers no release, stashes no
-    /// borrowed argument and mints nothing late.
+    /// borrowed argument, mints nothing late and offers no argument to move.
     pub fn tail_call(
         dst: Reg,
         func: Reg,
@@ -65,6 +65,7 @@ impl<'a> InstrRef<'a> {
             deferred_release_slots: ArenaSlots::NONE,
             borrowed_arg_slots: Slots::new(&[]),
             late_mints: Offers::NONE,
+            moves: Offers::NONE,
         }
     }
 }

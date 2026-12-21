@@ -9,9 +9,11 @@
 //! carries, and detaches the scratch region. An attach resolves every default
 //! traitset first, so a refusal leaves the receiver as it was, then takes the
 //! pages and fills the slots the sender left. carried.rs holds what a parcel
-//! carries for a reserved slot, and stage.rs the channel step of the seal.
+//! carries for a reserved slot, stage.rs the channel step of the seal, and
+//! own.rs the detach that moves a region with no copy.
 
 pub(super) mod carried;
+mod own;
 mod stage;
 
 use crate::hir::region::RuntimeRegion;
@@ -114,29 +116,6 @@ impl Parcel {
             default_traits,
             carried,
         })
-    }
-
-    /// Detach `root`'s own region into a parcel with no copy, where the caller
-    /// holds the region's only reference and the region is `root`'s whole
-    /// graph (docs/impl/send/detach.md). Answers nothing, and changes nothing,
-    /// where either fails.
-    pub fn detach_owned(
-        _heap: &mut FiberHeap,
-        _memo: &SymbolTable,
-        _root: Value,
-    ) -> Option<Parcel> {
-        todo!("detach in place")
-    }
-
-    /// Move `root`, whose only reference the caller holds and gives up, into a
-    /// parcel: detach its own region where [`Self::detach_owned`] admits it,
-    /// and seal a copy otherwise (docs/impl/send/detach.md).
-    pub fn seal_owned(
-        _heap: &mut FiberHeap,
-        _memo: &SymbolTable,
-        _root: Value,
-    ) -> Result<Parcel, ImageError> {
-        todo!("detach in place, or a copy")
     }
 
     /// Attach this parcel's pages to `heap`, replaying its names into `memo`.

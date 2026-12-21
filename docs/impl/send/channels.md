@@ -7,7 +7,6 @@ seals its buffer when a receiver leaves.
 
 [The send design](../send.md) owns the argument, and [the parcel](parcel.md)
 owns seal and attach. [Threads](../../threads.md) states what a program sees.
-Everything here is implemented except [detach in place](detach.md).
 
 ## A message is a value or a parcel
 

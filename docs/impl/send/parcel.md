@@ -6,8 +6,7 @@ What a parcel holds, how a store detaches a sealed region into one, and how
 another store attaches it.
 
 [The send design](../send.md) owns the argument, and [the walk](walk.md) owns
-the sealed region a parcel starts from. Everything here is implemented except
-[detach in place](detach.md).
+the sealed region a parcel starts from.
 
 ## What a parcel holds
 
@@ -128,7 +127,9 @@ edges through the cascade, and runs the destructor of each carried value.
 | receiver | one header stamp per page, one slot write and one count per default traitset, one object per carried value |
 
 A default traitset is one entry per collection in the message, so the
-receiver's work is linear in objects. It allocates nothing for them.
+receiver's work is linear in objects. It allocates nothing for them. A detach
+in place costs the sender one read of each object in the region, and no page
+claim ([detach in place](detach.md)).
 
 ## The counters
 

@@ -7,8 +7,7 @@ with no copy, and when it falls back to the copy.
 
 [The send design](../send.md) owns the argument, [the parcel](parcel.md) owns
 detach and attach, and [the walk](walk.md) owns the copy this path skips. The
-copy stays the fallback for every value this path refuses. Nothing here is
-implemented yet.
+copy stays the fallback for every value this path refuses.
 
 ## Two conditions
 

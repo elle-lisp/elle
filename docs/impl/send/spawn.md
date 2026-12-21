@@ -7,7 +7,6 @@ comes back, and what keeps a joined result alive.
 
 [The send design](../send.md) owns the argument, and [the parcel](parcel.md)
 owns seal and attach. [Threads](../../threads.md) states what a program sees.
-Everything here is implemented except [detach in place](detach.md).
 
 ## The closure goes out
 

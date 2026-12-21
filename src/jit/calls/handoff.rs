@@ -1,7 +1,8 @@
-// audited: 2026-11-14
+// audited: 2026-12-20
 //! A compiled call's hand-off word: the offers a call site hands a call helper, and the positions the helper writes back.
 //!
 //! docs/impl/region/handoff.md
+//! docs/impl/send/detach.md
 
 use crate::vm::call::handoff::{Offered, Taken};
 
@@ -25,27 +26,35 @@ pub(super) fn write_handoff(handoff: *mut u64, taken: Taken) {
     }
 }
 
-/// A tail call's late mints, and the hand-off word it reports to the calling
-/// frame in: the late mints it made for a native suspend, whose stashes the
-/// frame fills with their arguments.
+/// A tail call's two hand-off words: its late mints, and its offers to a
+/// native callee. Each reports back to the calling frame: the late mints the
+/// helper made for a native suspend, whose stashes the frame fills, and the
+/// moves the native took, whose slots the frame stamps `nil`.
 #[derive(Clone, Copy)]
 pub(crate) struct TailHandoff {
     pub(super) late: Offered,
+    pub(super) moves: Offered,
     word: *mut u64,
 }
 
 impl TailHandoff {
-    /// A spliced tail call, which carries no stash.
+    /// A spliced tail call, which carries no stash and offers nothing.
     pub(crate) const NONE: TailHandoff = TailHandoff {
         late: Offered::NONE,
+        moves: Offered::NONE,
         word: std::ptr::null_mut(),
     };
 
-    /// Read the late mints in `word`, which then reports none made until the
-    /// helper makes some.
+    /// Read the two words at `word`, which then report nothing made and
+    /// nothing taken until the helper writes them.
     pub(super) fn read(word: *mut u64) -> TailHandoff {
+        if word.is_null() {
+            return TailHandoff::NONE;
+        }
         TailHandoff {
             late: read_handoff(word),
+            // SAFETY: a tail call site spills two words (`tail_handoff_words`).
+            moves: read_handoff(unsafe { word.add(1) }),
             word,
         }
     }
@@ -54,6 +63,13 @@ impl TailHandoff {
     pub(super) fn made(self) {
         if !self.word.is_null() {
             unsafe { *self.word = self.late.word() };
+        }
+    }
+
+    /// Report the moves the native callee took.
+    pub(super) fn took(self, taken: Taken) {
+        if !self.word.is_null() {
+            write_handoff(unsafe { self.word.add(1) }, taken);
         }
     }
 }

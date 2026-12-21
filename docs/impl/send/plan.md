@@ -7,8 +7,7 @@ the risks still open.
 
 [The send design](../send.md) owns the argument, and
 [mutable stores in region pages](../mutable.md) owns the foundation. The first
-seven milestones have landed, and [detach in place](detach.md) specifies the
-tenth.
+seven milestones and the tenth have landed.
 
 ## Landing order
 
@@ -37,7 +36,8 @@ replaces in the same change.
 7. **delete**: `src/value/send` goes, with `SendKey`, once nothing moves a
    `SendValue`.
 
-Three milestones come later:
+Three milestones follow them. The tenth has landed, and the eighth and ninth
+wait:
 
 8. **stores**: the layout probe, the emit pass and the verifier learn the
    mutable stores, the B-tree node and the capture cell, and the bytes column
@@ -48,8 +48,8 @@ Three milestones come later:
    ([image.md](../image.md)). A spawned closure that calls `map` then carries
    no copy of `map`. The copying send stays its fallback.
 10. **detach**: a send that holds a value's only reference moves the value's
-    own region, with no copy ([detach in place](detach.md)). The copying send
-    stays its fallback.
+    own region, with no copy, landed ([detach in place](detach.md)). The
+    copying send stays its fallback.
 
 ## What each milestone sweeps
 

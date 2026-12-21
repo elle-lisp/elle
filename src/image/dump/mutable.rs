@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-20
 //! The walk's arms for a mutable store and a capture cell: reserve the shell, then fill it through the store funnels.
 //!
 //! docs/impl/send/walk.md
@@ -184,16 +184,11 @@ fn reserve(walk: &mut Walk, key: usize, shell: Value, traits: &Crossing) {
 /// read off the shell itself.
 fn traits_field(shell: Value) -> usize {
     // SAFETY: the shell was allocated by this walk a moment ago.
-    match unsafe { deref(shell) } {
-        HeapObject::LArrayMut { traits, .. }
-        | HeapObject::LStringMut { traits, .. }
-        | HeapObject::LBytesMut { traits, .. }
-        | HeapObject::LSetMut { traits, .. }
-        | HeapObject::LStructMut { traits, .. }
-        | HeapObject::LBox { traits, .. }
-        | HeapObject::CaptureCell { traits, .. } => traits as *const Value as usize,
-        other => unreachable!("{:?} is no store shell", other.tag()),
-    }
+    let obj = unsafe { deref(shell) };
+    let slot = obj
+        .traits_slot()
+        .unwrap_or_else(|| unreachable!("{:?} is no store shell", obj.tag()));
+    slot as *const Value as usize
 }
 
 /// Copy each of `values` in order.

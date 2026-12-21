@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-20
 //! Call and TailCall instruction handlers.
 //!
 //! It handles:
@@ -194,6 +194,7 @@ impl VM {
         // them — it runs the block's own `DecrefValueRegion`s.
         let borrowed_arg_slots = CodeList::read(bytecode, ip);
         let late_mints = CodeOffers::read(bytecode, ip);
+        let moves = CodeOffers::read(bytecode, ip);
         let func = self
             .fiber
             .stack
@@ -210,6 +211,7 @@ impl VM {
             TailStash {
                 slots: borrowed_arg_slots,
                 late_mints,
+                moves,
             },
             false,
         );

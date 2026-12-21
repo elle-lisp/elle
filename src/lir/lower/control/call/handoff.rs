@@ -1,12 +1,13 @@
-// audited: 2026-11-23
-//! What a call hands its callee: the arguments a non-tail call offers to move, and the borrowed tail arguments the runtime mints.
+// audited: 2026-12-20
+//! What a call hands its callee: the arguments it offers to move, and the borrowed tail arguments the runtime mints.
 //!
 //! docs/impl/region/handoff.md
+//! docs/impl/send/detach.md
 
 use super::*;
 use crate::hir::region::Region;
 pub(super) use crate::lir::code::Offer;
-use crate::lir::code::OfferBuf;
+pub(super) use crate::lir::code::OfferBuf;
 use crate::lir::lower::expr::{SlotRead, VarRead};
 use crate::lir::lower::regiondecref::ReleaseRoute;
 use crate::lir::lower::ValueSlot;
@@ -48,6 +49,15 @@ impl BorrowedArgs {
     }
 }
 
+/// The positions a callee may take a move at.
+#[derive(Clone, Copy)]
+enum Takes {
+    /// Each that fills an owned parameter: a callee that may be a closure.
+    Owned,
+    /// Those a native's `takes` lists.
+    Listed(&'static [usize]),
+}
+
 impl<'a> Lowerer<'a> {
     /// The regions no call may offer to move: each endpoint of an ordering
     /// edge inside its own `decref_point` bucket, and each adopt owner. Moved,
@@ -80,27 +90,49 @@ impl<'a> Lowerer<'a> {
         pinned
     }
 
-    /// The moves the non-tail call being lowered offers its callee.
-    /// `current_hir_id` is the call's.
+    /// The positions `func` may take a move at: every one for a callee that
+    /// may be a closure, those a constant native's `takes` lists, and none
+    /// for a native that lists none, any other constant, or a callee that is
+    /// neither a binding nor a binding's cell (docs/impl/send/detach.md).
+    fn takes_at(&self, func: &Hir) -> Option<Takes> {
+        match &func.kind {
+            HirKind::Var(callee) => match self.immutable_values.get(callee) {
+                None => Some(Takes::Owned),
+                Some(v) if v.is_closure() => Some(Takes::Owned),
+                Some(v) => match v.as_native_def()?.takes {
+                    [] => None,
+                    takes => Some(Takes::Listed(takes)),
+                },
+            },
+            HirKind::DerefCell { cell } => {
+                matches!(cell.kind, HirKind::Var(_)).then_some(Takes::Owned)
+            }
+            _ => None,
+        }
+    }
+
+    /// The moves a tail call offers its callee: those a constant native's
+    /// `takes` lists, which keeps the frame, and none for any other callee,
+    /// which replaces it (docs/impl/region/handoff.md).
+    pub(super) fn tail_move_offers(&self, func: &Hir, args: &[CallArg]) -> OfferBuf {
+        match self.takes_at(func) {
+            Some(Takes::Listed(_)) => self.call_move_offers(func, args),
+            _ => OfferBuf::default(),
+        }
+    }
+
+    /// The moves the call being lowered offers its callee. `current_hir_id` is
+    /// the call's.
     ///
-    /// An argument is offered where it reads a stack slot and the call node
-    /// releases what the slot holds, by a plain value-routed release and by
-    /// nothing else, and no other operand names the released region. The
-    /// callee reads a binding or its cell. A constant callee is a native,
-    /// which takes no move, so its call offers nothing.
+    /// An argument is offered where the callee may take a move at its
+    /// position, it reads a stack slot, and the call node releases what the
+    /// slot holds, by a plain value-routed release and by nothing else. No
+    /// other operand may name the released region.
     pub(super) fn call_move_offers(&self, func: &Hir, args: &[CallArg]) -> OfferBuf {
         let mut moves = OfferBuf::default();
-        let declining_callee = match &func.kind {
-            HirKind::Var(callee) => self
-                .immutable_values
-                .get(callee)
-                .is_some_and(|v| !v.is_closure()),
-            HirKind::DerefCell { cell } => !matches!(cell.kind, HirKind::Var(_)),
-            _ => true,
-        };
-        if declining_callee {
+        let Some(takes) = self.takes_at(func) else {
             return moves;
-        }
+        };
         let Some(released) = self
             .current_hir_id
             .and_then(|id| self.decrefs_by_decref_point.get(&id))
@@ -110,6 +142,9 @@ impl<'a> Lowerer<'a> {
         // Read only once some argument releases movably.
         let mut operands: Option<Vec<FxHashSet<Region>>> = None;
         for (position, arg) in args.iter().enumerate() {
+            if matches!(takes, Takes::Listed(l) if !l.contains(&position)) {
+                continue;
+            }
             let Some(slot) = self.plain_local_read(&arg.expr) else {
                 continue;
             };

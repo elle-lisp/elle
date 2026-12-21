@@ -1,4 +1,4 @@
-// audited: 2026-11-28
+// audited: 2026-12-20
 //! The local slots an instruction names, each as a read or a store, which slot liveness walks.
 //!
 //! src/lir/overview.md
@@ -47,10 +47,12 @@ impl InstrRef<'_> {
             I::TailCall {
                 borrowed_arg_slots,
                 late_mints,
+                moves,
                 ..
             } => {
                 borrowed_arg_slots.iter().for_each(|s| f(Read(s)));
                 late_mints.iter().for_each(|o| f(Read(o.slot())));
+                moves.iter().for_each(|o| f(Read(o.slot())));
             }
             I::Const { .. }
             | I::ValueConst { .. }

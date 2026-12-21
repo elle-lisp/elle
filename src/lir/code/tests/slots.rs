@@ -1,4 +1,4 @@
-// audited: 2026-11-28
+// audited: 2026-12-20
 //! The local slots each instruction names, written out by hand as the oracle `InstrRef::slot_refs` is checked against.
 //!
 //! src/lir/overview.md
@@ -37,11 +37,13 @@ fn expected_slots(i: &InstrRef<'_>) -> Vec<SlotRef> {
         I::TailCall {
             borrowed_arg_slots,
             late_mints,
+            moves,
             ..
         } => borrowed_arg_slots
             .iter()
             .map(Read)
             .chain(late_mints.iter().map(|o| Read(o.slot())))
+            .chain(moves.iter().map(|o| Read(o.slot())))
             .collect(),
         I::Const { .. }
         | I::ValueConst { .. }

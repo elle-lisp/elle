@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-20
 //! The tail-call JIT entry point: a native, parameter or collection callee answers it, and a closure leaves for the trampoline.
 //!
 //! docs/impl/jit.md
@@ -16,8 +16,8 @@ use super::*;
 ///
 /// `defer_callee` and the `arenas_len` slots at `arenas_ptr` are the
 /// `TailCall`'s own deferral channels, flattened for the C ABI
-/// (`TailDeferrals`). `handoff` is the call's hand-off word, holding its late
-/// mints, or null where it has none.
+/// (`TailDeferrals`). `handoff` is the call's two hand-off words, its late
+/// mints then its offers to a native, or null where it has neither.
 #[allow(clippy::too_many_arguments)]
 #[no_mangle]
 pub extern "C" fn elle_jit_tail_call(
@@ -82,10 +82,13 @@ pub(super) fn jit_tail_call_inner(
     // late mint, as the interpreter's tail call does.
     if let Some(def) = func.as_native_def() {
         let args = args_ptr_to_value_slice(args_ptr, nargs);
-        return jit_native_call(vm, def, args, region_id, |vm| {
+        let offered = (region_id, handoff.moves);
+        let (result, taken) = jit_native_call(vm, def, args, offered, |vm| {
             handoff.late.mint(unsafe { &mut *vm.heap_ptr }, args).keep();
             handoff.made();
         });
+        handoff.took(taken);
+        return result;
     }
 
     if let Some((id, default)) = func.as_parameter() {
