@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-14
+; audited: 2026-12-20
 ; A replica at a break before a moving tail call frees nothing the callee, the caller or a container still reads.
 ; docs/impl/region/breakpoint.md
 ;
@@ -17,9 +17,10 @@
 ; shorter one lives in its value, and the read would stop at the struct
 ; (docs/impl/inline.md).
 
-; ── callees, bound mutable so no graft inlines the call ─────────────────────
+; ── the callee: the sidecar turns the graft off, so each call stays a call ───
 
-(def @read-both (fn [x y] (+ (length x:k) (length y:k))))
+(defn read-both [x y]
+  (+ (length x:k) (length y:k)))
 
 (defn mk [tag i]
   {:k (string tag i "-heap-elem")})

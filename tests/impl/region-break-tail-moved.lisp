@@ -1,26 +1,25 @@
-(elle/epoch 20)
-# audited: 2026-12-01
-# A break out of a tail block releases the parameters the block's fall-through tail call would have moved.
-# docs/impl/region/anchors.md
-#
-# The block is the function's tail, and its fall-through tail-calls a closure
-# with the function's heap parameters. That call moves each parameter into the
-# callee, so the parameters have no release of their own on that path. The
-# break leaves by the other path, and there each parameter is the function's
-# to release. Counter-factual: the break path released nothing the tail call
-# moves, so each call that broke left one region per heap parameter.
-#
-# This file is the LEAK gauge: an `arena/region-count` delta over a fixed
-# window. The controls take the fall-through, and write the same two paths as
-# an `if`.
+(elle/epoch 22)
+; audited: 2026-12-20
+; A break out of a tail block releases the parameters the block's fall-through tail call would have moved.
+; docs/impl/region/anchors.md
+;
+; The block is the function's tail, and its fall-through tail-calls a closure
+; with the function's heap parameters. That call moves each parameter into the
+; callee, so the parameters have no release of their own on that path. The
+; break leaves by the other path, and there each parameter is the function's
+; to release. Counter-factual: the break path released nothing the tail call
+; moves, so each call that broke left one region per heap parameter.
+;
+; This file is the LEAK gauge: an `arena/region-count` delta over a fixed
+; window. The controls take the fall-through, and write the same two paths as
+; an `if`. The sidecar turns the graft off, so each call of callee stays a
+; tail call: a grafted callee leaves nothing to move a parameter into.
 
 (def window 300)
 
 (include-file "gauge/window.lisp")
 
-# The unused &opt keeps each call of callee a tail call: the graft refuses a
-# callee with one, and a grafted callee leaves nothing to move a parameter into.
-(defn callee [a b c &opt _]
+(defn callee [a b c]
   0)
 
 (defn mk []

@@ -1,28 +1,31 @@
-(elle/epoch 15)
-# audited: 2026-10-21
-# A fused `count`, lone or over a map/filter prefix, computes exactly what the
-# staged stdlib ops compute, and mints fewer objects.
-#
-# docs/impl/dissolution/terminals.md
-#
-# The codegen pins — the dispatch gone, the predicate inline, a scalar tally, one
-# loop — are in src/hir/typeinfer/fuse/tests/count.rs.
-#
-# The cross-check reference applies the same ops through named functions with a
-# `block` body. A fragment cannot close over a `block`, so those stay plain staged
-# `count`/`map`/`filter` calls and mint what the fused form does not. Same value.
+(elle/epoch 22)
+; audited: 2026-12-20
+; A fused `count`, lone or over a map/filter prefix, computes exactly what the
+; staged stdlib ops compute, and mints fewer objects.
+;
+; docs/impl/dissolution/terminals.md
+;
+; The codegen pins — the dispatch gone, the predicate inline, a scalar tally, one
+; loop — are in src/hir/typeinfer/fuse/tests/count.rs.
+;
+; The cross-check reference applies the same ops through named functions that
+; come through `opaque`. No compile can see which function such an op calls, so
+; those stay plain staged `count`, `map` and `filter` calls, and mint what the
+; fused form does not. Same value.
 
-(defn evp [x]
-  (block :oracle
-    (even? x)))
-(defn nump [x]
-  (block :oracle
-    (number? x)))
-(defn t3 [x]
-  (block :oracle
-    (* x 3)))
+(include-file "opaque/value.lisp")
 
-# ── single count: the scalar tally ─────────────────────────────────────
+(defn oracle-evp [x]
+  (even? x))
+(def evp (opaque oracle-evp))
+(defn oracle-nump [x]
+  (number? x))
+(def nump (opaque oracle-nump))
+(defn oracle-t3 [x]
+  (* x 3))
+(def t3 (opaque oracle-t3))
+
+; ── single count: the scalar tally ─────────────────────────────────────
 (assert (= (count (fn [x] (even? x)) [1 2 3 4 5 6]) 3)
         "single count tallies the survivors")
 (assert (= (count (fn [x] (even? x)) [1 3 5]) 0) "no survivor tallies to 0")
@@ -32,73 +35,73 @@
 (assert (= (count (fn [x] (even? x)) [1 2 3 4 5 6]) (count evp [1 2 3 4 5 6]))
         "fused count agrees with the un-fused named-fn form")
 
-# Only `nil` and `false` are falsy, so a predicate returning 0 or "" still counts.
+; Only `nil` and `false` are falsy, so a predicate returning 0 or "" still counts.
 (assert (= (count (fn [x] 0) [1 2 3]) 3)
         "0 is truthy — the guard follows Elle truthiness, not the value's shape")
 (assert (= (count (fn [x] nil) [1 2 3]) 0) "nil is falsy")
 
-# A named same-unit predicate inlines by grafting, and a stdlib `defn` carried
-# across the compile-unit boundary does too — the tally terminal puts no new
-# requirement on how the function is resolved. `inc` is truthy for every number,
-# so it counts them all.
+; A named same-unit predicate inlines by grafting, and a stdlib `defn` carried
+; across the compile-unit boundary does too — the tally terminal puts no new
+; requirement on how the function is resolved. `inc` is truthy for every number,
+; so it counts them all.
 (defn pos? [x]
   (> x 0))
 (assert (= (count pos? [1 -2 3 -4 5]) 3) "a named same-unit predicate inlines")
 (assert (= (count inc [1 2 3]) 3) "a cross-unit stdlib predicate inlines")
 
-# ── count-of-map: one loop, no intermediate array ──────────────────────
+; ── count-of-map: one loop, no intermediate array ──────────────────────
 (assert (= (count (fn [y] (even? y)) (map (fn [x] (* x 3)) [1 2 3 4])) 2)
         "count-of-map fuses to the same value")
 (assert (= (count (fn [y] (even? y)) (map (fn [x] (* x 3)) [1 2 3 4]))
            (count evp (map t3 [1 2 3 4])))
         "fused count-of-map agrees with the un-fused staged ops")
 
-# ── count-of-filter: two nested guards, no intermediate array ──────────
+; ── count-of-filter: two nested guards, no intermediate array ──────────
 (assert (= (count (fn [y] (even? y)) (filter (fn [x] (number? x)) [1 "a" 2 3 4]))
            2) "count-of-filter counts only what survives both guards")
 (assert (= (count (fn [y] (even? y)) (filter (fn [x] (number? x)) [1 "a" 2 3 4]))
            (count evp (filter nump [1 "a" 2 3 4])))
         "fused count-of-filter agrees with the un-fused staged ops")
 
-# ── a count over a filter-of-map tower: both intermediates dissolve ────
+; ── a count over a filter-of-map tower: both intermediates dissolve ────
 (assert (= (count (fn [z] (number? z))
                   (filter (fn [y] (even? y)) (map (fn [x] (* x 3)) [1 2 3 4])))
            2) "count over a filter-of-map tower fuses to the same value")
 
-# ── the reorder gate governs a count composition exactly as a fold's ───
-# A predicate that prints signals `:io`, so it is not reorder-safe: the
-# composition declines and only the inner `filter` fuses. The value is unchanged
-# either way.
+; ── the reorder gate governs a count composition exactly as a fold's ───
+; A predicate that prints signals `:io`, so it is not reorder-safe: the
+; composition declines and only the inner `filter` fuses. The value is unchanged
+; either way.
 (assert (= (count (fn [y] (even? y))
                   (filter (fn [w]
                             (print "")
                             (> w 1)) [1 2 3 4])) 2)
         "non-reorder-safe count composition (inner-only fused) still correct")
-# A LONE count has no reorder gate, so a non-reorder-safe predicate still fuses.
+; A LONE count has no reorder gate, so a non-reorder-safe predicate still fuses.
 (assert (= (count (fn [x]
                     (print "")
                     (> x 2)) [1 2 3 4 5]) 3)
         "a lone count with a non-reorder-safe predicate fuses and still counts")
 
-# ── the mutable-array base declines ────────────────────────────────────
-# `count`'s own array arm re-reads `(length coll)` every iteration where the fused
-# loop captures `len` once, so a mutable base stays a plain call. The value is the
-# stdlib op's, and the base is untouched by the count.
+; ── the mutable-array base declines ────────────────────────────────────
+; `count`'s own array arm re-reads `(length coll)` every iteration where the fused
+; loop captures `len` once, so a mutable base stays a plain call. The value is the
+; stdlib op's, and the base is untouched by the count.
 (def @mut @[1 2 3 4 5 6])
 (assert (= (count (fn [x] (even? x)) mut) 3)
         "a mutable @array base counts through the un-fused stdlib op")
 (assert (= (length mut) 6) "counting does not disturb the mutable base")
 
-# ── the base survives the walk ─────────────────────────────────────────
+; ── the base survives the walk ─────────────────────────────────────────
 (def base [1 2 3 4 5 6 7 8])
 (assert (= (count (fn [x] (even? x)) base) 4) "Var-bound base counts")
 (assert (= (get base 0) 1) "the base Var survives the fused count")
 
-# ── Realization: the closures and the intermediate array ───────────────
-# Unlike a lone fold, a lone count has a saving of its own. `count`'s array arm
-# walks with a `letrec`-bound self-recursive closure, so the un-fused form mints
-# that closure and its forward cell per call on top of the predicate closure. The
-# fused loop mints none. `arena/total-allocs` counts every object ever minted.
+; ── Realization: the closures and the intermediate array ───────────────
+; Unlike a lone fold, a lone count has a saving of its own. `count`'s array arm
+; walks with a `letrec`-bound self-recursive closure, so the un-fused form mints
+; that closure and its forward cell per call on top of the predicate closure. The
+; fused loop mints none. `arena/total-allocs` counts every object ever minted.
 (defn allocs [thunk]
   (let [before (arena/total-allocs)]
     (thunk)
@@ -113,8 +116,8 @@
         (string "a fused lone count must mint fewer (no walker closure): "
                 lone-fused " vs " lone-unfused))
 
-# Over a map prefix the intermediate array goes too, so the saving is strictly
-# larger than the lone case's — the intermediate-elimination signature.
+; Over a map prefix the intermediate array goes too, so the saving is strictly
+; larger than the lone case's — the intermediate-elimination signature.
 (def cm-fused
   (allocs (fn []
             (count (fn [y] (even? y))

@@ -1,10 +1,12 @@
 (elle/epoch 22)
-; audited: 2026-12-14
+; audited: 2026-12-20
 ; The reclamation counters a program reads: each moves at its event, reading them allocates nothing, and the forest counters close.
 ; docs/impl/region/diagnostics.md
 ;
 ; The counterfactual: a counter stuck at zero reclaims exactly as well as a
 ; live one, so only a reading that must move can tell them apart.
+
+(include-file "opaque/value.lisp")
 
 (def counters
   [arena/region-frees arena/page-frees arena/object-frees arena/one-page-frees
@@ -49,18 +51,20 @@
         "reading every counter mints no object")
 
 ; ── a push into a local container: one adoption, freed with its owner ──
-; The array is built from an argument no fold can read, so the call builds
-; one. An array of constants is built once per unit and held at its root, and
-; a push of it adopts nothing, even where a graft writes the constant in.
+; The array is built from an argument that comes through `opaque`, so no fold
+; can read it, and the call builds one. An array of constants is built once per
+; unit and held at its root, and a push of it adopts nothing, even where a graft
+; writes the constant in.
 (defn keep-one [x]
   (let [c (@array)]
     (push c (array x 2))
     nil))
 
+(def unknown (opaque (length counters)))
 (def adopts (arena/adopts))
 (def owned-frees (arena/owned-frees))
 (def owned (arena/owned))
-(keep-one (length counters))
+(keep-one unknown)
 (assert (= (arena/adopts) (+ adopts 1))
         "the push adopts the value into the container")
 (assert (= (arena/owned-frees) (+ owned-frees 1))

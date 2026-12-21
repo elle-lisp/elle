@@ -1,28 +1,29 @@
-(elle/epoch 15)
-# audited: 2026-11-17
-# A tail argument that is a `let` over a borrowed value is minted for the callee as the value itself is.
-# docs/impl/region/rules.md
-#
-# The sidecar arms guardfree, so a released page is unmapped and a stale read
-# faults at its deref.
-#
-# `(sink (let [a k] a))` hands the callee `k`, and the `let` counts no read of
-# it, so the frame holds no reference of its own to move. `sink` releases its
-# parameter, and that release has to be the mint the call made.
-#
-# The counter-factual: a call that read the `let` as an owned argument moved a
-# reference it never held. Each call took one count of `k` away from whatever
-# held it, and the read after enough calls faults on the freed page. The hoist
-# builds this shape from a literal a grafted body reads, so a closure called in
-# a loop reached it (region-tail-operand-let.lisp).
+(elle/epoch 22)
+; audited: 2026-12-20
+; A tail argument that is a `let` over a borrowed value is minted for the callee as the value itself is.
+; docs/impl/region/rules.md
+;
+; The sidecar arms guardfree, so a released page is unmapped and a stale read
+; faults at its deref.
+;
+; `(sink (let [a k] a))` hands the callee `k`, and the `let` counts no read of
+; it, so the frame holds no reference of its own to move. `sink` releases its
+; parameter, and that release has to be the mint the call made.
+;
+; The counter-factual: a call that read the `let` as an owned argument moved a
+; reference it never held. Each call took one count of `k` away from whatever
+; held it, and the read after enough calls faults on the freed page. The hoist
+; builds this shape from a literal a grafted body reads, so a closure called in
+; a loop reached it (region-tail-operand-let.lisp).
 
-(def flag (> (length (sys/argv)) 100))
+(include-file "opaque/value.lisp")
+
+(def flag (opaque false))
 (def rounds 400)
 
-# A callee the graft leaves a call, so the tail call replaces the frame.
+; The sidecar turns the graft off, so the tail call to sink replaces the frame.
 (defn sink [h]
-  (block :keep
-    (length h)))
+  (length h))
 
 (defn drive [thunk]
   "Call thunk rounds times, and answer its last value."
@@ -33,7 +34,7 @@
     (assign i (%add i 1)))
   last)
 
-# ── 1. a top-level binding, through a let ───────────────────────────────
+; ── 1. a top-level binding, through a let ───────────────────────────────
 
 (def k (array 1 2))
 (assert (= (drive (fn []
@@ -50,7 +51,7 @@
                               a))))) 2) "a let over a global, through a begin")
 (assert (= k [1 2]) "the global keeps its value")
 
-# ── 2. a captured upvalue, through a let ────────────────────────────────
+; ── 2. a captured upvalue, through a let ────────────────────────────────
 
 (defn holder [s]
   "A tick that hands s to sink through a let, and a peek at s."

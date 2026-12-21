@@ -1,0 +1,2 @@
+# A subject called by name stays a tail call.
+graft = false

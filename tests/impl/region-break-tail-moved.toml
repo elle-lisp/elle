@@ -1,0 +1,2 @@
+# Each call of callee stays a tail call.
+graft = false
