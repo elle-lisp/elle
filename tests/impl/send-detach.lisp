@@ -51,10 +51,16 @@
   "Send S on TX as this function's tail call."
   (chan/send tx s))
 
+; The trap: a call to a function the compiler can see is grafted, and the send
+; becomes a call in the worker's own body. A callee read out of a mutable array
+; stays a call, so the send stays send-tail's tail call.
+(def senders @[send-tail])
+
 (let [[claimed [status m]] (crossed (fn [tx]
                                       (let [s (string/repeat "t" size)
+                                            send (get senders 0)
                                             before (arena/page-bytes)]
-                                        (send-tail tx s)
+                                        (send tx s)
                                         (- (arena/page-bytes) before))))]
   (assert (< claimed small) "a tail-position send moves its message")
   (assert (= status :ok) "the message arrives")
