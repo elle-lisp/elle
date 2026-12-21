@@ -97,9 +97,9 @@ Every primitive declares its region behavior in its `PrimitiveDef` as a
   channel leaves the fiber and cannot be Owned, where a contained value
   stays inside the subtree. A heap result is fresh (`chan/send` returns a
   fresh `[:ok]`), so the oracle's result-side check is identical to
-  `Stores`. `chan/send` and both spawns declare it. Each may take the call's
-  move offer at a listed position, and a local send that took it takes no seam
-  retain ([detach in place](../send/detach.md)).
+  `Stores`. `chan/send` is the sole declarant. A local send that took the
+  call's move offer takes no seam retain, because the frame's reference is
+  then the buffer's ([detach in place](../send/detach.md)).
 - **`Funnel`** — every argument store goes through the mutable-store
   funnel, runtime-counted in the style of arena.rs `push_with_incref`. The
   funnel is the statically-complete store seam, and it also records the

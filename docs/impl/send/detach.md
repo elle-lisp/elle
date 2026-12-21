@@ -40,9 +40,11 @@ takes the move so that every send reads one rule.
 
 A call offers to move the frame's reference into its callee where the call is
 the argument's last use ([what a call hands its callee](../region/handoff.md)).
-A native whose declaration is `RegionEffect::Sends { args }` receives the
-offers at the positions `args` lists. `chan/send` lists the message, and both
-spawns list the closure ([effects](../region/effects.md)).
+A native receives the offers at the positions its `PrimitiveDef::takes` lists.
+`chan/send` lists the message, and both spawns list the closure. The list is
+apart from the region effect, because taking a move says nothing about where
+a value escapes: a spawn copies its closure, and its effect stays `Fresh`
+([effects](../region/effects.md)).
 
 The offer is the same on every call shape. `Call`, `SuspendingCall` and
 `TailCall` each carry it, on the interpreter and in compiled code. A tail call
@@ -126,7 +128,7 @@ claims no page, and `arena/detaches` counts it as it counts a sealed copy
 | a local `chan/send` with a taken move | the region count after the receive matches a send without the move |
 | a tail-position send, `(fn [c x] (chan/send c x))` | the tail call offers the move, and the send detaches |
 | a refusal at each row of both tables | `detach_owned` answers nothing and the heap's region count stays |
-| the lowerer's offers to a native | a `Sends` native receives offers at its listed positions only, and any other native none |
+| the lowerer's offers to a native | a native receives offers at the positions it takes, and any other native none |
 | guardfree over each send | no page the sender freed is read |
 
 ## Where the code lands
@@ -135,7 +137,8 @@ claims no page, and `arena/detaches` counts it as it counts a sealed copy
 |------|--------|
 | new, beside [the parcel's module](../../../src/image/parcel/mod.rs) | `detach_owned`: the checks, the names and the default-traits entries |
 | [regionstore/parcel.rs](../../../src/value/fiberheap/regionstore/parcel.rs) | release a default-traits edge, and the region checks as a question |
-| [handoff.rs](../../../src/lir/lower/control/call/handoff.rs) | offers to a `Sends` native, at its listed positions |
+| [def.rs](../../../src/primitives/def.rs) | `takes`, the positions a native may take a move at |
+| [handoff.rs](../../../src/lir/lower/control/call/handoff.rs) | offers to a native, at the positions it takes |
 | [tail.rs](../../../src/lir/lower/control/call/tail.rs) | a tail call's offers to a native |
 | [handoff.rs](../../../src/vm/call/handoff.rs) | the positions a native takes |
 | [natives.rs](../../../src/vm/core/region/natives.rs) | the dispatch hands the ctx its offers and answers what it took |

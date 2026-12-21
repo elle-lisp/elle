@@ -58,7 +58,7 @@ declines: a parameter, a collection, a captured parameter, a rest position, and
 a call that raises before the callee's environment exists. A declined offer
 leaves the call as it was, so a tier that reads no offers stays correct.
 
-A native declares the positions it may take as `RegionEffect::Sends`, and it
+A native declares the positions it may take in `PrimitiveDef::takes`, and it
 takes an offer only on a path that keeps the reference
 ([detach in place](../send/detach.md)). The lowerer offers a constant native
 those positions alone, and offers nothing to any other constant, or to a callee
@@ -113,7 +113,7 @@ replayed fall-through finds nothing to release.
 
 A native tail callee keeps the frame, so the fall-through releases each owned
 argument. The `TailCall` carries a second list of offers: each owned argument a
-`Sends` native may take, with the slot the fall-through release loads. The
+native may take, with the slot the fall-through release loads. The
 conditions are those of a non-tail call. A closure callee replaces the frame
 and reads none of them.
 
