@@ -8,7 +8,11 @@
 ; detach claims none for the message, only the small array the send answers.
 ;
 ; The counter-factual: a lowerer that offers a native nothing makes every send
-; copy, so the moved rows claim as much as the copied one.
+; copy, so the moved rows claim as much as the copied one. The sidecar arms
+; guardfree, so a read of a page the sender gave up faults, and turns the graft
+; off, so the tail-position send stays a tail call.
+
+(include-file "gauge/window.lisp")
 
 (def size 900000)
 (def small 100000)
@@ -51,16 +55,13 @@
   "Send S on TX as this function's tail call."
   (chan/send tx s))
 
-; The trap: a call to a function the compiler can see is grafted, and the send
-; becomes a call in the worker's own body. A callee read out of a mutable array
-; stays a call, so the send stays send-tail's tail call.
-(def senders @[send-tail])
-
+; The trap: a grafted call to send-tail puts the send in the worker's own body,
+; where a non-tail send moves the message too. The sidecar turns the graft off,
+; so the send stays send-tail's tail call.
 (let [[claimed [status m]] (crossed (fn [tx]
                                       (let [s (string/repeat "t" size)
-                                            send (get senders 0)
                                             before (arena/page-bytes)]
-                                        (send tx s)
+                                        (send-tail tx s)
                                         (- (arena/page-bytes) before))))]
   (assert (< claimed small) "a tail-position send moves its message")
   (assert (= status :ok) "the message arrives")
@@ -95,10 +96,9 @@
     (chan/send tx s))
   (get (chan/recv rx) 1))
 
+; The window reads the regions the sends leave, apart from what its own loop
+; holds, which moves with how the compiler lays out the loop.
 (let [[tx rx] (chan)]
   (assert (= 100 (length (round tx rx))) "a local send passes the value")
-  (let [regions (arena/region-count)]
-    (each _ in (range 100)
-      (round tx rx))
-    (assert (= regions (arena/region-count))
-            "a local send that takes the move leaves no region behind")))
+  (assert (= 0 (measure-regions (fn [] (round tx rx)) 3 100))
+          "a local send that takes the move leaves no region behind"))
