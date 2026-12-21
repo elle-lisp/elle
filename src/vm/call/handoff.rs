@@ -52,6 +52,8 @@ pub(crate) struct Offered(Positions);
 pub(crate) struct Taken(Positions);
 
 impl Offered {
+    /// No offers: a JIT call that carries none, or a test's native dispatch.
+    #[cfg(any(test, feature = "jit"))]
     pub(crate) const NONE: Offered = Offered(Positions(0));
 
     /// The offers `def` may take: those at the positions its `takes` lists,
@@ -129,6 +131,8 @@ impl Minted {
 }
 
 impl Taken {
+    /// No positions taken: a JIT native call that refused before it ran.
+    #[cfg(feature = "jit")]
     pub(crate) const NONE: Taken = Taken(Positions(0));
 
     pub(crate) fn contains(self, position: usize) -> bool {
