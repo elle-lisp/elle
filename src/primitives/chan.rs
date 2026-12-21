@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-20
 //! Channel primitives — crossbeam-channel wrappers for inter-fiber messaging.
 //!
 //! docs/threads.md
@@ -122,6 +122,9 @@ primitive! {
         // escape analysis's fiber/send facet (`hir::escape`), the Shared seed the
         // ownership forest reads.
         effect: RegionEffect::Sends { args: &[1] },
+        // A message the frame moves here detaches in place on a crossed
+        // channel (docs/impl/send/detach.md).
+        takes: &[1],
     }
     "chan/recv" => prim_chan_recv {
         signal: Signal::errors(),

@@ -1,7 +1,7 @@
-// audited: 2026-11-30
-// docs/impl/bytecode.md
-//! The emitter's instruction dispatch: what each frozen instruction writes into the
-//! bytecode, and what it does to the simulated operand stack.
+// audited: 2026-12-20
+//! The emitter's instruction dispatch: what each frozen instruction writes into the bytecode, and what it does to the simulated stack.
+//!
+//! docs/impl/bytecode.md
 
 use super::*;
 
@@ -189,6 +189,7 @@ impl Emitter {
                 deferred_release_slots,
                 borrowed_arg_slots,
                 late_mints,
+                moves,
                 dst,
             } => {
                 let total_values = args.len() + 1; // args + func
@@ -233,6 +234,8 @@ impl Emitter {
                     self.bytecode.emit_u16(slot);
                 }
                 self.emit_offers(late_mints);
+                // The offers to a native callee (docs/impl/send/detach.md).
+                self.emit_offers(moves);
                 // A callee that suspends parks this frame at the ip past the
                 // call, where the fall-through block starts, over the operands
                 // below the callee and its arguments.

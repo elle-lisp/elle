@@ -1,12 +1,13 @@
-// audited: 2026-11-27
+// audited: 2026-12-20
 //! Terminator translation and the generic tail-call result branch.
 //!
 //! docs/impl/jit.md
 //! docs/impl/region/relocate.md
 //!
-//! `translate_terminator` lowers each LIR `Terminator`; the two tail-call helpers
-//! carry the interpreter's native-vs-closure tail dispatch, which a generic
-//! `TailCall` in `instr::calls` relies on.
+//! `translate_terminator` lowers each LIR `Terminator`.
+//! `emit_tail_call_with_args` and `emit_tail_call_result_branch` carry the
+//! interpreter's native-vs-closure tail dispatch, which a generic `TailCall`
+//! in `instr::calls` relies on.
 
 use super::*;
 
@@ -30,7 +31,7 @@ impl<'a> FunctionTranslator<'a> {
     ///   each moved native arg. The interpreter reaches the same block by NOT
     ///   replacing the frame for a normally-completing native; a tier that
     ///   returns at the call instead strands every moved arg
-    ///   (tests/impl/region-native-tail-move.lisp; docs/impl/region/rules.md Rule 8).
+    ///   (tests/impl/region-native-tail-move.lisp; docs/impl/region/rules.md).
     ///
     /// On return the builder is positioned on the continue (fall-through)
     /// block, with `dst` defined.
@@ -244,9 +245,9 @@ impl<'a> FunctionTranslator<'a> {
         Ok(())
     }
 
-    /// Helper: emit a tail call with args spilled to stack, and write into
-    /// its stash each late mint the helper reports it made
-    /// (docs/impl/region/handoff.md).
+    /// Helper: emit a tail call with args spilled to stack, write into its
+    /// stash each late mint the helper reports it made, and stamp `nil` into
+    /// the slot of each move a native callee took (docs/impl/region/handoff.md).
     #[allow(clippy::too_many_arguments)]
     pub(super) fn emit_tail_call_with_args(
         &mut self,
@@ -257,11 +258,11 @@ impl<'a> FunctionTranslator<'a> {
         vm: cranelift_codegen::ir::Value,
         region_id_const: cranelift_codegen::ir::Value,
         defer: TailDeferrals<'_>,
-        late_mints: crate::lir::Offers<'_>,
+        (late_mints, moves): (crate::lir::Offers<'_>, crate::lir::Offers<'_>),
     ) -> Result<(cranelift_codegen::ir::Value, cranelift_codegen::ir::Value), JitError> {
         let args_addr = self.spill_regs(builder, args);
         let nargs = builder.ins().iconst(I64, args.len() as i64);
-        let (handoff, word) = self.handoff_word(builder, late_mints);
+        let (handoff, word) = self.tail_handoff_words(builder, late_mints, moves);
         let result = self.call_helper_tail_call(
             builder,
             ft,
@@ -275,6 +276,8 @@ impl<'a> FunctionTranslator<'a> {
         )?;
         if let Some(word) = word {
             self.fill_late_stashes(builder, late_mints, word, args);
+            let at = super::handoff::MOVES_WORD;
+            self.discharge_handoff(builder, moves, (word, at));
         }
         Ok(result)
     }

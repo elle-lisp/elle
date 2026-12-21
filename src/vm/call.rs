@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-20
 //! Call and TailCall instruction handlers.
 //!
 //! It handles:
@@ -194,6 +194,7 @@ impl VM {
         // them — it runs the block's own `DecrefValueRegion`s.
         let borrowed_arg_slots = CodeList::read(bytecode, ip);
         let late_mints = CodeOffers::read(bytecode, ip);
+        let moves = CodeOffers::read(bytecode, ip);
         let func = self
             .fiber
             .stack
@@ -210,6 +211,7 @@ impl VM {
             TailStash {
                 slots: borrowed_arg_slots,
                 late_mints,
+                moves,
             },
             false,
         );
@@ -282,7 +284,7 @@ impl VM {
 
     /// Dispatch a collection-as-function call-index (`(arr i)` / `(m :k)` /
     /// `(str i)` / …) with the region routing and pass-through retain a native
-    /// primitive gets via [`VM::dispatch_native_call`].
+    /// primitive gets via [`VM::dispatch_native_call_offered`].
     ///
     /// A struct, array or bytes call reads its answer, so it runs first and
     /// mints nothing (docs/impl/region/model.md). Only a string or a set call

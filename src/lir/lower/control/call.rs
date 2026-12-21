@@ -1,4 +1,4 @@
-// audited: 2026-11-23
+// audited: 2026-12-20
 //! Lowering a call: the argument loop that decides what each argument owes, and the dispatch to the tail, spliced and ordinary arms.
 //!
 //! docs/impl/region/rules.md
@@ -10,7 +10,7 @@ mod handoff;
 mod splice;
 mod tail;
 
-use handoff::{BorrowedArgs, Offer};
+use handoff::{BorrowedArgs, Offer, OfferBuf};
 
 /// Does this HIR subtree lower a **loop** (a back-edge) in the CURRENT function —
 /// a `While`/`Loop` not inside a nested lambda?
@@ -258,7 +258,9 @@ impl<'a> Lowerer<'a> {
         };
 
         if is_tail {
-            return self.lower_tail_call(func, args, arg_regs, func_reg, arity_checked, borrowed);
+            let moves = self.tail_move_offers(func, args);
+            let call = (arg_regs, func_reg, arity_checked);
+            return self.lower_tail_call(func, args, call, borrowed, moves);
         }
 
         let dst = self.fresh_reg();

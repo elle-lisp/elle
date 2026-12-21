@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-20
 //! `VM::tail_call_inner`: the TailCall and TailCallArrayMut dispatch both handlers share.
 //!
 //! docs/impl/vm.md
@@ -76,7 +76,7 @@ impl VM {
             // escape retain is handled inside `handle_primitive_signal_tail`'s
             // Suspend arm; a fresh result lives in this call's `alloc_region` and
             // is skipped by `dispatch_native_call`, so the two never double-count.)
-            let (bits, value) = self.dispatch_native_call(def, args, region_id);
+            let (bits, value) = self.dispatch_native_tail(def, args, region_id, stash);
             // A native pushes no bytecode frame, so a native tail call that
             // completes normally does not replace the frame. It pushes the result
             // and returns `None`, as the non-tail `Ok` path does, and the dispatch

@@ -94,8 +94,8 @@ pub enum InstrRef<'a> {
         region: StaticRegion,
         /// The arguments whose last use is this call, each with the slot the
         /// frame's release of it loads. A closure callee that takes one skips
-        /// its mint, and the runtime stamps the slot `nil`
-        /// (docs/impl/region/handoff.md).
+        /// its mint, a native keeps one its `takes` lists, and the runtime
+        /// stamps the slot `nil` (docs/impl/region/handoff.md).
         moves: Offers<'a>,
     },
     /// Call a function that may suspend (yield, I/O, etc.).
@@ -178,6 +178,10 @@ pub enum InstrRef<'a> {
         /// `borrowed_arg_slots`. The lowerer emits no retain for them
         /// (docs/impl/region/handoff.md).
         late_mints: Offers<'a>,
+        /// The owned arguments a native callee's `takes` lists, each with the
+        /// slot the fall-through's release loads. A closure callee replaces the
+        /// frame and reads none (docs/impl/send/detach.md).
+        moves: Offers<'a>,
     },
 
     // === Data Construction ===

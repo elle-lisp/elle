@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-20
 //! The data form names every opcode's kind, and every field of its variant, in kebab case.
 //!
 //! docs/spec/form.md
@@ -99,6 +99,7 @@ fn each_kind_of_field_holds_its_value() {
             ("deferred-release-slots", Field::Ints(vec![31, 41])),
             ("borrowed-arg-slots", Field::Ints(vec![7, 9])),
             ("late-mints", Field::Offers(vec![(1, 9)])),
+            ("moves", Field::Offers(vec![(0, 6)])),
         ]
     );
     assert_eq!(fields(Op::BinOp)[1], ("op", Field::Keyword("shr")));

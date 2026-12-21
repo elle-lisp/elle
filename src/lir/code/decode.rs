@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-20
 //! Decoding a frozen node or block record into what a reader matches on.
 //!
 //! src/lir/overview.md
@@ -170,6 +170,7 @@ pub(crate) fn instr<'a>(node: &'a Node, parts: &Parts<'a>) -> InstrRef<'a> {
         Op::TailCall => {
             let stash = at + 1 + parts.pool[at] as usize;
             let mints = stash + 1 + parts.pool[stash] as usize;
+            let moves = mints + 1 + parts.pool[mints] as usize;
             R::TailCall {
                 dst,
                 func: u[0],
@@ -180,6 +181,7 @@ pub(crate) fn instr<'a>(node: &'a Node, parts: &Parts<'a>) -> InstrRef<'a> {
                 deferred_release_slots: ArenaSlots(&parts.pool[at + 1..stash]),
                 borrowed_arg_slots: Slots(&parts.pool[stash + 1..mints]),
                 late_mints: offers(parts, mints),
+                moves: offers(parts, moves),
             }
         }
         Op::List => R::List {

@@ -1,13 +1,15 @@
-// audited: 2026-11-25
-//! A tail call's borrowed-argument stashes: the retains a signal exit consumes, and the late mints the runtime makes.
+// audited: 2026-12-20
+//! A tail call's stashes and offers: the retains a signal exit consumes, the late mints the runtime makes, and a native's moves.
 //!
 //! docs/impl/region/signalexit.md
 //! docs/impl/region/handoff.md
 
 use super::handoff::CodeOffers;
 use super::VM;
-use crate::hir::region::RuntimeRegion;
+use crate::hir::region::{RuntimeRegion, StaticRegion};
+use crate::primitives::def::PrimitiveDef;
 use crate::value::arena::result_region_of;
+use crate::value::fiber::SignalBits;
 use crate::value::Value;
 use crate::vm::core::CodeList;
 
@@ -18,6 +20,8 @@ use crate::vm::core::CodeList;
 pub(crate) struct TailStash<'a> {
     pub(crate) slots: CodeList<'a, 2>,
     pub(crate) late_mints: CodeOffers<'a>,
+    /// The owned arguments a native callee may take (docs/impl/send/detach.md).
+    pub(crate) moves: CodeOffers<'a>,
 }
 
 impl TailStash<'_> {
@@ -25,6 +29,7 @@ impl TailStash<'_> {
     pub(crate) const NONE: TailStash<'static> = TailStash {
         slots: CodeList::NONE,
         late_mints: CodeOffers::NONE,
+        moves: CodeOffers::NONE,
     };
 }
 
@@ -37,6 +42,23 @@ impl VM {
         stash
             .late_mints
             .all_nil(&self.fiber.stack, self.current_frame_base())
+    }
+
+    /// Dispatch the native tail callee `def` with the offers `stash` carries,
+    /// and stamp `nil` into the slot of each one it took, which the
+    /// fall-through then releases as an immediate (docs/impl/send/detach.md).
+    pub(crate) fn dispatch_native_tail(
+        &mut self,
+        def: &'static PrimitiveDef,
+        args: &[Value],
+        region_id: StaticRegion,
+        stash: TailStash<'_>,
+    ) -> (SignalBits, Value) {
+        let base = self.current_frame_base();
+        let offered = stash.moves.offered();
+        let (bits, value, taken) = self.dispatch_native_call_offered(def, args, region_id, offered);
+        stash.moves.discharge(taken, &mut self.fiber.stack, base);
+        (bits, value)
     }
 
     /// A native tail callee suspends: make every late mint, and write each

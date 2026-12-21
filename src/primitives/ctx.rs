@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-20
 //! Allocation capabilities for native code: `Alloc` carries a call's region and heap, and `NativeCtx` adds the VM.
 //!
 //! docs/impl/region/ctx.md
@@ -12,6 +12,7 @@ use crate::value::fiberheap::FiberHeap;
 use crate::value::heap::HeapObject;
 use crate::value::region_slice::RegionSlice;
 use crate::value::Value;
+use crate::vm::call::handoff::{Offered, Taken};
 use crate::vm::VM;
 use std::marker::PhantomData;
 use std::ops::{Deref, DerefMut};
@@ -180,6 +181,16 @@ pub struct NativeCtx<'h> {
     /// the interpreter and the JIT. The WASM tier drives a fiber without
     /// installing it on the VM, so its sites pass the driven fiber's set.
     withheld: Option<SignalBits>,
+    /// The frame references the call offered this native, and those it took
+    /// (docs/impl/send/detach.md).
+    moves: Moves,
+}
+
+/// The offers a call made a native, and the positions the native took.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Moves {
+    pub(crate) offered: Offered,
+    pub(crate) taken: Taken,
 }
 
 impl<'h> Deref for NativeCtx<'h> {
@@ -212,6 +223,7 @@ impl<'h> NativeCtx<'h> {
             vm,
             _vm: PhantomData,
             withheld: None,
+            moves: Moves::default(),
         }
     }
 
@@ -246,6 +258,7 @@ impl<'h> NativeCtx<'h> {
             vm: vm_ptr,
             _vm: PhantomData,
             withheld: None,
+            moves: Moves::default(),
         }
     }
 

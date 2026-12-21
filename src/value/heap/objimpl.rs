@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-20
 //! The per-variant answers of a heap object: its tag, its trait table, its value tag, its type name, and its debug form.
 //!
 //! docs/impl/values.md
@@ -43,12 +43,21 @@ impl HeapObject {
     /// none (the 5 infrastructure variants, or a never-traited object). This is
     /// the single read site for the `traits` side-field. `traitregistry::
     /// get_traitset` (the `Value` entry point) and the region cross-ref scan
-    /// (`find_object_cross_refs`) both go through it, so the field is
-    /// enumerated in exactly one place. The trait table is a cross-region edge
-    /// like any other content field, and must be RC-tracked symmetrically
-    /// (Rule 5/7).
+    /// (`find_object_cross_refs`) both go through it, and the field is
+    /// enumerated in exactly one place, `traits_slot`. The trait table
+    /// is a cross-region edge like any other content field, and must be
+    /// RC-tracked symmetrically (Rule 5/7).
     #[inline]
     pub fn traits(&self) -> Value {
+        self.traits_slot().copied().unwrap_or(Value::NIL)
+    }
+
+    /// The `traits` field itself, or `None` for the 5 infrastructure variants.
+    /// A writer that answers the field later names it by this address: a
+    /// copied store shell's field, or a field a detach in place clears
+    /// (docs/impl/send/detach.md).
+    #[inline]
+    pub(crate) fn traits_slot(&self) -> Option<&Value> {
         match self {
             HeapObject::LString { traits, .. }
             | HeapObject::LArray { traits, .. }
@@ -69,13 +78,13 @@ impl HeapObject {
             | HeapObject::External { traits, .. }
             | HeapObject::Parameter { traits, .. }
             | HeapObject::ThreadHandle { traits, .. }
-            | HeapObject::Macro { traits, .. } => *traits,
-            HeapObject::Pair(pair) => pair.traits,
+            | HeapObject::Macro { traits, .. } => Some(traits),
+            HeapObject::Pair(pair) => Some(&pair.traits),
             HeapObject::Float(_)
             | HeapObject::LibHandle(_)
             | HeapObject::FFISignature(_, _)
             | HeapObject::FFIType(_)
-            | HeapObject::ClosureTemplate(_) => Value::NIL,
+            | HeapObject::ClosureTemplate(_) => None,
         }
     }
 

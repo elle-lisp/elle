@@ -1,18 +1,18 @@
 # Sending a region: spawn and join
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-12-20 -->
 
 How `sys/spawn` moves its closure to a worker as a parcel, how the result
 comes back, and what keeps a joined result alive.
 
 [The send design](../send.md) owns the argument, and [the parcel](parcel.md)
 owns seal and attach. [Threads](../../threads.md) states what a program sees.
-Everything here is implemented.
 
 ## The closure goes out
 
-`sys/spawn` seals the closure it was given. The value is already a heap value,
-so the spawn builds no second closure to send. A refusal raises `:send-error`
+`sys/spawn` seals the closure it was given, after
+[detach in place](detach.md) refuses it. The value is already a heap value, so
+the spawn builds no second closure to send. A refusal raises `:send-error`
 before any thread starts.
 
 The worker thread owns the parcel from its first instruction. It boots as it
@@ -27,9 +27,11 @@ through its template's code with the executing-closure register set.
 
 ## The result comes back
 
-When the body answers a value, the worker seals it into a parcel, then
-releases the receive region. The seal copies whatever the result shares with
-the receive region, so the release leaves the parcel whole. The worker stores
+When the body answers a value, the worker moves it into a parcel, then
+releases the receive region. It detaches the result's own region where
+[detach in place](detach.md) admits it, and seals a copy otherwise. The seal
+copies whatever the result shares with the receive region, and a detach refuses
+a region with an edge into it, so the release leaves the parcel whole. The worker stores
 the outcome before it signals completion, as it does today:
 
 | Outcome | Holds | A join answers |

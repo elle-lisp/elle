@@ -1,4 +1,4 @@
-// audited: 2026-11-27
+// audited: 2026-12-20
 //! Function call dispatch helpers for JIT-compiled code.
 //!
 //! docs/impl/jit.md
@@ -19,7 +19,7 @@ use crate::lir::code::SiteRef;
 use crate::signals::dispatch::{classify, SignalAction};
 use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_HALT};
 use crate::value::Value;
-use crate::vm::call::handoff::{param_is_celled, ArgRefs, FixedArgs};
+use crate::vm::call::handoff::{param_is_celled, ArgRefs, FixedArgs, Offered, Taken};
 
 mod callops;
 mod handoff;
@@ -242,28 +242,30 @@ pub(crate) fn jit_capability_denial(
 /// `region_id` is the call's static region slot, a bare `u32` across the C
 /// ABI. The emitter bakes only a nonzero slot. `on_suspend` runs where the
 /// native suspends, before the park: a tail call makes its late mints there
-/// (docs/impl/region/handoff.md).
+/// (docs/impl/region/handoff.md). `offered` are the frame references the call
+/// offers, and the answer names those the native took
+/// (docs/impl/send/detach.md).
 pub(crate) fn jit_native_call(
     vm: &mut crate::vm::VM,
     def: &'static crate::primitives::def::PrimitiveDef,
     args: &[Value],
-    region_id: u32,
+    (region_id, offered): (u32, Offered),
     on_suspend: impl FnOnce(&mut crate::vm::VM),
-) -> JitValue {
+) -> (JitValue, Taken) {
     let blocked = vm.capability_blocked(def, args);
     if !blocked.is_empty() {
-        return jit_capability_denial(vm, def, blocked, args);
+        return (jit_capability_denial(vm, def, blocked, args), Taken::NONE);
     }
     if !vm.check_native_arity(def, args.len()) {
-        return JitValue::nil();
+        return (JitValue::nil(), Taken::NONE);
     }
     let region = crate::hir::region::StaticRegion::new(region_id)
         .expect("JIT region slot is nonzero — emitter invariant");
-    let (bits, value) = vm.dispatch_native_call(def, args, region);
+    let (bits, value, taken) = vm.dispatch_native_call_offered(def, args, region, offered);
     if classify(bits, &value) == SignalAction::Suspend {
         on_suspend(vm);
     }
-    jit_handle_primitive_signal(vm, bits, value, args)
+    (jit_handle_primitive_signal(vm, bits, value, args), taken)
 }
 
 // =============================================================================

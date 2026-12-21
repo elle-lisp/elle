@@ -1,4 +1,4 @@
-// audited: 2026-11-28
+// audited: 2026-12-20
 //! The data form of one instruction or terminator: its kind, and each field of its variant by its kebab-case name.
 //!
 //! docs/spec/form.md
@@ -155,7 +155,7 @@ pub fn instr<'a>(instr: &InstrRef<'a>) -> Form<'a> {
             dst, func, args, arity_checked = "arity-checked", region,
             defer_callee_release = "defer-callee-release",
             deferred_release_slots = "deferred-release-slots",
-            borrowed_arg_slots = "borrowed-arg-slots", late_mints = "late-mints"
+            borrowed_arg_slots = "borrowed-arg-slots", late_mints = "late-mints", moves
         }
         List => { dst, head, tail, region }
         MakeArrayMut => { dst, elements, region }

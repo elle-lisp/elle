@@ -77,7 +77,7 @@
 ["src/primitives/concurrency/worker.rs" :tokens 4000]
 ["src/primitives/ctx.rs" :tokens 4500]
 ["src/primitives/ctx/tests.rs" :tokens 3000]
-["src/primitives/def.rs" :tokens 5500]
+["src/primitives/def.rs" :tokens 4000]
 ["src/primitives/display.rs" :tokens 3500]
 ["src/primitives/docs.rs" :tokens 3500]
 ["src/primitives/fiber_introspect.rs" :tokens 4000]

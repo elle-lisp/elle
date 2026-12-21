@@ -6,7 +6,7 @@ What a parcel holds, how a store detaches a sealed region into one, and how
 another store attaches it.
 
 [The send design](../send.md) owns the argument, and [the walk](walk.md) owns
-the sealed region a parcel starts from. Everything here is implemented.
+the sealed region a parcel starts from.
 
 ## What a parcel holds
 
@@ -53,6 +53,10 @@ and drops its carried entries. No destructor runs, because its pages hold none.
 
 A refusal at step 2 or 3 frees the scratch region and changes no channel.
 
+A send that holds its root's only reference tries `Parcel::detach_owned`
+first, which detaches the root's own region with no copy
+([detach in place](detach.md)).
+
 ## Detach
 
 `RegionStore` gains `detach_region`, beside the free in
@@ -81,7 +85,8 @@ count drops by the region's. No page goes to the page pool.
 A pointer the sender kept into a detached page is stale. Its page still maps
 and carries another store's stamp after the attach, so the sender's debug
 check cannot name it. The walk hands out no such pointer: the scratch region
-is its own, and only the parcel holds the root.
+is its own, and only the parcel holds the root. A detach in place moves a region
+only where the call that moved the sender's reference was its last use.
 
 ## Attach
 
@@ -122,7 +127,9 @@ edges through the cascade, and runs the destructor of each carried value.
 | receiver | one header stamp per page, one slot write and one count per default traitset, one object per carried value |
 
 A default traitset is one entry per collection in the message, so the
-receiver's work is linear in objects. It allocates nothing for them.
+receiver's work is linear in objects. It allocates nothing for them. A detach
+in place costs the sender one read of each object in the region, and no page
+claim ([detach in place](detach.md)).
 
 ## The counters
 

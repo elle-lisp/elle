@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-20
 //! A `TailCall` callee starts as a fresh activation does: unwritten locals read
 //! NIL, and no region slot is mapped.
 //!
@@ -71,6 +71,7 @@ fn emit_zero_arg_tail_call(bc: &mut Bytecode, callee_idx: u16) {
     bc.emit_byte(0); // deferred_release_slots: none
     bc.emit_byte(0); // borrowed_arg_slots: none — a zero-arg call borrows nothing
     bc.emit_byte(0); // late_mints: none
+    bc.emit_byte(0); // moves: none
     bc.emit(Instruction::Return);
 }
 

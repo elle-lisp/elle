@@ -1,18 +1,7 @@
 (elle/epoch 22)
-; audited: 2026-12-14
+; audited: 2026-12-20
 ; The runner's residue ledger, part 8 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
-["tests/lang/operators.lisp" :residue 0]
-["tests/lang/ordering.lisp" :residue 0]
-["tests/lang/order-laws.lisp" :residue 49]
-["tests/lang/order.lisp" :residue 19]
-["tests/lang/page-claims.lisp" :residue 4]
-["tests/lang/parameter-creation-capture.lisp" :residue 0]
-["tests/lang/parameters.lisp" :residue 2]
-["tests/lang/param-frame-balance.lisp" :residue 0]
-["tests/lang/param-limit.lisp" :residue 0]
-["tests/lang/park-abort.lisp" :residue 2]
-["tests/lang/pass-capture.lisp" :residue 0]
 ["tests/lang/pattern-unexpanded.lisp" :residue 0]
 ["tests/lang/phi-result.lisp" :residue 0]
 ["tests/lang/pipeline.lisp" :residue 8]
@@ -153,4 +142,11 @@
 ["tests/lang/leek-entries.lisp" :residue 261]
 ["tests/lang/leek-shapes.lisp" :residue 141 :note
  "the strings lengthened past 8 bytes are constants with regions, and leek's inline? is a module-level closure"]
+["tests/impl/each-grapheme-ops.lisp" :residue 0]
+["tests/impl/leek-inline.lisp" :residue 0]
 ["tests/impl/leek-lowered.lisp" :residue 3]
+["tests/impl/send-detach.lisp" :residue 2 :note
+ "a top-level each over a range strands these, with or without a send (#1571)"]
+["tests/impl/string-walk-linear.lisp" :residue 0]
+["tests/impl/string-walk-pages.lisp" :residue 0]
+["tests/lang/assert.lisp" :residue 0]

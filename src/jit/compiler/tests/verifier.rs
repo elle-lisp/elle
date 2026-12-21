@@ -1,7 +1,7 @@
-// audited: 2026-11-24
-// docs/impl/verifier.md
-//! Whether a compiler runs Cranelift's verifier: its setting decides, and a
-//! verifying compiler refuses IR that is not well formed.
+// audited: 2026-12-20
+//! Whether a compiler runs Cranelift's verifier: its setting decides, and a verifying compiler refuses IR that is not well formed.
+//!
+//! docs/impl/verifier.md
 
 use super::*;
 use cranelift_codegen::ir::types::I32;
@@ -88,6 +88,7 @@ fn a_tail_call_that_strands_two_arenas_verifies() {
                     deferred_release_slots: crate::lir::ArenaSlots::new(&[7, 8]),
                     borrowed_arg_slots: crate::lir::Slots::new(&[]),
                     late_mints: crate::lir::Offers::NONE,
+                    moves: crate::lir::Offers::NONE,
                 },
             ],
             Terminator::Return(Reg(1)),

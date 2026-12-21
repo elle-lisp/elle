@@ -1,4 +1,4 @@
-// audited: 2026-11-11
+// audited: 2026-12-20
 //! Dispatching a native call: the result region it mints, the pass-through
 //! retain it hands the caller, and the declaration oracle over both.
 //!
@@ -7,6 +7,7 @@
 
 use super::*;
 use crate::value::fiberheap::regionstore::RegionMint;
+use crate::vm::call::handoff::{Offered, Taken};
 
 #[cfg(test)]
 thread_local! {
@@ -81,17 +82,22 @@ impl VM {
     /// compared here, where it would never match a freshly minted runtime id
     /// and would leak one region per native call
     /// (`tests/impl/region-native-result-leak.lisp`).
-    pub(crate) fn dispatch_native_call(
+    ///
+    /// `offered` are the frame references the call offers to move. The answer
+    /// names the positions the native took, whose slots the caller stamps
+    /// `nil` (docs/impl/send/detach.md).
+    pub(crate) fn dispatch_native_call_offered(
         &mut self,
         def: &'static crate::primitives::def::PrimitiveDef,
         args: &[Value],
         region_id: StaticRegion,
-    ) -> (SignalBits, Value) {
+        offered: Offered,
+    ) -> (SignalBits, Value, Taken) {
         let mint = self.new_runtime_region_for_call_slot(region_id);
         let alloc_region = mint.region();
         // The question a `SIG_QUERY` asked, once the dispatch has answered it.
         let mut question = None;
-        let (bits, value) = {
+        let (bits, value, taken) = {
             // The native-call capability: this call's fresh result region, the
             // VM's heap, and the driving VM itself, so the primitive can reach
             // VM state / re-enter through `ctx.vm()` (docs/impl/region/ctx.md).
@@ -100,7 +106,8 @@ impl VM {
                 alloc_region,
                 unsafe { &mut *self.heap_ptr },
                 vm_ptr,
-            );
+            )
+            .with_offers(offered.to_native(def));
             let (bits, value) =
                 if std::ptr::fn_addr_eq(def.func, crate::plugin_api::PLUGIN_SENTINEL) {
                     crate::plugin_api::call_plugin(def, &mut ctx, args, alloc_region)
@@ -120,15 +127,23 @@ impl VM {
             // live reconstructed closure and its captures. This result's
             // `DecrefValueRegion` would drop that region to 0, and free them out
             // from under execution (tests/impl/spawn-config-region.lisp).
-            if crate::signals::dispatch::classify(bits, &value)
+            let taken = ctx.taken();
+            let (bits, value) = if crate::signals::dispatch::classify(bits, &value)
                 == crate::signals::dispatch::SignalAction::Query
             {
                 question = Some(value);
                 self.dispatch_query(&mut ctx, value)
             } else {
                 (bits, value)
-            }
+            };
+            (bits, value, taken)
         };
+        debug_assert!(
+            taken.is_empty() || bits.is_empty(),
+            "primitive `{}` took a moved argument and then signalled; a native \
+             takes an offer only on a path that completes",
+            def.name
+        );
         // The declaration oracle (docs/impl/region/effects.md):
         // in debug builds, check the declared RegionEffect's result-side
         // claim against where the result actually lives, on every normally-
@@ -254,6 +269,19 @@ impl VM {
         // back to the free list. Runs after the pass-through retain, which reads
         // `alloc_region` to decide whether the result is fresh.
         self.release_unused_call_region(mint);
+        (bits, value, taken)
+    }
+
+    /// [`Self::dispatch_native_call_offered`] for a call that offers nothing.
+    #[cfg(test)]
+    pub(crate) fn dispatch_native_call(
+        &mut self,
+        def: &'static crate::primitives::def::PrimitiveDef,
+        args: &[Value],
+        region_id: StaticRegion,
+    ) -> (SignalBits, Value) {
+        let (bits, value, _) =
+            self.dispatch_native_call_offered(def, args, region_id, Offered::NONE);
         (bits, value)
     }
 }

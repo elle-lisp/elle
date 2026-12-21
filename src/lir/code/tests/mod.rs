@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-20
 //! What freezing keeps: every opcode field by field, the records' layout, the pool, the header, the sites.
 //!
 //! docs/impl/lir.md
@@ -40,7 +40,7 @@ pub(super) fn template_bytes(template: &ConstTemplate) -> TemplateBytes<'static>
     TemplateBytes::new(Box::leak(bytes.into_boxed_slice()))
 }
 
-/// The moves the `Call` and `SuspendingCall` exemplars offer.
+/// The moves the `Call`, `SuspendingCall` and `TailCall` exemplars offer.
 static MOVES: [u32; 2] = [
     Offer::new(0, 6).unwrap().word(),
     Offer::new(2, 300).unwrap().word(),
@@ -135,6 +135,7 @@ pub(super) fn exemplar(op: Op) -> InstrRef<'static> {
             deferred_release_slots: ArenaSlots::new(&[31, 41]),
             borrowed_arg_slots: Slots::new(&[7, 9]),
             late_mints: Offers::new(&LATE_MINTS),
+            moves: Offers::new(&MOVES[..1]),
         },
         Op::List => I::List {
             dst: r(1),

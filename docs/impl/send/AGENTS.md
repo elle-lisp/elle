@@ -8,6 +8,7 @@ Up: [..](../AGENTS.md)
 
 - [bytes.md](bytes.md) — **Sending a region: bytes** How `image/encode` writes a value's image as bytes, how `image/decode` hydrates one, and what the bytes column refuses.
 - [channels.md](channels.md) — **Sending a region: channels** How a channel passes a value on one thread and a parcel across threads, and seals its buffer when a receiver leaves.
+- [detach.md](detach.md) — **Sending a region: detach in place** How a send that holds a value's only reference moves the value's own region, with no copy, and when it falls back to the copy.
 - [parcel.md](parcel.md) — **Sending a region: the parcel** What a parcel holds, how a store detaches a sealed region into one, and how another store attaches it.
 - [plan.md](plan.md) — **Sending a region: the plan** The order the send design lands in, the pins each milestone lands with, and the risks still open.
 - [spawn.md](spawn.md) — **Sending a region: spawn and join** How `sys/spawn` moves its closure to a worker as a parcel, how the result comes back, and what keeps a joined result alive.

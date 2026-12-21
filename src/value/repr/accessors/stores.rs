@@ -1,4 +1,4 @@
-// audited: 2026-11-26
+// audited: 2026-12-20
 //! The accessors of the mutable containers: a read guard or a copy-out for each, and the stores themselves inside `value/`.
 //!
 //! docs/impl/mutable.md
@@ -97,6 +97,19 @@ impl Value {
                 .as_struct()
                 .is_some_and(|entries| crate::value::sorted_struct_contains(entries, &key)),
         }
+    }
+
+    /// Run `f` while a write holds the extent of this `@array`, `@string` or
+    /// `@bytes`, as the store's own edit does. `None` for every other value.
+    /// Nothing in the crate runs Elle code inside a write, so only a test can
+    /// ask what a step does there.
+    #[cfg(test)]
+    pub(crate) fn while_written<R>(&self, f: impl FnOnce() -> R) -> Option<R> {
+        if let Some(store) = self.array_store() {
+            return Some(store.with_slice_mut(|_| f()));
+        }
+        let store = self.string_store().or_else(|| self.bytes_store())?;
+        Some(store.with_slice_mut(|_| f()))
     }
 
     /// The value in a user box.

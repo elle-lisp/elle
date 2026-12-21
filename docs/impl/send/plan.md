@@ -7,7 +7,7 @@ the risks still open.
 
 [The send design](../send.md) owns the argument, and
 [mutable stores in region pages](../mutable.md) owns the foundation. The first
-seven milestones have landed, and nothing else here has.
+seven milestones and the tenth have landed.
 
 ## Landing order
 
@@ -36,7 +36,8 @@ replaces in the same change.
 7. **delete**: `src/value/send` goes, with `SendKey`, once nothing moves a
    `SendValue`.
 
-Three milestones come later:
+Three milestones follow them. The tenth has landed, and the eighth and ninth
+wait:
 
 8. **stores**: the layout probe, the emit pass and the verifier learn the
    mutable stores, the B-tree node and the capture cell, and the bytes column
@@ -46,8 +47,9 @@ Three milestones come later:
    writes a reference into the layer beneath, as an environment dump does
    ([image.md](../image.md)). A spawned closure that calls `map` then carries
    no copy of `map`. The copying send stays its fallback.
-10. **detach**: zero-copy detach of a value's own regions, where the graph is
-    reachable from nowhere else. The copying send stays its fallback.
+10. **detach**: a send that holds a value's only reference moves the value's
+    own region, with no copy, landed ([detach in place](detach.md)). The
+    copying send stays its fallback.
 
 ## What each milestone sweeps
 
@@ -61,6 +63,7 @@ A milestone changes the documents that state the behavior it changes.
 | channels | [threads](../../threads.md), and the foreign-shell rule in [mutable stores](../mutable.md) |
 | bytes | [sealing](../image/sealing.md), which says a parameter's id crosses unchanged |
 | delete | [values](../values.md), [the syntax tree](../syntax.md), [foundations](../image/foundations.md), [symbols](../symbol.md), [LIR](../lir.md), [code objects](../region/template.md), [the heap-type recipe](../../cookbook/heap-types.md) |
+| detach | [the parcel](parcel.md), [channels](channels.md), [spawn and join](spawn.md), [what a call hands its callee](../region/handoff.md), [effects](../region/effects.md), [bytecode](../bytecode.md) |
 
 At the spawn milestone a user trait table crosses on every variant that
 carries one, a string, a closure, a syntax object and a channel half included.
@@ -222,6 +225,10 @@ guards a behavior its milestone must keep.
   heap's region count flat once each answer is dropped.
 - **One mark.** A source boot and an image boot leave the parameter counter at
   one mark.
+
+### detach
+
+[Detach in place](detach.md) lists its pins.
 
 ### delete
 

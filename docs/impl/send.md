@@ -1,6 +1,6 @@
 # Sending a region
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-20 -->
 
 A design where a value crosses a thread as a sealed region whose pages move,
 and crosses a process as an image: one copy, and no decode.
@@ -12,6 +12,7 @@ carry the mechanism:
 |----------|------|
 | [the walk](send/walk.md) | how the copying walk applies the policy, and what fails a send |
 | [the parcel](send/parcel.md) | detaching a region from one store and attaching it to another |
+| [detach in place](send/detach.md) | moving a value's own region, with no copy, where the send holds its only reference |
 | [spawn and join](send/spawn.md) | the worker's receive region, and the box that holds a joined result |
 | [channels](send/channels.md) | the crossed channel, the sealed send, and the buffer sealed at crossing |
 | [bytes](send/bytes.md) | `image/encode` and `image/decode`, and what the bytes column refuses for now |
@@ -167,7 +168,7 @@ files or RDF; this design provides no portable value format.
   a shared `@array` to another fiber of its thread.
 - **Refuse a receiver whose buffer holds heap messages.** A program that fills
   a queue and then spawns its consumers is the common shape.
-- **Detach the value's own regions, with no copy at all.** It needs every region
-  the graph reaches to be referenced from nowhere else, and it must rewrite each
-  pointer into the sender's boot image. [The plan](send/plan.md) orders it after
-  the copying send, which stays its fallback.
+- **Detach every region a value reaches, with no copy at all.** Each part needs
+  a reference of the send's own, and each pointer into the sender's boot image
+  needs a rewrite. [Detach in place](send/detach.md) moves a value whose graph is
+  one region, and the copy takes the rest.

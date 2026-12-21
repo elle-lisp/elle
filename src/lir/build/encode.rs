@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-20
 //! Encoding an `InstrRef` into a node, and a terminator into a block record, against the function's own tables.
 //!
 //! docs/impl/lir.md
@@ -18,7 +18,7 @@ use crate::value::Value;
 use rustc_hash::FxHashMap;
 
 /// One function's tables: everything a node names by index besides other
-/// nodes. The five tables grow in the working region.
+/// nodes. Each table grows in the working region.
 pub(super) struct Tables {
     pub(super) pool: RegionVec<u32>,
     pub(super) consts: RegionVec<ConstRec>,
@@ -219,6 +219,7 @@ pub(super) fn node(t: &mut Tables, s: &mut Scratch, i: InstrRef<'_>, span: Span)
             deferred_release_slots,
             borrowed_arg_slots,
             late_mints,
+            moves,
             ..
         } => {
             u.push(func);
@@ -229,6 +230,8 @@ pub(super) fn node(t: &mut Tables, s: &mut Scratch, i: InstrRef<'_>, span: Span)
             w.extend_from_slice(borrowed_arg_slots.0);
             w.push(late_mints.0.len() as u32);
             w.extend_from_slice(late_mints.0);
+            w.push(moves.0.len() as u32);
+            w.extend_from_slice(moves.0);
             let defer = if defer_callee_release {
                 flag::DEFER_CALLEE
             } else {

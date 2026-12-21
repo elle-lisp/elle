@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-20
 //! Primitive definition type for declarative registration.
 //!
 //! docs/cookbook/primitives.md
@@ -7,13 +7,14 @@
 //! Each primitive module exports a `static PRIMITIVES: &[PrimitiveDef]`
 //! table. `register_primitives` iterates all tables to register
 //! primitives with the VM and build the metadata maps. `Doc` and
-//! `PrimitiveMeta` live in `defmeta.rs`.
+//! `PrimitiveMeta` live in `defmeta.rs`, and `RegionEffect` in `effect.rs`.
 
 use crate::signals::Signal;
 use crate::value::types::{Arity, PrimFn};
 use crate::value::Value;
 
 pub use crate::primitives::defmeta::{Doc, PrimitiveMeta};
+pub use crate::primitives::effect::RegionEffect;
 
 /// Statically known return type of a primitive, consumed by type
 /// inference (`hir::typeinfer`).
@@ -58,130 +59,6 @@ pub enum RetType {
     Fiber,
     /// Returns its first argument (mutating pass-throughs).
     FirstArg,
-}
-
-/// Declared region behavior of a primitive — the native-call analogue of
-/// Rule 2's opaque-call exception and Rule 5's escape list
-/// (docs/impl/region/effects.md).
-///
-/// The region solver keys the opaque-call arg clique on this.
-/// `Immediate`/`Fresh`/`PassThrough`/`Funnel`/`Opaque` calls record no
-/// may-store edges between their heap arguments. `Stores` records directed
-/// edges from the listed arguments only. `Mixed` and `Unknown` (the default)
-/// keep the full mutual clique, the conservative worst case (over-keep, never
-/// mis-free). `Sends` and `Delivers` mark the listed args as fiber-frontier
-/// crossings for the ownership forest (the **send** Shared seed). They record
-/// no edges, because each seam counts its own reference at runtime.
-///
-/// A declaration is a soundness claim, so it is checked forever. In debug
-/// builds `dispatch_native_call` compares the declared effect against
-/// `region_of(result)` after every normally-completing native call (the
-/// declaration oracle), and panics on a lie, naming the primitive.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RegionEffect {
-    /// The result is always an immediate (int, float, bool, nil,
-    /// keyword); no argument is stored anywhere that outlives the call.
-    Immediate,
-    /// A heap result is freshly allocated in the call's own result
-    /// region; no argument is stored anywhere *outside* the result. The
-    /// result MAY embed references to the arguments (`pair`, `list`,
-    /// struct constructors) — those are alloc-scan counted (Rule 5), so
-    /// an embedding constructor is `Fresh`, not `Stores`. (An immediate
-    /// result — for example a nil error-path return — is always permitted; the
-    /// claim constrains the heap case. Same for the variants below.)
-    Fresh,
-    /// A heap result is one of the arguments or a value living in an
-    /// argument's region (or an immediate); no argument is stored.
-    /// The dispatch pass-through retain hands the caller its counted
-    /// reference.
-    PassThrough,
-    /// The listed (0-based) arguments may be stored into another
-    /// argument or an external structure without a runtime count the
-    /// solver can rely on. A heap result is fresh. Stores into the
-    /// result are `Fresh` (alloc-scan counted); a funnel-storing native
-    /// declares `Funnel`.
-    Stores { args: &'static [usize] },
-    /// The listed arguments cross a **fiber boundary**: they are handed to
-    /// another fiber (`chan/send`'s message rides the channel to the receiving
-    /// fiber, by pointer under the single-threaded scheduler). The store is
-    /// seam-counted, so the solver records NO edges: the send body retains the
-    /// message's region at runtime after a successful enqueue
-    /// (`EscapeSite::ChanSend` in `prim_chan_send`), and the receive lowers it
-    /// (`release_received_message`). A compile-time edge cannot carry this
-    /// reference, because it is keyed on a region pair. At a real call site the
-    /// channel is typically an upvalue or module-level binding, so no pair
-    /// exists and no incref would be emitted
-    /// (tests/impl/region-chan-send-owned-param-uaf.lisp). The *escape* of the
-    /// message is the escape analysis's fiber/send facet (`hir::escape`), the
-    /// **send** half of the ownership forest's fiber-facet Shared seed. The
-    /// distinction from `Stores` is the *frontier*: a `Stores` into a local
-    /// aggregate or a callback (`ffi/callback`) is containment and stays an
-    /// Owned-candidate; a `Sends` leaves the fiber and cannot be Owned. A heap
-    /// result is fresh (`chan/send` returns a fresh `[:ok]`), so the
-    /// declaration oracle's result-side check is identical to `Stores`.
-    Sends { args: &'static [usize] },
-    /// Every argument store goes through the mutable-store funnel
-    /// (arena.rs `push_with_incref`-style, runtime-counted), and the
-    /// result may be fresh OR pass-through (`put` copies an immutable
-    /// struct, returns a mutable one). No solver edges — a compile-time
-    /// clique incref would double-count the funnel's runtime incref
-    /// against the container's single free-time cascade decref (the
-    /// `put`/`push` store probes in `tests/impl/oracle.lisp` pin the
-    /// seam reclaiming). No result-side
-    /// oracle constraint, exactly as `Mixed`.
-    Funnel,
-    /// Examined, and confirmed to store NO argument: every argument is read or
-    /// copied out (into a Rust `String`/`Vec`, the kernel, a fresh structure),
-    /// never retained uncounted. The result is non-fresh and non-pass-through.
-    /// It lives in neither the call's own region nor an argument's, for example
-    /// a value minted on the scheduler heap and delivered by a fiber resume
-    /// (`subprocess/exec`'s process struct). `Mixed` minus the
-    /// store: NO arg clique (nothing is stored, so the clique would only leak)
-    /// and no result-side oracle constraint (the result may live anywhere).
-    /// The clique is keyed on the *store*, not the result shape, so a no-store
-    /// opaque-result native is `Opaque`, never `Mixed`
-    /// (docs/impl/region/effects.md).
-    Opaque,
-    /// The listed (0-based) arguments are DELIVERED to another fiber — installed
-    /// into that fiber's signal slot — and the result is unbounded. The fiber
-    /// value installers declare it: `fiber/resume`'s resume value,
-    /// `fiber/abort`'s and `fiber/cancel`'s error payload, `fiber/emit`'s
-    /// emitted value. Each carries both properties `Mixed` conflates, so this
-    /// variant answers them separately:
-    ///
-    /// - **No arg clique** (`Funnel`'s answer). Every install seam accounts for
-    ///   its own reference at runtime. An install that OUTLIVES the call takes
-    ///   the park-retain and records the `fiber → signal` outgoing edge
-    ///   (`record_terminal_signal_park`). An install the next step CONSUMES is
-    ///   a transient handover the caller's own parked frame keeps alive. A
-    ///   compile-time incref would double-count the first against its single
-    ///   free-time cascade decref and never balance the second.
-    /// - **A fiber-frontier escape seed** for the listed args (`Sends`'s
-    ///   answer): the value goes to a fiber this activation does not bound, so
-    ///   it is never Owned by the installing subtree.
-    /// - **An unbounded result** (`Opaque`'s answer): a resume hands back
-    ///   whatever the resumed fiber yields, and an abort of a dead fiber hands
-    ///   back a value read out of the fiber argument. No result-side oracle
-    ///   check, and the walk records `result ⊒ each argument`.
-    ///
-    /// The distinction from `Sends` is who balances the seam's reference. A
-    /// channel buffer is external to the region system and nothing cascades it,
-    /// so `chan/send`'s seam retain IS the message's reference, and the receive
-    /// lowers it. A fiber's signal slot is a scanned field of a region-managed
-    /// fiber object, so an outliving install is balanced by the fiber's
-    /// free-time signal scan (docs/impl/region/effects.md).
-    Delivers { args: &'static [usize] },
-    /// Examined, and the native stores arguments *uncounted* (the property
-    /// the arg clique exists to cover) — and/or returns a result that is
-    /// neither always-fresh nor always-pass-through. A positive declaration —
-    /// "we read it; this is the honest worst case." A native that stores
-    /// nothing but merely returns a non-fresh result is `Opaque`, not `Mixed`.
-    Mixed,
-    /// Nobody has looked (the default). Unexamined primitives, every
-    /// plugin-supplied definition, and user-supplied functions.
-    /// Operationally identical to `Mixed` (full arg clique, no oracle
-    /// check); epistemically the declaration work queue.
-    Unknown,
 }
 
 /// Declarative definition of a primitive function.
@@ -234,6 +111,15 @@ pub struct PrimitiveDef {
     /// embeds the arg-1 table into the cloned result — and `slice` and `string`
     /// declare `&[0]`, the source their view lies over.
     pub embeds: &'static [usize],
+    /// The 0-based argument positions at which this native may take a moved
+    /// value: a call offers the frame's own reference there, and the native
+    /// takes it to detach the value's region in place (docs/impl/send/detach.md).
+    /// The lowerer offers a move at a listed position only, and the dispatch
+    /// hands the native only listed offers. Orthogonal to `effect`: a spawn
+    /// takes its closure at 0 and stays `Fresh`, because a `Sends` claim would
+    /// change the ownership forest. Empty (the default): the native takes
+    /// nothing.
+    pub takes: &'static [usize],
     /// Statically known return type, for type inference. See [`RetType`].
     pub ret: RetType,
     /// The native's heap result is an element MOVED OUT of a container argument
@@ -310,6 +196,7 @@ impl PrimitiveDef {
         aliases: &[],
         effect: RegionEffect::Unknown,
         embeds: &[],
+        takes: &[],
         ret: RetType::Unknown,
         moves_out: false,
         result_minted: false,

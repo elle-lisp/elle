@@ -1,16 +1,19 @@
-// audited: 2026-11-30
+// audited: 2026-12-20
 //! A parcel: a sealed region detached from one store, for another store of this process to attach.
 //!
 //! docs/impl/send/parcel.md
 //! docs/impl/send/walk.md
+//! docs/impl/send/detach.md
 //!
 //! A seal runs the walk under the move policy, settles the channel halves it
 //! carries, and detaches the scratch region. An attach resolves every default
 //! traitset first, so a refusal leaves the receiver as it was, then takes the
 //! pages and fills the slots the sender left. carried.rs holds what a parcel
-//! carries for a reserved slot, and stage.rs the channel step of the seal.
+//! carries for a reserved slot, stage.rs the channel step of the seal, and
+//! own.rs the detach that moves a region with no copy.
 
 pub(super) mod carried;
+mod own;
 mod stage;
 
 use crate::hir::region::RuntimeRegion;

@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-20
 //! Compact human-readable display for LIR instructions and terminators.
 //!
 //! src/lir/overview.md
@@ -190,12 +190,14 @@ impl fmt::Display for InstrRef<'_> {
                 args,
                 arity_checked,
                 late_mints,
+                moves,
                 ..
             } => {
                 write!(f, "tailcall {func}(")?;
                 fmt_regs(args, f)?;
                 f.write_str(if *arity_checked { ") ✓" } else { ")" })?;
-                fmt_offers(" late", late_mints, f)
+                fmt_offers(" late", late_mints, f)?;
+                fmt_offers(" moves", moves, f)
             }
 
             // === Data Construction ===

@@ -1,13 +1,12 @@
 # Sending a region: channels
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-12-20 -->
 
 How a channel passes a value on one thread and a parcel across threads, and
 seals its buffer when a receiver leaves.
 
 [The send design](../send.md) owns the argument, and [the parcel](parcel.md)
 owns seal and attach. [Threads](../../threads.md) states what a program sees.
-Everything here is implemented.
 
 ## A message is a value or a parcel
 
@@ -47,14 +46,16 @@ with no walk, and it carries one integer.
 ## Send
 
 1. An immediate enqueues as a `Value` in every phase.
-2. On a local channel a heap value enqueues as a `Value`, and the send retains
-   its region for the buffer.
-3. On a crossed or sealed channel `chan/send` seals the heap value and
-   enqueues the parcel. A refusal raises `:send-error` and enqueues nothing. A
-   parcel takes no retain, because its pages have left the sender's heap.
+2. On a local channel a heap value enqueues as a `Value`. The send retains its
+   region for the buffer, unless it took the frame's reference
+   ([detach in place](detach.md)), which is then the buffer's.
+3. On a crossed or sealed channel `chan/send` detaches the heap value's own
+   region where it can, and seals a copy where it cannot. It enqueues the
+   parcel. A refusal raises `:send-error` and enqueues nothing. A parcel takes
+   no retain, because its pages have left the sender's heap.
 
-A full bounded channel answers `[:full]` before step 3 seals anything. A race
-that fills the channel after the check drops the parcel.
+A full bounded channel answers `[:full]` before step 3 detaches or seals
+anything. A race that fills the channel after the check drops the parcel.
 
 ## Receive
 

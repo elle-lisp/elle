@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-20
 //! The `sys/spawn` worker: stack sizing, the fresh VM it stands up, the parcels it receives and answers, and its completion channel.
 //!
 //! docs/threads.md
@@ -67,9 +67,14 @@ fn worker_stack_size() -> usize {
     resolve_worker_stack(env.as_deref(), main_thread_stack_limit())
 }
 
-/// Seal `closure` for a worker under the move policy. A refusal answers the
-/// message of the `:send-error` the spawn raises (docs/impl/send/walk.md).
+/// Move `closure`, the spawn's argument, to a worker: detach it in place where
+/// the call moved it here and the detach admits it, and seal a copy under the
+/// move policy otherwise. A refusal answers the message of the `:send-error`
+/// the spawn raises (docs/impl/send/walk.md).
 pub(super) fn seal_closure(closure: Value, ctx: &mut NativeCtx) -> Result<Parcel, String> {
+    if let Some(parcel) = ctx.detach_offered(0, closure) {
+        return Ok(parcel);
+    }
     ctx.seal_parcel(closure)
         .map_err(|e| format!("spawn: cannot send {}", e.refusal()))
 }
@@ -229,9 +234,11 @@ pub(super) fn spawn_closure_impl(
 }
 
 /// Attach the closure's parcel as this worker's receive region, run the
-/// closure, and seal what it answers (docs/impl/send/spawn.md). The seal copies
-/// whatever the result shares with the receive region, so releasing that
-/// region leaves the result's parcel whole.
+/// closure, and move what it answers into a parcel: its own region where the
+/// detach admits it, and a copy otherwise (docs/impl/send/spawn.md). A detach
+/// refuses a region the receive region holds an edge into, and the seal copies
+/// whatever the result shares with it, so releasing that region leaves the
+/// result's parcel whole.
 fn run_body(
     vm: &mut VM,
     symbols: &mut SymbolTable,
@@ -301,7 +308,7 @@ fn run_body(
     // killed: the kill lands at a charge site, and a raise at the
     // same instant answers the same way.
     let outcome = match result {
-        Ok(val) => match Parcel::seal(vm.heap(), symbols, val) {
+        Ok(val) => match Parcel::seal_owned(vm.heap(), symbols, val) {
             Ok(parcel) => WorkerOutcome::Ready(parcel),
             Err(e) => WorkerOutcome::Unsendable(format!("cannot send the result: {}", e.refusal())),
         },

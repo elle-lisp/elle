@@ -1,8 +1,8 @@
 # What a call hands its callee
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-12-20 -->
 
-The reference a call hands a closure callee for each argument, and how the frame learns what the call settled.
+The reference a call hands its callee for each argument, and how the frame learns what the call settled.
 
 ## The owned parameter
 
@@ -51,15 +51,18 @@ Condition 3 leaves it no edge to any of the others, so the holder-before-holdee
 order they keep among themselves is unchanged.
 
 The `Call` carries each offer as the argument's position and the slot the
-release loads. The runtime takes an offer only where the callee is a closure
-and the argument fills an owned parameter. It skips the mint and stamps the
-slot `nil`, so the frame's release loads an immediate and does nothing. Every
-other callee declines: a native, a parameter, a collection, a captured
-parameter, a rest position, and a call that raises before the callee's
-environment exists. A declined offer leaves the call as it was, so a tier that
-reads no offers stays correct. The lowerer offers nothing where the callee is a
-constant, which is a native, or where the callee is neither a binding nor a
-binding's cell.
+release loads. The runtime takes an offer where the callee is a closure and the
+argument fills an owned parameter. It skips the mint and stamps the slot `nil`,
+so the frame's release loads an immediate and does nothing. Every other callee
+declines: a parameter, a collection, a captured parameter, a rest position, and
+a call that raises before the callee's environment exists. A declined offer
+leaves the call as it was, so a tier that reads no offers stays correct.
+
+A native declares the positions it may take in `PrimitiveDef::takes`, and it
+takes an offer only on a path that keeps the reference
+([detach in place](../send/detach.md)). The lowerer offers a constant native
+those positions alone, and offers nothing to any other constant, or to a callee
+that is neither a binding nor a binding's cell.
 
 The stamp is also the receipt. A frame that parks after its callee took a move
 holds `nil` in the slot, so a resume, a restart and the abandoned-frame walk
@@ -106,6 +109,14 @@ denied, a parameter or collection callee, and a call that raises before the
 frame is replaced. On each the frame owes no reference for the value, and a
 replayed fall-through finds nothing to release.
 
+## A tail call offers a native its owned arguments
+
+A native tail callee keeps the frame, so the fall-through releases each owned
+argument. The `TailCall` carries a second list of offers: each owned argument a
+native may take, with the slot the fall-through release loads. The
+conditions are those of a non-tail call. A closure callee replaces the frame
+and reads none of them.
+
 ## A collector parameter takes the moved reference over itself
 
 A tail call's move rests on the **callee's owned-param release**: the caller
@@ -151,16 +162,16 @@ A call reports the offers it settled: each move the callee took, and each late
 mint it made for a native suspend. Before anything else reads the frame, the
 frame stamps each taken move's slot `nil` and writes each such late mint's
 argument into its stash. The interpreter writes the slot on the operand stack.
-Compiled code hands `elle_jit_call` and `elle_jit_tail_call` one word holding
-the offered positions, and the helper writes the settled positions back into
-it. The frame then selects `nil` or the argument into each settled slot ahead
+Compiled code hands `elle_jit_call` one word holding the offered positions,
+and `elle_jit_tail_call` one word for its late mints and one for its offers to
+a native. The helper writes the settled positions back into each word. The frame then selects `nil` or the argument into each settled slot ahead
 of its signal check, so a park spills the selected value. A self tail call
 becomes a loop that replaces no frame, so the loop makes each late mint itself
 before it jumps.
 
 An offer names an argument position below 64. The lowerer makes no offer past
 it, and a borrowed argument there keeps its mint ahead of the call. The WASM
-tier counts no references, so it reads neither list.
+tier counts no references, so it reads no list.
 
 ## Pins
 
