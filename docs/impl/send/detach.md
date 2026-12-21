@@ -83,7 +83,7 @@ Then it reads every object the region lists, and the root:
 | a pair, an array, a string, bytes, a set, a struct, each mutable twin, a box, a float | every value it holds lies in the region, or is an immediate |
 | any other variant | never; the copy decides it |
 | a `traits` field | nil, or one of this heap's default traitsets |
-| a mutable store | no Rust-side read holds it borrowed |
+| a mutable store | no write runs on it |
 | a string or bytes | its payload lies in the region, so a view refuses |
 
 A symbol or keyword the region holds, a struct key included, leaves its
