@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-05
+; audited: 2026-12-20
 ; The runner's residue ledger, part 7 of 9: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/lang/gun-mesh-reads.lisp" :residue 2251 :note
@@ -127,3 +127,14 @@
 ["tests/lang/numbers.lisp" :residue 0]
 ["tests/lang/numeric.lisp" :residue 0]
 ["tests/lang/operator-shadowing.lisp" :residue 0]
+["tests/lang/operators.lisp" :residue 0]
+["tests/lang/ordering.lisp" :residue 0]
+["tests/lang/order-laws.lisp" :residue 49]
+["tests/lang/order.lisp" :residue 19]
+["tests/lang/page-claims.lisp" :residue 4]
+["tests/lang/parameter-creation-capture.lisp" :residue 0]
+["tests/lang/parameters.lisp" :residue 2]
+["tests/lang/param-frame-balance.lisp" :residue 0]
+["tests/lang/param-limit.lisp" :residue 0]
+["tests/lang/park-abort.lisp" :residue 2]
+["tests/lang/pass-capture.lisp" :residue 0]
