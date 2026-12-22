@@ -76,7 +76,7 @@
 ["tests/lang/recur-nested.lisp" :residue 0]
 ["tests/lang/recur-reassign.lisp" :residue 4]
 ["tests/lang/redis.lisp" :residue 0]
-["tests/lang/redis-race.lisp" :residue 38]
+["tests/lang/redis-race.lisp" :residue 0]
 ["tests/lang/redis-resp.lisp" :residue 0]
 ["tests/lang/redis-short-read.lisp" :residue 0]
 ["tests/lang/refusal-bindings.lisp" :residue 0]
