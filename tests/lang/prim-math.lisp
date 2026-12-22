@@ -1,6 +1,7 @@
 (elle/epoch 22)
-; audited: 2026-12-06
-; abs, sqrt, log, pow, trig, floor, ceil, round, their math/ names and the constants answer as documented.
+; audited: 2026-12-20
+; abs, sqrt, log, pow, trig, floor, ceil, round, their math/ names, the constants
+; and the f64 bit patterns answer as documented.
 ; docs/stdlib.md
 
 (assert (= (sqrt 16) 4.0) "sqrt int")
@@ -96,5 +97,36 @@
 (assert (float? (math/pi)) "pi is float")
 (assert (float? (math/e)) "e is float")
 (assert (= (math/inf) (/ 1.0 0.0)) "inf")
+
+; IEEE 754 f64 bit patterns
+(assert (= (math/f64-bits 1.0) 0x3ff0000000000000) "f64-bits of 1.0")
+(assert (= (math/f64-bits 1) (math/f64-bits 1.0))
+        "f64-bits takes an integer as the float it equals")
+(assert (= (math/f64-bits 0.0) 0) "f64-bits of 0.0 is no bit")
+(assert (= (math/f64-bits -0.0) (bit/shl 1 63))
+        "f64-bits of -0.0 is the sign bit alone, a negative integer")
+(assert (= (math/f64-from-bits 0x3ff8000000000000) 1.5) "f64-from-bits of 1.5")
+(assert (= (math/f64-from-bits 0x7ff0000000000000) (math/inf))
+        "f64-from-bits of inf")
+(assert (nan? (math/f64-from-bits 0x7ff8000000000000)) "f64-from-bits of a NaN")
+(let [least (math/f64-from-bits 1)]
+  (assert (> least 0.0) "one bit is the least subnormal, above 0")
+  (assert (= 0.0 (/ least 2)) "and half of it rounds to 0"))
+
+; The counter-factual: a conversion through f32, or one that answers one NaN
+; for every NaN, passes each assertion above.
+(each bits in [0 1 -1 0x7ff8000000000abc 0x7ff0000000000001 (bit/shl 1 63)
+               0x7fefffffffffffff 0x3ff0000000000001]
+  (assert (= bits (math/f64-bits (math/f64-from-bits bits)))
+          (string "a bit pattern comes back from its float: " bits)))
+(each x in [0.1 -2.5 1e300 (math/inf) (math/-inf)]
+  (assert (= x (math/f64-from-bits (math/f64-bits x)))
+          (string "a float comes back from its bit pattern: " x)))
+
+(let [[ok? err] (protect ((fn [] (math/f64-bits "hello"))))]
+  (assert (and (not ok?) (= :type-error (err :error))) "f64-bits type error"))
+(let [[ok? err] (protect ((fn [] (math/f64-from-bits 1.5))))]
+  (assert (and (not ok?) (= :type-error (err :error)))
+          "f64-from-bits takes an integer alone"))
 
 (println "prim-math: all tests passed")

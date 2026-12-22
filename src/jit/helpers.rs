@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-22
 // src/jit/overview.md
 //! What a `FunctionTranslator` reaches for: constants, fast paths, call shapes
 //! and register pairs.
@@ -8,7 +8,7 @@
 mod checks;
 
 use cranelift_codegen::ir::types::{I32, I64};
-use cranelift_codegen::ir::InstBuilder;
+use cranelift_codegen::ir::{InstBuilder, Value};
 use cranelift_frontend::FunctionBuilder;
 use cranelift_module::{FuncId, Module};
 
@@ -34,7 +34,7 @@ impl<'a> FunctionTranslator<'a> {
         &self,
         builder: &mut FunctionBuilder,
         value: ConstRef,
-    ) -> (cranelift_codegen::ir::Value, cranelift_codegen::ir::Value) {
+    ) -> (Value, Value) {
         match value {
             ConstRef::Nil => {
                 let t = builder.ins().iconst(I64, TAG_NIL as i64);
@@ -88,12 +88,12 @@ impl<'a> FunctionTranslator<'a> {
         &mut self,
         builder: &mut FunctionBuilder,
         op: BinOp,
-        lhs_tag: cranelift_codegen::ir::Value,
-        lhs_payload: cranelift_codegen::ir::Value,
-        rhs_tag: cranelift_codegen::ir::Value,
-        rhs_payload: cranelift_codegen::ir::Value,
+        lhs_tag: Value,
+        lhs_payload: Value,
+        rhs_tag: Value,
+        rhs_payload: Value,
         proof: OperandProof,
-    ) -> Result<(cranelift_codegen::ir::Value, cranelift_codegen::ir::Value), JitError> {
+    ) -> Result<(Value, Value), JitError> {
         let func_id = match op {
             BinOp::Add => self.helpers.add,
             BinOp::Sub => self.helpers.sub,
@@ -124,10 +124,10 @@ impl<'a> FunctionTranslator<'a> {
         &mut self,
         builder: &mut FunctionBuilder,
         op: UnaryOp,
-        src_tag: cranelift_codegen::ir::Value,
-        src_payload: cranelift_codegen::ir::Value,
+        src_tag: Value,
+        src_payload: Value,
         proof: OperandProof,
-    ) -> Result<(cranelift_codegen::ir::Value, cranelift_codegen::ir::Value), JitError> {
+    ) -> Result<(Value, Value), JitError> {
         let func_id = match op {
             UnaryOp::Neg => self.helpers.neg,
             UnaryOp::Not => self.helpers.not,
@@ -151,12 +151,12 @@ impl<'a> FunctionTranslator<'a> {
         &mut self,
         builder: &mut FunctionBuilder,
         op: CmpOp,
-        lhs_tag: cranelift_codegen::ir::Value,
-        lhs_payload: cranelift_codegen::ir::Value,
-        rhs_tag: cranelift_codegen::ir::Value,
-        rhs_payload: cranelift_codegen::ir::Value,
+        lhs_tag: Value,
+        lhs_payload: Value,
+        rhs_tag: Value,
+        rhs_payload: Value,
         proof: OperandProof,
-    ) -> Result<(cranelift_codegen::ir::Value, cranelift_codegen::ir::Value), JitError> {
+    ) -> Result<(Value, Value), JitError> {
         let func_id = match op {
             CmpOp::Eq => self.helpers.eq,
             CmpOp::Ne => self.helpers.ne,
@@ -183,9 +183,9 @@ impl<'a> FunctionTranslator<'a> {
         &mut self,
         builder: &mut FunctionBuilder,
         func_id: FuncId,
-        tag: cranelift_codegen::ir::Value,
-        payload: cranelift_codegen::ir::Value,
-    ) -> Result<(cranelift_codegen::ir::Value, cranelift_codegen::ir::Value), JitError> {
+        tag: Value,
+        payload: Value,
+    ) -> Result<(Value, Value), JitError> {
         let func_ref = self.module.declare_func_in_func(func_id, builder.func);
         let call = builder.ins().call(func_ref, &[tag, payload]);
         Ok((builder.inst_results(call)[0], builder.inst_results(call)[1]))
@@ -196,11 +196,11 @@ impl<'a> FunctionTranslator<'a> {
         &mut self,
         builder: &mut FunctionBuilder,
         func_id: FuncId,
-        a_tag: cranelift_codegen::ir::Value,
-        a_payload: cranelift_codegen::ir::Value,
-        b_tag: cranelift_codegen::ir::Value,
-        b_payload: cranelift_codegen::ir::Value,
-    ) -> Result<(cranelift_codegen::ir::Value, cranelift_codegen::ir::Value), JitError> {
+        a_tag: Value,
+        a_payload: Value,
+        b_tag: Value,
+        b_payload: Value,
+    ) -> Result<(Value, Value), JitError> {
         let func_ref = self.module.declare_func_in_func(func_id, builder.func);
         let call = builder
             .ins()
@@ -214,10 +214,10 @@ impl<'a> FunctionTranslator<'a> {
         &mut self,
         builder: &mut FunctionBuilder,
         func_id: FuncId,
-        tag: cranelift_codegen::ir::Value,
-        payload: cranelift_codegen::ir::Value,
-        vm: cranelift_codegen::ir::Value,
-    ) -> Result<(cranelift_codegen::ir::Value, cranelift_codegen::ir::Value), JitError> {
+        tag: Value,
+        payload: Value,
+        vm: Value,
+    ) -> Result<(Value, Value), JitError> {
         let func_ref = self.module.declare_func_in_func(func_id, builder.func);
         let call = builder.ins().call(func_ref, &[tag, payload, vm]);
         Ok((builder.inst_results(call)[0], builder.inst_results(call)[1]))
@@ -229,8 +229,8 @@ impl<'a> FunctionTranslator<'a> {
         &mut self,
         builder: &mut FunctionBuilder,
         func_id: FuncId,
-        vm: cranelift_codegen::ir::Value,
-    ) -> Result<(cranelift_codegen::ir::Value, cranelift_codegen::ir::Value), JitError> {
+        vm: Value,
+    ) -> Result<(Value, Value), JitError> {
         let func_ref = self.module.declare_func_in_func(func_id, builder.func);
         let call = builder.ins().call(func_ref, &[vm]);
         Ok((builder.inst_results(call)[0], builder.inst_results(call)[1]))
@@ -246,12 +246,12 @@ impl<'a> FunctionTranslator<'a> {
         &mut self,
         builder: &mut FunctionBuilder,
         func_id: FuncId,
-        a_tag: cranelift_codegen::ir::Value,
-        a_payload: cranelift_codegen::ir::Value,
-        b_tag: cranelift_codegen::ir::Value,
-        b_payload: cranelift_codegen::ir::Value,
-        vm: cranelift_codegen::ir::Value,
-    ) -> Result<(cranelift_codegen::ir::Value, cranelift_codegen::ir::Value), JitError> {
+        a_tag: Value,
+        a_payload: Value,
+        b_tag: Value,
+        b_payload: Value,
+        vm: Value,
+    ) -> Result<(Value, Value), JitError> {
         let func_ref = self.module.declare_func_in_func(func_id, builder.func);
         let call = builder
             .ins()
@@ -267,14 +267,14 @@ impl<'a> FunctionTranslator<'a> {
     pub(crate) fn call_helper_call(
         &mut self,
         builder: &mut FunctionBuilder,
-        func_tag: cranelift_codegen::ir::Value,
-        func_payload: cranelift_codegen::ir::Value,
-        args_ptr: cranelift_codegen::ir::Value,
-        nargs: cranelift_codegen::ir::Value,
-        vm: cranelift_codegen::ir::Value,
-        region_id: cranelift_codegen::ir::Value,
-        handoff: cranelift_codegen::ir::Value,
-    ) -> Result<(cranelift_codegen::ir::Value, cranelift_codegen::ir::Value), JitError> {
+        func_tag: Value,
+        func_payload: Value,
+        args_ptr: Value,
+        nargs: Value,
+        vm: Value,
+        region_id: Value,
+        handoff: Value,
+    ) -> Result<(Value, Value), JitError> {
         let func_ref = self
             .module
             .declare_func_in_func(self.helpers.call, builder.func);
@@ -302,15 +302,15 @@ impl<'a> FunctionTranslator<'a> {
     pub(crate) fn call_helper_tail_call(
         &mut self,
         builder: &mut FunctionBuilder,
-        func_tag: cranelift_codegen::ir::Value,
-        func_payload: cranelift_codegen::ir::Value,
-        args_ptr: cranelift_codegen::ir::Value,
-        nargs: cranelift_codegen::ir::Value,
-        vm: cranelift_codegen::ir::Value,
-        region_id: cranelift_codegen::ir::Value,
+        func_tag: Value,
+        func_payload: Value,
+        args_ptr: Value,
+        nargs: Value,
+        vm: Value,
+        region_id: Value,
         defer: TailDeferrals<'_>,
-        handoff: cranelift_codegen::ir::Value,
-    ) -> Result<(cranelift_codegen::ir::Value, cranelift_codegen::ir::Value), JitError> {
+        handoff: Value,
+    ) -> Result<(Value, Value), JitError> {
         let defer_callee = builder.ins().iconst(I32, defer.callee as i64);
         let (arenas_ptr, arenas_len) = self.spill_arena_slots(builder, defer.arenas);
         let func_ref = self
@@ -334,38 +334,48 @@ impl<'a> FunctionTranslator<'a> {
         Ok((builder.inst_results(call)[0], builder.inst_results(call)[1]))
     }
 
-    /// Call the elle_jit_call_array / elle_jit_tail_call_array helper.
+    /// Call the elle_jit_call_array helper, or the elle_jit_tail_call_array
+    /// helper where `tail` carries a tail call's deferral channels.
     /// Signature: (func_tag, func_payload, arr_tag, arr_payload, vm, region_id,
-    /// args_region) -> (tag, payload). `region_id` routes the native result
-    /// allocation and gates the pass-through retain, exactly as for the non-array
-    /// call path; `args_region` names the args array's own slot, which the helper
-    /// takes to reclaim the array once the callee holds its arguments.
+    /// args_region) -> (tag, payload), and for a tail call then defer_callee,
+    /// arenas_ptr and arenas_len, as for elle_jit_tail_call. `region_id` routes
+    /// the native result allocation and gates the pass-through retain, exactly as
+    /// for the non-array call path; `args_region` names the args array's own
+    /// slot, which the helper takes to reclaim the array once the callee holds
+    /// its arguments.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn call_helper_call_array(
         &mut self,
         builder: &mut FunctionBuilder,
-        func_id: FuncId,
-        func_tag: cranelift_codegen::ir::Value,
-        func_payload: cranelift_codegen::ir::Value,
-        arr_tag: cranelift_codegen::ir::Value,
-        arr_payload: cranelift_codegen::ir::Value,
-        vm: cranelift_codegen::ir::Value,
-        region_id: cranelift_codegen::ir::Value,
-        args_region: cranelift_codegen::ir::Value,
-    ) -> Result<(cranelift_codegen::ir::Value, cranelift_codegen::ir::Value), JitError> {
+        func_tag: Value,
+        func_payload: Value,
+        arr_tag: Value,
+        arr_payload: Value,
+        vm: Value,
+        region_id: Value,
+        args_region: Value,
+        tail: Option<TailDeferrals<'_>>,
+    ) -> Result<(Value, Value), JitError> {
+        let mut operands = vec![
+            func_tag,
+            func_payload,
+            arr_tag,
+            arr_payload,
+            vm,
+            region_id,
+            args_region,
+        ];
+        let func_id = match tail {
+            None => self.helpers.call_array,
+            Some(defer) => {
+                let defer_callee = builder.ins().iconst(I32, defer.callee as i64);
+                let (arenas_ptr, arenas_len) = self.spill_arena_slots(builder, defer.arenas);
+                operands.extend([defer_callee, arenas_ptr, arenas_len]);
+                self.helpers.tail_call_array
+            }
+        };
         let func_ref = self.module.declare_func_in_func(func_id, builder.func);
-        let call = builder.ins().call(
-            func_ref,
-            &[
-                func_tag,
-                func_payload,
-                arr_tag,
-                arr_payload,
-                vm,
-                region_id,
-                args_region,
-            ],
-        );
+        let call = builder.ins().call(func_ref, &operands);
         Ok((builder.inst_results(call)[0], builder.inst_results(call)[1]))
     }
 
@@ -378,11 +388,7 @@ impl<'a> FunctionTranslator<'a> {
     }
 
     /// Convenience: use a (tag, payload) variable pair for register `r`.
-    pub(crate) fn use_var_pair(
-        &self,
-        builder: &mut FunctionBuilder,
-        r: u32,
-    ) -> (cranelift_codegen::ir::Value, cranelift_codegen::ir::Value) {
+    pub(crate) fn use_var_pair(&self, builder: &mut FunctionBuilder, r: u32) -> (Value, Value) {
         let tag = builder.use_var(var(self.var_tag(r)));
         let payload = builder.use_var(var(self.var_payload(r)));
         (tag, payload)
@@ -393,8 +399,8 @@ impl<'a> FunctionTranslator<'a> {
         &self,
         builder: &mut FunctionBuilder,
         r: u32,
-        tag: cranelift_codegen::ir::Value,
-        payload: cranelift_codegen::ir::Value,
+        tag: Value,
+        payload: Value,
     ) {
         builder.def_var(var(self.var_tag(r)), tag);
         builder.def_var(var(self.var_payload(r)), payload);

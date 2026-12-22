@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-29
+; audited: 2026-12-13
 ;; elle test — the readings a result printed, judged against the build's ledger
 ;; rows and recorded, and the rows nobody read.
 ;; docs/ratchet.md
@@ -78,7 +78,10 @@
 ; A result owes its file's rows only when it passed: a failed result already
 ; says so, and a gated one skipped rather than fell silent (docs/test-store.md).
 (defn record-readings [conn run-id result-id file text status]
-  "Every reading TEXT carries, for the producer FILE, recorded by `record`."
+  "Every reading TEXT carries, for the producer FILE, recorded by `record`,
+   and every case it reports, kept by `record-cases`. TEXT is one result's
+   stdout, which carries both kinds of line."
+  (record-cases conn run-id file text)
   (let [rows (rows-for file)]
     (record conn run-id result-id file (ledger:readings-in (if text text ""))
             rows (if (= status :pass) rows nil))))

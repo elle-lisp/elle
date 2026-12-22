@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-01
+; audited: 2026-12-13
 ;; elle test — the session store: where a run is kept, its schema, the code
 ;; state a run row records, and the CAS.
 ;; docs/test-store.md
@@ -8,8 +8,8 @@
 ;; src/test files in order and compiles the result as the `elle test`
 ;; subcommand, so a run needs no source tree. A name exists from its def
 ;; onward, so a fragment reads what it or an earlier fragment defines: this
-;; file, then gauge, ledger, import, deadline, exec, tiers, child, agree,
-;; forms, record, view, promote, repin and main.
+;; file, then gauge, cases, ledger, import, deadline, exec, tiers, child,
+;; agree, forms, record, view, promote, repin and main.
 
 (def sqlite ((import "std/sqlite")))
 (def compress ((import "std/compress")))

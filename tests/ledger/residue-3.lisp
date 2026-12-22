@@ -1,6 +1,6 @@
 (elle/epoch 22)
-; audited: 2026-12-17
-; The runner's residue ledger, part 3 of 9: the regions each isolated child's teardown leaves alive.
+; audited: 2026-12-21
+; The runner's residue ledger, part 3 of 10: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/impl/region-cell-aliased-store-uaf.lisp" :residue 901]
 ["tests/impl/region-cell-arm-demise.lisp" :residue 0]

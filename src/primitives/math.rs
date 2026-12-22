@@ -1,14 +1,15 @@
-// audited: 2026-09-29
-//! Math primitives: transcendental functions, constants, and IEEE-754 helpers.
+// audited: 2026-12-21
+//! Math primitives: transcendental functions and constants.
 //!
 //! docs/cookbook/primitives.md
 //!
 //! `tests/lang/prim-math.lisp` pins them.
 //!
 //! Handlers split by shape: uniform number→float ops in `unary`, everything
-//! with bespoke argument handling (log/pow/fmod/atan2, constants, f32 bitcasts)
-//! in `special`. Both are glob-re-exported so the `primitive!` table below
-//! resolves every handler by bare name.
+//! with bespoke argument handling (log/pow/fmod/atan2, constants) in
+//! `special`. Both are glob-re-exported so the `primitive!` table below
+//! resolves every handler by bare name. The IEEE 754 bit patterns live in
+//! `bits`, with a table of their own.
 use crate::primitives::ctx::NativeCtx;
 use crate::primitives::def::RegionEffect;
 use crate::signals::Signal;
@@ -16,6 +17,7 @@ use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_OK};
 use crate::value::types::Arity;
 use crate::value::Value;
 
+pub(crate) mod bits;
 mod special;
 mod unary;
 
@@ -260,24 +262,6 @@ primitive! {
         category: "math",
         example: "(math/nan)",
         aliases: &["nan"],
-        effect: RegionEffect::Immediate,
-    }
-    "math/f32-bits" => prim_f32_bits {
-        signal: Signal::errors(),
-        arity: Arity::Exact(1),
-        doc: "Return the IEEE 754 f32 bit pattern of a number as an integer.",
-        params: &["x"],
-        category: "math",
-        example: "(math/f32-bits 1.0)",
-        effect: RegionEffect::Immediate,
-    }
-    "math/f32-from-bits" => prim_f32_from_bits {
-        signal: Signal::errors(),
-        arity: Arity::Exact(1),
-        doc: "Reinterpret an integer as an IEEE 754 f32 bit pattern.",
-        params: &["bits"],
-        category: "math",
-        example: "(math/f32-from-bits 1065353216)",
         effect: RegionEffect::Immediate,
     }
 }

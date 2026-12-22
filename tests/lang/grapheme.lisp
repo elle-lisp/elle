@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-05
+; audited: 2026-12-21
 ;; Grapheme cluster canaries: the cluster counts the embedded Unicode segmentation tables produce.
 ;; docs/strings.md
 ;;
@@ -8,9 +8,8 @@
 ;; definition. These asserts pin the exact cluster counts the embedded
 ;; tables produce for the constructs Unicode has revised most often:
 ;; emoji ZWJ sequences, regional indicators, and Indic conjuncts.
-;; When one of these asserts fails, the segmentation tables changed;
-;; review the unicode-segmentation pin in Cargo.toml, these counts,
-;; and docs/strings.md together.
+;; When one of these asserts fails, the segmentation tables changed; roll
+;; the generations as src/segment.rs says.
 
 ; ============================================================================
 ; CRLF (rule GB3: CR x LF never splits)

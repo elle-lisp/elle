@@ -1,4 +1,4 @@
-// audited: 2026-12-20
+// audited: 2026-12-22
 //! Decoding a frozen node or block record into what a reader matches on.
 //!
 //! src/lir/overview.md
@@ -321,6 +321,10 @@ pub(crate) fn instr<'a>(node: &'a Node, parts: &Parts<'a>) -> InstrRef<'a> {
             args: u[1],
             region: region(node),
             args_region: slot(aux),
+            defer_callee_release: node.flags & flag::DEFER_CALLEE != 0,
+            deferred_release_slots: ArenaSlots(
+                &parts.pool[at + 1..at + 1 + parts.pool[at] as usize],
+            ),
         },
         Op::IncrefRegion => R::IncrefRegion {
             region_id: slot(aux),

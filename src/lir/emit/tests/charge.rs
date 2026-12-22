@@ -1,4 +1,4 @@
-// audited: 2026-11-21
+// audited: 2026-12-22
 //! A function that may signal records a charge site where the interpreter
 //! charges fuel, with the operand stack the interpreter has there.
 //!
@@ -128,6 +128,8 @@ fn each_call_records_a_charge_site_at_its_opcode() {
                     args: Reg(2),
                     region: region(1),
                     args_region: region(2),
+                    defer_callee_release: false,
+                    deferred_release_slots: crate::lir::ArenaSlots::NONE,
                 },
             ),
             array_last.clone(),

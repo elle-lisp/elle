@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-21
 //! `vm/config` and `vm/config-set` over the VM's runtime configuration.
 //!
 //! docs/config.md
@@ -56,6 +56,8 @@ impl VM {
             "home",
             "path",
             "plugin-suffix",
+            "seed",
+            "check-cases",
         ];
 
         if arg.is_nil() {
@@ -92,10 +94,9 @@ impl VM {
     /// does not have.
     fn config_field(&self, ctx: &mut crate::primitives::ctx::Alloc, field: &str) -> Option<Value> {
         let rc = &self.runtime_config;
-        let threshold = |reading: Option<usize>| match reading {
-            Some(n) => Value::int(i64::try_from(n).unwrap_or(i64::MAX)),
-            None => Value::NIL,
-        };
+        // The setters admit only positive integers, so a count always fits.
+        let count = |n: usize| Value::int(i64::try_from(n).unwrap_or(i64::MAX));
+        let threshold = |reading: Option<usize>| reading.map_or(Value::NIL, count);
         Some(match field {
             "jit" => threshold(rc.jit.reading()),
             "mlir" => threshold(rc.mlir.reading()),
@@ -105,7 +106,7 @@ impl VM {
             "stats" => Value::bool(rc.stats),
             "debug-bytecode" => Value::bool(rc.debug_bytecode),
             "unicode" => self.unicode_version_value(ctx),
-            "max-depth" => Self::max_depth_value(rc.max_depth),
+            "max-depth" => count(rc.max_depth),
             "jit-verify" => Value::bool(crate::config::get().jit_verifier.is_on()),
             "home" => match &crate::config::get().home {
                 Some(home) => ctx.string(home),
@@ -113,14 +114,13 @@ impl VM {
             },
             "path" => Self::search_path_value(ctx),
             "plugin-suffix" => ctx.string(std::env::consts::DLL_EXTENSION),
+            "seed" => rc.seed.map_or(Value::NIL, Value::int),
+            "check-cases" => match &rc.check_cases {
+                Some(text) => ctx.string(text),
+                None => Value::NIL,
+            },
             _ => return None,
         })
-    }
-
-    /// The depth cap as an Elle integer. The setter admits only positive
-    /// integers, so the cap always fits.
-    fn max_depth_value(max_depth: usize) -> Value {
-        Value::int(i64::try_from(max_depth).unwrap_or(i64::MAX))
     }
 
     /// The `--path` entries as an array of strings, in order. An empty entry
@@ -243,6 +243,36 @@ impl VM {
                     ))
                 }
             },
+            "seed" => {
+                self.runtime_config.seed = if val.is_nil() {
+                    None
+                } else {
+                    Some(val.as_int().ok_or_else(|| {
+                        (
+                            "type-error",
+                            format!(
+                                "vm/config-set :seed: expected an integer or nil, got {}",
+                                val.type_name()
+                            ),
+                        )
+                    })?)
+                };
+            }
+            "check-cases" => {
+                self.runtime_config.check_cases = if val.is_nil() {
+                    None
+                } else {
+                    Some(val.with_string(|s| s.to_string()).ok_or_else(|| {
+                        (
+                            "type-error",
+                            format!(
+                                "vm/config-set :check-cases: expected a string or nil, got {}",
+                                val.type_name()
+                            ),
+                        )
+                    })?)
+                };
+            }
             "unicode" => {
                 return Err((
                     "argument-error",

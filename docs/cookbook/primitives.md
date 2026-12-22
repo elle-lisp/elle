@@ -1,6 +1,6 @@
 # Adding a New Primitive Function
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-20 -->
 
 A primitive is a Rust function callable from Elle, declared in its module's `primitive!` table.
 
@@ -70,11 +70,12 @@ at the `Unknown` default. [effects.md](../impl/region/effects.md) says which
 effect a body earns. Declare `ret` when the result type is fixed, because type
 inference reads it.
 
-Declare `runs_no_elle: true` when the body calls no closure, resumes no fiber,
-and returns no signal the dispatch loop answers by running code. Type inference
-then keeps a guard's fact across a call to the primitive
-([facts.md](../impl/typeinfer/facts.md)). A primitive that dispatches on a trait
-runs the trait's method, so it never declares it.
+Leave `runs_no_elle` at its default. `type-of` and the type predicates declare
+it, and `the_primitives_that_run_no_elle_are_the_type_tests` fails when any
+other primitive does. Type inference keeps a guard's fact across a call to a
+declarant ([facts.md](../impl/typeinfer/facts.md)). A new declarant calls no
+closure, resumes no fiber, and returns no signal the dispatch loop answers by
+running code, and its change moves that test and that document.
 
 Declare `spec` when one signature holds on every path the body takes, so a
 call to the primitive is ruled ([signatures](../spec/signature.md)).

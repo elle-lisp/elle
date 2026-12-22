@@ -1,13 +1,13 @@
 # Generated functions
 
-<!-- audited: 2026-11-20 -->
+<!-- audited: 2026-12-05 -->
 
 A generator of functions whose every call draws its answer from the case, so the shrinker simplifies the answers too.
 
 `(check:function g)` makes a function that takes any arguments and answers a
 value of `g` on each call. Making the function draws nothing. Each call draws
-its answer with the `draw` of the case that made the function, so the bits of
-the case hold every answer, and `:choices` holds the choice of each draw. The
+its answer with the `draw` of the case that made the function, so the choices
+of the case hold every answer. The
 arguments do not decide the answer: two calls with equal arguments draw
 twice, and can answer different values.
 
@@ -40,8 +40,8 @@ function. When the shrunk case made functions, the message of `check:assert`
 names their calls as `:calls` holds them.
 
 A call after its case ends draws on from the source of that case, and
-`:calls` leaves it out. Past the bits of a replayed case that source reads
-zeros, so the call answers the simplest value of `g`.
+`:calls` leaves it out. Past the choices of a replayed case each draw of that
+source answers 0, so the call answers the simplest value of `g`.
 
 ```lisp
 (def check ((import "std/check")))
@@ -50,7 +50,7 @@ zeros, so the call answers the simplest value of `g`.
   (< (f x) 50))
 (def r (check:run pair under-50))
 (assert (= [0 [[[[0] 50]]]] [(get (r :value) 1) (r :calls)]))
-(def again (check:run pair under-50 :bits (r :bits)))
+(def again (check:run pair under-50 :choices (r :choices)))
 (assert (= 0 ((get (again :value) 0) 7)) "a call after the case answers 0")
 (assert (= [[[[0] 50]]] (again :calls)) "and :calls leaves it out")
 (def [ok? err] (protect (check:assert pair under-50)))

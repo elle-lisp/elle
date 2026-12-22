@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-21
 //! Pins where the caches live: the directory the environment names, and the
 //! boot image's directory beneath `--cache=`.
 //!
@@ -6,6 +6,7 @@
 //! docs/impl/image/boot.md
 
 use super::*;
+use crate::config::cache::cache_dir_from;
 
 // ── The cache directory (docs/config.md) ──
 

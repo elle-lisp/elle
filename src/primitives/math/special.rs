@@ -1,16 +1,22 @@
-//! Math ops that don't fit the unary-float mold: variadic/binary ops,
-//! IEEE-754 constants, and f32 bitcasts.
+// audited: 2026-12-21
+//! The math primitives with argument handling of their own: log, pow, fmod, atan2 and the constants.
+//!
+//! docs/stdlib.md
 //!
 //! These need bespoke argument handling (optional base for `log`, two operands
-//! for `pow`/`fmod`/`atan2`, division-by-zero guards, integer bit patterns), so
-//! they live apart from the uniform `unary` handlers. `require_number` is shared
-//! here because every one of them coerces at least one operand the same way.
+//! for `pow`/`fmod`/`atan2`, division-by-zero guards), so they live apart from
+//! the uniform `unary` handlers. `require_number` is shared here because each
+//! of them coerces at least one operand the same way, and `bits` uses it too.
 
 use super::*;
 use std::f64::consts::{E, PI};
 
 /// Extract a single numeric arg as f64, or return a type error.
-fn require_number(name: &str, v: &Value, ctx: &mut NativeCtx) -> Result<f64, (SignalBits, Value)> {
+pub(super) fn require_number(
+    name: &str,
+    v: &Value,
+    ctx: &mut NativeCtx,
+) -> Result<f64, (SignalBits, Value)> {
     v.as_number()
         .ok_or_else(|| crate::primitives::arg::type_error_named(ctx, v, name, "number"))
 }
@@ -121,28 +127,4 @@ pub(super) fn prim_nan(
     _args: &[Value],
 ) -> (SignalBits, Value) {
     (SIG_OK, Value::float(f64::NAN))
-}
-
-// ---------------------------------------------------------------------------
-// IEEE 754 bitcast
-// ---------------------------------------------------------------------------
-
-pub(super) fn prim_f32_bits(
-    ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
-    args: &[Value],
-) -> (SignalBits, Value) {
-    match require_number("math/f32-bits", &args[0], ctx) {
-        Ok(f) => (SIG_OK, Value::int((f as f32).to_bits() as i64)),
-        Err(e) => e,
-    }
-}
-
-pub(super) fn prim_f32_from_bits(
-    ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
-    args: &[Value],
-) -> (SignalBits, Value) {
-    match args[0].as_int() {
-        Some(i) => (SIG_OK, Value::float(f32::from_bits(i as u32) as f64)),
-        None => type_error!(ctx, args[0], "math/f32-from-bits", "int"),
-    }
 }

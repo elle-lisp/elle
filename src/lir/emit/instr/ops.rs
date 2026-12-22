@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-22
 //! Emitting the operator, region-refcount and parameter-frame instructions.
 //!
 //! src/lir/emit/overview.md
@@ -260,6 +260,8 @@ impl Emitter {
                 args,
                 region,
                 args_region,
+                defer_callee_release,
+                deferred_release_slots,
             } => {
                 // Stack: [func, args_array] → (tail call, no push)
                 self.ensure_binary_on_top(*func, *args);
@@ -267,6 +269,7 @@ impl Emitter {
                 self.bytecode.emit(Instruction::TailCallArrayMut);
                 self.bytecode.emit_u32(region.get());
                 self.bytecode.emit_u32(args_region.get());
+                self.emit_tail_deferrals(*defer_callee_release, deferred_release_slots);
                 self.pop(); // args
                 self.pop(); // func
             }

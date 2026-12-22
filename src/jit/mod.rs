@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-22
 // docs/impl/jit.md
 //! Cranelift JIT compilation of LIR functions, and the types every stage of it
 //! shares.
@@ -108,9 +108,9 @@ impl JitCtx {
     }
 }
 
-/// The two deferral channels one `TailCall` carries to `elle_jit_tail_call`: the
-/// callee closure's own region, and the static slot of each merged closure-cycle
-/// arena (see `InstrRef::TailCall`). A frame-replacing tail call strands every
+/// The two deferral channels a tail call carries to `elle_jit_tail_call` or
+/// `elle_jit_tail_call_array`: the callee closure's own region, and the static
+/// slot of each merged closure-cycle arena (see `InstrRef::TailCall`). A frame-replacing tail call strands every
 /// one of those releases, and the activation that runs the callee takes them
 /// over (docs/impl/region/relocate.md).
 ///
@@ -125,19 +125,31 @@ pub(crate) struct TailDeferrals<'a> {
 }
 
 impl<'a> TailDeferrals<'a> {
-    /// The pair a call site carries no deferral on: the spliced tail call, which
-    /// carries neither channel on either tier, and the self-tail-call loop, which
-    /// replaces no frame.
-    pub(crate) const NONE: TailDeferrals<'static> = TailDeferrals {
-        callee: 0,
-        arenas: crate::lir::ArenaSlots::NONE,
-    };
-
-    /// Read the pair off an `InstrRef::TailCall`'s own fields.
+    /// Read the pair off a tail call's own fields.
     pub(crate) fn of(defer_callee_release: bool, arenas: crate::lir::ArenaSlots<'a>) -> Self {
         TailDeferrals {
             callee: u32::from(defer_callee_release),
             arenas,
+        }
+    }
+
+    /// The pair a tail-call helper reads off the C ABI: the flag, and
+    /// `arenas_len` slots at `arenas_ptr`.
+    ///
+    /// # Safety
+    ///
+    /// `arenas_ptr` holds `arenas_len` words that outlive `'a`, or `arenas_len`
+    /// is 0. The compiled caller spills them to a slot of its frame
+    /// (`spill_arena_slots`), which outlives the helper's call.
+    pub(crate) unsafe fn from_abi(callee: u32, arenas_ptr: *const u32, arenas_len: usize) -> Self {
+        let arenas: &[u32] = if arenas_len == 0 {
+            &[]
+        } else {
+            unsafe { std::slice::from_raw_parts(arenas_ptr, arenas_len) }
+        };
+        TailDeferrals {
+            callee,
+            arenas: crate::lir::ArenaSlots::new(arenas),
         }
     }
 }

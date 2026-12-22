@@ -1,17 +1,48 @@
-(elle/epoch 18)
-# audited: 2026-11-20
-# Binds each submodule of std/check, made and passed on as check.lisp makes and passes them.
-# docs/stdlib/check/overview.md
-# tests/lang/overview.md
+(elle/epoch 22)
+; audited: 2026-12-21
+; Binds each submodule of std/check, made and passed on as check.lisp makes and passes them.
+; docs/stdlib/check/overview.md
+; tests/lang/overview.md
 
-(def bits ((import "std/check/bits")))
 (def errors ((import "std/check/errors")))
-(def source ((import "std/check/source") :bits bits :errors errors))
-(def random ((import "std/check/random") :bits bits :source source))
-(def walk ((import "std/check/walk") :bits bits :source source))
-(def gen ((import "std/check/gen") :errors errors :source source))
+(def source ((import "std/check/source") :errors errors))
+(def form ((import "std/check/form") :source source))
+(def random ((import "std/check/random") :source source))
+(def walk ((import "std/check/walk") :form form))
 (def case ((import "std/check/case")))
-(def shrink ((import "std/check/shrink") :bits bits :source source :case case))
+(def reflect
+  ((import "std/check/reflect") :errors errors :source source :case case))
+(def back ((import "std/check/back") :errors errors :reflect reflect))
+(def gen
+  ((import "std/check/gen") :errors errors :source source :reflect reflect
+                            :back back))
+(def data
+  ((import "std/check/data") :errors errors :gen gen :reflect reflect :back back))
+(def float
+  ((import "std/check/float") :errors errors :gen gen :reflect reflect
+                              :back back))
+(def cluster ((import "std/check/cluster")))
+(def text
+  ((import "std/check/text") :errors errors :cluster cluster :reflect reflect))
+(def value
+  ((import "std/check/value") :errors errors :gen gen :data data :float float
+                              :text text))
+(def pace ((import "std/check/pace")))
+(def edits ((import "std/check/edits") :form form :source source))
+(def shrink
+  ((import "std/check/shrink") :form form :source source :case case :edits edits
+                               :pace pace))
+(def explain
+  ((import "std/check/explain") :source source :random random :case case
+                                :pace pace))
+(def options ((import "std/check/options") :errors errors :reflect reflect))
+(def store ((import "std/check/store")))
+(def classes ((import "std/check/classes") :errors errors))
+(def search
+  ((import "std/check/search") :source source :case case :classes classes
+                               :pace pace))
 (def run
-  ((import "std/check/run") :bits bits :errors errors :source source
-                            :random random :walk walk :case case :shrink shrink))
+  ((import "std/check/run") :errors errors :options options :store store
+                            :source source :random random :walk walk :case case
+                            :search search :shrink shrink :explain explain
+                            :pace pace))

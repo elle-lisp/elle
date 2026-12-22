@@ -1,21 +1,21 @@
-(elle/epoch 18)
-# audited: 2026-11-20
-# std/check: a case that skips, from `assume` or a filter, through any protect, and the limit on skips past which `run` gives up.
-# docs/stdlib/check.md
-#
-# The counter-factual: a skip read as a failure fails every filtered run, and
-# a skip read as a pass lets a filter that rejects everything pass. A filter
-# that draws again on a rejection still keeps only the values it should, so
-# the enumeration below names each case in order, and a retry would repeat one.
+(elle/epoch 22)
+; audited: 2026-12-11
+; std/check: a case that skips, from `assume` or a filter, through any protect, and the limit on skips past which `run` gives up.
+; docs/stdlib/check.md
+;
+; The counter-factual: a skip read as a failure fails every filtered run, and
+; a skip read as a pass lets a filter that rejects everything pass. A filter
+; that draws again on a rejection still keeps only the values it should, so
+; the enumeration below names each case in order, and a retry would repeat one.
 
 (def check ((import "std/check")))
 
 (include-file "check/helpers.lisp")
 
-(def odd (check:filter (check:int 0 9) odd?))
-(def never (check:filter (check:int 0 9) (fn [_] false)))
+(def odd (check:filter odd? (check:int 0 9)))
+(def never (check:filter (fn [_] false) (check:int 0 9)))
 
-# ── assume ────────────────────────────────────────────────────────────
+; ── assume ────────────────────────────────────────────────────────────
 (assert (= true (check:assume 0)) "assume returns true on a true value")
 (defn skipped-by [ok]
   "What a fiber that calls (check:assume OK) stops on, as [signal error]: the
@@ -34,9 +34,9 @@
   (fiber/resume f)
   (assert (fiber/signaled? f :check/skip) "no protect catches the signal"))
 
-# ── the case skips through a protect ──────────────────────────────────
-# The counter-factual: a skip that a protect catches lets the property run on
-# with the case it excluded, so each even case below would fail.
+; ── the case skips through a protect ──────────────────────────────────
+; The counter-factual: a skip that a protect catches lets the property run on
+; with the case it excluded, so each even case below would fail.
 (let [r (check:run (check:int 0 9)
                    (fn [n]
                      (protect (check:assume (odd? n)))
@@ -70,7 +70,7 @@
   (assert (= [0 1 2 3] (freeze log))
           "and a defer in the property cleans up after each skip"))
 
-# ── what a filter makes ───────────────────────────────────────────────
+; ── what a filter makes ───────────────────────────────────────────────
 (assert (= [1 3 5 7 9] (check:enumerate odd 9))
         "the enumeration leaves out each case the filter rejects")
 (assert (= [] (check:enumerate never 9)) "and every case of a filter of none")
@@ -82,7 +82,7 @@
                                :error))
         "a sample gives up when every case skips")
 
-# ── run: skipped cases are counted apart ──────────────────────────────
+; ── run: skipped cases are counted apart ──────────────────────────────
 (defn evens-before-odds [n seed]
   "How many even digits a SplitMix64 stream from SEED gives before its Nth
    odd one: the random cases of `odd` that skip before N pass."
@@ -109,8 +109,8 @@
                            ascending?) :passed))
         "a property that assumes skips the cases it excludes")
 
-# ── run: a filter shrinks to the simplest value it keeps ──────────────
-(def evens (check:filter (check:int 0 1000) even?))
+; ── run: a filter shrinks to the simplest value it keeps ──────────────
+(def evens (check:filter even? (check:int 0 1000)))
 (each seed in (range 5)
   (let [r (check:run evens (fn [n] (< n 10)) :depth 0 :seed seed)]
     (assert (= 10 (r :value))
@@ -126,7 +126,7 @@
     (assert (= 31 (r :value))
             (string "seed " seed ": the shrinker never keeps a case that skips"))))
 
-# ── run: the limit on skips ───────────────────────────────────────────
+; ── run: the limit on skips ───────────────────────────────────────────
 (let [r (check:run never (fn [_] true) :depth 0 :trials 5)]
   (assert (= false (r :passed)) "a run where every case skips gives up")
   (assert (= 0 (r :cases)) "no case passed or failed")
@@ -138,9 +138,9 @@
 (assert (= 4 (get (check:run never (fn [_] true) :depth 0 :skips 3) :skipped))
         ":skips sets the limit")
 
-# A random 0 would skip, and check:int names 0 as an edge, so the draw names
-# none.
-(let [late (check:filter (fn [draw] (draw 1001)) (fn [n] (> n 4)))
+; A random 0 would skip, and check:int names 0 as an edge, so the draw names
+; none.
+(let [late (check:filter (fn [n] (> n 4)) (fn [draw] (draw 1001)))
       r (check:run late (fn [_] true) :trials 2 :skips 3 :seed 1)]
   (assert (= true (r :passed))
           "the enumeration's skipped cases do not count towards the limit")

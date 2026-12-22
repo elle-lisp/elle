@@ -1,6 +1,6 @@
 # The test runner's heap gauges
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-21 -->
 
 What each file of an `elle test` run cost the runner's own heap, and the heaps its test code ran on.
 
@@ -213,9 +213,12 @@ charged.
 `make smoke-charge` runs `--charge` on the rig, in a pass of its own, over the
 language suite and the implementation files with no sidecar. A file with a
 sidecar needs a mode that an in-process run cannot give it. The pass leaves
-out the producers, which have their own pass, and
-[config.lisp](../tests/impl/config.lisp), which asserts that a program cannot
-change the JIT policy the in-process runner sets.
+out the producers, which have their own pass, and two files whose claim needs
+a process of its own. [config.lisp](../tests/impl/config.lisp) asserts that a
+program cannot change the JIT policy the in-process runner sets.
+[compress-frees.lisp](../tests/impl/compress-frees.lisp) reads the resident
+set of its process, and in-process that is the runner's, which the runner's
+own work moves.
 
 ## Why a table of its own
 

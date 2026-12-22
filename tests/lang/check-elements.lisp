@@ -1,26 +1,26 @@
-(elle/epoch 18)
-# audited: 2026-11-20
-# std/check: the array a repeated draw makes, the bits each element reads, and the shrinker deleting elements.
-# docs/stdlib/check.md
-#
-# The counter-factual: a shrinker that deletes one draw's bits cannot remove
-# an element made of two draws. An array of pairs that failed on one pair kept
-# simplest pairs in front of it, [[0 0] [0 0] [501 501]], and still met every
-# claim that asks only for a failing case. Each shrinking test here names the
-# one smallest failure.
+(elle/epoch 22)
+; audited: 2026-12-05
+; std/check: the array a repeated draw makes, the draws each element makes, and the shrinker deleting elements.
+; docs/stdlib/check.md
+;
+; The counter-factual: a shrinker that deletes one draw's choice cannot
+; remove an element made of two draws. An array of pairs that failed on one pair kept
+; simplest pairs in front of it, [[0 0] [0 0] [501 501]], and still met every
+; claim that asks only for a failing case. Each shrinking test here names the
+; one smallest failure.
 
 (def check ((import "std/check")))
 (include-file "check/parts.lisp")
 
-(defn replayed [bits g]
-  "The value G makes from a replay of BITS, and the record of the replay."
-  (let [src (source:replay bits)
+(defn replayed [choices g]
+  "The value G makes from a replay of CHOICES, and the record of the replay."
+  (let [src (source:replay choices)
         v (g (src :draw))]
     [v ((src :record))]))
 
 (include-file "check/helpers.lisp")
 
-# ── what (draw g lo hi) makes ─────────────────────────────────────────
+; ── what (draw g lo hi) makes ─────────────────────────────────────────
 (def digits (fn [draw] (draw (check:int 0 9) 1 3)))
 (assert (= [[0] [1] [2] [0 0] [0 1] [1 0] [0 0 0]] (check:enumerate digits 2))
         "a repeated draw draws its length, then each element")
@@ -29,7 +29,7 @@
         "array-of makes the arrays a repeated draw makes")
 (assert (= [[false false] [false true] [true false]]
            (check:enumerate (fn [draw] (draw (check:bool) 2 2)) 1))
-        "a length with one value reads no bits")
+        "a length with one value is always choice 0")
 (assert (= :array (type-of (get (check:enumerate digits 0) 0)))
         "the array is immutable")
 (each xs in (check:sample digits :seed 4 :count 50)
@@ -44,29 +44,30 @@
   (let [err (raises (fn [] (any-draw (check:bool) lo hi)))]
     (assert (= :argument-error (err :error)) why)))
 
-# ── the bits each element reads ───────────────────────────────────────
+; ── the draws each element makes ──────────────────────────────────────
+; The record names an element by the index of its first draw and of the
+; first draw after it.
 (def pair (check:tuple (check:int 0 1000) (check:int 0 1000)))
 (def pairs (fn [draw] (draw pair 0 6)))
-(def bits-501 [0 1 1 1 1 1 0 1 0 1])
 
-(let [[v record] (replayed [0 0 1 ;bits-501 ;bits-501] pairs)]
-  (assert (= [[501 501]] v) "three bits for a length to 6, ten for each int")
-  (assert (= [[3 23]] (get (record :elements) 0))
-          "the length draw records the bits of its one element"))
+(let [[v record] (replayed [1 501 501] pairs)]
+  (assert (= [[501 501]] v) "a length choice, then a choice for each int")
+  (assert (= [[1 3]] (get (record :elements) 0))
+          "the length draw records the two draws of its one element"))
 
-(let [[v record] (replayed [0 1 1 0 1 0]
+(let [[v record] (replayed [1 2 1 0]
                            (fn [draw] (draw (fn [d] (d (check:bool) 0 2)) 0 2)))]
   (assert (= [[true false]] v) "an array of one array of two bools")
-  (assert (= [[2 6]] (get (record :elements) 0))
-          "the outer element holds every bit of the inner array")
-  (assert (= [[4 5] [5 6]] (get (record :elements) 1))
+  (assert (= [[1 4]] (get (record :elements) 0))
+          "the outer element holds every draw of the inner array")
+  (assert (= [[2 3] [3 4]] (get (record :elements) 1))
           "and the inner length draw records its own elements"))
 
-(let [[v record] (replayed [1 1] (fn [draw] (draw (check:constant :x) 0 3)))]
+(let [[v record] (replayed [3] (fn [draw] (draw (check:constant :x) 0 3)))]
   (assert (= [:x :x :x] v) "an element that draws nothing")
-  (assert (= [[2 2] [2 2] [2 2]] (get (record :elements) 0)) "reads no bits"))
+  (assert (= [[1 1] [1 1] [1 1]] (get (record :elements) 0)) "makes no draw"))
 
-# ── the shrinker deletes one element ──────────────────────────────────
+; ── the shrinker deletes one element ──────────────────────────────────
 (defn big-pair? [[a b]]
   (and (> a 500) (> b 500)))
 
@@ -76,16 +77,14 @@
     (assert (= [[501 501]] (r :value))
             (string "seed " seed ": the pairs in front of the failure go"))
     (assert (= [1 501 501] (r :choices))
-            "one draw for the length, two for the pair")
-    (assert (= [0 0 1 ;bits-501 ;bits-501] (r :bits))
-            "and the bits of the length are written one less each time")))
+            "one draw for the length, two for the pair")))
 
 (let [r (check:run pairs (fn [xs] (not (any? big-pair? xs))) :depth 0 :seed 1)]
   (assert (= [[501 501]] (r :value))
           "a generator of your own that draws its array gets the same deletion"))
 
-# The counter-factual: without the swap step, two cases at the :min met the
-# shrinker's rule, one with the failing pair first and one with it last.
+; The counter-factual: without the swap step, two cases at the :min met the
+; shrinker's rule, one with the failing pair first and one with it last.
 (each seed in (range 5)
   (let [r (check:run (check:array-of pair 6 :min 2)
                      (fn [xs] (not (any? big-pair? xs))) :depth 0 :seed seed)]
@@ -121,21 +120,21 @@
             (string "seed " seed ": nested arrays shrink to one item of four"))
     (assert (= [1 501 3 0 0 0 0] (r :choices)) "the choices that make it")
     (assert (= (r :value)
-               ((check:array-of item 5) ((source:replay (r :bits)) :draw)))
-            "a replay of :bits makes :value")))
+               ((check:array-of item 5) ((source:replay (r :choices)) :draw)))
+            "a replay of :choices makes :value")))
 
 (each seed in (range 5)
   (let [r (check:run (check:array-of (check:constant :x) 5)
                      (fn [xs] (< (length xs) 2)) :depth 0 :seed seed)]
     (assert (= [:x :x] (r :value))
             (string "seed " seed
-                    ": elements of no bits shrink to the shortest failure"))
-    (assert (= [0 1 0] (r :bits)) "the three bits of a length choice of 2")))
+                    ": elements of no draws shrink to the shortest failure"))
+    (assert (= [2] (r :choices)) "the one choice of a length of 2")))
 
-# ── the shrinker deletes a run of elements ────────────────────────────
-# The counter-factual: deleting one element at a time can stop at [0 0 501].
-# Either 0 alone leaves an even length, which passes, and a lower length
-# cuts the 501 from the end.
+; ── the shrinker deletes a run of elements ────────────────────────────
+; The counter-factual: deleting one element at a time can stop at [0 0 501].
+; Either 0 alone leaves an even length, which passes, and a lower length
+; cuts the 501 from the end.
 (defn odd-ending-big? [xs]
   (and (odd? (length xs)) (> (get xs -1) 500)))
 

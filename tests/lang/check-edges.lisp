@@ -1,12 +1,12 @@
-(elle/epoch 18)
-# audited: 2026-11-20
-# std/check: the edges a draw names, which one random draw in 8 answers, and the bits a case records for them.
-# docs/stdlib/check.md
-#
-# The counter-factual: a uniform draw over 2^41 values meets neither bound in
-# a thousand cases, so a property that fails at a bound alone passes. A random
-# source that answered an edge without recording its bits would make a case
-# that its replay cannot repeat.
+(elle/epoch 22)
+; audited: 2026-12-21
+; std/check: the edges a draw names, which one random draw in 8 answers, and the choice a case records for them.
+; docs/stdlib/check.md
+;
+; The counter-factual: a uniform draw over 2^41 values meets neither bound in
+; a thousand cases, so a property that fails at a bound alone passes. A random
+; source that answered an edge without recording it as the draw's choice would
+; make a case that its replay cannot repeat.
 
 (def check ((import "std/check")))
 (include-file "check/parts.lisp")
@@ -15,7 +15,7 @@
 
 (def big (bit/shl 1 40))
 
-# ── check:int names lo, 0 and hi ──────────────────────────────────────
+; ── check:int names lo, 0 and hi ──────────────────────────────────────
 (let [xs (check:sample (check:int (- big) big) :count 400)]
   (assert (hits? xs (- big)) "a random int over 0 reaches lo")
   (assert (hits? xs 0) "and 0")
@@ -36,10 +36,10 @@
       r (check:run g (fn [n] (< n big)) :trials 400)]
   (assert (= false (r :passed)) "a property that fails at hi alone fails")
   (assert (= big (r :value)) "on hi")
-  (assert (= big (g ((source:replay (r :bits)) :draw)))
-          "and a replay of its bits makes hi"))
+  (assert (= big (g ((source:replay (r :choices)) :draw)))
+          "and a replay of its choices makes hi"))
 
-# ── how often a random draw answers an edge ───────────────────────────
+; ── how often a random draw answers an edge ───────────────────────────
 (let [xs (check:sample (fn [draw] (draw big [7])) :seed 1 :count 800)
       n (count-of xs 7)]
   (assert (and (<= 60 n) (<= n 140))
@@ -51,34 +51,34 @@
       (assert (and (<= 60 n) (<= n 140))
               (string "each edge as often as the other: " n " of 1600 are " v)))))
 
-# ── the bits of a random case replay it ───────────────────────────────
+; ── the choices of a random case replay it ────────────────────────────
 (let [g (fn [draw] [(draw big [(- big 1)]) (draw 1001 [1000 3])])
-      next-source (random:sources 3)
+      next-source (random:sources 3 300)
       @edges 0]
   (repeat 300
     (let [src (next-source)
           v (g (src :draw))
-          bits (((src :record)) :bits)]
+          choices (((src :record)) :choices)]
       (when (= (- big 1) (get v 0)) (assign edges (+ edges 1)))
-      (assert (= v (g ((source:replay bits) :draw)))
-              "a replay of a random case's bits makes its value")))
+      (assert (= v (g ((source:replay choices) :draw)))
+              "a replay of a random case's choices makes its value")))
   (assert (< 0 edges) "and some of those cases answered an edge"))
 
-# ── the enumeration and a replay ignore edges ─────────────────────────
+; ── the enumeration and a replay ignore edges ─────────────────────────
 (assert (= [0 1 2 3] (check:enumerate (fn [draw] (draw 10 [9])) 3))
         "the enumeration ignores edges")
-(assert (= 3 (((source:replay [0 0 1 1]) :draw) 10 [9])) "and so does a replay")
+(assert (= 3 (((source:replay [3]) :draw) 10 [9])) "and so does a replay")
 
-# ── a draw that names no edges ────────────────────────────────────────
-# The values a SplitMix64 stream from seed 7 names for bounds of 1000. A
-# source that read bits to decide on every draw would answer others.
+; ── a draw that names no edges ────────────────────────────────────────
+; The values a SplitMix64 stream from seed 7 names for bounds of 1000. A
+; source that took bits to decide on every draw would answer others.
 (def plain [399 190 121 89 200 221])
 (assert (= plain (check:sample (fn [draw] (draw 1000)) :seed 7 :count 6))
-        "a draw that names no edges reads no bits to decide")
+        "a draw that names no edges takes nothing from the stream to decide")
 (assert (= plain (check:sample (fn [draw] (draw 1000 [])) :seed 7 :count 6))
         "and neither does a draw that names an empty array")
 
-# ── refused edges ─────────────────────────────────────────────────────
+; ── refused edges ─────────────────────────────────────────────────────
 (def any-draw ((source:replay []) :draw))
 (each [edges why] in [[[10] "a draw refuses an edge past its bound"]
                       [[-1] "and a negative edge"]

@@ -1,4 +1,4 @@
-// audited: 2026-12-12
+// audited: 2026-12-21
 //! Trait implementations for Value (PartialEq, Eq, Hash, Ord).
 //!
 //! docs/types.md
@@ -20,7 +20,7 @@ pub(super) use view::with_bytes;
 
 impl PartialEq for Value {
     fn eq(&self, other: &Self) -> bool {
-        super::eq::eq_with(self, other, super::eq::Relation::Identity)
+        super::eq::eq_with(self, other, super::eq::Relation::Contents)
     }
 }
 

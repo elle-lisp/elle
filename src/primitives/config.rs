@@ -1,4 +1,4 @@
-// audited: 2026-10-23
+// audited: 2026-12-13
 //! `vm/config` and `vm/config-set` over the VM's runtime configuration, and the tier predicates.
 //!
 //! docs/config.md
@@ -96,9 +96,9 @@ primitive! {
         arity: Arity::Range(0, 1),
         doc: "Read runtime configuration. No args returns the full config struct. \
               Pass a keyword (:jit, :mlir, :trace, :stats, :max-depth, :unicode, \
-              :jit-verify, :home, :path, :plugin-suffix) to read one field; a tier \
-              threshold reads nil when the tier is off, and :jit-verify reads whether \
-              Cranelift verifies JIT code.",
+              :jit-verify, :home, :path, :plugin-suffix, :seed, :check-cases) to \
+              read one field; a tier threshold reads nil when the tier is off, and \
+              :jit-verify reads whether Cranelift verifies JIT code.",
         params: &["key?"],
         category: "meta",
         example: "(vm/config :jit)",
@@ -108,7 +108,8 @@ primitive! {
         signal: Signal::ambient_query_errors(),
         arity: Arity::Exact(2),
         doc: "Set a runtime configuration field: :jit or :mlir to a positive \
-              threshold, :trace to a keyword set, :max-depth to a positive integer. \
+              threshold, :trace to a keyword set, :max-depth to a positive integer, \
+              :seed to an integer or nil, :check-cases to a string or nil. \
               Only elle test may set :jit or :mlir to :off or :eager. \
               Raises on a field or a value it refuses.",
         params: &["key", "value"],

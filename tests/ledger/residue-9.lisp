@@ -1,30 +1,11 @@
 (elle/epoch 22)
-; audited: 2026-12-20
-; The runner's residue ledger, part 9 of 9: the regions each isolated child's teardown leaves alive.
+; audited: 2026-12-21
+; The runner's residue ledger, part 9 of 10: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
-["tests/lang/ffi-callback-fiber.lisp" :residue 5]
-["tests/lang/grapheme-write.lisp" :residue 0]
-["tests/lang/http-bytes.lisp" :residue 23]
-["tests/lang/http-text.lisp" :residue 0]
-["tests/lang/intrinsic-grapheme.lisp" :residue 0]
-["tests/lang/intrinsic-values.lisp" :residue 0]
-["tests/lang/socket-options.lisp" :residue 0]
-["tests/lang/sorted-struct.lisp" :residue 0]
-["tests/lang/spawn-copy.lisp" :residue 0]
-["tests/lang/spawn-eval.lisp" :residue 0]
-["tests/lang/spawn-param.lisp" :residue 0]
-["tests/lang/spawn-refusal.lisp" :residue 0]
-["tests/lang/spec.lisp" :residue 12996 :note
- "a document under docs/spec that holds no fence adds 2 to the count"]
-["tests/lang/spirv.lisp" :residue 0]
-["tests/lang/splice.lisp" :residue 2]
-["tests/lang/splice-loop.lisp" :residue 0]
-["tests/lang/splice-merge.lisp" :residue 0]
-["tests/lang/sqlite.lisp" :residue 0]
-["tests/lang/squelch-fuel.lisp" :residue 0]
-["tests/lang/squelch-halt.lisp" :residue 0]
-["tests/lang/squelch-narrow.lisp" :residue 0]
-["tests/lang/squelch-tail-restart.lisp" :residue 0]
+["tests/impl/compress-frees.lisp" :residue 5 :note
+ "a top-level each over the array range answers leaks it (#1617)"]
+["tests/impl/region-splice-tail-release.lisp" :residue 0]
+["tests/lang/check-lengths.lisp" :residue 217138]
 ["tests/lang/stdin-close.lisp" :residue 0]
 ["tests/lang/stdin-evspawn.lisp" :residue 0]
 ["tests/lang/stdin-longline.lisp" :residue 0]
@@ -104,6 +85,7 @@
 ["tests/runner/acceptance.lisp" :residue 0]
 ["tests/runner/agreement.lisp" :residue 0]
 ["tests/runner/budget.lisp" :residue 122]
+["tests/runner/cases.lisp" :residue 0]
 ["tests/runner/charge.lisp" :residue 0]
 ["tests/runner/child-gauges.lisp" :residue 0]
 ["tests/runner/child-residue.lisp" :residue 0]
@@ -125,6 +107,7 @@
 ["tests/runner/result-jit.lisp" :residue 0]
 ["tests/runner/run-cost.lisp" :residue 0]
 ["tests/runner/run-identity.lisp" :residue 0]
+["tests/runner/seed.lisp" :residue 0]
 ["tests/runner/sidecar.lisp" :residue 0]
 ["tests/runner/source-boot.lisp" :residue 3]
 ["tests/runner/state-dir.lisp" :residue 0]

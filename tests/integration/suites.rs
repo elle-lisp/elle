@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-21
 // The default build's suite targets: which files each pass runs, on which
 // program, under which flags, and that each target is one pass.
 //
@@ -161,7 +161,7 @@ fn smoke_charge_reads_each_files_charge_in_a_pass_of_its_own() {
         pass.files,
         charge_files(),
         "the charge pass runs the language suite and the sidecar-free \
-         implementation files, less the producers and {CHARGE_SKIP}"
+         implementation files, less the producers and {CHARGE_SKIP:?}"
     );
     assert_eq!(pass.isolate(), None, "and runs them in-process");
     assert_rig_runs(&pass, "ELLE_RIG", "the charge pass");

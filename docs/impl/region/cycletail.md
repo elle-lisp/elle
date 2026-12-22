@@ -1,6 +1,6 @@
 # A merged cycle behind a tail call
 
-<!-- audited: 2026-11-24 -->
+<!-- audited: 2026-12-21 -->
 
 The release channels a closure-cycle merge's arena takes when the binding scope's body ends in a tail call.
 
@@ -53,7 +53,8 @@ and lets exactly one fire, which costs nothing and gives every callee one shape.
   The analysis records the tail site in `RegionInfo::cycle_tail_release` (site
   HirId → the merged root regions), from
   `ClosureCycleMerge::tail_release_sites`. The lowerer puts the root's static
-  slot in the `TailCall`'s `deferred_release_slots`. The runtime resolves that
+  slot in the tail call's `deferred_release_slots`, on a `TailCall` or on the
+  `TailCallArrayMut` of a splice. The runtime resolves that
   slot through the executing activation's region map, since the arena was minted
   during the scope setup. If the callee turns out a **closure**, the frame is
   replaced, and the activation's own deferred set frees the resolved arena once

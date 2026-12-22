@@ -1,23 +1,26 @@
-// audited: 2026-12-12
+// audited: 2026-12-21
 //! Structural equality, parameterized by relation.
 //!
 //! docs/types.md
 //!
-//! One traversal serves the language's two equality relations, so they can
-//! never disagree about structure — only about number leaves:
+//! One traversal serves each relation below, so no two of them disagree
+//! about structure — only about number leaves and mutability:
 //!
-//! - `Identity` — Rust `PartialEq`, exposed to users as `identical?`:
-//!   no numeric coercion, floats compare by bit pattern (NaN is
-//!   reflexive, -0.0 ≠ 0.0).
+//! - `Contents` — Rust `PartialEq`: no numeric coercion, floats compare by
+//!   bit pattern (NaN is reflexive, -0.0 ≠ 0.0), and a container equals
+//!   its mutable twin.
+//! - `Identical` — the language `identical?`: `Contents` between heap
+//!   objects of one kind, so a container is not its mutable twin, at any
+//!   depth.
 //! - `Numeric` — the language `=`: int/int exact, mixed int/float
 //!   promotes to f64, floats follow IEEE 754 (NaN ≠ NaN, -0.0 = 0.0),
 //!   at every depth. Compositional: `(= [a] [b])` ⇔ `(= a b)`. There is
 //!   no pointer-identity shortcut — a value containing NaN is not `=`
 //!   to anything, including itself.
 //!
-//! Key equivalence (Value::Hash, Value::Ord, TableKey) is a third,
-//! separate relation: number-coercive like `Numeric` but NaN-reflexive
-//! like `Identity`, so NaN-holding values stay findable in sets.
+//! Key equivalence (Value::Hash, Value::Ord, TableKey) is a separate
+//! relation: number-coercive like `Numeric` but NaN-reflexive like
+//! `Contents`, so NaN-holding values stay findable in sets.
 //!
 //! ## Wrapper variants take their identity from the handle
 //!
@@ -34,7 +37,7 @@
 //! tbl)` would be a different fiber from `f`, and every scheduler map keyed
 //! on fibers (`waiters`, `completed`) would desync.
 //!
-//! Four impls encode this relation and a map needs all four to agree:
+//! These impls encode this relation and a map needs them to agree:
 //! `PartialEq` here, `Hash` in `repr/traits.rs`, `Ord` in
 //! `repr/traits/ord.rs`, and `TableKey` in `value/types/key.rs`, which answers
 //! through the other three.
@@ -43,12 +46,15 @@ use super::traits::{stores_values, with_bytes, Kind};
 use super::Value;
 use crate::value::cycle;
 use crate::value::heap::{deref, HeapObject, Pair};
+use std::mem::discriminant;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Relation {
-    /// Bit-pattern scalars; the strict relation behind `PartialEq` and
-    /// `identical?`.
-    Identity,
+    /// Bit-pattern scalars, and a container equal to its mutable twin: Rust
+    /// `PartialEq`.
+    Contents,
+    /// `Contents` between heap objects of one kind: `identical?`.
+    Identical,
     /// The language `=`: coercive, IEEE 754, compositional.
     Numeric,
 }
@@ -57,7 +63,12 @@ pub(crate) fn eq_with(a: &Value, b: &Value, rel: Relation) -> bool {
     // Two strings compare their bytes, whatever form each takes: inline, heap
     // or `@string` (docs/impl/inline.md). This comes before the immediate
     // path, which would call an inline string unequal to every heap string.
+    // Under `Identical` a string is not its `@string` twin; an inline string
+    // and a heap string are one kind.
     if Kind::of(a) == Kind::String && Kind::of(b) == Kind::String {
+        if rel == Relation::Identical && a.is_string_mut() != b.is_string_mut() {
+            return false;
+        }
         return with_bytes(a, |x| with_bytes(b, |y| x == y));
     }
 
@@ -81,9 +92,9 @@ pub(crate) fn eq_with(a: &Value, b: &Value, rel: Relation) -> bool {
         return false;
     }
 
-    // Pointer-identity fast path is Identity-only: under `=`, a NaN
-    // anywhere inside makes a value unequal even to itself.
-    if rel == Relation::Identity && a.payload == b.payload {
+    // No pointer-identity fast path under `=`: a NaN anywhere inside makes
+    // a value unequal even to itself.
+    if rel != Relation::Numeric && a.payload == b.payload {
         return true;
     }
 
@@ -99,12 +110,14 @@ pub(crate) fn eq_with(a: &Value, b: &Value, rel: Relation) -> bool {
         None
     };
 
-    // Both are heap values — dereference and compare contents.
-    // Mutable/immutable pairs of the same collection type are equal
-    // if their contents are equal: (= [1 2] @[1 2]) is true.
+    // Both are heap values. A container equals its mutable twin when their
+    // contents agree, under every relation but `Identical`.
     unsafe {
         let a_obj = deref(*a);
         let b_obj = deref(*b);
+        if rel == Relation::Identical && discriminant(a_obj) != discriminant(b_obj) {
+            return false;
+        }
 
         match (a_obj, b_obj) {
             // Pair cells: recurse on first, iterate on rest (traits
@@ -200,10 +213,6 @@ pub(crate) fn eq_with(a: &Value, b: &Value, rel: Relation) -> bool {
                 HeapObject::CaptureCell { cell: c2, .. },
             ) => eq_with(&c1.get(), &c2.get(), rel),
 
-            // (Native-fns are immediates now — `Value{TAG_NATIVE_FN, prim_id}` —
-            // and compare by prim_id on the immediate fast path above; they never
-            // reach this heap-deref match.)
-
             // LibHandle comparison
             (HeapObject::LibHandle(h1), HeapObject::LibHandle(h2)) => h1 == h2,
 
@@ -226,9 +235,8 @@ pub(crate) fn eq_with(a: &Value, b: &Value, rel: Relation) -> bool {
                 h1.id() == h2.id()
             }
 
-            // Syntax comparison: by identity, as it always was. The node is
-            // stored inline now, so the address to compare is the object's
-            // own field rather than a `Box`'s target.
+            // Syntax comparison: by identity, the address of the node the
+            // object holds inline.
             (HeapObject::Syntax { syntax: s1, .. }, HeapObject::Syntax { syntax: s2, .. }) => {
                 std::ptr::eq(s1, s2)
             }
@@ -285,3 +293,6 @@ fn pair_eq(mut a: &Pair, mut b: &Pair, rel: Relation) -> bool {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

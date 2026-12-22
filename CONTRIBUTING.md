@@ -1,6 +1,6 @@
 # Contributing to Elle
 
-<!-- audited: 2026-11-27 -->
+<!-- audited: 2026-12-20 -->
 
 How to work on Elle: the test policy that keeps main green, the order of work,
 and what a change has to carry before we can take it.
@@ -133,6 +133,10 @@ It refuses a commit that stages a `.lisp` file when there is none. It passes
 no `--no-epoch`, so it also migrates a Lisp file that declares an older epoch
 and tags a file that declares none. When a formatter fails on a file, the hook
 refuses the commit.
+
+The hook formats no vendored file. A file under a directory that carries its
+own `COPYRIGHT` or `LICENSE` file stays as its upstream wrote it
+([the audit queue](docs/impl/audit.md)).
 
 The hook also rebuilds the generated `AGENTS.md` indexes, and stages each
 index that changed. It never stages a hand-written `AGENTS.md`, so an edit to

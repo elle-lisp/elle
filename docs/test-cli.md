@@ -1,6 +1,6 @@
 # Driving the test runner
 
-<!-- audited: 2026-12-02 -->
+<!-- audited: 2026-12-12 -->
 
 Why `elle test` exists, the command line it offers, what it refuses to
 offer, and what is still design.
@@ -128,13 +128,15 @@ elle test [paths...]            # run each path, write DB
 ```
 
 These global `elle` flags pass through to the runner's own VM rather than
-being read as corpus paths: `--trace=...`, `--boot-image=...`, and
-`--dump=stats`. The I/O backend is a property of the build, so a pool-only
+being read as corpus paths: `--trace=...`, `--boot-image=...`, `--seed=N`,
+and `--dump=stats`. The I/O backend is a property of the build, so a pool-only
 wedge is chased on a Linux box by building without the `uring` feature
 ([config](config.md)).
 `--boot-image=` boots the runner from an image, so every corpus file is
 compiled against a hydrated stdlib rather than a freshly compiled one
-([boot](impl/image/boot.md)).
+([boot](impl/image/boot.md)). `--seed=N` reaches every worker the run starts,
+and the runner passes it to each `--isolate` child, so every file of the run
+starts its random cases from that seed ([config](config.md)).
 
 ### The budget follows the file
 

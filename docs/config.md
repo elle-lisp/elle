@@ -1,6 +1,6 @@
 # Runtime Configuration (`vm/config`)
 
-<!-- audited: 2026-12-02 -->
+<!-- audited: 2026-12-13 -->
 
 What a build decides, what the `elle` command line sets, and what a running
 program reads and changes through `vm/config`.
@@ -116,6 +116,21 @@ source locations, region tables, and yield, call and charge sites. Two runs
 over one file print one text, so a recorded dump is a golden.
 `make bytecode-golden` records it for the corpus and the standard library, and
 `make bytecode-golden-check` compares the current binary against the record.
+
+### Random cases
+
+```bash
+elle --seed=7 props.lisp                   # random cases start from seed 7
+elle --check-cases=cases.json props.lisp   # replay these failing cases first
+```
+
+`--seed=N` names the integer seed a program's random cases start from. Without
+it the seed is 0, so a run repeats the run before. `--check-cases=PATH` reads a
+file of failing cases when elle starts, and a file elle cannot read is a usage
+error. [check](stdlib/check.md) reads both ([stored cases](stdlib/check/store.md)).
+`elle test --seed=N` gives the seed to every file it runs
+([test-cli](test-cli.md)), and the runner hands each file the cases its store
+keeps ([test cases](test-cases.md)).
 
 ### JIT policy
 
@@ -237,6 +252,8 @@ A new setting takes a flag or a configuration file, never a variable.
 (vm/config :home)              ; returns --home, or nil
 (vm/config :path)              ; returns the --path entries as an array
 (vm/config :plugin-suffix)     ; returns "so", "dylib" or "dll"
+(vm/config :seed)              ; returns --seed, or nil
+(vm/config :check-cases)       ; returns the --check-cases text, or nil
 ```
 
 `import/resolve` reads all three ([resolution.md](modules/resolution.md)).
@@ -284,6 +301,23 @@ holds a few hundred bytes. [impl/vm.md](impl/vm.md) owns the mechanism.
 ; Change the depth cap (a positive integer)
 (vm/config-set :max-depth 1000000)
 (vm/config-set :max-depth 10000000)
+```
+
+`(vm/config-set :seed N)` takes an integer or nil, and
+`(vm/config-set :check-cases TEXT)` a string or nil. A worker starts with the
+seed and the stored cases of the VM that spawned it ([threads](threads.md)).
+
+```lisp
+(assert (= [nil nil] [(vm/config :seed) (vm/config :check-cases)]) "no flags")
+(vm/config-set :seed 9)
+(vm/config-set :check-cases "[]")
+(assert (= [9 "[]"]
+           (sys/join (sys/spawn-vm (fn [] [(vm/config :seed) (vm/config :check-cases)]))))
+        "a worker inherits both")
+(vm/config-set :seed nil)
+(vm/config-set :check-cases nil)
+(let [[ok? err] (protect (vm/config-set :seed 1.5))]
+  (assert (= (get err :error) :type-error) "a seed is an integer"))
 ```
 
 `(vm/config-set :jit N)` sets the JIT threshold to the positive integer `N`,

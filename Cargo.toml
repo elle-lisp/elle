@@ -37,10 +37,9 @@ bincode = "1.3"
 tempfile = "3"
 # Grapheme segmentation tables define string semantics (length, get,
 # slice count clusters). This exact pin is generation G17 in
-# src/segment.rs; G16 is a frozen vendored copy at src/segment/g16/.
-# Bumping the pin rolls the newest generation: update Generation, the
-# tests in src/segment.rs, tests/lang/grapheme.lisp, tests/lang/unicode.lisp
-# and docs/strings.md together.
+# src/segment.rs, and src/segment/g17/ holds a copy of its tables. G16 is
+# a frozen vendored copy at src/segment/g16/. Bumping the pin rolls the
+# newest generation, by the steps src/segment.rs lists.
 unicode-segmentation = "=1.13.2"
 crossbeam-channel = "0.5"
 

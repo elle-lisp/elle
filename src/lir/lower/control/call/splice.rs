@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-22
 //! Lowering a spliced call: the args array the convention builds, consumes and reclaims, and the retain its native fall-through owes.
 //!
 //! docs/impl/region/mechanism.md
@@ -123,12 +123,6 @@ impl<'a> Lowerer<'a> {
 
         if is_tail {
             self.emit_pending_free_regions();
-            self.emit_alloc(|region| InstrRef::TailCallArrayMut {
-                region,
-                func: func_reg,
-                args: final_args,
-                args_region,
-            });
             // A spliced call moves nothing: the array holds one counted
             // reference per element and the callee mints its own, so every
             // release the frame owes past this frame replacement is an
@@ -136,10 +130,22 @@ impl<'a> Lowerer<'a> {
             // ownership move. Hence NO argument expressions in the exempt
             // set — a spliced argument was consumed into the array, and the
             // source the splice read is handed to no one. The callee's own
-            // region and this call's result placeholder still are.
+            // region and this call's result placeholder still are, so the
+            // call carries the two channels that run what the exemption
+            // keeps, as `lower_tail_call`'s does (docs/impl/region/relocate.md).
+            let operands = [final_args, func_reg];
+            let moves = self.tail_call_moves(&[], &operands, &Default::default());
+            let defer_callee_release = self.tail_callee_defers_release(func, &moves);
+            let arena_slots = self.stranded_arena_slots();
+            self.emit_alloc(|region| InstrRef::TailCallArrayMut {
+                region,
+                func: func_reg,
+                args: final_args,
+                args_region,
+                defer_callee_release,
+                deferred_release_slots: crate::lir::ArenaSlots::new(&arena_slots),
+            });
             if let Some(call_id) = self.current_hir_id {
-                let operands = [final_args, func_reg];
-                let moves = self.tail_call_moves(&[], &operands, &Default::default());
                 self.open_tail_exit_hoist(call_id, func, &[], moves);
             }
             // ReturnValue retain on the native-completion fall-through —

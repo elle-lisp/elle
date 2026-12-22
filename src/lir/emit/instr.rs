@@ -1,4 +1,4 @@
-// audited: 2026-12-20
+// audited: 2026-12-22
 //! The emitter's instruction dispatch: what each frozen instruction writes into the bytecode, and what it does to the simulated stack.
 //!
 //! docs/impl/bytecode.md
@@ -202,24 +202,7 @@ impl Emitter {
                 }
                 self.bytecode.emit_u16(args.len() as u16);
                 self.bytecode.emit_u32(region.get());
-                // Adopt-callee flag: 1 ⇒ the runtime releases the callee closure's
-                // region when the new activation completes (the dead-past-TailCall
-                // decref). See `InstrRef::TailCall::defer_callee_release`.
-                self.bytecode
-                    .emit_byte(if *defer_callee_release { 1 } else { 0 });
-                // The closure-cycle merged arenas this call strands: a count
-                // byte, then one u32 slot each. When the callee resolves to a
-                // closure at runtime the new activation adopts each slot's
-                // region; a native callee consumes none (the live scope-exit
-                // `DecrefRegion`s free the arenas). A dropped slot would leak
-                // its arena, so a count past a byte refuses the compile. See
-                // `InstrRef::TailCall::deferred_release_slots`.
-                let arenas = u8::try_from(deferred_release_slots.len())
-                    .expect("a tail call strands at most 255 merged arenas");
-                self.bytecode.emit_byte(arenas);
-                for slot in deferred_release_slots.iter() {
-                    self.bytecode.emit_u32(slot.get());
-                }
+                self.emit_tail_deferrals(*defer_callee_release, deferred_release_slots);
                 // The borrowed-argument stash slots, so a signal exit can
                 // consume the retains the fall-through block below would have
                 // (docs/impl/region/signalexit.md). A count byte then one u16
@@ -296,6 +279,30 @@ impl Emitter {
     fn ensure_call_operands(&mut self, args: &[Reg], func: Reg) {
         let operands: Vec<Reg> = args.iter().copied().chain([func]).collect();
         self.ensure_all_on_top(&operands);
+    }
+
+    /// A tail call's two release channels. First the callee flag: 1 ⇒ the
+    /// runtime releases the callee closure's region when the new activation
+    /// completes, the decref the frame replacement leaves dead. Then the
+    /// closure-cycle merged arenas the call strands: a count byte, then one u32
+    /// slot each. When the callee resolves to a closure at runtime the new
+    /// activation adopts each slot's region; a native callee consumes none, and
+    /// the live scope-exit `DecrefRegion`s free the arenas. A dropped slot would
+    /// leak its arena, so a count past a byte refuses the compile. See
+    /// `InstrRef::TailCall`.
+    pub(super) fn emit_tail_deferrals(
+        &mut self,
+        defer_callee_release: bool,
+        deferred_release_slots: &crate::lir::ArenaSlots<'_>,
+    ) {
+        self.bytecode
+            .emit_byte(if defer_callee_release { 1 } else { 0 });
+        let arenas = u8::try_from(deferred_release_slots.len())
+            .expect("a tail call strands at most 255 merged arenas");
+        self.bytecode.emit_byte(arenas);
+        for slot in deferred_release_slots.iter() {
+            self.bytecode.emit_u32(slot.get());
+        }
     }
 
     /// A call's offers as a count byte, then each offer's `Offer::code`

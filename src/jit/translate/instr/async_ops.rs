@@ -1,4 +1,4 @@
-// audited: 2026-11-28
+// audited: 2026-12-22
 //! Lowering the destructure, type-test, syntax-view, struct read and key-presence, and array-mut instructions, and the spliced calls.
 //!
 //! docs/impl/jit.md
@@ -296,7 +296,6 @@ impl<'a> FunctionTranslator<'a> {
                 // region_id, args_region)
                 let (rt, rp) = self.call_helper_call_array(
                     builder,
-                    self.helpers.call_array,
                     ft,
                     fp,
                     art,
@@ -304,6 +303,7 @@ impl<'a> FunctionTranslator<'a> {
                     vm,
                     region_id_const,
                     args_region_const,
+                    None,
                 )?;
                 self.def_var_pair(builder, dst.0, rt, rp);
             }
@@ -312,6 +312,8 @@ impl<'a> FunctionTranslator<'a> {
                 func,
                 args,
                 args_region,
+                defer_callee_release,
+                deferred_release_slots,
                 ..
             } => {
                 self.emit_charge(builder, Resumes::AtNode)?;
@@ -321,9 +323,12 @@ impl<'a> FunctionTranslator<'a> {
                     JitError::InvalidLir("TailCallArrayMut without vm pointer".to_string())
                 })?;
                 let args_region_const = builder.ins().iconst(I32, args_region.get() as i64);
+                // The releases this call strands past the frame replacement,
+                // handed on as a `TailCall` hands its own
+                // (docs/impl/region/relocate.md).
+                let defer = TailDeferrals::of(*defer_callee_release, *deferred_release_slots);
                 let (rt, rp) = self.call_helper_call_array(
                     builder,
-                    self.helpers.tail_call_array,
                     ft,
                     fp,
                     art,
@@ -331,6 +336,7 @@ impl<'a> FunctionTranslator<'a> {
                     vm,
                     region_id_const,
                     args_region_const,
+                    Some(defer),
                 )?;
                 self.emit_pop_then_return(builder, rt, rp)?;
                 return Ok(true);

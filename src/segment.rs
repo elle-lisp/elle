@@ -1,7 +1,7 @@
-// audited: 2026-12-05
+// audited: 2026-12-21
 //! Unicode grapheme segmentation: the vendored UAX #29 table generations and the `(unicode! …)` pre-scan.
 //!
-//! docs/strings.md
+//! docs/unicode.md
 //!
 //! String semantics — `length`, `get`, `slice`, iteration — count UAX #29
 //! extended grapheme clusters, so the segmentation tables are part of the
@@ -10,14 +10,21 @@
 //! whole life: text ports stash bytes split at cluster boundaries, so a
 //! mid-run table change would corrupt their framing.
 //!
-//! G17 is the crates.io `unicode-segmentation` dependency pinned in
-//! Cargo.toml. G16 is a frozen vendored copy under src/segment/g16/.
-//! Rolling the newest generation means bumping the Cargo pin, adding the
-//! previous tables as a new vendored module, extending [`Generation`],
-//! and updating the tests here, tests/lang/grapheme.lisp,
-//! tests/lang/unicode.lisp and docs/strings.md.
+//! G17 segments with the crates.io `unicode-segmentation` dependency pinned
+//! in Cargo.toml, and src/segment/g17/ copies its tables. G16 is a frozen
+//! vendored copy of the engine and its tables under src/segment/g16/.
+//! Rolling the newest generation means bumping the Cargo pin, vendoring the
+//! new release's tables as a new module, adding the previous release's
+//! engine beside its tables, extending [`Generation`] and the classes, and
+//! updating the tests here, tests/lang/grapheme.lisp,
+//! tests/lang/unicode.lisp, tests/lang/break-ranges.lisp and
+//! docs/unicode.md.
 
+mod classes;
 mod g16;
+mod g17;
+
+pub use classes::{break_ranges, BreakClass, ScalarRange};
 
 use crate::reader::read_syntax_all;
 use crate::syntax::SyntaxKind;
@@ -215,10 +222,8 @@ mod tests {
 
     /// The whole language defines string semantics in grapheme clusters,
     /// so each generation's table version is part of the language spec.
-    /// When this fails, a dependency bump changed the newest tables:
-    /// vendor the previous tables as a new generation and update
-    /// Generation, tests/lang/grapheme.lisp, tests/lang/unicode.lisp and
-    /// docs/strings.md together.
+    /// When this fails, a dependency bump changed the newest tables: roll
+    /// the generations by the steps this module's header lists.
     #[test]
     fn newest_matches_dep() {
         assert_eq!(Generation::G17.version(), (17, 0, 0));

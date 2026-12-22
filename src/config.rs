@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-21
 //! Two configurations: `Config` is set once at startup and read anywhere,
 //! `RuntimeConfig` rides on one VM and a running program may change it.
 //!
@@ -10,33 +10,8 @@ use std::sync::{Arc, OnceLock};
 
 static CONFIG: OnceLock<Config> = OnceLock::new();
 
-/// The cache directory a process takes when no `--cache=` names one
-/// (docs/config.md).
-fn default_cache_dir() -> Option<String> {
-    cache_dir_from(|name| std::env::var(name).ok(), &std::env::temp_dir())
-}
-
-/// The default cache directory, reading variables through `var` and taking
-/// `temp` as the platform temp directory: `ELLE_CACHE`, then
-/// `$XDG_CACHE_HOME/elle`, then `$HOME/.cache/elle`, then `temp/elle-cache`.
-///
-/// `None` only for an empty `ELLE_CACHE`. Every other empty variable counts as
-/// unset, so a lookup always ends at a directory.
-fn cache_dir_from(var: impl Fn(&str) -> Option<String>, temp: &std::path::Path) -> Option<String> {
-    use std::path::Path;
-    if let Some(v) = var("ELLE_CACHE") {
-        return if v.is_empty() { None } else { Some(v) };
-    }
-    let set = |name| var(name).filter(|v| !v.is_empty());
-    let dir = if let Some(xdg) = set("XDG_CACHE_HOME") {
-        Path::new(&xdg).join("elle")
-    } else if let Some(home) = set("HOME") {
-        Path::new(&home).join(".cache").join("elle")
-    } else {
-        temp.join("elle-cache")
-    };
-    Some(dir.to_string_lossy().into_owned())
-}
+mod cache;
+use cache::default_cache_dir;
 
 /// The defaults a read before [`init`] answers from. A separate cell, so
 /// reading early does not decide what [`init`] may install.
@@ -111,6 +86,12 @@ pub struct RuntimeConfig {
     /// How many non-tail closure calls may be in progress on one fiber before
     /// the next halts with `:stack-overflow` (`(vm/config :max-depth)`).
     pub max_depth: usize,
+    /// The seed a program's random cases start from (`(vm/config :seed)`),
+    /// or nil.
+    pub seed: Option<i64>,
+    /// The stored cases `check:assert` replays first, as JSON text
+    /// (`(vm/config :check-cases)`), or nil.
+    pub check_cases: Option<String>,
 }
 
 /// The depth cap a VM starts with: deep enough for any recursion a program
@@ -138,6 +119,8 @@ impl RuntimeConfig {
             debug_bytecode: bits & trace_bits::BYTECODE != 0,
             stats: config.stats,
             max_depth: DEFAULT_MAX_DEPTH,
+            seed: config.seed,
+            check_cases: config.check_cases.clone(),
         };
         rc.trace_cell.store(bits, Ordering::Relaxed);
         rc
@@ -171,6 +154,8 @@ impl Default for RuntimeConfig {
             debug_bytecode: false,
             stats: false,
             max_depth: DEFAULT_MAX_DEPTH,
+            seed: None,
+            check_cases: None,
         }
     }
 }
@@ -282,6 +267,14 @@ pub struct Config {
     /// Whether Cranelift verifies each function the JIT compiles, from
     /// `--jit-verify=` and the build (docs/impl/verifier.md).
     pub jit_verifier: JitVerifier,
+
+    /// The seed from `--seed=N`, which each VM starts its own from
+    /// (docs/config.md).
+    pub seed: Option<i64>,
+
+    /// The text of the file `--check-cases=PATH` names, read at startup, which
+    /// each VM starts its stored cases from (docs/config.md).
+    pub check_cases: Option<String>,
 }
 
 impl Default for Config {
@@ -314,6 +307,8 @@ impl Default for Config {
             version: false,
             test_runner: false,
             jit_verifier: JitVerifier::build_default(),
+            seed: None,
+            check_cases: None,
         }
     }
 }

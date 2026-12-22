@@ -1,6 +1,6 @@
 # The audit queue
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-20 -->
 
 Every file carries the day it last met the documentation policy, and the queue
 names what to read next by what a stale file costs.
@@ -96,6 +96,7 @@ all, which is the correct answer for a file whose staleness costs nothing.
 | `scripts/audit --counts` | the unstamped files, the files stamped before the policy date, and the files stamped with a deviation, as three counts |
 | `scripts/audit --sources` | every queued file that is not a document, one path per line |
 | `scripts/audit --documents` | every queued document, one path per line |
+| `scripts/audit --vendored PATH…` | each PATH that lies under a vendored directory, one per line |
 | `scripts/audit --root DIR` | treat DIR as the repository root |
 
 `make audit` runs the first form, and `make qa` runs `make audit` before its
@@ -136,6 +137,11 @@ is vendored, and nothing under it is queued. The licence is the signal because
 the tree already states it. A list of vendored paths inside the script would be
 a second copy of that fact, and it would go wrong the first time a dependency
 moved. The root's own licence covers the repository and exempts nothing.
+
+A vendored file is also not ours to format. The commit hook asks
+`scripts/audit --vendored` about each staged file before it runs a formatter,
+and leaves a file the answer names as its upstream wrote it. A formatter given
+one file never reads the `#[rustfmt::skip]` on the `mod` line that declares it.
 
 A generated file is exempt because nobody audits its content — its generator is
 the thing that gets audited. An `AGENTS.md` is exempt when it carries the

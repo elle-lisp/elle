@@ -57,8 +57,7 @@ the process, so a signal that a worker declares is registered in every thread:
         "the spawning thread sees the signal the worker declared")
 ```
 
-A worker inherits four things from the instance that spawns it, and nothing
-else:
+A worker inherits these from the instance that spawns it, and nothing else:
 
 | What | Why |
 |------|-----|
@@ -66,10 +65,11 @@ else:
 | The boot image the instance holds, if any | [Booting from an image](impl/image/boot.md) |
 | The Unicode generation | A program has one set of string semantics, whichever VM computes a length |
 | The primitives the host registered on the instance ([embedding](embedding.md)) | Code the worker compiles names what code compiled on the instance names |
+| The seed and the stored cases `vm/config` reads | [Configuration](config.md) |
 
-A worker passes each of the four on to the workers it spawns. A closure
-compiled on the instance already carries a host primitive it calls, so without
-the fourth a worker could call that primitive and could not name it in an
+A worker passes each on to the workers it spawns. A closure compiled on the
+instance already carries a host primitive it calls, so without the host's
+primitives a worker could call that primitive and could not name it in an
 `eval`.
 
 ### Two worker environments: `sys/spawn` vs `sys/spawn-vm`

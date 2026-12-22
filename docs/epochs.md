@@ -1,6 +1,6 @@
 # Epochs
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-21 -->
 
 Epochs are Elle's mechanism for making breaking changes to the language while
 preserving backwards compatibility. Each epoch is a numbered version of the
@@ -31,7 +31,7 @@ Epochs version the syntax. The peer declaration `(unicode! N)` versions the
 string semantics: it selects the Unicode segmentation generation the program
 runs under. Where `(elle/epoch N)` is consumed and rewrites the tree,
 `(unicode! N)` is checked by the analyzer and locks the table generation.
-See [`compile-time.md`](compile-time.md) and [`strings.md`](strings.md).
+See [`compile-time.md`](compile-time.md) and [`unicode.md`](unicode.md).
 
 ## What happens at compile time
 

@@ -1,32 +1,53 @@
-(elle/epoch 18)
-# audited: 2026-11-20
-## A case: the value a generator makes from one source, and whether the property passes, fails or skips on it.
-## docs/stdlib/check.md
-## docs/stdlib/check/overview.md
-## docs/stdlib/check/functions.md
-##
-## A case is a struct: the `:value` the generator made, `:skipped`,
-## `:failed-in`, which is `:generator`, `:property` or nil, the `:error` the
-## case raised, `:bits`, every bit its draws recorded, `:choices`, the choice
-## of each draw, `:record`, the source's record, and `:calls`, the log of each
-## function the case made. A case whose generator raised has no value. A case
-## keeps every bit of every draw: a draw reads its most significant bit first,
-## so a case without its trailing zeros would rank 512 of a 10-bit draw
-## simpler than 1.
+(elle/epoch 22)
+; audited: 2026-12-21
+;; A case: the value a generator makes from one source, and whether the property passes, fails or skips on it.
+;; docs/stdlib/check.md
+;; docs/stdlib/check/failure.md
+;; docs/stdlib/check/flaky.md
+;;
+;; A case is a struct: the `:value` the generator made, `:skipped`,
+;; `:failed-in`, which is `:generator`, `:property` or nil, the `:error` the
+;; case raised, `:kind`, which `same?` compares, `:marks`, what each
+;; :check/class signal of the case carried, or nil, `:choices`, the choice of
+;; each draw, `:record`, the source's record, and `:calls`, the log of each
+;; function the case made. A failing case also keeps the generator call spans
+;; as `:spans`. A case whose generator raised has no value.
 
 (fn []
   (defn finish [thunk]
-    "Run THUNK in a fiber that catches :check/skip and :error, and resume it
-     after each skip until it ends. [skipped? returned? v]: whether it
-     signalled :check/skip, whether it returned, and what it returned or
-     raised."
-    (let [f (fiber/new thunk |:check/skip :error|)
+    "Run THUNK in a fiber that catches :check/skip, :check/class and :error,
+     and resume it after each of the two signals until it ends. [skipped?
+     returned? v marks]: whether it
+     signalled :check/skip, whether it returned, what it returned or raised,
+     and what each :check/class signal carried, or nil when it sent none."
+    (let [f (fiber/new thunk |:check/skip :check/class :error|)
           @v (fiber/resume f)
-          @skipped false]
-      (while (fiber/signaled? f :check/skip)
-        (assign skipped true)
+          @skipped false
+          @marks nil]
+      (while (fiber/signaled? f |:check/skip :check/class|)
+        (if (fiber/signaled? f :check/class)
+          (assign marks (concat (or marks []) [v]))
+          (assign skipped true))
         (assign v (fiber/resume f)))
-      [skipped (= :dead (fiber/status f)) v]))
+      [skipped (= :dead (fiber/status f)) v marks]))
+
+  (defn kind [failed-in raised? err]
+    "What a case that failed in FAILED-IN shares with each case that is the
+     same failure, or nil when FAILED-IN is nil. RAISED? says whether the
+     case raised ERR. A message can hold the value of the case, so the kind
+     of an error struct holds its keywords alone, and the form of a failed
+     assertion."
+    (cond
+      (nil? failed-in) nil
+      (not raised?) [failed-in]
+      (and (struct? err) (get err :error))
+        [failed-in (get err :error) (get err :reason)
+         (when (= :failed-assertion (get err :error)) (get err :syntax))]
+      true [failed-in (type-of err)]))
+
+  (defn same? [a b]
+    "Whether the cases A and B both fail, and are the same failure."
+    (and (not (nil? (a :kind))) (= (a :kind) (b :kind))))
 
   (defn run-case [g prop src]
     "Make a value of G from SRC and test PROP on it. A case skips when G or
@@ -34,28 +55,43 @@
      generator when G raises, and in the property when PROP returns false or
      nil, or raises. :calls holds the log of each function made with SRC's
      draw, as it stood when the case ended."
-    (let* [[gen-skipped made? v] (finish (fn [] (g (src :draw))))
+    (let* [[gen-skipped made? v gen-marks] (finish (fn [] ((src :generate) g)))
            made? (and made? (not gen-skipped))
-           [prop-skipped held? result] (if made?
-                                         (finish (fn [] (prop v)))
-                                         [false true true])
+           [prop-skipped held? result prop-marks] (if made?
+                                                    (finish (fn [] (prop v)))
+                                                    [false true true nil])
            skipped (or gen-skipped prop-skipped)
-           record ((src :record))]
+           record ((src :record))
+           failed-in (cond
+                       skipped nil
+                       (not made?) :generator
+                       (or (not held?) (not result)) :property)
+           raised? (and failed-in (or (not made?) (not held?)))
+           err (cond
+                 (not raised?) nil
+                 made? result
+                 true v)]
       {:value (if made? v nil)
        :skipped skipped
-       :failed-in (cond
-                    skipped nil
-                    (not made?) :generator
-                    (or (not held?) (not result)) :property
-                    true nil)
-       :error (cond
-                skipped nil
-                (not made?) v
-                (not held?) result
-                true nil)
-       :bits (record :bits)
+       :failed-in failed-in
+       :spans (when failed-in ((src :spans)))
+       :error err
+       :kind (kind failed-in raised? err)
+       :marks (if (and gen-marks prop-marks)
+                (concat gen-marks prop-marks)
+                (or gen-marks prop-marks))
        :choices (record :choices)
        :record record
        :calls (record :calls)}))
 
-  {:run-case run-case})
+  (defn withholding [caps f]
+    "F, a function of one argument, run in a fiber that withholds the
+     capabilities of the set CAPS. A call that needs one does not run, and
+     its :capability-denied error is raised in F's place. Every other signal
+     passes through to the case, :check/skip and errors among them."
+    (fn [x]
+      (let [inner (fiber/new (fn [] (f x)) caps :deny caps)
+            v (fiber/resume inner)]
+        (if (= :dead (fiber/status inner)) v (error v)))))
+
+  {:run-case run-case :same? same? :withholding withholding})

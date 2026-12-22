@@ -1,183 +1,159 @@
-(elle/epoch 18)
-# audited: 2026-11-20
-## The search over phases of sources, and `run`, `assert`, `enumerate` and `sample` above it, each a search of one or two phases.
-## docs/stdlib/check.md
-## docs/stdlib/check/overview.md
-## docs/stdlib/check/replay.md
+(elle/epoch 22)
+; audited: 2026-12-22
+;; `run`, `assert`, `enumerate` and `sample`, each a search over phases of sources.
+;; docs/stdlib/check.md
+;; docs/stdlib/check/flaky.md
+;; docs/stdlib/check/store.md
 
-(fn [&named bits errors source random walk case shrink]
-  # ── options ───────────────────────────────────────────────────────────
-  (def defaults {:depth 4 :trials 100 :seed 0 :shrinks 1000})
-  (def known |:depth :trials :seed :skips :shrinks :bits :choices|)
+(fn
+  [&named errors options store source random walk case search shrink explain
+   pace]
+  ; ── run and assert ────────────────────────────────────────────────────
+  (def shrunk-keys [:failed-in :value :choices :minimal :error :calls])
 
-  (defn options [what given]
-    "The options GIVEN to WHAT, each one GIVEN lacks or holds as nil at its
-     default. :skips defaults to 10 * :trials, and :bits and :choices to nil.
-     Raise :argument-error for an option WHAT does not take, a bad value, or
-     both :bits and :choices."
-    (each k in (keys given)
-      (unless (contains? known k)
-        (errors:argument-error (string what ": unknown option " k
-                                       ", valid options are " known))))
-    (let* [present (from-pairs (filter (fn [[_ v]] (not (nil? v))) (pairs given)))
-           o (merge defaults present)
-           o (if (nil? (o :skips))
-               (put o :skips (* 10 (o :trials)))
-               o)]
-      (unless (or (nil? (o :bits)) (bits:bit-array? (o :bits)))
-        (errors:argument-error (string what
-                                       ": expected :bits to be an array of 0 "
-                                       "and 1, got " (o :bits))))
-      (unless (or (nil? (o :choices))
-                  (and (array? (o :choices))
-                       (all? (fn [c] (and (int? c) (>= c 0))) (o :choices))))
-        (errors:argument-error (string what
-                                       ": expected :choices to be an array of "
-                                       "integers of 0 or more, got "
-                                       (o :choices))))
-      (unless (or (nil? (o :bits)) (nil? (o :choices)))
-        (errors:argument-error (string what ": give :bits or :choices, not both")))
-      (unless (and (int? (o :shrinks)) (>= (o :shrinks) 0))
-        (errors:argument-error (string what
-                                       ": expected :shrinks to be an integer "
-                                       "of 0 or more, got " (o :shrinks))))
-      o))
-
-  # ── the search ────────────────────────────────────────────────────────
-  (defn phase [next &named trials skips]
-    "A phase of a search. NEXT is a function of the case before, nil for the
-     first, that answers the source of the next case, or nil when the phase
-     ends. The phase also ends once TRIALS cases pass, and gives up once
-     SKIPS cases skip. Nil sets no bound."
-    {:next next :trials trials :skips skips})
-
-  (defn replayed [make]
-    "The phase of the one case the source MAKE answers makes."
-    (phase (fn [previous] (when (nil? previous) (make)))))
-
-  (defn search [g prop phases]
-    "Test PROP on the cases of each phase in turn, until a case fails or a
-     phase gives up. A struct: the failing case as :failure, how many :cases
-     passed or failed, how many :skipped, and as :gave-up the skips of the
-     phase that gave up."
-    (var cases 0)
-    (var skipped 0)
-    (var failure nil)
-    (var gave-up nil)
-    (each p in phases
-      (let [@previous nil
-            @held 0
-            @skips 0
-            @done false]
-        (while (and (not done) (nil? failure) (nil? gave-up))
-          (let [src (unless (and (p :trials) (>= held (p :trials)))
-                      ((p :next) previous))]
-            (if (nil? src)
-              (assign done true)
-              (let [c (case:run-case g prop src)]
-                (assign previous c)
-                (if (c :skipped)
-                  (begin
-                    (assign skipped (+ skipped 1))
-                    (assign skips (+ skips 1))
-                    (when (and (p :skips) (>= skips (p :skips)))
-                      (assign gave-up skips)))
-                  (begin
-                    (assign cases (+ cases 1))
-                    (if (c :failed-in)
-                      (assign failure c)
-                      (assign held (+ held 1)))))))))))
-    {:failure failure :cases cases :skipped skipped :gave-up gave-up})
-
-  # ── run and assert ────────────────────────────────────────────────────
-  (def shrunk-keys [:failed-in :value :bits :choices :minimal :error :calls])
-
-  (defn run-with [g prop o]
-    "Run PROP on G's cases under the options O, as `run` does."
-    (let [found (search g prop
-                        (cond
-                          (o :bits)
-                            [(replayed (fn [] (source:replay (o :bits))))]
-                          (o :choices)
-                            [(replayed (fn []
-                                         (source:replay-choices (o :choices))))]
-                          true
-                            [(phase (walk:sources (o :depth)))
-                             (phase (random:sources (o :seed))
-                                    :trials (o :trials) :skips (o :skips))]))
-          tally {:cases (found :cases) :skipped (found :skipped)}
+  (defn run-with [g prop o &opt stored]
+    "Run PROP on G's cases under the options O, as `run` does. Unless O gives
+     :choices, first replay each choice sequence of STORED, then the case of
+     each example of O. Given :deny, G and PROP each run in a fiber that
+     withholds it. :origin names the phase the failing case came from:
+     :choices, :stored, :example, :enumeration or :random."
+    (let [caps (o :deny)
+          g (if caps (case:withholding caps g) g)
+          prop (if caps (case:withholding caps prop) prop)
+          phases (if (o :choices)
+                   [[:choices
+                     (search:replayed (fn [] (source:replay (o :choices))))]]
+                   [...(map (fn [[origin cases]] [origin (search:replays cases)])
+                            (filter (fn [[_ cases]] (not (empty? cases)))
+                                    [[:stored (or stored [])]
+                                     [:example (o :example-cases)]]))
+                    [:enumeration (search:phase (walk:sources (o :depth)))]
+                    [:random
+                     (search:phase (random:sources (o :seed) (o :trials))
+                                   :trials (o :trials) :skips (o :skips)
+                                   :counted true)]])
+          found (search:search g prop (map (fn [[_ phase]] phase) phases))
+          tally {:cases (found :cases)
+                 :skipped (found :skipped)
+                 :classes (found :classes)}
           failure (found :failure)]
       (cond
         (found :gave-up)
           (merge tally {:passed false :error (errors:gave-up "run" (o :skips))})
-        (nil? failure) (put tally :passed true)
+        (and (nil? failure) (empty? (found :uncovered)))
+          (put tally :passed true)
+        (nil? failure)
+          (merge tally
+                 {:passed false :error (errors:uncovered (found :uncovered))})
         true
-          (let [s (shrink:shrink g prop failure (o :shrinks))]
+          (let [s (shrink:shrink g prop failure (o :shrinks))
+                again (begin
+                        (pace:pause)
+                        (case:run-case g prop (source:replay (s :choices))))
+                free (explain:free g prop s (o :explain) (o :seed))]
             (merge (from-pairs (map (fn [k] [k (get s k)]) shrunk-keys))
-                   (merge tally {:passed false :original (failure :value)}))))))
+                   (merge tally
+                          {:passed false
+                           :original (failure :value)
+                           :origin (get (get phases (found :phase)) 0)
+                           :free free
+                           :flaky (not (case:same? again s))}))))))
 
   (defn run [g prop &keys given]
     "Test PROP on every case at :depth, then on random cases from :seed until
      :trials of them do not skip, and shrink the first case that fails,
      running at most :shrinks candidates. Give up when :skips random cases
-     skip. Given :bits, test the one case a replay of :bits makes instead, and
-     given :choices, the one case whose draws answer :choices.
-     The defaults are depth 4, 100 trials, seed 0, 10 * trials skips and 1000
-     shrinks."
-    (run-with g prop (options "run" given)))
+     skip. Given :choices, test the one case whose draws answer :choices
+     instead. Given :examples, first test the case of each example value.
+     Given :explain, vary each part of the shrunk case that many times at
+     random and once to its simplest value, and name each part whose value
+     does not matter as :free. Replay the shrunk case once more, and report
+     as :flaky whether it was another failure or none. Given :deny, run each
+     case's generator and property in a fiber that withholds that set of
+     capabilities.
+     The defaults are depth 4, 100 trials, the seed (vm/config :seed) holds
+     or 0, 10 * trials skips, 1000 shrinks and no explanation."
+    (run-with g prop (options:options "run" g prop given)))
 
   (defn check-assert [g prop &keys given]
     "Run PROP as `run` does. Return true when it holds. When `run` gave up,
      raise its :check-gave-up error. When PROP fails, raise :failed-assertion
-     naming the shrunk counterexample or what its generator raised, the calls
-     of the functions it made, and the seed or the replayed bits or choices.
-     The error's :bits holds the shrunk case's."
-    (let [o (options "assert" given)
-          r (run-with g prop o)]
+     naming the shrunk counterexample or what its generator raised, and the
+     calls of the functions it made. The message names where the case came
+     from: the seed, the depth of the enumeration, the replayed choices, a
+     stored case or an example. It ends with the shrunk case's choices as
+     :choices takes them, and the error's :choices holds them. :explain defaults to
+     10, and the message prints each free part as _. Without :choices, replay
+     first the stored cases of PROP's key, then the examples. Before raising,
+     report the shrunk case when it came from the flag's seed or the key has
+     stored cases."
+    (let [o (options:options "assert" g prop
+                             (if (nil? (get given :explain))
+                               (put given :explain 10)
+                               given))
+          key (store:key-of prop)
+          stored (if (o :choices) [] (store:cases-for key))
+          r (run-with g prop o stored)]
       (cond
         (r :passed) true
         (nil? (r :failed-in)) (error (r :error))
         true
           (let [what (if (= :generator (r :failed-in))
                        (string "check: the generator raises " (r :error))
-                       (string "check: the property fails on " (r :value)))
+                       (string "check: the property fails on "
+                               (explain:marked (r :value) (r :free))))
                 calls (if (empty? (r :calls))
                         ""
                         (string ", and its functions answered " (r :calls)))
-                whence (cond
-                         (o :bits) ", from the replayed bits"
-                         (o :choices) ", from the replayed choices"
-                         true (string ", from seed " (o :seed)))]
-            (error (errors:failed-assertion (string what calls whence) r
+                whence (case (r :origin)
+                         :choices ", from the replayed choices"
+                         :stored ", from a stored case"
+                         :example ", from an example"
+                         :enumeration
+                           (string ", from the enumeration at depth " (o :depth))
+                         (string ", from seed " (o :seed)))
+                replay (string "; replay it with :choices " (r :choices))]
+            (when (and key (not (o :choices))
+                       (or (not (empty? stored))
+                           (and (nil? (get given :seed)) (vm/config :seed))))
+              (store:report key (r :choices)))
+            (error (errors:failed-assertion (string what calls whence replay) r
                      (o :seed)))))))
 
-  # ── enumerate and sample ──────────────────────────────────────────────
+  ; ── enumerate and sample ──────────────────────────────────────────────
   (defn values-of [g phases]
     "The value of each case of G over PHASES, but for each case that skips,
      and the skips of a phase that gave up, or nil. Raise what G raises."
     (let [out @[]
-          found (search g
-                        (fn [v]
-                          (push out v)
-                          true) phases)]
+          found (search:search g
+                               (fn [v]
+                                 (push out v)
+                                 true) phases)]
       (when (found :failure)
         (error ((found :failure) :error)))
       [(freeze out) (found :gave-up)]))
 
   (defn enumerate [g depth]
     "The value of G for every choice sequence whose sum is at most DEPTH, in
-     the lexicographic order of the sequences, but for each case that skips."
-    (get (values-of g [(phase (walk:sources depth))]) 0))
+     the lexicographic order of the sequences, but for each case that skips.
+     Raise :argument-error when G is not a function or DEPTH is not a count."
+    (errors:expect-fn "enumerate" "g" g)
+    (errors:expect-count "enumerate" "depth" depth)
+    (get (values-of g [(search:phase (walk:sources depth))]) 0))
 
   (defn sample [g &named @seed @count]
-    "COUNT values of G drawn from random bits seeded with SEED, drawing past
+    "COUNT values of G drawn from random choices seeded with SEED, drawing past
      each case that skips. Raise :check-gave-up when 10 * COUNT cases skip.
-     The defaults are seed 0 and 100 values."
+     The defaults are seed 0 and 100 values. Raise :argument-error when G is
+     not a function, SEED is not an integer or COUNT is not a count."
     (default seed 0)
     (default count 100)
+    (errors:expect-fn "sample" "g" g)
+    (errors:expect (int? seed) "sample" ":seed to be an integer" seed)
+    (errors:expect-count "sample" ":count" count)
     (let [[out gave-up] (values-of g
-                                   [(phase (random:sources seed) :trials count
-                                      :skips (* 10 count))])]
+                                   [(search:phase (random:sources seed count)
+                                      :trials count :skips (* 10 count))])]
       (when gave-up (error (errors:gave-up "sample" gave-up)))
       out))
 

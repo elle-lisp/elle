@@ -1,4 +1,4 @@
-// audited: 2026-12-20
+// audited: 2026-12-22
 //! Encoding an `InstrRef` into a node, and a terminator into a block record, against the function's own tables.
 //!
 //! docs/impl/lir.md
@@ -139,6 +139,22 @@ pub(super) struct Scratch {
     words: Vec<u32>,
 }
 
+/// The flag bit of a tail call whose new activation takes its callee's release
+/// over.
+fn defer_flag(defer_callee_release: bool) -> u8 {
+    if defer_callee_release {
+        flag::DEFER_CALLEE
+    } else {
+        0
+    }
+}
+
+/// A counted list in the pool words: the count, then each word.
+fn push_list(w: &mut Vec<u32>, words: &[u32]) {
+    w.push(words.len() as u32);
+    w.extend_from_slice(words);
+}
+
 fn proof_flag(proof: OperandProof) -> u8 {
     match proof {
         OperandProof::Unproven => 0,
@@ -206,8 +222,7 @@ pub(super) fn node(t: &mut Tables, s: &mut Scratch, i: InstrRef<'_>, span: Span)
         } => {
             u.push(func);
             u.extend_from_slice(args);
-            w.push(moves.0.len() as u32);
-            w.extend_from_slice(moves.0);
+            push_list(w, moves.0);
             (Some(dst), 0, checked(arity_checked))
         }
         R::TailCall {
@@ -224,22 +239,17 @@ pub(super) fn node(t: &mut Tables, s: &mut Scratch, i: InstrRef<'_>, span: Span)
         } => {
             u.push(func);
             u.extend_from_slice(args);
-            w.push(deferred_release_slots.0.len() as u32);
-            w.extend_from_slice(deferred_release_slots.0);
-            w.push(borrowed_arg_slots.0.len() as u32);
-            w.extend_from_slice(borrowed_arg_slots.0);
-            w.push(late_mints.0.len() as u32);
-            w.extend_from_slice(late_mints.0);
-            w.push(moves.0.len() as u32);
-            w.extend_from_slice(moves.0);
-            let defer = if defer_callee_release {
-                flag::DEFER_CALLEE
-            } else {
-                0
-            };
+            push_list(w, deferred_release_slots.0);
+            push_list(w, borrowed_arg_slots.0);
+            push_list(w, late_mints.0);
+            push_list(w, moves.0);
             // Stored, though not a def: only the JIT's native-callee completion
             // path writes it.
-            (Some(dst), 0, checked(arity_checked) | defer)
+            (
+                Some(dst),
+                0,
+                checked(arity_checked) | defer_flag(defer_callee_release),
+            )
         }
         R::List {
             dst, head, tail, ..
@@ -368,10 +378,13 @@ pub(super) fn node(t: &mut Tables, s: &mut Scratch, i: InstrRef<'_>, span: Span)
             func,
             args,
             args_region,
+            defer_callee_release,
+            deferred_release_slots,
             ..
         } => {
             u.extend_from_slice(&[func, args]);
-            (None, args_region.get(), 0)
+            push_list(w, deferred_release_slots.0);
+            (None, args_region.get(), defer_flag(defer_callee_release))
         }
         R::IncrefRegion { region_id } | R::DecrefRegion { region_id } => (None, region_id.get(), 0),
         // Two stack slots share the one scalar: the postponed slot low, the

@@ -1,6 +1,6 @@
 # Value representation
 
-<!-- audited: 2026-12-12 -->
+<!-- audited: 2026-12-21 -->
 
 The tagged-union `Value`: its tags, its constructors, its accessors, and its
 equality, hashing and order.
@@ -13,8 +13,8 @@ A heap value has no `Value::*` constructor. It is built through
 [build.rs](../build.rs) or a primitive's `ctx`, which name the heap and the
 region it is born in.
 
-One traversal in [eq.rs](eq.rs) serves both equality relations, `identical?`
-and `=`, so the two cannot disagree about structure. A read of a mutable
+One traversal in [eq.rs](eq.rs) serves `=`, `identical?` and Rust's `==` on a
+`Value`, so no two of them disagree about structure. A read of a mutable
 container takes a guard or copies the value out
 ([accessors/stores.rs](accessors/stores.rs)), and only the funnels in
 [arena.rs](../arena.rs) write one ([mutable stores](../../../docs/impl/mutable.md)).

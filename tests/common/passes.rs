@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-21
 //! The `elle test` passes a suite target runs, read off `make --dry-run`.
 //!
 //! docs/testing.md
@@ -172,14 +172,16 @@ pub fn build_producer_files() -> BTreeSet<String> {
     out
 }
 
-/// The file whose claim needs a process of its own: it asserts that a program
-/// cannot change the JIT policy, which the in-process runner sets.
+/// The files whose claim needs a process of its own. config.lisp asserts that
+/// a program cannot change the JIT policy, which the in-process runner sets.
+/// compress-frees.lisp reads the resident set of its process, which
+/// in-process is the runner's, and the runner's own work moves it.
 #[allow(dead_code)]
-pub const CHARGE_SKIP: &str = "tests/impl/config.lisp";
+pub const CHARGE_SKIP: [&str; 2] = ["tests/impl/config.lisp", "tests/impl/compress-frees.lisp"];
 
 /// Every file whose charge on the runner's heap the charge pass reads: the
 /// language suite and the implementation files with no sidecar, less the
-/// producers and `CHARGE_SKIP` (docs/test-gauges.md).
+/// producers and the files of `CHARGE_SKIP` (docs/test-gauges.md).
 #[allow(dead_code)]
 pub fn charge_files() -> BTreeSet<String> {
     let root = super::repo_root();
@@ -191,7 +193,7 @@ pub fn charge_files() -> BTreeSet<String> {
                 .into_iter()
                 .filter(|f| !root.join(f.replace(".lisp", ".toml")).exists()),
         )
-        .filter(|f| !producers.contains(f) && f != CHARGE_SKIP)
+        .filter(|f| !producers.contains(f) && !CHARGE_SKIP.contains(&f.as_str()))
         .collect()
 }
 
