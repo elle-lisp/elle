@@ -2,6 +2,9 @@
 ; audited: 2026-12-21
 ; The runner's residue ledger, part 9 of 10: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
+["tests/cli/check-cases.lisp" :residue 0]
+["tests/cli/check-unicode.lisp" :residue 0]
+["tests/cli/seed.lisp" :residue 0]
 ["tests/impl/compress-frees.lisp" :residue 5 :note
  "a top-level each over the array range answers leaks it (#1617)"]
 ["tests/impl/region-splice-tail-release.lisp" :residue 0]
