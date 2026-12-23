@@ -27,6 +27,7 @@ holds how the module divides.
 | [edits.lisp](../../../lib/check/edits.lisp) | The shrinker's search for edits of several draws at once: joined, sorted and merged elements, a deleted index, swapped calls, a hoisted call, two draws lowered at a ratio, and a lowered draw with later draws deleted |
 | [shrink.lisp](../../../lib/check/shrink.lisp) | The shrinker: its steps, each a function of the case it holds and one draw, the sweeps that run them, and the candidates that ran |
 | [explain.lisp](../../../lib/check/explain.lisp) | The explanation of a shrunk case: each part varied by a splice, and the path of each part whose value does not matter |
+| [settings.lisp](../../../lib/check/settings.lisp) | The one read of `vm/config` that the options, the store and the runner share, which answers nil when [a fence](fence.md) refuses it |
 | [options.lisp](../../../lib/check/options.lisp) | The options `run` and `assert` take: each default, the checks that refuse a bad option with `:argument-error`, and the case of each example |
 | [store.lisp](../../../lib/check/store.lisp) | A property's key, the stored cases `(vm/config :check-cases)` names for it, and the line that reports a new case |
 | [classes.lisp](../../../lib/check/classes.lisp) | The [classes of cases](classes.md): `classify`, `cover` and the `:check/class` signal they emit, the count of each class over a search, and each cover the counted cases do not meet |
@@ -160,17 +161,21 @@ of one file build two values. A random source and a replay from two loads of
 (def explain
   ((import "std/check/explain") :source source :random random :case case
                                 :pace pace))
-(def options ((import "std/check/options") :errors errors :reflect reflect))
-(def store ((import "std/check/store")))
+(def settings ((import "std/check/settings")))
+(def options
+  ((import "std/check/options") :errors errors :reflect reflect
+                                :settings settings))
+(def store ((import "std/check/store") :settings settings))
 (def classes ((import "std/check/classes") :errors errors))
 (def search
   ((import "std/check/search") :source source :case case :classes classes
                                :pace pace))
 (def run
-  ((import "std/check/run") :errors errors :options options :store store
-                            :source source :random random :walk walk
-                            :case case :search search :shrink shrink
-                            :explain explain :pace pace))
+  ((import "std/check/run") :errors errors :settings settings
+                            :options options :store store :source source
+                            :random random :walk walk :case case
+                            :search search :shrink shrink :explain explain
+                            :pace pace))
 (assert (= [0 1 2] (run:enumerate (gen:int 0 9) 2)))
 (assert (= [(bytes) (bytes 0)] (run:enumerate (data:bytes 1) 1)))
 (assert (= [0.0] (run:enumerate (float:float) 0)))
