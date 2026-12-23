@@ -20,21 +20,28 @@
 (defn all-apart [pieces]
   (fold apart "" pieces))
 
-(def pieces (check:array-of (check:unicode 4) 5))
-(def pair-of (check:tuple (check:unicode 6) (check:unicode 6)))
+; Short pieces, because a seam is what these test and a long piece has one.
+(def piece (check:unicode 2 :min 1))
+(def pieces (check:array-of piece 6 :min 2))
+(def pair-of (check:tuple (check:unicode 3 :min 1) (check:unicode 3 :min 1)))
 
 ; ── every operation gives the pieces apart ────────────────────────────
 
 (defn putters-agree? [xs]
   "Whether each operation over the array XS answers what the fold answers."
   (let [want (all-apart xs)]
-    (check:cover 20 (not (= want (string/fuse ...xs))) :parted)
     (and (= want (string ...xs)) (= want (concat "" ...xs))
          (= want (freeze (concat @"" ...xs))) (= want (freeze (@string ...xs)))
          (= want (string/join xs "")) (= want (fold append "" xs)))))
-(check:assert pieces putters-agree? :trials 1000)
+(check:assert pieces
+              (fn [xs]
+                (check:cover 10 (not (= (all-apart xs) (string/fuse ...xs)))
+                             :parted)
+                (putters-agree? xs)) :trials 1000)
+(assert (putters-agree? ["\r" "" "\n"]) "an empty piece parts nothing")
+(assert (putters-agree? []) "and neither does none")
 
-(check:assert (check:tuple pieces (check:unicode 2))
+(check:assert (check:tuple pieces piece)
               (fn [[xs separator]]
                 (let [woven @[]]
                   (each x in xs
@@ -42,7 +49,7 @@
                     (push woven x))
                   (= (string/join xs separator) (all-apart woven)))) :trials 500)
 
-(check:assert (check:tuple (check:unicode 4) (check:int 0 5))
+(check:assert (check:tuple piece (check:int 0 5))
               (fn [[s n]]
                 (= (string/repeat s n) (all-apart (map (fn [_] s) (range n)))))
               :trials 500)
@@ -64,6 +71,7 @@
                 (let [graphemes (fn [s]
                                   (filter (fn [g] (not (= g joiner)))
                                     (->array s)))]
+                  (check:cover 5 (string/joins? a b) :parted)
                   (= (graphemes (concat a b))
                      (concat (graphemes a) (graphemes b))))) :trials 500)
 (check:assert (check:unicode 8)
@@ -72,7 +80,7 @@
                         (and (= s (concat (slice s 0 i) (slice s i)))
                              (= s (string (slice s 0 i) (slice s i)))))
                       (range (+ 1 (length s))))) :trials 500)
-(check:assert (check:tuple (check:unicode 4) (check:unicode 4) (check:unicode 4))
+(check:assert (check:tuple piece piece piece)
               (fn [[a b c]] (= (concat a (concat b c)) (concat (concat a b) c)))
               :trials 500)
 
