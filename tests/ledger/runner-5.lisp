@@ -44,6 +44,7 @@
 ["tests/lang/check-clusters.lisp" :objects 0]
 ["tests/lang/check-cover.lisp" :objects 0]
 ["tests/lang/check-data.lisp" :objects 0]
+["tests/lang/check-dependent.lisp" :objects 0]
 ["tests/lang/check-distinct.lisp" :objects 0]
 ["tests/lang/check-examples.lisp" :objects 0]
 ["tests/lang/check-explain.lisp" :objects 0]

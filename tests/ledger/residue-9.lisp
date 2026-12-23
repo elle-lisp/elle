@@ -8,6 +8,7 @@
 ["tests/impl/compress-frees.lisp" :residue 5 :note
  "a top-level each over the array range answers leaks it (#1617)"]
 ["tests/impl/region-splice-tail-release.lisp" :residue 0]
+["tests/lang/check-dependent.lisp" :residue 4591]
 ["tests/lang/check-lengths.lisp" :residue 217138]
 ["tests/lang/stdin-close.lisp" :residue 0]
 ["tests/lang/stdin-evspawn.lisp" :residue 0]
