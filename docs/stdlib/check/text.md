@@ -147,10 +147,11 @@ code that moves, cuts or joins text.
 
 `check:unicode` draws the count of code points, then each code point on its
 own: a kind, then a code point of the kind. Each kind above comes as often as
-any other, and U+2060 WORD JOINER comes one time in four. The joiner is the
-last choice, and draws nothing more. `reverse` keeps two graphemes apart with
-it ([strings](../../strings.md)). Code points join as they fall, so a string
-can hold fewer clusters than `n`.
+any other, and U+2060 WORD JOINER comes one time in four, because `reverse`
+keeps two graphemes apart with it ([strings](../../strings.md)). The joiner is
+the last choice, and draws a range and a place of one, so a case shrinks to a
+letter before a joiner. Code points join as they fall, so a string can hold
+fewer clusters than `n`.
 
 ```lisp
 (def check ((import "std/check")))
