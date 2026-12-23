@@ -12,6 +12,8 @@
 
 (def check ((import "std/check")))
 
+(include-file "check/helpers.lisp")
+
 (def g (check:int 0 1000))
 
 (defn yields-of [thunk]
@@ -44,12 +46,10 @@
 
 (defn below-2000 [n]
   (< n 2000))
-(let [at (meta/origin below-2000)
-      key (string (at :file) ":" (at :line) ":" (at :col))]
-  (vm/config-set :check-cases (json/serialize [{:origin key :choices [7]}]))
-  (assert (= 3 (yields-of (fn [] (check:assert g below-2000 :trials 10))))
-          "the stored cases of check:assert are a phase of their own")
-  (vm/config-set :check-cases nil))
+(stored [(key-of below-2000) [7]])
+(assert (= 3 (yields-of (fn [] (check:assert g below-2000 :trials 10))))
+        "the stored cases of check:assert are a phase of their own")
+(vm/config-set :check-cases nil)
 
 ; ── the shrinker yields before each sweep ─────────────────────────────
 ; No step shrinks the case [0], so the shrinker runs its three sweeps once,

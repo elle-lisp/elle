@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-13
+; audited: 2026-12-23
 ; std/check: check:assert replays the stored cases of its property's key before any other case.
 ; docs/stdlib/check/store.md
 ;
@@ -18,16 +18,6 @@
 (def digit (check:int 0 99))
 (defn below-50 [n]
   (< n 50))
-
-(defn key-of [f]
-  "The key of the property F: its origin, as file:line:col."
-  (let [at (meta/origin f)]
-    (string (at :file) ":" (at :line) ":" (at :col))))
-
-(defn stored [& cases]
-  "Hand std/check CASES, each a [key choices] pair."
-  (vm/config-set :check-cases (json/serialize
-                                (map (fn [[k cs]] {:origin k :choices cs}) cases))))
 
 (defn asserted [prop & opts]
   "What check:assert answers for PROP on one case of its own, or the error it

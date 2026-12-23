@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-21
+; audited: 2026-12-23
 ; std/check: a run tests the case of each example before the enumeration, and refuses a value its generator does not make.
 ; docs/stdlib/check/examples.md
 ;
@@ -125,18 +125,12 @@
   (assert (not (string/contains? (err :message) "seed")) "and no seed"))
 
 ; ── stored cases come first ───────────────────────────────────────────
-(defn key-of [f]
-  "The key of the property F: its origin, as file:line:col."
-  (let [at (meta/origin f)]
-    (string (at :file) ":" (at :line) ":" (at :col))))
-
 (def order @[])
 (defn noting [v]
   (push order v)
   (< v 8))
 
-(vm/config-set :check-cases (json/serialize
-                              [{:origin (key-of noting) :choices [6]}]))
+(stored [(key-of noting) [6]])
 (assert (= true (check:assert digit noting :examples [7] :depth 0 :trials 0))
         "assert passes on a stored case and an example")
 (assert (= [6 7 0] (freeze order))
@@ -144,8 +138,7 @@
 (let [err (raises (fn [] (check:assert digit noting :examples [9])))]
   (assert (string/contains? (err :message) "from an example")
           "an example that fails after a stored case that passes"))
-(vm/config-set :check-cases (json/serialize
-                              [{:origin (key-of noting) :choices [9]}]))
+(stored [(key-of noting) [9]])
 (let [err (raises (fn [] (check:assert digit noting :examples [9])))]
   (assert (string/contains? (err :message) "from a stored case")
           "a stored case that fails is not an example"))
