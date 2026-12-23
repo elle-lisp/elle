@@ -2,25 +2,18 @@
 ; audited: 2026-12-23
 ; reverse of a string undoes itself and keeps each grapheme whole, on text drawn to make its graphemes meet.
 ; docs/strings.md
-; docs/stdlib/check.md
+; docs/stdlib/check/text.md
 ;
 ; The trap: check:string draws mostly letters, and a reversal that forgets the
-; joiners a text already holds passes thousands of its cases. So `seams` draws
-; each break class as often as any other, and a joiner one time in four. The
+; joiners a text already holds passes thousands of its cases. check:unicode draws
+; code points that meet, and a joiner one time in four. The
 ; covers fail the run when the cases that tell such a reversal apart go away.
 
 (def check ((import "std/check")))
 
 (def joiner "\u{2060}")
 
-(def seams
-  (check:map string/from-codepoints
-             (check:array-of (check:one-of
-                               [(check:codepoint :cr :lf :control :extend :zwj
-                                  :spacing-mark :prepend :regional-indicator :l
-                                  :v :t :lv :lvt :extended-pictographic
-                                  :incb-consonant :incb-linker :other)
-                                (check:constant 0x2060)] :weights [3 1]) 8)))
+(def seams (check:unicode 8))
 
 (defn trade-places? [graphemes gap]
   "Whether two of GRAPHEMES, GAP places apart, would join the other way round."
