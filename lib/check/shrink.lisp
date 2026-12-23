@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-21
+; audited: 2026-12-23
 ;; The shrinker: steps that each propose simpler forms at one draw, and the sweeps that run them until none keeps a case.
 ;; docs/stdlib/check/shrink.md
 ;; docs/stdlib/check/overview.md
@@ -127,12 +127,28 @@
                         (when-let [probe (by 1)]
                           (or (least (- half 1) (fn [t] (by (- half t)))) probe)))))))))
 
+    (defn lower-and-delete [i d]
+      (edits:lower-and-delete (best :record) (best :spans) i d search attempt))
+    (defn merge-elements [i d]
+      (edits:merge-elements (best :record) i d search attempt))
+
     ; Try structural edits before lowering choices. Lower related choices
     ; before lowering single choices, which can discard the relation.
     (def structural
       [delete-runs combine-elements sort-elements swap-calls delete-draw])
     (def sweeps
       [[false [zero-block lower-equal lower-pair move]] [false [lower]]])
+    ; These have the most candidates on a long case, so they wait until no
+    ; other step keeps one, and a case they keep goes back to the others.
+    (def last-steps [merge-elements lower-and-delete])
+    (defn try-steps [steps i]
+      "The first case that one of STEPS answers at draw I of BEST, or nil."
+      (let [d (source:draw-at (best :record) i)]
+        (search steps (fn [step] (step i d)))))
+    (defn hold [kept]
+      "Hold KEPT when it is a case. Whether it is one."
+      (when kept (assign best kept))
+      (not (nil? kept)))
     (defn sweep [again steps]
       "Yield, then run STEPS at each draw of BEST, and keep the first case
        one answers. Whether any step kept a case."
@@ -140,23 +156,24 @@
       (var improved false)
       (var i 0)
       (while (and (not stopped) (< i (source:draw-count (best :record))))
-        (let [d (source:draw-at (best :record) i)
-              kept (search steps (fn [step] (step i d)))]
-          (when kept
-            (assign best kept)
-            (assign improved true))
-          (unless (and kept again) (assign i (+ i 1)))))
+        (let [kept? (hold (try-steps steps i))]
+          (when kept? (assign improved true))
+          (unless (and kept? again) (assign i (+ i 1)))))
       improved)
     (var improved true)
     (while (and improved (not stopped))
       (assign improved (sweep true structural))
-      (unless stopped
-        (let [kept (edits:hoist (best :record) (best :spans) search attempt)]
-          (when kept
-            (assign best kept)
-            (assign improved true))))
+      (when (and (not stopped)
+                 (hold (edits:hoist (best :record) (best :spans) search attempt)))
+        (assign improved true))
       (each [again steps] in sweeps
-        (when (and (not stopped) (sweep again steps)) (assign improved true))))
+        (when (and (not stopped) (sweep again steps)) (assign improved true)))
+      (unless (or improved stopped)
+        (pace:pause)
+        (assign
+          improved
+          (hold (search (range (source:draw-count (best :record)))
+                        (fn [i] (try-steps last-steps i)))))))
     (put best :minimal (not stopped)))
 
   {:shrink shrink})

@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-08
+; audited: 2026-12-23
 ;; The search for coordinated edits of repeated draws and generator calls.
 ;; docs/stdlib/check/overview.md
 ;; docs/stdlib/check/shrink.md
@@ -25,6 +25,10 @@
                      (= (a :bound) (b :bound)) (< combined (a :bound)))
             (form:joined-elements record i left right combined))))))
 
+  (defn single-draws? [elements]
+    "Whether each of ELEMENTS is one draw."
+    (all? (fn [[start end]] (= end (+ start 1))) elements))
+
   (defn combine-elements [record i d search attempt]
     (when (and (d :elements) (> (d :choice) 0))
       (let [elements (d :elements)
@@ -34,7 +38,7 @@
                       (when-let [candidate (joined record i elements j)]
                         (attempt candidate))))
             ; Only single-draw elements can each represent one index choice.
-            (when (all? (fn [[start end]] (= end (+ start 1))) elements)
+            (when (single-draws? elements)
               (search (range size)
                       (fn [j]
                         (when-let [candidate (form:reindexed record i elements j)]
@@ -86,7 +90,42 @@
             (search (range (+ start 1) end) from-start))))
       (search spans from-parent)))
 
+  (defn lower-and-delete [record calls i d search attempt]
+    "Lower D's choice by 1 without the draws of one later call, or by K
+     without K consecutive later draws, the largest K first."
+    (when (> (d :choice) 0)
+      (let [count (source:draw-count record)
+            after (+ i 1)
+            without (fn [k start end]
+                      (attempt (form:lowered-without record i k start end)))]
+        ; A call of one draw is also a run of one draw.
+        (or (search (filter (fn [[start end]]
+                              (and (>= start after) (> (- end start) 1)))
+                            (distinct calls))
+                    (fn [[start end]] (without 1 start end)))
+            (search (range (min (d :choice) (- count after)) 0 -1)
+                    (fn [k]
+                      (search (range after (+ (- count k) 1))
+                              (fn [start] (without k start (+ start k))))))))))
+
+  (defn merge-elements [record i d search attempt]
+    "Merge two neighboring elements of D's array into one whose choice is the
+     sum of theirs, or that sum plus 1, when the draw can answer it."
+    (let [elements (d :elements)]
+      (when (and elements (> (d :choice) 0) (single-draws? elements))
+        (search (range (- (length elements) 1))
+                (fn [j]
+                  (let [a (source:draw-at record (get (get elements j) 0))
+                        b (source:draw-at record (get (get elements (+ j 1)) 0))
+                        sum (+ (a :choice) (b :choice))]
+                    (search [sum (+ sum 1)]
+                            (fn [c]
+                              (when (< c (a :bound))
+                                (attempt (form:merged-elements record i j c)))))))))))
+
   {:combine-elements combine-elements
    :sort-elements sort-elements
    :swap-calls swap-calls
-   :hoist hoist})
+   :hoist hoist
+   :lower-and-delete lower-and-delete
+   :merge-elements merge-elements})

@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-11
+; audited: 2026-12-23
 ;; The form a case is kept in, its choices: the replay, which of two is simpler, and each edit the walk and the shrinker name by draw.
 ;; docs/stdlib/check/overview.md
 ;; docs/stdlib/check/shrink.md
@@ -59,13 +59,24 @@
      [first end]."
     (get ((source:draw-at record i) :elements) j))
 
+  (defn lowered-without [record i k start end]
+    "RECORD's form with draw I's choice K less, and without the draws from
+     START, a later draw, up to END."
+    (spliced (lowered record [i] k) start end []))
+
   (defn without-elements [record i from k]
     "RECORD's form without the K elements of draw I's array from element FROM
      on, and with draw I's choice K less."
-    (let [d (source:draw-at record i)
-          [start _] (element-span record i from)
+    (let [[start _] (element-span record i from)
           [_ end] (element-span record i (+ from k -1))]
-      (spliced (with-choice record i (- (d :choice) k)) start end [])))
+      (lowered-without record i k start end)))
+
+  (defn merged-elements [record i j c]
+    "RECORD's form with elements J and J + 1 of draw I's array, each one draw,
+     made one element of choice C, and with draw I's choice 1 less."
+    (let [[start _] (element-span record i j)
+          [_ end] (element-span record i (+ j 1))]
+      (spliced (lowered record [i] 1) start end [c])))
 
   (defn swapped [record [start middle] [_ end]]
     "RECORD's form with the draws of two neighboring spans, from START to
@@ -88,8 +99,7 @@
   (defn joined-elements [record i left right combined]
     "Join the contents of adjacent arrays at LEFT and RIGHT, with choice
      COMBINED for their length and one fewer element in the array at I."
-    (let [updated (with-choice record i
-                               (- ((source:draw-at record i) :choice) 1))]
+    (let [updated (lowered record [i] 1)]
       (spliced updated left (+ right 1)
                (concat [combined] (slice updated (+ left 1) right)))))
 
@@ -146,7 +156,9 @@
    :deletions deletions
    :with-choice with-choice
    :lowered lowered
+   :lowered-without lowered-without
    :without-elements without-elements
+   :merged-elements merged-elements
    :swapped swapped
    :moved moved
    :joined-elements joined-elements
