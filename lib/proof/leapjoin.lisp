@@ -1,17 +1,17 @@
-(elle/epoch 20)
-# audited: 2026-11-18
-## The leapjoin, which extends each source tuple with the values several relations agree on, and its six leapers.
-## docs/stdlib/proof/overview.md
-## docs/stdlib/proof.md
-##
-## A port of datafrog 2.0.1, src/treefrog.rs. Datafrog is Copyright (c) Frank
-## McSherry, The Rust Project Developers and the Datafrog Developers, and is
-## licensed under Apache-2.0 or MIT, at your option.
-##
-## A leaper is a struct whose `:leaper` names its kind. For each source tuple,
-## each leaper counts the values it would propose, and nil stands for a
-## leaper that proposes none of its own and only removes. The leaper with
-## the fewest proposes, and every other leaper removes from what it proposed.
+(elle/epoch 22)
+; audited: 2026-12-23
+;; The leapjoin, which extends each source tuple with the values several relations agree on, and its six leapers.
+;; docs/stdlib/proof/overview.md
+;; docs/stdlib/proof.md
+;;
+;; A port of datafrog 2.0.1, src/treefrog.rs. Datafrog is Copyright (c) Frank
+;; McSherry, The Rust Project Developers and the Datafrog Developers, and is
+;; licensed under Apache-2.0 or MIT, at your option.
+;;
+;; A leaper is a struct whose `:leaper` names its kind. For each source tuple,
+;; each leaper counts the values it would propose, and nil stands for a
+;; leaper that proposes none of its own and only removes. The leaper with
+;; the fewest proposes, and every other leaper removes from what it proposed.
 
 (fn [&named relation]
   (defn argument-error [message]
@@ -41,7 +41,7 @@
     "A leaper that keeps each value v for which (P t v) is truthy."
     {:leaper :value-filter :predicate p})
 
-  # ── what one leaper does with one tuple ───────────────────────────────
+  ; ── what one leaper does with one tuple ───────────────────────────────
   (defn key-range [r k]
     "The indices [start end] of the tuples of the relation R whose key is K."
     (let [xs (relation:elements r)
@@ -130,19 +130,20 @@
         (filter (fn [v] ((leaper :predicate) t v)) values)
       _ values))
 
-  # ── the leapjoin ──────────────────────────────────────────────────────
+  ; ── the leapjoin ──────────────────────────────────────────────────────
   (defn leapers-of [leapers]
     "LEAPERS as an array: one leaper, or an array of them."
     (if (array? leapers) leapers [leapers]))
 
   (defn check-proposer [leapers]
-    "Raise :argument-error unless one of LEAPERS proposes values: an
-     extend-with, or a filter-with, filter-anti or prefix-filter alone."
-    (let [kinds (map (fn [l] (l :leaper)) leapers)
-          alone (and (= 1 (length leapers))
-                     (has? |:filter-with :filter-anti :prefix-filter|
-                           (get kinds 0)))]
-      (unless (or alone (any? (fn [k] (= k :extend-with)) kinds))
+    "Raise :argument-error unless one of LEAPERS, one leaper or an array of
+     them, proposes values: an extend-with, or a filter-with, filter-anti or
+     prefix-filter alone."
+    (let [ls (leapers-of leapers)]
+      (unless (if (= 1 (length ls))
+                (has? |:extend-with :filter-with :filter-anti :prefix-filter|
+                      ((get ls 0) :leaper))
+                (any? (fn [l] (= :extend-with (l :leaper))) ls))
         (argument-error "leapjoin: no leaper proposes values; one must be an extend-with, or a filter that stands alone"))))
 
   (defn leapjoin-tuples [source leapers f]
@@ -152,7 +153,7 @@
           results @[]]
       (check-proposer ls)
       (if (and (= 1 (length ls)) (not= :extend-with ((get ls 0) :leaper)))
-        # A filter alone proposes nil once for each tuple it keeps.
+        ; A filter alone proposes nil once for each tuple it keeps.
         (each t in source
           (when (keeps? (get ls 0) t) (push results (f t nil))))
         (each t in source
@@ -187,5 +188,6 @@
    :filter-anti filter-anti
    :prefix-filter prefix-filter
    :value-filter value-filter
+   :check-proposer check-proposer
    :leapjoin leapjoin
    :leapjoin-tuples leapjoin-tuples})

@@ -1,14 +1,14 @@
-(elle/epoch 15)
-# audited: 2026-11-18
-## A Datalog engine: relations of sorted tuples, and variables that grow by rules until a fixpoint, after datafrog 2.0.1.
-## docs/stdlib/proof.md
-## docs/stdlib/proof/overview.md
-##
-## A port of datafrog 2.0.1. Datafrog is Copyright (c) Frank McSherry, The
-## Rust Project Developers and the Datafrog Developers, and is licensed under
-## Apache-2.0 or MIT, at your option.
-##
-## Loaded via: (def proof ((import "std/proof")))
+(elle/epoch 22)
+; audited: 2026-12-23
+;; A Datalog engine: relations of sorted tuples, and variables that grow by rules until a fixpoint, after datafrog 2.0.1.
+;; docs/stdlib/proof.md
+;; docs/stdlib/proof/overview.md
+;;
+;; A port of datafrog 2.0.1. Datafrog is Copyright (c) Frank McSherry, The
+;; Rust Project Developers and the Datafrog Developers, and is licensed under
+;; Apache-2.0 or MIT, at your option.
+;;
+;; Loaded via: (def proof ((import "std/proof")))
 
 (fn []
   (def relation ((import "std/proof/relation")))
@@ -18,8 +18,10 @@
   (defn from-leapjoin [out v leapers f]
     "Add (F t val) to OUT for each new tuple t of the variable V and each
      value val that LEAPERS agree on."
-    (variable:insert out
-                     (leapjoin:leapjoin-tuples (variable:recent v) leapers f)))
+    (let [new (variable:recent v)]
+      (if (empty? new)
+        (leapjoin:check-proposer leapers)
+        (variable:insert out (leapjoin:leapjoin-tuples new leapers f)))))
 
   {:relation relation:relation
    :elements relation:elements
