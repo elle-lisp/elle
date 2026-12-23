@@ -40,17 +40,20 @@
   (def explain
     ((import "std/check/explain") :source source :random random :case case
                                   :pace pace))
-  (def options ((import "std/check/options") :errors errors :reflect reflect))
-  (def store ((import "std/check/store")))
+  (def settings ((import "std/check/settings")))
+  (def options
+    ((import "std/check/options") :errors errors :reflect reflect
+                                  :settings settings))
+  (def store ((import "std/check/store") :settings settings))
   (def classes ((import "std/check/classes") :errors errors))
   (def search
     ((import "std/check/search") :source source :case case :classes classes
                                  :pace pace))
   (def runner
-    ((import "std/check/run") :errors errors :options options :store store
-                              :source source :random random :walk walk
-                              :case case :search search :shrink shrink
-                              :explain explain :pace pace))
+    ((import "std/check/run") :errors errors :settings settings :options options
+                              :store store :source source :random random
+                              :walk walk :case case :search search
+                              :shrink shrink :explain explain :pace pace))
 
   {:constant gen:constant
    :bool gen:bool

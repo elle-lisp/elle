@@ -1,13 +1,13 @@
 (elle/epoch 22)
-; audited: 2026-12-22
+; audited: 2026-12-23
 ;; `run`, `assert`, `enumerate` and `sample`, each a search over phases of sources.
 ;; docs/stdlib/check.md
 ;; docs/stdlib/check/flaky.md
 ;; docs/stdlib/check/store.md
 
 (fn
-  [&named errors options store source random walk case search shrink explain
-   pace]
+  [&named errors settings options store source random walk case search shrink
+   explain pace]
   ; ── run and assert ────────────────────────────────────────────────────
   (def shrunk-keys [:failed-in :value :choices :minimal :error :calls])
 
@@ -71,7 +71,7 @@
      as :flaky whether it was another failure or none. Given :deny, run each
      case's generator and property in a fiber that withholds that set of
      capabilities.
-     The defaults are depth 4, 100 trials, the seed (vm/config :seed) holds
+     The defaults are depth 4, 100 trials, the seed the setting :seed holds
      or 0, 10 * trials skips, 1000 shrinks and no explanation."
     (run-with g prop (options:options "run" g prop given)))
 
@@ -115,7 +115,8 @@
                 replay (string "; replay it with :choices " (r :choices))]
             (when (and key (not (o :choices))
                        (or (not (empty? stored))
-                           (and (nil? (get given :seed)) (vm/config :seed))))
+                           (and (nil? (get given :seed))
+                                (settings:setting :seed))))
               (store:report key (r :choices)))
             (error (errors:failed-assertion (string what calls whence replay) r
                      (o :seed)))))))

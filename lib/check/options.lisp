@@ -1,11 +1,11 @@
 (elle/epoch 22)
-; audited: 2026-12-21
+; audited: 2026-12-23
 ;; The options `run` and `assert` take: each default, the checks that refuse a bad option, and the case of each example.
 ;; docs/stdlib/check/arguments.md
 ;; docs/stdlib/check/examples.md
-;; docs/config.md
+;; docs/stdlib/check/fence.md
 
-(fn [&named errors reflect]
+(fn [&named errors reflect settings]
   (def defaults {:depth 4 :trials 100 :shrinks 1000 :explain 0})
   (def known
     |:depth :trials :seed :skips :shrinks :choices :examples :explain :deny|)
@@ -23,8 +23,9 @@
 
   (defn options [what g prop given]
     "The options GIVEN to WHAT, each one GIVEN lacks or holds as nil at its
-     default. :seed defaults to the seed (vm/config :seed) holds, or 0 when it
-     holds nil. :skips defaults to 10 * :trials, and :choices and :deny to nil.
+     default. :seed defaults to the seed the setting :seed holds, or 0 when it
+     holds nil, and a :seed in GIVEN reads no setting. :skips defaults to
+     10 * :trials, and :choices and :deny to nil.
      :example-cases holds the choices of the case of each value of :examples.
      Raise :argument-error when the generator G or the property PROP is not a
      function, for an option WHAT does not take, for a bad value, or for an
@@ -35,8 +36,11 @@
       (unless (contains? known k)
         (errors:argument-error (string what ": unknown option " k
                                        ", valid options are " known))))
-    (let [o (merge (put defaults :seed (or (vm/config :seed) 0))
-                   (from-pairs (filter (fn [[_ v]] (not (nil? v))) (pairs given))))]
+    (let [chosen (from-pairs (filter (fn [[_ v]] (not (nil? v))) (pairs given)))
+          seed (if (nil? (get chosen :seed))
+                 (or (settings:setting :seed) 0)
+                 (chosen :seed))
+          o (put (merge defaults chosen) :seed seed)]
       (errors:expect (or (nil? (o :choices))
                          (and (array? (o :choices))
                               (all? errors:count? (o :choices)))) what
