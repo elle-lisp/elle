@@ -1,12 +1,12 @@
-// audited: 2026-12-20
+// audited: 2026-12-23
 //! The string primitives: case, search, split, replace, trim, join, repeat, and the @string constructor.
 //!
 //! docs/strings.md
 //!
 //! `tests/lang/prim-string.lisp` pins them; the segmentation table's version
 //! pin is `newest_matches_dep` in src/segment.rs. The reads by byte offset
-//! live in `cursor`, and the writes that keep the graphemes in `write`, each
-//! with a table of its own.
+//! live in `cursor`, the writes that keep the graphemes in `write`, and what two
+//! graphemes do where they meet in `seam`.
 
 use crate::primitives::ctx::NativeCtx;
 use crate::primitives::def::{RegionEffect, RetType};
@@ -29,6 +29,7 @@ macro_rules! text {
 pub(crate) mod codepoints;
 pub(crate) mod cursor;
 mod ops;
+pub(crate) mod seam;
 pub(crate) mod write;
 pub(crate) use ops::*;
 

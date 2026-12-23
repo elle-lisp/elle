@@ -1,16 +1,13 @@
-// audited: 2026-12-05
-//! `put` on a string or @string, `insert`, `remove` and `popn` on an @string, and `string/joins?`: the writes that keep graphemes.
+// audited: 2026-12-23
+//! `put` on a string or @string, and `insert`, `remove` and `popn` on an @string: the writes that keep graphemes.
 //!
 //! docs/strings.md
 
 use super::cursor::with_text;
 use crate::primitives::access::resolve_index;
 use crate::primitives::ctx::NativeCtx;
-use crate::primitives::def::{RegionEffect, RetType};
 use crate::segment::{self, Generation};
-use crate::signals::Signal;
 use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_OK};
-use crate::value::types::Arity;
 use crate::value::Value;
 use std::ops::Range;
 
@@ -204,43 +201,4 @@ pub(crate) fn popn_string(ctx: &mut NativeCtx<'_>, string: Value, count: usize) 
     let span = grapheme_span_of(&string, len - count.min(len), count, gen);
     let removed = crate::value::arena::string_splice(ctx.heap_mut(), string, span, "");
     ctx.string_mut(removed)
-}
-
-/// True when `first`, the first code point of a value, joins the last
-/// grapheme of `text`. Each rule that joins reads the code point after the
-/// boundary and code points before it inside one grapheme, so the last
-/// grapheme alone is enough text to decide it.
-fn joins(text: &str, first: char, gen: Generation) -> bool {
-    let Some(last) = segment::graphemes(text, gen).next_back() else {
-        return false;
-    };
-    let mut pair = String::with_capacity(last.len() + first.len_utf8());
-    pair.push_str(last);
-    pair.push(first);
-    segment::grapheme_span(&pair, last.len(), gen).map(|(start, _)| start) != Some(last.len())
-}
-
-/// Whether the first grapheme of arg 1 joins the last grapheme of arg 0.
-pub(crate) fn prim_string_joins(ctx: &mut NativeCtx<'_>, args: &[Value]) -> (SignalBits, Value) {
-    with_text(ctx, &args[1], "string/joins?", |ctx, value| {
-        let first = value.chars().next();
-        with_text(ctx, &args[0], "string/joins?", |ctx, text| {
-            let gen = ctx.unicode_generation();
-            let joined = first.is_some_and(|c| joins(text, c, gen));
-            (SIG_OK, Value::bool(joined))
-        })
-    })
-}
-
-primitive! {
-    "string/joins?" => prim_string_joins {
-        ret: RetType::Bool,
-        signal: Signal::errors(),
-        arity: Arity::Exact(2),
-        doc: "True when the first grapheme of value joins the last grapheme of s, so that appending value would change that grapheme. Each side is a string or @string.",
-        params: &["s", "value"],
-        category: "string",
-        example: "(string/joins? \"\\r\" \"\\n\") #=> true",
-        effect: RegionEffect::Immediate,
-    }
 }

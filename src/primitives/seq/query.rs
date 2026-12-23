@@ -1,5 +1,5 @@
-// audited: 2026-12-05
-//! Read-only seq accessors: first, rest, last, nth, reverse, sort.
+// audited: 2026-12-23
+//! Read-only seq accessors: first, rest, last, nth, sort.
 //!
 //! These never mutate their argument in place (except `sort` of an @array,
 //! which is genuinely a query-shaped in-place sort kept here with its
@@ -221,42 +221,6 @@ pub fn seq_nth(val: &Value, n: i64, ctx: &mut NativeCtx) -> Result<Value, Value>
         return r;
     }
     Err(seq_type_error("nth", val, ctx))
-}
-
-/// Reverse a sequence (type-preserving).
-pub fn seq_reverse(val: &Value, ctx: &mut NativeCtx) -> Result<Value, Value> {
-    if val.is_empty_list() {
-        return Ok(Value::EMPTY_LIST);
-    }
-    if val.is_pair() {
-        let mut vec = val
-            .list_to_vec()
-            .map_err(|e| ctx.error("type-error", e.to_string()))?;
-        vec.reverse();
-        return Ok(ctx.list(vec));
-    }
-    if let Some(r) = with_array(val, |elems, m| {
-        let mut vec = elems.to_vec();
-        vec.reverse();
-        make_array(vec, m, ctx)
-    }) {
-        return Ok(r);
-    }
-    let gen = ctx.unicode_generation();
-    if let Some(r) = with_text(val, |s, m| {
-        let reversed: String = crate::segment::graphemes(s, gen).rev().collect();
-        make_string(reversed, m, ctx)
-    }) {
-        return Ok(r);
-    }
-    if let Some(r) = with_raw_bytes(val, |b, m| {
-        let mut vec = b.to_vec();
-        vec.reverse();
-        make_bytes(vec, m, ctx)
-    }) {
-        return Ok(r);
-    }
-    Err(seq_type_error("reverse", val, ctx))
 }
 
 /// Sort a sequence (type-preserving).
