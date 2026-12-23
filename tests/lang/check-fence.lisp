@@ -11,6 +11,10 @@
 ; The trap: check:assert reads the seed again when a property fails. A test
 ; of properties that pass never reaches that read. A native property has no
 ; key, so a test of the stored cases needs a closure.
+;
+; The trap: the first request a fiber raises after fiber/refuse stops at the
+; mediator, though its mask omits :io. So the mediator here names :io, and
+; raises each request again.
 
 (def check ((import "std/check")))
 
@@ -21,18 +25,20 @@
   (< n 50))
 
 (defn mediated [answer thunk]
-  "Run THUNK in a fiber that withholds :ambient and :inspect. ANSWER takes the
-   arguments of each denied call, and answers [:grant value] or [:refuse
-   error]. [outcome asked]: what protect answers for THUNK, and the primitive
-   and first argument of each denied call."
-  (let [f (fiber/new (fn [] (protect (thunk))) |:ambient :inspect :error|
+  "Run THUNK in a fiber that withholds :ambient and :inspect, and pass its :io
+   requests on. ANSWER takes the arguments of each denied call, and answers
+   [:grant value] or [:refuse error]. [outcome asked]: what protect answers
+   for THUNK, and the primitive and first argument of each denied call."
+  (let [f (fiber/new (fn [] (protect (thunk))) |:ambient :inspect :io :error|
                      :deny |:ambient :inspect|)
         asked @[]]
     (fiber/resume f)
     (while (= :paused (fiber/status f))
-      (let [{:primitive primitive :args args} (fiber/value f)]
-        (push asked [primitive (get args 0)])
-        (let [[how v] (answer args)]
+      (if (fiber/signaled? f :io)
+        (fiber/resume f (emit :io (fiber/value f)))
+        (let [{:primitive primitive :args args} (fiber/value f)
+              [how v] (answer args)]
+          (push asked [primitive (get args 0)])
           (if (= how :grant) (fiber/resume f v) (fiber/refuse f v)))))
     [(fiber/value f) (freeze asked)]))
 
