@@ -25,7 +25,7 @@ A count is an integer of 0 or more.
 | `check:unique`, `check:set-of` | `g` is a function, and `0 <= n <= max` |
 | `check:recursive` | `leaf` and `extend` are functions, `depth` is a count, and `extend` returns a function at each level |
 | `check:value` | `:depth` and `:size` are counts, and `:leaf` is nil or a function |
-| `check:string` | `0 <= n <= max` |
+| `check:string`, `check:unicode` | `0 <= n <= max` |
 | `check:codepoint` | each class is a keyword that `string/break-ranges` takes |
 | `check:keyword` | `1 <= n <= max` |
 | `(draw n edges)`, `(draw n edges :number)` | `n` is an integer from 1 to 2^62, and `edges` is nil or an array of choices from 0 to `n` less one |

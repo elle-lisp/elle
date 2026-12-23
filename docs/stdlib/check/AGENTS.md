@@ -21,5 +21,5 @@ Up: [..](../AGENTS.md)
 - [replay.md](replay.md) — **Replaying a case** `check:run` tests the one case that the choices of an earlier run make, and shrinks it when it fails.
 - [shrink.md](shrink.md) — **Shrinking a case** How `check:run` shrinks a failing case: which sequence is simpler, the steps, the cap, and when the result is minimal.
 - [store.md](store.md) — **Stored cases** `check:assert` replays the failing cases a store kept for its property before any other case, and reports each new one.
-- [text.md](text.md) — **Generators of text** Generators of strings, grapheme clusters, code points and keywords, with each string drawn cluster by cluster.
+- [text.md](text.md) — **Generators of text** Generators of strings, grapheme clusters, code points and keywords: a string drawn by cluster, or by code points that join as they fall.
 - [time.md](time.md) — **The time of a run** No option bounds the time of a run: a run yields to the scheduler at fixed places, so a timer around it ends it there.

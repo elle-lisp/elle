@@ -1,6 +1,6 @@
 # Reflecting a value
 
-<!-- audited: 2026-12-21 -->
+<!-- audited: 2026-12-23 -->
 
 `check:reflect` answers the choices that make a value, so a run replays and shrinks a value that no case of its own drew.
 
@@ -45,6 +45,7 @@ replays it, and the shrinker shrinks it
 | `check:recursive` | as its `check:one-of` at each level | `leaf` makes `v`, or a level at most `depth` deep does |
 | `check:float` | the choices of its fields, as [generators of data](data.md) lists them | `v` is a float, and one of the range when `check:float` took one |
 | `check:string` | the count of its clusters less `n`, then the draws of each cluster, as [generators of text](text.md) lists them | `v` is a string of `n` to `max` clusters |
+| `check:unicode` | the count of its code points less `n`, then the draws of each | `v` is a string of `n` to `max` code points |
 | `check:grapheme` | the draws of its cluster | `v` is a string of one cluster |
 | `check:codepoint` | the class, when it took more than one, then the draws of the code point | `v` is an integer that one of its classes holds |
 | `check:keyword` | the count of its letters less `n`, then one choice for each letter | `v` is a keyword of `n` to `max` letters from a to z |
@@ -54,7 +55,8 @@ replays it, and the shrinker shrinks it
 several. `check:one-of` takes its first generator that makes `v`, and
 `check:element` its first element, so each answers its smallest choice. The
 generators of text take the first kind that holds a code point: a letter
-answers `:ascii`, though `:other` holds it too.
+answers `:ascii`, though `:other` holds it too. In `check:unicode` the joiner
+answers its own choice, though `:control` holds it.
 
 `check:reflect` compares with `identical?` ([types](../../types.md)), so the
 case it answers makes `v` and no near value. A mutable container does not
