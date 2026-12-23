@@ -1,6 +1,6 @@
 (elle/epoch 22)
-; audited: 2026-12-03
-; Every spec document imports, every fence's claims hold, and every fence's source compiles to its function.
+; audited: 2026-12-23
+; Every fence of the spec documents that no group names holds its claims, and its source compiles to its function.
 ; docs/spec.md
 ;
 ; The counter-factual: `make doctest` only builds each document's module, so a
@@ -9,40 +9,7 @@
 ; no name, as an anonymous closure does, still compiles and passes its check,
 ; and the census, which no gate runs, stops on it for want of the function.
 
-; A document imports each document whose functions it calls, and the default
-; loader runs a module again at every import, so the tree would build its
-; documents thousands of times. This loader loads each path once, and its
-; answer calls the module's function once. A call with arguments, as std/proof
-; makes of its parts, is a parametric module's, and runs each time.
-(def loaded @{})
-
-(defn load-once [request]
-  "The module REQUEST names, loaded once per path. A module that is a function
-   answers as one that calls it the first time with no arguments and answers
-   that value after, and calls it anew with arguments."
-  (let [path (import/resolve (get request :spec) (get request :dir))]
-    (unless (has? loaded path)
-      (let [f (import/load request)
-            @called false
-            @value nil]
-        (put loaded path
-             (if (closure? f)
-               (fn [& args]
-                 (cond
-                   (nonempty? args) (f ...args)
-                   called value
-                   true
-                     (begin
-                       (assign value (f))
-                       (assign called true)
-                       value)))
-               f))))
-    (get loaded path)))
-
-(defn once [thunk]
-  "Run THUNK with each import it makes answered by load-once."
-  (parameterize ((*loader* load-once))
-    (thunk)))
+(def spec ((import "./spec/fences.lisp")))
 
 ; deferred calls its thunk at its own first call alone, under the loader in
 ; force where deferred ran. The counter-factual: a thunk called at once, at
@@ -60,27 +27,20 @@
 (later)
 (assert (= 1 calls) "deferred calls its thunk once")
 
-(defn document [file]
-  "The struct the spec document FILE answers, or nil for one that holds no fence."
-  (def [ok? m]
-    (once (fn [] (protect (import (string "../../docs/spec/" file))))))
-  (cond
-    ok? (once m)
-    (string/contains? (get m :message) "holds 0 forms") nil
-    (error m)))
+; Every document lies in one test file. A group's documents are in its own, and
+; the rest are here. The counter-factual: a group with no file, or a document
+; in two groups, is checked never or twice, and every file still passes.
+(def dir (path/parent (get (meta/location) :file)))
+(def grouped (mapcat (fn [[_ files]] files) (->array (pairs spec:groups))))
+(each name in (keys spec:groups)
+  (assert (file-exists? (path/join dir (string "spec-" (string name) ".lisp")))
+          (string "the group " name " has a test file")))
+(assert (= (length grouped) (length (set ...grouped)))
+        "no document lies in two groups")
+(assert (= (spec:documents) (sort (concat (spec:ungrouped) grouped)))
+        "the groups and the rest are every document")
 
-(def dir (path/join (path/parent (get (meta/location) :file)) "../../docs/spec"))
-
-(each file in (sort (file/ls dir))
-  (when (and (= "md" (path/extension file)) (not= file "AGENTS.md"))
-    (let [doc (document file)]
-      (unless (nil? doc)
-        (each fence in (get doc :fences)
-          (fence:check)
-          (when (string? fence:source)
-            (let [where (string file ":" fence:name)
-                  unit (compile/lir fence:source where)]
-              (assert (any? (fn [fun] (= (get fun :name) fence:name)) unit)
-                      (string where " defines a function of the fence's name")))))))))
+(assert (< 0 (spec:check-documents (spec:ungrouped)))
+        "the documents no group names hold a fence")
 
 (println "spec: ok")
