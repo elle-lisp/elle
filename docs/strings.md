@@ -112,12 +112,14 @@ Grapheme count and byte count differ for multi-byte characters:
 
 Strings put together keep their graphemes. `concat`, `append`, `string`,
 `@string`, `string/join`, `string/repeat` and `string/format` put a U+2060 WORD
-JOINER between two pieces that would join, as `reverse` does. Pieces cut from
-one string never join, so putting them together gives the string back.
+JOINER between two pieces that would join, as `reverse` does. `slice` cuts
+between graphemes, so putting its pieces together gives the string back.
 
 `string/fuse` puts values together as `string` does, but adds no joiner. Use it
 for text that arrives in pieces, because a chunk of a stream or a key press can
-hold part of a grapheme. `print`, `println`, `eprint` and `eprintln` write their
+hold part of a grapheme. Use it also to write a value into a format that
+another program reads, such as a header line or a path, because a joiner there
+changes the value. `print`, `println`, `eprint` and `eprintln` write their
 values this way. `@string` adds no joiner beside a bytes part, because two
 bytes parts can hold one code point.
 
@@ -131,6 +133,17 @@ bytes parts can hold one code point.
 (assert (= (concat (slice text 0 2) (slice text 2)) text) "a cut string comes back")
 (assert (= (string/fuse "\u{1F44D}" "\u{1F3FD}") "\u{1F44D}\u{1F3FD}")
         "a thumb and its skin tone make one grapheme")
+```
+
+`string/split` cuts at the bytes of its delimiter, and that cut can fall inside
+a grapheme. Put such pieces back with `string/fuse`.
+
+```lisp
+(def marked "a/\u{301}b")
+(def cut (string/split marked "/"))
+(assert (= cut ["a" "\u{301}b"]) "the mark that joined the / starts a piece")
+(assert (= (string/join cut "/") "a/\u{2060}\u{301}b") "join keeps it off the /")
+(assert (= (string/fuse ...(interpose "/" cut)) marked) "fuse gives it back")
 ```
 
 ## Search and test
