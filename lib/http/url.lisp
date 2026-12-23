@@ -23,6 +23,14 @@
       (string/starts-with? url "http://") ["http" (get url-schemes "http")]
       true nil))
 
+  (defn cut [s delimiter]
+    "Split s at its first delimiter into [before after]. With no delimiter in
+     s, before is s and after is nil."
+    (let [at (string/find s delimiter)]
+      (if (nil? at)
+        [s nil]
+        [(slice s 0 at) (slice s (inc at))])))
+
   (defn parse-url [url]
     "Parse an HTTP or HTTPS URL string into {:scheme :host :port :path :query}.
      Supports 'http' (default port 80) and 'https' (default port 443).
@@ -37,14 +45,14 @@
                 :message "unsupported scheme"}))
       (let* [[scheme info] picked
              tail (slice url info:prefix-len)
-             slash (string/find tail "/")
-             auth (if (nil? slash) tail (slice tail 0 slash))
-             path+query (if (nil? slash) "/" (slice tail slash))
-             colon (string/find auth ":")
-             host (if (nil? colon) auth (slice auth 0 colon))
-             port (if (nil? colon)
-                    info:default-port
-                    (parse-int (slice auth (inc colon))))]
+             ; Cut in this order: the text of a fragment may hold ? and /, and
+             ; the text of a query may hold / and : (RFC 3986).
+             [before-fragment _] (cut tail "#")
+             [before-query query] (cut before-fragment "?")
+             [auth after-slash] (cut before-query "/")
+             path (string "/" (or after-slash ""))
+             [host port-text] (cut auth ":")
+             port (if (nil? port-text) info:default-port (parse-int port-text))]
         (when (empty? tail)
           (error {:error :http-error
                   :reason :missing-host
@@ -55,10 +63,12 @@
                   :reason :empty-host
                   :url url
                   :message "empty host"}))
-        (let* [q-pos (string/find path+query "?")
-               path (if (nil? q-pos) path+query (slice path+query 0 q-pos))
-               query (if (nil? q-pos) nil (slice path+query (inc q-pos)))]
-          {:scheme scheme :host host :port port :path path :query query}))))
+        (unless (<= 0 port 65535)
+          (error {:error :http-error
+                  :reason :bad-port
+                  :url url
+                  :message "port is not in 0 to 65535"}))
+        {:scheme scheme :host host :port port :path path :query query})))
 
   ;; ── Query-string encoding ────────────────────────────────────────────
 
