@@ -15,6 +15,7 @@
 ["tests/lang/check-skip.lisp" :residue 9301]
 ["tests/lang/cli.lisp" :residue 31]
 ["tests/lang/closures.lisp" :residue 0]
+["tests/lang/color-distance.lisp" :residue 0]
 ["tests/lang/color.lisp" :residue 0]
 ["tests/lang/comparison.lisp" :residue 0]
 ["tests/lang/compile-analyze.lisp" :residue 0]
