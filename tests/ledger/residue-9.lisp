@@ -11,6 +11,7 @@
 ["tests/impl/region-splice-tail-release.lisp" :residue 0]
 ["tests/impl/reverse-string-linear.lisp" :residue 0]
 ["tests/lang/check-dependent.lisp" :residue 2297]
+["tests/lang/check-fence.lisp" :residue 1549]
 ["tests/lang/check-integers.lisp" :residue 126610]
 ["tests/lang/check-lengths.lisp" :residue 217326]
 ["tests/lang/check-ratio.lisp" :residue 0]
