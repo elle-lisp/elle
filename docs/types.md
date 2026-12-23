@@ -1,6 +1,6 @@
 # Types
 
-<!-- audited: 2026-12-21 -->
+<!-- audited: 2026-12-22 -->
 
 Elle values are 16-byte tagged unions. Every value carries a type keyword
 returned by `type-of` (alias: `type`).
@@ -195,14 +195,14 @@ depth, and reference types (closures, fibers) compare by identity.
 ### Keys and membership
 
 Sets, struct keys, `distinct`, `hash` and `compare` use a *key
-equivalence* rather than `=`. It agrees with `=` on numbers and on
-mutability: `1` and `1.0` are the same set element, and so are `[1]` and
-`@[1]`. It is reflexive for NaN (by bit pattern) and distinguishes `-0.0`
-from `0.0`, so a collection holding a NaN stays findable in a set that
-contains it.
+equivalence* rather than `=`. It agrees with `=` on every number but NaN, and
+on mutability: `1` and `1.0` are the same set element, and so are `-0.0` and
+`0`, and `[1]` and `@[1]`. It is reflexive for NaN (by bit pattern), so a
+collection holding a NaN stays findable in a set that contains it.
 
 ```lisp
 (assert (= (length (set 1 1.0)) 1))       ; coercion dedups
+(assert (= (length (set 0 0.0 -0.0)) 1))  ; every zero is one key
 (assert (has? (set nan) nan))             ; keys are NaN-reflexive
 (assert (= (hash [1 2]) (hash @[1 2])))   ; mutability is not part of a key
 (assert (= (hash (set 1 2)) (hash (apply set (range 1 3)))) "two sets built apart")
@@ -227,7 +227,7 @@ key, so the order distinguishes what the key equivalence distinguishes.
 ```lisp
 (assert (= -1 (compare 1 2)))
 (assert (= 0 (compare 1 1.0)) "numbers order by value")
-(assert (= -1 (compare -0.0 0.0)) "-0.0 orders before 0.0")
+(assert (= 0 (compare -0.0 0.0)) "the two zeros share one place")
 (assert (= 0 (compare [1] @[1])) "mutability is not part of the order")
 (assert (= -1 (compare [1 2] [1 3])) "arrays order element by element")
 (assert (= -1 (compare [1] [1 0])) "a prefix orders first")
@@ -253,8 +253,8 @@ Within a kind:
 
 - `false` orders before `true`.
 - Numbers order by value, under the coercion and the precision caveat that
-  `=` has, above. `-0.0` orders before `0.0`. Every NaN orders before every
-  other number, negative infinity included, whatever its sign bit.
+  `=` has, above, so `-0.0` and `0.0` share one place. Every NaN orders before
+  every other number, negative infinity included, whatever its sign bit.
 - Symbols and keywords order by their name hash. The order is the same in
   every run, and it has no alphabetical meaning.
 - Strings, byte sequences, arrays and lists order element by element, and a

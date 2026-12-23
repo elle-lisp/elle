@@ -1,4 +1,4 @@
-// audited: 2026-12-21
+// audited: 2026-12-22
 //! The equality and order primitives: numeric-aware `=`, coercion-free `identical?`, `compare` and `hash`.
 //!
 //! docs/types.md
@@ -87,7 +87,7 @@ primitive! {
     }
     "compare" => prim_compare {
         arity: Arity::Exact(2),
-        doc: "Compare two values under the one order of all values, the order sort, sets and struct keys use. Returns -1, 0 or 1. Values of two kinds order by kind; 0 means the two are the same key, so (compare 1 1.0) and (compare [1] @[1]) are 0, and -0.0 orders before 0.0. See docs/types.md.",
+        doc: "Compare two values under the one order of all values, the order sort, sets and struct keys use. Returns -1, 0 or 1. Values of two kinds order by kind; 0 means the two are the same key, so (compare 1 1.0), (compare -0.0 0.0) and (compare [1] @[1]) are 0. See docs/types.md.",
         params: &["a", "b"],
         category: "comparison",
         example: "(compare 1 2) #=> -1\n(compare [1 2] [1 2]) #=> 0\n(compare \"b\" \"a\") #=> 1",
@@ -96,7 +96,7 @@ primitive! {
     "hash" => prim_hash {
         signal: Signal::ambient(),
         arity: Arity::Exact(1),
-        doc: "Hash any value to an integer. Two values that are the same key hash alike: 1 and 1.0 share a hash, and so do [1] and @[1]. -0.0 and 0.0 do not.",
+        doc: "Hash any value to an integer. Two values that are the same key hash alike: 1 and 1.0 share a hash, and so do -0.0 and 0, and [1] and @[1].",
         params: &["value"],
         category: "comparison",
         example: "(hash 42) #=> <integer>\n(= (hash :foo) (hash :foo)) #=> true",
