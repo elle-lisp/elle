@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-22
+; audited: 2026-12-23
 ; http:parse-url drops a fragment, ends the host at a bare query, and refuses a port out of range.
 ; docs/stdlib/http.md
 ;
@@ -55,6 +55,7 @@
     (assert (= err:reason reason) (string url " names the reason"))
     (assert (= err:url url) (string url " is in the error"))))
 
+(check-refused "https://" :empty-host)
 (check-refused "https://?q=1" :empty-host)
 (check-refused "https://#section" :empty-host)
 
