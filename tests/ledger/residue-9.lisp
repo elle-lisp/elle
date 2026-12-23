@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-21
+; audited: 2026-12-24
 ; The runner's residue ledger, part 9 of 10: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/cli/check-cases.lisp" :residue 0]
@@ -9,6 +9,7 @@
  "a top-level each over the array range answers leaks it (#1617)"]
 ["tests/impl/proof-idle-rule.lisp" :residue 76]
 ["tests/impl/region-splice-tail-release.lisp" :residue 0]
+["tests/impl/reverse-string-linear.lisp" :residue 0]
 ["tests/lang/check-dependent.lisp" :residue 2297]
 ["tests/lang/check-integers.lisp" :residue 126610]
 ["tests/lang/check-lengths.lisp" :residue 217326]
@@ -135,6 +136,8 @@
 ["tests/lang/leek-taken.lisp" :residue 0]
 ["tests/lang/port-read-arrived.lisp" :residue 0]
 ["tests/lang/port-tty.lisp" :residue 0]
+["tests/lang/reverse-string.lisp" :residue 46942 :note
+ "each passing case of a search leaks its case (#1715)"]
 ["tests/lang/spec-calls.lisp" :residue 306]
 ["tests/lang/spec-faults.lisp" :residue 1451]
 ["tests/lang/spec-recursion.lisp" :residue 194]
