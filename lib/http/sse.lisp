@@ -11,6 +11,7 @@
 
 (fn [&named url transport wire chunked]
   (def parse-url url:parse-url)
+  (def request-target url:target)
   (def open-transport transport:open)
   (def t-exact transport:exact)
   (def t-read-line transport:read-line)
@@ -145,7 +146,8 @@
            user-headers (freeze (or headers {}))
            final-headers (merge with-id user-headers)
            t (open-transport url-parsed tls-opts)]
-      (write-request-line t "GET" url-parsed:path)
+      (write-request-line t "GET"
+                          (request-target url-parsed:path url-parsed:query))
       (write-headers t
                      (build-request-headers url-parsed:host final-headers nil
                        false))
@@ -229,7 +231,8 @@
                         t (open-transport url-parsed tls-opts)]
                    (defer
                      (protect (t-close t))
-                     (write-request-line t "POST" url-parsed:path)
+                     (write-request-line t "POST"
+                       (request-target url-parsed:path url-parsed:query))
                      (write-headers t
                                     (build-request-headers url-parsed:host
                                       final-headers body false))
