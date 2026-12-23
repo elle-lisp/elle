@@ -387,9 +387,8 @@ WASM_FULL_FILES = $(shell printf '%s\n' $(LANG_FILES) $(IMPL_FILES) | grep -v $(
 # Some suite files spend most of the runner's default budget on work the case
 # needs: the h2 families drive hundreds of requests or streams over one
 # session, region-jit-io-suspend-uaf reads 20000 lines to drive one function
-# hot, the two dashboards loop a shape under a heap gauge until each
-# interval converges, and spec.lisp checks every fence of the memory model's
-# Datalog documents on each tier. They fit the default on an idle box and have
+# hot, and the two dashboards loop a shape under a heap gauge until each
+# interval converges. They fit the default on an idle box and have
 # been killed at it on CI, where the runner is shared and slower. A killed file records
 # `timeout` and nothing else, so it reads as a flaky runner rather than as a
 # budget that was never wide enough.
@@ -409,8 +408,7 @@ WASM_FULL_FILES = $(shell printf '%s\n' $(LANG_FILES) $(IMPL_FILES) | grep -v $(
 # runner.
 WIDE_TIMEOUT_MS ?= 150000
 WIDE_FAMILIES   := h2-bidi- h2-load- h2-stream- h2-timeout- \
-                   region-jit-io-suspend-uaf.lisp oracle.lisp plumb.lisp \
-                   /spec.lisp
+                   region-jit-io-suspend-uaf.lisp oracle.lisp plumb.lisp
 WIDE_FLAGS      := --wide-timeout $(WIDE_TIMEOUT_MS) \
                    $(patsubst %,--wide %,$(WIDE_FAMILIES))
 

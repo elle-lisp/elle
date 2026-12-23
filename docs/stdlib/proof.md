@@ -1,6 +1,6 @@
 # proof
 
-<!-- audited: 2026-11-18 -->
+<!-- audited: 2026-12-23 -->
 
 A Datalog engine: relations of sorted tuples, and variables that grow by rules until a fixpoint, after datafrog 2.0.1.
 
@@ -52,7 +52,9 @@ A tuple added to a variable is new for one round, and then it is stable.
 holds new tuples, so a loop over it runs the rules until nothing new
 appears. A rule reads only what is new. A join pairs the new tuples of each
 input with every tuple of the other, and the other rules read the new tuples
-of their variable. So each combination of tuples meets once.
+of their variable. So each combination of tuples meets once. A rule whose
+inputs hold no new tuple ends at once, at a cost that does not depend on how
+many tuples they hold.
 
 | Call | Adds to the variable `out` |
 |------|----------------------------|

@@ -1,11 +1,11 @@
-(elle/epoch 15)
-# audited: 2026-11-18
-# std/proof: the leapjoin over a relation and over a variable, and each of its six leapers.
-# docs/stdlib/proof.md
-#
-# The counter-factual: a leaper that filters is given no value to propose, so
-# a leapjoin of filters alone has nothing to intersect. It raises, or it
-# proposes once for each tuple it keeps. The last section pins which.
+(elle/epoch 22)
+; audited: 2026-12-23
+; std/proof: the leapjoin over a relation and over a variable, and each of its six leapers.
+; docs/stdlib/proof.md
+;
+; The counter-factual: a leaper that filters is given no value to propose, so
+; a leapjoin of filters alone has nothing to intersect. It raises, or it
+; proposes once for each tuple it keeps. The last section pins which.
 
 (def proof ((import "std/proof")))
 
@@ -17,7 +17,7 @@
   (let [[ok? err] (protect (thunk))]
     (and (not ok?) (= :argument-error (get err :error)))))
 
-# ── leapjoin over a relation ──────────────────────────────────────────
+; ── leapjoin over a relation ──────────────────────────────────────────
 (defn self [t]
   t)
 
@@ -60,7 +60,7 @@
                   (proof:prefix-filter (fn [t] false))]))
         "a leapjoin that keeps no tuple is empty")
 
-# A leaper that filters, standing alone, proposes nil once for a kept tuple.
+; A leaper that filters, standing alone, proposes nil once for a kept tuple.
 (def pairs-a (proof:relation [[1 2] [3 4] [5 6]]))
 (def pairs-b (proof:relation [[3 4] [5 6] [7 8]]))
 
@@ -77,7 +77,7 @@
 (assert (= [[[3 4] nil] [[5 6] nil]] (alone [(proof:filter-with pairs-b self)]))
         "an array of one leaper is that leaper alone")
 
-# One of the leapers must propose values.
+; One of the leapers must propose values.
 (each [name leapers] in [["extend-anti alone" (proof:extend-anti ones self)]
                          ["value-filter alone"
                           (proof:value-filter (fn [t v] true))]
@@ -94,11 +94,17 @@
   (assert (raises-argument-error? (fn []
                                     (proof:leapjoin (proof:relation []) leapers
                                       (fn [t v] [t v]))))
-          (string "also over an empty source: " name)))
+          (string "also over an empty source: " name))
+  (assert (raises-argument-error? (fn []
+                                    (let [it (proof:iteration)
+                                          v (proof:variable it "v")]
+                                      (proof:from-leapjoin v v leapers
+                                        (fn [t v] [t v])))))
+          (string "and over a variable with nothing new: " name)))
 
-# ── leapjoin over a variable ──────────────────────────────────────────
-# datafrog's leapjoin_from_extend: a leapjoin reads the tuples an extend
-# added before the first round.
+; ── leapjoin over a variable ──────────────────────────────────────────
+; datafrog's leapjoin_from_extend: a leapjoin reads the tuples an extend
+; added before the first round.
 (let [doubles (proof:relation (map (fn [i] [i (* 2 i)]) (range 10)))
       it (proof:iteration)
       v (proof:variable it "v")]

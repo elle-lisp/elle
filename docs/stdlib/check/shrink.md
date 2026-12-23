@@ -1,6 +1,6 @@
 # Shrinking a case
 
-<!-- audited: 2026-12-21 -->
+<!-- audited: 2026-12-23 -->
 
 How `check:run` shrinks a failing case: which sequence is simpler, the steps, the cap, and when the result is minimal.
 
@@ -30,6 +30,8 @@ The shrinker runs a candidate only when it is simpler than the case it keeps.
 | Lower two choices | the choices of one draw and a later one, each less one amount |
 | Move between choices | an even amount from the choice of one draw to the choice of a later draw of the same bound; the later choice stops at the bound less one |
 | Lower a choice | the choice of one draw, to a smaller one |
+| Lower and delete | the choice of one draw, `k` less, with `k` consecutive later draws deleted; or that choice 1 less, with the draws of one later generator call deleted |
+| Merge elements | two neighboring elements of an array whose elements are each one draw, made one element whose choice is the sum of both choices, or that sum plus 1; the array's length is chosen one less |
 
 A draw of bound 1 always answers 0, so deleting it would only move each later
 choice to the draw before, as deleting the next draw does.
@@ -38,6 +40,11 @@ A move takes an even amount because the choices of `check:int` alternate
 between a positive and a negative value across 0. An even amount keeps the sign
 of both values. The later choice stops at its bound less one, which names the
 last value of its draw.
+
+Lowering and deleting tries each `k` at each later place, so a long case has many
+candidates. That step and the merge therefore run last, at a case that every
+other step leaves as it is. When one of them keeps a candidate, every step runs
+again.
 
 ## The cap
 
@@ -105,4 +112,56 @@ move. Lowering -800 alone passes, and so does lowering both:
 (defn above? [[a b]] (> (+ a b) -1500))
 (def r (check:run pair above? :choices [1600 1400]))
 (assert (= [[-800 -700] [-500 -1000]] [(r :original) (r :value)]))
+```
+
+## A draw that decides later draws
+
+A generator can draw a count first, and then draw as many values as the count
+says. Deleting a value alone leaves the count too high, and lowering the count
+alone drops the last value. Lowering and deleting does both, so any value can
+go:
+
+```lisp
+(def check ((import "std/check")))
+(def counted
+  (check:bind (check:int 1 9)
+              (fn [n] (check:array-of (check:int 0 99) n :min n))))
+(defn small? [xs] (all? (fn [x] (< x 50)) xs))
+(def r (check:run counted small? :choices [2 0 0 0 70]))
+(assert (= [[0 0 70] [50]] [(r :original) (r :value)]))
+```
+
+A counted value can take several draws. The deletion of a whole generator call
+removes such a value while its count falls by 1:
+
+```lisp
+(def check ((import "std/check")))
+(def row (check:tuple (check:int 0 9) (check:int 0 9)))
+(def rows (check:bind (check:int 1 4) (fn [n] (check:array-of row n :min n))))
+(defn low? [rs] (all? (fn [[_ b]] (< b 5)) rs))
+(def r (check:run rows low? :choices [1 0 0 0 0 7]))
+(assert (= [[[0 0] [0 7]] [[0 5]]] [(r :original) (r :value)]))
+```
+
+## Values that share a sum
+
+A case can fail only while the sum of its values stays high. Deleting 1 from
+`[1 999]` lowers the sum, and a move of an even amount cannot empty a choice of
+1. The merge makes one element of both and keeps their sum.
+
+When the range of `check:int` crosses 0, the choice of a positive `v` is
+`2v - 1`. So the choice of the sum of two positive values is the sum of their
+choices plus 1. For two negative values, or in a range that starts at 0, it is
+the sum of their choices. The merge tries both, and skips a sum at or past the
+bound of the draw.
+
+```lisp
+(def check ((import "std/check")))
+(defn under? [xs] (< (fold + 0 xs) 1000))
+(def signed (check:array-of (check:int -5000 5000) 4))
+(def r (check:run signed under? :examples [[1 999]] :depth 0))
+(assert (= [[1 999] [1000]] [(r :original) (r :value)]))
+(def positive (check:array-of (check:int 0 5000) 4))
+(def p (check:run positive under? :examples [[1 999]] :depth 0))
+(assert (= [[1 999] [1000]] [(p :original) (p :value)]))
 ```
