@@ -1,6 +1,6 @@
 # http
 
-<!-- audited: 2026-12-22 -->
+<!-- audited: 2026-12-23 -->
 
 HTTP/1.1 client and server over TCP in pure Elle, with HTTPS and compression as opt-in module arguments.
 
@@ -99,25 +99,13 @@ and `Content-Length` counts its bytes:
            "2"))
 ```
 
-`http:parse-url` answers the URL shape. A URL's fragment stays with the client
-(RFC 9110), so the parser drops it and the struct has no key for it. The host
-ends at the first `/` or `?`, and a URL with no path has the path `/`:
+`http:parse-url` answers the URL shape. [url](url.md) owns how a URL divides and
+the reasons a URL is refused, each of which signals `:http-error` here:
 
 ```lisp
 (assert (= (http:parse-url "http://example.com/foo?page=1#top")
            {:scheme "http" :host "example.com" :port 80 :path "/foo"
             :query "page=1"}))
-(assert (= (http:parse-url "http://example.com?page=1")
-           {:scheme "http" :host "example.com" :port 80 :path "/"
-            :query "page=1"}))
-```
-
-A port outside 0 to 65535 signals `:http-error` with `:reason :bad-port`:
-
-```lisp
-(let [[ok? err] (protect (http:parse-url "http://example.com:99999/"))]
-  (assert (not ok?) "no such port")
-  (assert (= err:reason :bad-port)))
 ```
 
 Server-sent events ride the chunked path: `sse-response` sets

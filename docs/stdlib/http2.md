@@ -1,6 +1,6 @@
 # http2
 
-<!-- audited: 2026-12-04 -->
+<!-- audited: 2026-12-23 -->
 
 HTTP/2 client and server (RFC 9113 + RFC 7541), over TLS with ALPN or as cleartext h2c.
 
@@ -40,6 +40,15 @@ over that offer, so an `:alpn` in it replaces the offer.
   :conn-flow :write-queue :reader-fiber :writer-fiber :closed?
   :goaway-recvd? :last-stream-id :settings-ack-latch :pending-conn-wu
   :wu-threshold :expecting-continuation-sid}
+```
+
+`http2:parse-url` takes an `http` or `https` URL, and [url](url.md) owns the
+struct it answers. A URL it refuses signals `:h2-error`:
+
+```lisp
+(assert (= (http2:parse-url "https://example.com?page=1#top")
+           {:scheme "https" :host "example.com" :port 443 :path "/"
+            :query "page=1"}))
 ```
 
 ## Running tests

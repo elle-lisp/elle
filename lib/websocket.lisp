@@ -48,7 +48,9 @@
   ;; ── URL parsing ─────────────────────────────────────────────────────
 
   (defn ws-parse-url [url]
-    "Parse a WebSocket URL. Supports ws:// and wss://."
+    "Parse a ws:// or wss:// URL into {:scheme :host :port :path :query}, as
+     docs/stdlib/url.md says. RFC 6455 forbids a fragment in one, so a '#'
+     signals :ws-error with :reason :fragment."
     (let* [is-wss (string/starts-with? url "wss://")
            is-ws (string/starts-with? url "ws://")
            _ (when (not (or is-wss is-ws))

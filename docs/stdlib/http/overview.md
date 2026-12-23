@@ -1,6 +1,6 @@
 # http
 
-<!-- audited: 2026-12-02 -->
+<!-- audited: 2026-12-23 -->
 
 The submodules behind [http.lisp](../../../lib/http.lisp): URLs, transports, the wire format, chunked bodies and server-sent events.
 
@@ -10,7 +10,7 @@ how the module divides. Each file's header says what it exports, and
 
 | File | Purpose |
 |------|---------|
-| [url.lisp](../../../lib/http/url.lisp) | URL parsing and query-string encoding |
+| [url.lisp](../../../lib/http/url.lisp) | The `http` and `https` schemes over the parser in [url](../url.md), and query-string encoding |
 | [transport.lisp](../../../lib/http/transport.lisp) | The TCP and TLS transports, each a framer and a gather from [framing](../framing.md) over its connection, that every wire helper reads and writes |
 | [chunked.lisp](../../../lib/http/chunked.lisp) | Chunked transfer encoding, read and write |
 | [wire.lisp](../../../lib/http/wire.lisp) | Header lines, request and status lines, bodies as bytes, reason phrases |
