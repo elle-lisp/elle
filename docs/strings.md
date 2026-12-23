@@ -1,6 +1,6 @@
 # Strings
 
-<!-- audited: 2026-12-21 -->
+<!-- audited: 2026-12-23 -->
 
 Strings are immutable sequences of grapheme clusters. All string operations
 use the `string/` prefix. `@"..."` creates a mutable string.
@@ -214,6 +214,26 @@ combining mark that either appends joins the grapheme before it.
 (assert (not (string/joins? "🇺🇸" "🇫")) "a whole flag takes no indicator")
 (assert (not (string/joins? "" "\u{301}")) "nothing joins an empty string")
 (assert (= (length (concat "e" "\u{301}")) 1) "concat joins text as it comes")
+```
+
+## Reversal
+
+`reverse` of a string or an `@string` answers its graphemes in the opposite
+order, each one whole. No text makes it raise, and reversing twice gives back
+the string.
+
+Two graphemes that change places can join, as a CR does when it lands before an
+LF. `reverse` puts U+2060 WORD JOINER between them, an invisible character with
+a grapheme boundary on each side. When a joiner already keeps two such
+graphemes apart, `reverse` drops it. Neighbors that do not join get no joiner.
+
+```lisp
+(assert (= (reverse "ab👋🏽🇺🇸") "🇺🇸👋🏽ba") "each grapheme stays whole")
+(def crossed (reverse "a\n\r"))
+(assert (= crossed "\r\u{2060}\na") "a joiner keeps the CR from the LF")
+(assert (= (reverse crossed) "a\n\r") "reversing again drops the joiner")
+(assert (= (reverse "\n\u{2060}\r") "\r\u{2060}\u{2060}\n")
+        "a joiner the text already held stays, beside the new one")
 ```
 
 ## Conversion
