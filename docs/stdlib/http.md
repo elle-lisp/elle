@@ -112,6 +112,7 @@ Server-sent events ride the chunked path: `sse-response` sets
 `text/event-stream`, and each call to the `send-event` function it hands
 the body becomes one chunk. `sse-get` answers with a `|:yield|` fiber of
 `{:event :data :id :retry}` structs that reconnects on its own.
+Both client calls ask for the URL's path and its query, as `get` and `post` do.
 
 An `id:` field that holds NUL (U+0000) is ignored, as the HTML standard's
 event-stream rules require. Any other value, `10` among them, becomes the
