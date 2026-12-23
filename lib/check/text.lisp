@@ -1,6 +1,6 @@
 (elle/epoch 22)
-; audited: 2026-12-21
-;; The generators of text: strings and grapheme clusters drawn by cluster.lisp, code points by break class, and keywords.
+; audited: 2026-12-23
+;; The generators of text: strings drawn by cluster or by code points that meet, clusters, code points by break class, and keywords.
 ;; docs/stdlib/check/text.md
 ;; docs/stdlib/check/reflect.md
 ;; docs/stdlib/check/arguments.md
@@ -81,6 +81,48 @@
                                   (get at 2)
                                   (freeze (concat [(get at 0)] (get at 2))))))))))
 
+  ; What `reverse` puts between two graphemes that would join
+  ; (docs/strings.md). It is a choice of its own, past the kinds, though
+  ; :control holds it: a draw of :control rarely lands on one code point.
+  (def joiner 0x2060)
+  (def joiner-choice (length cluster:kinds))
+
+  ; One for each kind, and for the joiner a third of their sum, so that it
+  ; comes one time in four.
+  (def meeting-weights
+    (concat (map (fn [_] 1) cluster:kinds) [(%div joiner-choice 3)]))
+
+  (defn meeting [draw]
+    "A code point of a kind, each kind as often as any other, or a joiner. A
+     joiner draws a range and a place of one, as a mark does, so the shrinker
+     holds a letter simpler."
+    (let [c (draw meeting-weights)]
+      (if (= c joiner-choice)
+        (+ joiner (draw 1) (draw 1))
+        (cluster:point (get cluster:kinds c) draw))))
+
+  (defn meeting-back [cp]
+    "The draws of `meeting` that make the code point CP."
+    (if (= cp joiner)
+      [joiner-choice 0 0]
+      (let [[i _ where] (cluster:found cluster:kinds cp)]
+        (concat [i] where))))
+
+  (defn unicode [most &named @min]
+    "A generator of a string of MIN to MOST code points; MIN is 0 by default.
+     Each is drawn on its own, so neighbors join as they fall."
+    (default min 0)
+    (errors:expect-sizes "unicode" min most)
+    (let [forward (fn [draw] (string/from-codepoints (draw meeting min most)))]
+      (reflect:reflective forward
+                          (fn [v]
+                            (when (= :string (type-of v))
+                              (let* [cps (string/codepoints v)
+                                     count (length cps)]
+                                (when (and (<= min count) (<= count most))
+                                  (fold concat [(- count min)]
+                                        (map meeting-back cps)))))))))
+
   (defn letter [draw]
     "A code point from a to z."
     (+ 0x61 (draw 26)))
@@ -105,6 +147,7 @@
 
   {:clusters clusters
    :string string-of
+   :unicode unicode
    :grapheme grapheme
    :codepoint codepoint
    :keyword keyword-of})
