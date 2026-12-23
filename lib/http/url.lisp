@@ -27,7 +27,8 @@
     "Parse an HTTP or HTTPS URL string into {:scheme :host :port :path :query}.
      Supports 'http' (default port 80) and 'https' (default port 443).
      Default path is '/'. Query is nil if absent, otherwise the string after '?'
-     without the '?'."
+     without the '?'. A '#fragment' is dropped. A port outside 0 to 65535
+     signals :http-error with :reason :bad-port."
     (let [picked (pick-scheme url)]
       (when (nil? picked)
         (error {:error :http-error
