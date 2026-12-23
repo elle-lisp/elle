@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-21
+; audited: 2026-12-23
 ; std/check: a run yields to the scheduler at fixed places, so a timer around it ends it there.
 ; docs/stdlib/check/time.md
 ;
@@ -52,15 +52,17 @@
   (vm/config-set :check-cases nil))
 
 ; ── the shrinker yields before each sweep ─────────────────────────────
-; No step shrinks the case [0], so the shrinker runs its three sweeps once:
-; the replay, three sweeps, and the shrunk case again.
-(assert (= 5 (yields-of (fn [] (check:run g never :choices [0]))))
-        "a case that no step shrinks yields before each of three sweeps")
-(assert (= 5 (yields-of (fn [] (check:run g never))))
+; No step shrinks the case [0], so the shrinker runs its three sweeps once,
+; and then the sweep of the steps that run last: the replay, four sweeps, and
+; the shrunk case again.
+(assert (= 6 (yields-of (fn [] (check:run g never :choices [0]))))
+        "a case that no step shrinks yields before each of four sweeps")
+(assert (= 6 (yields-of (fn [] (check:run g never))))
         "and a search that fails yields before no later phase")
 
-; The last sweep lowers 1000 to 17, so the three sweeps run once more.
-(assert (= 8 (yields-of (fn [] (check:run g (fn [n] (< n 17)) :choices [1000]))))
+; The third sweep lowers 1000 to 17, so the three run once more before the
+; last one.
+(assert (= 9 (yields-of (fn [] (check:run g (fn [n] (< n 17)) :choices [1000]))))
         "a round that shrinks the case runs the sweeps again")
 
 ; Each deletion of a run of the 45 elements passes, so the first sweep runs

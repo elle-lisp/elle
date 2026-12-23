@@ -78,9 +78,11 @@
                          under-1000? [1 999]))
         "an array at its least length keeps both elements")
 
-(assert (= [1 999]
-           (from-example (check:array-of (check:int 0 999) 4) under-1000?
-                         [1 999]))
+; A merge that stopped the sum at the last choice would make [999].
+(assert (= [500 501]
+           (from-example (check:array-of (check:int 0 999) 4)
+                         (fn [xs] (not (or (= xs [500 501]) (= xs [999]))))
+                         [500 501]))
         "a sum that one draw cannot hold stays in two elements")
 
 ; ── length list ───────────────────────────────────────────────────────
