@@ -1,6 +1,6 @@
 (elle/epoch 22)
 ; audited: 2026-12-23
-; http:parse-url drops a fragment, ends the host at a bare query, and refuses a port out of range.
+; http:parse-url divides a URL and refuses a bad port, and each client asks for the path and the query.
 ; docs/stdlib/http.md
 ;
 ; The trap is the order of the cuts. A parser that looks for the first / or ?
@@ -73,12 +73,16 @@
   (string "http://127.0.0.1:" (last (string/split (port/path listener) ":"))))
 
 (defn echo-target [req]
-  "Answer the request target, and send /moved to a Location with a fragment."
-  (if (= req:path "/moved")
-    {:status 302
-     :headers {:location "/there?q=1#section" :content-length "0"}
-     :body ""}
-    (http:respond 200 req:path)))
+  "Answer the request target, as one event under /events, and send /moved to a
+   Location with a fragment."
+  (cond
+    (= req:path "/moved")
+      {:status 302
+       :headers {:location "/there?q=1#section" :content-length "0"}
+       :body ""}
+    (string/starts-with? req:path "/events")
+      (http:sse-response (fn [send] (send {:data req:path})))
+    true (http:respond 200 req:path)))
 
 (ev/spawn (fn [] (http:serve listener echo-target)))
 
@@ -94,5 +98,25 @@
         "a query with no path is asked of /")
 (assert (= (target-of (string base "/moved") :follow-redirects true)
            "/there?q=1") "a followed redirect sends no fragment")
+
+; ── Server-sent events ──────────────────────────────────────────────────
+
+(defn event-target [events]
+  "The request target the server read for the stream events yields, which is
+   drained so that its transport closes."
+  (let [seen @[]]
+    (each event in events
+      (push seen event:data))
+    (assert (= (length seen) 1) "the stream holds one event")
+    (first seen)))
+
+(each [rest target] in [["/events?token=1" "/events?token=1"]
+                        ["/events?token=1#section" "/events?token=1"]
+                        ["/events" "/events"]]
+  (let [url (string base rest)]
+    (assert (= (event-target (http:sse-get url :reconnect false)) target)
+            (string "sse-get asks for " target))
+    (assert (= (event-target (http:sse-post url "{}")) target)
+            (string "sse-post asks for " target))))
 
 (port/close listener)
