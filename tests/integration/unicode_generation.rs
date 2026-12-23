@@ -1,4 +1,4 @@
-// audited: 2026-12-21
+// audited: 2026-12-23
 // Unicode segmentation generations: which tables each VM selects, and who may choose.
 //
 // docs/unicode.md
@@ -109,6 +109,24 @@ fn g16_extend_ranges_join_under_the_g16_segmenter() {
                          (string/break-ranges :extend)) 1 0)";
     eval_with_gen(Generation::G16, src, |r| {
         assert_eq!(r.expect("eval under G16").as_int(), Some(1));
+    });
+}
+
+// ── Reversal ─────────────────────────────────────────────────────────────────
+
+/// `reverse` parts two graphemes by the VM's own tables. U+10EFA leads the
+/// text, so it joins the letter it lands behind under G17 alone. The
+/// counter-factual: a reversal over the newest tables adds a joiner on G16.
+#[test]
+fn reverse_parts_graphemes_by_the_vm_generation() {
+    let src = "(let* [s \"\\u{10EFA}a\" r (reverse s)] \
+               (if (= (reverse r) s) (length (string/codepoints r)) 0))";
+    eval_with_gen(Generation::G16, src, |r| {
+        assert_eq!(r.expect("eval under G16").as_int(), Some(2), "no joiner");
+    });
+    eval_source(src, |r| {
+        let v = r.expect("eval under default generation");
+        assert_eq!(v.as_int(), Some(3), "a joiner parts the letter and mark");
     });
 }
 
