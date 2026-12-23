@@ -24,7 +24,7 @@
         "the count, then each code point, letters first")
 (assert (= ["aa"] (check:enumerate (check:unicode 3 :min 2) 0))
         "with :min, that many of the simplest code point")
-(assert (= joiner (made text [1 18])) "the last choice is the joiner")
+(assert (= joiner (made text [1 18 0 0])) "the last choice is the joiner")
 (assert (= ["\r\n" 1]
            [(made text [2 12 0 0 11 0 0]) (length (made text [2 12 0 0 11 0 0]))])
         "a CR and an LF join as they fall")
@@ -70,7 +70,8 @@
 ; ── going back ────────────────────────────────────────────────────────
 (assert (= [0] (check:reflect text "")) "no code point is the count alone")
 (assert (= [2 0 0 0 1] (check:reflect text "ab")) "a kind and a place for each")
-(assert (= [1 18] (check:reflect text joiner)) "the joiner is its own choice")
+(assert (= [1 18 0 0] (check:reflect text joiner))
+        "the joiner is its own choice")
 (assert (= [2 12 0 0 11 0 0] (check:reflect text "\r\n"))
         "each code point goes back alone")
 (assert (= [0 0 0 0 1] (check:reflect (check:unicode 3 :min 2) "ab"))
