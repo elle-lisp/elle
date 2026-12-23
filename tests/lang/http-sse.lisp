@@ -1,13 +1,13 @@
-(elle/epoch 15)
-# audited: 2026-11-12
-# Server-sent events over loopback: sse-get and sse-post read what http:sse-response streams.
-# docs/stdlib/http.md
+(elle/epoch 22)
+; audited: 2026-12-23
+; Server-sent events over loopback: sse-get and sse-post read what http:sse-response streams.
+; docs/stdlib/http.md
 
 (def http ((import "std/http")))
 
-# ============================================================================
-# Server-Sent Events: server emits, client fiber consumes
-# ============================================================================
+; ============================================================================
+; Server-Sent Events: server emits, client fiber consumes
+; ============================================================================
 
 (def sse-listener (tcp/listen "127.0.0.1" 0))
 (def sse-server-port
@@ -27,9 +27,19 @@
                            (send {:retry 50 :id "x"})
                            (send {:event "once" :data "hello" :id "x"})))
 
-    # /echo-post: POST-only handler that streams back a synthetic
-    # chat-completion-style response, echoing the request body in the
-    # first event so the test can verify end-to-end delivery.
+    ; /split: chunks that end inside a grapheme, and a token that is a bare mark.
+    "/split"
+      {:status 200
+       :headers {:content-type "text/event-stream" :transfer-encoding "chunked"}
+       :body (fn [write-chunk]
+               (write-chunk "data: \u{1F44D}")
+               (write-chunk "\u{1F3FD}\r")
+               (write-chunk "\n\n")
+               (write-chunk (http:format-sse-event {:data "\u{93F}"})))}
+
+    ; /echo-post: POST-only handler that streams back a synthetic
+    ; chat-completion-style response, echoing the request body in the
+    ; first event so the test can verify end-to-end delivery.
     "/echo-post"
       (if (= req:method "POST")
         (http:sse-response (fn [send]
@@ -44,15 +54,15 @@
                              (send {:event "done" :data "[DONE]"})))
         (http:respond 405 "method not allowed"))
 
-    # /bad-post: POST handler that rejects with 400 so we can verify
-    # sse-post's error surface.
+    ; /bad-post: POST handler that rejects with 400 so we can verify
+    ; sse-post's error surface.
     "/bad-post" (http:respond 400 "nope")
 
     (http:respond 404 "not found")))
 
 (def sse-fiber (ev/spawn (fn [] (http:serve sse-listener sse-test-handler))))
 
-# Basic stream: connect, consume all events, stop when stream ends.
+; Basic stream: connect, consume all events, stop when stream ends.
 (let [events @[]
       source (http:sse-get (string "http://127.0.0.1:" sse-server-port "/stream")
                            :reconnect false)]
@@ -68,11 +78,26 @@
     (assert (= e3:data "multi\nline")
             "sse: multi-line data preserved as single payload")))
 
-# ============================================================================
-# sse-post: POST with body, consume streamed SSE response
-# ============================================================================
+; ============================================================================
+; A grapheme split across chunks
+; ============================================================================
 
-# Happy path: POST a JSON body, expect events echoing the body.
+; The trap: a chunk ends at any byte, so it can end inside a grapheme, or
+; between the CR and the LF of a line. A buffer of text then holds a joiner, or
+; a CRLF that `string/find` gives no index inside.
+(let [tokens @[]]
+  (each evt in (http:sse-get (string "http://127.0.0.1:" sse-server-port
+                                     "/split") :reconnect false)
+    (push tokens evt:data))
+  (assert (= (get tokens 0) "\u{1F44D}\u{1F3FD}")
+          "sse: a grapheme split across chunks comes back whole")
+  (assert (= (get tokens 1) "\u{93F}") "sse: a token that is a bare mark"))
+
+; ============================================================================
+; sse-post: POST with body, consume streamed SSE response
+; ============================================================================
+
+; Happy path: POST a JSON body, expect events echoing the body.
 (let [events @[]
       source (http:sse-post (string "http://127.0.0.1:" sse-server-port
                                     "/echo-post") "{\"prompt\":\"hi\"}")]
@@ -92,7 +117,7 @@
     (assert (= done:data "[DONE]")
             "sse-post: caller can detect OpenAI-style [DONE] sentinel")))
 
-# Custom headers on sse-post are merged into the request.
+; Custom headers on sse-post are merged into the request.
 (let [events @[]
       source (http:sse-post (string "http://127.0.0.1:" sse-server-port
                                     "/echo-post") "raw bytes"
@@ -103,8 +128,8 @@
     (assert (string/contains? meta:data "text/plain")
             "sse-post: :headers override the default Content-Type")))
 
-# Error path: non-2xx response signals :sse-bad-status (fiber body
-# errors during draining; the error surfaces to the each-loop driver).
+; Error path: non-2xx response signals :sse-bad-status (fiber body
+; errors during draining; the error surfaces to the each-loop driver).
 (let [[ok? err] (protect (let [source (http:sse-post
                                         (string "http://127.0.0.1:"
                                           sse-server-port "/bad-post") "ignored")]
