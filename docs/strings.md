@@ -110,6 +110,29 @@ Grapheme count and byte count differ for multi-byte characters:
 (string/join ["a" "b" "c"] ",")    ; => "a,b,c"
 ```
 
+Strings put together keep their graphemes. `concat`, `append`, `string`,
+`@string`, `string/join`, `string/repeat` and `string/format` put a U+2060 WORD
+JOINER between two pieces that would join, as `reverse` does. Pieces cut from
+one string never join, so putting them together gives the string back.
+
+`string/fuse` puts values together as `string` does, but adds no joiner. Use it
+for text that arrives in pieces, because a chunk of a stream or a key press can
+hold part of a grapheme. `print`, `println`, `eprint` and `eprintln` write their
+values this way. `@string` adds no joiner beside a bytes part, because two
+bytes parts can hold one code point.
+
+```lisp
+(assert (= (->array (concat "a\r" "\nb")) ["a" "\r" "\u{2060}" "\n" "b"])
+        "the CR and the LF stay two graphemes")
+(assert (= (string "x" "\u{301}") "x\u{2060}\u{301}") "a mark stays off the x")
+(assert (= (string/join ["\u{1F1FA}" "\u{1F1F8}"] "") "\u{1F1FA}\u{2060}\u{1F1F8}")
+        "two halves do not make a flag")
+(def text "na\u{308}ive\r\n")
+(assert (= (concat (slice text 0 2) (slice text 2)) text) "a cut string comes back")
+(assert (= (string/fuse "\u{1F44D}" "\u{1F3FD}") "\u{1F44D}\u{1F3FD}")
+        "a thumb and its skin tone make one grapheme")
+```
+
 ## Search and test
 
 ```lisp
@@ -183,8 +206,7 @@ of the target. A write whose value breaks either rule emits an
 `argument-error`, and an @string stays as it was.
 
 `(string/joins? s value)` is true when the first grapheme of `value` joins the
-last grapheme of `s`. `concat` and `string` join text as it comes, so a
-combining mark that either appends joins the grapheme before it.
+last grapheme of `s`.
 
 ```lisp
 (defn write-error [f]
@@ -213,7 +235,6 @@ combining mark that either appends joins the grapheme before it.
 (assert (string/joins? @"🇺" "🇸") "an indicator pairs with a lone indicator")
 (assert (not (string/joins? "🇺🇸" "🇫")) "a whole flag takes no indicator")
 (assert (not (string/joins? "" "\u{301}")) "nothing joins an empty string")
-(assert (= (length (concat "e" "\u{301}")) 1) "concat joins text as it comes")
 ```
 
 ## Reversal
