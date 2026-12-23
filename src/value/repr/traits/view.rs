@@ -1,7 +1,8 @@
-// audited: 2026-12-12
+// audited: 2026-12-22
 //! One read of a kind's contents, whichever form the value has.
 //!
 //! docs/impl/mutable.md
+//! docs/types.md
 //!
 //! An immutable container holds a slice, an inline string holds its bytes in
 //! the value, and a mutable twin holds a store behind a read guard. Each
@@ -13,6 +14,18 @@
 use crate::value::heap::{deref, HeapObject};
 use crate::value::types::TableKey;
 use crate::value::Value;
+
+/// The `f64` that places and hashes a number: its value, with `-0.0` read as
+/// `0.0`, because `=` holds the two equal. A NaN keeps its bits, which adding
+/// `0.0` to clear the sign would not promise.
+pub(super) fn number_key(v: &Value) -> f64 {
+    let f = v.as_number().expect("a value of the number kind");
+    if f == 0.0 {
+        0.0
+    } else {
+        f
+    }
+}
 
 /// The bytes of a string of either form, an `@string`, bytes or `@bytes`.
 pub(in crate::value::repr) fn with_bytes<R>(v: &Value, f: impl FnOnce(&[u8]) -> R) -> R {

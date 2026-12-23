@@ -1,7 +1,8 @@
-// audited: 2026-12-01
+// audited: 2026-12-22
 //! The hash of a value: its kind and contents, read breadth first, at most a fixed number of values deep.
 //!
 //! docs/impl/values.md
+//! docs/types.md
 //!
 //! A hash is of a value's kind and its contents, never of its heap tag, so a
 //! value and its mutable twin hash alike. The hash reads the tree a value
@@ -12,7 +13,7 @@ use std::collections::VecDeque;
 use std::hash::{Hash, Hasher};
 
 use super::kind::Kind;
-use super::view::{with_bytes, with_elements, with_entries, with_members};
+use super::view::{number_key, with_bytes, with_elements, with_entries, with_members};
 use crate::value::Value;
 
 /// The most values one hash reads. A string or a byte sequence is one.
@@ -38,10 +39,10 @@ fn hash_node<H: Hasher>(v: &Value, state: &mut H, queue: &mut VecDeque<Value>, r
     use crate::value::heap::{deref, HeapObject};
 
     // An integer and a float of one value are one key, so every number
-    // hashes as the bits of its `f64`, under no kind but this marker.
-    if let Some(f) = v.as_number() {
+    // hashes as the bits of one `f64`, under no kind but this marker.
+    if v.is_number() {
         0xFFu8.hash(state);
-        f.to_bits().hash(state);
+        number_key(v).to_bits().hash(state);
         return;
     }
 

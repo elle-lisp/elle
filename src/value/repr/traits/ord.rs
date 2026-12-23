@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-22
 //! The one order of all values: by kind, then by a comparison within the kind.
 //!
 //! docs/types.md
@@ -9,7 +9,7 @@
 //! and its mutable twin compare `Equal`.
 
 use super::kind::{stores_values, Kind};
-use super::view::{with_bytes, with_elements, with_entries, with_members};
+use super::view::{number_key, with_bytes, with_elements, with_entries, with_members};
 use super::*;
 use crate::value::cycle;
 use std::cmp::Ordering;
@@ -35,15 +35,14 @@ impl Ord for Value {
 }
 
 /// Compare two numbers by value. Two integers compare exactly, and any other
-/// pair compares as `f64`. `-0.0` orders before `0.0`. Every NaN orders before
+/// pair compares as `f64`, every zero in one place. Every NaN orders before
 /// every other number, whatever its sign bit, and two NaNs order by their bit
 /// patterns: each is its own key, as `PartialEq` has it.
 fn cmp_numbers(a: &Value, b: &Value) -> Ordering {
     if let (Some(x), Some(y)) = (a.as_int(), b.as_int()) {
         return x.cmp(&y);
     }
-    let x = a.as_number().expect("a value of the number kind");
-    let y = b.as_number().expect("a value of the number kind");
+    let (x, y) = (number_key(a), number_key(b));
     match (x.is_nan(), y.is_nan()) {
         (false, false) => x.total_cmp(&y),
         (true, false) => Ordering::Less,
