@@ -1,6 +1,6 @@
 # The language specification
 
-<!-- audited: 2026-12-03 -->
+<!-- audited: 2026-12-23 -->
 
 What the specification of Elle holds, what it leaves to an implementation, and
 how a test says which of the two it checks.
@@ -180,7 +180,7 @@ test of when memory is released lives in the implementation suite.
 Each document under [spec](spec/AGENTS.md) holds one `lisp` fence, a module
 whose value is a struct of its rule functions and its `:fences`, and it imports
 each document whose functions it calls. A document that states no rule as code
-holds no fence, and spec.lisp does not import it. The prose states the rules,
+holds no fence, and no test checks it. The prose states the rules,
 and the module runs them on [proof](stdlib/proof.md). A fence is a struct:
 
 | Key | Holds |
@@ -194,10 +194,16 @@ and the module runs them on [proof](stdlib/proof.md). A fence is a struct:
 A fence that builds on another document's fence reads it by name from that
 document's `:fences`. A fence that judges no facts, as an example that runs a
 program does, holds empty `:facts` and a nil `:source`. A fence's `:source`
-compiles as written. [spec.lisp](../tests/lang/spec.lisp) imports every
-document that holds a fence, runs each `:check` and compiles each `:source`, so
-every build runs the fences in the language suite. `make doctest` runs each
-document too, which only builds its module.
+compiles as written. The spec tests of the language suite import every document
+that holds a fence, run each `:check` and compile each `:source`, so every build
+runs the fences. `make doctest` runs each document too, which only builds its
+module.
+
+The documents are divided over several test files, so that each file fits the
+runner's default budget. [fences.lisp](../tests/lang/spec/fences.lisp) names the
+documents of each group, and the group `NAME` has the file `spec-NAME.lisp`.
+[spec.lisp](../tests/lang/spec.lisp) checks every document that no group names,
+so a new document is checked with no edit to a test.
 
 Each document imports the module below. `fence` builds a fence whose `:check`
 asserts that its check function answers true for the facts, with the `:doc` as
