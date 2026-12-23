@@ -75,6 +75,7 @@
 ["tests/lang/check-string.lisp" :objects 0]
 ["tests/lang/check-text-back.lisp" :objects 0]
 ["tests/lang/check-time.lisp" :objects 0]
+["tests/lang/check-unicode.lisp" :objects 0]
 ["tests/lang/check-value-back.lisp" :objects 0]
 ["tests/lang/check-value-sample.lisp" :objects 0]
 ["tests/lang/check-value.lisp" :objects 0]

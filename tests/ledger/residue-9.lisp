@@ -15,6 +15,8 @@
 ["tests/lang/check-lengths.lisp" :residue 217326]
 ["tests/lang/check-ratio.lisp" :residue 0]
 ["tests/lang/check-repeats.lisp" :residue 4]
+["tests/lang/check-unicode.lisp" :residue 15349 :note
+ "each passing case of a search leaks its case (#1715)"]
 ["tests/lang/stdin-close.lisp" :residue 0]
 ["tests/lang/stdin-evspawn.lisp" :residue 0]
 ["tests/lang/stdin-longline.lisp" :residue 0]
@@ -136,7 +138,7 @@
 ["tests/lang/leek-taken.lisp" :residue 0]
 ["tests/lang/port-read-arrived.lisp" :residue 0]
 ["tests/lang/port-tty.lisp" :residue 0]
-["tests/lang/reverse-string.lisp" :residue 46942 :note
+["tests/lang/reverse-string.lisp" :residue 47434 :note
  "each passing case of a search leaks its case (#1715)"]
 ["tests/lang/spec-calls.lisp" :residue 306]
 ["tests/lang/spec-faults.lisp" :residue 1451]
