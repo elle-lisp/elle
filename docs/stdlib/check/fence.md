@@ -27,16 +27,22 @@ with which a scheduler refuses a denied call. The rule covers the reads of the
 run alone: a generator or a property that calls `vm/config` is refused as any
 other code in the fence is.
 
+A run also yields to the scheduler ([the time of a run](time.md)). A mediator
+that names `:io` in its mask raises each request again, and resumes the run
+with the answer.
+
 ```lisp
 (def check ((import "std/check")))
 (defn fenced [reason thunk]
   "What THUNK returns or raises in a fiber that withholds :ambient, whose
    mediator refuses each denied call with an error of REASON."
-  (let [f (fiber/new (fn [] (protect (thunk))) |:ambient :error|
+  (let [f (fiber/new (fn [] (protect (thunk))) |:ambient :io :error|
                      :deny |:ambient|)]
     (fiber/resume f)
     (while (= :paused (fiber/status f))
-      (fiber/refuse f {:error reason :message "not available in the fence"}))
+      (if (fiber/signaled? f :io)
+        (fiber/resume f (emit :io (fiber/value f)))
+        (fiber/refuse f {:error reason :message "not available in the fence"})))
     (get (fiber/value f) 1)))
 (def digit (check:int 0 99))
 (defn below-50 [n]
