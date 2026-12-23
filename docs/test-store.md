@@ -1,6 +1,6 @@
 # The test runner store
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-13 -->
 
 Where `elle test` keeps a run, what every run and result records, and the
 queries that read them back.
@@ -71,6 +71,7 @@ as in every store. What merges follows what each table is keyed by:
 - CAS files are copied by address, so bytes both stores hold are stored once.
   An asset whose bytes the foreign CAS does not carry still imports: the row
   says what was captured, and the address reads once the bytes arrive.
+- `check_case` rows do not merge ([test cases](test-cases.md)).
 
 One run is one transaction. An import that dies partway therefore leaves the
 runs it had finished and nothing half-written, which matters because the key
@@ -314,7 +315,9 @@ CREATE TABLE compile_cost (         -- what one compile cost the runner's thread
 
 The runner writes this with `lib/sqlite.lisp` (FFI to libsqlite3). The DB holds
 only metadata and hashes; artifact bytes live in the on-disk CAS, so the file
-stays small and merge/diff concerns never arise.
+stays small and merge/diff concerns never arise. The store also keeps
+`check_case`, the failing cases std/check reports, which
+[test cases](test-cases.md) owns.
 
 **What the runner creates ([store.lisp](../src/test/store.lisp) `ensure-schema`).**
 The runner creates `run`, `result`, `asset`, `measurement`, `gauge` and

@@ -334,6 +334,8 @@ pub(crate) static VOCABULARY: &[&str] = &[
     "jit-verify",
     "home",
     "plugin-suffix",
+    "seed",
+    "check-cases",
     "adaptive",
     "custom",
     "eager",

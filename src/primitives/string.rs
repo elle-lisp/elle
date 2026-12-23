@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-20
 //! The string primitives: case, search, split, replace, trim, join, repeat, and the @string constructor.
 //!
 //! docs/strings.md
@@ -26,6 +26,7 @@ macro_rules! text {
     };
 }
 
+pub(crate) mod codepoints;
 pub(crate) mod cursor;
 mod ops;
 pub(crate) mod write;

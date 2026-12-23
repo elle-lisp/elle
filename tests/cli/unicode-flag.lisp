@@ -1,16 +1,16 @@
-(elle/epoch 18)
-## audited: 2026-11-23
-## The Unicode generation a run takes from `--unicode=` and the main file's declaration, and the values `elle` refuses.
-## tests/cli/overview.md
-## docs/strings.md
-##
-## tests/integration/unicode_generation.rs pins what needs a Rust type: a
-## runtime built for one generation, a worker VM's generation, and the
-## declaration's compile errors. This file pins what `main` decides.
-##
-## The divergence vector: U+10EFA is Extend in the Unicode 17 grapheme table
-## and unassigned in Unicode 16, so "a" and U+10EFA are one cluster under 17
-## and two under 16.
+(elle/epoch 22)
+;; audited: 2026-12-21
+;; The Unicode generation a run takes from `--unicode=` and the main file's declaration, and the values `elle` refuses.
+;; tests/cli/overview.md
+;; docs/unicode.md
+;;
+;; tests/integration/unicode_generation.rs pins what needs a Rust type: a
+;; runtime built for one generation, a worker VM's generation, and the
+;; declaration's compile errors. This file pins what `main` decides.
+;;
+;; The divergence vector: U+10EFA is Extend in the Unicode 17 grapheme table
+;; and unassigned in Unicode 16, so "a" and U+10EFA are one cluster under 17
+;; and two under 16.
 
 (include-file "../runner/lib/harness.lisp")
 
@@ -18,18 +18,18 @@
 
 (defn clusters [args]
   "The cluster count `elle ARGS` prints for the vector, once it exits 0."
-  (let [r (elle-run [;args "-e" counts])]
+  (let [r (elle-run [...args "-e" counts])]
     (assert (= r:exit 0) (string "elle " args " exited " r:exit ": " r:err))
     (string/trim r:out)))
 
 (defn refused [args source]
   "Run `elle ARGS -e SOURCE`, require a refusal, and answer its stderr."
-  (let [r (elle-run [;args "-e" source])]
+  (let [r (elle-run [...args "-e" source])]
     (assert (not (= r:exit 0)) (string "elle " args " ran " source))
     r:err))
 
-# The counter-factual: a flag parsed and never installed would leave every VM
-# on the newest tables, and the count would read 1 under both runs.
+; The counter-factual: a flag parsed and never installed would leave every VM
+; on the newest tables, and the count would read 1 under both runs.
 (eprintln "scenario: --unicode=16.0 selects the Unicode 16 tables")
 (assert (= (clusters ["--unicode=16.0"]) "2")
         "U+10EFA does not extend under Unicode 16")
@@ -52,8 +52,8 @@
   (assert (string/contains? err "--unicode")
           (string "the refusal must name the flag: " err)))
 
-# The main file's declaration is read before any VM exists, so it selects the
-# generation of the whole run, the first VM included.
+; The main file's declaration is read before any VM exists, so it selects the
+; generation of the whole run, the first VM included.
 (with-temp-dir dir
   (eprintln "scenario: the main file's declaration selects its generation")
   (let [file (write-fixture dir "unicode16.lisp"

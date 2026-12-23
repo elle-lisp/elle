@@ -1,6 +1,6 @@
 # Standard Library
 
-<!-- audited: 2026-11-28 -->
+<!-- audited: 2026-12-20 -->
 
 Elle's standard library has four layers: Rust primitives, core operators,
 prelude macros, and stdlib functions.
@@ -115,10 +115,21 @@ for the full metadata struct:
 |-----------|-------|-------------|
 | `math/f32-bits` | 1 | Return the IEEE 754 f32 bit pattern of a number as an integer |
 | `math/f32-from-bits` | 1 | Reinterpret an integer as an IEEE 754 f32 bit pattern |
+| `math/f64-bits` | 1 | Return the IEEE 754 f64 bit pattern of a number as an integer |
+| `math/f64-from-bits` | 1 | Reinterpret an integer as an IEEE 754 f64 bit pattern |
+
+The f64 pair are inverses over every 64-bit pattern, so a NaN keeps its
+payload. A float with its sign bit set has a negative integer as its pattern.
 
 ```lisp
 (assert (= (math/f32-bits 1.0) 1065353216))
 (assert (= (math/f32-from-bits 1065353216) 1.0))
+(assert (= (math/f64-bits 1.0) 0x3ff0000000000000))
+(assert (= (math/f64-from-bits 0x3ff8000000000000) 1.5))
+(assert (= (math/f64-bits -0.0) (bit/shl 1 63)) "the sign bit alone")
+(def payload 0x7ff8000000000abc)
+(assert (= payload (math/f64-bits (math/f64-from-bits payload)))
+        "a NaN keeps its payload")
 ```
 
 ---

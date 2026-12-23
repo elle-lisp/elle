@@ -1,4 +1,4 @@
-// audited: 2026-12-20
+// audited: 2026-12-22
 //! The tail-call JIT entry point: a native, parameter or collection callee answers it, and a closure leaves for the trampoline.
 //!
 //! docs/impl/jit.md
@@ -32,13 +32,9 @@ pub extern "C" fn elle_jit_tail_call(
     arenas_len: usize,
     handoff: *mut u64,
 ) -> JitValue {
-    let arenas: &[u32] = if arenas_len == 0 {
-        &[]
-    } else {
-        // SAFETY: the caller spilled `arenas_len` words to a slot of its frame,
-        // which outlives this call (`spill_arena_slots`).
-        unsafe { std::slice::from_raw_parts(arenas_ptr, arenas_len) }
-    };
+    // SAFETY: the caller spilled `arenas_len` words to a slot of its frame,
+    // which outlives this call (`spill_arena_slots`).
+    let defer = unsafe { TailDeferrals::from_abi(defer_callee, arenas_ptr, arenas_len) };
     jit_tail_call_inner(
         func_tag,
         func_payload,
@@ -47,10 +43,7 @@ pub extern "C" fn elle_jit_tail_call(
         vm,
         region_id,
         false,
-        TailDeferrals {
-            callee: defer_callee,
-            arenas: crate::lir::ArenaSlots::new(arenas),
-        },
+        defer,
         TailHandoff::read(handoff),
     )
 }

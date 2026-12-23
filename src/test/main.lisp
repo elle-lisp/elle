@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-13
 ;; elle test — the command line, the store it opens, and the run it drives.
 ;; docs/test-cli.md
 ;;
@@ -211,6 +211,7 @@
 
 (def conn (sqlite:open db))
 (ensure-schema conn)
+(ensure-case-schema conn)
 
 (if (get opts :promote) (do-promote conn opts) nil)
 
@@ -341,9 +342,11 @@
 ; source of truth anyway), so it is independent of corpus size.
 (each f in (get opts :paths)
   (parameterize ((*form-budget-ms* (budget-for f)))
-    (if isolate-flags
-      (process-file-isolated conn run-id f isolate-flags)
-      (process-file conn run-id f)))
+    (handing-cases conn run-id f
+                   (fn []
+                     (if isolate-flags
+                       (process-file-isolated conn run-id f isolate-flags)
+                       (process-file conn run-id f)))))
   (when charging (charge-file conn run-id f))
   (when isolate-flags (record-residue conn run-id f))
   (gauge-mark conn run-id gauge-prev f)

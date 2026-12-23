@@ -1,6 +1,6 @@
 (elle/epoch 22)
-; audited: 2026-12-20
-; The runner's residue ledger, part 7 of 9: the regions each isolated child's teardown leaves alive.
+; audited: 2026-12-21
+; The runner's residue ledger, part 7 of 10: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/lang/gun-mesh-reads.lisp" :residue 2251 :note
  "the each template that places its body once strands these; the cause is not yet split"]
@@ -61,7 +61,7 @@
 ["tests/lang/http-close-framed.lisp" :residue 19]
 ["tests/lang/http2.lisp" :residue 937]
 ["tests/lang/http2-session-futex.lisp" :residue 0]
-["tests/lang/http.lisp" :residue 111]
+["tests/lang/http.lisp" :residue 101]
 ["tests/lang/http-sse.lisp" :residue 352 :note
  "each closure the std/http modules export adds to the count"]
 ["tests/lang/hygiene.lisp" :residue 2]
@@ -70,7 +70,7 @@
 ["tests/lang/import-answer.lisp" :residue 7]
 ["tests/lang/import-cache.lisp" :residue 0]
 ["tests/lang/import-loaders.lisp" :residue 1]
-["tests/lang/import-old-module.lisp" :residue 4]
+["tests/lang/import-old-module.lisp" :residue 0]
 ["tests/lang/import-request.lisp" :residue 17]
 ["tests/lang/import-resolve.lisp" :residue 16]
 ["tests/lang/inclib.lisp" :residue 0]

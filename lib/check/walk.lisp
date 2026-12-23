@@ -1,16 +1,15 @@
-(elle/epoch 18)
-# audited: 2026-11-20
-## The depth-first walk over every choice sequence whose sum is at most a depth, as the source of each next case.
-## docs/stdlib/check.md
-## docs/stdlib/check/overview.md
+(elle/epoch 22)
+; audited: 2026-12-05
+;; The depth-first walk over every choice sequence whose sum is at most a depth, as the source of each next case.
+;; docs/stdlib/check.md
+;; docs/stdlib/check/overview.md
 
-(fn [&named bits source]
+(fn [&named form]
   (defn successor [record depth]
-    "The bits that begin the choice sequence after RECORD's, in lexicographic
+    "The form that begins the choice sequence after RECORD's, in lexicographic
      order among those whose sum is at most DEPTH, or nil when none does. The
-     last choice that can grow by one grows, and every draw after it reads
-     zeros past the end. A walk's draws never reject, so each choice is
-     written at its draw's width."
+     last choice that can grow by one grows, and every draw after it answers
+     0 past the end of the form."
     (let [choices (record :choices)
           bounds (record :bounds)
           sums @[0]]
@@ -22,11 +21,10 @@
         (let [c (get choices i)
               bound (get bounds i)]
           (when (and (< (+ c 1) bound) (<= (+ (get sums i) c 1) depth))
-            (let [prefix @[]]
-              (each j in (range i)
-                (bits:write prefix (get choices j) (bits:width (get bounds j))))
-              (bits:write prefix (+ c 1) (bits:width bound))
-              (assign found (freeze prefix)))))
+            (assign
+              found
+              (form:of-choices (concat (slice choices 0 i) [(+ c 1)])
+                               (slice bounds 0 (+ i 1))))))
         (assign i (- i 1)))
       found))
 
@@ -37,8 +35,8 @@
      of a sequence answers 0."
     (fn [previous]
       (if (nil? previous)
-        (source:replay [])
+        (form:replay (form:of-choices [] []))
         (let [next (successor (previous :record) depth)]
-          (when next (source:replay next))))))
+          (when next (form:replay next))))))
 
   {:sources sources})

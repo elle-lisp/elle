@@ -1,6 +1,6 @@
 # Compile-Time Operations
 
-<!-- audited: 2026-12-20 -->
+<!-- audited: 2026-12-21 -->
 
 The forms that act at compile time, and the `compile/*` API that reads the
 compiler's model from running code.
@@ -59,10 +59,11 @@ Three prefixes/suffixes signal *when* an operation acts:
 
 Macros are defined with `defmacro` (alias `define-macro`) and expand **between
 the reader and the analyzer**. The arguments arrive quoted, the body is compiled
-and run on the VM, and the result is converted back to syntax. Expansion is hygienic
-via sets-of-scopes. Two expand-time introspection forms exist: `(macro? name)`
-answers whether `name` names a macro, and `(expand-macro 'form)` expands a
-quoted form and hands the expansion back as data.
+and run on the VM, and the result is converted back to syntax. Expansion is
+hygienic via sets-of-scopes. Two expand-time introspection forms exist:
+`(macro? name)` answers whether `name` names a macro, and
+`(expand-macro 'form)` expands a quoted form and hands the expansion back as
+data.
 
 ```lisp
 (defmacro inc-by-one (x) `(+ ,x 1))
@@ -169,24 +170,15 @@ Migration rule types and the current epoch: [epochs.md](epochs.md).
 ## Unicode generation selection
 
 `(unicode! N [MIN [PATCH]])` declares the Unicode generation this source
-assumes. `(unicode!)` with no arguments folds to the selected version.
+assumes. `(unicode!)` with no arguments folds to the selected version. Where
+epochs version the syntax, `unicode!` versions how a string splits into
+grapheme clusters. [unicode.md](unicode.md) owns the generations, how a VM
+selects one, and what a conflict raises.
 
 ```lisp
 (def version (unicode!))
 (assert (= (length version) 3))   ; [major minor patch], [17 0 0] by default
 ```
-
-Where epochs version the *syntax*, `unicode!` versions the *string semantics*:
-`length`, `get`, and `slice` count UAX #29 grapheme clusters, and each build
-vendors one or more table generations. The generation is locked per VM before
-construction, from three surfaces that must agree: the declaration in the main
-file, the `--unicode=` CLI flag, and the embedding constructor. Default: the
-newest vendored generation. After the lock, every `(unicode! …)` in the
-program is an assertion against the locked generation — a conflict or a
-non-vendored request is a compile error naming the versions involved. The
-declaration selects real behavior, not just a check: under `(unicode! 16)`
-strings segment with the Unicode 16.0 tables. Details and examples:
-[strings.md](strings.md).
 
 ## Quoting and scope reification
 
@@ -226,8 +218,8 @@ construction; `environment` desugars to a struct of the in-scope bindings.
 `(compile/analyze source [opts])` runs the reader → expander → analyzer at
 runtime and returns an opaque **analysis handle**; every other operation
 queries or transforms that handle. The capture queries also compile the
-source through the compile passes, and run nothing. This is how user code (and agents) read the
-same semantic model the compiler builds. Full guide:
+source through the compile passes, and run nothing. This is how user code
+(and agents) read the same semantic model the compiler builds. Full guide:
 [analysis/portrait.md](analysis/portrait.md); agent usage patterns:
 [analysis/agent-reasoning.md](analysis/agent-reasoning.md).
 

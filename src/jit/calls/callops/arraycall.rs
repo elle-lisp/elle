@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-22
 //! The array-call JIT entry points, the conversion of an interpreter callee's result, and where the JIT builds an environment.
 //!
 //! docs/impl/jit.md
@@ -71,6 +71,10 @@ pub extern "C" fn elle_jit_call_array(
 /// A spliced tail call MOVES nothing: its arguments came out of the args array,
 /// not off this frame. So the callee mints one reference per parameter
 /// (`ArgRefs::tail`), and the array's reclaim balances the pushes that built it.
+///
+/// `defer_callee` and the `arenas_len` slots at `arenas_ptr` are the release
+/// channels, flattened for the C ABI as for `elle_jit_tail_call`.
+#[allow(clippy::too_many_arguments)]
 #[no_mangle]
 pub extern "C" fn elle_jit_tail_call_array(
     func_tag: u64,
@@ -80,7 +84,13 @@ pub extern "C" fn elle_jit_tail_call_array(
     vm: *mut (),
     region_id: u32,
     args_region: u32,
+    defer_callee: u32,
+    arenas_ptr: *const u32,
+    arenas_len: usize,
 ) -> JitValue {
+    // SAFETY: the caller spilled `arenas_len` words to a slot of its frame,
+    // which outlives this call (`spill_arena_slots`).
+    let defer = unsafe { TailDeferrals::from_abi(defer_callee, arenas_ptr, arenas_len) };
     let args_val = Value::from_bits(args_array_tag, args_array_payload);
     let vm_ref = unsafe { &mut *(vm as *mut crate::vm::VM) };
     let args_slot = crate::hir::region::StaticRegion::new(args_region)
@@ -107,8 +117,8 @@ pub extern "C" fn elle_jit_tail_call_array(
     } else {
         args.as_ptr()
     };
-    // A spliced tail call carries neither deferral channel nor a stash on either
-    // tier — `handle_tail_call_array` passes `false`/`None` for the same reason.
+    // Both release channels, as `handle_tail_call_array` passes them. No
+    // hand-off: the arguments come out of the array, not off this frame.
     let result = jit_tail_call_inner(
         func_tag,
         func_payload,
@@ -117,7 +127,7 @@ pub extern "C" fn elle_jit_tail_call_array(
         vm,
         region_id,
         true,
-        TailDeferrals::NONE,
+        defer,
         TailHandoff::NONE,
     );
     unsafe { &mut *(vm as *mut crate::vm::VM) }.release_splice_args(args_array);

@@ -1,4 +1,4 @@
-// audited: 2026-12-20
+// audited: 2026-12-22
 //! Call and TailCall instruction handlers.
 //!
 //! It handles:
@@ -231,6 +231,9 @@ impl VM {
     ) -> Option<SignalBits> {
         let region_id = self.read_static_region(bytecode, ip);
         let args_region = self.read_static_region(bytecode, ip);
+        // The two release channels, laid out as `handle_tail_call` reads them.
+        let defer_callee_release = self.read_u8(bytecode, ip) != 0;
+        let arena_slots = CodeList::read(bytecode, ip);
         // Claimed before the callee can park, as in the Call position above.
         let args_array = self.take_splice_args(args_region);
 
@@ -257,17 +260,16 @@ impl VM {
             return Some(SIG_ERROR);
         };
 
-        // Splice/apply tail call (`TailCallArrayMut`): the instruction carries no
-        // closure-callee deferred release, no closure-cycle merged-arena release
-        // slot and no borrowed-argument stash, so `false`/`NONE`/`NONE` stand in.
-        // The common `(f …)` tail call uses `TailCall`, which carries all three.
+        // A spliced tail call carries both release channels a `TailCall` does.
+        // It has no borrowed-argument stash: its arguments come out of the
+        // array, not off this frame (docs/impl/region/mechanism.md).
         let bits = self.tail_call_inner(
             func,
             &args,
             checked,
             region_id,
-            false,
-            CodeList::NONE,
+            defer_callee_release,
+            arena_slots,
             TailStash::NONE,
             true,
         );

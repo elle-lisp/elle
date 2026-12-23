@@ -1,6 +1,6 @@
 (elle/epoch 22)
-; audited: 2026-12-14
-; The runner's residue ledger, part 5 of 9: the regions each isolated child's teardown leaves alive.
+; audited: 2026-12-21
+; The runner's residue ledger, part 5 of 10: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/impl/region-tail-frame-exit-uaf.lisp" :residue 4682 :note
  "witness e13 assigns its closure to a top-level var, which keeps every closure it displaces (#1571)"]

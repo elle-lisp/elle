@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-21
 //! The equality and order primitives: numeric-aware `=`, coercion-free `identical?`, `compare` and `hash`.
 //!
 //! docs/types.md
@@ -7,6 +7,7 @@ use crate::arithmetic::values_eq;
 use crate::primitives::def::RegionEffect;
 use crate::signals::Signal;
 use crate::value::fiber::{SignalBits, SIG_OK};
+use crate::value::repr::eq::{eq_with, Relation};
 use crate::value::types::Arity;
 use crate::value::Value;
 use std::collections::hash_map::DefaultHasher;
@@ -28,22 +29,15 @@ pub(crate) fn prim_eq(
     (SIG_OK, Value::TRUE)
 }
 
-/// Structural equality with no coercion: `Value`'s `PartialEq`, so two
-/// separately built collections with equal contents compare true, and floats
-/// compare by bit pattern. (identical? 1 1.0) is false. The `%identical?`
-/// intrinsic is the pointer-identity test.
+/// Structural equality with no coercion, between values of one type at every
+/// depth: the `Identical` relation, which is narrower than `Value`'s
+/// `PartialEq`. The `%identical?` intrinsic is the pointer-identity test.
 pub(crate) fn prim_identical(
     _ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    (
-        SIG_OK,
-        if args[0] == args[1] {
-            Value::TRUE
-        } else {
-            Value::FALSE
-        },
-    )
+    let same = eq_with(&args[0], &args[1], Relation::Identical);
+    (SIG_OK, Value::bool(same))
 }
 
 /// Three-way comparison under the one order of all values (docs/types.md):
@@ -85,10 +79,10 @@ primitive! {
     "identical?" => prim_identical {
         signal: Signal::errors(),
         arity: Arity::Exact(2),
-        doc: "Test equality with no coercion. Values of the same type with equal contents are identical, even two separate allocations; floats compare by bit pattern, so NaN is identical to NaN. (identical? 1 1.0) is false. For pointer identity use %identical?.",
+        doc: "Test equality with no coercion. Values of the same type with equal contents are identical, even two separate allocations; floats compare by bit pattern, so NaN is identical to NaN. A mutable collection is not identical to its immutable twin, at any depth. (identical? 1 1.0) is false. For pointer identity use %identical?.",
         params: &["a", "b"],
         category: "comparison",
-        example: "(identical? 1 1) #=> true\n(identical? 1 1.0) #=> false\n(identical? @[1] @[1]) #=> true",
+        example: "(identical? 1 1) #=> true\n(identical? 1 1.0) #=> false\n(identical? @[1] @[1]) #=> true\n(identical? [1] @[1]) #=> false",
         effect: RegionEffect::Immediate,
     }
     "compare" => prim_compare {

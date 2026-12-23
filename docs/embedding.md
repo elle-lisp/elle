@@ -1,6 +1,6 @@
 # Embedding
 
-<!-- audited: 2026-10-26 -->
+<!-- audited: 2026-12-21 -->
 
 Elle can be embedded as a scripting engine in Rust or C programs. The host
 creates a runtime, optionally registers custom primitives, compiles and
@@ -34,7 +34,7 @@ The init sequence:
    stdlib. (`Runtime::without_stdlib()` skips the stdlib.)
    `Runtime::with_unicode(gen)` selects the Unicode segmentation
    generation for the VM's whole life; `Runtime::new()` uses the newest
-   vendored generation ([strings](strings.md)).
+   vendored generation ([unicode](unicode.md)).
 2. Register a custom primitive with `rt.register_primitive(&DEF)`. Compiled
    code and `eval` then see it as they see a built-in, and so does code that a
    `sys/spawn` worker of this instance compiles ([threads](threads.md)). A

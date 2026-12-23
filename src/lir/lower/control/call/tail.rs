@@ -1,4 +1,4 @@
-// audited: 2026-12-20
+// audited: 2026-12-22
 //! Lowering a tail call: the frame-replacing `TailCall`, the relocation point it opens, and what its native fall-through owes.
 //!
 //! docs/impl/region/relocate.md
@@ -66,23 +66,7 @@ impl<'a> Lowerer<'a> {
         let operands: Vec<Reg> = arg_regs.iter().copied().chain([func_reg]).collect();
         let moves = self.tail_call_moves(args, &operands, borrowed.retained());
         let defer_callee_release = self.tail_callee_defers_release(func, &moves);
-        // A letrec body tail-calling a NON-member out of closure-cycle merged
-        // arenas carries each arena's root slot: each binding-scope
-        // `DecrefRegion` is dead past this frame-replacing `TailCall`, so a
-        // closure callee's new activation takes over the arenas' releases,
-        // freeing them at the recursion's completion (a native callee consumes
-        // none and the live scope-exit drops fire). Keyed by the tail-call HirId
-        // in `cycle_tail_release`; canonicalized through `merged_root` by
-        // `static_slot` like every merge slot. A MEMBER callee's own arena is
-        // absent and rides `defer_callee_release` (the two never both fire).
-        let roots = self
-            .current_hir_id
-            .and_then(|id| self.region_info.cycle_tail_release.get(&id).cloned())
-            .unwrap_or_default();
-        let arena_slots: Vec<u32> = roots
-            .into_iter()
-            .map(|root| self.static_slot(root).get())
-            .collect();
+        let arena_slots = self.stranded_arena_slots();
         self.emit_alloc(|region| InstrRef::TailCall {
             region,
             dst,
@@ -209,5 +193,19 @@ impl<'a> Lowerer<'a> {
             self.emit_recorded_slot_value_release(slot);
         }
         Ok(dst)
+    }
+
+    /// The static slot of each closure-cycle merged arena this tail call
+    /// strands, which `static_slot` canonicalizes through `merged_root`
+    /// (docs/impl/region/cycletail.md).
+    pub(super) fn stranded_arena_slots(&mut self) -> Vec<u32> {
+        let roots = self
+            .current_hir_id
+            .and_then(|id| self.region_info.cycle_tail_release.get(&id).cloned())
+            .unwrap_or_default();
+        roots
+            .into_iter()
+            .map(|root| self.static_slot(root).get())
+            .collect()
     }
 }

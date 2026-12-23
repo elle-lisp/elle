@@ -1,27 +1,29 @@
-// audited: 2026-11-24
-// The sources and the documents the audit queue lists, which the size producer reads.
+// audited: 2026-12-20
+// The sources and the documents the audit queue lists, and the vendored paths it names for the commit hook.
 //
 // docs/impl/audit.md
 //
 // The size producer prices exactly these files (tests/ratchet/overview.md), so
 // the two lists are the one place the size ledger and the queue agree on what
-// is exempt.
+// is exempt. The commit hook asks the same script which staged files are
+// vendored, so the formatter and the queue agree too.
 
 use std::path::Path;
 use std::process::Command;
 
 use crate::common::{write_fixture, ScratchDir};
 
-/// `scripts/audit --root ROOT FLAG`, one path per line.
-fn listed(root: &Path, flag: &str) -> Vec<String> {
+/// `scripts/audit --root ROOT ARGS`, one path per line.
+fn listed(root: &Path, args: &[&str]) -> Vec<String> {
     let script = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("scripts/audit");
     let out = Command::new(script)
-        .args(["--root", root.to_str().expect("utf-8 path"), flag])
+        .args(["--root", root.to_str().expect("utf-8 path")])
+        .args(args)
         .output()
         .expect("run scripts/audit");
     assert!(
         out.status.success(),
-        "scripts/audit {flag} failed with {:?}:\n{}",
+        "scripts/audit {args:?} failed with {:?}:\n{}",
         out.status.code(),
         String::from_utf8_lossy(&out.stderr)
     );
@@ -34,7 +36,7 @@ fn listed(root: &Path, flag: &str) -> Vec<String> {
 
 /// `scripts/audit --root ROOT --sources`.
 fn sources(root: &Path) -> Vec<String> {
-    listed(root, "--sources")
+    listed(root, &["--sources"])
 }
 
 #[test]
@@ -55,7 +57,7 @@ fn documents_lists_every_queued_document() {
     write_fixture(t.path(), "vendor/README.md", "# Vendored\n");
 
     assert_eq!(
-        listed(t.path(), "--documents"),
+        listed(t.path(), &["--documents"]),
         ["AGENTS.md", "docs/guide.md"],
         "the two queued documents, sorted, and no source"
     );
@@ -103,5 +105,50 @@ fn sources_leaves_out_what_the_queue_exempts() {
         sources(t.path()),
         ["ours.rs"],
         "every exempt file stays off the list"
+    );
+}
+
+#[test]
+fn vendored_names_each_path_under_a_licensed_directory() {
+    // The counter-factual: a hook that keeps a test of its own for a vendored
+    // path formats a table the queue exempts, or leaves a file of ours as it
+    // was staged. The root's own licence marks nothing, and a directory beside
+    // a vendored one is ours.
+    let t = ScratchDir::new("audit-vendored");
+    write_fixture(t.path(), "LICENSE", "Ours.\n");
+    write_fixture(t.path(), "ours.rs", "fn f() {}\n");
+    write_fixture(t.path(), "src/seg/classes.rs", "fn g() {}\n");
+    write_fixture(t.path(), "src/seg/g1/COPYRIGHT", "Theirs.\n");
+    write_fixture(
+        t.path(),
+        "src/seg/g1/tables.rs",
+        "const T: [u8; 1] = [0];\n",
+    );
+    write_fixture(t.path(), "src/seg/g1/deep/more.rs", "fn h() {}\n");
+    write_fixture(t.path(), "vendor/LICENSE-MIT", "MIT\n");
+    write_fixture(t.path(), "vendor/rules.lisp", "(def x 1)\n");
+
+    assert_eq!(
+        listed(
+            t.path(),
+            &[
+                "--vendored",
+                "ours.rs",
+                "src/seg/g1/tables.rs",
+                "src/seg/classes.rs",
+                "src/seg/g1/deep/more.rs",
+                "vendor/rules.lisp",
+            ]
+        ),
+        [
+            "src/seg/g1/tables.rs",
+            "src/seg/g1/deep/more.rs",
+            "vendor/rules.lisp"
+        ],
+        "the vendored paths alone, in the order asked"
+    );
+    assert!(
+        listed(t.path(), &["--vendored", "ours.rs"]).is_empty(),
+        "a path of ours answers nothing"
     );
 }

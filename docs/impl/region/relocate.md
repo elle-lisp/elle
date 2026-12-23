@@ -1,6 +1,6 @@
 # A release past a frame-replacing tail call
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-12-21 -->
 
 Every release the lowerer emits after a `TailCall` is dead on the closure path,
 and what it costs to move one ahead of that call.
@@ -354,6 +354,10 @@ where the body tail-calls the **captured sibling** rather than the capturer.
 So the deferral reads the release's **placement**, not the call node alone. A
 tail callee whose release the enclosing letrec emits at its scope end rides the
 same channel, run once at the callee's normal completion.
+
+A spliced tail call exempts the callee's own region as well, so the channel
+must reach it there too. `TailCallArrayMut` carries the deferral that
+`TailCall` carries, decided by the same reading ([the mechanism](mechanism.md)).
 
 The count argument is the ordering one, and it has nothing to bridge. The
 deferral is a decref, not a free, and it runs *after* the callee's `Return`

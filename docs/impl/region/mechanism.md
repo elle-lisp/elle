@@ -1,6 +1,6 @@
 # The mechanism
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-21 -->
 
 The RC-instruction machinery the [rules](rules.md) constrain: how each
 instruction names its region, and when a static slot may stand in. Two nets keep
@@ -155,14 +155,23 @@ mints those references while the array still holds every argument. It holds an
 argument a `&` list or a cell takes over until the callee returns, or the
 reclaim frees it before the prologue reads it.
 
-So a spliced tail call **moves nothing**. Every release the frame owes is
-relocated ahead of the frame replacement ([the relocation](relocate.md)) instead
-of being exempted as an ownership move. Reading a spliced argument as a moved
-operand instead strands one region per call for each source the splice read. It
-also leaves the freed element still named by a source the frame never released.
+So a spliced tail call **moves nothing**. Every release the frame owes for an
+argument is relocated ahead of the frame replacement
+([the relocation](relocate.md)) instead of being exempted as an ownership move.
+Reading a spliced argument as a moved operand instead strands one region per
+call for each source the splice read. It also leaves the freed element still
+named by a source the frame never released.
+
+Two releases stay past the call, as they do past a plain `TailCall`: the
+callee's own region, and each merged closure-cycle arena the body strands
+([a merged cycle behind a tail call](cycletail.md)). So `TailCallArrayMut`
+carries the same two channels that `TailCall` carries, read off the same facts:
+the callee deferral and the deferred release slots.
 
 [region-splice-args.lisp](../../../tests/impl/region-splice-args.lisp) pins one
-bounded rate per callee kind and call position.
+bounded rate per callee kind and call position, and
+[region-splice-tail-release.lisp](../../../tests/impl/region-splice-tail-release.lisp)
+pins the two channels.
 [region-splice-args-uaf.lisp](../../../tests/impl/region-splice-args-uaf.lisp)
 is the soundness complement under `--trace=guardfree`: the release the array's
 reclaim adds must not reach a value the callee still reads.

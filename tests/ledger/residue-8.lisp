@@ -1,6 +1,6 @@
 (elle/epoch 22)
-; audited: 2026-12-20
-; The runner's residue ledger, part 8 of 9: the regions each isolated child's teardown leaves alive.
+; audited: 2026-12-21
+; The runner's residue ledger, part 8 of 10: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/lang/pattern-unexpanded.lisp" :residue 0]
 ["tests/lang/phi-result.lisp" :residue 0]
@@ -54,7 +54,7 @@
 ["tests/lang/process-teardown.lisp" :residue 1095]
 ["tests/lang/process-timeouts.lisp" :residue 3]
 ["tests/lang/proof-leapjoin.lisp" :residue 33]
-["tests/lang/proof-properties.lisp" :residue 69952]
+["tests/lang/proof-properties.lisp" :residue 25798]
 ["tests/lang/proof-relations.lisp" :residue 0]
 ["tests/lang/proof-variables.lisp" :residue 0]
 ["tests/lang/property-eval.lisp" :residue 0]
@@ -76,7 +76,7 @@
 ["tests/lang/recur-nested.lisp" :residue 0]
 ["tests/lang/recur-reassign.lisp" :residue 4]
 ["tests/lang/redis.lisp" :residue 0]
-["tests/lang/redis-race.lisp" :residue 38]
+["tests/lang/redis-race.lisp" :residue 0]
 ["tests/lang/redis-resp.lisp" :residue 0]
 ["tests/lang/redis-short-read.lisp" :residue 0]
 ["tests/lang/refusal-bindings.lisp" :residue 0]

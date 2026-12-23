@@ -60,6 +60,7 @@ Up: [..](../AGENTS.md)
 - [subprocess.md](subprocess.md) — **Subprocesses** Elle spawns a child process as a `subprocess` value: one thing to read streams from, to signal, and to wait on.
 - [supervisor.md](supervisor.md) — **Supervisors** A supervisor starts child processes, restarts each one by its policy, and gives up when they crash too often.
 - [syntax.md](syntax.md) — **Syntax** The literals and reader-level constructs of Elle source, from numbers and string escapes to quoting and collections.
+- [test-cases.md](test-cases.md) — **Stored check cases** How `elle test` keeps the failing cases std/check reports, hands each file its own before it runs, and lets a case go.
 - [test-cli.md](test-cli.md) — **Driving the test runner** Why `elle test` exists, the command line it offers, what it refuses to offer, and what is still design.
 - [test-corpus.md](test-corpus.md) — **The test corpus** What a test is to `elle test`: a form in a flat corpus of files, or an ad-hoc form a run keeps until it is promoted.
 - [test-cost.md](test-cost.md) — **What a test run costs** The time and memory `elle test` records for a run, a result and a compile, and what each reading covers.
@@ -71,6 +72,7 @@ Up: [..](../AGENTS.md)
 - [threads.md](threads.md) — **Threads** OS threads for CPU-bound work.
 - [traits.md](traits.md) — **Traits** Every heap value but an FFI handle, signature or type carries a `traits` field — a pointer to a trait table (struct or @struct).
 - [types.md](types.md) — **Types** Elle values are 16-byte tagged unions.
+- [unicode.md](unicode.md) — **Unicode** The code points of a string, the Unicode version that decides its grapheme clusters, and the classes the cluster rules read.
 - [versioning.md](versioning.md) — **Versioning** How an Elle library declares its version and ships migration rules.
 - [warts.md](warts.md) — **Warts** Where Elle surprises a programmer from another Lisp: the intentional differences, then the known limitations.
 

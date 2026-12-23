@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-29
+; audited: 2026-12-13
 ;; elle test — a file as its own process: the child's argv, the run to its end
 ;; or its deadline, the row its exit status becomes, and the file with a sidecar
 ;; that runs only as one.
@@ -15,13 +15,18 @@
 ; so `elle-rig test` runs each path on the rig; `--host PROGRAM` names another
 ; program, and the run then has no build (docs/test-runner.md).
 
-; A child's argv: `--jit-verify=on`, `--dump=stats`, the words of FLAGS, then
-; PATH. A test runs the verifier, and the flag comes first so that FLAGS may say
-; otherwise (docs/impl/verifier.md). The stats flag makes the child print its
-; teardown residue (teardown-residue) and its reclamation counters
-; (reclaim-report). An empty FLAGS adds no word.
+; A child's argv: `--jit-verify=on`, `--dump=stats`, the run's `--seed=N` and
+; the file's `--check-cases=PATH` when it has them, the words of FLAGS, then
+; PATH. A test runs the verifier, and the flag comes first so that FLAGS may
+; say otherwise (docs/impl/verifier.md). The stats flag makes the child print
+; its teardown residue (teardown-residue) and its reclamation counters
+; (reclaim-report). A child is a process of its own, so it reads the seed and
+; the cases only from its argv (docs/test-cli.md, docs/test-cases.md). An
+; empty FLAGS adds no word.
 (defn child-argv [flags path]
   (concat ["--jit-verify=on" "--dump=stats"]
+          (if-let [seed (vm/config :seed)] [(string "--seed=" seed)] [])
+          (if case-file [(string "--check-cases=" case-file)] [])
           (filter (fn [f] (> (length f) 0)) (string/split flags " ")) [path]))
 
 ; The line a child under --dump=stats prints once its teardown has run

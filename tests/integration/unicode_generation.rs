@@ -1,7 +1,7 @@
-// audited: 2026-12-01
+// audited: 2026-12-21
 // Unicode segmentation generations: which tables each VM selects, and who may choose.
 //
-// docs/strings.md
+// docs/unicode.md
 //
 // The language suite (tests/lang/unicode.lisp) runs under the build's default
 // generation. What needs another generation and a Rust type lives here: G16
@@ -67,6 +67,48 @@ fn worker_vm_inherits_generation() {
     eval_with_gen(Generation::G16, &src, |r| {
         let v = r.expect("spawned worker eval");
         assert_eq!(v.as_int(), Some(2), "worker VM must inherit G16");
+    });
+}
+
+// ── Break classes ────────────────────────────────────────────────────────────
+
+/// Source that answers 1 when `class` holds U+10EFA, and 0 when it does not.
+fn class_holds_vector(class: &str) -> String {
+    format!(
+        "(if (any? (fn [[lo hi]] (<= lo 0x10EFA hi)) (string/break-ranges {})) 1 0)",
+        class
+    )
+}
+
+#[test]
+fn g16_break_ranges_leave_the_vector_unassigned() {
+    eval_with_gen(Generation::G16, &class_holds_vector(":other"), |r| {
+        assert_eq!(r.expect("eval under G16").as_int(), Some(1));
+    });
+    eval_with_gen(Generation::G16, &class_holds_vector(":extend"), |r| {
+        assert_eq!(r.expect("eval under G16").as_int(), Some(0));
+    });
+}
+
+#[test]
+fn default_break_ranges_hold_the_vector_as_extend() {
+    eval_source(&class_holds_vector(":extend"), |r| {
+        assert_eq!(r.expect("eval under default generation").as_int(), Some(1));
+    });
+    eval_source(&class_holds_vector(":other"), |r| {
+        assert_eq!(r.expect("eval under default generation").as_int(), Some(0));
+    });
+}
+
+/// The ranges and `length` read one generation. The counter-factual: ranges
+/// from the newest tables on a G16 VM hold U+10EFA, which G16 does not join.
+#[test]
+fn g16_extend_ranges_join_under_the_g16_segmenter() {
+    let src = "(defn joins? [x] (= 1 (length (string/from-codepoints [0x61 x])))) \
+               (if (all? (fn [[lo hi]] (and (joins? lo) (joins? hi))) \
+                         (string/break-ranges :extend)) 1 0)";
+    eval_with_gen(Generation::G16, src, |r| {
+        assert_eq!(r.expect("eval under G16").as_int(), Some(1));
     });
 }
 

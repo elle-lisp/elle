@@ -1,4 +1,4 @@
-// audited: 2026-11-28
+// audited: 2026-12-13
 //! elle's subcommands — `fmt`, `lint`, `lsp`, `rewrite`, `image`, `semver`, `test` — dispatched for `elle` and the rig alike.
 //!
 //! rig/overview.md
@@ -17,6 +17,7 @@ use crate::runtime::Runtime;
 const TEST_RUNNER_FRAGMENTS: &[&str] = &[
     include_str!("../test/store.lisp"),
     include_str!("../test/gauge.lisp"),
+    include_str!("../test/cases.lisp"),
     include_str!("../test/ledger.lisp"),
     include_str!("../test/import.lisp"),
     include_str!("../test/deadline.lisp"),
@@ -68,10 +69,10 @@ pub fn subcommand(args: &[String]) -> Option<i32> {
     })
 }
 
-/// Split a subcommand's argv into elle's own flags — `--trace=`, `--boot-image=`
-/// and `--dump=stats`, which configure the VM the subcommand runs on — and the
-/// subcommand's. Each `(flag, n)` in `takes_values` keeps the `n` arguments after
-/// it, whatever they spell.
+/// Split a subcommand's argv into elle's own flags — `--trace=`, `--seed=`,
+/// `--boot-image=` and `--dump=stats`, which configure the VM the subcommand runs
+/// on — and the subcommand's. Each `(flag, n)` in `takes_values` keeps the `n`
+/// arguments after it, whatever they spell.
 pub(super) fn split_own_flags(
     args: Vec<String>,
     takes_values: &[(&str, usize)],
@@ -84,6 +85,7 @@ pub(super) fn split_own_flags(
             rest.push(arg);
             rest.extend(args.by_ref().take(*n));
         } else if arg.starts_with("--trace=")
+            || arg.starts_with("--seed=")
             || arg.starts_with("--boot-image=")
             || arg == "--dump=stats"
         {
@@ -177,7 +179,25 @@ impl Test {
 
 #[cfg(test)]
 mod tests {
-    use super::TEST_RUNNER_FRAGMENTS;
+    use super::{split_own_flags, RUNNER_VALUE_FLAGS, TEST_RUNNER_FRAGMENTS};
+
+    fn owned(args: &[&str]) -> Vec<String> {
+        args.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// `elle test --seed=N` configures the runner's own process, so every
+    /// worker VM starts from that seed (docs/test-cli.md). The counter-factual:
+    /// the runner read `--seed=5` as a corpus path and ran no file with it.
+    /// A runner flag's value stays the runner's even when it spells the flag.
+    #[test]
+    fn the_seed_flag_configures_the_runners_process() {
+        let (own, rest) = split_own_flags(
+            owned(&["--seed=5", "a.lisp", "--isolate", "--seed=9"]),
+            RUNNER_VALUE_FLAGS,
+        );
+        assert_eq!(own, owned(&["--seed=5"]));
+        assert_eq!(rest, owned(&["a.lisp", "--isolate", "--seed=9"]));
+    }
 
     /// The `(elle/epoch N)` a fragment opens with.
     fn epoch_line(fragment: &str) -> &str {

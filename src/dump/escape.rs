@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-22
 //! The `escape` dump kind: an id-normalized snapshot of the escape facts and the region
 //! instructions they drive.
 //!
@@ -268,7 +268,12 @@ fn render_func_region_instrs(
                 } => {
                     format!("TailCall defer_callee_release={defer_callee_release}")
                 }
-                InstrRef::TailCallArrayMut { .. } => "TailCallArrayMut".to_string(),
+                InstrRef::TailCallArrayMut {
+                    defer_callee_release,
+                    ..
+                } => {
+                    format!("TailCallArrayMut defer_callee_release={defer_callee_release}")
+                }
                 _ => continue,
             };
             let _ = writeln!(s, "    {}: {}", block.label(), line);

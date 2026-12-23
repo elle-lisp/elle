@@ -1,6 +1,6 @@
 # Coming from Other Languages
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-21 -->
 
 Quick orientation for programmers arriving from specific languages.
 
@@ -73,7 +73,7 @@ prototype-less objects (structs), `const`/`let` distinction.
 | `async/await` | fibers | Cooperative, not promise-based |
 | `import x from` | `(def x ((import "std/...")))` | Module = closure → struct |
 | `null / undefined` | `nil` | One bottom value |
-| `===` | `=` | `=` compares values; `identical?` is `=` without numeric coercion |
+| `===` | `=` | `=` compares values; [types](types.md) holds the stricter `identical?` |
 | `// comment` | `; comment` | |
 
 ```lisp

@@ -6,6 +6,7 @@
 #      system-wide `elle` on PATH, and stage it. `elle fmt` also migrates a file that
 #      declares an older epoch.
 #   4. Format the staged content of each .rs file with `rustfmt` and stage it.
+#      A vendored file is never formatted: it stays as its upstream wrote it.
 #   5. If staged .rs files exist, gate on clippy / rustdoc — the `make test`
 #      checks that CAN'T be auto-fixed, scoped to Rust-touching commits so
 #      Lisp-only commits don't pay the Cargo cost.
@@ -114,6 +115,20 @@ format_staged() {
   git update-index --cacheinfo "$mode,$blob,$f"
 }
 
+# ── Vendored files ──────────────────────────────────────────────────
+# A file under a vendored directory is not ours to format. The audit script
+# owns the test for one (docs/impl/audit.md), so the formatter and the audit
+# queue cannot disagree. rustfmt given one file never reads a
+# `#[rustfmt::skip]` on the `mod` line that declares it, so this is the one
+# place that keeps a vendored table byte for byte.
+ours() {
+  if ! answer=$(./scripts/audit --vendored "$1"); then
+    echo "pre-commit: scripts/audit --vendored failed on $1." >&2
+    exit 1
+  fi
+  [ -z "$answer" ]
+}
+
 # ── Lisp ────────────────────────────────────────────────────────────
 # The formatter is the `elle` on PATH. Without one, a commit that stages a
 # .lisp file is refused once, by that cause, rather than once per file.
@@ -123,6 +138,7 @@ if [ -n "$staged_lisp" ] && ! command -v elle >/dev/null 2>&1; then
   exit 1
 fi
 for f in $staged_lisp; do
+  ours "$f" || continue
   format_staged "$f" elle fmt
 done
 
@@ -147,6 +163,7 @@ edition_of() {
 
 staged_rs=$(git diff --cached --name-only --diff-filter=ACM -- '*.rs')
 for f in $staged_rs; do
+  ours "$f" || continue
   format_staged "$f" rustfmt --edition "$(edition_of "$f")" --emit stdout
 done
 

@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-22
 //! One Cranelift signature per `elle_jit_*` runtime helper, declared into the
 //! module before any function is translated.
 //!
@@ -99,6 +99,13 @@ pub(crate) fn declare_helpers(module: &mut JITModule) -> Result<RuntimeHelpers, 
     // args_region) -> (tag, payload). `args_region` is the args array's own slot,
     // which the helper takes to reclaim the array (docs/impl/region/mechanism.md).
     let call_array_sig = make_sig(module, &[I64, I64, I64, I64, I64, I32, I32], &[I64, I64]);
+    // tail_call_array: the call_array signature, then the two deferral channels
+    // as tail_call lays them out.
+    let tail_call_array_sig = make_sig(
+        module,
+        &[I64, I64, I64, I64, I64, I32, I32, I32, I64, I64],
+        &[I64, I64],
+    );
     // cons: (car_tag, car_pay, cdr_tag, cdr_pay, region, vm) -> (tag, payload)
     let cons_sig = make_sig(module, &[I64, I64, I64, I64, I32, I64], &[I64, I64]);
     // make_capture: (tag, payload, region: I32, name: I64, mutated: I64, vm)
@@ -219,7 +226,7 @@ pub(crate) fn declare_helpers(module: &mut JITModule) -> Result<RuntimeHelpers, 
         tail_call: declare(module, "elle_jit_tail_call", &tail_call_sig)?,
         pop_param_frame: declare(module, "elle_jit_pop_param_frame", &vm_only)?,
         call_array: declare(module, "elle_jit_call_array", &call_array_sig)?,
-        tail_call_array: declare(module, "elle_jit_tail_call_array", &call_array_sig)?,
+        tail_call_array: declare(module, "elle_jit_tail_call_array", &tail_call_array_sig)?,
         jit_yield: declare(module, "elle_jit_yield", &yield_sig)?,
         jit_yield_through_call: declare(module, "elle_jit_yield_through_call", &ytc_sig)?,
         fuel_pause: declare(module, "elle_jit_fuel_pause", &ytc_sig)?,

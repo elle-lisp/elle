@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# audited: 2026-11-30
+# audited: 2026-12-20
 # Names the files whose stale documentation costs the most, and gates a commit
 # on the files it stages carrying today's stamp.
 # docs/impl/audit.md
@@ -21,6 +21,7 @@ usage:
   scripts/audit --sources        every queued file that is not a document
   scripts/audit --documents      every queued document
   scripts/audit --staged [PATH…] fail when a file carries no stamp for today
+  scripts/audit --vendored PATH… each PATH under a vendored directory
   scripts/audit --root DIR       treat DIR as the repository root
   scripts/audit --help           this text
 
@@ -38,7 +39,10 @@ while [ $# -gt 0 ]; do
         --root) root=$(cd "$2" && pwd); shift 2 ;;
         --help | -h) usage; exit 0 ;;
         --next | --stale) mode="$1"; arg="${2:-}"; shift 2 ;;
-        --all | --policy | --counts | --sources | --documents | --staged) mode="$1"; shift ;;
+        --all | --policy | --counts | --sources | --documents | --staged | --vendored)
+            mode="$1"
+            shift
+            ;;
         --*) usage >&2; exit 2 ;;
         *) paths+=("$1"); shift ;;
     esac
@@ -229,6 +233,15 @@ case "$mode" in
             echo "read each one whole, apply DOCUMENTATION.md, then stamp it." >&2
             exit 1
         fi
+        ;;
+    --vendored)
+        # The commit hook asks this before it formats a staged file, so the
+        # formatter and the queue hold one test for a vendored path.
+        for f in ${paths+"${paths[@]}"}; do
+            dir=.
+            case "$f" in */*) dir=${f%/*} ;; esac
+            if vendored "$dir"; then printf '%s\n' "$f"; fi
+        done
         ;;
     --policy)
         # This is the set a policy change has not yet reached.

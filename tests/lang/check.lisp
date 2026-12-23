@@ -1,12 +1,12 @@
-(elle/epoch 18)
-# audited: 2026-11-20
-# std/check: what each generator makes from its choices, and the cases `enumerate` and `sample` give.
-# docs/stdlib/check.md
-#
-# The counter-factual: an enumeration that walks its choices in any order
-# gives the same set of cases, and a test of the set alone passes. Each
-# assertion here names the cases in the order the document gives them.
-# tests/lang/check-run.lisp holds `run`, `assert` and the shrinker.
+(elle/epoch 22)
+; audited: 2026-12-05
+; std/check: what each generator makes from its choices, and the cases `enumerate` and `sample` give.
+; docs/stdlib/check.md
+;
+; The counter-factual: an enumeration that walks its choices in any order
+; gives the same set of cases, and a test of the set alone passes. Each
+; assertion here names the cases in the order the document gives them.
+; tests/lang/check-run.lisp holds `run`, `assert` and the shrinker.
 
 (def check ((import "std/check")))
 
@@ -16,7 +16,7 @@
     (assert (= 1 (length cases)) "depth 0 holds the one case of choice 0")
     (get cases 0)))
 
-# ── the simplest value of each generator ──────────────────────────────
+; ── the simplest value of each generator ──────────────────────────────
 (assert (= :x (simplest (check:constant :x))) "constant: its value")
 (assert (= false (simplest (check:bool))) "bool: false")
 (assert (= 0 (simplest (check:int -5 5))) "int over 0: 0")
@@ -42,7 +42,7 @@
                                    (check:array-of (check:constant :x) n :min n)))))
         "bind: the simplest of the generator f returns for the simplest v")
 
-# ── enumerate: every choice sequence to a size, in lexicographic order ─
+; ── enumerate: every choice sequence to a size, in lexicographic order ─
 (assert (= [0 1 -1 2 -2] (check:enumerate (check:int -5 5) 4))
         "int draws nearer 0 first, a positive value before its negative")
 (assert (= [0 1 -1 2 3 4 5] (check:enumerate (check:int -1 5) 10))
@@ -93,7 +93,7 @@
            (check:enumerate pair-of-draws 9))
         "draw answers from 0 to its bound less one")
 
-# ── sample: random cases from a seed ──────────────────────────────────
+; ── sample: random cases from a seed ──────────────────────────────────
 (let [g (check:array-of (check:int -3 3) 6)
       a (check:sample g :seed 7 :count 40)
       b (check:sample g :seed 7 :count 40)]
@@ -119,7 +119,7 @@
   (assert (any? (fn [n] (> n (bit/shl 1 61))) big)
           "and reaches the upper half of it"))
 
-# ── the submodules compose as the module does ─────────────────────────
+; ── the submodules compose as the module does ─────────────────────────
 (include-file "check/parts.lisp")
 (assert (= [0 1 2] (run:enumerate (gen:int 0 9) 2))
         "the submodules, each passed to those that need it, enumerate")
@@ -129,28 +129,34 @@
            (run:sample (gen:int 0 99) :seed 9 :count 8))
         "and gives the cases the module gives")
 
-# ── a draw reads its choice from bits ─────────────────────────────────
-# The counter-factual: a replay that clamps a choice past its bound answers
-# 2 for the bits 1 1 under a bound of 3, where a rejection reads on.
-(defn draws [bits & bounds]
-  "The choices a replay of BITS answers to draws under BOUNDS, in order."
-  (let [draw ((source:replay bits) :draw)
+; ── a replay answers its choices ──────────────────────────────────────
+; The counter-factual: a replay that clamped a choice past its bound to the
+; bound less one answers 2 for 7 under a bound of 3, inside the bound. A
+; replay that took a choice modulo its bound answers 1.
+(defn draws [choices & bounds]
+  "The choices a replay of CHOICES answers to draws under BOUNDS, in order."
+  (let [draw ((source:replay choices) :draw)
         out @[]]
     (each n in bounds
       (push out (draw n)))
     (freeze out)))
 
-(assert (= [2] (draws [1 0] 4)) "a draw reads the bits of its bound less one")
-(assert (= [512] (draws [1 0 0 0 0 0 0 0 0 0] 1024))
-        "the most significant first")
-(assert (= [512] (draws [1] 1024)) "and every bit past the end is 0")
-(assert (= [0] (draws [] 1001)) "so a draw past the end answers 0")
-(assert (= [1] (draws [1 1 0 1] 3))
-        "a draw rejects bits that name its bound or more, and reads again")
-(assert (= [0] (draws [1 1 1 1 1 1 1 0 0 1] 1001))
-        "and reads zeros once the stream ends")
-(assert (= [0 1] (draws [1] 1 2)) "a draw of bound 1 reads no bit")
-(assert (= [1 2 3] (draws [0 1 1 0 1 1] 4 4 4))
-        "each draw reads on from the last")
+(assert (= [2] (draws [2] 4)) "a draw answers its choice")
+(assert (= [0] (draws [7] 3)) "and 0 for a choice at or past its bound")
+(assert (= [0] (draws [] 1001)) "and 0 past the end of the choices")
+(assert (= [0 1] (draws [0 1] 1 2)) "a draw of bound 1 takes a choice too")
+(assert (= [1 2 3] (draws [1 2 3] 4 4 4)) "each draw takes the next choice")
+(let [src (source:replay [2 9])
+      draw (src :draw)]
+  (draw 4)
+  (draw 5)
+  (draw 6)
+  (let [record ((src :record))]
+    (assert (= [4 5 6] (record :bounds)) "the record keeps each draw's bound")
+    (assert (= [2 0 0] (record :choices)) "and the choice it answered")
+    (assert (= [nil nil nil] (record :elements))
+            "and no elements for a single draw")
+    (assert (= |:bounds :calls :choices :elements| (apply set (keys record)))
+            "and nothing else")))
 
 (println "check: all tests passed")

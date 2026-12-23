@@ -1,6 +1,6 @@
 # Agent-First Test Runner
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-13 -->
 
 How a run executes: each file compiled, isolated, gated, run on every tier its
 build carries, and recorded honestly.
@@ -150,9 +150,10 @@ covers program teardown.
 
 `--isolate FLAGS` runs each selected path as its own child, one process per
 path, and records it on the `process` tier. The child's command line is
-`elle --jit-verify=on --dump=stats FLAGS PATH`. FLAGS comes after the verifier
-flag, so it may override it ([verifier](impl/verifier.md)). The stats flag
-makes the child print its teardown residue and its reclamation counters, which
+`elle --jit-verify=on --dump=stats FLAGS PATH`, with the run's `--seed=N` and
+the file's `--check-cases=PATH` before FLAGS when it has them
+([test cases](test-cases.md)). FLAGS comes after the verifier flag, so it may
+override it ([verifier](impl/verifier.md)). The stats flag makes the child print its teardown residue and its reclamation counters, which
 the runner records ([test-cost](test-cost.md), [test-gauges](test-gauges.md)).
 The flag string is split on spaces and may be empty. The child is the runner's own executable, so
 `elle-rig test --isolate ''` runs each path as `elle-rig PATH`, which reads the

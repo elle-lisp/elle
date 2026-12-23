@@ -1,4 +1,4 @@
-// audited: 2026-12-20
+// audited: 2026-12-22
 //! The data form of one instruction or terminator: its kind, and each field of its variant by its kebab-case name.
 //!
 //! docs/spec/form.md
@@ -181,7 +181,11 @@ pub fn instr<'a>(instr: &InstrRef<'a>) -> Form<'a> {
         ArrayMutExtend => { dst, array, source }
         ArrayMutPush | IntrPush => { dst, array, value }
         CallArrayMut => { dst, func, args, region, args_region = "args-region" }
-        TailCallArrayMut => { func, args, region, args_region = "args-region" }
+        TailCallArrayMut => {
+            func, args, region, args_region = "args-region",
+            defer_callee_release = "defer-callee-release",
+            deferred_release_slots = "deferred-release-slots"
+        }
         IncrefRegion | DecrefRegion => { region_id = "region-id" }
         DecrefValueRegion | DecrefCellRegion | IncrefValueRegion => { src }
         DecrefPostponed => { slot, route }

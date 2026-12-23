@@ -6,6 +6,19 @@ Up: [..](../AGENTS.md)
 
 ## Documents
 
+- [arguments.md](arguments.md) — **Arguments** Each argument a `check:` call refuses with `:argument-error`, and when the call raises it.
+- [classes.md](classes.md) — **Classes of cases** `check:classify` puts a case in a class, `check:cover` requires a share of the cases in one, and a run counts each class.
+- [data.md](data.md) — **Generators of data** Generators of floats, bytes, structs, sets, arrays of distinct values, nested values and a value of any kind.
+- [examples.md](examples.md) — **Examples** `check:run` tests the case of each value in `:examples` before the enumeration, and shrinks one that fails.
+- [explain.md](explain.md) — **Explaining a case** After `check:run` shrinks a case, it can vary each part of the case and report the parts whose value does not matter.
+- [failure.md](failure.md) — **The same failure** When two failing cases are the same failure: where each failed, and what each raised.
+- [flaky.md](flaky.md) — **Flaky properties** `check:run` replays the shrunk case once more to find a flaky property, and can withhold capabilities from every case.
 - [functions.md](functions.md) — **Generated functions** A generator of functions whose every call draws its answer from the case, so the shrinker simplifies the answers too.
-- [overview.md](overview.md) — **check** The submodules behind [check.lisp](../../../lib/check.lisp): bits, sources, the walk, generators, a case, the shrinker, and the runner.
-- [replay.md](replay.md) — **Replaying a case** `check:run` tests the one case that the bits or the choices of an earlier run make, and shrinks it when it fails.
+- [lengths.md](lengths.md) — **Random lengths** A random case draws the length of `(draw g lo hi)` short in early cases, longer in later ones, and `lo` or `hi` one time in 8.
+- [overview.md](overview.md) — **check** The submodules behind [check.lisp](../../../lib/check.lisp): sources, forms, the walk, generators, cases, the shrinker and the runner.
+- [reflect.md](reflect.md) — **Reflecting a value** `check:reflect` answers the choices that make a value, so a run replays and shrinks a value that no case of its own drew.
+- [replay.md](replay.md) — **Replaying a case** `check:run` tests the one case that the choices of an earlier run make, and shrinks it when it fails.
+- [shrink.md](shrink.md) — **Shrinking a case** How `check:run` shrinks a failing case: which sequence is simpler, the steps, the cap, and when the result is minimal.
+- [store.md](store.md) — **Stored cases** `check:assert` replays the failing cases a store kept for its property before any other case, and reports each new one.
+- [text.md](text.md) — **Generators of text** Generators of strings, grapheme clusters, code points and keywords, with each string drawn cluster by cluster.
+- [time.md](time.md) — **The time of a run** No option bounds the time of a run: a run yields to the scheduler at fixed places, so a timer around it ends it there.

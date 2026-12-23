@@ -1,6 +1,6 @@
 # stdlib
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-21 -->
 
 Reusable Elle modules, one closure each: `(import "std/name")` gives you the closure, and calling it returns the struct of exports.
 
@@ -23,13 +23,13 @@ its own cost.
 
 ## Modules
 
-This table lists the modules with a guide here, and their neighbours.
+This table lists the modules with a guide here, and their neighbors.
 [docs/libraries.md](../libraries.md) lists every module, with its import.
 
 | File | Purpose | Guide |
 |------|---------|-------|
 | [http.lisp](../../lib/http.lisp) | HTTP/1.1 client and server over TCP | [http.md](http.md) |
-| [http/](http/AGENTS.md) | HTTP/1.1 submodules: url, transport, chunked, wire, sse | [http/overview.md](http/overview.md) |
+| [http/](http/AGENTS.md) | HTTP/1.1 submodules: url, transport, chunked, wire, sse, media | [http/overview.md](http/overview.md) |
 | [http2.lisp](../../lib/http2.lisp) | HTTP/2 client and server (h2 over TLS, h2c cleartext) | [http2.md](http2.md) |
 | [http2/](http2/AGENTS.md) | HTTP/2 submodules: huffman, hpack, frame, stream, transport, session, reader, server | [http2/overview.md](http2/overview.md) |
 | [websocket.lisp](../../lib/websocket.lisp) | WebSocket client and server (RFC 6455, ws:// and wss://) | |
@@ -47,7 +47,7 @@ This table lists the modules with a guide here, and their neighbours.
 | [contract.lisp](../../lib/contract.lisp) | Compositional validation for function boundaries | |
 | [ratchet.lisp](../../lib/ratchet.lisp) | Measure a shape, print the reading, judge it against the ledger | [ratchet.md](ratchet.md) |
 | [check.lisp](../../lib/check.lisp) | Property-based testing: generators, enumeration to a bound, random cases, shrinking | [check.md](check.md) |
-| [check/](check/AGENTS.md) | check submodules: bits, errors, source, random, walk, gen, case, shrink, run | [check/overview.md](check/overview.md) |
+| [check/](check/AGENTS.md) | check submodules: errors, source, form, random, walk, case, reflect, back, gen, data, float, cluster, text, value, pace, edits, shrink, explain, options, store, classes, search, run | [check/overview.md](check/overview.md) |
 | [proof.lisp](../../lib/proof.lisp) | A Datalog engine after datafrog: relations, variables, joins, the leapjoin | [proof.md](proof.md) |
 | [proof/](proof/AGENTS.md) | proof submodules: relation, variable, leapjoin | [proof/overview.md](proof/overview.md) |
 | [process.lisp](../../lib/process.lisp) | Erlang-style processes, GenServer, Actor, Supervisor | [process.md](process.md) |

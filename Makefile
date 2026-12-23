@@ -340,9 +340,10 @@ BUILD_PRODUCERS := $(filter-out $(TREE_PRODUCERS),$(PRODUCER_FILES))
 # runner's heap (docs/test-gauges.md). It runs the language suite and the
 # implementation files with no sidecar, since a sidecar names a mode an
 # in-process run cannot give. It leaves out the producers, which have their
-# own pass, and config.lisp, which asserts that a program cannot change the JIT
-# policy the in-process runner sets.
-CHARGE_SKIP       := tests/impl/config.lisp
+# own pass, and two files whose claim needs a process of its own: config.lisp
+# asserts that a program cannot change the JIT policy the in-process runner
+# sets, and compress-frees.lisp reads the resident set of its process.
+CHARGE_SKIP       := tests/impl/config.lisp tests/impl/compress-frees.lisp
 SIDECAR_FREE_IMPL := $(foreach f,$(IMPL_FILES),$(if $(wildcard $(f:.lisp=.toml)),,$(f)))
 CHARGE_FILES      := $(filter-out $(PRODUCER_FILES) $(CHARGE_SKIP),$(LANG_FILES) $(SIDECAR_FREE_IMPL))
 

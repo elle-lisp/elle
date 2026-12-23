@@ -111,6 +111,10 @@ pub(super) fn spawn_closure_impl(
     // The worker inherits the spawning VM's Unicode generation: a program is
     // one set of string semantics, whichever VM computes a length.
     let unicode_generation = ctx.unicode_generation();
+    // And its seed and stored cases: a property a worker tests starts where
+    // the program's would (docs/config.md).
+    let seed = ctx.vm().runtime_config.seed;
+    let check_cases = ctx.vm().runtime_config.check_cases.clone();
     // Moved into the worker thread beside the generation: the worker boots as
     // its parent did, from the image its parent holds or from the three
     // sources (docs/impl/image/boot.md).
@@ -165,6 +169,8 @@ pub(super) fn spawn_closure_impl(
                 // The spawner's pull lands at this VM's next charge, from the
                 // body's first instruction on.
                 vm.set_kill_switch(worker_kill);
+                vm.runtime_config.seed = seed;
+                vm.runtime_config.check_cases = check_cases;
                 // After the boot, as `Runtime` registers them after its own.
                 // The worker's VM records each, so its own workers inherit them.
                 for def in host_primitives {

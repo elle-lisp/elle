@@ -358,6 +358,12 @@ pub enum InstrRef<'a> {
         args: Reg,
         region: StaticRegion,
         args_region: StaticRegion,
+        /// As on [`InstrRef::TailCall`]: the new activation takes over the
+        /// release of a callee whose region dies at this call.
+        defer_callee_release: bool,
+        /// As on [`InstrRef::TailCall`]: the slot of each merged closure-cycle
+        /// arena this letrec body strands.
+        deferred_release_slots: ArenaSlots<'a>,
     },
 
     // === Allocation Regions ===

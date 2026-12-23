@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-22
 //! The bytecode instruction set: one opcode byte per instruction, and the decode that rejects a byte with none.
 //!
 //! docs/impl/bytecode.md
@@ -37,13 +37,14 @@ pub enum Instruction {
     /// offset 0 = top, offset 1 = second from top, etc.
     DupN,
 
-    /// Function call. Operands: u16 argument count, u32 region slot.
+    /// Function call. Operands: u16 argument count, u32 region slot, then the
+    /// moves: a u8 count and one three-byte offer each (`InstrRef::Call`).
     Call,
 
     /// Tail call. Operands: u16 argument count, u32 region slot, u8
     /// defer-callee flag, a u8 arena count and one u32 arena slot each, a u8
-    /// stash count and one u16 stash slot each, then the late mints
-    /// (`InstrRef::TailCall`).
+    /// stash count and one u16 stash slot each, then the late mints and the
+    /// moves, each laid out as a `Call`'s moves (`InstrRef::TailCall`).
     TailCall,
 
     /// Return from function
@@ -196,8 +197,9 @@ pub enum Instruction {
     /// array, pops function, calls function with array elements.
     CallArrayMut,
     /// Tail call with elements of an array as arguments (for splice).
-    /// Operands as `CallArrayMut`. Pops args array, pops function, tail calls
-    /// with array elements.
+    /// Operands as `CallArrayMut`, then the release channels as `TailCall`
+    /// lays them out: the adopt-callee flag, then the arena slots. Pops args
+    /// array, pops function, tail calls with array elements.
     TailCallArrayMut,
 
     /// Push a parameter frame onto the fiber's param_frames stack.
@@ -332,9 +334,7 @@ pub enum Instruction {
     /// (top) then `parent` — resolves each to its runtime region via
     /// `result_region_of`, and calls `RegionStore::adopt_region(parent_region,
     /// child_region)`, freezing the child's RC so it is reclaimed only by the
-    /// parent's subtree drop (docs/impl/region/ownership.md). Emitted by the
-    /// ownership forest; realized on the interpreter and the JIT
-    /// (`elle_jit_adopt_region`).
+    /// parent's subtree drop (docs/impl/region/ownership.md).
     AdoptRegion,
 
     /// Adopt the region of one value into another's Owned subtree, resolving
@@ -344,9 +344,7 @@ pub enum Instruction {
     /// `CaptureCell` operand is NOT unwrapped — its OWN region is used), and calls
     /// `RegionStore::adopt_region`. This is the only ownership cut that can name a
     /// capture cell's own region, letting the forest reclaim a cell↔closure clique
-    /// as a unit (docs/impl/region/adopt.md). Emitted by the ownership forest;
-    /// realized on the interpreter (`handle_adopt_cell_region`) and the JIT
-    /// (`elle_jit_adopt_cell_region`).
+    /// as a unit (docs/impl/region/adopt.md).
     AdoptCellRegion,
 
     /// Debug-only region-coalescing oracle (the `AssertRegionMatches` LIR
@@ -364,9 +362,7 @@ pub enum Instruction {
     /// operand stack, resolves each to its runtime region via `result_region_of`,
     /// and calls `FiberHeap::free_region_group`, which runs the four-phase subtree
     /// drop over the whole set — interior member↔member references reclaim with the
-    /// group, only genuinely-Shared frontier references cascade. Emitted by the
-    /// ownership forest; realized on the interpreter and the JIT
-    /// (`elle_jit_free_region_group`).
+    /// group, only genuinely-Shared frontier references cascade.
     FreeRegionGroup,
 
     /// Push the currently-executing closure onto the operand stack. No operand.
@@ -384,8 +380,6 @@ pub enum Instruction {
     /// freezing the child's RC so it is reclaimed only by the node's subtree
     /// drop at the activation's normal completion (docs/impl/region/owner.md).
     /// An immediate child (no region) adopts nothing and mints no node.
-    /// Realized on the interpreter and the JIT
-    /// (`elle_jit_adopt_into_activation`).
     AdoptIntoActivation,
 
     /// The array of an array's elements from the index on, for an array rest.

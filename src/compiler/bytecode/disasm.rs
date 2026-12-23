@@ -1,4 +1,4 @@
-// audited: 2026-12-20
+// audited: 2026-12-22
 //! Bytecode disassembly: decode each instruction's operands into one line.
 //!
 //! docs/impl/bytecode.md
@@ -104,9 +104,10 @@ pub fn disassemble_lines(instructions: &[u8]) -> Vec<String> {
                 }
                 line.push_str(&format!(" (count={}, keys=[{}])", count, keys.join(", ")));
             }
-            Instruction::CallArrayMut | Instruction::TailCallArrayMut
-                if i + 7 < instructions.len() =>
-            {
+            Instruction::TailCallArrayMut if i + 9 < instructions.len() => {
+                line.push_str(&call::tail_call_array(instructions, &mut i));
+            }
+            Instruction::CallArrayMut if i + 7 < instructions.len() => {
                 let region_id = u32_at(instructions, i);
                 let args_region = u32_at(instructions, i + 4);
                 line.push_str(&format!(

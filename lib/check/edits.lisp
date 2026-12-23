@@ -1,0 +1,92 @@
+(elle/epoch 22)
+; audited: 2026-12-08
+;; The search for coordinated edits of repeated draws and generator calls.
+;; docs/stdlib/check/overview.md
+;; docs/stdlib/check/shrink.md
+
+(fn [&named form source]
+  (defn array-length-draw? [record start end]
+    (when (< start end)
+      (let [elements (get (record :elements) start)]
+        (and elements
+             (= end (if (empty? elements) (+ start 1) (get (get elements -1) 1)))))))
+
+  (defn joined [record i elements j]
+    "Join adjacent elements J and J + 1 when each consists of one array."
+    (let [[left right] (get elements j)
+          [_ end] (get elements (+ j 1))]
+      (when (and (array-length-draw? record left right)
+                 (array-length-draw? record right end))
+        (let [a (source:draw-at record left)
+              b (source:draw-at record right)
+              lo (- (length (a :elements)) (a :choice))
+              combined (+ (a :choice) (length (b :elements)))]
+          (when (and (= lo (- (length (b :elements)) (b :choice)))
+                     (= (a :bound) (b :bound)) (< combined (a :bound)))
+            (form:joined-elements record i left right combined))))))
+
+  (defn combine-elements [record i d search attempt]
+    (when (and (d :elements) (> (d :choice) 0))
+      (let [elements (d :elements)
+            size (length elements)]
+        (or (search (range (- size 1))
+                    (fn [j]
+                      (when-let [candidate (joined record i elements j)]
+                        (attempt candidate))))
+            ; Only single-draw elements can each represent one index choice.
+            (when (all? (fn [[start end]] (= end (+ start 1))) elements)
+              (search (range size)
+                      (fn [j]
+                        (when-let [candidate (form:reindexed record i elements j)]
+                          (attempt candidate)))))))))
+
+  (defn sort-elements [record elements search attempt]
+    (when (and elements (> (length elements) 2) (form:unsorted? record elements))
+      (let [size (length elements)]
+        (search (range size 2 -1)
+                (fn [k]
+                  (search (range (+ (- size k) 1))
+                          (fn [j]
+                            (attempt (form:sorted-run record elements j k)))))))))
+
+  (defn inside? [[start end] [outer-start outer-end]]
+    "Whether the span [START END] lies inside another span, the outer one."
+    (and (<= outer-start start) (<= end outer-end)
+         (not (and (= start outer-start) (= end outer-end)))))
+
+  (defn swap-calls [record calls i search attempt]
+    "Swap the call that starts at draw I with a call that starts where it
+     ends, inside the same calls, when the swap makes a simpler form."
+    (let [by-start (group-by first calls)]
+      (search (or (get by-start i) [])
+              (fn [a]
+                (search (or (get by-start (get a 1)) [])
+                        (fn [b]
+                          (when (all? (fn [c] (= (inside? a c) (inside? b c)))
+                                      calls)
+                            (when-let [candidate (form:swapped record a b)]
+                              (attempt candidate)))))))))
+
+  (defn hoist [record calls search attempt]
+    "Try replacing a generator call's draws with those of a call inside it."
+    (let [spans (sort (distinct calls))
+          by-start (group-by first spans)
+          bounds (record :bounds)]
+      (defn from-parent [[start end]]
+        (let [bound (get bounds start)]
+          (defn from-start [a]
+            ; A fixed selector can become the simplest branch.
+            (when (or (= (get bounds a) bound) (= (get bounds a) 1))
+              (when-let [children (get by-start a)]
+                (search children
+                        (fn [[_ b]]
+                          (when (<= b end)
+                            (attempt (form:hoisted record start end a b))))))))
+          (unless (= bound 1)
+            (search (range (+ start 1) end) from-start))))
+      (search spans from-parent)))
+
+  {:combine-elements combine-elements
+   :sort-elements sort-elements
+   :swap-calls swap-calls
+   :hoist hoist})

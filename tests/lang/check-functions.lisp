@@ -1,20 +1,20 @@
-(elle/epoch 18)
-# audited: 2026-11-20
-# std/check: generated functions, whose calls draw their answers from the case, and the calls a failing run reports.
-# docs/stdlib/check/functions.md
-#
-# The counter-factual: a function that drew its answers from a stream of its
-# own still fails a property, but a replay of the case's bits cannot repeat
-# it, and the shrinker cannot lower its answers. So each test here names the
-# smallest answer, and the calls that gave it.
+(elle/epoch 22)
+; audited: 2026-12-11
+; std/check: generated functions, whose calls draw their answers from the case, and the calls a failing run reports.
+; docs/stdlib/check/functions.md
+;
+; The counter-factual: a function that drew its answers from a stream of its
+; own still fails a property, but a replay of the case's choices cannot repeat
+; it, and the shrinker cannot lower its answers. So each test here names the
+; smallest answer, and the calls that gave it.
 
 (def check ((import "std/check")))
 (include-file "check/parts.lisp")
 
 (def digit (check:function (check:int 0 9)))
 
-# ── what a generated function answers ─────────────────────────────────
-(let [src (source:replay [0 1 0 1 0 0 1 1])
+; ── what a generated function answers ─────────────────────────────────
+(let [src (source:replay [5 3])
       f (digit (src :draw))]
   (assert (empty? (((src :record)) :choices)) "making a function draws nothing")
   (let [a (f :x)
@@ -42,7 +42,7 @@
                 (check:enumerate (check:tuple digit (check:int 0 9)) 2)))
         "and a tuple with a function enumerates its other parts")
 
-# ── run walks the answers, and shrinks them ───────────────────────────
+; ── run walks the answers, and shrinks them ───────────────────────────
 (def bools (check:function (check:bool)))
 (defn not-twice [f]
   (not (and (f) (f))))
@@ -54,7 +54,7 @@
           ":calls holds each call's arguments and answer")
   (assert (= [1 1] (r :choices)) "one draw for each call")
   (let [f (r :value)]
-    (assert (= false (f)) "a call after the case reads zeros past its bits")
+    (assert (= false (f)) "a call after the case answers 0 past its choices")
     (assert (= 2 (length (get (r :calls) 0))) "and :calls leaves it out")))
 
 (def pair (check:tuple (check:function (check:int 0 100)) (check:int 0 100)))
@@ -66,8 +66,9 @@
     (assert (= [[[[0] 50]]] (r :calls))
             (string "seed " seed ": the argument and the answer shrink"))
     (assert (= [0 50] (r :choices)) "the generator's draw, then the call's")
-    (let [again (check:run pair under-50 :bits (r :bits))]
-      (assert (= (r :calls) (again :calls)) "a replay of :bits makes the calls")
+    (let [again (check:run pair under-50 :choices (r :choices))]
+      (assert (= (r :calls) (again :calls))
+              "a replay of :choices makes the calls")
       (assert (= 0 ((get (again :value) 0) 7))
               "and a call after a replayed case answers the simplest value"))))
 
@@ -82,7 +83,7 @@
             (string "seed " seed ": the calls in front of the failure go"))
     (assert (= 1 (get (r :value) 1)) "so one call is enough")))
 
-# ── which functions :calls holds ──────────────────────────────────────
+; ── which functions :calls holds ──────────────────────────────────────
 (let [two (check:tuple digit bools)
       r (check:run two (fn [[f g]] (not (and (g) (> (f) 0)))))]
   (assert (= [[[[] 1]] [[[] true]]] (r :calls))
@@ -92,8 +93,8 @@
   (assert (= [[] [[[] true]]] (r :calls))
           "a function the case never called has no calls"))
 
-# The counter-factual: a repeated draw that handed its elements a draw
-# without the source's trait would leave these two functions out.
+; The counter-factual: a repeated draw that handed its elements a draw
+; without the source's trait would leave these two functions out.
 (let [r (check:run (check:array-of bools 2 :min 2)
                    (fn [[f g]] (not (and (f) (g)))))]
   (assert (= [[[[] true]] [[[] true]]] (r :calls))
@@ -109,7 +110,7 @@
 (assert (nil? (get (check:run digit (fn [f] (< (f) 10))) :calls))
         "and a run that passed holds none")
 
-# ── a call that raises or skips ───────────────────────────────────────
+; ── a call that raises or skips ───────────────────────────────────────
 (def raising
   (check:function (fn [draw] (error {:error :bad-answer :message "no answer"}))))
 
@@ -124,15 +125,15 @@
   (assert (= :generator (r :failed-in))
           "a call in the generator fails in the generator"))
 
-(let [odd (check:function (check:filter (check:int 0 9) odd?))
+(let [odd (check:function (check:filter odd? (check:int 0 9)))
       r (check:run odd
                    (fn [f]
                      (f)
-                     false) :bits [0 0 0 0])]
+                     false) :choices [0])]
   (assert (= true (r :passed)) "a call whose answer the filter rejects skips")
   (assert (= [0 1] [(r :cases) (r :skipped)]) "the case"))
 
-# ── assert names the calls ────────────────────────────────────────────
+; ── assert names the calls ────────────────────────────────────────────
 (defn message-of [g prop]
   "The message of the error `check:assert` raises."
   (let [[ok? err] (protect (check:assert g prop))]
@@ -146,7 +147,7 @@
                                "[]"))
         "and names none for a case that made no function")
 
-# ── the submodules compose as the module does ─────────────────────────
+; ── the submodules compose as the module does ─────────────────────────
 (assert (= [[[[] true]]]
            (get (run:run (gen:function (gen:bool)) (fn [f] (not (f)))) :calls))
         "the record of the case holds the calls")

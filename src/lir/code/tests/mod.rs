@@ -1,4 +1,4 @@
-// audited: 2026-12-20
+// audited: 2026-12-22
 //! What freezing keeps: every opcode field by field, the records' layout, the pool, the header, the sites.
 //!
 //! docs/impl/lir.md
@@ -262,6 +262,8 @@ pub(super) fn exemplar(op: Op) -> InstrRef<'static> {
             args: r(3),
             region: slot(32),
             args_region: slot(33),
+            defer_callee_release: true,
+            deferred_release_slots: ArenaSlots::new(&[43, 47]),
         },
         Op::IncrefRegion => I::IncrefRegion {
             region_id: slot(34),

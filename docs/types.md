@@ -1,6 +1,6 @@
 # Types
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-21 -->
 
 Elle values are 16-byte tagged unions. Every value carries a type keyword
 returned by `type-of` (alias: `type`).
@@ -177,14 +177,19 @@ Closures, for example:
 
 ### identical?
 
-`identical?` is the strict relation: no numeric coercion, and floats
-compare by bit pattern, so it is reflexive even for NaN. Collections
-still compare by contents (under `identical?` recursively); reference
-types (closures, fibers) compare by identity.
+`identical?` is the strict relation. It applies no numeric coercion, and it
+compares floats by bit pattern, so it is reflexive even for NaN. A mutable
+collection is not identical to its immutable twin, at any depth. Two
+collections of one type compare by contents, under `identical?` at every
+depth, and reference types (closures, fibers) compare by identity.
 
 ```lisp
 (assert (not (identical? 1 1.0)))         ; no coercion
 (assert (identical? [nan] [nan]))         ; bit-pattern floats
+(assert (not (identical? -0.0 0.0)))
+(assert (not (identical? [1] @[1])))      ; a mutable twin is another type
+(assert (not (identical? [[1]] [@[1]])))  ; at any depth
+(assert (identical? @[1] @[1]))           ; two allocations of one type
 ```
 
 ### Keys and membership
