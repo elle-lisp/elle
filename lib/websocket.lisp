@@ -33,6 +33,7 @@
 
   (def b64 ((import "std/base64")))
   (def framing ((import "std/framing")))
+  (def urls ((import "std/url")))
 
   ;; ── Constants ───────────────────────────────────────────────────────
 
@@ -51,31 +52,12 @@
     "Parse a ws:// or wss:// URL into {:scheme :host :port :path :query}, as
      docs/stdlib/url.md says. RFC 6455 forbids a fragment in one, so a '#'
      signals :ws-error with :reason :fragment."
-    (let* [is-wss (string/starts-with? url "wss://")
-           is-ws (string/starts-with? url "ws://")
-           _ (when (not (or is-wss is-ws))
-               (error {:error :ws-error
-                       :reason :unsupported-scheme
-                       :url url
-                       :message "URL must start with ws:// or wss://"}))
-           prefix-len (if is-wss 6 5)
-           scheme (if is-wss "wss" "ws")
-           default-port (if is-wss 443 80)
-           tail (slice url prefix-len)
-           slash (string/find tail "/")
-           auth (if (nil? slash) tail (slice tail 0 slash))
-           path (if (nil? slash) "/" (slice tail slash))
-           colon (string/find auth ":")
-           host (if (nil? colon) auth (slice auth 0 colon))
-           port (if (nil? colon)
-                  default-port
-                  (parse-int (slice auth (inc colon))))]
-      (when (empty? host)
-        (error {:error :ws-error
-                :reason :empty-host
-                :url url
-                :message "empty host"}))
-      {:scheme scheme :host host :port port :path path}))
+    (when (string/contains? url "#")
+      (error {:error :ws-error
+              :reason :fragment
+              :url url
+              :message "a WebSocket URL may not hold a fragment"}))
+    (urls:parse url {"ws" 80 "wss" 443} :ws-error))
 
   ;; ── Transport abstraction ───────────────────────────────────────────
 
@@ -279,10 +261,11 @@
                             (and (= parsed:scheme "wss") (= parsed:port 443)))
                       parsed:host
                       (string/fuse parsed:host ":" parsed:port))]
-      (t:write (string/fuse "GET " parsed:path " HTTP/1.1\r\n" "Host: " host-str
-                            "\r\n" "Upgrade: websocket\r\n"
-                            "Connection: Upgrade\r\n" "Sec-WebSocket-Key: " key
-                            "\r\n" "Sec-WebSocket-Version: 13\r\n"))
+      (t:write (string/fuse "GET " (urls:target parsed:path parsed:query)
+                            " HTTP/1.1\r\n" "Host: " host-str "\r\n"
+                            "Upgrade: websocket\r\n" "Connection: Upgrade\r\n"
+                            "Sec-WebSocket-Key: " key "\r\n"
+                            "Sec-WebSocket-Version: 13\r\n"))
       (each [name value] in (or headers [])
         (t:write (string/fuse name ": " value "\r\n")))
       (t:write "\r\n")

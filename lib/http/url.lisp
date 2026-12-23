@@ -1,74 +1,23 @@
 (elle/epoch 22)
 ; audited: 2026-12-24
-;; HTTP and HTTPS URL parsing, and query-string encoding.
+;; The http and https schemes over std/url, and query-string encoding.
 ;; docs/stdlib/http/overview.md
 ;;
 ;; Loaded via:
 ;;   (def url ((import "std/http/url")))
 ;;
-;; Exports: {:parse-url :query-encode :merge-query :test}
+;; Exports: {:parse-url :target :query-encode :merge-query :test}
 
 (fn []
 
   ;; ── URL parsing ──────────────────────────────────────────────────────
 
-  (def url-schemes
-    {"http" {:prefix-len 7 :default-port 80}
-     "https" {:prefix-len 8 :default-port 443}})
-
-  (defn pick-scheme [url]
-    "Return [scheme info] for url, or nil if no supported prefix matches."
-    (cond
-      (string/starts-with? url "https://") ["https" (get url-schemes "https")]
-      (string/starts-with? url "http://") ["http" (get url-schemes "http")]
-      true nil))
-
-  (defn cut [s delimiter]
-    "Split s at its first delimiter into [before after]. With no delimiter in
-     s, before is s and after is nil."
-    (let [at (string/find s delimiter)]
-      (if (nil? at)
-        [s nil]
-        [(slice s 0 at) (slice s (inc at))])))
+  (def urls ((import "std/url")))
 
   (defn parse-url [url]
-    "Parse an HTTP or HTTPS URL string into {:scheme :host :port :path :query}.
-     Supports 'http' (default port 80) and 'https' (default port 443).
-     Default path is '/'. Query is nil if absent, otherwise the string after '?'
-     without the '?'. A '#fragment' is dropped. A port outside 0 to 65535
-     signals :http-error with :reason :bad-port."
-    (let [picked (pick-scheme url)]
-      (when (nil? picked)
-        (error {:error :http-error
-                :reason :unsupported-scheme
-                :url url
-                :message "unsupported scheme"}))
-      (let* [[scheme info] picked
-             tail (slice url info:prefix-len)
-             ; Cut in this order: the text of a fragment may hold ? and /, and
-             ; the text of a query may hold / and : (RFC 3986).
-             [before-fragment _] (cut tail "#")
-             [before-query query] (cut before-fragment "?")
-             [auth after-slash] (cut before-query "/")
-             path (string "/" (or after-slash ""))
-             [host port-text] (cut auth ":")
-             port (if (nil? port-text) info:default-port (parse-int port-text))]
-        (when (empty? tail)
-          (error {:error :http-error
-                  :reason :missing-host
-                  :url url
-                  :message "missing host"}))
-        (when (empty? host)
-          (error {:error :http-error
-                  :reason :empty-host
-                  :url url
-                  :message "empty host"}))
-        (unless (<= 0 port 65535)
-          (error {:error :http-error
-                  :reason :bad-port
-                  :url url
-                  :message "port is not in 0 to 65535"}))
-        {:scheme scheme :host host :port port :path path :query query})))
+    "Parse an http or https URL into {:scheme :host :port :path :query}, as
+     docs/stdlib/url.md says. A URL it refuses signals :http-error."
+    (urls:parse url {"http" 80 "https" 443} :http-error))
 
   ;; ── Query-string encoding ────────────────────────────────────────────
 
@@ -160,6 +109,7 @@
     true)
 
   {:parse-url parse-url
+   :target urls:target
    :query-encode query-encode
    :merge-query merge-query
    :test run-tests})

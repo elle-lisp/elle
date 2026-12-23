@@ -30,6 +30,7 @@
   ;; The client and server below call these by their short names.
   (def parse-url url:parse-url)
   (def merge-query url:merge-query)
+  (def request-target url:target)
   (def open-transport transport:open)
   (def tcp-transport transport:tcp)
   (def t-write transport:write)
@@ -177,10 +178,8 @@
      :query struct/string to the request path, and return the response
      struct. Opens and closes a fresh transport, an https one with
      tls-opts."
-    (let* [full-query (merge-query url-parsed:query query)
-           request-path (if (nil? full-query)
-                          url-parsed:path
-                          (string/fuse url-parsed:path "?" full-query))
+    (let* [request-path (request-target url-parsed:path
+                                        (merge-query url-parsed:query query))
            t (open-transport url-parsed tls-opts)]
       (defer
         (protect (t-close t))

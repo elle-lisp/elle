@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-05
+; audited: 2026-12-23
 ;; HTTP/2 client and server, over TLS with ALPN or as cleartext h2c.
 ;; docs/stdlib/http2.md
 ;;
@@ -21,6 +21,7 @@
 
   ;; ── Import submodules ──────────────────────────────────────────────────
 
+  (def urls ((import "std/url")))
   (def huffman ((import "std/http2/huffman")))
   (def hpack ((import "std/http2/hpack") :huffman huffman))
   (def frame ((import "std/http2/frame")))
@@ -43,35 +44,9 @@
   ;; ── URL parsing ────────────────────────────────────────────────────────
 
   (defn parse-url [url]
-    "Parse an HTTP/2 URL. Supports http:// and https://."
-    (let* [is-https (string/starts-with? url "https://")
-           is-http (string/starts-with? url "http://")
-           _ (when (not (or is-https is-http))
-               (error {:error :h2-error
-                       :reason :unsupported-scheme
-                       :url url
-                       :message "URL must start with http:// or https://"}))
-           prefix-len (if is-https 8 7)
-           scheme (if is-https "https" "http")
-           default-port (if is-https 443 80)
-           tail (slice url prefix-len)
-           slash (string/find tail "/")
-           auth (if (nil? slash) tail (slice tail 0 slash))
-           path+query (if (nil? slash) "/" (slice tail slash))
-           colon (string/find auth ":")
-           host (if (nil? colon) auth (slice auth 0 colon))
-           port (if (nil? colon)
-                  default-port
-                  (parse-int (slice auth (inc colon))))]
-      (when (empty? host)
-        (error {:error :h2-error
-                :reason :empty-host
-                :url url
-                :message "empty host"}))
-      (let* [q-pos (string/find path+query "?")
-             path (if (nil? q-pos) path+query (slice path+query 0 q-pos))
-             query (if (nil? q-pos) nil (slice path+query (inc q-pos)))]
-        {:scheme scheme :host host :port port :path path :query query})))
+    "Parse an http or https URL into {:scheme :host :port :path :query}, as
+     docs/stdlib/url.md says. A URL it refuses signals :h2-error."
+    (urls:parse url {"http" 80 "https" 443} :h2-error))
 
   ;; ── Connection open ────────────────────────────────────────────────────
 
@@ -295,9 +270,7 @@
       (defer
         (h2-close sess)
         (let* [parsed (parse-url url)
-               path (if (nil? parsed:query)
-                      parsed:path
-                      (concat parsed:path "?" parsed:query))]
+               path (urls:target parsed:path parsed:query)]
           (h2-send sess method path :body body :headers headers)))))
 
   (defn h2-get [url &named headers tls-opts]
