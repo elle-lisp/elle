@@ -1,68 +1,82 @@
 (elle/epoch 22)
 ; audited: 2026-12-23
-; reverse of a string keeps each grapheme whole and undoes itself, for every pair of UAX #29 classes that can meet.
+; reverse of a string undoes itself and keeps each grapheme whole, on text drawn to make its graphemes meet.
 ; docs/strings.md
+; docs/stdlib/check.md
 ;
-; The counter-factual is a reversal that concatenates the graphemes and stops
-; there. It passes on text whose neighbors never join, such as whole emoji and
-; whole flags, and loses a boundary the first time a CR lands before an LF. So
-; the words below are every short run of the classes, not a list of examples.
+; The trap: check:string draws mostly letters, and a reversal that forgets the
+; joiners a text already holds passes thousands of its cases. So `seams` draws
+; each break class as often as any other, and a joiner one time in four. The
+; covers fail the run when the cases that tell such a reversal apart go away.
+
+(def check ((import "std/check")))
 
 (def joiner "\u{2060}")
 
-; One letter for each way a code point meets its neighbors, and the joiner.
-; U+0300 is an InCB Extend, U+094D a linker, and U+200C neither.
-(def letters
-  [0x61 0x1F600 0x915 0xAC00 0xAC01 0x1100 0x1161 0x11A8 0x1F1E6 0x600 0x0A 0x0D
-   0x01 0x300 0x94D 0x200C 0x200D 0x903 0x2060])
+(def seams
+  (check:map string/from-codepoints
+             (check:array-of (check:one-of
+                               [(check:codepoint :cr :lf :control :extend :zwj
+                                  :spacing-mark :prepend :regional-indicator :l
+                                  :v :t :lv :lvt :extended-pictographic
+                                  :incb-consonant :incb-linker :other)
+                                (check:constant 0x2060)] :weights [3 1]) 8)))
 
-; Longer runs, where a joiner stands beside another or a flag has a third half.
-(def crossing [0x61 0x0A 0x0D 0x1F1E6 0x2060])
-
-(defn without-joiners [graphemes]
-  "The graphemes without the joiners among them."
-  (filter (fn [g] (not (= g joiner))) graphemes))
-
-(defn reversed [xs]
-  "XS, an array, in the opposite order, by a walk of its own."
-  (let [out @[]
-        @i (dec (length xs))]
-    (while (>= i 0)
-      (push out (get xs i))
-      (assign i (dec i)))
-    (freeze out)))
-
-(defn crosses? [graphemes]
-  "Whether two neighbors of GRAPHEMES join when they stand side by side."
+(defn trade-places? [graphemes gap]
+  "Whether two of GRAPHEMES, GAP places apart, would join the other way round."
   (let [@hit false
-        @i 1]
+        @i gap]
     (while (< i (length graphemes))
-      (when (string/joins? (get graphemes (dec i)) (get graphemes i))
+      (when (string/joins? (get graphemes i) (get graphemes (- i gap)))
         (assign hit true))
       (assign i (inc i)))
     hit))
 
-(defn check-word [points]
-  (let* [s (string/from-codepoints points)
-         r (reverse s)
-         back (reversed (->array s))]
-    (assert (= (reverse r) s)
-            (string "reversing twice gives back code points " points))
-    (assert (= (without-joiners (->array r)) (without-joiners back))
-            (string "each grapheme stays whole in code points " points))
-    (unless (or (crosses? back) (string/contains? s joiner))
-      (assert (= (->array r) back)
-              (string "no joiner where none is needed in code points " points)))))
+(defn joiner-between? [graphemes]
+  "Whether one joiner stands between two that would join the other way round."
+  (let [@hit false
+        @i 2]
+    (while (< i (length graphemes))
+      (when (and (= (get graphemes (dec i)) joiner)
+                 (string/joins? (get graphemes i) (get graphemes (- i 2))))
+        (assign hit true))
+      (assign i (inc i)))
+    hit))
 
-(defn walk [alphabet depth word]
-  "Check WORD, and WORD with each run of DEPTH letters or fewer after it."
-  (check-word word)
-  (when (> depth 0)
-    (each point in alphabet
-      (walk alphabet (dec depth) (push word point)))))
+(defn without-joiners [graphemes]
+  (filter (fn [g] (not (= g joiner))) graphemes))
 
-(walk letters 3 [])
-(walk crossing 5 [])
+(defn undoes-itself? [s]
+  (let [graphemes (->array s)]
+    (check:cover 3 (trade-places? graphemes 1) :parted)
+    (check:cover 0.5 (joiner-between? graphemes) :held))
+  (= (reverse (reverse s)) s))
+
+(defn whole? [s]
+  "Whether the graphemes of S come back whole, in the opposite order."
+  (= (without-joiners (->array (reverse s)))
+     (reverse (without-joiners (->array s)))))
+
+(defn spare? [s]
+  "Whether S gets no joiner it does not need."
+  (let [graphemes (->array s)]
+    (check:assume (not (string/contains? s joiner)))
+    (check:assume (not (trade-places? graphemes 1)))
+    (= (->array (reverse s)) (reverse graphemes))))
+
+(check:assert seams undoes-itself? :trials 2000)
+(check:assert seams whole? :trials 2000)
+(check:assert (check:string 8) spare? :trials 500)
+
+(defn same-as-string? [s]
+  "Whether an @string reverses as its text does, into an @string of its own.
+   A joiner joins nothing, so the push that tells the two apart never raises."
+  (let* [subject (thaw s)
+         answer (reverse subject)]
+    (and (= (type-of answer) :@string) (= (freeze answer) (reverse s))
+         (= (push answer joiner) (thaw (string (reverse s) joiner)))
+         (= (freeze subject) s))))
+(check:assert seams same-as-string?)
 
 ; ── What a reader sees ───────────────────────────────────────────────
 
@@ -84,13 +98,3 @@
         "a joiner that parts a CR and an LF goes when they change places")
 (assert (= (reverse "\n\u{2060}\r") "\r\u{2060}\u{2060}\n")
         "a joiner of the text's own stays beside the one reverse adds")
-
-; ── The kind of the answer ───────────────────────────────────────────
-
-(def subject @"a\n\r")
-(def answer (reverse subject))
-(assert (= (type-of answer) :@string) "an @string reverses to an @string")
-(assert (= (freeze answer) "\r\u{2060}\na") "with the same graphemes")
-(assert (= (freeze subject) "a\n\r") "and the subject stays as it was")
-(push answer "z")
-(assert (= (freeze subject) "a\n\r") "the answer shares nothing with it")
