@@ -25,7 +25,7 @@ holds how the module divides.
 | [pace.lisp](../../../lib/check/pace.lisp) | The yield a run takes at its fixed places, from a fiber that can reach the scheduler, which lets a timer bound [the time of a run](time.md) |
 | [case.lisp](../../../lib/check/case.lisp) | A case: the value a generator makes from a source, whether the property passes, fails or skips on it, each run in a fiber of its own, the kind that names [the same failure](failure.md), the fiber that withholds a `:deny` set, and the calls of its functions |
 | [edits.lisp](../../../lib/check/edits.lisp) | The shrinker's search for edits of several draws at once: joined, sorted and merged elements, a deleted index, swapped calls, a hoisted call, and a lowered draw with later draws deleted |
-| [shrink.lisp](../../../lib/check/shrink.lisp) | The shrinker: its steps, each a function of the case it holds and one draw, and the sweeps that run them |
+| [shrink.lisp](../../../lib/check/shrink.lisp) | The shrinker: its steps, each a function of the case it holds and one draw, the sweeps that run them, and the candidates that ran |
 | [explain.lisp](../../../lib/check/explain.lisp) | The explanation of a shrunk case: each part varied by a splice, and the path of each part whose value does not matter |
 | [options.lisp](../../../lib/check/options.lisp) | The options `run` and `assert` take: each default, the checks that refuse a bad option with `:argument-error`, and the case of each example |
 | [store.lisp](../../../lib/check/store.lisp) | A property's key, the stored cases `(vm/config :check-cases)` names for it, and the line that reports a new case |

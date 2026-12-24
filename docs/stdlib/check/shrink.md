@@ -14,6 +14,29 @@ A sequence is simpler when it holds fewer choices, or as many and a smaller one
 at the first choice that differs. Each draw counts as one, whatever its bound.
 The shrinker runs a candidate only when it is simpler than the case it keeps.
 
+## A candidate runs once
+
+Two steps can propose one sequence, and so can one step at two draws: deleting
+either of two equal elements leaves the same array. The shrinker runs each
+sequence at most once. A candidate it rejected stays rejected, because the case
+it keeps is always the same failure and only gets simpler. When the property is
+[flaky](flaky.md), a second run could answer otherwise, and there is none.
+
+A repeat does not count towards the cap. Here the deletion of each of five equal
+elements makes one sequence, so a cap of 1 is enough:
+
+```lisp
+(def check ((import "std/check")))
+(def five (check:array-of (check:bool) 5 :min 5))
+(var calls 0)
+(defn never [_]
+  (assign calls (+ calls 1))
+  false)
+(def r (check:run five never :shrinks 1))
+(assert (= [true 3] [(r :minimal) calls])
+        "the first case, one candidate, and the shrunk case again")
+```
+
 ## The steps
 
 | Step | What the shrinker changes |
