@@ -1,6 +1,6 @@
 # Values
 
-<!-- audited: 2026-12-12 -->
+<!-- audited: 2026-12-24 -->
 
 Every Elle value is a 16-byte tagged union: an 8-byte tag and an 8-byte
 payload.
@@ -53,8 +53,8 @@ host's dispatch.
 
 Heap types store a raw pointer to a `HeapObject` in the payload. The
 `HeapObject` lives in a region page of the instance's `FiberHeap`, whose
-backing is a `RegionStore`. `Value` is `Copy` — it is just a tag + pointer, not
-a reference-counted handle.
+backing is a `RegionStore`. `Value` is `Copy`: a tag and a pointer, with no
+reference count.
 
 ```text
 Tag (kind|H)            HeapObject variant
@@ -72,8 +72,8 @@ TAG_SET_MUT (20|H|M)    LSetMut { data: SetStore, traits }
 TAG_LBOX (22|H)         LBox { cell: CellStore, traits }
 TAG_FIBER (23|H)        Fiber { handle: FiberHandle, traits }
 TAG_SYNTAX (24|H)       Syntax { syntax: Syntax, traits }
-TAG_STRING (26|H)       LString { s: RegionSlice<u8>, traits }
-TAG_STRING_MUT (26|H|M) LStringMut { data: ByteStore, traits }
+TAG_STRING (26|H)       LString { s: RegionSlice<u8>, graphemes, traits }
+TAG_STRING_MUT (26|H|M) LStringMut { data: ByteStore, graphemes, traits }
 TAG_FFI_SIG (27|H)      FFISignature(Signature, CifCache)
 TAG_FFI_TYPE (28|H)     FFIType(TypeDesc)
 TAG_LIB_HANDLE (29|H)   LibHandle(u32)
@@ -88,9 +88,9 @@ TAG_MACRO (36|H)        Macro { name, params, template, transformer, traits }
 
 `H` is `TAG_HEAP` and `M` is `TAG_MUTABLE` (see "Reading a tag"). The kinds
 are a numbering apart from `HeapTag`'s, and every use names a tag rather than
-its value. `Float` has no live tag: all floats are immediate (`TAG_FLOAT`), and
-`HeapObject::Float` is never allocated. See [heap.rs](../../src/value/heap.rs)
-for the authoritative list.
+its value. `graphemes` is a [grapheme cache](graphemes.md). `Float` has no live tag: all
+floats are immediate, and `HeapObject::Float` is never allocated. [heap.rs](../../src/value/heap.rs) holds the
+full list.
 
 ### Heap allocation
 

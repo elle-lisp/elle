@@ -1,6 +1,6 @@
 # Strings
 
-<!-- audited: 2026-12-23 -->
+<!-- audited: 2026-12-24 -->
 
 Strings are immutable sequences of grapheme clusters. All string operations
 use the `string/` prefix. `@"..."` creates a mutable string.
@@ -33,8 +33,14 @@ as the slice does ([bytes](bytes.md)). `rest` of an immutable string is a view
 in the same way, over the bytes after the first grapheme. A slice or a rest of
 an `@string` is a copy.
 
-`get`, `length` and `slice` count graphemes from the first byte on every call,
-so a loop that reads `(get s i)` for each `i` costs the square of the length.
+A loop that reads `(get s i)` for each `i` takes time linear in the length, and
+so does one that calls `nth`, `slice`, `length`, `string/find` or `(s i)`. The
+first reads of a text may count graphemes from its first byte, and later reads
+use what those learned ([grapheme lookup](impl/graphemes.md)). A write to an
+`@string` discards that, unless the text is ASCII with no CR LF and stays so. A
+loop that writes and reads any other `@string` in turn costs the square of the
+length.
+
 `first` and `rest` read one grapheme each, so a walk that steps by `rest` over
 an immutable string reads each grapheme once.
 

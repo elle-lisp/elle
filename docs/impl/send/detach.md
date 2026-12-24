@@ -1,6 +1,6 @@
 # Sending a region: detach in place
 
-<!-- audited: 2026-12-20 -->
+<!-- audited: 2026-12-24 -->
 
 How a send that holds a value's only reference moves the value's own region,
 with no copy, and when it falls back to the copy.
@@ -90,8 +90,10 @@ spelling in the parcel's name table, as the walk records it.
 
 Every check passes before anything changes. Then the detach clears each
 `traits` field that names a default traitset, records it as a default-traits
-entry, and releases the edge it held. The region is then sealed by the terms of
-[the parcel](parcel.md), and `detach_region` moves it out.
+entry, and releases the edge it held. It also clears what each string's
+[grapheme cache](../graphemes.md) holds for the sender's Unicode generation
+alone. The region is then sealed by the terms of [the parcel](parcel.md), and
+`detach_region` moves it out.
 
 The parcel carries no carried entry, because a carried value owns memory
 outside the pages and the region check refuses it. A set or struct keeps its
