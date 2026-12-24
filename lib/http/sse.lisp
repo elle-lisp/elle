@@ -214,13 +214,12 @@
     "POST to url with body, expecting a text/event-stream response.
      Returns a fiber that yields events until the server closes. An https
      connection passes :tls-opts to tls:connect as its options.
-     Unlike sse-get this does NOT auto-reconnect — POST is typically
-     non-idempotent (think LLM streaming: you don't want to silently
-     re-submit a prompt).
+     Unlike sse-get it does not reconnect, because a second POST submits
+     the body twice.
 
-     Use case: OpenAI-compatible /v1/chat/completions with
-     {\"stream\": true} — the body is an SSE stream of token deltas
-     terminated by a `data: [DONE]` sentinel the caller can recognize."
+     An OpenAI-compatible /v1/chat/completions call with
+     {\"stream\": true} answers token deltas, and ends with a
+     `data: [DONE]` event."
     (fiber/new (fn []
                  (let* [url-parsed (parse-url url)
                         base-headers {:accept "text/event-stream"
