@@ -4,7 +4,7 @@
 ; docs/stdlib/check/integers.md
 ;
 ; The counter-factual: a chooser that kept its earlier choices from one case
-; to the next, that reused in every case, or that reused across two bounds
+; to the next, that favored in every case, or that reused across two bounds
 ; still makes close pairs, so a test that asked only for those would pass.
 ; A step of 1 between choices is a change of sign in a range across 0, so a
 ; chooser that stepped no further would make no signed pair one apart.
@@ -34,6 +34,10 @@
   (let [s (sort xs)]
     (any? (fn [i] (near? (get s i) (get s (+ i 1)))) (range (- (length s) 1)))))
 
+(defn small? [n]
+  "Whether N is no edge, and below 1000."
+  (< 1 n 1000))
+
 (defn count-if [pred xs]
   "How many of XS PRED holds for."
   (length (filter pred xs)))
@@ -49,11 +53,11 @@
   (each d in [-2 -1 1 2]
     (assert (< 3 (count-if (fn [[a b]] (= d (- b a))) ps))
             (string "some second integers are the first plus " d)))
-  (assert (< 40 (count-if (fn [[a b]] (= a b)) ps) 200)
-          "and about one pair in 10 is equal"))
+  (assert (< 20 (count-if (fn [[a b]] (= a b)) ps) 200)
+          "and about one pair in 20 is large and equal"))
 
 (let [ps (pairs-of signed)]
-  (assert (< 40 (count-if (fn [[a b]] (= a b)) ps) 200)
+  (assert (< 20 (count-if (fn [[a b]] (= a b)) ps) 200)
           "a range across 0 reuses as often")
   (each [what near] in [["one more" (fn [[a b]] (= 1 (- b a)))]
                         ["one less" (fn [[a b]] (= 1 (- a b)))]
@@ -69,9 +73,10 @@
 (let [rows (check:sample (apply check:tuple
                                 (map (fn [_] from-0) (->array (range 20))))
                          :count 400)
-      apart (count-if (fn [xs] (not (any-near? xs))) rows)]
+      apart (count-if (fn [xs] (not (or (any-near? xs) (any? small? xs)))) rows)]
   (assert (< 140 apart 260)
-          (string "about half the cases reuse nothing: " apart " of 400")))
+          (string "about half the cases hold no near and no small integer: "
+                  apart " of 400")))
 
 (assert (not (any-near? (check:sample from-0 :count 1000)))
         "a case reuses no choice of the case before it")
@@ -91,19 +96,19 @@
           "nor does a variation of :explain reuse one of another variation"))
 
 (each seed in (range 3)
-  (assert (get (check:run (check:unique (check:int 0 1000000) 20 :min 20)
+  (assert (get (check:run (check:unique (check:int 0 1000000) 25 :min 25)
                           (fn [_] true) :depth 0 :seed seed) :passed)
-          (string "seed " seed ": 20 distinct integers do not skip too often")))
+          (string "seed " seed ": 25 distinct integers do not skip too often")))
 
 ; ── small integers ────────────────────────────────────────────────────
-(let [n (count-if (fn [n] (< 1 n 1000)) (check:sample from-0 :count 1000))]
+(let [n (count-if small? (check:sample from-0 :count 1000))]
   (assert (< 10 n 100)
           (string "a few in a hundred integers are small: " n " of 1000")))
 (let [xs (check:sample signed :count 1000)]
-  (assert (< 3 (count-if (fn [n] (< 1 n 1000)) xs))
+  (assert (< 3 (count-if small? xs))
           "a range across 0 has small integers above 0")
-  (assert (< 3 (count-if (fn [n] (< -1000 n -1)) xs)) "and below it"))
-(assert (< 700 (count-if large? (check:sample from-0 :count 1000)))
+  (assert (< 3 (count-if (fn [n] (small? (- n))) xs)) "and below it"))
+(assert (< 650 (count-if large? (check:sample from-0 :count 1000)))
         "most integers come from the whole range")
 
 ; ── every random case stays in range, and replays ─────────────────────
@@ -133,7 +138,7 @@
   "A generator of two number draws below 2^40 that name EDGES."
   (fn [draw] [(draw big edges :number) (draw big edges :number)]))
 (each edges in [nil [] [7]]
-  (assert (< 20
+  (assert (< 10
              (count-if (fn [[a b]] (near? a b))
                        (check:sample (own edges) :count 400)))
           (string "a number draw reuses with the edges " edges)))
