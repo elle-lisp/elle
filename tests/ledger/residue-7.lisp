@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-21
+; audited: 2026-12-24
 ; The runner's residue ledger, part 7 of 10: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/lang/gun-mesh-reads.lisp" :residue 2251 :note
@@ -62,7 +62,7 @@
 ["tests/lang/http2.lisp" :residue 937]
 ["tests/lang/http2-session-futex.lisp" :residue 0]
 ["tests/lang/http.lisp" :residue 101]
-["tests/lang/http-sse.lisp" :residue 352 :note
+["tests/lang/http-sse.lisp" :residue 373 :note
  "each closure the std/http modules export adds to the count"]
 ["tests/lang/hygiene.lisp" :residue 2]
 ["tests/lang/iflet.lisp" :residue 3]
@@ -85,7 +85,7 @@
 ["tests/lang/io.lisp" :residue 0]
 ["tests/lang/io-mask.lisp" :residue 0]
 ["tests/lang/io-request-carries-no-yield.lisp" :residue 0]
-["tests/lang/irc.lisp" :residue 20]
+["tests/lang/irc.lisp" :residue 0]
 ["tests/lang/join-timeout.lisp" :residue 0]
 ["tests/lang/joint-signals.lisp" :residue 2]
 ["tests/lang/key-equivalence.lisp" :residue 5]

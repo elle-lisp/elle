@@ -17,6 +17,9 @@
 ["tests/lang/check-repeats.lisp" :residue 4]
 ["tests/lang/check-unicode.lisp" :residue 15349 :note
  "each passing case of a search leaks its case (#1715)"]
+["tests/lang/concat-graphemes.lisp" :residue 160020]
+["tests/lang/foreign-text.lisp" :residue 1]
+["tests/lang/foreign-wire.lisp" :residue 5]
 ["tests/lang/stdin-close.lisp" :residue 0]
 ["tests/lang/stdin-evspawn.lisp" :residue 0]
 ["tests/lang/stdin-longline.lisp" :residue 0]
@@ -56,15 +59,16 @@
 ["tests/lang/table-keys.lisp" :residue 0]
 ["tests/lang/tailcalls.lisp" :residue 0]
 ["tests/lang/task.lisp" :residue 0]
-["tests/lang/telemetry-export.lisp" :residue 510 :note
+["tests/lang/telemetry-export.lisp" :residue 509 :note
  "each closure the std/http modules export adds to the count"]
-["tests/lang/telemetry-export-toplevel.lisp" :residue 455 :note
+["tests/lang/telemetry-export-toplevel.lisp" :residue 454 :note
  "each closure the std/http modules export adds to the count"]
 ["tests/lang/telemetry.lisp" :residue 105]
 ["tests/lang/tempdir.lisp" :residue 0]
 ["tests/lang/threading.lisp" :residue 0]
 ["tests/lang/time-sleep.lisp" :residue 0]
-["tests/lang/tls-opts.lisp" :residue 217]
+["tests/lang/tls-opts.lisp" :residue 218 :note
+ "a refused irc:connect leaves each helper closure it reaches alive"]
 ["tests/lang/tls-profile.lisp" :residue 2]
 ["tests/lang/tls.lisp" :residue 2]
 ["tests/lang/toplevel-loop-var.lisp" :residue 0]
@@ -89,7 +93,7 @@
 ["tests/lang/wasm-tail-io-in-fiber.lisp" :residue 0]
 ["tests/lang/wasm-wait-call-resumes.lisp" :residue 0]
 ["tests/lang/watch.lisp" :residue 0]
-["tests/lang/websocket.lisp" :residue 6 :note
+["tests/lang/websocket.lisp" :residue 3 :note
  "the each template that places its body once strands these; the cause is not yet split"]
 ["tests/lang/when-unless.lisp" :residue 0]
 ["tests/lang/zmq.lisp" :residue 2]
