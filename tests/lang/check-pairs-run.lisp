@@ -5,7 +5,8 @@
 ;
 ; The counter-factual: a phase that counts a pair as held when the generator
 ; skipped its case would leave out each pair that skips beside one edge and
-; passes beside another.
+; passes beside another. A phase that dropped a pair after two skips would do
+; the same once the simplest case skips too.
 
 (def check ((import "std/check")))
 
@@ -26,6 +27,29 @@
       rows (slice seen 1 (- (length seen) 100))]
   (assert (= [] (unmet rows 0 ends 1 [-1000 0]))
           "a pair that skips beside one edge is tried beside another"))
+
+; The simplest case skips here, and so does a replay of it with two edges in
+; place. An edge that the filter rejects makes a new pair each time, so a fill
+; that looks for new pairs keeps to the rejected ones.
+(let [top (check:filter (fn [[_ _ c]] (= c 1000)) (check:tuple n n n))]
+  (each seed in (range 5)
+    (let [rows @[]]
+      (check:run top
+                 (fn [v]
+                   (push rows v)
+                   true) :depth 0 :trials 1000 :skips 0 :seed seed)
+      (assert (= [] (unmet (freeze rows) 0 ends 1 ends))
+              (string "seed " seed
+                      ": each pair beside the one edge a filter keeps")))))
+
+(let [@calls 0
+      g (check:map (fn [v]
+                     (assign calls (+ calls 1))
+                     v) pair)
+      none (check:filter (fn [_] false) g)]
+  (check:run none (fn [_] true) :depth 0 :trials 30 :skips 0)
+  (assert (<= 30 calls 32)
+          (string "pairs that no case holds stop at :trials runs: " calls)))
 
 (let [edge? (fn [x] (hits? ends x))
       r (check:run pair
