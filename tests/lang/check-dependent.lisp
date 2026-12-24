@@ -9,28 +9,21 @@
 ; the case it names, except the two arrays that must keep both elements.
 ;
 ; The trap: a run can fail on a pair of edges before its first random case, and
-; that case may need none of these shrinks. So a seed here names the random case
-; itself.
+; that case may need none of these shrinks. So a seed here runs with :pairs 0.
 ;
 ; tests/lang/check-challenges.lisp says where the challenges come from.
 
 (def check ((import "std/check")))
-(include-file "check/parts.lisp")
 
 (defn replayed [g prop choices]
   "The value the case that CHOICES make shrinks to, under PROP over G."
   (get (check:run g prop :choices choices) :value))
 
-(defn random-start [g prop seed]
-  "The choices of the first random case of G from SEED that PROP fails."
-  (let [next-source (random:sources seed 100)]
-    (each _ in (range 1100)
-      (let [c (case:run-case g prop (next-source))]
-        (when (c :failed-in) (break (c :choices)))))))
-
 (defn shrunk [g prop seed]
   "The value that the first random case of G from SEED to fail shrinks to."
-  (replayed g prop (random-start g prop seed)))
+  (let [r (check:run g prop :depth 0 :pairs 0 :seed seed)]
+    (assert (= :random (r :origin)) "a random case fails first")
+    (r :value)))
 
 (defn from-example [g prop v]
   "The value the case of V shrinks to, under PROP over G."

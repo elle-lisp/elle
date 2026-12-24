@@ -6,7 +6,9 @@
 ; The counter-factual: a phase that counts a pair as held when the generator
 ; skipped its case would leave out each pair that skips beside one edge and
 ; passes beside another. A phase that dropped a pair after two skips would do
-; the same once the simplest case skips too.
+; the same once the simplest case skips too. A :pairs that only bounded the
+; phase from above :trials would pass a test of 0 alone, so one test asks for
+; the pairs without the random cases.
 
 (def check ((import "std/check")))
 
@@ -67,6 +69,23 @@
         ":cases counts them")
 (assert (= 1 (length (called-with pair :trials 0)))
         "a run with no trials tests no pair")
+
+(let [both (called-with pair)
+      off (called-with pair :pairs 0)]
+  (assert (= 101 (length off)) ":pairs 0 turns the phase off")
+  (assert (= (slice both 10 110) (slice off 1 101))
+          "and the random cases stay as they are"))
+(assert (= 10 (length (called-with pair :trials 0 :pairs 100)))
+        ":pairs tests the pairs with no random case")
+(assert (< 106 (length (called-with pair :pairs 8)) 110)
+        ":pairs bounds the phase below :trials")
+(assert (= (called-with pair) (called-with pair :pairs nil))
+        "a nil :pairs is the default")
+
+(let [low? (fn [[a b]] (< (+ a b) 900))
+      origin (fn [& opts] (get (check:run pair low? :depth 0 ...opts) :origin))]
+  (assert (= :pairs (origin)) "a pair of edges fails first")
+  (assert (= :random (origin :pairs 0)) "and a random case without the phase"))
 
 (let [@calls 0
       eight (fn [draw] (draw 8))
