@@ -1,25 +1,25 @@
-(elle/epoch 18)
-## audited: 2026-11-21
-## RDF triple generation for Elle source analysis, as N-Triples.
-## docs/mcp.md
-##
-## This module owns the knowledge graph's schema for Elle data, so every
-## consumer of the graph writes the same triples.
-##
-## Usage:
-##   (def rdf ((import "std/rdf/elle")))
-##   (def triples (rdf:primitives))       # N-Triples string for all Rust prims
-##   (def triples (rdf:file analysis "path.lisp"))  # for an analyzed Elle file
+(elle/epoch 22)
+;; audited: 2026-12-24
+;; RDF triple generation for Elle source analysis, as N-Triples.
+;; docs/mcp.md
+;;
+;; This module owns the knowledge graph's schema for Elle data, so every
+;; consumer of the graph writes the same triples.
+;;
+;; Usage:
+;;   (def rdf ((import "std/rdf/elle")))
+;;   (def triples (rdf:primitives))       # N-Triples string for all Rust prims
+;;   (def triples (rdf:file analysis "path.lisp"))  # for an analyzed Elle file
 
 (fn []
   (def portrait-lib ((import "std/portrait")))
 
-  # ── Namespace ──────────────────────────────────────────────────────────
+  ; ── Namespace ──────────────────────────────────────────────────────────
 
   (def ns "urn:elle")
   (def rdf-type "<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>")
 
-  # ── Encoding helpers ───────────────────────────────────────────────────
+  ; ── Encoding helpers ───────────────────────────────────────────────────
 
   (defn encode-name [name]
     "URL-encode characters that are invalid in IRI local names."
@@ -43,24 +43,24 @@
         (string/replace ":" "%3A")))
 
   (defn iri [s]
-    (string/format "<{}>" s))
+    "S as an IRI, with its text as it is: a joiner would name another node."
+    (string/fuse "<" s ">"))
 
   (defn elle-iri [kind name]
-    (iri (string/format "{}:{}:{}" ns kind (encode-name (string name)))))
+    (iri (string/fuse ns ":" kind ":" (encode-name (string name)))))
 
   (defn pred [p]
     (iri (string/format "{}:{}" ns p)))
 
   (defn lit [s]
     "Escape a string for use as an N-Triples literal."
-    (def @escaped
-      (-> (string s)
-          (string/replace "\\" "\\\\")
-          (string/replace "\"" "\\\"")
-          (string/replace "\n" "\\n")))
-    (string/format "\"{}\"" escaped))
+    (let [escaped (-> (string s)
+                      (string/replace "\\" "\\\\")
+                      (string/replace "\"" "\\\"")
+                      (string/replace "\n" "\\n"))]
+      (string/fuse "\"" escaped "\"")))
 
-  # ── Triple buffer ─────────────────────────────────────────────────────
+  ; ── Triple buffer ─────────────────────────────────────────────────────
 
   (defn make-buffer []
     "Create a fresh mutable string buffer for accumulating triples."
@@ -70,7 +70,7 @@
     "Append a single N-Triple to a buffer."
     (push buf (string/format "{} {} {} .\n" s p o)))
 
-  # ── Signal triples ─────────────────────────────────────────────────────
+  ; ── Signal triples ─────────────────────────────────────────────────────
 
   (defn emit-signal [buf subj sig]
     "Emit signal-related triples for a subject."
@@ -80,7 +80,7 @@
     (each bit in (get sig :bits)
       (triple buf subj (pred "signal-bit") (lit (string bit)))))
 
-  # ── Primitive triples ──────────────────────────────────────────────────
+  ; ── Primitive triples ──────────────────────────────────────────────────
 
   (defn emit-primitive [buf prim]
     "Emit triples for a single Rust primitive."
@@ -110,7 +110,7 @@
       (emit-primitive buf prim))
     (freeze buf))
 
-  # ── Elle function triples ──────────────────────────────────────────────
+  ; ── Elle function triples ──────────────────────────────────────────────
 
   (defn emit-function [buf analysis path sym]
     "Emit triples for an Elle-defined function."
@@ -128,7 +128,7 @@
     (when (get sym :line)
       (triple buf subj (pred "line") (lit (string (get sym :line)))))
 
-    # Signal
+    ; Signal
     (def @sig nil)
     (let [[ok? val] (protect (compile/signal analysis (keyword name)))]
       (when ok? (assign sig val)))
@@ -139,7 +139,7 @@
       (each idx in (get sig :propagates)
         (triple buf subj (pred "signal-propagates") (lit (string idx))))
 
-      # Captures the source names, as a portrait reads them
+      ; Captures the source names, as a portrait reads them
       (let [@caps nil]
         (let [[ok? val] (protect (portrait-lib:captures analysis (keyword name)))]
           (when ok? (assign caps val)))
@@ -150,7 +150,7 @@
             (triple buf subj (pred "capture-kind")
                     (lit (string (get cap :kind)))))
 
-          # Composition
+          ; Composition
           (let [@comp (portrait-lib:composition sig caps)]
             (triple buf subj (pred "stateless")
                     (lit (string (get comp :stateless))))
@@ -163,7 +163,7 @@
             (triple buf subj (pred "timeout-safe")
                     (lit (string (get comp :timeout-safe)))))))))
 
-  # ── File triples ───────────────────────────────────────────────────────
+  ; ── File triples ───────────────────────────────────────────────────────
 
   (defn file [analysis path]
     "Generate N-Triples for an analyzed Elle file."
@@ -189,7 +189,7 @@
           (triple buf subj (pred "name") (lit name))
           (triple buf subj (pred "file") (lit path)))))
 
-    # Call graph edges
+    ; Call graph edges
     (each node in (get graph :nodes)
       (def @caller-iri (elle-iri "fn" (get node :name)))
       (each callee-name in (get node :callees)
@@ -197,7 +197,7 @@
 
     (freeze buf))
 
-  # ── Export ──────────────────────────────────────────────────────────────
+  ; ── Export ──────────────────────────────────────────────────────────────
 
   {:primitives primitives
    :file file
@@ -208,4 +208,4 @@
    :lit lit
    :encode-name encode-name
    :emit-signal emit-signal})
-# end closure
+; end closure

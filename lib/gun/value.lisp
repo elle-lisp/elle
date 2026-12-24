@@ -1,18 +1,18 @@
-(elle/epoch 15)
-# audited: 2026-11-12
-## What a gun value may be, the link that points at a node, and the encoding that stores and orders values.
-## docs/stdlib/gun.md
-## docs/stdlib/gun/overview.md
-##
-## Loaded via:
-##   (def value ((import "std/gun/value")))
-##
-## Exports: {:kind-of :valid? :link :link? :link-soul :encode :decode
-##           :before?}
-##
-## A link is a struct {:soul s} whose trait table carries the :Gun protocol:
-## :kind answers :link, and :soul answers s. Equality ignores traits, so
-## link? reads the protocol, never the shape.
+(elle/epoch 22)
+; audited: 2026-12-24
+;; What a gun value may be, the link that points at a node, and the encoding that stores and orders values.
+;; docs/stdlib/gun.md
+;; docs/stdlib/gun/overview.md
+;;
+;; Loaded via:
+;;   (def value ((import "std/gun/value")))
+;;
+;; Exports: {:kind-of :valid? :link :link? :link-soul :encode :decode
+;;           :before?}
+;;
+;; A link is a struct {:soul s} whose trait table carries the :Gun protocol:
+;; :kind answers :link, and :soul answers s. Equality ignores traits, so
+;; link? reads the protocol, never the shape.
 
 (fn []
 
@@ -73,9 +73,9 @@
                 :message "not a gun value"})
       (integer? v) (string "i:" v)
       (float? v) (string "d:" v)
-      (string? v) (string "s:" v)
+      (string? v) (string/fuse "s:" v)
       (bytes? v) (string "x:" (seq->hex v))
-      (string "l:" (link-soul v))))
+      (string/fuse "l:" (link-soul v))))
 
   (defn bad-encoding [enc]
     (error {:error :gun-error
@@ -103,12 +103,13 @@
         b)))
 
   (defn decode [enc]
-    "The value that encode wrote as enc. Raises :bad-encoding on anything else."
-    (unless (and (string? enc) (>= (length enc) 2) (= (get enc 1) ":"))
-      (bad-encoding enc))
-    (let [tag (get enc 0)
-          payload (slice enc 2)
-          bare (fn [v] (if (empty? payload) v (bad-encoding enc)))]
+    "The value that encode wrote as enc. Raises :bad-encoding on anything else.
+     It cuts bytes, because a payload can start with a mark that joins the :."
+    (unless (and (string? enc) (= 1 (bytes/find enc ":"))) (bad-encoding enc))
+    (let* [raw (bytes enc)
+           tag (string (slice raw 0 1))
+           payload (string (slice raw 2))
+           bare (fn [v] (if (empty? payload) v (bad-encoding enc)))]
       (case tag
         "n" (bare nil)
         "t" (bare true)
