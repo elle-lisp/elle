@@ -65,9 +65,12 @@
 (assert (= 7 (length (check:sample pair :count 7))) "check:sample tests no pair")
 
 ; ── the message of check:assert ───────────────────────────────────────
-(let [err (raises (fn [] (check:assert pair (fn [p] (not (= p [1000 -1000]))))))]
+(let [err (raises (fn []
+                    (check:assert pair (fn [p] (not (= p [1000 -1000])))
+                                  :seed 4242)))]
   (assert (= :pairs (err :origin)) "the error names the phase")
-  (assert (string/contains? (err :message) "from the pairs of edges")
-          "and so does its message"))
+  (assert (string/contains? (err :message)
+                            "from the pairs of edges at seed 4242")
+          "and so does its message, with the seed"))
 
 (println "check-pairs-run: all tests passed")

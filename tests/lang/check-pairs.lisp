@@ -7,7 +7,8 @@
 ; every edge and misses most pairs, so the tests here ask for pairs. A phase
 ; that listed the draws of its first case alone would pass every test of a
 ; tuple, and never reach the elements of an array or the second branch of a
-; one-of.
+; one-of. A phase that ignored the seed would leave the same pairs untested at
+; every seed once they do not fit in :trials.
 
 (def check ((import "std/check")))
 
@@ -35,8 +36,23 @@
                  (get (check:run g holds? :choices (r :choices)) :original))
               "and its choices replay it"))))
 
-(assert (= (paired (check:tuple n n) :seed 1) (paired (check:tuple n n) :seed 2))
-        "every seed tests the same pairs")
+; ── the seed ──────────────────────────────────────────────────────────
+(let [pair (check:tuple n n)
+      one (paired pair :seed 1)
+      two (paired pair :seed 2)]
+  (assert (= one (paired pair :seed 1)) "one seed tests the same cases twice")
+  (assert (not (= one two)) "another seed tests them in another order")
+  (assert (= (sort one) (sort two)) "and tests each pair, since the pairs fit"))
+
+(let [eight (fn [draw] (draw 8))
+      g (apply check:tuple (map (fn [_] eight) (->array (range 16))))
+      all (->array (range 8))
+      lacks (fn [rows] (length (unmet rows 3 all 11 all)))
+      at (fn [seed] (slice (called-with g :trials 30 :seed seed) 1 31))
+      one (at 1)]
+  (assert (< 0 (lacks one)) "30 cases do not hold the 64 pairs of two draws")
+  (assert (< (lacks (concat one (at 2))) (lacks one))
+          "and another seed tests some that the first leaves"))
 
 ; ── the draws that take part ──────────────────────────────────────────
 (assert (= [] (paired n)) "a generator that draws once adds no case")
@@ -45,29 +61,37 @@
 (assert (= [] (paired (check:tuple n (check:int 5 5))))
         "a draw of one choice takes no part")
 
-(let [rows (paired (apply check:tuple (map (fn [_] n) (->array (range 16)))))]
-  (each j in (range 16)
-    (each i in (range j)
-      (assert (= [] (unmet rows i ends j ends))
-              (string "the draws " i " and " j " hold each pair"))))
-  (assert (<= (length rows) 40)
-          (string "one case holds many pairs: " (length rows) " cases")))
+(each seed in (range 3)
+  (let [rows (paired (apply check:tuple (map (fn [_] n) (->array (range 16))))
+                     :seed seed)]
+    (each j in (range 16)
+      (each i in (range j)
+        (assert (= [] (unmet rows i ends j ends))
+                (string "seed " seed ": the draws " i " and " j
+                        " hold each pair"))))
+    (assert (<= (length rows) 40)
+            (string "one case holds many pairs: " (length rows) " cases"))))
 
-(let [rows (paired (apply check:tuple (map (fn [_] n) (->array (range 20)))))]
-  (assert (= [] (unmet rows 14 ends 15 ends)) "the first 16 draws take part")
-  (assert (all? (fn [row] (all? zero? (slice row 16 20))) rows)
-          "and each later one answers 0"))
+(let [ints (apply check:tuple (map (fn [_] n) (->array (range 20))))
+      rows (paired (check:tuple ints (check:array-of n 50)))
+      late (fold (fn [acc [xs _]] (concat acc (slice xs 16 20))) [] rows)]
+  (assert (= [] (unmet (map first rows) 14 ends 15 ends))
+          "the first 16 draws take part")
+  (assert (= ends (sort (distinct late))) "each later one answers an edge")
+  (assert (= [0 1 2] (sort (distinct (map (fn [[_ xs]] (length xs)) rows))))
+          "and a later array is as short as an earlier one"))
 
-(let [plain (fn [draw] (draw 1000))
-      rows (paired (check:tuple plain n n))]
-  (assert (all? (fn [row] (= 0 (get row 0))) rows)
-          "a wide draw that names no edges answers 0")
+(let [wide (fn [draw] (draw 1000))
+      rows (paired (check:tuple wide n n))]
+  (assert (< 5 (length (distinct (map first rows))))
+          "a wide draw that names no edges answers at random")
   (assert (= [] (unmet rows 1 ends 2 ends)) "and hides no later draw"))
 
-(let [rows (paired (check:tuple (fn [draw] (draw 8)) (fn [draw] (draw 9)) n))]
-  (assert (= [] (unmet rows 0 (->array (range 8)) 2 ends))
+(let [nine (fn [draw] (draw 9))
+      rows (paired (check:tuple (fn [draw] (draw 8)) n))]
+  (assert (= [] (unmet rows 0 (->array (range 8)) 1 ends))
           "a draw of 8 choices takes part with each")
-  (assert (all? (fn [row] (= 0 (get row 1))) rows) "and one of 9 with none"))
+  (assert (= [] (paired (check:tuple nine n))) "and one of 9 takes no part"))
 
 (let [rows (paired (check:tuple (fn [draw] (draw 1000 [999]))
                                 (fn [draw] (draw [1 9 90]))))]
@@ -110,5 +134,18 @@
   (each [i j] in [[0 1] [0 2] [1 2]]
     (assert (= [] (unmet rows i ends j ends))
             (string "the parts " i " and " j " of a bound tuple hold each pair"))))
+
+; The second draw takes no part, and decides whether two more exist. So a pair of
+; those needs its choice from the case that had both.
+(let [g (fn [draw]
+          (let [a (n draw)]
+            (if (odd? (draw 1000)) [a (n draw) (n draw)] [a])))
+      found (filter (fn [rows] (not (empty? rows)))
+                    (map (fn [seed]
+                           (filter (fn [row] (= 3 (length row)))
+                                   (paired g :seed seed))) (->array (range 5))))]
+  (assert (not (empty? found)) "some seed finds the longer case")
+  (assert (all? (fn [rows] (= [] (unmet rows 1 ends 2 ends))) found)
+          "and each that does holds every pair of it"))
 
 (println "check-pairs: all tests passed")
