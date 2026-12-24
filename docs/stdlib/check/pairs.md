@@ -1,6 +1,6 @@
 # Pairs of edges
 
-<!-- audited: 2026-12-23 -->
+<!-- audited: 2026-12-24 -->
 
 Between the enumeration and the random cases, a run tests the edges of its draws together, so that each two of them meet in a case.
 
@@ -32,9 +32,10 @@ applies says which:
 | a draw of at most 8 choices, weights included | each choice |
 | any other draw | none |
 
-A draw with fewer than 2 edges takes no part, and answers 0. The first 16 draws
-of a case that have 2 edges or more take part, and each later draw answers 0. So
-an array of many elements costs no more pairs than a short one.
+The first 16 draws of a case that have 2 edges or more take part, so an array
+of many elements costs no more pairs than a short one. Each later draw answers
+one of its edges at random. A draw with fewer than 2 edges takes no part, and
+answers as in a random case.
 
 ## The cases of the phase
 
@@ -45,14 +46,15 @@ bounds and edges are equal.
 A draw can depend on the choices before it, so no list of the draws exists
 before a case runs. The phase runs the generator alone to find them. It aims
 first at each edge of each draw it found, and then at each pair no tested case
-held. Each case it aims also answers its other draws with the edges that make
-the most new pairs. So one case holds many pairs, and 16 integers need a few
-tens of cases where one case for each pair would take hundreds.
+held, in an order the seed decides. Each case it aims also answers its other
+draws with the edges that make the most new pairs. So one case holds many pairs,
+and 16 integers need a few tens of cases where one case for each pair would take
+hundreds.
 
 The run tests a case only when it holds a new pair. So a generator that draws
 once adds no case. When `:trials` is `t`, the phase runs the generator at most
-`t` times to find its cases, and tests at most `t` of them. A generator with more
-pairs than fit leaves some untested. `:trials 0` tests none.
+`t` times to find its cases, and tests at most `t` of them. `:trials 0` tests
+none.
 
 ```lisp
 (def check ((import "std/check")))
@@ -82,13 +84,37 @@ reaches them again:
 (assert (= [:pairs [5000 0]] [(b :origin) (b :original)]))
 ```
 
-## What the phase does not decide
+## What the seed decides
 
-The phase reads nothing from the seed, so every seed tests the same pairs. A
-failing case shrinks and replays as any other does.
+The phase reads a SplitMix64 stream of its own, seeded with `:seed`. The stream
+decides the order of the pairs, which of two edges that make as many new pairs a
+draw answers, and each draw that takes no part. So one seed always tests the same
+cases.
+
+When the pairs fit in `:trials`, every seed tests each of them. When they do not,
+each seed leaves others untested, so `elle --seed=N` reaches pairs that seed 0
+does not:
+
+```lisp
+(def check ((import "std/check")))
+(def eight (fn [draw] (draw 8)))
+(def row (apply check:tuple (map (fn [_] eight) (->array (range 16)))))
+(defn pairs-at [seed]
+  (let [seen @[]]
+    (check:run row (fn [v] (push seen v) true) :depth 0 :trials 30 :seed seed)
+    (apply set (map (fn [v] [(get v 0) (get v 1)]) (slice (freeze seen) 1 31)))))
+(def one (pairs-at 1))
+(assert (= one (pairs-at 1)) "a seed repeats its cases")
+(assert (< (length one) 64) "30 cases cannot hold the 64 pairs of two draws")
+(assert (< (length one) (length (union one (pairs-at 2)))) "seed 2 holds others")
+```
+
+A failing case shrinks and replays as any other does.
+
+## Cases that skip, and draws of the property
 
 A case whose generator skips is not tested, and its pairs count as not held. The
-phase tries a pair once more with the other draws as they were in the case that
+phase tries a pair once more with every other draw as it was in the case that
 showed it, and then leaves it. A case that the property skips counts toward
 `:skipped`, but never toward `:skips`, and its pairs count as held.
 

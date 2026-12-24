@@ -1,6 +1,6 @@
 # check
 
-<!-- audited: 2026-12-23 -->
+<!-- audited: 2026-12-24 -->
 
 The submodules behind [check.lisp](../../../lib/check.lisp): sources, forms, the walk, generators, cases, the shrinker and the runner.
 
@@ -54,11 +54,11 @@ it answered, by bound. Each random case has a chooser of its own, and so has
 each random variation of `:explain`. The choosers of one phase, or of one
 explanation, read one stream.
 
-The chooser of a pair of edges reads no stream. The bias of a draw says which
-edges it has, and the chooser notes the edge it answers. The phase runs the
-generator alone with that chooser, and the case it tests is a replay of the
-choices the run recorded. So the record keeps no edges, and a case of this phase
-is a replay as any other.
+The choosers of the pairs of edges read one stream of their own. The bias of a
+draw says which edges it has, and the chooser notes the edge it answers. The
+phase runs the generator alone with that chooser, and the case it tests is a
+replay of the choices the run recorded. So the record keeps no edges, and a case
+of this phase is a replay as any other.
 
 The random sources of a phase count the cases they make, and the chooser
 reads the cap of each draw from that count; a chooser of `:explain` counts
@@ -142,7 +142,8 @@ of one file build two values. A random source and a replay from two loads of
 (def random ((import "std/check/random") :source source))
 (def walk ((import "std/check/walk") :form form))
 (def case ((import "std/check/case")))
-(def pairs ((import "std/check/pairs") :source source :case case))
+(def pairs
+  ((import "std/check/pairs") :source source :random random :case case))
 (def reflect
   ((import "std/check/reflect") :errors errors :source source :case case))
 (def back ((import "std/check/back") :errors errors :reflect reflect))

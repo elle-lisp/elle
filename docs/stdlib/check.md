@@ -1,6 +1,6 @@
 # check
 
-<!-- audited: 2026-12-23 -->
+<!-- audited: 2026-12-24 -->
 
 Property-based testing: generators, every small case up to a bound, random cases past it, and a shrunk counterexample.
 
@@ -146,7 +146,7 @@ stops.
 `(check:run g prop :depth d :trials t :seed s :skips k :shrinks m)`
 tests the property `prop` on every case `check:enumerate` gives at depth `d`,
 then on at most `t` cases that hold [pairs of edges](check/pairs.md), then on
-`t` random cases from the seed `s`. A case fails when `prop` returns
+`t` random cases. The seed `s` decides both. A case fails when `prop` returns
 `false` or `nil`, or raises an error. A case also fails when the generator
 raises, and then the case has no value. The defaults are depth 4, 100 trials
 and the seed `(vm/config :seed)` holds, which `elle --seed=N` sets
@@ -236,10 +236,10 @@ first, and reports each new one, as [stored cases](check/store.md) says.
 
 The message of `:failed-assertion` names the shrunk counterexample, marked as
 [explaining a case](check/explain.md) says, or what its generator raised. It
-names where the case came from: the seed, the depth of the enumeration, the
-pairs of edges, replayed choices, a stored case or an example. It ends with `:choices` and the
-choices of the shrunk case, ready to paste into a call of `check:run` or
-`check:assert`. The error carries the result's `:choices` and `:origin`.
+names where the case came from: the seed, the pairs of edges and their seed, the
+depth of the enumeration, replayed choices, a stored case or an example. It ends
+with `:choices` and the choices of the shrunk case, ready to paste into a call
+of `check:run` or `check:assert`. The error carries the result's `:choices` and `:origin`.
 
 ```lisp
 (def check ((import "std/check")))
