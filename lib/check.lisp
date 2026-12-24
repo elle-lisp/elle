@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-23
+; audited: 2026-12-25
 ;; Property-based testing: generators, every small case up to a bound, random cases past it, and a shrunk counterexample.
 ;; docs/stdlib/check.md
 ;; docs/stdlib/check/data.md
@@ -14,6 +14,7 @@
   (def random ((import "std/check/random") :source source))
   (def walk ((import "std/check/walk") :form form))
   (def case ((import "std/check/case")))
+  (def pairs ((import "std/check/pairs") :source source :case case))
   (def reflect
     ((import "std/check/reflect") :errors errors :source source :case case))
   (def back ((import "std/check/back") :errors errors :reflect reflect))
@@ -52,7 +53,7 @@
   (def runner
     ((import "std/check/run") :errors errors :settings settings :options options
                               :store store :source source :random random
-                              :walk walk :case case :search search
+                              :walk walk :pairs pairs :case case :search search
                               :shrink shrink :explain explain :pace pace))
 
   {:constant gen:constant
