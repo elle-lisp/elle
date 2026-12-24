@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-08
+; audited: 2026-12-24
 ; std/check on the published shrinking challenges that edits of one draw or one run of elements solve.
 ; docs/stdlib/check/shrink.md
 ;
@@ -7,7 +7,7 @@
 ; names its smallest counterexample in its own library's order, and each test
 ; here names the smallest case in the order docs/stdlib/check/shrink.md
 ; defines. A seeded run skips the enumeration, so the shrinker starts from a
-; random case. A replay starts it from a case far from the smallest.
+; case the seed decides. A replay starts it from a case far from the smallest.
 ;
 ; tests/lang/check-joint.lisp holds the challenges that need several draws
 ; changed at once.
