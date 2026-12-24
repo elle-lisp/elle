@@ -1,8 +1,9 @@
-// audited: 2026-12-05
+// audited: 2026-12-24
 //! The byte-store funnels: the one write an `@bytes` takes, the one an `@string` takes, and an append built on each.
 //!
 //! docs/impl/mutable.md
 //! docs/strings.md
+//! docs/impl/graphemes.md
 
 use super::*;
 
@@ -38,7 +39,8 @@ pub fn bytes_append(heap: &mut FiberHeap, store: Value, with: &[u8]) {
 /// answer the text it removed. An `@string` holds valid UTF-8, and this is
 /// the one write that changes it: `with` is text, and each end of `range`
 /// falls between code points, so the result is valid UTF-8 too. Keeping whole
-/// graphemes is the caller's rule (docs/strings.md).
+/// graphemes is the caller's rule (docs/strings.md). The grapheme cache keeps
+/// only what the new text still proves.
 ///
 /// Panics if `store` is not an `@string`, if an end of `range` falls inside a
 /// code point or out of bounds, or on the growth failure [`bytes_splice`]
@@ -52,19 +54,26 @@ pub fn string_splice(
     let bytes = store
         .string_store()
         .expect("string_splice: expected @string");
-    store
+    let cache = store
+        .grapheme_cache()
+        .expect("string_splice: expected @string");
+    let was_plain = store
         .with_text(|text| {
             assert!(
                 text.is_char_boundary(range.start) && text.is_char_boundary(range.end),
                 "string_splice: {range:?} splits a code point of {} bytes",
                 text.len()
-            )
+            );
+            cache.is_plain(text.len())
         })
         .expect("string_splice: expected @string");
     let room = growth_room(heap, store, "string_splice");
-    bytes.splice(range, with.as_bytes(), room, |removed| {
+    let new = range.start..range.start + with.len();
+    let removed = bytes.splice(range, with.as_bytes(), room, |removed| {
         String::from_utf8(removed.to_vec()).expect("string_splice: removed whole code points")
-    })
+    });
+    cache.wrote(was_plain, &bytes.read(), new);
+    removed
 }
 
 /// Append the text `with` to an `@string`: a [`string_splice`] at the end.

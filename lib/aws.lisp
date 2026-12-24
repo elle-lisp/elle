@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-04
+; audited: 2026-12-24
 ;; An AWS client in Elle: one SigV4-signed HTTPS request per call, with the response read and its body decoded.
 ;; docs/stdlib/aws.md
 ;; docs/stdlib/aws/overview.md
@@ -110,7 +110,7 @@
           (tls:close conn)
           (tls:write conn (concat method " " req-path " HTTP/1.1\r\n"))
           (each [key value] in (pairs headers)
-            (tls:write conn (concat (header-name key) ": " value "\r\n")))
+            (tls:write conn (string/fuse (header-name key) ": " value "\r\n")))
           (tls:write conn "Connection: close\r\n\r\n")
           (unless (nil? body) (tls:write conn body))
           (read-response tls conn (get opts :raw))))))

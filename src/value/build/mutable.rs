@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-24
 //! The mutable-container constructors: each builds a container's store in its region, then its shell.
 //!
 //! docs/impl/mutable.md
@@ -143,7 +143,7 @@ pub(crate) fn string_mut_with_traits(
     region: RuntimeRegion,
 ) -> Value {
     let data = ByteStore::new_in(heap, region, text.as_bytes());
-    heap.alloc_in_region(HeapObject::LStringMut { data, traits }, region)
+    heap.alloc_in_region(HeapObject::string_mut(data, traits), region)
 }
 
 /// Allocate mutable `@bytes` into `region` on `heap`.

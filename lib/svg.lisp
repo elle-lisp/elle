@@ -1,30 +1,29 @@
-(elle/epoch 12)
-## lib/svg.lisp — SVG construction and emission (pure Elle)
-##
-## Build SVG documents as struct trees, emit as XML strings.
-## Optionally pass the svg plugin for rasterization.
-##
-## Usage:
-##   (def svg ((import "std/svg")))
-##   (def doc (svg:svg 400 300
-##              (svg:rect 10 20 100 50 {:fill "blue"})
-##              (svg:circle 50 50 30 {:fill "red"})))
-##   (println (svg:emit doc))
-##
-## With rendering:
-##   (def svgr (import "plugin/svg"))
-##   (def svg ((import "std/svg") svgr))
-##   (spit "out.png" (svg:render doc))
+(elle/epoch 22)
+;; audited: 2026-12-24
+;; SVG documents built as struct trees and written as XML, with rendering when the svg plugin is given.
+;; docs/libraries.md
+;;
+;; Usage:
+;;   (def svg ((import "std/svg")))
+;;   (def doc (svg:svg 400 300
+;;              (svg:rect 10 20 100 50 {:fill "blue"})
+;;              (svg:circle 50 50 30 {:fill "red"})))
+;;   (println (svg:emit doc))
+;;
+;; With rendering:
+;;   (def svgr (import "plugin/svg"))
+;;   (def svg ((import "std/svg") svgr))
+;;   (spit "out.png" (svg:render doc))
 
 (fn [& opts]
   (def renderer (if (empty? opts) nil (first opts)))
 
-  # ── Element constructor ────────────────────────────────────────────
+  ; ── Element constructor ────────────────────────────────────────────
 
   (defn element [tag attrs children]
     {:tag tag :attrs attrs :children (->array children)})
 
-  # ── Attribute merge ────────────────────────────────────────────────
+  ; ── Attribute merge ────────────────────────────────────────────────
 
   (defn opt-attrs [opts]
     (if (empty? opts) nil (first opts)))
@@ -32,7 +31,7 @@
   (defn merge-attrs [base user]
     (if (nil? user) base (merge base user)))
 
-  # ── Document root ──────────────────────────────────────────────────
+  ; ── Document root ──────────────────────────────────────────────────
 
   (defn svg [w h & children]
     (element :svg {:xmlns "http://www.w3.org/2000/svg"
@@ -40,7 +39,7 @@
                    :height (float h)
                    :viewBox (string "0 0 " w " " h)} children))
 
-  # ── Shape elements ─────────────────────────────────────────────────
+  ; ── Shape elements ─────────────────────────────────────────────────
 
   (defn rect [x y w h & opts]
     (element :rect (merge-attrs {:x (float x)
@@ -67,7 +66,7 @@
   (defn path [d & opts]
     (element :path (merge-attrs {:d d} (opt-attrs opts)) []))
 
-  # ── Points helpers ─────────────────────────────────────────────────
+  ; ── Points helpers ─────────────────────────────────────────────────
 
   (defn points->string [pts]
     (string/join (map (fn [p] (string (p 0) "," (p 1))) pts) " "))
@@ -80,24 +79,22 @@
     (element :polygon (merge-attrs {:points (points->string pts)}
                                    (opt-attrs opts)) []))
 
-  # ── Text ───────────────────────────────────────────────────────────
+  ; ── Text ───────────────────────────────────────────────────────────
 
   (defn text [x y & rest]
     (let [@attrs {:x (float x) :y (float y)}
           children @[]]
+      ; A struct with no :tag holds attributes. Any other item is a child.
       (each item in rest
-        (cond  ## Attrs struct (not an SVG element)
-          (and (struct? item) (nil? (get item :tag))) (assign
-            attrs
-            (merge attrs item))  ## String content
-          (string? item) (push children item)  ## SVG element child (tspan etc.)
-          true (push children item)))
+        (if (and (struct? item) (nil? (get item :tag)))
+          (assign attrs (merge attrs item))
+          (push children item)))
       (element :text attrs (freeze children))))
 
   (defn tspan [content & opts]
     (element :tspan (or (first opts) {}) [content]))
 
-  # ── Grouping and transforms ───────────────────────────────────────
+  ; ── Grouping and transforms ───────────────────────────────────────
 
   (defn group [& args]
     (if (and (not (empty? args)) (struct? (first args))
@@ -117,7 +114,7 @@
         (element :g {:transform (string "scale(" sx "," sy ")")} (slice rest 1)))
       (element :g {:transform (string "scale(" sx "," sx ")")} rest)))
 
-  # ── Definitions ────────────────────────────────────────────────────
+  ; ── Definitions ────────────────────────────────────────────────────
 
   (defn defs [& children]
     (element :defs {} children))
@@ -138,7 +135,7 @@
   (defn mask [id & children]
     (element :mask {:id id} children))
 
-  # ── Element manipulation ──────────────────────────────────────────
+  ; ── Element manipulation ──────────────────────────────────────────
 
   (defn set-attr [elem key value]
     (put elem :attrs (put (get elem :attrs) key value)))
@@ -151,7 +148,7 @@
   (defn wrap [elem tag & opts]
     (element tag (or (first opts) {}) [elem]))
 
-  # ── XML emission ──────────────────────────────────────────────────
+  ; ── XML emission ──────────────────────────────────────────────────
 
   (defn xml-escape [s]
     (-> s
@@ -175,32 +172,31 @@
       true nil))
 
   (defn emit-element [elem]
+    "ELEM as XML. Its text goes in by string/fuse, because a joiner would be a
+     character of the document."
     (cond
       (string? elem) (xml-escape elem)
       (struct? elem)
         (let* [tag (get elem :tag)
-               attrs (get elem :attrs)
-               children (get elem :children)
-               out @""]
-          (append out (string "<" tag))
-          (when attrs
-            (each [k v] in attrs
-              (let [val-str (emit-attr-value v)]
-                (when val-str (append out (string " " k "=\"" val-str "\""))))))
-          (if (or (nil? children) (empty? children))
-            (append out "/>")
+               children (or (get elem :children) [])
+               parts @["<" tag]]
+          (each [k v] in (or (get elem :attrs) {})
+            (when-let [val-str (emit-attr-value v)]
+              (push parts (string/fuse " " k "=\"" val-str "\""))))
+          (if (empty? children)
+            (push parts "/>")
             (begin
-              (append out ">")
+              (push parts ">")
               (each child in children
-                (append out (emit-element child)))
-              (append out (string "</" tag ">"))))
-          (freeze out))
+                (push parts (emit-element child)))
+              (push parts (string/fuse "</" tag ">"))))
+          (string/fuse ...parts))
       true ""))
 
   (defn emit [doc]
-    (string "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" (emit-element doc)))
+    (string/fuse "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" (emit-element doc)))
 
-  # ── Export ─────────────────────────────────────────────────────────
+  ; ── Export ─────────────────────────────────────────────────────────
 
   (def exports
     {:svg svg
@@ -229,7 +225,7 @@
      :emit emit
      :element element})
 
-  ## If renderer plugin provided, add rendering functions
+  ;; If renderer plugin provided, add rendering functions
   (if renderer
     (merge exports
            {:render (get renderer :render)

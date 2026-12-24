@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-04
+; audited: 2026-12-24
 ;; HTTP/1.1 client and server over TCP, with HTTPS and compression as module arguments.
 ;; docs/stdlib/http.md
 ;; docs/stdlib/http/overview.md
@@ -129,12 +129,12 @@
     (cond
       (or (string/starts-with? location "http://")
           (string/starts-with? location "https://")) location
-      (string/starts-with? location "//") (string base:scheme ":" location)
+      (string/starts-with? location "//") (string/fuse base:scheme ":" location)
       true
         (let [path (if (string/starts-with? location "/")
                      location
-                     (string "/" location))]
-          (string base:scheme "://" base:host ":" base:port path))))
+                     (string/fuse "/" location))]
+          (string/fuse base:scheme "://" base:host ":" base:port path))))
 
   (defn redirect-limit [follow]
     "Normalize the :follow-redirects option: nil/false → 0, true →
@@ -180,7 +180,7 @@
     (let* [full-query (merge-query url-parsed:query query)
            request-path (if (nil? full-query)
                           url-parsed:path
-                          (string/format "{}?{}" url-parsed:path full-query))
+                          (string/fuse url-parsed:path "?" full-query))
            t (open-transport url-parsed tls-opts)]
       (defer
         (protect (t-close t))

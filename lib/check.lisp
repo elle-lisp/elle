@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-21
+; audited: 2026-12-23
 ;; Property-based testing: generators, every small case up to a bound, random cases past it, and a shrunk counterexample.
 ;; docs/stdlib/check.md
 ;; docs/stdlib/check/data.md
@@ -70,6 +70,7 @@
    :cover classes:cover
    :float float:float
    :string text:string
+   :unicode text:unicode
    :grapheme text:grapheme
    :codepoint text:codepoint
    :keyword text:keyword

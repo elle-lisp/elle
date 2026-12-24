@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-24
 //! A call on a collection: a struct, array, string, bytes or set applied to a key or an index.
 //!
 //! docs/impl/vm.md
@@ -214,18 +214,7 @@ pub(super) fn build_collection(
             }
         };
         let default = if args.len() == 2 { args[1] } else { Value::NIL };
-        let found = func
-            .with_text(|s| {
-                if index >= 0 {
-                    crate::segment::graphemes(s, gen)
-                        .nth(index as usize)
-                        .map(|g| ctx.string(g))
-                } else {
-                    let graphemes: Vec<&str> = crate::segment::graphemes(s, gen).collect();
-                    resolve_index(index, graphemes.len()).map(|i| ctx.string(graphemes[i]))
-                }
-            })
-            .expect("a string or an @string");
+        let found = crate::primitives::access::grapheme_at(ctx, *func, index, gen);
         return Some(Ok(found.unwrap_or(default)));
     }
 

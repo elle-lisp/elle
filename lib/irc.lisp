@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-04
+; audited: 2026-12-24
 ;; IRCv3 client: capability negotiation, SASL PLAIN and message tags, over plain TCP or TLS.
 ;; docs/stdlib/irc.md
 ;;
@@ -24,6 +24,28 @@
      "extended-join" "chghost" "userhost-in-names" "message-tags" "batch"
      "labeled-response"])
 
+  ;; ── Text and separators ───────────────────────────────────────────
+  ;; A message is bytes with separators in it, and a value can start with a
+  ;; mark that joins the separator before it. So the reader cuts bytes, and the
+  ;; writer adds no joiner (docs/strings.md).
+
+  (defn after [prefix s]
+    "S past PREFIX, or nil when S does not start with it."
+    (when (string/starts-with? s prefix)
+      (string (slice (bytes s) (string/size-of prefix)))))
+
+  (defn cut [s separator]
+    "The [before after] of the first SEPARATOR in S, or nil when it has none."
+    (let* [raw (bytes s)
+           at (bytes/find raw separator)]
+      (when at
+        [(string (slice raw 0 at))
+         (string (slice raw (+ at (string/size-of separator))))])))
+
+  (defn put-between [separator parts]
+    "PARTS as one string, with SEPARATOR between each two."
+    (string/fuse ...(interpose separator (->array parts))))
+
   ;; ── Tag escaping ──────────────────────────────────────────────────
 
   (defn escape-tag-value [s]
@@ -36,27 +58,26 @@
            s (string/replace s "\n" "\\n")]
       s))
 
+  ; What stands for each code point after a backslash. Any other stands for
+  ; itself, a backslash among them.
+  (def TAG-ESCAPES
+    {0x3A 0x3B  ; a colon for a semicolon
+     0x73 0x20  ; s for a space
+     0x72 0x0D  ; r for a CR
+     0x6E 0x0A})  ; n for an LF
+
   (defn unescape-tag-value [s]
-    "Unescape an IRCv3 tag value. Character-by-character scan to avoid
-     multi-pass replacement ambiguity."
-    (def @result @"")
+    "Unescape an IRCv3 tag value in one scan. It reads code points, because a
+     mark after an escape joins the escape's last letter."
+    (def cps (string/codepoints s))
+    (def result @[])
     (def @i 0)
-    (while (< i (length s))
-      (if (and (= (get s i) "\\") (< (inc i) (length s)))
-        (let [next (get s (inc i))]
-          (append result
-                  (match next
-                    ":" ";"
-                    "s" " "
-                    "\\" "\\"
-                    "r" "\r"
-                    "n" "\n"
-                    _ next))
-          (assign i (+ i 2)))
-        (begin
-          (append result (get s i))
-          (assign i (inc i)))))
-    (freeze result))
+    (while (< i (length cps))
+      (let* [cp (get cps i)
+             escaped (when (= cp 0x5C) (get cps (inc i) nil))]
+        (push result (if escaped (get TAG-ESCAPES escaped escaped) cp))
+        (assign i (+ i (if escaped 2 1)))))
+    (string/from-codepoints (freeze result)))
 
   ;; ── Message parsing ───────────────────────────────────────────────
 
@@ -65,12 +86,10 @@
      'time=2024-01-01;msgid=abc;account' -> {:time '...' :msgid 'abc' :account true}"
     (def result @{})
     (each part in (string/split raw ";")
-      (when (> (length part) 0)
-        (let [eq (string/find part "=")]
-          (if eq
-            (put result (keyword (slice part 0 eq))
-                 (unescape-tag-value (slice part (inc eq))))
-            (put result (keyword part) true)))))
+      (unless (empty? part)
+        (let [[key value] (or (cut part "=") [part nil])]
+          (put result (keyword key)
+               (if (nil? value) true (unescape-tag-value value))))))
     (freeze result))
 
   (defn parse-source [raw]
@@ -78,79 +97,51 @@
      'nick!user@host.com' -> {:nick 'nick' :user 'user' :host 'host.com'}
      'irc.server.net'     -> {:server 'irc.server.net'}
      'justnick'           -> {:nick 'justnick' :user nil :host nil}"
-    (let [bang (string/find raw "!")]
-      (if bang
-        (let* [nick (slice raw 0 bang)
-               rest (slice raw (inc bang))
-               at (string/find rest "@")]
-          (if at
-            {:nick nick :user (slice rest 0 at) :host (slice rest (inc at))}
-            {:nick nick :user rest :host nil}))
-        (if (string/contains? raw ".")
-          {:server raw}
-          {:nick raw :user nil :host nil}))))
+    (let [parts (cut raw "!")]
+      (cond
+        parts
+          (let* [[nick rest] parts
+                 [user host] (or (cut rest "@") [rest nil])]
+            {:nick nick :user user :host host})
+        (string/contains? raw ".") {:server raw}
+        {:nick raw :user nil :host nil})))
+
+  (defn skip-spaces [s]
+    "S past the spaces it starts with."
+    (def @rest s)
+    (while (string/starts-with? rest " ") (assign rest (after " " rest)))
+    rest)
 
   (defn parse-params [s]
     "Parse IRC parameter string into an array of strings.
      Middle params are space-delimited. A param starting with : is trailing
      (contains the rest of the line as a single param)."
     (def params @[])
-    (def @rest s)
-    (forever
-      (while (and (> (length rest) 0) (= (get rest 0) " "))
-        (assign rest (slice rest 1)))
-      (when (= (length rest) 0) (break))
-      (if (= (get rest 0) ":")
-        (begin
-          (push params (slice rest 1))
-          (break))
-        (let [sp (string/find rest " ")]
-          (if sp
-            (begin
-              (push params (slice rest 0 sp))
-              (assign rest (slice rest (inc sp))))
-            (begin
-              (push params rest)
-              (break))))))
+    (def @rest (skip-spaces s))
+    (while (not (empty? rest))
+      (let [trailing (after ":" rest)
+            [param tail] (or (cut rest " ") [rest ""])]
+        (push params (or trailing param))
+        (assign rest (if trailing "" (skip-spaces tail)))))
     (freeze params))
+
+  (defn marked-word [mark s]
+    "The [word rest] of S when it starts with MARK and a space ends the word,
+     with the spaces before the rest skipped. Otherwise nil."
+    (when-let [tail (after mark s)]
+      (when-let [parts (cut tail " ")]
+        [(get parts 0) (skip-spaces (get parts 1))])))
 
   (defn parse-message [line]
     "Parse an IRC protocol line into {:tags :source :command :params}.
      Tags and source are nil if absent. Command is uppercased."
-    (def @rest line)
-    (def @tags nil)
-    (def @source nil)
-
-    ; Tags: @key=val;key2 ...
-    (when (and (> (length rest) 0) (= (get rest 0) "@"))
-      (let [sp (string/find rest " ")]
-        (when sp
-          (assign tags (parse-tags (slice rest 1 sp)))
-          (assign rest (slice rest (inc sp))))))
-
-    ; Skip spaces
-    (while (and (> (length rest) 0) (= (get rest 0) " "))
-      (assign rest (slice rest 1)))
-
-    ; Source: :nick!user@host ...
-    (when (and (> (length rest) 0) (= (get rest 0) ":"))
-      (let [sp (string/find rest " ")]
-        (when sp
-          (assign source (parse-source (slice rest 1 sp)))
-          (assign rest (slice rest (inc sp))))))
-
-    ; Skip spaces
-    (while (and (> (length rest) 0) (= (get rest 0) " "))
-      (assign rest (slice rest 1)))
-
-    ; Command and params
-    (let* [sp (string/find rest " ")
-           command (if sp (slice rest 0 sp) rest)
-           param-str (if sp (slice rest (inc sp)) "")]
-      {:tags tags
-       :source source
+    (let* [[tags rest] (or (marked-word "@" line) [nil (skip-spaces line)])
+           [source rest] (or (marked-word ":" rest) [nil rest])
+           [command params] (or (cut rest " ") [rest ""])]
+      {:tags (when tags (parse-tags tags))
+       :source (when source (parse-source source))
        :command (string/upcase command)
-       :params (if (= (length param-str) 0) [] (parse-params param-str))}))
+       :params (parse-params params)}))
 
   ;; ── Message formatting ────────────────────────────────────────────
 
@@ -158,56 +149,45 @@
     "Build an IRC protocol line from command and params array.
      Last param is auto-prefixed with : if it contains spaces, starts
      with :, or is empty."
-    (if (= (length params) 0)
+    (if (empty? params)
       command
-      (let* [n (length params)
-             last-param (get params (dec n))
+      (let* [n (dec (length params))
+             last-param (get params n)
              needs-colon (or (string/contains? last-param " ")
                              (string/starts-with? last-param ":")
                              (= last-param ""))]
-        (def @parts @[command])
-        (each i in (range (dec n))
-          (push parts (get params i)))
-        (push parts (if needs-colon (string ":" last-param) last-param))
-        (string/join (freeze parts) " "))))
+        (put-between " "
+                     [command ...(slice params 0 n)
+                      (if needs-colon (string/fuse ":" last-param) last-param)]))))
 
   (defn format-tags [tags]
     "Format a tags struct to key1=val1;key2 string (without leading @)."
-    (def parts @[])
-    (each [k v] in (pairs tags)
-      (push parts
-            (if (= v true)
-              (string k)
-              (string k "=" (escape-tag-value (string v))))))
-    (string/join (freeze parts) ";"))
+    (put-between ";"
+                 (map (fn [[k v]]
+                        (if (= v true)
+                          (string k)
+                          (string/fuse k "=" (escape-tag-value (string v)))))
+                      (pairs tags))))
 
   (defn format-source [source]
     "Format a source struct to nick!user@host or servername string."
-    (if (get source :server)
-      source:server
-      (if (and source:user source:host)
-        (string source:nick "!" source:user "@" source:host)
-        (if source:user (string source:nick "!" source:user) source:nick))))
+    (cond
+      (get source :server) source:server
+      (and source:user source:host)
+        (string/fuse source:nick "!" source:user "@" source:host)
+      source:user (string/fuse source:nick "!" source:user)
+      source:nick))
 
   (defn format-message [msg]
     "Format a parsed message struct back to an IRC protocol line.
      Inverse of parse-message (modulo command case and optional : on trailing)."
-    (def @parts @[])
+    (def parts @[])
     (when msg:tags
-      (push parts (string "@" (format-tags msg:tags))))
+      (push parts (string/fuse "@" (format-tags msg:tags))))
     (when msg:source
-      (push parts (string ":" (format-source msg:source))))
-    (push parts msg:command)
-    (when (> (length msg:params) 0)
-      (let* [n (length msg:params)
-             last-param (get msg:params (dec n))
-             needs-colon (or (string/contains? last-param " ")
-                             (string/starts-with? last-param ":")
-                             (= last-param ""))]
-        (each i in (range (dec n))
-          (push parts (get msg:params i)))
-        (push parts (if needs-colon (string ":" last-param) last-param))))
-    (string/join (freeze parts) " "))
+      (push parts (string/fuse ":" (format-source msg:source))))
+    (push parts (build-line msg:command msg:params))
+    (put-between " " parts))
 
   ;; ── CTCP ──────────────────────────────────────────────────────────
 
@@ -217,10 +197,8 @@
     (when (and (string/starts-with? text SOH) (string/ends-with? text SOH)
                (> (length text) 1))
       (let* [inner (slice text 1 (dec (length text)))
-             sp (string/find inner " ")]
-        (if sp
-          {:command (slice inner 0 sp) :text (slice inner (inc sp))}
-          {:command inner :text nil}))))
+             [command rest] (or (cut inner " ") [inner nil])]
+        {:command command :text rest})))
 
   ;; ── SASL ──────────────────────────────────────────────────────────
 
@@ -240,10 +218,8 @@
      'CHANTYPES=#&' -> {:chantypes '#&'}. Tokens without = are ignored."
     (def result @{})
     (each token in tokens
-      (let [eq (string/find token "=")]
-        (when eq
-          (put result (keyword (string/downcase (slice token 0 eq)))
-               (slice token (inc eq))))))
+      (when-let [parts (cut token "=")]
+        (put result (keyword (string/downcase (get parts 0))) (get parts 1))))
     (freeze result))
 
   ;; ── Transport ─────────────────────────────────────────────────────
@@ -346,7 +322,7 @@
                 :reason :nick-collision
                 :nick current-nick
                 :message "nick collision: retries exhausted"}))
-      (assign current-nick (string current-nick "_"))
+      (assign current-nick (string/fuse current-nick "_"))
       (assign nick-retries (dec nick-retries))
       (send (build-line "NICK" [current-nick])))
 

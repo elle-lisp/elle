@@ -1,9 +1,36 @@
-// audited: 2026-12-05
+// audited: 2026-12-24
 //! `get` — the polymorphic read, one arm per collection shape.
 //!
 //! docs/structs.md
+//! docs/impl/graphemes.md
 
 use super::*;
+use crate::primitives::ctx::Alloc;
+use crate::segment::Generation;
+use crate::value::arena::{grapheme_bytes, grapheme_count};
+
+/// The grapheme at `index` of `text`, a string or an @string, built into `ctx`.
+/// A negative index counts from the end. `None` out of bounds.
+pub(crate) fn grapheme_at(
+    ctx: &Alloc<'_>,
+    text: Value,
+    index: i64,
+    gen: Generation,
+) -> Option<Value> {
+    let index = from_start(text, index, gen)?;
+    let bytes = grapheme_bytes(ctx.heap_mut(), text, index, gen)?;
+    text.with_text(|s| ctx.string(&s[bytes]))
+}
+
+/// The index from the start that `index` names in `text`, a string or an
+/// @string. `None` before the start. An index that already counts from the
+/// start comes back as it is, past the end or not, so it costs no count.
+pub(crate) fn from_start(text: Value, index: i64, gen: Generation) -> Option<usize> {
+    match usize::try_from(index) {
+        Ok(index) => Some(index),
+        Err(_) => resolve_index(index, grapheme_count(text, gen)?),
+    }
+}
 
 /// Polymorphic get — arrays, @arrays, strings, @strings, bytes, @bytes, lists,
 /// structs, @structs, and a subprocess's closed key set.
@@ -78,19 +105,7 @@ pub(crate) fn prim_get(
                 )
             }
         };
-        let gen = ctx.unicode_generation();
-        let found = args[0]
-            .with_text(|s| {
-                if index >= 0 {
-                    crate::segment::graphemes(s, gen)
-                        .nth(index as usize)
-                        .map(|g| ctx.string(g))
-                } else {
-                    let graphemes: Vec<&str> = crate::segment::graphemes(s, gen).collect();
-                    resolve_index(index, graphemes.len()).map(|i| ctx.string(graphemes[i]))
-                }
-            })
-            .expect("a string or an @string");
+        let found = grapheme_at(ctx, args[0], index, ctx.unicode_generation());
         return (SIG_OK, found.unwrap_or(default));
     }
 

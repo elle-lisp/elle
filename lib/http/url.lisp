@@ -1,16 +1,16 @@
-(elle/epoch 15)
-# audited: 2026-11-12
-## HTTP and HTTPS URL parsing, and query-string encoding.
-## docs/stdlib/http/overview.md
-##
-## Loaded via:
-##   (def url ((import "std/http/url")))
-##
-## Exports: {:parse-url :query-encode :merge-query :test}
+(elle/epoch 22)
+; audited: 2026-12-24
+;; HTTP and HTTPS URL parsing, and query-string encoding.
+;; docs/stdlib/http/overview.md
+;;
+;; Loaded via:
+;;   (def url ((import "std/http/url")))
+;;
+;; Exports: {:parse-url :query-encode :merge-query :test}
 
 (fn []
 
-  ## ── URL parsing ──────────────────────────────────────────────────────
+  ;; ── URL parsing ──────────────────────────────────────────────────────
 
   (def url-schemes
     {"http" {:prefix-len 7 :default-port 80}
@@ -59,7 +59,7 @@
                query (if (nil? q-pos) nil (slice path+query (inc q-pos)))]
           {:scheme scheme :host host :port port :path path :query query}))))
 
-  ## ── Query-string encoding ────────────────────────────────────────────
+  ;; ── Query-string encoding ────────────────────────────────────────────
 
   (defn query-scalar->string [v]
     "Render a scalar value into its query-string form. Booleans go to
@@ -103,14 +103,14 @@
                     (string? extra) extra
                     true (query-encode extra))]
       (cond
-        (and url-query encoded) (string url-query "&" encoded)
+        (and url-query encoded) (string/fuse url-query "&" encoded)
         true (or url-query encoded))))
 
-  ## ── Tests ─────────────────────────────────────────────────────────────
+  ;; ── Tests ─────────────────────────────────────────────────────────────
 
   (defn run-tests []
     "Sanity checks on query encoding."
-    # query-encode: scalars
+    ; query-encode: scalars
     (assert (= (query-encode {}) "") "query-encode empty → empty string")
     (assert (= (query-encode {:page 2}) "page=2") "query-encode integer value")
     (assert (= (query-encode {:q "hello world"}) "q=hello%20world")
@@ -120,23 +120,23 @@
     (assert (= (query-encode {:flag false}) "flag=false")
             "query-encode boolean false")
 
-    # query-encode: keyword values render as bare strings (no colon)
+    ; query-encode: keyword values render as bare strings (no colon)
     (assert (= (query-encode {:sort :asc}) "sort=asc")
             "query-encode keyword strips colon")
 
-    # query-encode: nil values are dropped
+    ; query-encode: nil values are dropped
     (assert (= (query-encode {:a 1 :b nil :c 3}) "a=1&c=3")
             "query-encode omits nil values")
 
-    # query-encode: arrays/lists produce repeated keys
+    ; query-encode: arrays/lists produce repeated keys
     (assert (= (query-encode {:tag ["a" "b" "c"]}) "tag=a&tag=b&tag=c")
             "query-encode repeats array values")
 
-    # query-encode: reserved characters in keys and values are encoded
+    ; query-encode: reserved characters in keys and values are encoded
     (assert (= (query-encode {"a b" "c&d=e"}) "a%20b=c%26d%3De")
             "query-encode encodes reserved characters in both keys and values")
 
-    # merge-query: struct merges with existing URL query
+    ; merge-query: struct merges with existing URL query
     (assert (= (merge-query "fmt=json" {:page 2}) "fmt=json&page=2")
             "merge-query appends struct to url query")
     (assert (= (merge-query nil {:page 2}) "page=2")

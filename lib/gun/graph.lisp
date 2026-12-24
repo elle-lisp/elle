@@ -1,26 +1,26 @@
-(elle/epoch 15)
-# audited: 2026-11-12
-## Souls, the in-memory nodes, the merge that answers a diff, and the flattening of a nested struct.
-## docs/stdlib/gun.md
-## docs/stdlib/gun/overview.md
-##
-## Loaded via:
-##   (def graph ((import "std/gun/graph") :state state :value value :ham ham))
-##
-## Exports: {:root-soul :child-soul :key-of :key-range :key-range? :in-range?
-##           :make-graph :node :field :merge :due :node-value? :flatten}
-##
-## A key range is a struct of :prefix, :from and :to whose :Gun protocol
-## answers :range, so a chain can hold one among its keys.
-##
-## A node's fields are a struct of key to field, which field.lisp builds. A
-## graph maps each soul to a mutable struct of fields.
+(elle/epoch 22)
+; audited: 2026-12-24
+;; Souls, the in-memory nodes, the merge that answers a diff, and the flattening of a nested struct.
+;; docs/stdlib/gun.md
+;; docs/stdlib/gun/overview.md
+;;
+;; Loaded via:
+;;   (def graph ((import "std/gun/graph") :state state :value value :ham ham))
+;;
+;; Exports: {:root-soul :child-soul :key-of :key-range :key-range? :in-range?
+;;           :make-graph :node :field :merge :due :node-value? :flatten}
+;;
+;; A key range is a struct of :prefix, :from and :to whose :Gun protocol
+;; answers :range, so a chain can hold one among its keys.
+;;
+;; A node's fields are a struct of key to field, which field.lisp builds. A
+;; graph maps each soul to a mutable struct of fields.
 
 (fn [&named state value ham]
 
   (def field ((import "std/gun/field")))
 
-  ## ── Souls and keys ───────────────────────────────────────────────────
+  ;; ── Souls and keys ───────────────────────────────────────────────────
 
   (defn escape [part]
     "part with % written as %25 and / as %2F, so a / in a soul only joins."
@@ -32,7 +32,7 @@
 
   (defn child-soul [parent key]
     "The soul derived for the node under key of the node parent."
-    (string parent "/" (escape key)))
+    (string/fuse parent "/" (escape key)))
 
   (defn invalid-key [k path]
     (error {:error :gun-error
@@ -51,7 +51,7 @@
       (when (= key "_") (invalid-key k path))
       key))
 
-  ## ── Key ranges ───────────────────────────────────────────────────────
+  ;; ── Key ranges ───────────────────────────────────────────────────────
 
   (def range-traits {:Gun {:kind (fn [self] :range)}})
 
@@ -77,7 +77,7 @@
     (and (or (nil? r:prefix) (string/starts-with? key r:prefix))
          (or (nil? r:from) (not (< key r:from))) (or (nil? r:to) (< key r:to))))
 
-  ## ── Nodes ────────────────────────────────────────────────────────────
+  ;; ── Nodes ────────────────────────────────────────────────────────────
 
   (defn make-graph []
     "An empty graph."
@@ -132,7 +132,7 @@
              key f))
       [(freeze now-fields) (freeze later-fields)]))
 
-  ## ── Flattening ───────────────────────────────────────────────────────
+  ;; ── Flattening ───────────────────────────────────────────────────────
 
   (defn node-value? [v]
     "True when v is a struct to write as a node of its own: a struct whose
@@ -153,8 +153,8 @@
       (let [[at entries at-path] (get queue i)
             fields @{}]
         (each [k child] in entries
-          (let [key (key-of k [;at-path k])
-                child-path [;at-path key]]
+          (let [key (key-of k [...at-path k])
+                child-path [...at-path key]]
             (cond
               (node-value? child)
                 (let [target (or (link-of at key) (child-soul at key))]

@@ -1,40 +1,33 @@
-// audited: 2026-10-22
+// audited: 2026-12-24
 //! The seq `slice`: a view over an immutable string or bytes, and a copy of every other sequence.
 //!
 //! docs/bytes.md
 //! docs/strings.md
+//! docs/impl/graphemes.md
 
 use super::*;
 use crate::primitives::access::resolve_slice_index;
+use crate::value::arena::{grapheme_count, grapheme_start};
 
-/// The byte range of graphemes `start..end` of `text`, each index resolved
-/// over the grapheme count as `resolve_slice_index` resolves it. Two passes
-/// and no allocation: a count, then a walk to the two boundaries.
-fn grapheme_byte_range(
-    text: &str,
+/// The byte range of graphemes `start..end` of `text`, a string or an @string,
+/// and how many it holds. Each index resolves over the grapheme count as
+/// `resolve_slice_index` resolves it. `None` for a value that is no text.
+fn grapheme_range(
+    text: Value,
     start: i64,
     end: i64,
-    gen: crate::segment::Generation,
-) -> (usize, usize) {
-    let count = crate::segment::graphemes(text, gen).count();
+    ctx: &NativeCtx,
+) -> Option<(std::ops::Range<usize>, usize)> {
+    let gen = ctx.unicode_generation();
+    let count = grapheme_count(text, gen)?;
     let s = resolve_slice_index(start, count);
     let e = resolve_slice_index(end, count);
     if s >= e {
-        return (0, 0);
+        return Some((0..0, 0));
     }
-    let (mut from, mut to) = (text.len(), text.len());
-    let mut at = 0;
-    for (i, g) in crate::segment::graphemes(text, gen).enumerate() {
-        if i == s {
-            from = at;
-        }
-        if i == e {
-            to = at;
-            break;
-        }
-        at += g.len();
-    }
-    (from, to)
+    let from = grapheme_start(ctx.heap_mut(), text, s, gen)?;
+    let to = grapheme_start(ctx.heap_mut(), text, e, gen)?;
+    Some((from..to, e - s))
 }
 
 /// Slice a sequence from start to end (type-preserving).
@@ -49,9 +42,13 @@ pub fn seq_slice(val: &Value, start: i64, end: i64, ctx: &mut NativeCtx) -> Resu
         let e = resolve_slice_index(end, b.len());
         return Ok(ctx.bytes_view(if s >= e { &[] } else { &b[s..e] }));
     }
-    if let Some(text) = val.as_str() {
-        let (from, to) = grapheme_byte_range(text, start, end, ctx.unicode_generation());
-        return Ok(ctx.string_view(&text[from..to]));
+    if let Some((bytes, count)) = grapheme_range(*val, start, end, ctx) {
+        if let Some(text) = val.as_str() {
+            return Ok(ctx.string_cut(&text[bytes], Some(count)));
+        }
+        if let Some(part) = val.with_text(|text| text[bytes].to_string()) {
+            return Ok(ctx.string_mut(part));
+        }
     }
     if let Some(r) = with_raw_bytes(val, |b, m| {
         let s = resolve_slice_index(start, b.len());
@@ -71,19 +68,6 @@ pub fn seq_slice(val: &Value, start: i64, end: i64, ctx: &mut NativeCtx) -> Resu
             make_array(vec![], m, ctx)
         } else {
             make_array(elems[s..e].to_vec(), m, ctx)
-        }
-    }) {
-        return Ok(r);
-    }
-    let gen = ctx.unicode_generation();
-    if let Some(r) = with_text(val, |str_val, m| {
-        let graphemes: Vec<&str> = crate::segment::graphemes(str_val, gen).collect();
-        let s = resolve_slice_index(start, graphemes.len()).min(graphemes.len());
-        let e = resolve_slice_index(end, graphemes.len()).min(graphemes.len());
-        if s >= e {
-            make_string(String::new(), m, ctx)
-        } else {
-            make_string(graphemes[s..e].concat(), m, ctx)
         }
     }) {
         return Ok(r);

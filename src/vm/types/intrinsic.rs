@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-12-24
 //! Collection-mutation and access intrinsics (`%get`/`%put`/`%del`/`%has?`/the
 //! `*-push` family/`%pop`/`%freeze`/`%thaw`).
 //!
@@ -35,27 +35,29 @@ pub(crate) fn handle_intr_get(vm: &mut VM) {
     } else if let Some(t) = obj.struct_mut_read() {
         let tk = TableKey::from_value(&key).expect("%get: unhashable key");
         t.get(&tk).unwrap_or(Value::NIL)
-    } else if let Some(r) = obj.with_string(|s| {
-        let i = key.as_int().expect("%get: string index must be int") as usize;
-        // The grapheme is born in the SOURCE string's own region, a pass-through
-        // result like `CollectionCallResult`. `%get` carries no region operand,
-        // because it is not modelled as allocating and the JIT path allocates
-        // nothing. So the result co-locates with the indexed string, whose
-        // lifetime covers the result's use. A heap string always has a region.
-        match crate::segment::graphemes(s, vm.unicode_generation).nth(i) {
-            Some(g) => {
-                let region = crate::value::arena::region_of(unsafe { &mut *vm.heap_ptr }, obj)
-                    .expect("%get: indexed string must have a region");
-                crate::value::build::string(unsafe { &mut *vm.heap_ptr }, g, region)
-            }
-            None => Value::NIL,
-        }
-    }) {
-        r
+    } else if obj.is_string() {
+        get_grapheme(vm, obj, key)
     } else {
         panic!("%get: unsupported type {}", obj.type_name())
     };
     vm.fiber.stack.push(result);
+}
+
+/// `%get` on an immutable string: the grapheme at index `key`, or nil out of
+/// bounds. The interpreter and the JIT helper both run it.
+///
+/// A grapheme too long to be inline is born in the SOURCE string's own region,
+/// a pass-through result like `CollectionCallResult`: `%get` carries no region
+/// operand, because it is not modelled as allocating. The indexed string's
+/// lifetime covers the result's use.
+pub(crate) fn get_grapheme(vm: &VM, string: Value, key: Value) -> Value {
+    let index = key.as_int().expect("%get: string index must be int") as usize;
+    let heap = unsafe { &mut *vm.heap_ptr };
+    crate::value::arena::grapheme_bytes(heap, string, index, vm.unicode_generation)
+        .and_then(|bytes| Some(&string.as_str()?[bytes]))
+        .map_or(Value::NIL, |g| {
+            crate::value::build::string_beside(heap, g, string)
+        })
 }
 
 /// Run a conditionally-allocating intrinsic body (`%put`/`%del`/`%string-push`)

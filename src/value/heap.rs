@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-24
 //! Heap-allocated value types for the tagged-union value system.
 //!
 //! docs/impl/values.md
@@ -14,7 +14,7 @@ use std::rc::Rc;
 use crate::syntax::Syntax;
 use crate::value::fiber::FiberHandle;
 use crate::value::region_slice::RegionSlice;
-use crate::value::store::{ArrayStore, ByteStore, CellStore, SetStore, StructStore};
+use crate::value::store::{ArrayStore, ByteStore, CellStore, GraphemeCache, SetStore, StructStore};
 use crate::value::Value;
 
 // Re-export types for convenience
@@ -167,8 +167,13 @@ pub enum HeapTag {
 /// object's first word is its tag in every build (docs/impl/values.md).
 #[repr(u64)]
 pub enum HeapObject {
-    /// Immutable string. Bytes stored inline in the arena.
-    LString { s: RegionSlice<u8>, traits: Value } = HeapTag::LString as u64,
+    /// Immutable string. Bytes stored inline in the arena. Build one with
+    /// [`HeapObject::string`], which fills its grapheme cache.
+    LString {
+        s: RegionSlice<u8>,
+        graphemes: GraphemeCache,
+        traits: Value,
+    } = HeapTag::LString as u64,
 
     /// Pair cell (list pair)
     Pair(Pair) = HeapTag::Pair as u64,
@@ -203,8 +208,13 @@ pub enum HeapObject {
         traits: Value,
     } = HeapTag::LArray as u64,
 
-    /// Mutable @string (UTF-8 bytes). See `LArrayMut` for the store.
-    LStringMut { data: ByteStore, traits: Value } = HeapTag::LStringMut as u64,
+    /// Mutable @string (UTF-8 bytes). See `LArrayMut` for the store. Every
+    /// write clears what the cache can no longer claim.
+    LStringMut {
+        data: ByteStore,
+        graphemes: GraphemeCache,
+        traits: Value,
+    } = HeapTag::LStringMut as u64,
 
     /// Immutable byte sequence (binary data, inline in arena)
     LBytes {
@@ -340,6 +350,7 @@ impl Clone for ExternalObject {
 }
 
 mod objimpl;
+mod string;
 
 // The arena functions, re-exported where a heap-object caller looks for them.
 pub use super::arena::{alloc, alloc_root, deref, drop_heap};

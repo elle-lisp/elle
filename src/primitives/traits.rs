@@ -1,4 +1,4 @@
-// audited: 2026-12-12
+// audited: 2026-12-24
 //! Trait table primitives: attach a table, read it back, and resolve the method a collection operator dispatches through.
 //!
 //! docs/traits.md
@@ -230,10 +230,7 @@ unsafe fn clone_with_traits(
 /// call's own region. A traited string stays on the heap whatever its length,
 /// because an inline string has no field to hold a table.
 fn heap_string(ctx: &crate::primitives::ctx::NativeCtx<'_>, bytes: &[u8], table: Value) -> Value {
-    ctx.alloc(HeapObject::LString {
-        s: ctx.alloc_slice::<u8>(bytes),
-        traits: table,
-    })
+    ctx.alloc(HeapObject::string(ctx.alloc_slice::<u8>(bytes), table))
 }
 
 /// (traits value) → trait table or nil

@@ -1,4 +1,4 @@
-// audited: 2026-12-12
+// audited: 2026-12-24
 //! Unit tests for the ctx surface: the region every `ctx.*` value is born in,
 //! and the spellings it records.
 //! docs/impl/region/ctx.md
@@ -82,7 +82,7 @@ fn alloc_slice_payload_shares_ctx_region() {
         let bytes = ctx.alloc_slice::<u8>(b"spec-pin");
         let traits =
             crate::primitives::traitregistry::default_traits_for(ctx.heap_mut(), HeapTag::LString);
-        let v = ctx.alloc(HeapObject::LString { s: bytes, traits });
+        let v = ctx.alloc(HeapObject::string(bytes, traits));
         assert_eq!(
             crate::value::arena::region_of(ctx.heap_mut(), v),
             Some(expected),

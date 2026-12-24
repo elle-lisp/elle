@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-12-24
 //! A hydrated region under `--trace=scrub`: the diagnostic leaves the image's
 //! values alone, and parks none of its pages in the cache.
 //!
@@ -24,13 +24,7 @@ use elle::SymbolTable;
 /// array, and the portable immediates.
 fn build_graph(heap: &mut FiberHeap, region: elle::hir::region::RuntimeRegion) -> Value {
     let bytes = heap.alloc_region_slice_in_region("hello image".as_bytes(), region);
-    let s = heap.alloc_in_region(
-        HeapObject::LString {
-            s: bytes,
-            traits: Value::NIL,
-        },
-        region,
-    );
+    let s = heap.alloc_in_region(HeapObject::string(bytes, Value::NIL), region);
     let items = heap.alloc_region_slice_in_region(
         &[Value::int(7), s, Value::keyword("scrub"), Value::float(2.5)],
         region,

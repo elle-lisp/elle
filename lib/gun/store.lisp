@@ -1,19 +1,19 @@
-(elle/epoch 15)
-# audited: 2026-11-12
-## The memory store and the Redis store, behind one interface of :read and :write.
-## docs/stdlib/gun.md
-## docs/stdlib/gun/sea.md
-## docs/stdlib/gun/overview.md
-##
-## Loaded via:
-##   (def store ((import "std/gun/store") :state state :value value))
-##   (def store ((import "std/gun/store") :state state :value value
-##                                        :redis ((import "std/redis"))))
-##
-## Exports: {:memory-store :redis-store}
-##
-## :read takes a soul and answers its fields, a struct of key to field, or
-## nil. :write takes a soul and fields, and replaces the fields it names.
+(elle/epoch 22)
+; audited: 2026-12-24
+;; The memory store and the Redis store, behind one interface of :read and :write.
+;; docs/stdlib/gun.md
+;; docs/stdlib/gun/sea.md
+;; docs/stdlib/gun/overview.md
+;;
+;; Loaded via:
+;;   (def store ((import "std/gun/store") :state state :value value))
+;;   (def store ((import "std/gun/store") :state state :value value
+;;                                        :redis ((import "std/redis"))))
+;;
+;; Exports: {:memory-store :redis-store}
+;;
+;; :read takes a soul and answers its fields, a struct of key to field, or
+;; nil. :write takes a soul and fields, and replaces the fields it names.
 
 (fn [&named state value redis]
 
@@ -23,7 +23,7 @@
     "A store from its two functions."
     {:read read :write write})
 
-  ## ── Memory ───────────────────────────────────────────────────────────
+  ;; ── Memory ───────────────────────────────────────────────────────────
 
   (defn memory-store []
     "A store that keeps nodes in this process."
@@ -38,7 +38,7 @@
                       (put n key f)))
                   nil)))
 
-  ## ── Redis ────────────────────────────────────────────────────────────
+  ;; ── Redis ────────────────────────────────────────────────────────────
 
   (defn field->text [f]
     "The Redis text of field f: the state, a space, and the encoding. A
@@ -63,7 +63,7 @@
       (when (nil? space) (bad-text text))
       (let [st (state:parse (slice text 0 space))
             rest (slice text (+ space 1))]
-        (if (and (>= (length rest) 2) (= (get rest 1) ":"))
+        (if (= 1 (bytes/find rest ":"))
           (field:make st (value:decode rest))
           (let [gap (string/find rest " ")]
             (when (nil? gap) (bad-text text))
@@ -81,7 +81,7 @@
               :message ":redis was not supplied to (import \"std/gun\")"}))
     (default prefix "gun")
     (defn hash-key [soul]
-      (string prefix ":" soul))
+      (string/fuse prefix ":" soul))
     (make-store (fn [soul]
                   (let [raw (redis:hgetall (hash-key soul))]
                     (unless (empty? raw)

@@ -1,23 +1,23 @@
-(elle/epoch 20)
-## audited: 2026-11-29
-## Pre-prelude definitions: the sequence operators, and the trait layer the
-## operators dispatch through.
-## docs/traits.md
-##
-## Compiled and executed before the prelude loads.
-## Only special forms and primitives are available: no prelude macro, and no
-## stdlib function.
-## Provides functions that prelude macros need at expansion time.
+(elle/epoch 22)
+;; audited: 2026-12-24
+;; Pre-prelude definitions: the sequence operators, and the trait layer the
+;; operators dispatch through.
+;; docs/traits.md
+;;
+;; Compiled and executed before the prelude loads.
+;; Only special forms and primitives are available: no prelude macro, and no
+;; stdlib function.
+;; Provides functions that prelude macros need at expansion time.
 
-## ── Trait dispatch for the collection operators ────────────────────
-## The access primitives (first/rest/length/empty?/has?) resolve through the
-## trait table inside the VM, and `trait/op` and `trait/iterable?` (primitives,
-## src/primitives/traits.rs) read that table for the Elle-level operators.
-## These two complete the layer: an iterator drains into an array, and an array
-## builds a collection back. A method named for an operator overrides that
-## operator outright; :iter together with :Collection :empty/:conj drives every
-## operator that has no method of its own. docs/traits.md holds the protocol,
-## the method names, and the order a method's arguments arrive in.
+;; ── Trait dispatch for the collection operators ────────────────────
+;; The access primitives (first/rest/length/empty?/has?) resolve through the
+;; trait table inside the VM, and `trait/op` and `trait/iterable?` (primitives,
+;; src/primitives/traits.rs) read that table for the Elle-level operators.
+;; These two complete the layer: an iterator drains into an array, and an array
+;; builds a collection back. A method named for an operator overrides that
+;; operator outright; :iter together with :Collection :empty/:conj drives every
+;; operator that has no method of its own. docs/traits.md holds the protocol,
+;; the method names, and the order a method's arguments arrive in.
 
 (def iter-failed?
   (fn [fib]
@@ -111,48 +111,59 @@
           (let [n (length coll)]
             (if (%eq n 0) (slice coll 0 0) (slice coll 0 (%sub n 1)))))))))
 
-## ── Helpers (not exported) ─────────────────────────────────────────
-## core.lisp uses %array-push/%put/%string-push/%bytes-push directly
-## (not the user-facing push/put) because push/put are defined in
-## stdlib.lisp for the region solver to inline.
+;; ── Helpers (not exported) ─────────────────────────────────────────
+;; core.lisp uses %array-push/%put/%string-push/%bytes-push directly
+;; (not the user-facing push/put) because push/put are defined in
+;; stdlib.lisp for the region solver to inline.
 
-## BULK for byte-family sources (string/@string/bytes/@bytes); index walk only
-## for arrays. `%string-push` and `%bytes-push` each append a whole same-family
-## value's raw bytes in ONE shot (string concat == UTF-8 byte concat; bytes
-## concat == byte concat). So a string OR bytes source bulk-appends in O(n) with
-## a single memcpy. Walking such a source element-by-element instead costs one
-## interpreted push PER BYTE — orders of magnitude slower on binary payloads
-## (the HTTP/2 body-copy path: frame read-exact accumulates the body with
-## `append`). append/concat only ever call push-all with a same-family (dst,
-## src), so a byte-family src always has a byte-family dst core-push can extend.
-##
-## ARRAYS stay on the index walk: their elements are Values, and core-push →
-## %array-push carries the per-element cross-region RC/edge accounting each one
-## needs. Index-based, NOT (first/rest) recursion — `rest` on an array copies
-## the tail, so a (->array src)+rest walk is O(n²) time and allocates a
-## throwaway array per element. `(get src i)` on an array is O(1).
+;; BULK for byte-family sources (string/@string/bytes/@bytes); index walk only
+;; for arrays. `%string-push` and `%bytes-push` each append a whole same-family
+;; value's raw bytes in ONE shot, after a joiner where the two strings would
+;; join (docs/strings.md). So a string OR bytes source bulk-appends in O(n) with
+;; a single memcpy. Walking such a source element-by-element instead costs one
+;; interpreted push PER BYTE — orders of magnitude slower on binary payloads
+;; (the HTTP/2 body-copy path: frame read-exact accumulates the body with
+;; `append`). append/concat only ever call push-all with a same-family (dst,
+;; src), so a byte-family src always has a byte-family dst core-push can extend.
+;;
+;; ARRAYS stay on the index walk: their elements are Values, and core-push →
+;; %array-push carries the per-element cross-region RC/edge accounting each one
+;; needs. Index-based, NOT (first/rest) recursion — `rest` on an array copies
+;; the tail, so a (->array src)+rest walk is O(n²) time and allocates a
+;; throwaway array per element. `(get src i)` on an array is O(1).
+(def push-text
+  (fn [dst src]
+    "Append the string or @string SRC onto the @string DST in place, with U+2060
+     WORD JOINER between two graphemes that would join. SRC is read before the
+     joiner goes in, because it can be DST. Internal helper for push-all."
+    (if (string/joins? dst src)
+      (let [text (string src)]
+        (core-push dst "\u{2060}")
+        (core-push dst text))
+      (core-push dst src))))
+
 (def push-all
   (fn [dst src]
     "Append every element of `src` onto `dst` in place, returning `dst`. A
      byte-family source (string/@string/bytes/@bytes) is bulk-appended in one
      pass; an array is walked by index. Internal helper for append/concat."
     (let [ts (type-of src)]
-      (if (if (%eq ts :string)
-            true
-            (if (%eq ts :@string)
-              true
-              (if (%eq ts :bytes) true (%eq ts :@bytes))))
+      (if (if (%eq ts :string) true (%eq ts :@string))
         (begin
-          (core-push dst src)
+          (push-text dst src)
           dst)
-        (let [n (length src)]
-          (letrec [go (fn [i]
-                        (if (%lt i n)
-                          (begin
-                            (core-push dst (get src i))
-                            (go (%add i 1)))
-                          dst))]
-            (go 0)))))))
+        (if (if (%eq ts :bytes) true (%eq ts :@bytes))
+          (begin
+            (core-push dst src)
+            dst)
+          (let [n (length src)]
+            (letrec [go (fn [i]
+                          (if (%lt i n)
+                            (begin
+                              (core-push dst (get src i))
+                              (go (%add i 1)))
+                            dst))]
+              (go 0))))))))
 
 (def merge-into
   (fn [dst src]
@@ -180,13 +191,13 @@
         (emit :error {:error :type-error
                       :message (string "add: expected set, got " (type coll))}))))
 
-## In-place set union: add every element of `src` into the mutable set `dst`,
-## returning `dst`. The set analog of `merge-into` (struct) and `push-all`
-## (array/string/bytes). `core-add` inserts into a mutable @set in place and
-## increfs the inserted element's region (Rule 5 mutable-store RC), so a
-## displaced/shared element is reference-counted correctly. `append`'s `:@set`
-## branch uses this so a mutable first argument is mutated in place rather than
-## replaced by a fresh `(union a b)` — matching every other mutable container.
+;; In-place set union: add every element of `src` into the mutable set `dst`,
+;; returning `dst`. The set analog of `merge-into` (struct) and `push-all`
+;; (array/string/bytes). `core-add` inserts into a mutable @set in place and
+;; increfs the inserted element's region (Rule 5 mutable-store RC), so a
+;; displaced/shared element is reference-counted correctly. `append`'s `:@set`
+;; branch uses this so a mutable first argument is mutated in place rather than
+;; replaced by a fresh `(union a b)` — matching every other mutable container.
 (def union-into
   (fn [dst src]
     "Add every element of set `src` into the mutable set `dst` in place,
@@ -202,53 +213,53 @@
                       dst))]
         (go 0)))))
 
-## ── reverse ────────────────────────────────────────────────────────
+;; ── reverse ────────────────────────────────────────────────────────
 
 (def reverse-builtin
   (fn [coll]
-    "Reverse a builtin sequence: a list yields a new list, and the other
-     families a new immutable value of their own kind. Signals :type-error
-     for anything else. Internal helper for reverse."
+    "Reverse a builtin sequence into a new value of the same type. Signals
+     :type-error for anything else. Internal helper for reverse."
     (let [t (type-of coll)]
-      (if (%eq t :list)
-        (letrec [go (fn [xs acc]
-                      (if (empty? xs)
-                        acc
-                        (go (rest xs) (%pair (first xs) acc))))]
-          (go coll ()))
-        (let [n (length coll)
-              r (match t
-                  :array (@array)
-                  :@array (@array)
-                  :string (@string)
-                  :@string (@string)
-                  :bytes (@bytes)
-                  :@bytes (@bytes)
-                  _
-                    (emit :error {:error :type-error
-                                  :message (string
-                                             "reverse: expected sequence, got "
-                                             t)}))]
-          (letrec [go (fn [i]
-                        (if (%lt i 0)
-                          nil
-                          (begin
-                            (core-push r (get coll i))
-                            (go (%sub i 1)))))]
-            (go (%sub n 1)))
-          (match t
-            :array (freeze r)
-            :string (freeze r)
-            :bytes (freeze r)
-            _ r))))))
+      (match t
+        :list
+          (letrec [go (fn [xs acc]
+                        (if (empty? xs)
+                          acc
+                          (go (rest xs) (%pair (first xs) acc))))]
+            (go coll ()))
+        :string (string/reverse coll)
+        :@string (string/reverse coll)
+        _
+          (let [n (length coll)
+                r (match t
+                    :array (@array)
+                    :@array (@array)
+                    :bytes (@bytes)
+                    :@bytes (@bytes)
+                    _
+                      (emit :error {:error :type-error
+                                    :message (string
+                                               "reverse: expected sequence, got "
+                                               t)}))]
+            (letrec [go (fn [i]
+                          (if (%lt i 0)
+                            nil
+                            (begin
+                              (core-push r (get coll i))
+                              (go (%sub i 1)))))]
+              (go (%sub n 1)))
+            (match t
+              :array (freeze r)
+              :bytes (freeze r)
+              _ r))))))
 
 (def reverse
   (fn [coll]
-    "Return a reversed copy of a sequence (list, array, string, or bytes).
-     A list returns a new list; other sequences return a new immutable
-     value of the same family. COLL's :reverse trait method answers instead
-     when it carries one, and a trait-driven collection is rebuilt from its
-     elements. Signals :type-error for a non-sequence."
+    "Return a reversed copy of a sequence (list, array, string, or bytes), of
+     the same type. Text reverses by grapheme, as string/reverse does. COLL's
+     :reverse trait method answers instead when it carries one, and a
+     trait-driven collection is rebuilt from its elements. Signals
+     :type-error for a non-sequence."
     (let [m (trait/op coll :reverse)]
       (if m
         (m coll)
@@ -256,18 +267,18 @@
           (trait/rebuild coll (reverse-builtin (trait/elements coll)))
           (reverse-builtin coll))))))
 
-## ── fold / reduce ──────────────────────────────────────────────────
+;; ── fold / reduce ──────────────────────────────────────────────────
 
-## Normalize once with `trait/elements`, then walk by INDEX, never by
-## (first/rest) recursion. `rest` on an array copies the tail into a fresh slice
-## per step, O(n²) time and a throwaway slice per element, while `(get arr i)` is
-## O(1). The combiner is THREADED through `core-fold-step`, a self-recursive
-## top-level binding, so a fold call allocates no closure. A caller that
-## tail-moves a stdlib-constant combiner it never owned borrows it
-## (`arg_leaf_is_borrowed`, src/lir/lower/control.rs), as
-## region-const-tail-move-borrow-uaf.lisp pins. Measure a rewrite here against
-## the oracle's fold/reduce pins, never a small run: a broken borrow shows only
-## once region ids recycle onto a freed one.
+;; Normalize once with `trait/elements`, then walk by INDEX, never by
+;; (first/rest) recursion. `rest` on an array copies the tail into a fresh slice
+;; per step, O(n²) time and a throwaway slice per element, while `(get arr i)` is
+;; O(1). The combiner is THREADED through `core-fold-step`, a self-recursive
+;; top-level binding, so a fold call allocates no closure. A caller that
+;; tail-moves a stdlib-constant combiner it never owned borrows it
+;; (`arg_leaf_is_borrowed`, src/lir/lower/control.rs), as
+;; region-const-tail-move-borrow-uaf.lisp pins. Measure a rewrite here against
+;; the oracle's fold/reduce pins, never a small run: a broken borrow shows only
+;; once region ids recycle onto a freed one.
 (def core-fold-step
   (fn [f arr n i acc]
     "Index-walk left-fold driver shared by fold/reduce1. A self-recursive
@@ -300,8 +311,8 @@
     "Left-fold `f` over `coll` using its first element as the seed:
      (f (f e0 e1) e2)…. Signals :argument-error on an empty collection.
      Internal helper (the user-facing reduce/reduce1 live in stdlib)."
-    ## Index walk from element 1, seeded by element 0 — never (rest arr), which
-    ## would mint a throwaway tail slice (the same scratch fold avoids above).
+    ;; Index walk from element 1, seeded by element 0 — never (rest arr), which
+    ;; would mint a throwaway tail slice (the same scratch fold avoids above).
     (let [arr (trait/elements coll)
           n (length arr)]
       (if (%eq n 0)
@@ -309,7 +320,7 @@
                       :message "reduce1: empty collection"})
         (core-fold-step f arr n 1 (get arr 0))))))
 
-## ── append ─────────────────────────────────────────────────────────
+;; ── append ─────────────────────────────────────────────────────────
 
 (def append-list
   (fn [a b]
@@ -325,8 +336,8 @@
                        (build (rest xs) (%pair (first xs) acc))))]
       (build (collect b (collect a ())) ()))))
 
-# Type compatibility for append/concat: same type, or types differing only in
-# mutability class.
+; Type compatibility for append/concat: same type, or types differing only in
+; mutability class.
 (def append-types-ok?
   (fn [ta tb]
     "True if values of types `ta` and `tb` may be appended/concatenated:
@@ -361,9 +372,9 @@
         (emit :error {:error :type-error
                       :message (string "append: type mismatch — " ta " vs "
                                        (type-of b))})
-        ## Dispatch on the `ta` alias of `(type-of a)`: a keyword arm narrows `a`
-        ## authoritatively (the let-alias resolves to `a` — `collect_typeof_aliases`),
-        ## which proves the container arguments of the %-store helpers below.
+        ;; Dispatch on the `ta` alias of `(type-of a)`: a keyword arm narrows `a`
+        ;; authoritatively (the let-alias resolves to `a` — `collect_typeof_aliases`),
+        ;; which proves the container arguments of the %-store helpers below.
         (match ta
           :list (append-list a b)
           :array
@@ -407,16 +418,16 @@
             (emit :error {:error :type-error
                           :message (string "append: unsupported type " ta)}))))))
 
-## ── concat ─────────────────────────────────────────────────────────
-## Single linear pass into one accumulator. Folding `append` pairwise
-## would rebuild and re-freeze a growing intermediate per argument: O(n²)
-## copies, every one in the same region, so `(apply concat chunks)` over N
-## byte chunks would hold O(n²) memory. For the push-all
-## sequence types (array/string/bytes, mutable or immutable) we fill one
-## accumulator and freeze once. Immutable first arg → fresh accumulator,
-## frozen result (a is copied in, unchanged). Mutable first arg → mutate
-## a in place and return it, matching `append`'s @-variant behavior.
-## list/set/struct keep the pairwise fold (no push-all path).
+;; ── concat ─────────────────────────────────────────────────────────
+;; Single linear pass into one accumulator. Folding `append` pairwise
+;; would rebuild and re-freeze a growing intermediate per argument: O(n²)
+;; copies, every one in the same region, so `(apply concat chunks)` over N
+;; byte chunks would hold O(n²) memory. For the push-all
+;; sequence types (array/string/bytes, mutable or immutable) we fill one
+;; accumulator and freeze once. Immutable first arg → fresh accumulator,
+;; frozen result (a is copied in, unchanged). Mutable first arg → mutate
+;; a in place and return it, matching `append`'s @-variant behavior.
+;; list/set/struct keep the pairwise fold (no push-all path).
 
 (def concat-seq
   (fn [a rest acc fresh?]
@@ -432,9 +443,13 @@
                   (emit :error {:error :type-error
                                 :message (string "concat: type mismatch — " ta
                                            " vs " (type-of b))}))) nil rest)
-        (if fresh? (push-all acc a) nil)
-        (fold (fn [_ b] (push-all acc b)) nil rest)
-        (if fresh? (freeze acc) acc)))))
+        ; `string` looks at one piece per seam, and push-text at all of acc.
+        (if (%eq ta :string)
+          (string a ...rest)
+          (begin
+            (if fresh? (push-all acc a) nil)
+            (fold (fn [_ b] (push-all acc b)) nil rest)
+            (if fresh? (freeze acc) acc)))))))
 
 (def concat
   (fn [a & rest]
@@ -453,7 +468,7 @@
         :@bytes (concat-seq a rest a false)
         _ (reduce1 append (%pair a rest))))))
 
-## ── Module export closure ──────────────────────────────────────────
+;; ── Module export closure ──────────────────────────────────────────
 
 (fn []
   {:last last

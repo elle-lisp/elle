@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-24
 ;; The HTTP/1.1 wire format: header lines, request and status lines, bodies, and reason phrases.
 ;; docs/stdlib/http/overview.md
 ;;
@@ -62,7 +62,7 @@
     "Write HTTP headers struct to a transport as 'Name: value\\r\\n' lines.
      Keys are keywords converted back to HTTP header-name casing."
     (each [key value] in (pairs headers)
-      (t-write t (string/format "{}: {}\r\n" (kw->header key) value))))
+      (t-write t (string/fuse (kw->header key) ": " value "\r\n"))))
 
   (defn body-size [body]
     "The Content-Length of BODY, a string or bytes: its size in bytes."
@@ -101,7 +101,7 @@
 
   (defn write-request-line [t method path]
     "Write HTTP request line: 'METHOD path HTTP/1.1\\r\\n'."
-    (t-write t (string/format "{} {} HTTP/1.1\r\n" method path)))
+    (t-write t (string/fuse method " " path " HTTP/1.1\r\n")))
 
   (defn read-status-line [t]
     "Read and parse HTTP status line: 'HTTP/1.1 200 OK'.
@@ -115,12 +115,12 @@
                 :message "malformed status line"}))
       (let* [[version status-str & reason-parts] parts
              status (parse-int status-str)
-             reason (if (empty? reason-parts) "" (string/join reason-parts " "))]
+             reason (string/fuse ...(interpose " " (->array reason-parts)))]
         {:version version :status status :reason reason})))
 
   (defn write-status-line [t status reason]
     "Write HTTP status line: 'HTTP/1.1 status reason\\r\\n'."
-    (t-write t (string/format "HTTP/1.1 {} {}\r\n" status reason)))
+    (t-write t (string/fuse "HTTP/1.1 " status " " reason "\r\n")))
 
   ;; ── Bodies ───────────────────────────────────────────────────────────
 

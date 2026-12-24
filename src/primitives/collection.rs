@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-24
 //! Collection protocol: centralized dispatch for all container types.
 //!
 //! docs/traits.md
@@ -81,7 +81,7 @@ pub fn coll_len(val: &Value, ctx: &mut NativeCtx) -> Result<usize, Value> {
     if let Some(arr) = val.array_mut_read() {
         return Ok(arr.len());
     }
-    if let Some(n) = val.with_text(|s| crate::segment::grapheme_count(s, gen)) {
+    if let Some(n) = crate::value::arena::grapheme_count(*val, gen) {
         return Ok(n);
     }
     if let Some(b) = val.as_bytes() {

@@ -1,9 +1,9 @@
-(elle/epoch 13)
-## audited: 2026-09-28
-## lib/git/read.lisp — every read of a repository: refs, commits, the
-## log, status, branches, tags, remotes, config, and committed trees.
-##
-## Loaded via: (def rd ((import "std/git/read") :core core))
+(elle/epoch 22)
+;; audited: 2026-12-24
+;; lib/git/read.lisp — every read of a repository: refs, commits, the
+;; log, status, branches, tags, remotes, config, and committed trees.
+;;
+;; Loaded via: (def rd ((import "std/git/read") :core core))
 
 (fn [&named core]
   (def cfn core:cfn)
@@ -15,7 +15,7 @@
   (def null-ptr core:null-ptr)
   (def GIT_OID_SIZE core:oid-size)
 
-  ## ── C bindings ───────────────────────────────────────────────────
+  ;; ── C bindings ───────────────────────────────────────────────────
 
   (def c-repo-head (cfn "git_repository_head" :int @[:ptr :ptr]))
   (def c-repo-config (cfn "git_repository_config" :int @[:ptr :ptr]))
@@ -93,7 +93,7 @@
   (def GIT_OBJECT_TREE 2)
   (def GIT_OBJECT_BLOB 3)
 
-  ## ── Refs and commits ─────────────────────────────────────────────
+  ;; ── Refs and commits ─────────────────────────────────────────────
 
   (defn head [repo]
     (let* [ref-ptr (with-pp (fn [pp] (check (c-repo-head pp repo) "git/head")))
@@ -157,7 +157,7 @@
               (assign done true)
               (let* [commit (with-pp (fn [pp]
                                        (check (c-commit-lookup pp repo oid-buf)
-                                       "git/log")))
+                                         "git/log")))
                      entry (commit->struct repo commit)]
                 (c-commit-free commit)
                 (push results entry)
@@ -166,7 +166,7 @@
         (ffi/free oid-buf)
         (->list results))))
 
-  ## ── Status ───────────────────────────────────────────────────────
+  ;; ── Status ───────────────────────────────────────────────────────
 
   (defn status-keyword [flags index?]
     "Convert git status bits to a keyword."
@@ -184,38 +184,38 @@
            count (c-status-list-entrycount slist)
            results @[]]
       (each i in (range count)
-        ## git_status_entry: status (u32 at 0),
-        ## head_to_index (ptr at 8), index_to_workdir (ptr at 16)
+        ;; git_status_entry: status (u32 at 0),
+        ;; head_to_index (ptr at 8), index_to_workdir (ptr at 16)
         (let* [entry (c-status-byindex slist i)
                flags (ffi/read entry :u32)
 
-               ## diff_delta has old_file.path at offset 8
-               ## (after flags u32 + similarity u16 + nfiles u16).
-               ## Just read from head_to_index or index_to_workdir delta.
+               ;; diff_delta has old_file.path at offset 8
+               ;; (after flags u32 + similarity u16 + nfiles u16).
+               ;; Just read from head_to_index or index_to_workdir delta.
                h2i (ffi/read (ptr/add entry 8) :ptr)
                i2w (ffi/read (ptr/add entry 16) :ptr)
 
-               ## git_diff_delta layout:
-               ##   status(u32,4) + flags(u32,4) +
-               ##   similarity(u16,2) + nfiles(u16,2) = 12
-               ## old_file starts at 16 (aligned).
-               ##
-               ## git_diff_file layout:
-               ##   oid(20) + path(ptr,8) + size(i64,8) +
-               ##   flags(u32,4) + mode(u16,2) + id_abbrev(u16,2)
-               ##   = 44 -> padded 48
-               ##
-               ## oid is struct { unsigned char id[20]; }
-               ## so old_file.path is at offset 16+20+4(pad)=40.
-               ## This is fragile.
-               ## Better: just get the path from whichever delta is non-null
+               ;; git_diff_delta layout:
+               ;;   status(u32,4) + flags(u32,4) +
+               ;;   similarity(u16,2) + nfiles(u16,2) = 12
+               ;; old_file starts at 16 (aligned).
+               ;;
+               ;; git_diff_file layout:
+               ;;   oid(20) + path(ptr,8) + size(i64,8) +
+               ;;   flags(u32,4) + mode(u16,2) + id_abbrev(u16,2)
+               ;;   = 44 -> padded 48
+               ;;
+               ;; oid is struct { unsigned char id[20]; }
+               ;; so old_file.path is at offset 16+20+4(pad)=40.
+               ;; This is fragile.
+               ;; Better: just get the path from whichever delta is non-null
                path-delta (if (not (= h2i null-ptr))
                             h2i
                             (if (not (= i2w null-ptr)) i2w null-ptr))]
           (when (not (= path-delta null-ptr))
-            ## Read path: the new_file.path is simpler to get. git_diff_delta layout varies by version.
-            ## Safest approach: we know the entry has a path, just skip struct details for now.
-            ## TODO: properly decode git_diff_delta struct offsets
+            ;; Read path: the new_file.path is simpler to get. git_diff_delta layout varies by version.
+            ;; Safest approach: we know the entry has a path, just skip struct details for now.
+            ;; TODO: properly decode git_diff_delta struct offsets
             (push results
                   {:path ""
                    :index (status-keyword flags true)
@@ -223,7 +223,7 @@
       (c-status-list-free slist)
       (->list results)))
 
-  ## ── Branches, tags, remotes, config ──────────────────────────────
+  ;; ── Branches, tags, remotes, config ──────────────────────────────
 
   (defn branches [repo & opts]
     (let* [filter (if (> (length opts) 0)
@@ -263,7 +263,7 @@
       (ffi/free type-pp)
       (->list results)))
 
-  (defn tags [repo]  ## git_strarray: strings (ptr) at 0, count (size_t) at 8
+  (defn tags [repo]  ;; git_strarray: strings (ptr) at 0, count (size_t) at 8
     (let* [sa (ffi/malloc 16)
            _ (check (c-tag-list sa repo) "git/tags")
            count (ffi/read (ptr/add sa 8) :size)
@@ -311,7 +311,7 @@
       (c-config-free config)
       result))
 
-  ## ── Reading a committed tree ─────────────────────────────────────
+  ;; ── Reading a committed tree ─────────────────────────────────────
 
   (defn show [repo spec]
     "The content of the blob a revparse SPEC names: \"HEAD:path\"."
@@ -334,13 +334,13 @@
     (each i in (range (c-tree-entrycount tree))
       (let* [entry (c-tree-entry-byindex tree i)
              name (ffi/string (c-tree-entry-name entry))
-             path (if (= prefix "") name (string prefix "/" name))
+             path (if (= prefix "") name (string/fuse prefix "/" name))
              etype (c-tree-entry-type entry)]
         (cond
           (= etype GIT_OBJECT_TREE)
             (let [sub (with-pp (fn [pp]
                                  (check (c-tree-lookup pp repo
-                                        (c-tree-entry-id entry)) "git/ls-tree")))]
+                                          (c-tree-entry-id entry)) "git/ls-tree")))]
               (walk-tree-paths repo sub path out)
               (c-tree-free sub))
           (= etype GIT_OBJECT_BLOB) (push out path)

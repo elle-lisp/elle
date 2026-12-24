@@ -1,4 +1,4 @@
-// audited: 2026-11-26
+// audited: 2026-12-24
 //! Opcode handlers for type introspection, collection intrinsics and the syntax view, reached as `crate::vm::types::handle_*`.
 //!
 //! docs/impl/vm.md
@@ -31,7 +31,7 @@ pub(crate) use intrinsic::{
 // above; `jit::runtime::ops` is the one caller that runs the region discipline
 // itself, so this re-export exists only for the JIT.
 #[cfg(feature = "jit")]
-pub(crate) use intrinsic::run_alloc_intrinsic;
+pub(crate) use intrinsic::{get_grapheme, run_alloc_intrinsic};
 pub(crate) use predicate::{
     handle_array_len, handle_bit_not_intr, handle_identical, handle_is_array, handle_is_array_mut,
     handle_is_bool, handle_is_box, handle_is_bytes, handle_is_closure, handle_is_empty_list,

@@ -1,8 +1,8 @@
 # Generators of text
 
-<!-- audited: 2026-12-21 -->
+<!-- audited: 2026-12-23 -->
 
-Generators of strings, grapheme clusters, code points and keywords, with each string drawn cluster by cluster.
+Generators of strings, grapheme clusters, code points and keywords: a string drawn by cluster, or by code points that join as they fall.
 
 [check](../check.md) says what a generator is, [strings](../../strings.md)
 what a grapheme cluster is, and [unicode](../../unicode.md) what a break class
@@ -11,6 +11,7 @@ is.
 | Generator | Value | Simplest |
 |-----------|-------|----------|
 | `(check:string max :min n)` | a string of `n` to `max` grapheme clusters; `n` is 0 by default | the shortest, each cluster `"a"` |
+| `(check:unicode max :min n)` | a string of `n` to `max` code points, drawn so that neighbors often join; `n` is 0 by default | the shortest, each code point `"a"` |
 | `(check:grapheme)` | a string of one grapheme cluster | `"a"` |
 | `(check:codepoint class ...)` | an integer: a scalar value of one of the break classes named, or of any class when none is named | U+0061 with no class, else the lowest of the first class |
 | `(check:keyword max :min n)` | a keyword of `n` to `max` letters from a to z; `n` is 1 by default | the shortest, each letter `a` |
@@ -136,6 +137,37 @@ another kind there.
 (assert (check:assert (check:string 6 :min 2) (fn [s] (<= 2 (length s) 6))))
 (def r (check:run (check:string 8) (fn [s] (< (length s) 3))))
 (assert (= ["aaa" [3 0 0 0 0 0 0 0 0 0]] [(r :value) (r :choices)]))
+```
+
+## Code points that meet
+
+Most clusters of `check:string` are one letter, so two clusters of a case that
+would join in another order are rare. Use `check:unicode` for a property of
+code that moves, cuts or joins text.
+
+`check:unicode` draws the count of code points, then each code point on its
+own: a kind, then a code point of the kind. Each kind above comes as often as
+any other, and U+2060 WORD JOINER comes one time in four, because `reverse`
+keeps two graphemes apart with it ([strings](../../strings.md)). The joiner is
+the last choice, and draws a range and a place of one, so a case shrinks to a
+letter before a joiner. Code points join as they fall, so a string can hold
+fewer clusters than `n`.
+
+```lisp
+(def check ((import "std/check")))
+(assert (= ["" "a" "b" " " "aa"] (check:enumerate (check:unicode 2) 2)))
+(defn trades-places? [s]
+  "Whether two neighbors in S would join the other way round."
+  (let [gs (->array s)]
+    (any? (fn [i] (string/joins? (get gs (+ i 1)) (get gs i)))
+          (range (max 0 (- (length gs) 1))))))
+(defn hits [g]
+  (length (filter trades-places? (check:sample g :count 500))))
+(assert (< (* 5 (hits (check:string 8))) (hits (check:unicode 8)))
+        "more than five times as many cases as check:string")
+(def r (check:run (check:unicode 8) (fn [s] (not (trades-places? s)))))
+(assert (= 2 (length (string/codepoints (r :value))))
+        "and one shrinks to the two code points that meet")
 ```
 
 ## Keywords

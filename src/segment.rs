@@ -1,4 +1,4 @@
-// audited: 2026-12-21
+// audited: 2026-12-24
 //! Unicode grapheme segmentation: the vendored UAX #29 table generations and the `(unicode! …)` pre-scan.
 //!
 //! docs/unicode.md
@@ -23,6 +23,7 @@
 mod classes;
 mod g16;
 mod g17;
+pub mod map;
 
 pub use classes::{break_ranges, BreakClass, ScalarRange};
 
@@ -220,8 +221,6 @@ pub fn scan_unicode_request(source: &str, source_name: &str) -> Result<Option<Ve
 mod tests {
     use super::*;
 
-    /// The whole language defines string semantics in grapheme clusters,
-    /// so each generation's table version is part of the language spec.
     /// When this fails, a dependency bump changed the newest tables: roll
     /// the generations by the steps this module's header lists.
     #[test]

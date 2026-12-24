@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-04
+; audited: 2026-12-24
 ;; WebSocket client and server over RFC 6455, on ws:// and on wss:// through std/tls.
 ;; docs/libraries.md
 ;;
@@ -276,17 +276,14 @@
            host-str (if (or (and (= parsed:scheme "ws") (= parsed:port 80))
                             (and (= parsed:scheme "wss") (= parsed:port 443)))
                       parsed:host
-                      (string parsed:host ":" parsed:port))
-           req (string "GET " parsed:path " HTTP/1.1\r\n" "Host: " host-str
-                       "\r\n" "Upgrade: websocket\r\n" "Connection: Upgrade\r\n"
-                       "Sec-WebSocket-Key: " key "\r\n"
-                       "Sec-WebSocket-Version: 13\r\n")]
-      (def @req-str req)
-      (when headers
-        (each [name value] in headers
-          (assign req-str (string req-str name ": " value "\r\n"))))
-      (assign req-str (string req-str "\r\n"))
-      (t:write req-str)
+                      (string/fuse parsed:host ":" parsed:port))]
+      (t:write (string/fuse "GET " parsed:path " HTTP/1.1\r\n" "Host: " host-str
+                            "\r\n" "Upgrade: websocket\r\n"
+                            "Connection: Upgrade\r\n" "Sec-WebSocket-Key: " key
+                            "\r\n" "Sec-WebSocket-Version: 13\r\n"))
+      (each [name value] in (or headers [])
+        (t:write (string/fuse name ": " value "\r\n")))
+      (t:write "\r\n")
       (t:flush)
       (let [status-line (t:read-line)]
         (when (or (nil? status-line) (not (string/contains? status-line "101")))

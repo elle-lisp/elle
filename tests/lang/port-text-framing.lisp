@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-05
+; audited: 2026-12-23
 ; port/read-exact on a text port counts grapheme clusters of any byte width.
 ; docs/io.md
 ;
@@ -51,14 +51,14 @@
         (body client)))))
 
 ;; A read may stop inside a cluster, so the next piece can start with a
-;; codepoint that joins the last one, such as a zero-width joiner. `push`
-;; refuses that piece, and `concat` joins text as it comes (docs/strings.md).
+;; codepoint that joins the last one, such as a zero-width joiner. `concat`
+;; keeps the two apart, and `string/fuse` lets them join (docs/strings.md).
 (defn drain-clusters [p]
   "Everything left on `p`, read one cluster at a time and joined."
   (let [@got ""]
     (let [@piece (port/read-exact p 1)]
       (while (not (nil? piece))
-        (assign got (concat got piece))
+        (assign got (string/fuse got piece))
         (assign piece (port/read-exact p 1))))
     got))
 

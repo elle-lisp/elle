@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-21
+; audited: 2026-12-24
 ; The runner's residue ledger, part 9 of 10: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/cli/check-cases.lisp" :residue 0]
@@ -9,11 +9,17 @@
  "a top-level each over the array range answers leaks it (#1617)"]
 ["tests/impl/proof-idle-rule.lisp" :residue 76]
 ["tests/impl/region-splice-tail-release.lisp" :residue 0]
+["tests/impl/reverse-string-linear.lisp" :residue 0]
 ["tests/lang/check-dependent.lisp" :residue 2297]
 ["tests/lang/check-integers.lisp" :residue 126610]
 ["tests/lang/check-lengths.lisp" :residue 217326]
 ["tests/lang/check-ratio.lisp" :residue 0]
 ["tests/lang/check-repeats.lisp" :residue 4]
+["tests/lang/check-unicode.lisp" :residue 15349 :note
+ "each passing case of a search leaks its case (#1715)"]
+["tests/lang/concat-graphemes.lisp" :residue 160007]
+["tests/lang/foreign-text.lisp" :residue 1]
+["tests/lang/foreign-wire.lisp" :residue 5]
 ["tests/lang/stdin-close.lisp" :residue 0]
 ["tests/lang/stdin-evspawn.lisp" :residue 0]
 ["tests/lang/stdin-longline.lisp" :residue 0]
@@ -53,15 +59,16 @@
 ["tests/lang/table-keys.lisp" :residue 0]
 ["tests/lang/tailcalls.lisp" :residue 0]
 ["tests/lang/task.lisp" :residue 0]
-["tests/lang/telemetry-export.lisp" :residue 510 :note
+["tests/lang/telemetry-export.lisp" :residue 509 :note
  "each closure the std/http modules export adds to the count"]
-["tests/lang/telemetry-export-toplevel.lisp" :residue 455 :note
+["tests/lang/telemetry-export-toplevel.lisp" :residue 454 :note
  "each closure the std/http modules export adds to the count"]
 ["tests/lang/telemetry.lisp" :residue 105]
 ["tests/lang/tempdir.lisp" :residue 0]
 ["tests/lang/threading.lisp" :residue 0]
 ["tests/lang/time-sleep.lisp" :residue 0]
-["tests/lang/tls-opts.lisp" :residue 217]
+["tests/lang/tls-opts.lisp" :residue 218 :note
+ "a refused irc:connect leaves each helper closure it reaches alive"]
 ["tests/lang/tls-profile.lisp" :residue 2]
 ["tests/lang/tls.lisp" :residue 2]
 ["tests/lang/toplevel-loop-var.lisp" :residue 0]
@@ -86,7 +93,7 @@
 ["tests/lang/wasm-tail-io-in-fiber.lisp" :residue 0]
 ["tests/lang/wasm-wait-call-resumes.lisp" :residue 0]
 ["tests/lang/watch.lisp" :residue 0]
-["tests/lang/websocket.lisp" :residue 6 :note
+["tests/lang/websocket.lisp" :residue 3 :note
  "the each template that places its body once strands these; the cause is not yet split"]
 ["tests/lang/when-unless.lisp" :residue 0]
 ["tests/lang/zmq.lisp" :residue 2]
@@ -135,6 +142,8 @@
 ["tests/lang/leek-taken.lisp" :residue 0]
 ["tests/lang/port-read-arrived.lisp" :residue 0]
 ["tests/lang/port-tty.lisp" :residue 0]
+["tests/lang/reverse-string.lisp" :residue 47434 :note
+ "each passing case of a search leaks its case (#1715)"]
 ["tests/lang/spec-calls.lisp" :residue 306]
 ["tests/lang/spec-faults.lisp" :residue 1451]
 ["tests/lang/spec-recursion.lisp" :residue 194]

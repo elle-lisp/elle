@@ -1,4 +1,4 @@
-// audited: 2026-12-22
+// audited: 2026-12-24
 //! One Cranelift signature per `elle_jit_*` runtime helper, declared into the
 //! module before any function is translated.
 //!
@@ -283,11 +283,10 @@ pub(crate) fn declare_helpers(module: &mut JITModule) -> Result<RuntimeHelpers, 
         // value_unary_vm: the trailing slot carries this activation's JitCtx,
         // resolved to the VM whose Unicode generation segments the string arms.
         length: declare(module, "elle_jit_length", &value_unary_vm)?,
-        // get/pop allocate nothing through a PrimFn and read no VM state, so they
-        // take no `JitCtx`. The rest run `PrimFn` bodies and resolve their VM from
-        // the threaded `JitCtx` (trailing I64), keeping the VM dependency explicit
-        // (docs/impl/region/ctx.md).
-        get: declare(module, "elle_jit_get", &value_binary)?,
+        // Each resolves its VM from the threaded `JitCtx` (trailing I64), keeping
+        // the VM dependency explicit (docs/impl/region/ctx.md). `get` reads a
+        // string through it, and the rest but `pop` run `PrimFn` bodies.
+        get: declare(module, "elle_jit_get", &value_binary_vm)?,
         put: declare(module, "elle_jit_put", &put_ctx_sig)?,
         del: declare(module, "elle_jit_del", &value_binary_vm)?,
         has: declare(module, "elle_jit_has", &value_binary_vm)?,

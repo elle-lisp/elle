@@ -808,9 +808,9 @@
       (trait/iterable? coll)
         (trait/rebuild coll (map f (trait/elements coll)))
       (string? coll)
-        ; get on a string counts from the first byte, so the walk keeps a byte
-        ; offset, as each does (docs/loops.md). Each arm proves one kind of
-        ; string, so the intrinsics read it unchecked.
+        ; The walk keeps a byte offset, as each does (docs/loops.md), so it
+        ; reads each grapheme once and claims nothing to find it. Each arm
+        ; proves one kind of string, so the intrinsics read it unchecked.
         (let [@at 0
               acc @[]]
           (match (type-of coll)
@@ -1972,29 +1972,31 @@
 (def *compiled-forms* (make-parameter nil))
 
 ;; ── Output ──────────────────────────────────────────────────────────
+;; Each writes its values by `string/fuse`, because output is text for another
+;; reader, and a joiner between two values would change it (docs/strings.md).
 
 (defn print [& args]
   "Write values to *stdout*, no newline. Respects *stdout* rebinding."
   (let [stdout (*stdout*)]
-    (port/write stdout (apply string args))
+    (port/write stdout (apply string/fuse args))
     (port/flush stdout)))
 
 (defn println [& args]
   "Write values to *stdout* with trailing newline. Respects *stdout* rebinding."
   (let [stdout (*stdout*)]
-    (port/write stdout (string (apply string args) "\n"))
+    (port/write stdout (string/fuse (apply string/fuse args) "\n"))
     (port/flush stdout)))
 
 (defn eprint [& args]
   "Write values to *stderr*, no newline. Respects *stderr* rebinding."
   (let [stderr (*stderr*)]
-    (port/write stderr (apply string args))
+    (port/write stderr (apply string/fuse args))
     (port/flush stderr)))
 
 (defn eprintln [& args]
   "Write values to *stderr* with trailing newline. Respects *stderr* rebinding."
   (let [stderr (*stderr*)]
-    (port/write stderr (string (apply string args) "\n"))
+    (port/write stderr (string/fuse (apply string/fuse args) "\n"))
     (port/flush stderr)))
 
 ;; ── File contents ───────────────────────────────────────────────────

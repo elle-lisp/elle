@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-24
 //! The compacting copy: the value walk every seal runs, one arm per variant.
 //!
 //! docs/impl/send/walk.md
@@ -62,13 +62,7 @@ pub(super) fn copy_value(
     let copy = match obj {
         HeapObject::LString { s, .. } => {
             let slice = heap.alloc_region_slice_in_region(s.as_slice(), region);
-            heap.alloc_in_region(
-                HeapObject::LString {
-                    s: slice,
-                    traits: carried,
-                },
-                region,
-            )
+            heap.alloc_in_region(HeapObject::string(slice, carried), region)
         }
         HeapObject::LBytes { data, .. } => {
             let slice = heap.alloc_region_slice_in_region(data.as_slice(), region);

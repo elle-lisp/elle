@@ -1,4 +1,8 @@
+// audited: 2026-12-24
 //! Mode dispatch: match placeholders against positional or named arguments.
+//!
+//! src/primitives/format/overview.md
+
 use super::build::build_output;
 use super::parse::Placeholder;
 use super::value::format_value;
@@ -33,7 +37,7 @@ pub(super) fn format_positional(
         }
     }
 
-    let result = build_output(template, placeholders, &formatted);
+    let result = build_output(template, placeholders, &formatted, ctx.unicode_generation());
     (SIG_OK, ctx.string(result))
 }
 
@@ -107,6 +111,6 @@ pub(super) fn format_named(
         }
     }
 
-    let result = build_output(template, placeholders, &formatted);
+    let result = build_output(template, placeholders, &formatted, ctx.unicode_generation());
     (SIG_OK, ctx.string(result))
 }

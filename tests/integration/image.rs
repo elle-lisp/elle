@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-12-24
 // The image store milestone: dump a sealed value graph, hydrate it by
 // private file mapping, and prove the mechanism end to end.
 // docs/impl/image/plan.md
@@ -32,13 +32,7 @@ const GRAPH_SYMBOL: &str = "image-graph-symbol";
 
 fn alloc_str(heap: &mut FiberHeap, region: RuntimeRegion, s: &str) -> Value {
     let slice = heap.alloc_region_slice_in_region(s.as_bytes(), region);
-    heap.alloc_in_region(
-        HeapObject::LString {
-            s: slice,
-            traits: Value::NIL,
-        },
-        region,
-    )
+    heap.alloc_in_region(HeapObject::string(slice, Value::NIL), region)
 }
 
 fn alloc_bytes(heap: &mut FiberHeap, region: RuntimeRegion, b: &[u8]) -> Value {

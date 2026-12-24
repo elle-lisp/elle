@@ -18,6 +18,7 @@ Up: [..](../AGENTS.md)
 - [fleet.md](fleet.md) — **Fleet — adhoc distributed execution over images** A design for running Elle functions on other machines, with the code shipped as an environment image at call time.
 - [gpu.md](gpu.md) — **GPU Compute** How a plain Elle closure becomes a dispatched compute kernel, across the MLIR backend and the Vulkan plugin.
 - [graft.md](graft.md) — **Grafting a call** A call into another unit's function becomes that function's body, and the proven types delete every branch its operands cannot take.
+- [graphemes.md](graphemes.md) — **Grapheme lookup** How a string finds grapheme *i* without segmenting its text from the first byte on every read.
 - [hir.md](hir.md) — **HIR — High-level IR** The HIR pass converts expanded syntax trees into a typed intermediate representation.
 - [hoist.md](hoist.md) — **Hoisting constants** A constant that a function or a loop reads is built once, when its compile unit starts, and every call and pass reads that one value.
 - [image.md](image.md) — **Images — regions hydrated at load** Design for image-style persistence: one mechanism, and the two configurations it serves.

@@ -1,6 +1,6 @@
 # Strings
 
-<!-- audited: 2026-12-21 -->
+<!-- audited: 2026-12-24 -->
 
 Strings are immutable sequences of grapheme clusters. All string operations
 use the `string/` prefix. `@"..."` creates a mutable string.
@@ -33,8 +33,14 @@ as the slice does ([bytes](bytes.md)). `rest` of an immutable string is a view
 in the same way, over the bytes after the first grapheme. A slice or a rest of
 an `@string` is a copy.
 
-`get`, `length` and `slice` count graphemes from the first byte on every call,
-so a loop that reads `(get s i)` for each `i` costs the square of the length.
+A loop that reads `(get s i)` for each `i` takes time linear in the length, and
+so does one that calls `nth`, `slice`, `length`, `string/find` or `(s i)`. The
+first reads of a text may count graphemes from its first byte, and later reads
+use what those learned ([grapheme lookup](impl/graphemes.md)). A write to an
+`@string` discards that, unless the text is ASCII with no CR LF and stays so. A
+loop that writes and reads any other `@string` in turn costs the square of the
+length.
+
 `first` and `rest` read one grapheme each, so a walk that steps by `rest` over
 an immutable string reads each grapheme once.
 
@@ -110,6 +116,42 @@ Grapheme count and byte count differ for multi-byte characters:
 (string/join ["a" "b" "c"] ",")    ; => "a,b,c"
 ```
 
+Strings put together keep their graphemes. `concat`, `append`, `string`,
+`@string`, `string/join`, `string/repeat` and `string/format` put a U+2060 WORD
+JOINER between two pieces that would join, as `reverse` does. `slice` cuts
+between graphemes, so putting its pieces together gives the string back.
+
+`string/fuse` puts values together as `string` does, but adds no joiner. Use it
+for text that arrives in pieces, because a chunk of a stream or a key press can
+hold part of a grapheme. Use it also to write a value into a format that
+another program reads, such as a header line or a path, because a joiner there
+changes the value. `print`, `println`, `eprint` and `eprintln` write their
+values this way. `@string` adds no joiner beside a bytes part, because two
+bytes parts can hold one code point.
+
+```lisp
+(assert (= (->array (concat "a\r" "\nb")) ["a" "\r" "\u{2060}" "\n" "b"])
+        "the CR and the LF stay two graphemes")
+(assert (= (string "x" "\u{301}") "x\u{2060}\u{301}") "a mark stays off the x")
+(assert (= (string/join ["\u{1F1FA}" "\u{1F1F8}"] "") "\u{1F1FA}\u{2060}\u{1F1F8}")
+        "two halves do not make a flag")
+(def text "na\u{308}ive\r\n")
+(assert (= (concat (slice text 0 2) (slice text 2)) text) "a cut string comes back")
+(assert (= (string/fuse "\u{1F44D}" "\u{1F3FD}") "\u{1F44D}\u{1F3FD}")
+        "a thumb and its skin tone make one grapheme")
+```
+
+`string/split` cuts at the bytes of its delimiter, and that cut can fall inside
+a grapheme. Put such pieces back with `string/fuse`.
+
+```lisp
+(def marked "a/\u{301}b")
+(def cut (string/split marked "/"))
+(assert (= cut ["a" "\u{301}b"]) "the mark that joined the / starts a piece")
+(assert (= (string/join cut "/") "a/\u{2060}\u{301}b") "join keeps it off the /")
+(assert (= (string/fuse ...(interpose "/" cut)) marked) "fuse gives it back")
+```
+
 ## Search and test
 
 ```lisp
@@ -183,8 +225,7 @@ of the target. A write whose value breaks either rule emits an
 `argument-error`, and an @string stays as it was.
 
 `(string/joins? s value)` is true when the first grapheme of `value` joins the
-last grapheme of `s`. `concat` and `string` join text as it comes, so a
-combining mark that either appends joins the grapheme before it.
+last grapheme of `s`.
 
 ```lisp
 (defn write-error [f]
@@ -213,7 +254,26 @@ combining mark that either appends joins the grapheme before it.
 (assert (string/joins? @"🇺" "🇸") "an indicator pairs with a lone indicator")
 (assert (not (string/joins? "🇺🇸" "🇫")) "a whole flag takes no indicator")
 (assert (not (string/joins? "" "\u{301}")) "nothing joins an empty string")
-(assert (= (length (concat "e" "\u{301}")) 1) "concat joins text as it comes")
+```
+
+## Reversal
+
+`reverse` of a string or an `@string` answers its graphemes in the opposite
+order, each one whole. No text makes it raise, and reversing twice gives back
+the string.
+
+Two graphemes that change places can join, as a CR does when it lands before an
+LF. `reverse` puts U+2060 WORD JOINER between them, an invisible character with
+a grapheme boundary on each side. When a joiner already keeps two such
+graphemes apart, `reverse` drops it. Neighbors that do not join get no joiner.
+
+```lisp
+(assert (= (reverse "ab👋🏽🇺🇸") "🇺🇸👋🏽ba") "each grapheme stays whole")
+(def crossed (reverse "a\n\r"))
+(assert (= crossed "\r\u{2060}\na") "a joiner keeps the CR from the LF")
+(assert (= (reverse crossed) "a\n\r") "reversing again drops the joiner")
+(assert (= (reverse "\n\u{2060}\r") "\r\u{2060}\u{2060}\n")
+        "a joiner the text already held stays, beside the new one")
 ```
 
 ## Conversion

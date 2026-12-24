@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-02
+; audited: 2026-12-24
 ; Leek runs each native that declares a :spec, but for the natives of a fiber, and finds that each of those calls fits.
 ; src/leek/natives.md
 ;
@@ -15,7 +15,7 @@
 (def {:appended appended :head-twin head-twin :listed listed :paired paired}
   ((import "./leek/declared")))
 (def {:cyclic cyclic} ((import "./leek/deep")))
-(def {:byted byted :set-made set-made :stringed stringed}
+(def {:byted byted :fused fused :set-made set-made :stringed stringed}
   ((import "./leek/shapes")))
 (def {:keyed keyed} ((import "./leek/structs")))
 (def {:frozen-twin frozen-twin
@@ -41,7 +41,8 @@
    ["%push-array-mut" [cyclic] 2] ["%freeze" [frozen-twin] nil]
    ["%thaw" [thawed-twin] 2] ["list" [listed] 0] ["struct" [(keyed :k)] true]
    ["@struct" [(keyed :k "@struct")] true] ["set" [(set-made :type-of)] :set]
-   ["string" [stringed] true] ["bytes" [byted] true]])
+   ["string" [stringed] true] ["string/fuse" [fused] true]
+   ["bytes" [byted] true]])
 
 ; Leek runs these by rules of their own, and reads no :spec for them
 ; (src/leek/natives.md), so leek-fibers.lisp calls them.

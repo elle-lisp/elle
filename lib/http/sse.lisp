@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-04
+; audited: 2026-12-24
 ;; Server-sent events: the client streams, the event parser, and the response builder.
 ;; docs/stdlib/http/overview.md
 ;;
@@ -28,24 +28,26 @@
 
   (def sse-default-retry-ms 3000)
 
-  (defn sse-strip-leading-space [s]
+  (defn sse-strip-leading-space [raw]
     "Per the SSE spec, a single leading space on a field value is
-     eaten (so 'data: hello' yields data='hello')."
-    (if (string/starts-with? s " ") (slice s 1) s))
+     eaten (so 'data: hello' yields data='hello'). RAW is bytes."
+    (if (= 0 (bytes/find raw " ")) (slice raw 1) raw))
 
   (defn sse-parse-field [line]
     "Parse one SSE field line per the HTML spec. Returns {:field :value},
-     or nil for comments and unparseable input."
+     or nil for comments and unparseable input. It cuts bytes, because a
+     value can start with a mark that joins the space."
     (cond
       (empty? line) nil
       (string/starts-with? line ":") nil  ; comment
       true
-        (let [colon (string/find line ":")]
+        (let* [raw (bytes line)
+               colon (bytes/find raw ":")]
           (cond
             (nil? colon) {:field line :value ""}
             true
-              {:field (slice line 0 colon)
-               :value (sse-strip-leading-space (slice line (inc colon)))}))))
+              {:field (string (slice raw 0 colon))
+               :value (string (sse-strip-leading-space (slice raw (inc colon))))}))))
 
   (defn sse-for-each-body-line-plain [t on-line]
     (forever
@@ -54,22 +56,20 @@
         (on-line line))))
 
   (defn sse-drain-buffered-lines [buf on-line]
-    "Yield all complete lines already present in buf. Returns the new
-     buf value with the last (incomplete) line left behind."
+    "Yield all complete lines already present in buf, which is bytes. Returns
+     the new buf value with the last (incomplete) line left behind."
     (def @remaining buf)
     (block :drain
       (forever
-        (let [nl (string/find remaining "\n")]
+        (let [nl (bytes/find remaining "\n")]
           (when (nil? nl) (break :drain remaining))
-          (let* [raw (slice remaining 0 nl)
-                 line (if (string/ends-with? raw "\r")
-                        (slice raw 0 (dec (length raw)))
-                        raw)]
-            (on-line line)
+          (let [cr? (and (> nl 0) (= (get remaining (dec nl)) 0x0D))]
+            (on-line (string (slice remaining 0 (if cr? (dec nl) nl))))
             (assign remaining (slice remaining (inc nl))))))))
 
   (defn sse-for-each-body-line-chunked [t on-line]
-    (def @buf "")
+    ; Bytes, because a chunk can end inside a code point or a grapheme.
+    (def @buf (bytes))
     (block :chunks
       (forever
         (let [size (chunk-size (t-read-line t))]
@@ -77,7 +77,7 @@
             (forever
               (let [line (t-read-line t)]
                 (when (or (nil? line) (empty? line)) (break))))
-            (unless (empty? buf) (on-line buf))
+            (unless (empty? buf) (on-line (string buf)))
             (break :chunks))
           (let [data (t-exact t size)]
             (when (nil? data)
@@ -85,7 +85,7 @@
                       :reason :unexpected-eof
                       :phase :chunk-data
                       :message "unexpected EOF reading chunk data"}))
-            (assign buf (string buf (string data))))
+            (assign buf (concat buf (bytes data))))
           (t-read-line t)  ; consume trailing CRLF after chunk data
           (assign buf (sse-drain-buffered-lines buf on-line))))))
 
@@ -257,9 +257,9 @@
      newlines are emitted as repeated 'field: line' entries per spec."
     (let [s (string value)]
       (if (and (= field "data") (string/contains? s "\n"))
-        (string/join (map (fn [line] (string/format "data: {}\n" line))
+        (string/join (map (fn [line] (string/fuse "data: " line "\n"))
                           (string/split s "\n")) "")
-        (string/format "{}: {}\n" field s))))
+        (string/fuse field ": " s "\n"))))
 
   (defn format-sse-event [evt]
     "Serialize an event struct to SSE wire format. Recognizes :event,

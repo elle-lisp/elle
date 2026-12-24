@@ -1,8 +1,12 @@
 (elle/epoch 22)
-; audited: 2026-12-22
+; audited: 2026-12-24
 ; The runner's residue ledger, part 10 of 10: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/impl/check-shrink-regions.lisp" :residue 1]
+["tests/impl/jit-get-string.lisp" :residue 2 :note
+ "a heap string that compile/run-on answers from compiled code outlives the teardown"]
+["tests/impl/string-index-linear.lisp" :residue 0]
+["tests/impl/string-index-pages.lisp" :residue 0]
 ["tests/lang/break-clusters.lisp" :residue 0]
 ["tests/lang/break-ranges.lisp" :residue 0]
 ["tests/lang/check-arguments.lisp" :residue 33]
@@ -41,6 +45,7 @@
 ["tests/lang/http-bytes.lisp" :residue 23]
 ["tests/lang/http-text.lisp" :residue 0]
 ["tests/lang/identical.lisp" :residue 0]
+["tests/lang/intrinsic-get-string.lisp" :residue 0]
 ["tests/lang/intrinsic-grapheme.lisp" :residue 0]
 ["tests/lang/intrinsic-values.lisp" :residue 0]
 ["tests/lang/socket-options.lisp" :residue 0]
@@ -60,3 +65,5 @@
 ["tests/lang/squelch-halt.lisp" :residue 0]
 ["tests/lang/squelch-narrow.lisp" :residue 0]
 ["tests/lang/squelch-tail-restart.lisp" :residue 0]
+["tests/lang/string-index.lisp" :residue 5584]
+["tests/lang/write-seams.lisp" :residue 2879]
