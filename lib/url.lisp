@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-23
+; audited: 2026-12-24
 ;; A URL parser for a client of any scheme, and the target a request line names.
 ;; docs/stdlib/url.md
 ;;
@@ -12,11 +12,12 @@
 
   (defn cut [s delimiter]
     "Split s at its first delimiter into [before after]. With no delimiter in
-     s, before is s and after is nil."
-    (let [at (string/find s delimiter)]
-      (if (nil? at)
-        [s nil]
-        [(slice s 0 at) (slice s (+ at (length delimiter)))])))
+     s, before is s and after is nil. string/split cuts at bytes, so a mark
+     beside the delimiter stays with its part."
+    (let [[before & after] (string/split s delimiter)]
+      [before
+       (unless (empty? after)
+         (string/fuse ...(interpose delimiter after)))]))
 
   (defn parse [url schemes kind]
     "Parse url into {:scheme :host :port :path :query}. schemes is a struct
@@ -45,12 +46,12 @@
         {:scheme scheme
          :host host
          :port port
-         :path (string "/" (or after-slash ""))
+         :path (string/fuse "/" (or after-slash ""))
          :query query})))
 
   (defn target [path query]
     "The target a request line names: path, then '?' and query unless query is
      nil."
-    (if (nil? query) path (string path "?" query)))
+    (if (nil? query) path (string/fuse path "?" query)))
 
   {:parse parse :target target})
