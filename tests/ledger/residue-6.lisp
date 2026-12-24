@@ -144,7 +144,7 @@
  "the each template that places its body once strands these; the cause is not yet split"]
 ["tests/lang/gun-map.lisp" :residue 381 :note
  "the each template that places its body once strands these; the cause is not yet split"]
-["tests/lang/gun-mesh-errors.lisp" :residue 1027 :note
+["tests/lang/gun-mesh-errors.lisp" :residue 1024 :note
  "the each template that places its body once strands these; the cause is not yet split"]
-["tests/lang/gun-mesh.lisp" :residue 1040 :note
+["tests/lang/gun-mesh.lisp" :residue 1038 :note
  "the each template that places its body once strands these; the cause is not yet split"]

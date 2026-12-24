@@ -2,27 +2,27 @@
 ; audited: 2026-12-24
 ; The runner's residue ledger, part 7 of 10: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
-["tests/lang/gun-mesh-reads.lisp" :residue 2251 :note
+["tests/lang/gun-mesh-reads.lisp" :residue 2237 :note
  "the each template that places its body once strands these; the cause is not yet split"]
-["tests/lang/gun-redial.lisp" :residue 1055 :note
+["tests/lang/gun-redial.lisp" :residue 1050 :note
  "the each template that places its body once strands these; the cause is not yet split"]
 ["tests/lang/gun-redis.lisp" :residue 744 :note
  "the each template that places its body once strands these; the cause is not yet split"]
 ["tests/lang/gun-sea-admission.lisp" :residue 27]
-["tests/lang/gun-sea-forged.lisp" :residue 490 :note
+["tests/lang/gun-sea-forged.lisp" :residue 489 :note
  "the each template that places its body once strands these; the cause is not yet split"]
 ["tests/lang/gun-sea.lisp" :residue 44 :note
  "the each template that places its body once strands these; the cause is not yet split"]
 ["tests/lang/gun-seal.lisp" :residue 11]
-["tests/lang/gun-sea-mesh.lisp" :residue 1126 :note
+["tests/lang/gun-sea-mesh.lisp" :residue 1123 :note
  "the each template that places its body once strands these; the cause is not yet split"]
 ["tests/lang/gun-state.lisp" :residue 15]
 ["tests/lang/gun-store.lisp" :residue 30]
-["tests/lang/gun-sync.lisp" :residue 1141 :note
+["tests/lang/gun-sync.lisp" :residue 1137 :note
  "the each template that places its body once strands these; the cause is not yet split"]
 ["tests/lang/gun-value.lisp" :residue 12 :note
  "the each template that places its body once strands these; the cause is not yet split"]
-["tests/lang/gun-walks.lisp" :residue 1180 :note
+["tests/lang/gun-walks.lisp" :residue 1177 :note
  "the each template that places its body once strands these; the cause is not yet split"]
 ["tests/lang/gun-wire.lisp" :residue 39 :note
  "the each template that places its body once strands these; the cause is not yet split"]
