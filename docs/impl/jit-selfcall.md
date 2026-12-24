@@ -1,6 +1,6 @@
 # A direct self-call
 
-<!-- audited: 2026-11-23 -->
+<!-- audited: 2026-12-24 -->
 
 A compiled function that calls itself with immediate arguments calls its own native code, with no dispatch helper.
 
@@ -78,5 +78,5 @@ The parameter depth it reads is the depth at the call, because a
 | [selfcall.rs](../../src/jit/compiler/tests/selfcall.rs) | Which calls are admitted |
 | [jit-selfcall-tail.lisp](../../tests/impl/jit-selfcall-tail.lisp) | The sentinel |
 | [jit-selfcall-squelch.lisp](../../tests/impl/jit-selfcall-squelch.lisp) | The squelch guard |
-| [jit-selfcall-cost.lisp](../../tests/impl/jit-selfcall-cost.lisp) | The cost, against a self tail loop |
+| [jit-selfcall-cost.lisp](../../tests/impl/jit-selfcall-cost.lisp) | The cost, against a squelched twin, whose calls all go through `elle_jit_call` |
 | [deep_recursion.rs](../../rig/tests/deep_recursion.rs) | The stack guard and the depth guard |

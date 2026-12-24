@@ -1,17 +1,22 @@
-(elle/epoch 18)
-# audited: 2026-11-23
-# A compiled self-recursion costs a bounded multiple of the self tail loop that makes the same number of trips.
-# docs/impl/jit-selfcall.md
-# docs/testing.md
-#
-# `count-down` calls itself 2000 deep with an integer argument, so each level
-# is a direct self-call. `loop-down` makes the same 2000 trips as a self tail
-# call, which compiles to a jump. Both are timed on the thread's CPU clock.
-#
-# The counter-factual: every self-call through `elle_jit_call`, which resolves
-# the callee, looks up its code and hands each parameter a reference. The
-# recursion then read about 18.5 times the loop on the machine this bound was
-# set on.
+(elle/epoch 22)
+; audited: 2026-12-24
+; A direct self-call costs well under the same call through the dispatch helper.
+; docs/impl/jit-selfcall.md
+; docs/testing.md
+;
+; `count-down` calls itself 2000 deep with an integer argument, so each level
+; is a direct self-call. `twin` has the same body, and `dispatched` is `twin`
+; under a squelch. A squelched closure takes no direct call, so each of its
+; levels goes through `elle_jit_call`. Both are timed on the thread's CPU clock.
+;
+; The trap: a self tail loop is no control. It compiles to a jump, and the cost
+; of a call over that of a jump follows the CPU, from 5 times to 15.
+;
+; `twin` is a function of its own, because a use of `count-down` as a value
+; puts its self-calls on the dispatch helper too.
+;
+; The counter-factual: every self-call through `elle_jit_call`. The squelch
+; check is then all that parts the two, and the ratio reads 1.2.
 
 (def r ((import "std/ratchet")))
 
@@ -24,30 +29,34 @@
     0
     (+ 1 (count-down (- n 1)))))
 
-(defn loop-down [n acc]
-  (if (= n 0) acc (loop-down (- n 1) (+ acc 1))))
+(defn twin [n]
+  (if (= n 0)
+    0
+    (+ 1 (twin (- n 1)))))
+
+(def dispatched (squelch :yield twin))
 
 (assert (= (count-down depth) depth) "the recursion counts every level")
-(assert (= (loop-down depth 0) depth) "the loop counts every trip")
+(assert (= (dispatched depth) depth) "the squelched twin counts every level")
 
-(defn nested []
+(defn direct []
   (repeat rounds (count-down depth)))
-(defn looped []
-  (repeat rounds (loop-down depth 0)))
+(defn helped []
+  (repeat rounds (dispatched depth)))
 
-# Warm up both, so neither measurement pays a first compile.
-(nested)
-(looped)
+; Warm up both, so neither measurement pays a first compile.
+(direct)
+(helped)
 
-(def [control subject] (r:best-of samples looped nested))
+(def [control subject] (r:best-of samples helped direct))
 
 (defn us [seconds]
   (round (* seconds 1000000.0)))
 
-(println "jit-selfcall-cost: the fastest of " samples ": loop " (us control)
-         " us, recursion " (us subject) " us")
+(println "jit-selfcall-cost: the fastest of " samples ": dispatched "
+         (us control) " us, direct " (us subject) " us")
 
-(assert (< subject (* 14.0 (max control 0.00001)))
-        (concat "a direct self-call must cost a bounded multiple of a loop trip; "
-                "the recursion took " (string (us subject))
-                " us against the loop's " (string (us control)) " us"))
+(assert (< (* 1.5 subject) control)
+        (concat "a dispatched self-call must cost 1.5 times a direct one; "
+                "the direct calls took " (string (us subject))
+                " us against the dispatched " (string (us control)) " us"))
