@@ -129,6 +129,8 @@
                         (when-let [probe (by 1)]
                           (or (least (- half 1) (fn [t] (by (- half t)))) probe)))))))))
 
+    (defn lower-ratio [i d]
+      (edits:lower-ratio (best :record) i d search least attempt))
     (defn lower-and-delete [i d]
       (edits:lower-and-delete (best :record) (best :spans) i d search attempt))
     (defn merge-elements [i d]
@@ -140,9 +142,10 @@
       [delete-runs combine-elements sort-elements swap-calls delete-draw])
     (def sweeps
       [[false [zero-block lower-equal lower-pair move]] [false [lower]]])
-    ; These have the most candidates on a long case, so they wait until no
-    ; other step keeps one, and a case they keep goes back to the others.
-    (def last-steps [merge-elements lower-and-delete])
+    ; These have the most candidates on a long case, or serve a relation that
+    ; few cases hold. So they wait until no other step keeps one, and a case
+    ; they keep goes back to the others.
+    (def last-steps [lower-ratio merge-elements lower-and-delete])
     (defn try-steps [steps i]
       "The first case that one of STEPS answers at draw I of BEST, or nil."
       (let [d (source:draw-at (best :record) i)]
