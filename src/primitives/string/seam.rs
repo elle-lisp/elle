@@ -1,5 +1,5 @@
-// audited: 2026-12-23
-//! `string/joins?` and `string/reverse`: whether two graphemes join where they meet, and a reversal that keeps them apart.
+// audited: 2026-12-24
+//! What two graphemes do where they meet: `string/joins?`, the builder that keeps pieces apart, and `string/reverse`.
 //!
 //! docs/strings.md
 
@@ -13,11 +13,11 @@ use crate::value::fiber::{SignalBits, SIG_OK};
 use crate::value::types::Arity;
 use crate::value::Value;
 
-/// U+2060 WORD JOINER, which `reversed` puts between two graphemes that would
-/// join. UAX #29 classes it Control, and rules GB4 and GB5 break on both sides
-/// of a Control whatever stands there, so it is always a grapheme alone. No
-/// Extend, such as U+200C, does as much: none keeps a CR from an LF.
-const JOINER: &str = "\u{2060}";
+/// U+2060 WORD JOINER, which stands between two graphemes that would join.
+/// UAX #29 classes it Control, and rules GB4 and GB5 break on both sides of a
+/// Control whatever stands there, so it is always a grapheme alone. No Extend,
+/// such as U+200C, does as much: none keeps a CR from an LF.
+pub(crate) const JOINER: &str = "\u{2060}";
 
 /// True when `first`, the first code point of a value, joins the last
 /// grapheme of `text`. Each rule that joins reads the code point after the
@@ -31,6 +31,54 @@ fn joins(text: &str, first: char, gen: Generation) -> bool {
     pair.push_str(last);
     pair.push(first);
     segment::grapheme_span(&pair, last.len(), gen).map(|(start, _)| start) != Some(last.len())
+}
+
+/// True when the first grapheme of `after` joins the last grapheme of `before`.
+/// Of two ASCII characters, only a CR and an LF join.
+pub(crate) fn meets(before: &str, after: &str, gen: Generation) -> bool {
+    let (Some(last), Some(first)) = (before.as_bytes().last(), after.chars().next()) else {
+        return false;
+    };
+    if last.is_ascii() && first.is_ascii() {
+        return *last == b'\r' && first == '\n';
+    }
+    joins(before, first, gen)
+}
+
+/// Text built from pieces whose graphemes stay apart: a joiner goes between two
+/// pieces that would join. Each seam is a boundary, so a piece meets only the
+/// piece before it, and the text before that decides nothing.
+pub(crate) struct Apart {
+    text: String,
+    /// The byte where the last piece that was not empty starts.
+    piece: usize,
+    gen: Generation,
+}
+
+impl Apart {
+    pub(crate) fn new(gen: Generation) -> Self {
+        Apart {
+            text: String::new(),
+            piece: 0,
+            gen,
+        }
+    }
+
+    /// Put `piece` after the text.
+    pub(crate) fn push(&mut self, piece: &str) {
+        if piece.is_empty() {
+            return;
+        }
+        if meets(&self.text[self.piece..], piece, self.gen) {
+            self.text.push_str(JOINER);
+        }
+        self.piece = self.text.len();
+        self.text.push_str(piece);
+    }
+
+    pub(crate) fn into_text(self) -> String {
+        self.text
+    }
 }
 
 /// Tells, grapheme by grapheme, where a joiner is a separator: between two
@@ -51,11 +99,9 @@ impl<'a> Seams<'a> {
         if next == JOINER {
             return false;
         }
-        let first = next.chars().next();
         self.before
             .replace(next)
-            .zip(first)
-            .is_some_and(|(before, first)| joins(before, first, self.gen))
+            .is_some_and(|before| meets(before, next, self.gen))
     }
 }
 
@@ -89,10 +135,8 @@ fn reversed(text: &str, gen: Generation) -> String {
 /// Whether the first grapheme of arg 1 joins the last grapheme of arg 0.
 pub(crate) fn prim_string_joins(ctx: &mut NativeCtx<'_>, args: &[Value]) -> (SignalBits, Value) {
     with_text(ctx, &args[1], "string/joins?", |ctx, value| {
-        let first = value.chars().next();
         with_text(ctx, &args[0], "string/joins?", |ctx, text| {
-            let gen = ctx.unicode_generation();
-            let joined = first.is_some_and(|c| joins(text, c, gen));
+            let joined = meets(text, value, ctx.unicode_generation());
             (SIG_OK, Value::bool(joined))
         })
     })

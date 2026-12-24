@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-24
 //! Formatting a single value: type dispatch, then width/alignment padding.
 //!
 //! src/primitives/format/overview.md
@@ -7,6 +7,8 @@ use crate::primitives::ctx::NativeCtx;
 use crate::primitives::formatspec::{
     parse_format_spec, spec_type_char, Align, FormatSpec, FormatType,
 };
+use crate::primitives::string::seam::Apart;
+use crate::segment::Generation;
 use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_OK};
 use crate::value::Value;
 
@@ -34,7 +36,13 @@ pub(super) fn format_value(
 
     // Apply width and alignment. The `0` before a width fills a number after
     // its sign.
-    apply_width_align(&raw, &spec, spec.zero && is_numeric)
+    let after_sign = spec.zero && is_numeric;
+    Ok(apply_width_align(
+        &raw,
+        &spec,
+        after_sign,
+        ctx.unicode_generation(),
+    ))
 }
 
 /// Format the value's content without width/alignment padding.
@@ -186,24 +194,21 @@ fn format_string(
 }
 
 /// Pad `s` to the spec's width. Where `after_sign` holds, a leading minus
-/// stays in front of the padding.
-fn apply_width_align(
-    s: &str,
-    spec: &FormatSpec,
-    after_sign: bool,
-) -> Result<String, (SignalBits, Value)> {
+/// stays in front of the padding. The fill and the value keep their graphemes
+/// apart.
+fn apply_width_align(s: &str, spec: &FormatSpec, after_sign: bool, gen: Generation) -> String {
     let width = match spec.width {
         Some(w) => w,
-        None => return Ok(s.to_string()),
+        None => return s.to_string(),
     };
 
     let char_count = s.chars().count();
     if char_count >= width {
-        return Ok(s.to_string());
+        return s.to_string();
     }
 
     let padding = width - char_count;
-    let fill = spec.fill;
+    let fill = |count: usize| spec.fill.to_string().repeat(count);
 
     // Align::Default is resolved in format_value before reaching here.
     let (left_pad, right_pad) = match spec.align {
@@ -221,15 +226,10 @@ fn apply_width_align(
         Some(rest) if after_sign => ("-", rest),
         _ => ("", s),
     };
-    let mut result = String::with_capacity(width);
-    result.push_str(sign);
-    for _ in 0..left_pad {
-        result.push(fill);
-    }
-    result.push_str(body);
-    for _ in 0..right_pad {
-        result.push(fill);
-    }
-
-    Ok(result)
+    let mut result = Apart::new(gen);
+    result.push(sign);
+    result.push(&fill(left_pad));
+    result.push(body);
+    result.push(&fill(right_pad));
+    result.into_text()
 }

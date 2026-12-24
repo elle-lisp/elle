@@ -1,4 +1,4 @@
-// audited: 2026-12-23
+// audited: 2026-12-24
 //! The string primitives: case, search, split, replace, trim, join, repeat, and the @string constructor.
 //!
 //! docs/strings.md
@@ -171,19 +171,28 @@ pub(crate) fn prim_uri_encode(
 
 /// Create an @string from strings, @strings, and bytes or @bytes that hold
 /// UTF-8. The parts join first and the whole is checked once, so a code point
-/// may span two bytes parts. An integer is no part: a byte is not text.
+/// may span two bytes parts. Two text parts keep their graphemes apart, and
+/// nothing goes beside a bytes part. An integer is no part: a byte is not text.
 pub(crate) fn prim_string_mut(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
+    let gen = ctx.unicode_generation();
     let mut bytes = Vec::with_capacity(args.len());
+    // The last part that was not empty, when it was text.
+    let mut before = String::new();
     for (i, arg) in args.iter().enumerate() {
-        if arg
-            .with_text(|text| bytes.extend_from_slice(text.as_bytes()))
-            .is_some()
-        {
+        if let Some(text) = arg.with_text(str::to_string) {
+            if seam::meets(&before, &text, gen) {
+                bytes.extend_from_slice(seam::JOINER.as_bytes());
+            }
+            bytes.extend_from_slice(text.as_bytes());
+            if !text.is_empty() {
+                before = text;
+            }
             continue;
         }
+        let start = bytes.len();
         if let Some(data) = arg.as_bytes() {
             bytes.extend_from_slice(data);
         } else if let Some(held) = arg.bytes_mut_read() {
@@ -195,6 +204,9 @@ pub(crate) fn prim_string_mut(
                 i
             );
             return (SIG_ERROR, ctx.error("type-error", message));
+        }
+        if bytes.len() > start {
+            before.clear();
         }
     }
     match String::from_utf8(bytes) {
@@ -240,7 +252,13 @@ pub(crate) fn prim_string_repeat(
     } else {
         return type_error!(ctx, args[1], "string/repeat", "integer count");
     };
-    (SIG_OK, ctx.string(s.repeat(n)))
+    // Every copy meets the next alike.
+    let joiner = if seam::meets(&s, &s, ctx.unicode_generation()) {
+        seam::JOINER
+    } else {
+        ""
+    };
+    (SIG_OK, ctx.string(vec![s.as_str(); n].join(joiner)))
 }
 
 // Declarative primitive definitions for string module.

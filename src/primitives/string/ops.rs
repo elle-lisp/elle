@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-24
 //! The string operations: split, replace, trim, join, and the contains, starts-with and ends-with tests.
 //!
 //! docs/strings.md
@@ -108,9 +108,12 @@ pub(crate) fn prim_string_join(
         }
     };
 
-    let mut strings = Vec::with_capacity(vec.len());
-    for val in vec {
-        strings.push(text!(ctx, &val, "string-join"));
+    let mut joined = seam::Apart::new(ctx.unicode_generation());
+    for (i, val) in vec.iter().enumerate() {
+        if i > 0 {
+            joined.push(&separator);
+        }
+        joined.push(&text!(ctx, val, "string-join"));
     }
-    (SIG_OK, ctx.string(strings.join(&separator)))
+    (SIG_OK, ctx.string(joined.into_text()))
 }

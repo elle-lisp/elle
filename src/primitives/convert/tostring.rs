@@ -1,31 +1,48 @@
-// audited: 2026-12-05
-//! `string`: any value to a string, and several values concatenated into one.
+// audited: 2026-12-24
+//! `string` and `string/fuse`: any value to a string, and several values put together, their graphemes apart or not.
 //!
 //! docs/strings.md
 //! docs/impl/symbol.md
 
 use super::*;
+use crate::primitives::string::seam::Apart;
 
-/// Convert to string (variadic: 0 args → "", 1 arg → convert, N args → concatenate)
+/// One string from the text of each value, with their graphemes kept apart.
 pub(crate) fn prim_to_string(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    match args.len() {
-        0 => (SIG_OK, ctx.string("")),
-        1 => prim_to_string_single(ctx, args[0]),
-        _ => {
-            // Multi-arg: format directly into a Rust String to avoid
-            // allocating slab-backed intermediate strings per argument.
-            let mut result = String::new();
-            for arg in args {
-                if let Err((sig, val)) = write_value_to_string(ctx, *arg, &mut result) {
-                    return (sig, val);
-                }
-            }
-            (SIG_OK, ctx.string(result))
+    if let [val] = args {
+        return prim_to_string_single(ctx, *val);
+    }
+    // Each value is written to Rust text, so none allocates in the region.
+    let mut result = Apart::new(ctx.unicode_generation());
+    let mut piece = String::new();
+    for arg in args {
+        piece.clear();
+        if let Err(e) = write_value_to_string(ctx, *arg, &mut piece) {
+            return e;
+        }
+        result.push(&piece);
+    }
+    (SIG_OK, ctx.string(result.into_text()))
+}
+
+/// One string from the text of each value, one straight after another.
+pub(crate) fn prim_string_fuse(
+    ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
+    args: &[Value],
+) -> (SignalBits, Value) {
+    if let [val] = args {
+        return prim_to_string_single(ctx, *val);
+    }
+    let mut result = String::new();
+    for arg in args {
+        if let Err(e) = write_value_to_string(ctx, *arg, &mut result) {
+            return e;
         }
     }
+    (SIG_OK, ctx.string(result))
 }
 
 /// Append a value's string representation directly to a Rust String,

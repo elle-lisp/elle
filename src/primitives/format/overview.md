@@ -1,6 +1,6 @@
 # string/format
 
-<!-- audited: 2026-12-05 -->
+<!-- audited: 2026-12-24 -->
 
 How the `string/format` primitive divides its work: parse the template, check the arguments, render each value, splice the output.
 
@@ -20,9 +20,11 @@ errors it raises, as examples that run. This file holds which file does what.
 
 1. A placeholder's name decides the mode. An empty name is positional, and
    the entry point refuses a template that holds both kinds.
-2. `unescape_into` turns `{{` and `}}` into one brace in a literal segment
+2. `unescape` turns `{{` and `}}` into one brace in a literal segment
    alone. A placeholder's text reaches the spec parser as written.
 3. `format_value` resolves the default alignment from the value's type before
    `apply_width_align` pads, so the padding never meets `Align::Default`.
 4. A value that is neither a number nor a string renders through
    `prim_to_string`, the primitive behind `string`, so the two agree.
+5. Each literal segment, rendered value and run of fill is one piece of an
+   `Apart` ([seam.rs](../string/seam.rs)), which keeps their graphemes apart.

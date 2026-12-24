@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-24
 //! The type conversion primitives: number to integer or float, string to number, and any value to string.
 //!
 //! docs/types.md
@@ -15,7 +15,7 @@ mod tostring;
 pub(crate) use numeric::{
     prim_number_to_string, prim_parse_float, prim_parse_int, prim_to_float, prim_to_int,
 };
-pub(crate) use tostring::prim_to_string;
+pub(crate) use tostring::{prim_string_fuse, prim_to_string};
 
 // Declarative primitive definitions for conversion module.
 primitive! {
@@ -64,7 +64,8 @@ primitive! {
         ret: RetType::String,
         signal: Signal::errors(),
         arity: Arity::AtLeast(0),
-        doc: "Convert values to string. Multiple arguments are concatenated. \
+        doc: "Convert values to string. Several values make one string, with U+2060 \
+              WORD JOINER between two whose graphemes would join. \
               Immutable bytes decode in place: the string lies over the same \
               bytes, and bytes that are not UTF-8 raise :encoding-error.",
         params: &["values"],
@@ -84,6 +85,20 @@ primitive! {
         embeds: &[0],
         // A native with no fixed parameter gives every argument one mode, so
         // each is returned, though the result embeds the first alone.
+        spec: Some(Spec::rest(&[], Mode::Returned, Kind::Fresh)),
+    }
+    "string/fuse" => prim_string_fuse {
+        ret: RetType::String,
+        signal: Signal::errors(),
+        arity: Arity::AtLeast(0),
+        doc: "Convert values to string as `string` does, one straight after another, so the \
+              graphemes where two meet can join. Use it for text that arrives in pieces.",
+        params: &["values"],
+        category: "string",
+        example: "(string/fuse \"\u{1F44D}\" \"\u{1F3FD}\") #=> \"\u{1F44D}\u{1F3FD}\"",
+        effect: RegionEffect::Fresh,
+        // As `string`: one value of immutable bytes answers a view of them.
+        embeds: &[0],
         spec: Some(Spec::rest(&[], Mode::Returned, Kind::Fresh)),
     }
     "number->string" => prim_number_to_string {

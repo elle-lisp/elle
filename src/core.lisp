@@ -1,5 +1,5 @@
 (elle/epoch 22)
-;; audited: 2026-12-23
+;; audited: 2026-12-24
 ;; Pre-prelude definitions: the sequence operators, and the trait layer the
 ;; operators dispatch through.
 ;; docs/traits.md
@@ -118,8 +118,8 @@
 
 ;; BULK for byte-family sources (string/@string/bytes/@bytes); index walk only
 ;; for arrays. `%string-push` and `%bytes-push` each append a whole same-family
-;; value's raw bytes in ONE shot (string concat == UTF-8 byte concat; bytes
-;; concat == byte concat). So a string OR bytes source bulk-appends in O(n) with
+;; value's raw bytes in ONE shot, after a joiner where the two strings would
+;; join (docs/strings.md). So a string OR bytes source bulk-appends in O(n) with
 ;; a single memcpy. Walking such a source element-by-element instead costs one
 ;; interpreted push PER BYTE — orders of magnitude slower on binary payloads
 ;; (the HTTP/2 body-copy path: frame read-exact accumulates the body with
@@ -131,28 +131,39 @@
 ;; needs. Index-based, NOT (first/rest) recursion — `rest` on an array copies
 ;; the tail, so a (->array src)+rest walk is O(n²) time and allocates a
 ;; throwaway array per element. `(get src i)` on an array is O(1).
+(def push-text
+  (fn [dst src]
+    "Append the string or @string SRC onto the @string DST in place, with U+2060
+     WORD JOINER between two graphemes that would join. SRC is read before the
+     joiner goes in, because it can be DST. Internal helper for push-all."
+    (if (string/joins? dst src)
+      (let [text (string src)]
+        (core-push dst "\u{2060}")
+        (core-push dst text))
+      (core-push dst src))))
+
 (def push-all
   (fn [dst src]
     "Append every element of `src` onto `dst` in place, returning `dst`. A
      byte-family source (string/@string/bytes/@bytes) is bulk-appended in one
      pass; an array is walked by index. Internal helper for append/concat."
     (let [ts (type-of src)]
-      (if (if (%eq ts :string)
-            true
-            (if (%eq ts :@string)
-              true
-              (if (%eq ts :bytes) true (%eq ts :@bytes))))
+      (if (if (%eq ts :string) true (%eq ts :@string))
         (begin
-          (core-push dst src)
+          (push-text dst src)
           dst)
-        (let [n (length src)]
-          (letrec [go (fn [i]
-                        (if (%lt i n)
-                          (begin
-                            (core-push dst (get src i))
-                            (go (%add i 1)))
-                          dst))]
-            (go 0)))))))
+        (if (if (%eq ts :bytes) true (%eq ts :@bytes))
+          (begin
+            (core-push dst src)
+            dst)
+          (let [n (length src)]
+            (letrec [go (fn [i]
+                          (if (%lt i n)
+                            (begin
+                              (core-push dst (get src i))
+                              (go (%add i 1)))
+                            dst))]
+              (go 0))))))))
 
 (def merge-into
   (fn [dst src]
@@ -432,9 +443,13 @@
                   (emit :error {:error :type-error
                                 :message (string "concat: type mismatch — " ta
                                            " vs " (type-of b))}))) nil rest)
-        (if fresh? (push-all acc a) nil)
-        (fold (fn [_ b] (push-all acc b)) nil rest)
-        (if fresh? (freeze acc) acc)))))
+        ; `string` looks at one piece per seam, and push-text at all of acc.
+        (if (%eq ta :string)
+          (string a ...rest)
+          (begin
+            (if fresh? (push-all acc a) nil)
+            (fold (fn [_ b] (push-all acc b)) nil rest)
+            (if fresh? (freeze acc) acc)))))))
 
 (def concat
   (fn [a & rest]
