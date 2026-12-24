@@ -1,6 +1,6 @@
 # Classes of cases
 
-<!-- audited: 2026-12-21 -->
+<!-- audited: 2026-12-23 -->
 
 `check:classify` puts a case in a class, `check:cover` requires a share of the cases in one, and a run counts each class.
 
@@ -25,10 +25,10 @@ class.
 
 A run of `check:run` or `check:assert` counts each random case that passes.
 No other case counts, toward a class or toward a cover: an enumerated case, a
-stored case, an example, a replay of `:choices`, a case that skips, a
-candidate of the shrinker, a variation of the explanation. The enumeration
-walks the smallest cases in a fixed order, so its classes say nothing about
-what the generator makes.
+case of the [pairs of edges](pairs.md), a stored case, an example, a replay of
+`:choices`, a case that skips, a candidate of the shrinker, a variation of the
+explanation. The enumeration and the pairs hold chosen cases in a fixed order,
+so their classes say nothing about what the generator makes.
 
 `:classes` of the result is a struct that holds, for each class, how many
 counted cases are in it. A class no counted case is in has no key.

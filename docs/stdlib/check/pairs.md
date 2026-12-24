@@ -1,0 +1,96 @@
+# Pairs of edges
+
+<!-- audited: 2026-12-23 -->
+
+Between the enumeration and the random cases, a run tests the edges of its draws together, so that each two of them meet in a case.
+
+A defect often needs two values at once: one integer at its lowest while
+another is at its highest. The enumeration reaches only small choices. A random
+draw answers an edge one time in 8, so a random case seldom holds one given
+pair of edges. This phase of [check:run](../check.md) makes the cases that hold
+them.
+
+```lisp
+(def check ((import "std/check")))
+(def g (check:tuple (check:int -1000000 1000000) (check:int -1000 1000)))
+(defn holds? [[a b]] (not (and (= a -1000000) (= b 1000))))
+(each seed in (range 5)
+  (let [r (check:run g holds? :depth 0 :seed seed)]
+    (assert (= [:pairs [-1000000 1000]] [(r :origin) (r :original)])
+            "every seed finds the one pair that fails")))
+```
+
+## The edges of a draw
+
+The phase gives each draw a few choices, its edges here. The first row that
+applies says which:
+
+| Draw | Its edges |
+|------|-----------|
+| `(draw n edges)` or `(draw n edges :number)`, with `edges` not empty | 0 and each of `edges` |
+| the length of `(draw g lo hi)` | 0, 1 and 2, so the lengths from `lo` to `lo + 2`, up to `hi` |
+| a draw of at most 8 choices, weights included | each choice |
+| any other draw | none |
+
+A draw with fewer than 2 edges takes no part, and answers 0. The first 16 draws
+of a case that have 2 edges or more take part, and each later draw answers 0. So
+an array of many elements costs no more pairs than a short one.
+
+## The cases of the phase
+
+A pair is one edge of each of two draws that take part in one case. Two draws of
+different cases are the same draw when as many draws came before each, and their
+bounds and edges are equal.
+
+A draw can depend on the choices before it, so no list of the draws exists
+before a case runs. The phase runs the generator alone to find them. It aims
+first at each edge of each draw it found, and then at each pair no tested case
+held. Each case it aims also answers its other draws with the edges that make
+the most new pairs. So one case holds many pairs, and 16 integers need a few
+tens of cases where one case for each pair would take hundreds.
+
+The run tests a case only when it holds a new pair. So a generator that draws
+once adds no case. When `:trials` is `t`, the phase runs the generator at most
+`t` times to find its cases, and tests at most `t` of them. A generator with more
+pairs than fit leaves some untested. `:trials 0` tests none.
+
+```lisp
+(def check ((import "std/check")))
+(defn cases [g & opts]
+  (get (check:run g (fn [_] true) :depth 0 ...opts) :cases))
+(def n (check:int -1000 1000))
+(assert (= 101 (cases n)) "one draw: the enumerated case and 100 trials")
+(assert (= 110 (cases (check:tuple n n))) "two draws of 3 edges: 9 more")
+(assert (= 1 (cases (check:tuple n n) :trials 0)) "and none with no trials")
+(def row (apply check:tuple (map (fn [_] n) (->array (range 16)))))
+(assert (< 109 (cases row) 141) "1080 pairs take at most 40 cases")
+```
+
+A pair can need an array that is long enough, or one branch of a
+`check:one-of`. The phase starts from a case that held both draws, so it
+reaches them again:
+
+```lisp
+(def check ((import "std/check")))
+(def xs (check:array-of (check:int 0 1000000) 50))
+(defn holds? [v] (not (= v [1000000 1000000])))
+(def r (check:run xs holds? :depth 0))
+(assert (= [:pairs [1000000 1000000]] [(r :origin) (r :original)]))
+(def far (check:tuple (check:int 0 5000) (check:int 0 5000)))
+(def either (check:one-of [(check:constant :none) far]))
+(def b (check:run either (fn [v] (not (= v [5000 0]))) :depth 0))
+(assert (= [:pairs [5000 0]] [(b :origin) (b :original)]))
+```
+
+## What the phase does not decide
+
+The phase reads nothing from the seed, so every seed tests the same pairs. A
+failing case shrinks and replays as any other does.
+
+A case whose generator skips is not tested, and its pairs count as not held. The
+phase tries a pair once more with the other draws as they were in the case that
+showed it, and then leaves it. A case that the property skips counts toward
+`:skipped`, but never toward `:skips`, and its pairs count as held.
+
+The property can draw too, through a [generated function](functions.md). The
+phase does not see those draws, and each answers 0.

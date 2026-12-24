@@ -1,6 +1,6 @@
 # Flaky properties
 
-<!-- audited: 2026-12-21 -->
+<!-- audited: 2026-12-23 -->
 
 `check:run` replays the shrunk case once more to find a flaky property, and can withhold capabilities from every case.
 
@@ -49,8 +49,8 @@ fiber that withholds the capabilities of the set `caps`, as the `:deny` of
 call that needs a withheld capability does not run. The case fails with the
 `:capability-denied` error the call raised, in the generator or the property,
 whichever made the call. Every case of the run is withheld the same set: the
-enumeration, the random cases, a replay, each candidate of the shrinker, the
-explanation and the replay of the shrunk case.
+enumeration, the [pairs of edges](pairs.md), the random cases, a replay, each
+candidate of the shrinker, the explanation and the replay of the shrunk case.
 
 `:deny |:io :exec|` finds a property that reaches the scheduler or starts a
 process, and each is a common cause of a flaky property.

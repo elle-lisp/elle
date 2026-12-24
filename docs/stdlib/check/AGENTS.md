@@ -18,6 +18,7 @@ Up: [..](../AGENTS.md)
 - [integers.md](integers.md) — **Random integers** A random case draws a `check:int` as an edge, near an earlier integer of the case, small, or anywhere in its range.
 - [lengths.md](lengths.md) — **Random lengths** A random case draws the length of `(draw g lo hi)` short in early cases, longer in later ones, and `lo` or `hi` one time in 8.
 - [overview.md](overview.md) — **check** The submodules behind [check.lisp](../../../lib/check.lisp): sources, forms, the walk, generators, cases, the shrinker and the runner.
+- [pairs.md](pairs.md) — **Pairs of edges** Between the enumeration and the random cases, a run tests the edges of its draws together, so that each two of them meet in a case.
 - [reflect.md](reflect.md) — **Reflecting a value** `check:reflect` answers the choices that make a value, so a run replays and shrinks a value that no case of its own drew.
 - [replay.md](replay.md) — **Replaying a case** `check:run` tests the one case that the choices of an earlier run make, and shrinks it when it fails.
 - [shrink.md](shrink.md) — **Shrinking a case** How `check:run` shrinks a failing case: which sequence is simpler, the steps, the cap, and when the result is minimal.

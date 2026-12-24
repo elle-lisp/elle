@@ -9,7 +9,7 @@ of these:
 
 | Place | What lies between two yields |
 |-------|------------------------------|
-| a phase of the search: the stored cases, the examples, the enumeration, the random cases, or a replay | every case of the phase: each stored case or example, the cases `:depth` and `:trials` allow, or the one case of the replay |
+| a phase of the search: the stored cases, the examples, the enumeration, the [pairs of edges](pairs.md), the random cases, or a replay | every case of the phase: each stored case or example, the cases `:depth` and `:trials` allow, or the one case of the replay |
 | a sweep of the shrinker over the draws of the case it holds | every candidate of the sweep, which `:shrinks` bounds |
 | a part the explanation varies | every variation of the part, which `:explain` bounds |
 | the replay of the shrunk case | one case |
@@ -34,14 +34,14 @@ and never from the count of its cases or candidates. A fiber whose mask holds
       (fiber/resume f nil))
     n))
 (def g (check:int 0 1000))
-(assert (= 2 (yields-of (fn [] (check:run g int? :trials 10))))
-        "the enumeration and the random cases")
-(assert (= 2 (yields-of (fn [] (check:run g int? :trials 1000))))
+(assert (= 3 (yields-of (fn [] (check:run g int? :trials 10))))
+        "the enumeration, the pairs of edges and the random cases")
+(assert (= 3 (yields-of (fn [] (check:run g int? :trials 1000))))
         "whatever the count of cases")
 (assert (= 1 (yields-of (fn [] (check:run g int? :choices [7])))) "one replay")
-(assert (= 3 (yields-of (fn [] (check:run g int? :trials 10 :examples [3 4]))))
-        "the examples, the enumeration and the random cases")
-(assert (= 2 (yields-of (fn [] (check:run g int? :trials 10 :examples []))))
+(assert (= 4 (yields-of (fn [] (check:run g int? :trials 10 :examples [3 4]))))
+        "one more for the examples")
+(assert (= 3 (yields-of (fn [] (check:run g int? :trials 10 :examples []))))
         "no phase of examples when there is none")
 (def many (check:array-of (check:int 0 99) 45))
 (assert (= 3 (yields-of (fn [] (check:run many (fn [xs] (< (length xs) 45))

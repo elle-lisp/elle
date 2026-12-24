@@ -14,6 +14,7 @@ holds how the module divides.
 | [form.lisp](../../../lib/check/form.lisp) | The form a case is kept in, its choices: the replay, which of two forms is simpler, and each edit the walk and the shrinker make, named by draw |
 | [random.lisp](../../../lib/check/random.lisp) | The SplitMix64 stream, the chooser it feeds, which decides on edges, weights, lengths and numbers, and the random sources that take each choice from a chooser |
 | [walk.lisp](../../../lib/check/walk.lisp) | The depth-first walk over every choice sequence up to a size, as the next source after each case |
+| [pairs.lisp](../../../lib/check/pairs.lisp) | The [pairs of edges](pairs.md): the edges of each draw, the pairs no tested case held, and the chooser that aims a case at one of them |
 | [gen.lisp](../../../lib/check/gen.lisp) | The generators, each a function of `draw`, `assume` and the `:check/skip` signal it emits |
 | [reflect.lisp](../../../lib/check/reflect.lisp) | The `:Reflect` trait of a generator: its way back from a value to choices, or the name of the part that has none, and the replay that checks a `check:reflective` |
 | [back.lisp](../../../lib/check/back.lisp) | The way back of each generator of [gen.lisp](../../../lib/check/gen.lisp): a function of a value that answers its choices, or nil |
@@ -52,6 +53,12 @@ For a number draw it can answer near an earlier choice
 it answered, by bound. Each random case has a chooser of its own, and so has
 each random variation of `:explain`. The choosers of one phase, or of one
 explanation, read one stream.
+
+The chooser of a pair of edges reads no stream. The bias of a draw says which
+edges it has, and the chooser notes the edge it answers. The phase runs the
+generator alone with that chooser, and the case it tests is a replay of the
+choices the run recorded. So the record keeps no edges, and a case of this phase
+is a replay as any other.
 
 The random sources of a phase count the cases they make, and the chooser
 reads the cap of each draw from that count; a chooser of `:explain` counts
@@ -117,10 +124,10 @@ case module.
 
 A search runs phases in turn. A phase answers the source of its next case from
 the case before, and may bound how many cases pass and how many skip. The
-enumeration, the random cases and a replay are three phases, and `run`,
-`enumerate` and `sample` each search one or two of them. The stored cases
-and the examples of a run are each one more phase of replays, in front of the
-enumeration.
+enumeration, the pairs of edges, the random cases and a replay are each a phase.
+`enumerate` and `sample` search one phase, and `run` searches a replay alone or
+the other three. The stored cases and the examples of a run are each one more
+phase of replays, in front of the enumeration.
 
 A submodule takes the submodules it needs as arguments, and
 [check.lisp](../../../lib/check.lisp) makes one of each, as below. Two loads
@@ -135,6 +142,7 @@ of one file build two values. A random source and a replay from two loads of
 (def random ((import "std/check/random") :source source))
 (def walk ((import "std/check/walk") :form form))
 (def case ((import "std/check/case")))
+(def pairs ((import "std/check/pairs") :source source :case case))
 (def reflect
   ((import "std/check/reflect") :errors errors :source source :case case))
 (def back ((import "std/check/back") :errors errors :reflect reflect))
@@ -173,7 +181,7 @@ of one file build two values. A random source and a replay from two loads of
 (def run
   ((import "std/check/run") :errors errors :settings settings
                             :options options :store store :source source
-                            :random random :walk walk :case case
+                            :random random :walk walk :pairs pairs :case case
                             :search search :shrink shrink :explain explain
                             :pace pace))
 (assert (= [0 1 2] (run:enumerate (gen:int 0 9) 2)))
