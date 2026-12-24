@@ -54,7 +54,7 @@
 ["tests/lang/process-teardown.lisp" :residue 1104]
 ["tests/lang/process-timeouts.lisp" :residue 3]
 ["tests/lang/proof-leapjoin.lisp" :residue 33]
-["tests/lang/proof-properties.lisp" :residue 28803]
+["tests/lang/proof-properties.lisp" :residue 29339]
 ["tests/lang/proof-relations.lisp" :residue 0]
 ["tests/lang/proof-variables.lisp" :residue 0]
 ["tests/lang/property-eval.lisp" :residue 0]
