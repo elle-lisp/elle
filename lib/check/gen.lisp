@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-21
+; audited: 2026-12-23
 ;; The generators of std/check, each a function of `draw` that builds its value from its choices, and `assume`.
 ;; docs/stdlib/check.md
 ;; docs/stdlib/check/functions.md
@@ -47,7 +47,8 @@
                                        " holds more than 2^62 integers")))
       (let [ends (if (and (< lo 0) (< 0 hi)) [lo hi 0] [lo hi])
             edges (sort (map (fn [v] (back:choice-of-int lo hi v)) ends))]
-        (reflect:part (fn [draw] (int-of-choice lo hi (draw bound edges))) []
+        (reflect:part (fn [draw]
+                        (int-of-choice lo hi (draw bound edges :number))) []
                       (back:int lo hi)))))
 
   (defn element [xs]

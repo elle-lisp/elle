@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-21
+; audited: 2026-12-23
 ;; The recording source behind `draw`: it takes each draw's choice from a chooser, and records every draw and call.
 ;; docs/stdlib/check.md
 ;; docs/stdlib/check/overview.md
@@ -59,8 +59,9 @@
     (def columns {:bounds @[] :choices @[] :elements @[] :calls @[] :spans @[]})
     (defn draw-one [n bias]
       "A choice from 0 to N less one, recorded as a draw. BIAS is nil, the
-       draw's edges, the weights it names, or :length for the length of a
-       repeated draw. The caller checks N and BIAS."
+       draw's edges, the weights it names, :length for the length of a
+       repeated draw, or a struct of a number draw's edges as :number. The
+       caller checks N and BIAS."
       (let [c (choose n bias)]
         (push columns:bounds n)
         (push columns:choices c)
@@ -90,8 +91,9 @@
     (defn make-draw [make]
       (with-traits (fn [n &opt lo hi]
                      "A choice from 0 to N less one, where LO, when given,
-                      holds the draw's edges. An array N holds weights, and
-                      the choice is an index of it. Given HI too, draw an
+                      holds the draw's edges. When HI is :number, the choice
+                      names a number. An array N holds weights, and the
+                      choice is an index of it. Given any other HI, draw an
                       array of LO to HI values of the generator N, and record
                       the draws of each element."
                      (cond
@@ -101,6 +103,10 @@
                          (begin
                            (check-edges (check-bound n) lo)
                            (draw-one n lo))
+                       (= hi :number)
+                         (begin
+                           (check-edges (check-bound n) lo)
+                           (draw-one n {:number lo}))
                        true
                          (begin
                            (errors:expect-fn "draw" "g" n)
