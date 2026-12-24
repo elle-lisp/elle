@@ -139,13 +139,14 @@ finds the ratio in the values themselves:
 
 ```lisp
 (def check ((import "std/check")))
-(defn twice? [[a b]] (and (>= (abs a) 10) (= (abs a) (* 2 (abs b)))))
-(defn shrunk [n v]
-  (get (check:run (check:tuple n n) (fn [p] (not (twice? p)))
+(defn shrunk [n fails? v]
+  (get (check:run (check:tuple n n) (fn [p] (not (fails? p)))
                   :examples [v] :depth 0) :value))
-(assert (= [10 5] (shrunk (check:int 0 5000) [2000 1000])))
-(assert (= [10 5] (shrunk (check:int 1 5000) [2000 1000])))
-(assert (= [-10 5] (shrunk (check:int -5000 5000) [-2000 1000])) "signs stay")
+(defn twice? [[a b]] (and (>= a 10) (= a (* 2 b))))
+(assert (= [10 5] (shrunk (check:int 0 5000) twice? [2000 1000])))
+(assert (= [10 5] (shrunk (check:int 1 5000) twice? [2000 1000])))
+(defn opposite? [[a b]] (and (<= a -10) (= a (* -2 b))))
+(assert (= [-10 5] (shrunk (check:int -5000 5000) opposite? [-2000 1000])))
 ```
 
 A case that fails only while one value falls as the other rises shrinks by a
