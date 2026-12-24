@@ -16,7 +16,7 @@
      true when the sweeps find no further improvement. Past LIMIT candidates
      the shrinker stops, and `:minimal` is false."
     (var best failure)
-    (var ran 0)
+    (def ran @||)
     (var stopped false)
     (defn held []
       "The form of the case the shrinker holds."
@@ -24,16 +24,18 @@
     (defn attempt [candidate]
       "The case the form CANDIDATE makes when CANDIDATE is simpler than
        BEST's, and the case is the same failure as BEST and is simpler, or
-       nil. Once LIMIT candidates ran, nil, and the shrinker stops."
+       nil. Nil for a candidate that ran before. Once LIMIT candidates ran,
+       nil, and the shrinker stops."
       (cond
         (not (form:simpler? candidate (held))) nil
-        (>= ran limit)
+        (contains? ran candidate) nil
+        (>= (length ran) limit)
           (begin
             (assign stopped true)
             nil)
         true
           (let [c (case:run-case g prop (form:replay candidate))]
-            (assign ran (+ ran 1))
+            (add ran candidate)
             (when (and (case:same? c best)
                        (form:simpler? (form:of (c :record)) (held)))
               c))))
