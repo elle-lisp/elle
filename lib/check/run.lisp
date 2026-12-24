@@ -29,7 +29,7 @@
                                      [:example (o :example-cases)]]))
                     [:enumeration (search:phase (walk:sources (o :depth)))]
                     [:pairs
-                     (search:phase (pairs:sources g (o :seed) (o :trials)))]
+                     (search:phase (pairs:sources g (o :seed) (o :pairs)))]
                     [:random
                      (search:phase (random:sources (o :seed) (o :trials))
                                    :trials (o :trials) :skips (o :skips)
@@ -62,20 +62,20 @@
                            :flaky (not (case:same? again s))}))))))
 
   (defn run [g prop &keys given]
-    "Test PROP on every case at :depth, then on at most :trials cases that hold
+    "Test PROP on every case at :depth, then on at most :pairs cases that hold
      pairs of edges, then on random cases until :trials of them do not skip,
-     both from :seed, and shrink the first case that fails, running at most :shrinks
-     candidates. Give up when :skips random cases
-     skip. Given :choices, test the one case whose draws answer :choices
-     instead. Given :examples, first test the case of each example value.
-     Given :explain, vary each part of the shrunk case that many times at
-     random and once to its simplest value, and name each part whose value
-     does not matter as :free. Replay the shrunk case once more, and report
-     as :flaky whether it was another failure or none. Given :deny, run each
-     case's generator and property in a fiber that withholds that set of
-     capabilities.
-     The defaults are depth 4, 100 trials, the seed the setting :seed holds
-     or 0, 10 * trials skips, 1000 shrinks and no explanation."
+     both from :seed, and shrink the first case that fails, running at most
+     :shrinks candidates. Give up when :skips random cases skip. Given
+     :choices, test the one case whose draws answer :choices instead. Given
+     :examples, first test the case of each example value. Given :explain, vary
+     each part of the shrunk case that many times at random and once to its
+     simplest value, and name each part whose value does not matter as :free.
+     Replay the shrunk case once more, and report as :flaky whether it was
+     another failure or none. Given :deny, run each case's generator and
+     property in a fiber that withholds that set of capabilities.
+     The defaults are depth 4, 100 trials, as many pairs as trials, the seed
+     the setting :seed holds or 0, 10 * trials skips, 1000 shrinks and no
+     explanation."
     (run-with g prop (options:options "run" g prop given)))
 
   (defn check-assert [g prop &keys given]

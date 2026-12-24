@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-23
+; audited: 2026-12-24
 ;; The options `run` and `assert` take: each default, the checks that refuse a bad option, and the case of each example.
 ;; docs/stdlib/check/arguments.md
 ;; docs/stdlib/check/examples.md
@@ -8,7 +8,8 @@
 (fn [&named errors reflect settings]
   (def defaults {:depth 4 :trials 100 :shrinks 1000 :explain 0})
   (def known
-    |:depth :trials :seed :skips :shrinks :choices :examples :explain :deny|)
+    |:depth :pairs :trials :seed :skips :shrinks :choices :examples :explain
+     :deny|)
 
   (defn deny? [v]
     "Whether V is a set that fiber/new takes as its :deny."
@@ -24,8 +25,8 @@
   (defn options [what g prop given]
     "The options GIVEN to WHAT, each one GIVEN lacks or holds as nil at its
      default. :seed defaults to the seed the setting :seed holds, or 0 when it
-     holds nil, and a :seed in GIVEN reads no setting. :skips defaults to
-     10 * :trials, and :choices and :deny to nil.
+     holds nil, and a :seed in GIVEN reads no setting. :pairs defaults to
+     :trials, :skips to 10 * :trials, and :choices and :deny to nil.
      :example-cases holds the choices of the case of each value of :examples.
      Raise :argument-error when the generator G or the property PROP is not a
      function, for an option WHAT does not take, for a bad value, or for an
@@ -52,12 +53,11 @@
       (errors:expect (or (nil? (o :deny)) (deny? (o :deny))) what
                      ":deny to be a set that fiber/new takes as its :deny"
                      (o :deny))
-      (each k in [:depth :trials :shrinks :explain :skips]
-        (unless (and (= k :skips) (nil? (o k)))
-          (errors:expect-count what (string ":" k) (o k))))
-      (put (if (nil? (o :skips))
-             (put o :skips (* 10 (o :trials)))
-             o)
+      ; Only :pairs and :skips can be nil here. Their defaults come from
+      ; :trials, so this checks it first.
+      (each k in [:depth :pairs :trials :shrinks :explain :skips]
+        (unless (nil? (o k)) (errors:expect-count what (string ":" k) (o k))))
+      (put (merge {:pairs (o :trials) :skips (* 10 (o :trials))} o)
            :example-cases (map (fn [v] (case-of what g v)) (or (o :examples) [])))))
 
   {:options options})
