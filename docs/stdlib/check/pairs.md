@@ -44,10 +44,11 @@ different cases are the same draw when as many draws came before each, and their
 bounds and edges are equal.
 
 A draw can depend on the choices before it, so no list of the draws exists
-before a case runs. The phase runs the generator alone to find them. It aims
-first at each edge of each draw it found, and then at each pair no tested case
-held, in an order the seed decides. Each case it aims also answers its other
-draws with the edges that make the most new pairs. So one case holds many pairs,
+before a case runs. The phase runs the generator alone to find them, and its
+first run answers 0 to every draw. It then aims first at each edge of each draw
+it found, and then at each pair no tested case held, in an order the seed
+decides. Each case it aims also answers its other draws with the edges that make
+the most new pairs. So one case holds many pairs,
 and 16 integers need a few tens of cases where one case for each pair would take
 hundreds.
 
@@ -114,8 +115,8 @@ A failing case shrinks and replays as any other does.
 ## Cases that skip, and draws of the property
 
 A case whose generator skips is not tested, and its pairs count as not held. The
-phase tries a pair once more with every other draw as it was in the case that
-showed it, and then leaves it. A case that the property skips counts toward
+phase tries a pair once more as a replay of the first case that had both draws,
+with the two edges in place, and then leaves it. A case that the property skips counts toward
 `:skipped`, but never toward `:skips`, and its pairs count as held.
 
 The property can draw too, through a [generated function](functions.md). The
