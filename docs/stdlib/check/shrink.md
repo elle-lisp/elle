@@ -14,6 +14,29 @@ A sequence is simpler when it holds fewer choices, or as many and a smaller one
 at the first choice that differs. Each draw counts as one, whatever its bound.
 The shrinker runs a candidate only when it is simpler than the case it keeps.
 
+## A candidate runs once
+
+Two steps can propose one sequence, and so can one step at two draws: deleting
+either of two equal elements leaves the same array. The shrinker runs each
+sequence at most once. A candidate it rejected stays rejected, because the case
+it keeps is always the same failure and only gets simpler. When the property is
+[flaky](flaky.md), a second run could answer otherwise, and there is none.
+
+A repeat does not count towards the cap. Here the deletion of each of five equal
+elements makes one sequence, so a cap of 1 is enough:
+
+```lisp
+(def check ((import "std/check")))
+(def five (check:array-of (check:bool) 5 :min 5))
+(var calls 0)
+(defn never [_]
+  (assign calls (+ calls 1))
+  false)
+(def r (check:run five never :shrinks 1))
+(assert (= [true 3] [(r :minimal) calls])
+        "the first case, one candidate, and the shrunk case again")
+```
+
 ## The steps
 
 | Step | What the shrinker changes |
@@ -30,6 +53,7 @@ The shrinker runs a candidate only when it is simpler than the case it keeps.
 | Lower two choices | the choices of one draw and a later one, each less one amount |
 | Move between choices | an even amount from the choice of one draw to the choice of a later draw of the same bound; the later choice stops at the bound less one |
 | Lower a choice | the choice of one draw, to a smaller one |
+| Lower at a ratio | the choices of one draw and a later one, both lowered while the numbers they name keep their ratio |
 | Lower and delete | the choice of one draw, `k` less, with `k` consecutive later draws deleted; or that choice 1 less, with the draws of one later generator call deleted |
 | Merge elements | two neighboring elements of an array whose elements are each one draw, made one element whose choice is the sum of both choices, or that sum plus 1; the array's length is chosen one less |
 
@@ -41,9 +65,15 @@ between a positive and a negative value across 0. An even amount keeps the sign
 of both values. The later choice stops at its bound less one, which names the
 last value of its draw.
 
+The shrinker does not know which number a choice names, so lowering at a ratio
+reads both choices in each way that `check:int` names one: from 0, from 1, and
+across 0, where it keeps both signs. It takes a pair whose ratio in lowest terms
+is `p:q`, with `p` and `q` different and at most 16. Two numbers that have no
+relation rarely reduce so far.
+
 Lowering and deleting tries each `k` at each later place, so a long case has many
-candidates. That step and the merge therefore run last, at a case that every
-other step leaves as it is. When one of them keeps a candidate, every step runs
+candidates. That step, the merge and lowering at a ratio therefore run last, at a
+case that every other step leaves as it is. When one of them keeps a candidate, every step runs
 again.
 
 ## The cap
@@ -54,8 +84,9 @@ The shrinker runs at most `m` candidates, given as `:shrinks m`, and `m` is
 
 Unless the cap stopped the shrinker, no one step gives a simpler sequence that
 is that failure. A lowered choice is then the choice less 1 or 0, and two
-choices lowered together are each less 1 or each less the smaller. A move is
-then an amount of 2.
+choices lowered together are each less 1 or each less the smaller. The numbers
+`p * s` and `q * s`, lowered at their ratio, are then those of `s` less 1 or of 0.
+A move is then an amount of 2.
 
 A cap of 0 keeps the replayed case. The swap moves the 5 behind the zeros,
 because zeros first make simpler choices. A draw counts as one, so one wide
@@ -101,6 +132,21 @@ once. Lowering either one alone passes:
 (defn not-one-apart? [[a b]] (or (< a 10) (not (= 1 (- a b)))))
 (def apart (check:run pair not-one-apart? :choices [500 499]))
 (assert (= [10 9] (apart :value)))
+```
+
+Two values can also keep a ratio, and then no one amount lowers both. The step
+finds the ratio in the values themselves:
+
+```lisp
+(def check ((import "std/check")))
+(defn shrunk [n fails? v]
+  (get (check:run (check:tuple n n) (fn [p] (not (fails? p)))
+                  :examples [v] :depth 0) :value))
+(defn twice? [[a b]] (and (>= a 10) (= a (* 2 b))))
+(assert (= [10 5] (shrunk (check:int 0 5000) twice? [2000 1000])))
+(assert (= [10 5] (shrunk (check:int 1 5000) twice? [2000 1000])))
+(defn opposite? [[a b]] (and (<= a -10) (= a (* -2 b))))
+(assert (= [-10 5] (shrunk (check:int -5000 5000) opposite? [-2000 1000])))
 ```
 
 A case that fails only while one value falls as the other rises shrinks by a

@@ -47,6 +47,13 @@
     "RECORD's form with C as the choice of draw I."
     (spliced (of record) i (+ i 1) [c]))
 
+  (defn with-pair [record i a j b]
+    "RECORD's form with A as the choice of draw I and B as that of draw J."
+    (let [all (thaw (of record))]
+      (put all i a)
+      (put all j b)
+      (freeze all)))
+
   (defn lowered [record is k]
     "RECORD's form with the choice of each draw in IS less K."
     (let [all (thaw (of record))]
@@ -155,6 +162,7 @@
    :of-choices of-choices
    :deletions deletions
    :with-choice with-choice
+   :with-pair with-pair
    :lowered lowered
    :lowered-without lowered-without
    :without-elements without-elements

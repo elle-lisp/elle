@@ -65,12 +65,14 @@
 (assert (= 9 (yields-of (fn [] (check:run g (fn [n] (< n 17)) :choices [1000]))))
         "a round that shrinks the case runs the sweeps again")
 
-; Each deletion of a run of the 45 elements passes, so the first sweep runs
-; a thousand candidates, and the cap stops the shrinker inside it.
+; Each deletion of a run of the 45 elements passes, and leaves another
+; sequence because the elements differ. So the first sweep runs a thousand
+; candidates, and the cap stops the shrinker inside it.
 (assert (= 3
            (yields-of (fn []
-                        (check:run (check:array-of (check:bool) 45)
-                                   (fn [xs] (< (length xs) 45)) :choices [45]))))
+                        (check:run (check:array-of g 45)
+                                   (fn [xs] (< (length xs) 45))
+                                   :choices [45 ...(range 1 46)]))))
         "a sweep of a thousand candidates yields once")
 
 ; ── the explanation yields before each part ───────────────────────────

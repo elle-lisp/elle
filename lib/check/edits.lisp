@@ -123,9 +123,56 @@
                               (when (< c (a :bound))
                                 (attempt (form:merged-elements record i j c)))))))))))
 
+  (def largest-part 16)
+
+  ; The ways check:int names a number by its choice: from 0, from 1, and
+  ; across 0, where a positive number has an odd choice. Each holds the size
+  ; of the number a choice names, and the choice that names a size with the
+  ; sign the choice C has.
+  (def readings
+    [{:size (fn [c] c) :choice (fn [_ size] size)}
+     {:size (fn [c] (+ c 1)) :choice (fn [_ size] (max 0 (- size 1)))}
+     {:size (fn [c] (bit/shr (+ c 1) 1))
+      :choice (fn [c size]
+                (if (odd? c)
+                  (max 0 (- (* 2 size) 1))
+                  (* 2 size)))}])
+
+  (defn divisor [a b]
+    "The greatest common divisor of A and B."
+    (if (= b 0) a (divisor b (rem a b))))
+
+  (defn at-ratio [a b {:size size :choice choice}]
+    "The scale of the sizes that A and B, two choices above 0, name in one
+     reading, and a function of a smaller scale that answers their choices at
+     it. Nil when their ratio in lowest terms is 1:1, or has a part past
+     LARGEST-PART."
+    (let [scale (divisor (size a) (size b))
+          p (/ (size a) scale)
+          q (/ (size b) scale)]
+      (when (and (not (= p q)) (<= (max p q) largest-part))
+        [scale (fn [s] [(choice a (* p s)) (choice b (* q s))])])))
+
+  (defn lower-ratio [record i d search least attempt]
+    "Lower D's choice and a later draw's choice while the numbers they name
+     keep their ratio, the first later draw first."
+    (let [a (d :choice)]
+      (defn with-draw [j]
+        (let [b ((source:draw-at record j) :choice)]
+          (defn in-reading [reading]
+            (when-let [[scale choices-at] (at-ratio a b reading)]
+              (least scale
+                     (fn [s]
+                       (let [[a b] (choices-at s)]
+                         (attempt (form:with-pair record i a j b)))))))
+          (when (> b 0) (search readings in-reading))))
+      (when (> a 0)
+        (search (range (+ i 1) (source:draw-count record)) with-draw))))
+
   {:combine-elements combine-elements
    :sort-elements sort-elements
    :swap-calls swap-calls
    :hoist hoist
+   :lower-ratio lower-ratio
    :lower-and-delete lower-and-delete
    :merge-elements merge-elements})

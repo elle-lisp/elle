@@ -1,6 +1,6 @@
 # The time of a run
 
-<!-- audited: 2026-12-21 -->
+<!-- audited: 2026-12-23 -->
 
 No option bounds the time of a run: a run yields to the scheduler at fixed places, so a timer around it ends it there.
 
@@ -43,9 +43,9 @@ and never from the count of its cases or candidates. A fiber whose mask holds
         "the examples, the enumeration and the random cases")
 (assert (= 2 (yields-of (fn [] (check:run g int? :trials 10 :examples []))))
         "no phase of examples when there is none")
-(def bools (check:array-of (check:bool) 45))
-(assert (= 3 (yields-of (fn [] (check:run bools (fn [xs] (< (length xs) 45))
-                                          :choices [45]))))
+(def many (check:array-of (check:int 0 99) 45))
+(assert (= 3 (yields-of (fn [] (check:run many (fn [xs] (< (length xs) 45))
+                                          :choices [45 ...(range 1 46)]))))
         "the replay, one sweep of a thousand candidates, and the shrunk case")
 ```
 
