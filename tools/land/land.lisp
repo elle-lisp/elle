@@ -1,7 +1,7 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# The steps of tools/land in order: read, refuse, cut, replay, QA, push, queue, and watch, for one pull request or a stack.
-# tools/land/overview.md
+(elle/epoch 22)
+; audited: 2026-12-24
+; The steps of tools/land in order: read, refuse, cut, replay, QA, push, queue, and watch, for one pull request or a stack.
+; tools/land/overview.md
 
 (fn []
   (def usage
@@ -46,17 +46,19 @@
     (error {:error :land-refusal :message message}))
 
   (defn say [& parts]
-    (eprintln "land: " ;parts))
+    (eprintln "land: " ...parts))
 
   (defn cut-of [gh repo p]
-    "The commit the pull request P's own commits follow, and whether P must be
+    "The commits the pull request P's own commits follow, and whether P must be
      retargeted to main, as [cut retarget?]."
     (let [n (get p :number)
           base (get p :base)
           landed (fn [head] (last (gh:on-head head "MERGED")))]
       (if (= base "main")
         (let [was (when (get p :previous-base) (landed (get p :previous-base)))]
-          [(if was (get was :oid) (repo:merge-base (get p :oid))) false])
+          [(if was
+             (get was :heads)
+             [(repo:merge-base (get p :oid))]) false])
         (let [open (gh:on-head base "OPEN")]
           (unless (empty? open)
             (refuse (string "#" n " is based on #" (get (last open) :number)
@@ -65,7 +67,7 @@
             (unless was
               (refuse (string "#" n "'s base " base
                               " is neither main nor a pull request")))
-            [(get was :oid) true])))))
+            [(get was :heads) true])))))
 
   (defn land-one [o gh repo n]
     "Land pull request N: every check, then the replay, QA, the push and the queue."

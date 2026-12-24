@@ -1,11 +1,11 @@
-(elle/epoch 19)
-# audited: 2026-11-29
-# What tools/land asks GitHub and tells it: a pull request, the pull requests on a head, a retarget and a queue.
-# tools/land/overview.md
-#
-# Each read is a GraphQL query with an operation name, so a stand-in client can
-# answer it by name. The client runs in the checkout, where `gh` reads which
-# repository {owner} and {repo} name.
+(elle/epoch 22)
+; audited: 2026-12-24
+; What tools/land asks GitHub and tells it: a pull request, the pull requests on a head, a retarget and a queue.
+; tools/land/overview.md
+;
+; Each read is a GraphQL query with an operation name, so a stand-in client can
+; answer it by name. The client runs in the checkout, where `gh` reads which
+; repository {owner} and {repo} name.
 
 (fn [gh root]
   (def pull-query
@@ -27,7 +27,11 @@
                        $states: [PullRequestState!]) {
   repository(owner: $owner, name: $name) {
     pullRequests(headRefName: $head, states: $states, last: 5) {
-      nodes { number state headRefName headRefOid baseRefName } } } }")
+      nodes { number state headRefName headRefOid baseRefName
+              forcePushes: timelineItems(itemTypes: [HEAD_REF_FORCE_PUSHED_EVENT],
+                                         last: 100) {
+                nodes { ... on HeadRefForcePushedEvent {
+                          beforeCommit { oid } } } } } } } }")
 
   (defn dig [v path]
     "The value at PATH under V, or nil where a step meets nil: a GraphQL answer
@@ -76,11 +80,14 @@
 
   (defn on-head [head state]
     "The pull requests whose head is HEAD in STATE (OPEN or MERGED), newest last,
-     each as {:number :oid :base}."
+     each as {:number :heads}: the last commit HEAD named for it, and the one
+     before each force push that GitHub still keeps."
     (map (fn [p]
            {:number (get p :number)
-            :oid (get p :headRefOid)
-            :base (get p :baseRefName)})
+            :heads (filter (fn [oid] (not (nil? oid)))
+                           [(get p :headRefOid)
+                            ...(map (fn [e] (dig e [:beforeCommit :oid]))
+                                    (dig p [:forcePushes :nodes]))])})
          (dig (graphql head-query
                        ["-f" (string "head=" head) "-f" (string "states=" state)])
               [:repository :pullRequests :nodes])))

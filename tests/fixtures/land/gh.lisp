@@ -1,17 +1,19 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# A stand-in for the GitHub client tools/land runs: it answers from a JSON state file, logs each call, and merges in a bare repository.
-# tools/land/overview.md
-#
-#   elle tests/fixtures/land/gh.lisp STATE ARGS...
-#
-# STATE holds {:origin :log :prs}. Each pull request carries its number, state,
-# head, base, labels, mergeable, checks, and :on-queue, which says what a queue
-# does with it: "merge", "dequeue", "conflict", "enter", or "wait". A pull
-# request that enters the queue loses its auto-merge, as on GitHub, and merges
-# at the second read that follows. An open pull request's head commit is the
-# tip of its head branch in the bare repository, unless it carries :oid, which
-# stands for GitHub not yet having read a push.
+(elle/epoch 22)
+; audited: 2026-12-24
+; A stand-in for the GitHub client tools/land runs: it answers from a JSON state file, logs each call, and merges in a bare repository.
+; tools/land/overview.md
+;
+;   elle tests/fixtures/land/gh.lisp STATE ARGS...
+;
+; STATE holds {:origin :log :prs}. Each pull request carries its number, state,
+; head, base, labels, mergeable, checks, and :on-queue, which says what a queue
+; does with it: "merge", "dequeue", "conflict", "enter", or "wait". A pull
+; request that enters the queue loses its auto-merge, as on GitHub, and merges
+; at the second read that follows. An open pull request's head commit is the
+; tip of its head branch in the bare repository, unless it carries :oid, which
+; stands for GitHub not yet having read a push. A merged pull request carries
+; :final-head, and in :old-heads the commits its head branch named before a
+; force push. A merge here reads both from the bare repository's reflog.
 
 (def args (->array (sys/args)))
 (def state-path (get args 0))
@@ -52,7 +54,9 @@
                                                             :checks "SUCCESS")}}}]}
    :timelineItems {:nodes (if (get pr :previous-base)
                             [{:previousRefName (get pr :previous-base)}]
-                            [])}})
+                            [])}
+   :forcePushes {:nodes (map (fn [oid] {:beforeCommit (when oid {:oid oid})})
+                             (get pr :old-heads []))}})
 
 (defn field [name]
   "The value of the -F or -f field NAME=VALUE among the words, or nil."
@@ -80,6 +84,9 @@
    retarget the pull requests based on its head."
   (let [head (get pr :head)
         oid (head-oid pr)
+        old (filter (fn [was] (not (= was oid)))
+                    (string/split (git "reflog" "show" "--format=%H"
+                                       (string "refs/heads/" head)) "\n"))
         tree (git "rev-parse" (string oid "^{tree}"))
         main (git "rev-parse" "refs/heads/main")
         squash (git "commit-tree" tree "-p" main "-m"
@@ -92,6 +99,7 @@
                      (merge p
                             {:state "MERGED"
                              :final-head oid
+                             :old-heads old
                              :auto false
                              :queue nil})
                    (and (= (get p :base) head) (= (get p :state) "OPEN"))

@@ -1,25 +1,17 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# tools/land replays a pull request's own commits onto the main it lands on, then runs QA, pushes and queues it.
-# tests/cli/overview.md
-# tools/land/overview.md
+(elle/epoch 22)
+; audited: 2026-12-24
+; tools/land replays a pull request's own commits onto the main it lands on, then runs QA, pushes and queues it.
+; tests/cli/overview.md
+; tools/land/overview.md
 
 (include-file "../runner/lib/harness.lisp")
 (include-file "lib/land.lisp")
 
 (defn after-the-base-landed [root name base-branch-kept?]
   "A base pull request #6 of two commits merged by squash, and #7 stacked on
-   it: the landing. The base's second commit rewrites its first's line, so its
-   first commit conflicts with the squash."
+   it: the landing."
   (let [l (landing root name)]
-    (clone-branch l "base-branch" "main")
-    (clone-commit l [["base.txt" "one\n"]] "base: one")
-    (let [base (clone-commit l [["base.txt" "two\n"]] "base: two")]
-      (clone-push l "base-branch")
-      (clone-branch l "kid" "base-branch")
-      (clone-commit l [["kid.txt" "kid\n"]] "kid: one")
-      (clone-push l "kid")
-      (clone-checkout l "main")
+    (let [base (clone-stack l)]
       (origin-squash l base)
       (let [kid (if base-branch-kept?
                   (pr 7 "kid" "base-branch" ["bugfix"])
@@ -31,9 +23,29 @@
                      {:state "MERGED" :final-head base}) kid])))
     l))
 
+(defn after-a-rebuilt-base-landed [root name old-heads]
+  "The same stack, but #6 was rebuilt on a main that moved before it merged,
+   and #7 still sits on the old commits: the landing. OLD-HEADS maps the head
+   of #6 before the rebuild to the heads GitHub names for it."
+  (let [l (landing root name)]
+    (let [old (clone-stack l)]
+      (main-moves l)
+      (clone-git l ["rebase" "-q" "main" "base-branch"])
+      (clone-push l "base-branch")
+      (clone-checkout l "main")
+      (let [final (clone-git l ["rev-parse" "base-branch"])]
+        (origin-squash l final)
+        (gh-prs l
+                [(pr 6 "base-branch" "main" ["bugfix"]
+                     {:state "MERGED"
+                      :final-head final
+                      :old-heads (old-heads old)})
+                 (pr 7 "kid" "main" ["bugfix"] {:previous-base "base-branch"})])))
+    l))
+
 (with-temp-dir dir
-  # The counter-factual: a tool that pushed the branch as it stood queued a
-  # branch two commits behind main, and QA had read neither.
+  ; The counter-factual: a tool that pushed the branch as it stood queued a
+  ; branch two commits behind main, and QA had read neither.
   (eprintln "scenario: the pull request's own commits land on the main that moved")
   (let [l (landing dir "replay")]
     (clone-branch l "feat" "main")
@@ -55,20 +67,37 @@
       (assert (= (clone-git l ["rev-parse" "--abbrev-ref" "HEAD"]) "main")
               "the clone is back on the branch the tool started on")))
 
-  # GitHub deletes the base branch and retargets #7 to main, and the squash
-  # holds none of the base's commits. The counter-factual: a tool that replayed
-  # every commit main lacks replayed `base: one` onto its own squash, where it
-  # conflicts with `base: two`. A base of one commit replays empty there, and
-  # the tool skips an empty commit, so that base hides the wrong cut.
-  (eprintln "scenario: after the base lands, the cut is the base pull request's final head")
+  ; GitHub deletes the base branch and retargets #7 to main, and the squash
+  ; holds none of the base's commits. The counter-factual: a tool that replayed
+  ; every commit main lacks replayed `base: one` onto its own squash, where it
+  ; conflicts with `base: two`. A base of one commit replays empty there, and
+  ; the tool skips an empty commit, so that base hides the wrong cut.
+  (eprintln "scenario: after the base lands, the stacked pull request replays its own commits alone")
   (let [l (after-the-base-landed dir "cut" false)]
     (landed (land l ["7"]))
     (origin-holds l "kid" "kid: one"))
 
-  # #7 was rebased onto main by hand after its base landed, so the base's final
-  # head is no longer under it, and main's squash sits between the two. Then
-  # main moved on and rewrote the base's file. The counter-factual: the tool
-  # replayed that squash onto main, where it conflicts with the rewrite.
+  ; The counter-factual: the tool cut #7 at the final head of #6 alone. That
+  ; head is not under #7, so the tool replayed `base: one` too, and it
+  ; conflicts with the squash.
+  (eprintln "scenario: a base rebuilt before it landed is cut at its old head")
+  (let [l (after-a-rebuilt-base-landed dir "rebuilt" (fn [old] [old]))]
+    (landed (land l ["7"]))
+    (origin-holds l "kid" "kid: one"))
+
+  ; GitHub names a head this clone never fetched, and answers null for one it
+  ; no longer keeps. The counter-factual: git refuses a commit it does not
+  ; hold, and the landing stopped there.
+  (eprintln "scenario: an old head the clone does not hold is passed over")
+  (let [absent "0123456789abcdef0123456789abcdef01234567"
+        l (after-a-rebuilt-base-landed dir "absent" (fn [old] [absent nil old]))]
+    (landed (land l ["7"]))
+    (origin-holds l "kid" "kid: one"))
+
+  ; #7 was rebased onto main by hand after its base landed, so the base's final
+  ; head is no longer under it, and main's squash sits between the two. Then
+  ; main moved on and rewrote the base's file. The counter-factual: the tool
+  ; replayed that squash onto main, where it conflicts with the rewrite.
   (eprintln "scenario: a pull request already rebased onto main replays only its own commits")
   (let [l (after-the-base-landed dir "rebased" false)]
     (clone-git l ["fetch" "-q" "origin"])
@@ -81,9 +110,9 @@
     (landed (land l ["7"]))
     (origin-holds l "kid" "kid: one"))
 
-  # Main made the change of the pull request's first commit in a commit of its
-  # own. The counter-factual: the replayed first commit changes nothing, and
-  # committing it stopped the landing.
+  ; Main made the change of the pull request's first commit in a commit of its
+  ; own. The counter-factual: the replayed first commit changes nothing, and
+  ; committing it stopped the landing.
   (eprintln "scenario: a commit whose change main already holds replays empty and is skipped")
   (let [l (landing dir "empty")]
     (clone-branch l "feat" "main")
@@ -97,8 +126,8 @@
     (landed (land l ["7"]))
     (origin-holds l "feat" "feat: two"))
 
-  # The counter-factual: the tool queued #7 against a base that had landed, and
-  # the queue never took it.
+  ; The counter-factual: the tool queued #7 against a base that had landed, and
+  ; the queue never took it.
   (eprintln "scenario: a pull request whose base landed is retargeted to main")
   (let [l (after-the-base-landed dir "retarget" true)]
     (landed (land l ["7"]))
@@ -106,11 +135,11 @@
     (assert (string/contains? (gh-log l) "pr edit 7 --base main")
             (string "the pull request is retargeted: " (gh-log l))))
 
-  # The trap: a commit starts git's automatic maintenance in the background,
-  # and its `rerere gc` holds the lock the next replayed commit takes. This
-  # clone runs a commit-graph task in the foreground at every maintenance run,
-  # so a run leaves a file behind. The counter-factual: a replay whose git
-  # commands ran maintenance wrote that file.
+  ; The trap: a commit starts git's automatic maintenance in the background,
+  ; and its `rerere gc` holds the lock the next replayed commit takes. This
+  ; clone runs a commit-graph task in the foreground at every maintenance run,
+  ; so a run leaves a file behind. The counter-factual: a replay whose git
+  ; commands ran maintenance wrote that file.
   (eprintln "scenario: a replay starts no git maintenance")
   (let [l (landing dir "maintenance")]
     (clone-branch l "feat" "main")

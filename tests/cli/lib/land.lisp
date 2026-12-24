@@ -1,28 +1,28 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# A scratch landing for the tests of tools/land: a bare origin, a clone to land from, and a stand-in GitHub client.
-# tests/cli/overview.md
-# tools/land/overview.md
-#
-# Splice this after the runner's harness, whose `elle` and env-without it
-# reads. Main is seeded with a ledger of two rows and a Makefile whose `qa`
-# records the base it was given in qa.log beside the clone, and fails while
-# the tree holds a file named qa-fails. The stand-in is
-# tests/fixtures/land/gh.lisp, reached through a wrapper script, because the
-# tool runs its client as one program.
+(elle/epoch 22)
+; audited: 2026-12-24
+; A scratch landing for the tests of tools/land: a bare origin, a clone to land from, and a stand-in GitHub client.
+; tests/cli/overview.md
+; tools/land/overview.md
+;
+; Splice this after the runner's harness, whose `elle` and env-without it
+; reads. Main is seeded with a ledger of two rows and a Makefile whose `qa`
+; records the base it was given in qa.log beside the clone, and fails while
+; the tree holds a file named qa-fails. The stand-in is
+; tests/fixtures/land/gh.lisp, reached through a wrapper script, because the
+; tool runs its client as one program.
 
 (def land-root (path/cwd))
 (def land-tool (path/join land-root "tools/land/main.lisp"))
 (def gh-fixture (path/join land-root "tests/fixtures/land/gh.lisp"))
 
-# The seeded ledger: rows `a` and `c`, so a row `b` has a place between.
+; The seeded ledger: rows `a` and `c`, so a row `b` has a place between.
 (def ledger-file "tests/ledger/residue-1.lisp")
 
 (def qa-makefile
   "qa:\n\t@echo \"$(BASE)\" >> ../qa.log\n\t@test ! -e qa-fails\n")
 
-# Git, make and the tool see neither the caller's git configuration nor a
-# repository or a make the test itself runs inside.
+; Git, make and the tool see neither the caller's git configuration nor a
+; repository or a make the test itself runs inside.
 (def land-env
   (-> (env-without "GIT_DIR" "GIT_INDEX_FILE" "GIT_WORK_TREE" "MAKEFLAGS"
                    "MFLAGS" "MAKELEVEL")
@@ -48,7 +48,7 @@
   "Git ARGS in DIR, which must succeed: its stdout, trimmed."
   (let [r (subprocess/system "git"
                              ["-c" "user.name=land" "-c"
-                              "user.email=land@example.invalid" ;args]
+                              "user.email=land@example.invalid" ...args]
                              {:env land-env :cwd dir})]
     (assert (= r:exit 0) (string "git " args " failed: " r:stderr))
     (string/trim r:stdout)))
@@ -81,6 +81,25 @@
 (defn clone-push [l branch]
   "Push the clone's BRANCH to the same name on origin."
   (clone-git l ["push" "-q" "-f" "origin" (string branch ":" branch)]))
+
+(defn clone-stack [l]
+  "Push `base-branch`, two commits over main, and `kid`, one commit on it, and
+   check out main: the base's head. The base's second commit rewrites its
+   first's line, so its first commit conflicts with a squash of both."
+  (clone-branch l "base-branch" "main")
+  (clone-commit l [["base.txt" "one\n"]] "base: one")
+  (let [base (clone-commit l [["base.txt" "two\n"]] "base: two")]
+    (clone-push l "base-branch")
+    (clone-branch l "kid" "base-branch")
+    (clone-commit l [["kid.txt" "kid\n"]] "kid: one")
+    (clone-push l "kid")
+    (clone-checkout l "main")
+    base))
+
+(defn main-moves [l]
+  "Push one more commit to main, from a clone that is on main."
+  (clone-commit l [["main.txt" "main\n"]] "main: moves on")
+  (clone-push l "main"))
 
 (defn origin-refuses-pushes [l]
   "Make origin refuse every push from here on, as GitHub refuses a push to the
@@ -132,6 +151,9 @@
            :state (path/join dir "state.json")}]
     (file/mkdir-all dir)
     (git-in dir ["init" "-q" "--bare" "-b" "main" "origin.git"])
+    ; A bare repository keeps no reflog unless it is told to, and the stand-in
+    ; client reads a branch's old heads from it.
+    (git-in dir ["-C" "origin.git" "config" "core.logAllRefUpdates" "true"])
     (git-in dir ["clone" "-q" "origin.git" "work"])
     (clone-commit l
                   [["Makefile" qa-makefile]
@@ -149,7 +171,7 @@
   "The tool, landing from the clone through the stand-in client: what it left."
   (let [r (subprocess/system elle
                              [land-tool "--root" l:work "--gh" l:gh "--poll" "0"
-                              ;args] {:env land-env :cwd land-root})]
+                              ...args] {:env land-env :cwd land-root})]
     {:exit r:exit :out r:stdout :err r:stderr}))
 
 (defn gh-log [l]

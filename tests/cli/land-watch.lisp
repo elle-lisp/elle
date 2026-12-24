@@ -1,8 +1,8 @@
-(elle/epoch 19)
-# audited: 2026-11-29
-# tools/land --watch waits until a pull request merges or falls off its way, and --stack lands a stack bottom-up.
-# tests/cli/overview.md
-# tools/land/overview.md
+(elle/epoch 22)
+; audited: 2026-12-24
+; tools/land --watch waits until a pull request merges or falls off its way, and --stack lands a stack bottom-up.
+; tests/cli/overview.md
+; tools/land/overview.md
 
 (include-file "../runner/lib/harness.lisp")
 (include-file "lib/land.lisp")
@@ -24,25 +24,25 @@
     (assert (= (origin-git l ["log" "-1" "--format=%s" "main"]) "squash #7")
             "main holds the squash of #7"))
 
-  # Entering the queue clears auto-merge. The counter-factual: a watch that
-  # read a missing auto-merge alone as a dequeue exited 1 on a pull request the
-  # queue then merged.
+  ; Entering the queue clears auto-merge. The counter-factual: a watch that
+  ; read a missing auto-merge alone as a dequeue exited 1 on a pull request the
+  ; queue then merged.
   (eprintln "scenario: the watch waits while the queue holds the pull request")
   (let [l (queued dir "enter" "enter")]
     (landed (land l ["--watch" "7"]))
     (assert (= (origin-git l ["log" "-1" "--format=%s" "main"]) "squash #7")
             "main holds the squash of #7"))
 
-  # The counter-factual: a watch that waited on a pull request no queue held
-  # never ends.
+  ; The counter-factual: a watch that waited on a pull request no queue held
+  ; never ends.
   (eprintln "scenario: the watch exits 1 when the pull request leaves the queue")
   (refused (land (queued dir "dequeue" "dequeue") ["--watch" "7"]) "#7")
 
   (eprintln "scenario: the watch exits 1 when the pull request conflicts")
   (refused (land (queued dir "conflict" "conflict") ["--watch" "7"]) "#7")
 
-  # The counter-factual: each layer landed by hand, its cut copied from a note,
-  # and the second layer replayed its base's commits over the base's squash.
+  ; The counter-factual: each layer landed by hand, its cut copied from a note,
+  ; and the second layer replayed its base's commits over the base's squash.
   (eprintln "scenario: a stack lands bottom-up")
   (let [l (landing dir "stack")
         merge {:on-queue "merge"}]
@@ -67,6 +67,25 @@
           six (string/find log "pr merge 6")
           seven (string/find log "pr merge 7")]
       (assert (and six seven (< six seven))
-              (string "the base is queued before the pull request on it: " log)))))
+              (string "the base is queued before the pull request on it: " log))))
+
+  ; Main moves after the stack was cut, so landing #6 rebuilds its commits, and
+  ; #7 still sits on the old ones. The counter-factual: the tool cut #7 at the
+  ; final head of #6 alone, and replayed `base: one` onto the squash that holds
+  ; `base: two`. The base above has one commit, which replays empty there, so
+  ; that scenario hides the wrong cut.
+  (eprintln "scenario: a stack whose base the tool rebuilt lands bottom-up")
+  (let [l (landing dir "rebuilt-stack")
+        merge {:on-queue "merge"}]
+    (clone-stack l)
+    (main-moves l)
+    (gh-prs l
+            [(pr 6 "base-branch" "main" ["bugfix"] merge)
+             (pr 7 "kid" "base-branch" ["bugfix"] merge)])
+    (landed (land l ["--stack" "7"]))
+    (assert (= (origin-git l ["log" "--reverse" "--format=%s" "-2" "main"])
+               "squash #6\nsquash #7") "main holds both squashes in order")
+    (assert (= (origin-git l ["show" "main:base.txt"]) "two")
+            "main holds the base's last commit")))
 
 (eprintln "all land watch scenarios passed")

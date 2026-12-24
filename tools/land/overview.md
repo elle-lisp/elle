@@ -1,6 +1,6 @@
 # Landing a pull request
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-24 -->
 
 `make land PR=N` rebuilds a pull request on main, runs QA on it, pushes it, and queues it, in one order every time.
 
@@ -34,8 +34,13 @@ A pull request whose base is `main` owns every commit on its head that main
 does not hold. A pull request stacked on another owns the commits after the
 base branch's tip. When the base lands, GitHub deletes the base branch and
 retargets the stacked pull request to `main`. The squash commit holds none of
-the base's commits, so main no longer tells them apart. Then the cut is the
-final head of the pull request that merged the base, which GitHub keeps.
+the base's commits, so main no longer tells them apart. Then the cut is every
+head that the base's pull request had, which GitHub keeps.
+
+Those heads are the final one and the one before each force push. Landing the
+base rebuilds it, so its final head holds new commits, while the stacked pull
+request still holds the old ones. A head this clone does not hold is under no
+commit of the stacked pull request, so the cut passes over it.
 
 ### The ledger rows
 
