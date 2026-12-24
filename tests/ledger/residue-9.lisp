@@ -150,6 +150,7 @@
 ["tests/lang/spec-verified.lisp" :residue 7141]
 ["tests/lang/views.lisp" :residue 2]
 ["tests/runner/no-datum.lisp" :residue 0]
+["tests/runner/one-form.lisp" :residue 0]
 ["tests/runner/promote.lisp" :residue 0]
 ["tests/lang/syntax-case-refusals.lisp" :residue 0]
 ["tests/lang/syntax-opaque.lisp" :residue 0]

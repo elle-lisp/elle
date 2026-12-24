@@ -1,6 +1,6 @@
 # The test runner store
 
-<!-- audited: 2026-12-13 -->
+<!-- audited: 2026-12-24 -->
 
 Where `elle test` keeps a run, what every run and result records, and the
 queries that read them back.
@@ -159,8 +159,8 @@ A `form` row carries three columns the compiler fills: `signal`, `caps` and
 decides whether its result can be replayed.
 
 The runner analyzes each file once, at scan time, before it runs anything. It
-wraps the file's source in one function and reads that function's inferred
-profile back through `compile/analyze`. A file's top level and a function body
+wraps the file's source in one function, under the epoch the file declares, and
+reads that function's inferred profile back through `compile/analyze`. A file's top level and a function body
 are both letrec-scoped, so the wrapped body is the form, and the function's
 inferred signal is the form's own effect profile.
 
