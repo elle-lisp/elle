@@ -1,4 +1,4 @@
-// audited: 2026-12-21
+// audited: 2026-12-24
 //! Unicode grapheme segmentation: the vendored UAX #29 table generations and the `(unicode! …)` pre-scan.
 //!
 //! docs/unicode.md
@@ -23,6 +23,7 @@
 mod classes;
 mod g16;
 mod g17;
+pub mod map;
 
 pub use classes::{break_ranges, BreakClass, ScalarRange};
 

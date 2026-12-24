@@ -1,4 +1,4 @@
-// audited: 2026-10-30
+// audited: 2026-12-24
 //! The arena's tests, one themed file each, reading the names an inline test module would.
 //!
 //! docs/impl/region/ownership.md
@@ -32,6 +32,7 @@ pub(crate) fn struct_in_fresh_region(heap: &mut FiberHeap) -> (Value, RuntimeReg
 
 mod deref;
 mod edges;
+mod graphemes;
 mod keys;
 mod lookups;
 mod macroscope;

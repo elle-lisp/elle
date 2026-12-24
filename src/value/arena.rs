@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-24
 //! Arena allocation layer.
 //!
 //! docs/impl/region/rules.md
@@ -378,8 +378,10 @@ fn growth_room<'h, T: Copy + 'static>(
 }
 
 mod bytes;
+mod graphemes;
 mod mutate;
 pub use bytes::*;
+pub use graphemes::*;
 pub use mutate::*;
 
 // ── Utility ─────────────────────────────────────────────────────────
