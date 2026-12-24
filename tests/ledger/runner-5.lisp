@@ -58,6 +58,7 @@
 ["tests/lang/check-float-range.lisp" :objects 0]
 ["tests/lang/check-float.lisp" :objects 0]
 ["tests/lang/check-form.lisp" :objects 0]
+["tests/lang/check-integers.lisp" :objects 0]
 ["tests/lang/check-joint.lisp" :objects 0]
 ["tests/lang/check-kinds.lisp" :objects 0]
 ["tests/lang/check-lengths.lisp" :objects 0]
