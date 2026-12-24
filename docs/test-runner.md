@@ -41,12 +41,10 @@ which the runner runs as a single atomic test under each JIT policy
 durable corpus shape, [test-corpus](test-corpus.md)) runs the same way, unless the
 compiler proves that the form cannot suspend.
 
-**Why one form, not per-form.** A legacy file is an *imperative script*: it
-allocates, mutates, reads back, and frees, with `def`/`var` and side-effecting
-bare expressions interleaved in an order the program depends on. Running it as
-one thunk runs every form **in source order, once per policy, in isolation** —
-byte-for-byte what a direct `elle FILE` run does (which is what those files
-were written and verified against).
+**Why one form, not per-form.** A legacy file is an *imperative script*: its
+`def`/`var` forms and its side-effecting expressions run in an order the program
+depends on. One thunk runs every form **in source order, once per policy, in
+isolation**, as a direct `elle FILE` run does.
 
 The per-form **fault barrier** (below) hoists every `def`/`var` to run
 *eagerly* ahead of the bare-expression test forms. For an ordered script that
