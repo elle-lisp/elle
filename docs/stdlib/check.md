@@ -1,6 +1,6 @@
 # check
 
-<!-- audited: 2026-12-21 -->
+<!-- audited: 2026-12-23 -->
 
 Property-based testing: generators, every small case up to a bound, random cases past it, and a shrunk counterexample.
 
@@ -55,8 +55,9 @@ says which generators answer the choices of a value, and what `:from` gives
 `check:map` and `check:bind`.
 
 `check:int` draws values nearer 0 first, a positive value before its
-negative. Its edges are `lo`, `hi`, and 0 when the range holds 0. A
-generator of your own calls `draw` directly:
+negative. Its edges are `lo`, `hi`, and 0 when the range holds 0. [Random
+integers](check/integers.md) says which it favors. A generator of your own
+calls `draw` directly:
 
 ```lisp
 (def check ((import "std/check")))
@@ -80,8 +81,6 @@ element in order. A random case favors a short length
 ([random lengths](check/lengths.md)). The case records which draws make each
 element, so the shrinker can delete a run of them. `check:array-of` makes its
 arrays this way.
-An array built from a count the generator draws itself gives the shrinker no
-element to delete.
 
 ```lisp
 (def check ((import "std/check")))

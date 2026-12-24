@@ -1,6 +1,6 @@
 # Arguments
 
-<!-- audited: 2026-12-21 -->
+<!-- audited: 2026-12-23 -->
 
 Each argument a `check:` call refuses with `:argument-error`, and when the call raises it.
 
@@ -28,7 +28,7 @@ A count is an integer of 0 or more.
 | `check:string` | `0 <= n <= max` |
 | `check:codepoint` | each class is a keyword that `string/break-ranges` takes |
 | `check:keyword` | `1 <= n <= max` |
-| `(draw n edges)` | `n` is an integer from 1 to 2^62, and `edges` is nil or an array of choices from 0 to `n` less one |
+| `(draw n edges)`, `(draw n edges :number)` | `n` is an integer from 1 to 2^62, and `edges` is nil or an array of choices from 0 to `n` less one |
 | `(draw ws)` | `ws` is an array that is not empty, each weight is an integer of 1 or more, and the weights sum to at most 2^62 |
 | `(draw g lo hi)` | `g` is a function, and `0 <= lo <= hi` |
 
