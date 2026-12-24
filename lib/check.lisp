@@ -14,8 +14,10 @@
   (def random ((import "std/check/random") :source source))
   (def walk ((import "std/check/walk") :form form))
   (def case ((import "std/check/case")))
+  (def slots ((import "std/check/slots")))
   (def pairs
-    ((import "std/check/pairs") :source source :random random :case case))
+    ((import "std/check/pairs") :source source :random random :case case
+                                :slots slots))
   (def reflect
     ((import "std/check/reflect") :errors errors :source source :case case))
   (def back ((import "std/check/back") :errors errors :reflect reflect))

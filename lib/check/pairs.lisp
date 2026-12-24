@@ -1,34 +1,15 @@
 (elle/epoch 22)
 ; audited: 2026-12-24
-;; The pairs of edges: the edges of each draw, the pairs no tested case held, and the source of each case aimed at one of them.
+;; The pairs of edges: the pairs no tested case held, and the source of each case aimed at one of them.
 ;; docs/stdlib/check/pairs.md
 ;; docs/stdlib/check/overview.md
 ;;
-;; A slot is one draw that has edges: how many draws came before it, as `:at`,
-;; its `:edges`, and as `:base` the number of its first edge. Each edge of each
-;; slot has a number of its own, counting up from that base, and the code below
-;; names an edge by its number.
-;;
+;; slots.lisp numbers the edges, and the code below names an edge by its number.
 ;; An aim holds the `:edges` a case must hold, none, one or two, and as `:from`
 ;; the choices of a case that had their slots.
 
-(fn [&named source random case]
+(fn [&named source random case slots]
   (def most-slots 16)
-  (def few 8)
-
-  (defn edges-of [n bias]
-    "The choices the phase gives a draw of bound N and BIAS."
-    (let [named (cond
-                  (array? bias) bias
-                  (and (struct? bias) (has? bias :number)) (get bias :number)
-                  true nil)]
-      (cond
-        (and named (not (empty? named)))
-          (sort (distinct (concat [0] named)))
-        (= bias :length)
-          (->array (range (min n 3)))
-        (<= n few) (->array (range n))
-        true [])))
 
   (defn key-of [a b]
     "One integer that names the pair of the numbers A and B, in any order."
@@ -40,9 +21,7 @@
      MOST times. It runs G alone to find each case. One stream, seeded with
      SEED, decides what the pairs leave open."
     (def next (random:stream seed))
-    (def slots @{})
-    (def slot-of @[])
-    (def choice-of @[])
+    (def table (slots:table))
     ; What the cases to test hold: each edge, and the key of each pair.
     (def held @||)
     (def held-pairs @||)
@@ -53,29 +32,9 @@
     ; lead to other slots.
     (def singles @[])
     (def doubles @[])
-
-    (defn slot-at [at n bias]
-      "The slot of the draw of bound N and BIAS that AT draws came before, or
-       nil when it has fewer than 2 edges."
-      (let [key [at n bias]]
-        (unless (has? slots key)
-          (let [edges (edges-of n bias)]
-            (put slots key
-                 (when (> (length edges) 1)
-                   {:at at :base (length slot-of) :edges edges}))
-            (when-let [slot (get slots key)]
-              (each c in edges
-                (push slot-of slot)
-                (push choice-of c)))))
-        (get slots key)))
-
-    (defn numbers [slot]
-      "The number of each edge of SLOT."
-      (range (slot :base) (+ (slot :base) (length (slot :edges)))))
-
-    (defn in-slot? [e slot]
-      "Whether E, the number of an edge, is one of SLOT's."
-      (= ((get slot-of e) :base) (slot :base)))
+    ; The aims that a skip kept out, and how many of them had another turn.
+    (def waiting @[])
+    (var turn 0)
 
     (defn new-pairs [e others]
       "How many pairs of the edge E and one of OTHERS no case held."
@@ -90,7 +49,7 @@
       (let [@best nil
             @most -1
             @ties 0]
-        (each e in (numbers slot)
+        (each e in (table:numbers slot)
           (let [k (new-pairs e others)]
             (cond
               (> k most)
@@ -107,42 +66,48 @@
                     (assign best e))))))
         best))
 
-    (defn aimed-at [aim exact? edges]
+    (defn aimed-at [aim mode edges]
       "[choose strayed?]: the chooser of a case that holds the edges of AIM, and
        whether a draw AIM does not name answered other than in the case AIM is
        from. The chooser pushes the edge of each draw that takes part onto
-       EDGES. When EXACT?, a draw AIM does not name answers as a replay of that
-       case does."
+       EDGES. MODE says how a draw AIM does not name answers: :replay as a
+       replay of that case, :new with the edge that makes the most new pairs,
+       and :any with an edge at random."
       (let [@at -1
             @strayed false
             from (aim :from)
             usual (random:chooser next)
             others (thaw (aim :edges))]
         (defn or-kept [kept pick]
-          "KEPT when EXACT? and it is not nil, else what PICK answers."
-          (let [v (if (and exact? kept) kept (pick))]
+          "KEPT in a :replay when it is not nil, else what PICK answers."
+          (let [v (if (and (= mode :replay) kept) kept (pick))]
             (when (and kept (not (= v kept))) (assign strayed true))
             v))
         (defn free-edge [slot then]
-          (let [kept (each e in (numbers slot)
-                       (when (= then (get choice-of e)) (break e)))
-                e (or-kept kept (fn [] (fill slot kept others)))]
+          (let [kept (each e in (table:numbers slot)
+                       (when (= then (table:choice e)) (break e)))
+                e (or-kept kept
+                           (fn []
+                             (if (= mode :any)
+                               (+ (slot :base)
+                                  (random:below next (length (slot :edges))))
+                               (fill slot kept others))))]
             (push others e)
             e))
         [(fn [n bias]
            (assign at (+ at 1))
-           (let [slot (slot-at at n bias)
+           (let [slot (table:slot-at at n bias)
                  ; A replay answers 0 past the end of its choices.
                  then (cond
                         (< at (length from)) (get from at)
-                        exact? 0
+                        (= mode :replay) 0
                         true nil)]
              (if (and slot (< (length edges) most-slots))
                (let [e (or (each e in (aim :edges)
-                             (when (in-slot? e slot) (break e)))
+                             (when (slots:same? (table:slot e) slot) (break e)))
                            (free-edge slot then))]
                  (push edges e)
-                 (get choice-of e))
+                 (table:choice e))
                (or-kept (when (and then (< then n)) then)
                         (fn []
                           (if slot
@@ -155,7 +120,7 @@
        at."
       (let [key (key-of (p :base) (q :base))
             size (* (length (p :edges))
-                    (if (= (p :base) (q :base)) 1 (length (q :edges))))]
+                    (if (slots:same? p q) 1 (length (q :edges))))]
         (unless (contains? met key)
           (add met key)
           (push entries
@@ -172,13 +137,13 @@
       (let [@new false]
         (each j in (range (length edges))
           (let [b (get edges j)
-                q (get slot-of b)]
+                q (table:slot b)]
             (meet q q singles choices)
             (when ran? (add held b))
             (each i in (range j)
               (let [a (get edges i)
                     key (key-of a b)]
-                (meet (get slot-of a) q doubles choices)
+                (meet (table:slot a) q doubles choices)
                 (when (and ran? (not (contains? held-pairs key)))
                   (add held-pairs key)
                   (assign new true))))))
@@ -198,7 +163,7 @@
             {:p p :q q} entry
             many (length (q :edges))]
         (put entry :left (- (entry :left) 1))
-        (if (= (p :base) (q :base))
+        (if (slots:same? p q)
           [(+ (p :base) k)]
           [(+ (p :base) (/ k many)) (+ (q :base) (mod k many))])))
 
@@ -216,24 +181,40 @@
               (assign found {:edges edges :from (entry :from)}))))
         found))
 
+    (defn waiting-aim []
+      "The next aim that waits and is still wanted, or nil."
+      (let [@found nil]
+        (while (and (nil? found) (< turn (length waiting)))
+          (let [aim (get waiting turn)]
+            (assign turn (+ turn 1))
+            (when (wanted? (aim :edges)) (assign found aim))))
+        found))
+
     ; The first run names no edge, and replays no choice, so it answers 0.
     (var aim {:edges [] :from []})
-    (var exact? true)
+    (var mode :replay)
+    (defn advance []
+      "Move to the next aim: one not tried yet, or else one that waits."
+      (let [fresh (or (aim-from singles) (aim-from doubles))]
+        (assign mode (if fresh :new :any))
+        (assign aim (or fresh (waiting-aim)))))
     (var ran 0)
     (fn [_]
       (let [@src nil]
         (while (and aim (nil? src) (< ran most))
           (assign ran (+ ran 1))
           (let [edges @[]
-                [choose strayed?] (aimed-at aim exact? edges)
+                [choose strayed?] (aimed-at aim mode edges)
                 c (case:run-case g (fn [_] true) (source:recording choose))]
             (when (note edges (c :choices) (not (c :skipped)))
               (assign src (source:replay (c :choices))))
-            (if (and (not exact?) (wanted? (aim :edges)) (strayed?))
-              (assign exact? true)
-              (begin
-                (assign exact? false)
-                (assign aim (or (aim-from singles) (aim-from doubles)))))))
+            (let [missed? (wanted? (aim :edges))]
+              (if (and missed? (= mode :new) (strayed?))
+                (assign mode :replay)
+                (begin
+                  (when (and missed? (or (c :skipped) (= mode :any)))
+                    (push waiting aim))
+                  (advance))))))
         src)))
 
   {:sources sources})
