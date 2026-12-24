@@ -145,7 +145,7 @@
 ["tests/impl/region-view-leak.lisp" :objects 0]
 ["tests/impl/sched-spawn-scaling.lisp" :objects 0]
 ["tests/impl/spawn-origin.lisp" :objects 0]
-["tests/lang/quoting.lisp" :objects 4]
+["tests/lang/quoting.lisp" :objects 8]
 ["tests/lang/eachgrow.lisp" :objects 0]
 ["tests/lang/prelude-shapes.lisp" :objects 0]
 ["tests/impl/compile-kinds.lisp" :objects 0]

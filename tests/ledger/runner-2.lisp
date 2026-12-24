@@ -97,7 +97,7 @@
 ["tests/lang/lexical-scope.lisp" :objects 0]
 ["tests/lang/lint-rules.lisp" :objects 0]
 ["tests/lang/macro-rest.lisp" :objects 0]
-["tests/lang/macros.lisp" :objects 9]
+["tests/lang/macros.lisp" :objects 18]
 ["tests/lang/mask-exec-routes.lisp" :objects 0]
 ["tests/lang/match-guards.lisp" :objects 0]
 ["tests/lang/match-or.lisp" :objects 0]
