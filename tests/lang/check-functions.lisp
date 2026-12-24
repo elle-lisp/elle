@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-11
+; audited: 2026-12-23
 ; std/check: generated functions, whose calls draw their answers from the case, and the calls a failing run reports.
 ; docs/stdlib/check/functions.md
 ;
@@ -27,7 +27,7 @@
     (assert (= [[[[:x] 5] [[:x] 3] [[1 2] 0]]] (((src :record)) :calls))
             "and the source's record holds the calls")))
 
-(let [f (digit (fn [n &opt edges] 4))]
+(let [f (digit (fn [n & _] 4))]
   (assert (= [4 4] [(f) (f :y)])
           "a function made with a draw no source made answers from that draw"))
 
