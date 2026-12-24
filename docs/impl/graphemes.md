@@ -60,8 +60,8 @@ the start of each view.
 `length` segments the whole text once and keeps the count. It builds no map, but
 it spends the allowance, so the next read that has to segment builds one.
 
-A text shorter than 64 bytes never gets a map, because a walk over it costs
-little more than a lookup.
+A text shorter than 64 bytes never gets a map, because a walk over so few
+graphemes is cheap to repeat and an extent for each short string is not.
 
 ## The map lies in the shell's region
 
