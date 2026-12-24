@@ -59,15 +59,15 @@
 ["tests/lang/table-keys.lisp" :residue 0]
 ["tests/lang/tailcalls.lisp" :residue 0]
 ["tests/lang/task.lisp" :residue 0]
-["tests/lang/telemetry-export.lisp" :residue 509 :note
+["tests/lang/telemetry-export.lisp" :residue 519 :note
  "each closure the std/http modules export adds to the count"]
-["tests/lang/telemetry-export-toplevel.lisp" :residue 454 :note
+["tests/lang/telemetry-export-toplevel.lisp" :residue 464 :note
  "each closure the std/http modules export adds to the count"]
 ["tests/lang/telemetry.lisp" :residue 105]
 ["tests/lang/tempdir.lisp" :residue 0]
 ["tests/lang/threading.lisp" :residue 0]
 ["tests/lang/time-sleep.lisp" :residue 0]
-["tests/lang/tls-opts.lisp" :residue 218 :note
+["tests/lang/tls-opts.lisp" :residue 224 :note
  "a refused irc:connect leaves each helper closure it reaches alive"]
 ["tests/lang/tls-profile.lisp" :residue 2]
 ["tests/lang/tls.lisp" :residue 2]

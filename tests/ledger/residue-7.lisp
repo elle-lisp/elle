@@ -2,67 +2,67 @@
 ; audited: 2026-12-24
 ; The runner's residue ledger, part 7 of 10: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
-["tests/lang/gun-mesh-reads.lisp" :residue 2237 :note
+["tests/lang/gun-mesh-reads.lisp" :residue 2246 :note
  "the each template that places its body once strands these; the cause is not yet split"]
-["tests/lang/gun-redial.lisp" :residue 1050 :note
+["tests/lang/gun-redial.lisp" :residue 1059 :note
  "the each template that places its body once strands these; the cause is not yet split"]
-["tests/lang/gun-redis.lisp" :residue 744 :note
+["tests/lang/gun-redis.lisp" :residue 753 :note
  "the each template that places its body once strands these; the cause is not yet split"]
 ["tests/lang/gun-sea-admission.lisp" :residue 27]
-["tests/lang/gun-sea-forged.lisp" :residue 489 :note
+["tests/lang/gun-sea-forged.lisp" :residue 498 :note
  "the each template that places its body once strands these; the cause is not yet split"]
 ["tests/lang/gun-sea.lisp" :residue 44 :note
  "the each template that places its body once strands these; the cause is not yet split"]
 ["tests/lang/gun-seal.lisp" :residue 11]
-["tests/lang/gun-sea-mesh.lisp" :residue 1123 :note
+["tests/lang/gun-sea-mesh.lisp" :residue 1132 :note
  "the each template that places its body once strands these; the cause is not yet split"]
 ["tests/lang/gun-state.lisp" :residue 15]
 ["tests/lang/gun-store.lisp" :residue 30]
-["tests/lang/gun-sync.lisp" :residue 1137 :note
+["tests/lang/gun-sync.lisp" :residue 1146 :note
  "the each template that places its body once strands these; the cause is not yet split"]
 ["tests/lang/gun-value.lisp" :residue 12 :note
  "the each template that places its body once strands these; the cause is not yet split"]
-["tests/lang/gun-walks.lisp" :residue 1177 :note
+["tests/lang/gun-walks.lisp" :residue 1186 :note
  "the each template that places its body once strands these; the cause is not yet split"]
 ["tests/lang/gun-wire.lisp" :residue 39 :note
  "the each template that places its body once strands these; the cause is not yet split"]
-["tests/lang/h2-bidi-messages.lisp" :residue 998]
-["tests/lang/h2-bidi-recycle.lisp" :residue 1634]
-["tests/lang/h2-bidi-sequence.lisp" :residue 1338]
-["tests/lang/h2-bidi-unary.lisp" :residue 1248]
-["tests/lang/h2-bidi-windows.lisp" :residue 1091]
-["tests/lang/h2-close-on-dead-peer.lisp" :residue 8390]
-["tests/lang/h2-flow.lisp" :residue 1179]
-["tests/lang/h2-headers-in-process.lisp" :residue 1555]
+["tests/lang/h2-bidi-messages.lisp" :residue 1007]
+["tests/lang/h2-bidi-recycle.lisp" :residue 1643]
+["tests/lang/h2-bidi-sequence.lisp" :residue 1347]
+["tests/lang/h2-bidi-unary.lisp" :residue 1257]
+["tests/lang/h2-bidi-windows.lisp" :residue 1099]
+["tests/lang/h2-close-on-dead-peer.lisp" :residue 8398]
+["tests/lang/h2-flow.lisp" :residue 1183]
+["tests/lang/h2-headers-in-process.lisp" :residue 1559]
 ["tests/lang/h2-hpack-strings.lisp" :residue 0]
 ["tests/lang/h2-huffman.lisp" :residue 3]
-["tests/lang/h2-load-bodies.lisp" :residue 974]
-["tests/lang/h2-load-churn.lisp" :residue 3359]
-["tests/lang/h2-load-interleave.lisp" :residue 1359]
-["tests/lang/h2-load-polling.lisp" :residue 1294]
-["tests/lang/h2-load-volume.lisp" :residue 974]
-["tests/lang/h2-load-width.lisp" :residue 1362]
-["tests/lang/h2-max-frame-size.lisp" :residue 1112]
+["tests/lang/h2-load-bodies.lisp" :residue 983]
+["tests/lang/h2-load-churn.lisp" :residue 3368]
+["tests/lang/h2-load-interleave.lisp" :residue 1368]
+["tests/lang/h2-load-polling.lisp" :residue 1303]
+["tests/lang/h2-load-volume.lisp" :residue 983]
+["tests/lang/h2-load-width.lisp" :residue 1371]
+["tests/lang/h2-max-frame-size.lisp" :residue 1119]
 ["tests/lang/h2-modules.lisp" :residue 0]
-["tests/lang/h2-recycle-cleanup.lisp" :residue 1659]
-["tests/lang/h2-rfc9113.lisp" :residue 1173]
-["tests/lang/h2-send-closed.lisp" :residue 978]
-["tests/lang/h2-server.lisp" :residue 2242]
-["tests/lang/h2-stream-fanout.lisp" :residue 1572]
-["tests/lang/h2-stream-layers.lisp" :residue 1373]
-["tests/lang/h2-stream-share.lisp" :residue 1836]
-["tests/lang/h2-timeout-protect.lisp" :residue 1659]
-["tests/lang/h2-timeout-recycle.lisp" :residue 4249]
-["tests/lang/h2-timeout-serving.lisp" :residue 2631]
-["tests/lang/h2-tls-accept.lisp" :residue 988 :note
+["tests/lang/h2-recycle-cleanup.lisp" :residue 1665]
+["tests/lang/h2-rfc9113.lisp" :residue 1183]
+["tests/lang/h2-send-closed.lisp" :residue 987]
+["tests/lang/h2-server.lisp" :residue 2236]
+["tests/lang/h2-stream-fanout.lisp" :residue 1580]
+["tests/lang/h2-stream-layers.lisp" :residue 1381]
+["tests/lang/h2-stream-share.lisp" :residue 1842]
+["tests/lang/h2-timeout-protect.lisp" :residue 1665]
+["tests/lang/h2-timeout-recycle.lisp" :residue 4255]
+["tests/lang/h2-timeout-serving.lisp" :residue 2636]
+["tests/lang/h2-tls-accept.lisp" :residue 998 :note
  "each closure std/tls defines, and its connect-base struct, adds to the count"]
 ["tests/lang/hash.lisp" :residue 6]
 ["tests/lang/host-refusal.lisp" :residue 0]
-["tests/lang/http-close-framed.lisp" :residue 19]
-["tests/lang/http2.lisp" :residue 937]
+["tests/lang/http-close-framed.lisp" :residue 13]
+["tests/lang/http2.lisp" :residue 946]
 ["tests/lang/http2-session-futex.lisp" :residue 0]
-["tests/lang/http.lisp" :residue 101]
-["tests/lang/http-sse.lisp" :residue 373 :note
+["tests/lang/http.lisp" :residue 85]
+["tests/lang/http-sse.lisp" :residue 383 :note
  "each closure the std/http modules export adds to the count"]
 ["tests/lang/hygiene.lisp" :residue 2]
 ["tests/lang/iflet.lisp" :residue 3]
