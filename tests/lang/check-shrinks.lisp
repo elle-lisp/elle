@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-12
+; audited: 2026-12-23
 ; std/check: the candidate cap, and shrinking by deletion, reordering, lowering choices together and moving between them.
 ; docs/stdlib/check/shrink.md
 ;
@@ -31,26 +31,26 @@
     (assign calls (+ calls 1))
     (prop x)))
 
-; Each of the five bools is a draw of bound 2. Deleting one is a shorter
-; candidate, and its replay answers 0 past the end, so none is kept. The
-; length is a draw of bound 1, which the shrinker never deletes: a shrinker
-; that did would run a sixth candidate. The first case is all false, so no
-; other step has a candidate.
-(def five (check:array-of (check:bool) 5 :min 5))
-(let [r (check:run five (counted (fn [_] false)) :shrinks 5)]
-  (assert (= [true 7] [(r :minimal) calls])
-          "a cap of 5 lets the first case, five candidates and a replay run"))
+; The case [0 1] has two candidates: [0], without its second draw, and
+; [0 0], with that draw lowered. Both pass. The first draw has bound 1, and the
+; shrinker never deletes it: a shrinker that did would run [1] too.
+(def one-way (fn [draw] [(draw 1) (draw 2)]))
+(defn second-zero? [[_ b]]
+  (= b 0))
+(let [r (check:run one-way (counted second-zero?) :choices [0 1] :shrinks 2)]
+  (assert (= [true 4] [(r :minimal) calls])
+          "a cap of 2 lets the first case, two candidates and a replay run"))
 (assign calls 0)
-(let [r (check:run five (counted (fn [_] false)) :shrinks 4)]
-  (assert (= [false 6] [(r :minimal) calls])
-          "and a cap of 4 stops the shrinker after four, then replays"))
+(let [r (check:run one-way (counted second-zero?) :choices [0 1] :shrinks 1)]
+  (assert (= [false 3] [(r :minimal) calls])
+          "and a cap of 1 stops the shrinker after one, then replays"))
 
 ; A run of k of the 45 elements starts at any of 46 - k places: 1035 runs.
-; Each deletion leaves fewer than 45 elements, which passes, so the shrinker
-; has more candidates than the default cap.
+; The elements differ, so each deletion leaves another sequence, and each
+; passes. So there are more candidates than the default cap.
 (assign calls 0)
-(let [r (check:run (check:array-of (check:bool) 45)
-                   (counted (fn [xs] (< (length xs) 45))) :choices [45])]
+(let [r (check:run (check:array-of g 45) (counted (fn [xs] (< (length xs) 45)))
+                   :choices [45 ...(range 1 46)])]
   (assert (= 45 (length (r :original))) "the choices make 45 elements")
   (assert (= false (r :minimal)) "the default cap stops the shrinker")
   (assert (= 1002 calls)

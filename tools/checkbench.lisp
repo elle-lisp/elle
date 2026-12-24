@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-05
+; audited: 2026-12-23
 ; Times std/check through its public interface: a replay, random cases, the enumeration, or a capped shrink.
 ; tools/overview.md
 ; docs/stdlib/check.md
@@ -55,13 +55,14 @@
     (let [digits (check:array-of (check:int 0 9) 6)
           cases (length (check:enumerate digits 6))]
       (report (timed (fn [] (check:enumerate digits 6))) cases "case"))
-  ; Every deletion of a run of the 45 elements passes, so the shrinker runs
-  ; its default cap of 1000 candidates.
+  ; Every deletion of a run of the 45 elements passes, and the elements all
+  ; differ, so the shrinker runs its default cap of 1000 candidates.
   "shrink"
     (report (timed (fn []
-                     (check:run (check:array-of (check:bool) 45)
-                                (fn [xs] (< (length xs) 45)) :choices [45])))
-            1000 "candidate")
+                     (check:run (check:array-of (check:int 0 99) 45)
+                                (fn [xs] (< (length xs) 45))
+                                :choices [45 ...(range 1 46)]))) 1000
+            "candidate")
   (error {:error :argument-error
           :message (string "checkbench: expected a measure of replay, random, "
                            "enumerate or shrink, got " measure)}))
