@@ -71,6 +71,8 @@
 ["tests/lang/check-kinds.lisp" :objects 0]
 ["tests/lang/check-lengths.lisp" :objects 0]
 ["tests/lang/check-origin.lisp" :objects 0]
+["tests/lang/check-pairs-run.lisp" :objects 0]
+["tests/lang/check-pairs.lisp" :objects 0]
 ["tests/lang/check-ratio.lisp" :objects 0]
 ["tests/lang/check-recursive.lisp" :objects 0]
 ["tests/lang/check-reflect-lacks.lisp" :objects 0]
