@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-14
+; audited: 2026-12-24
 ; The clean units of leek's tests that make a set or a leaf at a native's call: leek gives each of them no verdict.
 ; src/leek/plant.md
 ; tests/lang/overview.md
@@ -43,14 +43,14 @@
                             (release 2)]  ; 6  frees s and x
                            (ret 3))]))  ; 7
 
-  (defn string-of [instrs regs]
+  (defn string-of [instrs regs &opt maker]
     "A function that runs INSTRS, which leave the register 0 holding 1, then
-   calls string on the registers REGS into t. It returns whether t equals
-   \"1abcdefghij\", and releases t, the string it compares t with, and the
-   register 1."
+   calls the native MAKER, string where the call names none, on the registers
+   REGS into t. It returns whether t equals \"1abcdefghij\", and releases t,
+   the string it compares t with, and the register 1."
     (function [(make-block 0
                            (concat instrs
-                                   [(native-of 2 "string")
+                                   [(native-of 2 (or maker "string"))
                                     (call-of 3 2 regs)  ; t
                                     (template-of 4 "1abcdefghij")
                                     (op-of :compare 5 :eq 3 4) (release 3)
@@ -58,6 +58,10 @@
 
   ; string reads 1 and :abcdefghij, and its leaf holds what it reads.
   (def stringed (string-of [(const-of 0 1) (const-of 1 :abcdefghij)] [0 1]))
+
+  ; string/fuse reads the same two values, and answers the same text.
+  (def fused
+    (string-of [(const-of 0 1) (const-of 1 :abcdefghij)] [0 1] "string/fuse"))
 
   ; string reads the string x, at an argument it embeds none of.
   (def string-borrows
@@ -75,6 +79,7 @@
                             (release 3)]  ; 6
                            (ret 4))]))  ; 7
   {:byted byted
+   :fused fused
    :set-holds set-holds
    :set-made set-made
    :string-borrows string-borrows
