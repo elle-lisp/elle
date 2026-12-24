@@ -1,10 +1,10 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# The git half of tools/land: the checks on the clone, the replay of a pull request's commits, and the push.
-# tools/land/overview.md
-#
-# A replay works detached at the remote's main, so a refusal or a failure
-# restores the clone with a checkout and leaves every branch where it was.
+(elle/epoch 22)
+; audited: 2026-12-24
+; The git half of tools/land: the checks on the clone, the replay of a pull request's commits, and the push.
+; tools/land/overview.md
+;
+; A replay works detached at the remote's main, so a refusal or a failure
+; restores the clone with a checkout and leaves every branch where it was.
 
 (fn [root remote]
   (def rows ((import "./rows")))
@@ -67,10 +67,10 @@
     (git "merge-base" (string remote "/main") oid))
 
   (defn own [cut oid]
-    "The commits after CUT up to OID that the remote's main does not hold,
-     oldest first."
-    (lines (git "rev-list" "--reverse" "--no-merges" oid (string "^" cut)
-                (string "^" remote "/main"))))
+    "The commits up to OID that neither a commit of CUT nor the remote's main
+     holds, oldest first. A commit of CUT the clone lacks is passed over."
+    (lines (git "rev-list" "--ignore-missing" "--reverse" "--no-merges" oid
+                (string "^" remote "/main") ...(map (fn [c] (string "^" c)) cut))))
 
   (defn where []
     "The branch the clone has checked out, or its commit when it is detached."
@@ -113,7 +113,7 @@
           (git "add" "--" f)))
       (if (= (get (run ["diff" "--cached" "--quiet"]) :exit) 0)
         (maybe "cherry-pick" "--quit")
-        (git ;(who c) "commit" "-q" "--no-verify" "-C" c))
+        (git ...(who c) "commit" "-q" "--no-verify" "-C" c))
       (maybe "cherry-pick" "--quit")))
 
   (defn replay [commits]
