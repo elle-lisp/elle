@@ -1,6 +1,6 @@
 # Agent-First Test Runner
 
-<!-- audited: 2026-12-13 -->
+<!-- audited: 2026-12-24 -->
 
 How a run executes: each file compiled, isolated, gated, run on every tier its
 build carries, and recorded honestly.
@@ -37,40 +37,47 @@ analysis and the file-compilation path — and **wrapped into a single whole-fil
 thunk**: the file's forms become the body of one `(fn () form1 form2 … formN)`,
 which the runner runs as a single atomic test under each JIT policy
 (§ Tiers). This is
-`compile/whole-module SOURCE NAME`. A single-form file or `-e` snippet (the
-durable corpus shape, [test-corpus](test-corpus.md)) is left to the per-form path
-below — for one form the two are identical.
+`compile/whole-module SOURCE NAME`. A file or `-e` snippet of one form (the
+durable corpus shape, [test-corpus](test-corpus.md)) runs the same way, unless the
+compiler proves that the form cannot suspend.
 
 **Why one form, not per-form.** A legacy file is an *imperative script*: it
 allocates, mutates, reads back, and frees, with `def`/`var` and side-effecting
 bare expressions interleaved in an order the program depends on. Running it as
 one thunk runs every form **in source order, once per policy, in isolation** —
 byte-for-byte what a direct `elle FILE` run does (which is what those files
-were written and verified against). Whole-module analysis still resolves each
-name as a direct run does, so nothing about name resolution changes — only
-execution is no longer sliced.
+were written and verified against).
 
 The per-form **fault barrier** (below) hoists every `def`/`var` to run
 *eagerly* ahead of the bare-expression test forms. For an ordered script that
 **reorders** the program: a `(def v (read p))` runs before the `(write p …)` that
-a later bare expression performs, so `v` captures pre-write garbage. That is an
-artifact of slicing, not a bug in the test — the file passes when run directly.
-Wrapping the file as one thunk eliminates the entire class.
+a later bare expression performs, so `v` captures pre-write garbage. The file
+passes when run directly, so one thunk runs it as written.
 
 **Atomicity is the trade.** As one form a legacy file is atomic: the **first**
 failing `assert` aborts the rest, exactly as a direct run does — there is no
 per-form non-abort isolation within a legacy file. A **compile** error still
-fails the whole module. The durable corpus is one-form-per-file, where
-“atomic” and “per-form” coincide, so this only changes how legacy multi-form
-files report.
+fails the whole module.
 
-The runner does **not** compile growing prefixes (form 1, forms 1–2, …): all
-forms are analyzed together, once, then wrapped.
+#### One form: a thunk on each tier, or a script
 
-#### The per-form barrier (single-form path)
+The signal the compiler infers for a form ([test-store](test-store.md)) decides
+how a file or an `-e` snippet of one form runs:
 
-`compile/barrier-module SOURCE NAME` is the per-form mode, used only for
-single-form files. It runs the real file front-end (read → epoch extract/migrate
+| The signal | How the form runs |
+|---|---|
+| no bit but `error` and `ambient` | as a thunk on each tier, and the runner compares the values (§ Tiers) |
+| any other bit, or no answer from the analysis | as a script, like a multi-form file |
+
+`compile/run-on` hosts no scheduler, so a form that can suspend has no other
+path to the JIT. Every I/O call suspends, and so does an `import`. A module
+that a form imports must also share the scheduler the form runs under, so the
+worker compiles a script against its own standard library.
+
+#### The per-form barrier
+
+`compile/barrier-module SOURCE NAME` is the per-form mode, used only for a form
+that runs on each tier. It runs the real file front-end (read → epoch extract/migrate
 → file-scope macro-expansion), then, on the **expanded** top-level forms (so
 binding macros like `defn` have already become `def`), applies a transform handed
 to `analyze_file_letrec`:
@@ -93,9 +100,7 @@ form that does not parse or compile, each become one **file-level** failure,
 and the run goes on to the next path. Under `compile/whole-module` a runtime fault is the
 file's single result (atomic). Under the per-form `compile/barrier-module`, a
 `def` *initializer* that raises aborts the eager setup and is recorded as a single
-**file-level** failure; test-form runtime failures are caught per form. With the
-durable one-form-per-file corpus the module *is* the test form, so both report
-identically.
+**file-level** failure; test-form runtime failures are caught per form.
 
 ### Identity and names
 
@@ -113,10 +118,10 @@ Test code is **untrusted** — it can corrupt VM state, loop forever, or exhaust
 resources. So the runner **executes each test in a worker thread with its own VM
 context**, joined for its result: a fault is caught in the worker (under
 `protect`) and marshalled back as a structured value, and the runner survives.
-Compilation stays in the main thread — a fresh worker has no compiler context
-(no symbol table) — so only *execution* is isolated. This also supplies the
-internal parallelism the runner needs: workers run tests, and the main thread is
-the sole SQLite writer. A *hung* test is bounded by the per-test timeout:
+The runner compiles a form that runs on each tier, and a script's worker
+compiles the script. Every such worker holds the standard library, so an `eval`
+inside a form resolves the names a direct run resolves. The main thread is the
+sole SQLite writer. A *hung* test is bounded by the per-test timeout:
 `os/join` takes a deadline, and a form that misses it is recorded `timeout`
 instead of wedging the run. The deadline is a property of the path the form came
 from, not of the run — a path the caller named wide takes the wider budget, and

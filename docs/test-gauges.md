@@ -1,6 +1,6 @@
 # The test runner's heap gauges
 
-<!-- audited: 2026-12-21 -->
+<!-- audited: 2026-12-24 -->
 
 What each file of an `elle test` run cost the runner's own heap, and the heaps its test code ran on.
 
@@ -61,8 +61,8 @@ of each `gauge` row says which one:
   and its own heap, so the runner cannot read one from outside. Instead each
   worker reads every gauge around its run of the form, and hands the readings
   back with the form's result.
-- `compile` — the heaps a multi-form file compiles on. The worker that runs
-  the file compiles its syntax first ([test-runner](test-runner.md)), and
+- `compile` — the heaps a script compiles on. The worker that runs
+  the script compiles its syntax first ([test-runner](test-runner.md)), and
   reads every gauge around that compile alone. A worker that runs a thunk the
   runner compiled reads no `compile` window.
 - `child` — the heap of an `--isolate` child. No gauge reads another process,
