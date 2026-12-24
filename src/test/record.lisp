@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-29
+; audited: 2026-12-24
 ;; elle test — an outcome as rows: a form's label and profile, the status its
 ;; payload classifies to, and one row per (form × tier).
 ;; docs/test-store.md
@@ -96,14 +96,25 @@
           (when (not (get own c)) (push out c))))
       (sort (distinct out)))))
 
+(defn split-epoch [src]
+  "SRC as [its epoch declaration, the rest], with an empty declaration when SRC
+   opens with none. A declaration holds no string, so its first parenthesis
+   ends it."
+  (let [text (string/trim src)]
+    (if (string/starts-with? text "(elle/epoch")
+      (let [end (+ 1 (string/find text ")"))]
+        [(slice text 0 end) (slice text end)])
+      ["" src])))
+
 (defn form-profile [src name]
   "What the compiler finds in SRC, as {:caps :touches :signal}, each a
    space-separated list. Every step is protected: a profile is a reading about
    a form, so a form that will not analyze costs the three columns and nothing
    else — the run still compiles it, runs it, and records its verdict."
-  (let [[ok? a] (protect (compile/analyze
-                           (string "(defn " profile-probe " []\n" src "\n)")
-                           {:file name}))]
+  (let [[epoch body] (split-epoch src)
+        [ok? a] (protect (compile/analyze
+                           (string epoch "\n(defn " profile-probe " []\n" body
+                                   "\n)") {:file name}))]
     (if (not ok?)
       no-profile
       (let [[read? sig] (protect (compile/signal a profile-probe))]
@@ -306,7 +317,17 @@
       (record-file-gated conn run-id origin file (get out 1) dumps profile)
       (record-file-error conn run-id origin file (get out 1) dumps profile))))
 
-; A multi-form file is one script, run as one whole-file thunk per JIT policy
+; Whether PROFILE proves that its form cannot suspend, so that compile/run-on,
+; which has no scheduler, can host it on each tier (docs/test-runner.md). NULL
+; proves nothing.
+(def silent-bits |"error" "ambient"|)
+(defn silent-form? [profile]
+  (let [signal (get profile :signal)]
+    (and signal
+         (all? (fn [bit] (contains? silent-bits bit))
+               (filter (fn [bit] (not (empty? bit))) (string/split signal " "))))))
+
+; A script runs as one whole-file thunk per JIT policy
 ; (docs/test-runner.md). It compiles here once, to record a compile error or a
 ; top-level :gated, and that thunk never runs. A worker compiles the file's
 ; syntax again against its own stdlib (exec-source-capture), so a module the
@@ -325,10 +346,10 @@
                                (exec-source-capture tk read-forms name o e))
                              dumps whole-file-policies false))))))
 
-; Compile SRC and run its test forms per tier. A single-form file/snippet (the
-; durable corpus shape) uses the per-form barrier (compile/barrier-module); a
-; legacy MULTI-form file is wrapped as one whole-file thunk (process-whole). A
-; read, compile or setup error becomes one file-level failure.
+; Compile SRC and run it. One form that cannot suspend runs on each tier,
+; through the per-form barrier (compile/barrier-module). Everything else is a
+; script (process-whole). A read, compile or setup error becomes one file-level
+; failure.
 (defn process-source [conn run-id origin file name src]
   (let [[read-ok? forms] (protect (test-forms src name))]
     (if (not read-ok?)
@@ -336,7 +357,7 @@
       (let [dumps (capture-dumps src name)
             profile (timed-compile conn run-id file "profile"
                                    (fn [] (form-profile src name)))]
-        (if (> (length forms) 1)
+        (if (or (> (length forms) 1) (not (silent-form? profile)))
           (process-whole conn run-id origin file name src forms profile dumps)
           (dispatch-compiled conn run-id origin file
                              (timed-compile conn run-id file "module"

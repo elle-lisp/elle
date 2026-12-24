@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-29
+; audited: 2026-12-24
 ;; elle test — running one test: worker isolation, output capture and the
 ;; per-form deadline. What a form that misses its deadline leaves is
 ;; deadline.lisp's, and the tiers it runs on are tiers.lisp's.
@@ -7,13 +7,12 @@
 ;;
 ;; A fragment of one module (see store.lisp).
 ;;
-;; Execution core: a single-form file compiles once via (compile/barrier-module
-;; SRC NAME) — the real file-compilation path (epoch + whole-module analysis:
-;; shared bindings, capture/signal inference). It runs the
-;; file's def/var forms eagerly and hands back the test form as a 0-arg THUNK,
-;; which runs on each tier via (compile/run-on TIER thunk) under (protect ...)
-;; in a worker (exec-thunk-capture). A multi-form file runs as one whole-file
-;; thunk instead: its syntax goes to a worker that compiles and runs it under
+;; Execution core: a form that cannot suspend compiles once via
+;; (compile/barrier-module SRC NAME) — the real file-compilation path (epoch +
+;; whole-module analysis: capture/signal inference). It hands back the form as a
+;; 0-arg THUNK, which runs on each tier via (compile/run-on TIER thunk) under
+;; (protect ...) in a worker (exec-thunk-capture). Every other file is a script:
+;; its syntax goes to a worker that compiles and runs it under
 ;; each JIT policy (exec-source-capture). Both keep the *typed* failure signal
 ;; (for example {:error :failed-assertion ...}), with no eval stringification.
 ;; Only an --isolate run reads a child's exit status and stderr (child.lisp).
@@ -40,15 +39,6 @@
 ; is recorded `timeout`, not a wedge.
 (defn exec-thunk [tier thunk]
   (os/join (os/spawn-vm (fn [] (protect (compile/run-on tier thunk))))))
-
-; Worker kind for the per-form execution (exec-thunk-capture). Default is the
-; LIGHT worker (sys/spawn-vm, primitives only). A single-form thunk captures
-; its already-imported deps from the eager main-VM setup, so it needs no stdlib
-; in the worker. Nothing in the runner binds this to true. A whole-file run
-; needs the heavy worker, and exec-source-capture calls os/spawn itself.
-(def *heavy-worker* (make-parameter false))
-(defn worker-spawn [closure]
-  (if (*heavy-worker*) (os/spawn closure) (os/spawn-vm closure)))
 
 ; The wall-clock budget bounding ONE form's worker, in ms. main.lisp binds it
 ; per path to what that path earned. The budget is a property of the file a
@@ -104,10 +94,10 @@
 ; The join carries the form's budget, so a hung test is recorded `timeout`
 ; rather than wedging the run.
 ;
-; A spawned worker has only primitives — no scheduler — so any async I/O the test
-; does (println, port/open, sockets) would yield into the void. We give the worker
-; a real runtime the cheap way: the closure we ship references `ev/run` (stdlib),
-; so the copy carries `ev/run`'s whole closure graph. The worker runs the
+; A spawned worker has no scheduler, and the capture's own port I/O needs one.
+; The closure we ship references `ev/run` (stdlib), so the copy carries
+; `ev/run`'s whole closure graph. The worker holds the standard library, because
+; an `eval` in the form resolves its names there. The worker runs the
 ; tiered call under that ev/run, with `*stdout*`/`*stderr*` rebound to temp
 ; files; it slurps and deletes them and marshals [result stdout stderr] back
 ; through os/join.
@@ -154,7 +144,7 @@
     _ false))
 
 (defn exec-thunk-capture [tier thunk out-path err-path]
-  (let [outcome (protect (os/join (worker-spawn
+  (let [outcome (protect (os/join (os/spawn
                                     (fn []
                                       (ev/run
                                         (fn []
@@ -241,7 +231,7 @@
       :compile-cpu-us cpu
       :compile-gauges readings}]))
 
-; Whole-file (legacy multi-form) execution. Unlike exec-thunk-capture — which
+; A script's execution. Unlike exec-thunk-capture — which
 ; ships a MAIN-compiled thunk — this ships the file's parsed SYNTAX (sendable via
 ; os/spawn). The worker compiles it with compile/whole-module-syntax against
 ; its OWN stdlib, then runs it (pumped) under the WORKER's ev/run, and hands
