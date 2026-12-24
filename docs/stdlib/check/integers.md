@@ -12,23 +12,25 @@ takes ([check](../check.md)).
 
 The enumeration and a replay answer such a draw as they answer any draw. A
 random case takes the first row that applies, and records the choice, so a
-replay of the case makes the same integer.
+replay of the case makes the same integer. One case in 2 favors some integers,
+and the other cases skip the rows that say so.
 
 | Step | When it applies | The choice |
 |------|-----------------|------------|
 | an edge | one draw in 8 that names an edge | one of `edges`, each as often as the others |
-| an earlier choice | one draw in 2, in a case that reuses, once the case holds a number draw of the same bound | the choice of one of those draws, each as often as the others, or a choice near it |
-| a small choice | one draw in 4 | a width `w` from 0 to `k`, each as often as any other, where `k` is the least integer with `2^k >= n`; then a choice from 0 to the smaller of `2^w - 1` and `n - 1` |
+| an earlier choice | one draw in 2 of a case that favors, once the case holds a number draw of the same bound | the choice of one of those draws, each as often as the others, or a choice near it |
+| a small choice | one draw in 2 of a case that favors | a width `w` from 0 to `k`, each as often as any other, where `k` is the least integer with `2^k >= n`; then a choice from 0 to the smaller of `2^w - 1` and `n - 1` |
 | any choice | always | a choice from 0 to `n - 1`, each as often as any other |
 
 A draw of bound 1 has one choice, and reads nothing from the stream to decide
 it.
 
-## An earlier choice
+A case decides once whether it favors, at its first number draw that answers
+no edge. Small integers and earlier ones repeat often, and a `check:unique` with
+a high `:min` skips a case that repeats too many. The cases that do not favor
+keep the skips of such a run to about twice those of a uniform draw.
 
-One case in 2 reuses. The case decides once, at its first draw that could
-reuse. A case that does not reuse draws its integers apart from each other, so
-a `check:unique` with a high `:min` still finds cases that keep enough values.
+## An earlier choice
 
 Half the draws that reuse answer the earlier choice itself. The others add -2,
 -1, 1 or 2 to it, each as often as the others. A sum outside the range answers
