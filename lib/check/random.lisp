@@ -1,9 +1,9 @@
 (elle/epoch 22)
-; audited: 2026-12-21
-;; The SplitMix64 stream, the chooser it feeds, which decides on a draw's edges, weights and length, and the random sources built on it.
-;; docs/stdlib/check.md
+; audited: 2026-12-23
+;; The SplitMix64 stream, the chooser it feeds, which decides on edges, weights, lengths and numbers, and the random sources built on it.
 ;; docs/stdlib/check/overview.md
 ;; docs/stdlib/check/lengths.md
+;; docs/stdlib/check/integers.md
 
 (fn [&named source]
   ; The constants are the unsigned 64-bit ones of SplitMix64, written as the
@@ -86,47 +86,97 @@
      bits."
     (+ (* (/ s t) n) (part (mod s t) n t)))
 
+  (defn pick [next xs]
+    "An element of the array XS, each as often as the others."
+    (get xs (below next (length xs))))
+
+  (defn edge? [next edges]
+    "Whether a draw answers one of EDGES: one time in 8, when it names any.
+     It reads no bit when EDGES is nil or empty."
+    (and edges (not (empty? edges)) (= 0 (read next 3))))
+
+  (defn by-width [next n]
+    "A choice from 0 to N less one that favors small ones: a width from 0 to
+     N's, each as often as any other, then a choice below 2^width and N."
+    (let [w (below next (+ (width n) 1))]
+      (below next (min (bit/shl 1 w) n))))
+
   (defn length-choice [next n cap-of]
     "The choice of a length among N: the edge 0 or N less one one time in 8,
-     else a width from 0 to that of the cap, then a choice below 2^width and
-     at most the cap. CAP-OF answers the cap of N less one, or is nil for no
-     cap."
+     else a choice by width that is at most the cap. CAP-OF answers the cap
+     of N less one, or is nil for no cap."
     (let [s (- n 1)]
       (cond
         (= s 0) 0
         (= 0 (read next 3))
           (if (= 0 (below next 2)) 0 s)
         true
-          (let [c (if cap-of (cap-of s) s)
-                w (below next (+ (width (+ c 1)) 1))]
-            (below next (min (bit/shl 1 w) (+ c 1)))))))
+          (by-width next (+ 1 (if cap-of (cap-of s) s))))))
+
+  (defn nearby [next n c]
+    "C one time in 2, else the choice 1 or 2 to either side of it, or C when
+     that choice is not from 0 to N less one."
+    (if (= 0 (next))
+      c
+      (let [moved (+ c (pick next [-2 -1 1 2]))]
+        (if (and (<= 0 moved) (< moved n)) moved c))))
+
+  (defn numbers [next]
+    "A function of the bound and the edges of a number draw that answers its
+     choice. It keeps each choice it answers under its bound, so one function
+     serves one case. The first draw that answers no edge decides whether the
+     case favors small choices and earlier ones."
+    (let [earlier @{}
+          @favors nil]
+      (defn favor? []
+        (when (nil? favors)
+          (assign favors (= 0 (next))))
+        favors)
+      (fn [n edges]
+        (if (= n 1)
+          0
+          (let [kept (or (get earlier n) @[])
+                c (cond
+                    (edge? next edges) (pick next edges)
+                    (not (favor?)) (below next n)
+                    (and (not (empty? kept)) (= 0 (next)))
+                      (nearby next n (pick next kept))
+                    (= 0 (next)) (by-width next n)
+                    true (below next n))]
+            (push kept c)
+            (put earlier n kept)
+            c)))))
 
   (defn chooser [next &opt cap-of]
-    "A chooser that reads its bits from NEXT. For the length of a repeated
-     draw, it answers as `length-choice` does under CAP-OF. For a draw that
-     names weights, it reads a choice below their sum and answers the index
-     whose weight holds that choice. For a draw that names edges, it answers
-     one of them one time in 8, each as often as the others. Otherwise it
-     answers a choice below the draw's bound, and reads no bit to decide."
-    (fn [n bias]
-      (cond
-        (= bias :length) (length-choice next n cap-of)
-        (struct? bias)
-          (let [ws (bias :weights)
-                @c (below next (bias :total))
-                @i 0]
-            (while (>= c (get ws i))
-              (assign c (- c (get ws i)))
-              (assign i (+ i 1)))
-            i)
-        (and bias (not (empty? bias)) (= 0 (read next 3)))
-          (get bias (below next (length bias)))
-        true (below next n))))
+    "The chooser of one case, which reads its bits from NEXT. For the length
+     of a repeated draw, it answers as `length-choice` does under CAP-OF, and
+     for a number draw as `numbers` does. For a draw that names weights, it
+     reads a choice below their sum and answers the index whose weight holds
+     that choice. For a draw that names edges, it answers one of them one
+     time in 8, each as often as the others. Otherwise it answers a choice
+     below the draw's bound, and reads no bit to decide."
+    (let [number (numbers next)]
+      (fn [n bias]
+        (cond
+          (= bias :length) (length-choice next n cap-of)
+          (and (struct? bias) (has? bias :number)) (number n (get bias :number))
+          (struct? bias)
+            (let [ws (bias :weights)
+                  @c (below next (bias :total))
+                  @i 0]
+              (while (>= c (get ws i))
+                (assign c (- c (get ws i)))
+                (assign i (+ i 1)))
+              i)
+          (edge? next bias) (pick next bias)
+          true (below next n)))))
 
-  (defn seeded [seed]
-    "A chooser that reads its bits from a SplitMix64 stream seeded with SEED,
-     and caps no length."
-    (chooser (stream seed)))
+  (defn choosers [seed]
+    "A function that makes a chooser for each case, none of which caps a
+     length. They read their bits from one SplitMix64 stream, seeded with
+     SEED."
+    (let [next (stream seed)]
+      (fn [] (chooser next))))
 
   (defn sources [seed count]
     "A function that makes the source of each next random case, whatever
@@ -135,9 +185,10 @@
      span s at s * (i + 1) / COUNT, and i + 1 counts at most COUNT."
     (var made 0)
     (let [t (max 1 count)
-          choose (chooser (stream seed) (fn [s] (scaled s (min made t) t)))]
+          next (stream seed)
+          cap-of (fn [s] (scaled s (min made t) t))]
       (fn [&opt _]
         (assign made (+ made 1))
-        (source:recording choose))))
+        (source:recording (chooser next cap-of)))))
 
-  {:seeded seeded :sources sources})
+  {:choosers choosers :sources sources})

@@ -14,6 +14,7 @@ Up: [..](../AGENTS.md)
 - [failure.md](failure.md) — **The same failure** When two failing cases are the same failure: where each failed, and what each raised.
 - [flaky.md](flaky.md) — **Flaky properties** `check:run` replays the shrunk case once more to find a flaky property, and can withhold capabilities from every case.
 - [functions.md](functions.md) — **Generated functions** A generator of functions whose every call draws its answer from the case, so the shrinker simplifies the answers too.
+- [integers.md](integers.md) — **Random integers** A random case draws a `check:int` as an edge, near an earlier integer of the case, small, or anywhere in its range.
 - [lengths.md](lengths.md) — **Random lengths** A random case draws the length of `(draw g lo hi)` short in early cases, longer in later ones, and `lo` or `hi` one time in 8.
 - [overview.md](overview.md) — **check** The submodules behind [check.lisp](../../../lib/check.lisp): sources, forms, the walk, generators, cases, the shrinker and the runner.
 - [reflect.md](reflect.md) — **Reflecting a value** `check:reflect` answers the choices that make a value, so a run replays and shrinks a value that no case of its own drew.

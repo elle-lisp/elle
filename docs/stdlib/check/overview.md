@@ -12,7 +12,7 @@ holds how the module divides.
 | [errors.lisp](../../../lib/check/errors.lisp) | The errors the module raises, each from one constructor, and the checks of an argument that raise `:argument-error` |
 | [source.lisp](../../../lib/check/source.lisp) | The recording source behind `draw`, the record it keeps of draws and calls, the replay of one choice sequence, and the splice that varies one generator call |
 | [form.lisp](../../../lib/check/form.lisp) | The form a case is kept in, its choices: the replay, which of two forms is simpler, and each edit the walk and the shrinker make, named by draw |
-| [random.lisp](../../../lib/check/random.lisp) | The SplitMix64 stream, the chooser it feeds, which decides on edges, weights and lengths, and the random sources that take each choice from a chooser |
+| [random.lisp](../../../lib/check/random.lisp) | The SplitMix64 stream, the chooser it feeds, which decides on edges, weights, lengths and numbers, and the random sources that take each choice from a chooser |
 | [walk.lisp](../../../lib/check/walk.lisp) | The depth-first walk over every choice sequence up to a size, as the next source after each case |
 | [gen.lisp](../../../lib/check/gen.lisp) | The generators, each a function of `draw`, `assume` and the `:check/skip` signal it emits |
 | [reflect.lisp](../../../lib/check/reflect.lisp) | The `:Reflect` trait of a generator: its way back from a value to choices, or the name of the part that has none, and the replay that checks a `check:reflective` |
@@ -35,8 +35,8 @@ holds how the module divides.
 
 A source answers each draw with a chooser: a function of the draw's bound and
 bias that answers its choice. The bias is nil, the array of the draw's edges,
-the struct `source:weighted` makes of its weights, or `:length` for the length
-of a repeated draw. A replay's chooser answers the next choice of its
+the struct `source:weighted` makes of its weights, `:length` for the length
+of a repeated draw, or a struct that holds the edges of a number draw as `:number`. A replay's chooser answers the next choice of its
 sequence, and ignores the bias.
 
 A random source's chooser reads the bits of the choice from the stream, the
@@ -46,8 +46,14 @@ choice below their sum, and answers the index whose weight holds that choice,
 counting the weights in order. So weights that are all 1 draw as the bound
 alone does. For a length it decides on an edge, then reads a width and a
 choice below it, under the cap of its case ([random lengths](lengths.md)).
+For a number draw it can answer near an earlier choice
+([random integers](integers.md)), so it keeps the choices of the number draws
+it answered, by bound. Each random case has a chooser of its own, and so has
+each random variation of `:explain`. The choosers of one phase, or of one
+explanation, read one stream.
+
 The random sources of a phase count the cases they make, and the chooser
-reads the cap of each draw from that count; the chooser of `:explain` counts
+reads the cap of each draw from that count; a chooser of `:explain` counts
 no case, and its cap stays at `hi - lo`.
 
 A repeated draw makes one draw closure for its elements. The closure shares
