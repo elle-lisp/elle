@@ -1,6 +1,6 @@
 # Arguments
 
-<!-- audited: 2026-12-23 -->
+<!-- audited: 2026-12-24 -->
 
 Each argument a `check:` call refuses with `:argument-error`, and when the call raises it.
 
@@ -8,7 +8,7 @@ A count is an integer of 0 or more.
 
 | Call | Raises `:argument-error` unless |
 |------|---------------------------------|
-| `check:run`, `check:assert` | `g` and `prop` are functions, `:depth`, `:trials`, `:skips` and `:explain` are counts, `:seed` is an integer, and `:deny` is nil or a set that `fiber/new` takes as its `:deny`; [replaying a case](replay.md), [shrinking a case](shrink.md) and [examples](examples.md) say what `:choices`, `:shrinks` and `:examples` take |
+| `check:run`, `check:assert` | `g` and `prop` are functions, `:depth`, `:pairs`, `:trials`, `:skips` and `:explain` are counts, `:seed` is an integer, and `:deny` is nil or a set that `fiber/new` takes as its `:deny`; [replaying a case](replay.md), [shrinking a case](shrink.md) and [examples](examples.md) say what `:choices`, `:shrinks` and `:examples` take |
 | `check:enumerate` | `g` is a function and `depth` is a count |
 | `check:sample` | `g` is a function, `:seed` is an integer and `:count` is a count |
 | `check:int` | `lo` and `hi` are integers, `lo <= hi`, and the range holds at most 2^62 integers |

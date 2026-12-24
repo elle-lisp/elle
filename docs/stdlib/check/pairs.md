@@ -53,9 +53,9 @@ and 16 integers need a few tens of cases where one case for each pair would take
 hundreds.
 
 The run tests a case only when it holds a new pair. So a generator that draws
-once adds no case. When `:trials` is `t`, the phase runs the generator at most
-`t` times to find its cases, and tests at most `t` of them. `:trials 0` tests
-none.
+once adds no case. Given `:pairs p`, the phase runs the generator at most `p`
+times to find its cases, and tests at most `p` of them. The default of `p` is
+`:trials`. `:pairs 0` turns the phase off, and changes no random case.
 
 ```lisp
 (def check ((import "std/check")))
@@ -64,7 +64,9 @@ none.
 (def n (check:int -1000 1000))
 (assert (= 101 (cases n)) "one draw: the enumerated case and 100 trials")
 (assert (= 110 (cases (check:tuple n n))) "two draws of 3 edges: 9 more")
-(assert (= 1 (cases (check:tuple n n) :trials 0)) "and none with no trials")
+(assert (= 101 (cases (check:tuple n n) :pairs 0)) "and none with :pairs 0")
+(assert (= 1 (cases (check:tuple n n) :trials 0)) "or with no trials")
+(assert (= 10 (cases (check:tuple n n) :trials 0 :pairs 100)) "the pairs alone")
 (def row (apply check:tuple (map (fn [_] n) (->array (range 16)))))
 (assert (< 109 (cases row) 141) "1080 pairs take at most 40 cases")
 ```
@@ -92,7 +94,7 @@ decides the order of the pairs, which of two edges that make as many new pairs a
 draw answers, and each draw that takes no part. So one seed always tests the same
 cases.
 
-Every seed tests each pair when the pairs fit in `:trials`, the generator skips
+Every seed tests each pair when the pairs fit in `:pairs`, the generator skips
 no case, and no draw that takes no part decides which draws follow. Otherwise a
 seed can leave a pair untested that another seed tests, so `elle --seed=N`
 reaches pairs that seed 0 does not:
@@ -122,7 +124,7 @@ the other edges, or no case at all can hold the pair.
 
 The phase cannot tell which. So a pair that a skip kept out waits until each
 other pair was tried. The phase then tries the waiting pairs in turn, with a
-random edge for each other draw, until none waits or the generator ran `:trials`
+random edge for each other draw, until none waits or the generator ran `:pairs`
 times. A pair that no case holds costs runs of the generator, and none of the
 property.
 

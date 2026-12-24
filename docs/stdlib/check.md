@@ -143,15 +143,16 @@ stops.
 
 ## Running a property
 
-`(check:run g prop :depth d :trials t :seed s :skips k :shrinks m)`
+`(check:run g prop :depth d :pairs p :trials t :seed s :skips k :shrinks m)`
 tests the property `prop` on every case `check:enumerate` gives at depth `d`,
-then on at most `t` cases that hold [pairs of edges](check/pairs.md), then on
-`t` random cases. The seed `s` decides both. A case fails when `prop` returns
-`false` or `nil`, or raises an error. A case also fails when the generator
-raises, and then the case has no value. The defaults are depth 4, 100 trials
-and the seed `(vm/config :seed)` holds, which `elle --seed=N` sets
-([config](../config.md)), or 0 when it holds nil or [a fence](check/fence.md)
-refuses the read. A run with no flag and no `:seed` repeats itself.
+then on at most `p` cases that hold [pairs of edges](check/pairs.md), then on
+`t` random cases. The default of `p` is `t`, and 0 tests no pairs. The seed `s`
+decides both. A case fails when `prop` returns `false` or `nil`, or raises an
+error. A case also fails when the generator raises, and then the case has no
+value. The defaults are depth 4, 100 trials and the seed `(vm/config :seed)`
+holds, which `elle --seed=N` sets ([config](../config.md)), or 0 when it holds
+nil or [a fence](check/fence.md) refuses the read. A run with no flag and no
+`:seed` repeats itself.
 
 ```lisp
 (def check ((import "std/check")))
