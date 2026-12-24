@@ -1,6 +1,6 @@
 # url
 
-<!-- audited: 2026-12-23 -->
+<!-- audited: 2026-12-24 -->
 
 A URL parser for a client of any scheme: the caller names the schemes, their default ports and its own error kind.
 
@@ -33,6 +33,16 @@ struct has no key for it:
             :query "at=1:2"}))
 ```
 
+The parser cuts at the bytes of a delimiter, because a mark beside one makes a
+single grapheme with it ([strings](../strings.md)). So each part keeps its
+marks, and the path gets no joiner:
+
+```lisp
+(assert (= (url:parse "http://example.com/\u{301}a?\u{301}b" schemes :my-error)
+           {:scheme "http" :host "example.com" :port 80 :path "/\u{301}a"
+            :query "\u{301}b"}))
+```
+
 ## Errors
 
 Each error carries the caller's kind, the `:url`, and one of these reasons:
@@ -58,11 +68,13 @@ Each error carries the caller's kind, the `:url`, and one of these reasons:
 
 ## The request target
 
-`url:target` joins a path and a query into the target a request line names:
+`url:target` joins a path and a query into the target a request line names, and
+adds no joiner between them:
 
 ```lisp
 (assert (= (url:target "/foo" "page=1") "/foo?page=1"))
 (assert (= (url:target "/foo" nil) "/foo"))
+(assert (= (url:target "/foo" "\u{301}b") "/foo?\u{301}b"))
 ```
 
 ## Running tests
