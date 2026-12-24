@@ -242,6 +242,7 @@
 ["tests/lang/chan.lisp" :objects 0]
 ["tests/lang/cli.lisp" :objects 0]
 ["tests/lang/closures.lisp" :objects 0]
+["tests/lang/color-distance.lisp" :objects 0]
 ["tests/lang/color.lisp" :objects 0]
 ["tests/lang/comparison.lisp" :objects 0]
 ["tests/lang/compile-analyze.lisp" :objects 0]

@@ -1,6 +1,6 @@
 # Libraries
 
-<!-- audited: 2026-12-05 -->
+<!-- audited: 2026-12-23 -->
 
 Elle ships with libraries in `lib/`. All follow the closure-as-module
 pattern and are imported via `(import "std/<name>")`.
@@ -64,7 +64,7 @@ pattern and are imported via `(import "std/<name>")`.
 |--------|--------|-------------|
 | hash | `(import "std/hash")` | Streaming hash convenience functions |
 | watch | `(import "std/watch")` | Event-driven filesystem watcher (inotify/FSEvents) |
-| color | `(import "std/color")` | Color spaces, mixing, gradients, perceptual distance |
+| color | `((import "std/color"))` | Color spaces, mixing, gradients, CIEDE2000 distance. See [color.md](stdlib/color.md) |
 | egui | `(import "std/egui")` | Immediate-mode GUI (wraps egui plugin) |
 | svg | `(import "std/svg")` | SVG construction and emission (pure Elle) |
 

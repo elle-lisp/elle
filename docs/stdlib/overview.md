@@ -1,6 +1,6 @@
 # stdlib
 
-<!-- audited: 2026-12-21 -->
+<!-- audited: 2026-12-23 -->
 
 Reusable Elle modules, one closure each: `(import "std/name")` gives you the closure, and calling it returns the struct of exports.
 
@@ -48,6 +48,7 @@ This table lists the modules with a guide here, and their neighbors.
 | [ratchet.lisp](../../lib/ratchet.lisp) | Measure a shape, print the reading, judge it against the ledger | [ratchet.md](ratchet.md) |
 | [check.lisp](../../lib/check.lisp) | Property-based testing: generators, enumeration to a bound, random cases, shrinking | [check.md](check.md) |
 | [check/](check/AGENTS.md) | check submodules: errors, source, form, random, walk, case, reflect, back, gen, data, float, cluster, text, value, pace, edits, shrink, explain, options, store, classes, search, run | [check/overview.md](check/overview.md) |
+| [color.lisp](../../lib/color.lisp) | Color spaces, mixing, gradients, CIEDE2000 distance | [color.md](color.md) |
 | [proof.lisp](../../lib/proof.lisp) | A Datalog engine after datafrog: relations, variables, joins, the leapjoin | [proof.md](proof.md) |
 | [proof/](proof/AGENTS.md) | proof submodules: relation, variable, leapjoin | [proof/overview.md](proof/overview.md) |
 | [process.lisp](../../lib/process.lisp) | Erlang-style processes, GenServer, Actor, Supervisor | [process.md](process.md) |

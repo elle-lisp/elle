@@ -8,6 +8,7 @@ Up: [..](../AGENTS.md)
 
 - [aws.md](aws.md) — **aws** An AWS client in Elle: SigV4 signing, HTTPS over the tls plugin, and service modules generated from AWS Smithy models.
 - [check.md](check.md) — **check** Property-based testing: generators, every small case up to a bound, random cases past it, and a shrunk counterexample.
+- [color.md](color.md) — **color** Color spaces and the conversions between them, mixing and gradients, and the CIEDE2000 distance between two colors.
 - [framing.md](framing.md) — **framing** A record cursor over any byte source, and a write queue that sends a message's parts in one gathered write.
 - [gun.md](gun.md) — **gun** A graph database in the shape of GUN: HAM merges on a memory or Redis store, WebSocket peers, signed user spaces and encryption.
 - [http.md](http.md) — **http** HTTP/1.1 client and server over TCP in pure Elle, with HTTPS and compression as opt-in module arguments.

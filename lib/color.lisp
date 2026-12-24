@@ -1,28 +1,27 @@
-(elle/epoch 12)
-## lib/color.lisp — Color science library (pure Elle)
-##
-## Color space conversions, mixing, gradients, and perceptual distance.
-## All colors are structs with :space and component fields.
-##
-## Usage:
-##   (def color ((import "std/color")))
-##   (color:rgb 0.5 0.3 0.8)                              => {:space :srgb :r 0.5 ...}
-##   (color:convert (color:rgb 1.0 0.0 0.0) :lab)         => {:space :lab :l 53.2 ...}
-##   (color:mix (color:rgb 1 0 0) (color:rgb 0 0 1) 0.5)  => blended color
-##   (color:gradient (color:hsl 0 0.8 0.5) (color:hsl 240 0.8 0.5) 5)
-##   (color:lighten (color:rgb 0.5 0 0) 0.2)
-##   (color:distance c1 c2)                                => CIEDE2000 float
+(elle/epoch 22)
+; audited: 2026-12-23
+;; Color spaces and the conversions between them, mixing, gradients, and the CIEDE2000 distance.
+;; docs/stdlib/color.md
+;;
+;; Usage:
+;;   (def color ((import "std/color")))
+;;   (color:rgb 0.5 0.3 0.8)                              => {:space :srgb :r 0.5 ...}
+;;   (color:convert (color:rgb 1.0 0.0 0.0) :lab)         => {:space :lab :l 53.2 ...}
+;;   (color:mix (color:rgb 1 0 0) (color:rgb 0 0 1) 0.5)  => blended color
+;;   (color:gradient (color:hsl 0 0.8 0.5) (color:hsl 240 0.8 0.5) 5)
+;;   (color:lighten (color:rgb 0.5 0 0) 0.2)
+;;   (color:distance c1 c2)                                => CIEDE2000 float
 
 (fn []
 
-  # ── Helpers ────────────────────────────────────────────────────────
+  ; ── Helpers ────────────────────────────────────────────────────────
 
   (defn clamp01 [x]
     (max 0.0 (min 1.0 x)))
   (defn normalize-hue [h]
     (if (< h 0.0) (+ h 360.0) h))
 
-  # ── Construction ───────────────────────────────────────────────────
+  ; ── Construction ───────────────────────────────────────────────────
 
   (defn rgb [r g b]
     {:space :srgb :r (float r) :g (float g) :b (float b)})
@@ -39,7 +38,7 @@
   (defn oklch [l c h]
     {:space :oklch :l (float l) :c (float c) :h (float h)})
 
-  # ── sRGB ↔ Linear ─────────────────────────────────────────────────
+  ; ── sRGB ↔ Linear ─────────────────────────────────────────────────
 
   (defn srgb-to-linear [x]
     (if (<= x 0.04045)
@@ -51,7 +50,7 @@
       (* x 12.92)
       (- (* 1.055 (math/pow x (/ 1.0 2.4))) 0.055)))
 
-  # ── sRGB ↔ HSL ────────────────────────────────────────────────────
+  ; ── sRGB ↔ HSL ────────────────────────────────────────────────────
 
   (defn rgb->hsl [c]
     (let* [r c:r
@@ -92,30 +91,40 @@
            m (- l (/ ch 2.0))]
       {:space :srgb :r (+ r1 m) :g (+ g1 m) :b (+ b1 m)}))
 
-  # ── sRGB ↔ XYZ (D65) ──────────────────────────────────────────────
+  (defn rgb->linear [c]
+    {:space :linear
+     :r (srgb-to-linear c:r)
+     :g (srgb-to-linear c:g)
+     :b (srgb-to-linear c:b)})
 
-  (defn rgb->xyz [c]
-    (let* [rl (srgb-to-linear c:r)
-           gl (srgb-to-linear c:g)
-           bl (srgb-to-linear c:b)]
+  (defn linear->rgb [c]
+    "The sRGB color of c, each channel clamped: the one step that loses a color."
+    {:space :srgb
+     :r (clamp01 (linear-to-srgb c:r))
+     :g (clamp01 (linear-to-srgb c:g))
+     :b (clamp01 (linear-to-srgb c:b))})
+
+  ; ── Linear ↔ XYZ (D65) ────────────────────────────────────────────
+
+  (defn linear->xyz [c]
+    (let* [rl c:r
+           gl c:g
+           bl c:b]
       {:space :xyz
        :x (+ (* 0.4124564 rl) (* 0.3575761 gl) (* 0.1804375 bl))
        :y (+ (* 0.2126729 rl) (* 0.7151522 gl) (* 0.0721750 bl))
        :z (+ (* 0.0193339 rl) (* 0.1191920 gl) (* 0.9503041 bl))}))
 
-  (defn xyz->rgb [c]
+  (defn xyz->linear [c]
     (let* [x c:x
            y c:y
            z c:z
            rl (+ (* 3.2404542 x) (* -1.5371385 y) (* -0.4985314 z))
            gl (+ (* -0.9692660 x) (* 1.8760108 y) (* 0.0415560 z))
            bl (+ (* 0.0556434 x) (* -0.2040259 y) (* 1.0572252 z))]
-      {:space :srgb
-       :r (clamp01 (linear-to-srgb rl))
-       :g (clamp01 (linear-to-srgb gl))
-       :b (clamp01 (linear-to-srgb bl))}))
+      {:space :linear :r rl :g gl :b bl}))
 
-  # ── XYZ ↔ Lab (D65) ───────────────────────────────────────────────
+  ; ── XYZ ↔ Lab (D65) ───────────────────────────────────────────────
 
   (def D65-X 0.95047)
   (def D65-Y 1.00000)
@@ -155,21 +164,12 @@
        :y (* D65-Y (lab-f-inv fy))
        :z (* D65-Z (lab-f-inv fz))}))
 
-  # ── sRGB ↔ Lab shortcut ───────────────────────────────────────────
+  ; ── Linear ↔ Oklab ↔ Oklch ────────────────────────────────────────
 
-  (defn rgb->lab [c]
-    (xyz->lab (rgb->xyz c)))
-  (defn lab->rgb [c]
-    (xyz->rgb (lab->xyz c)))
-
-  # ── Lab ↔ Oklch ────────────────────────────────────────────────────
-  ## Oklch uses the Oklab perceptual space with cylindrical coordinates.
-  ## sRGB → Linear → Oklab → Oklch
-
-  (defn rgb->oklab [c]
-    (let* [rl (srgb-to-linear c:r)
-           gl (srgb-to-linear c:g)
-           bl (srgb-to-linear c:b)
+  (defn linear->oklab [c]
+    (let* [rl c:r
+           gl c:g
+           bl c:b
            l_ (+ (* 0.4122214708 rl) (* 0.5363325363 gl) (* 0.0514459929 bl))
            m_ (+ (* 0.2119034982 rl) (* 0.6806995451 gl) (* 0.1073969566 bl))
            s_ (+ (* 0.0883024619 rl) (* 0.2817188376 gl) (* 0.6299787005 bl))
@@ -181,7 +181,7 @@
        :a (+ (* 1.9779984951 l) (* -2.4285922050 m) (* 0.4505937099 s))
        :b (+ (* 0.0259040371 l) (* 0.7827717662 m) (* -0.8086757660 s))}))
 
-  (defn oklab->rgb [c]
+  (defn oklab->linear [c]
     (let* [L c:l
            A c:a
            B c:b
@@ -194,10 +194,7 @@
            rl (+ (* 4.0767416621 l) (* -3.3077115913 m) (* 0.2309699292 s))
            gl (+ (* -1.2684380046 l) (* 2.6097574011 m) (* -0.3413193965 s))
            bl (+ (* -0.0041960863 l) (* -0.7034186147 m) (* 1.7076147010 s))]
-      {:space :srgb
-       :r (clamp01 (linear-to-srgb rl))
-       :g (clamp01 (linear-to-srgb gl))
-       :b (clamp01 (linear-to-srgb bl))}))
+      {:space :linear :r rl :g gl :b bl}))
 
   (def DEG (/ 180.0 (math/pi)))
   (def RAD (/ (math/pi) 180.0))
@@ -214,38 +211,49 @@
            h (* c:h RAD)]
       {:space :oklab :l c:l :a (* ch (math/cos h)) :b (* ch (math/sin h))}))
 
-  (defn rgb->oklch [c]
-    (oklab->oklch (rgb->oklab c)))
-  (defn oklch->rgb [c]
-    (oklab->rgb (oklch->oklab c)))
+  ; ── Conversion ────────────────────────────────────────────────────
 
-  # ── Conversion dispatch ───────────────────────────────────────────
+  ; The tree of spaces. Each row names the parent of its space and the step to
+  ; and from it. The root is :linear, which has no row.
+  (def spaces
+    {:srgb {:parent :linear :up rgb->linear :down linear->rgb}
+     :hsl {:parent :srgb :up hsl->rgb :down rgb->hsl}
+     :xyz {:parent :linear :up xyz->linear :down linear->xyz}
+     :lab {:parent :xyz :up lab->xyz :down xyz->lab}
+     :oklab {:parent :linear :up oklab->linear :down linear->oklab}
+     :oklch {:parent :oklab :up oklch->oklab :down oklab->oklch}})
 
-  (defn to-srgb [c]
-    (match c:space
-      :srgb c
-      :hsl (hsl->rgb c)
-      :lab (lab->rgb c)
-      :xyz (xyz->rgb c)
-      :oklab (oklab->rgb c)
-      :oklch (oklch->rgb c)
-      _
-        (error {:error :color-error :message (string "unknown space " c:space)})))
+  (defn under? [space ancestor]
+    "True when ancestor is on the path from space to the root, space included."
+    (cond
+      (= space ancestor) true
+      (= space :linear) false
+      true
+        (under? (get (spaces space) :parent) ancestor)))
+
+  (defn walk [c space]
+    "c in space, by way of the nearest ancestor the two spaces share."
+    (if (= c:space space)
+      c
+      (if (under? space c:space)
+        (let [row (spaces space)]
+          (row:down (walk c row:parent)))
+        (let [row (spaces c:space)]
+          (walk (row:up c) space)))))
 
   (defn convert [c space]
-    (let [s (to-srgb c)]
-      (match space
-        :srgb s
-        :hsl (rgb->hsl s)
-        :lab (rgb->lab s)
-        :xyz (rgb->xyz s)
-        :oklab (rgb->oklab s)
-        :oklch (rgb->oklch s)
-        _
-          (error {:error :color-error
-                  :message (string "unknown target space " space)}))))
+    "The color c in space. Only a path into :srgb clamps."
+    (unless (has? spaces c:space)
+      (error {:error :color-error :message (string "unknown space " c:space)}))
+    (unless (has? spaces space)
+      (error {:error :color-error
+              :message (string "unknown target space " space)}))
+    (walk c space))
 
-  # ── Operations ─────────────────────────────────────────────────────
+  (defn to-srgb [c]
+    (convert c :srgb))
+
+  ; ── Operations ─────────────────────────────────────────────────────
 
   (defn mix [c1 c2 t]
     (let* [a (to-srgb c1)
@@ -279,7 +287,7 @@
     (let [h (convert c :hsl)]
       (hsl->rgb (put h :h (fmod (+ h:h 180.0) 360.0)))))
 
-  # ── CIEDE2000 color distance ───────────────────────────────────────
+  ; ── CIEDE2000 color distance ───────────────────────────────────────
 
   (defn distance [c1 c2]
     (let* [a (convert c1 :lab)
@@ -327,16 +335,14 @@
            sc (+ 1.0 (* 0.045 cbp))
            sh (+ 1.0 (* 0.015 cbp T))
            cbp7 (math/pow cbp 7.0)
-           rt (* -2.0 (math/sqrt (/ cbp7 (+ cbp7 (math/pow 25.0 7.0))))
-                 (math/sin (* 60.0
-                              (math/pow 2.718281828
-                                        (* -1.0
-                                        (* (/ (- Hbp 275.0) 25.0)
-                                        (/ (- Hbp 275.0) 25.0)))))) RAD)]
+           rc (* 2.0 (math/sqrt (/ cbp7 (+ cbp7 (math/pow 25.0 7.0)))))
+           hue-offset (/ (- Hbp 275.0) 25.0)
+           dtheta (* 30.0 (math/exp (- (* hue-offset hue-offset))))
+           rt (- (* rc (math/sin (* 2.0 dtheta RAD))))]
       (math/sqrt (+ (* (/ dl sl) (/ dl sl)) (* (/ dcp sc) (/ dcp sc))
                     (* (/ dHp sh) (/ dHp sh)) (* rt (/ dcp sc) (/ dHp sh))))))
 
-  # ── Pixel interop ──────────────────────────────────────────────────
+  ; ── Pixel interop ──────────────────────────────────────────────────
 
   (defn to-rgba8 [c]
     (let [s (to-srgb c)]
@@ -351,7 +357,7 @@
      :b (/ (float b) 255.0)
      :a (/ (float a) 255.0)})
 
-  # ── Export ─────────────────────────────────────────────────────────
+  ; ── Export ─────────────────────────────────────────────────────────
 
   {:rgb rgb
    :rgba rgba
