@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-22
 // The one order of all values: `Ord` and `Hash` on `Value` agree on kinds, mutable twins, NaN and sets.
 //
 // docs/types.md
@@ -156,13 +156,11 @@ fn every_nan_orders_before_every_other_number() {
     assert!(clear.as_float().unwrap().is_nan() && set.as_float().unwrap().is_nan());
     assert_ne!(clear, set, "the two NaNs differ in the sign bit");
 
-    // Every other number, in ascending order. The two zeros are two places,
-    // and integer zero is the place of 0.0.
+    // Every other number, in ascending order.
     let others = [
         Value::float(f64::NEG_INFINITY),
         Value::int(i64::MIN),
         Value::float(-0.0),
-        Value::float(0.0),
         Value::int(i64::MAX),
         Value::float(f64::INFINITY),
     ];
@@ -171,8 +169,6 @@ fn every_nan_orders_before_every_other_number() {
             assert_eq!(a.cmp(b), i.cmp(&j), "{a:?} against {b:?}");
         }
     }
-    assert_eq!(Value::int(0).cmp(&Value::float(0.0)), Ordering::Equal);
-    assert_ne!(hash_of(&Value::float(-0.0)), hash_of(&Value::float(0.0)));
 
     for nan in [clear, set] {
         assert_eq!(nan.cmp(&nan), Ordering::Equal, "a NaN against itself");
@@ -199,6 +195,24 @@ fn every_nan_orders_before_every_other_number() {
         clear.cmp(&set),
         set.cmp(&clear).reverse(),
         "and the order of two NaNs is antisymmetric"
+    );
+}
+
+// The trap: `f64::total_cmp` orders -0.0 before 0.0, and their bits differ, so
+// neither the order nor a hash of the bits makes them one key.
+#[test]
+fn every_zero_is_one_key() {
+    let zeros = [Value::int(0), Value::float(0.0), Value::float(-0.0)];
+    for a in &zeros {
+        for b in &zeros {
+            assert_eq!(a.cmp(b), Ordering::Equal, "{a:?} against {b:?}");
+            assert_eq!(hash_of(a), hash_of(b), "{a:?} hashes as {b:?}");
+        }
+    }
+    assert_ne!(
+        Value::float(-0.0),
+        Value::float(0.0),
+        "Rust equality still reads the bits"
     );
 }
 
