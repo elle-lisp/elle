@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-23
+; audited: 2026-12-24
 ; http2:parse-url and ws:parse-url divide a URL alike, and each client asks for the path and the query.
 ; docs/stdlib/url.md
 ; docs/stdlib/http2.md
@@ -50,6 +50,15 @@
   (check-url client "example.com/a?b=1?c" "example.com" 443 "/a" "b=1?c")
   (check-url client "example.com/a%23b" "example.com" 443 "/a%23b" nil)
 
+  ; ── Marks beside a delimiter ──
+  ; The trap: U+0301 joins the delimiter before it and U+0600 the one after,
+  ; so a cut that counts graphemes loses the mark with the delimiter.
+  (check-url client "example.com/\u{301}a" "example.com" 443 "/\u{301}a" nil)
+  (check-url client "example.com/a\u{600}?b=1" "example.com" 443 "/a\u{600}"
+             "b=1")
+  (check-url client "example.com/a?\u{301}b\u{600}" "example.com" 443 "/a"
+             "\u{301}b\u{600}")
+
   ; ── The port ──
   (check-url client "example.com:0/" "example.com" 0 "/" nil)
   (check-url client "example.com:65535/" "example.com" 65535 "/" nil)
@@ -72,6 +81,8 @@
   (check-url h2 "example.com/a?q=1#b?c#d" "example.com" 443 "/a" "q=1")
   (check-url h2 "example.com/a#b?q=1" "example.com" 443 "/a" nil)
   (check-url h2 "example.com#a/b:1" "example.com" 443 "/" nil)
+  (check-url h2 "example.com/a\u{600}#\u{301}b" "example.com" 443 "/a\u{600}"
+             nil)
   (each rest in ["example.com/a#section" "example.com#a" "example.com/a?q=1#"]
     (check-refused wss (string "wss://" rest) :fragment)))
 
