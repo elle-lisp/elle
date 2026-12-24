@@ -1,6 +1,6 @@
 # tests/integration
 
-<!-- audited: 2026-12-07 -->
+<!-- audited: 2026-12-24 -->
 
 The Rust tests that run Elle source through the whole pipeline, and the tests that check the repository itself.
 
@@ -68,6 +68,9 @@ supplies: `std::process::Command::new(env!("CARGO_BIN_EXE_elle"))`.
 2. A test is deterministic. A test that reads a clock asserts a bound the code
    guarantees, such as a sleep or a budget that must elapse, and never an exact
    duration.
+3. A test never frees a port to bind it again, because another process can take
+   it first. The Elle program binds port 0, and reports the address that
+   `port/path` answers to a listener the test holds open.
 
 ## Pitfalls
 
