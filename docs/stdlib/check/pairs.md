@@ -92,9 +92,10 @@ decides the order of the pairs, which of two edges that make as many new pairs a
 draw answers, and each draw that takes no part. So one seed always tests the same
 cases.
 
-When the pairs fit in `:trials`, every seed tests each of them. When they do not,
-each seed leaves others untested, so `elle --seed=N` reaches pairs that seed 0
-does not:
+Every seed tests each pair when the pairs fit in `:trials`, the generator skips
+no case, and no draw that takes no part decides which draws follow. Otherwise a
+seed can leave a pair untested that another seed tests, so `elle --seed=N`
+reaches pairs that seed 0 does not:
 
 ```lisp
 (def check ((import "std/check")))
@@ -116,8 +117,33 @@ A failing case shrinks and replays as any other does.
 
 A case whose generator skips is not tested, and its pairs count as not held. The
 phase tries a pair once more as a replay of the first case that had both draws,
-with the two edges in place, and then leaves it. A case that the property skips counts toward
-`:skipped`, but never toward `:skips`, and its pairs count as held.
+with the two edges in place. When that case skips too, a filter can be rejecting
+the other edges, or no case at all can hold the pair.
+
+The phase cannot tell which. So a pair that a skip kept out waits until each
+other pair was tried. The phase then tries the waiting pairs in turn, with a
+random edge for each other draw, until none waits or the generator ran `:trials`
+times. A pair that no case holds costs runs of the generator, and none of the
+property.
+
+This filter keeps one edge of the third draw. The edges that it rejects always
+seem to make new pairs, so only the later tries find each pair of the first two
+draws:
+
+```lisp
+(def check ((import "std/check")))
+(def n (check:int -1000 1000))
+(def top (check:filter (fn [[_ _ c]] (= c 1000)) (check:tuple n n n)))
+(def ends [-1000 0 1000])
+(each a in ends
+  (each b in ends
+    (let [r (check:run top (fn [v] (not (= v [a b 1000]))) :depth 0
+                       :trials 1000 :skips 0)]
+      (assert (= [:pairs [a b 1000]] [(r :origin) (r :original)])))))
+```
+
+A case that the property skips counts toward `:skipped`, but never toward
+`:skips`, and its pairs count as held.
 
 The property can draw too, through a [generated function](functions.md). The
 phase does not see those draws, and each answers 0.

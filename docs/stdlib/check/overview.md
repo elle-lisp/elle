@@ -14,7 +14,8 @@ holds how the module divides.
 | [form.lisp](../../../lib/check/form.lisp) | The form a case is kept in, its choices: the replay, which of two forms is simpler, and each edit the walk and the shrinker make, named by draw |
 | [random.lisp](../../../lib/check/random.lisp) | The SplitMix64 stream, the chooser it feeds, which decides on edges, weights, lengths and numbers, and the random sources that take each choice from a chooser |
 | [walk.lisp](../../../lib/check/walk.lisp) | The depth-first walk over every choice sequence up to a size, as the next source after each case |
-| [pairs.lisp](../../../lib/check/pairs.lisp) | The [pairs of edges](pairs.md): the edges of each draw, the pairs no tested case held, and the chooser that aims a case at one of them |
+| [slots.lisp](../../../lib/check/slots.lisp) | The draws that have edges in the phase of pairs: the edges of each, and a number for each edge |
+| [pairs.lisp](../../../lib/check/pairs.lisp) | The [pairs of edges](pairs.md): the pairs no tested case held, the chooser that aims a case at one of them, and the pairs that wait after a skip |
 | [gen.lisp](../../../lib/check/gen.lisp) | The generators, each a function of `draw`, `assume` and the `:check/skip` signal it emits |
 | [reflect.lisp](../../../lib/check/reflect.lisp) | The `:Reflect` trait of a generator: its way back from a value to choices, or the name of the part that has none, and the replay that checks a `check:reflective` |
 | [back.lisp](../../../lib/check/back.lisp) | The way back of each generator of [gen.lisp](../../../lib/check/gen.lisp): a function of a value that answers its choices, or nil |
@@ -142,8 +143,10 @@ of one file build two values. A random source and a replay from two loads of
 (def random ((import "std/check/random") :source source))
 (def walk ((import "std/check/walk") :form form))
 (def case ((import "std/check/case")))
+(def slots ((import "std/check/slots")))
 (def pairs
-  ((import "std/check/pairs") :source source :random random :case case))
+  ((import "std/check/pairs") :source source :random random :case case
+                              :slots slots))
 (def reflect
   ((import "std/check/reflect") :errors errors :source source :case case))
 (def back ((import "std/check/back") :errors errors :reflect reflect))
