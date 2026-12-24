@@ -17,7 +17,7 @@
 ["tests/lang/check-repeats.lisp" :residue 4]
 ["tests/lang/check-unicode.lisp" :residue 15349 :note
  "each passing case of a search leaks its case (#1715)"]
-["tests/lang/concat-graphemes.lisp" :residue 160020]
+["tests/lang/concat-graphemes.lisp" :residue 160007]
 ["tests/lang/foreign-text.lisp" :residue 1]
 ["tests/lang/foreign-wire.lisp" :residue 5]
 ["tests/lang/stdin-close.lisp" :residue 0]
