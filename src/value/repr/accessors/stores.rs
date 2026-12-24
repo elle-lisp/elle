@@ -1,14 +1,15 @@
-// audited: 2026-12-20
+// audited: 2026-12-24
 //! The accessors of the mutable containers: a read guard or a copy-out for each, and the stores themselves inside `value/`.
 //!
 //! docs/impl/mutable.md
+//! docs/impl/graphemes.md
 
 use super::*;
 
 use crate::value::heap::{deref, HeapObject};
 use crate::value::store::{
-    ArrayRead, ArrayStore, ByteRead, ByteStore, CellStore, SetRead, SetStore, StructRead,
-    StructStore,
+    ArrayRead, ArrayStore, ByteRead, ByteStore, CellStore, GraphemeCache, SetRead, SetStore,
+    StructRead, StructStore,
 };
 
 /// The heap object behind `v` when `v` carries `tag`.
@@ -136,6 +137,21 @@ impl Value {
     pub(in crate::value) fn string_store(&self) -> Option<&'static ByteStore> {
         match object_tagged(self, TAG_STRING_MUT)? {
             HeapObject::LStringMut { data, .. } => Some(data),
+            _ => None,
+        }
+    }
+
+    /// The grapheme cache in the shell of a heap string or an `@string`.
+    /// `None` for an inline string, which has no shell, and for every other
+    /// value.
+    #[inline]
+    pub(in crate::value) fn grapheme_cache(&self) -> Option<&'static GraphemeCache> {
+        let object =
+            object_tagged(self, TAG_STRING).or_else(|| object_tagged(self, TAG_STRING_MUT))?;
+        match object {
+            HeapObject::LString { graphemes, .. } | HeapObject::LStringMut { graphemes, .. } => {
+                Some(graphemes)
+            }
             _ => None,
         }
     }

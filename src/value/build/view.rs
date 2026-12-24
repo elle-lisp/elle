@@ -1,13 +1,15 @@
-// audited: 2026-12-12
+// audited: 2026-12-24
 //! The view constructors: a string or bytes header over another value's payload with no copy, or a copy when short.
 //!
 //! docs/impl/values.md
+//! docs/impl/graphemes.md
 
 use super::lbytes;
 use crate::hir::region::RuntimeRegion;
 use crate::primitives::traitregistry::default_traits_for;
 use crate::value::heap::{HeapObject, HeapTag};
 use crate::value::repr::INLINE_MAX;
+use crate::value::store::GraphemeCache;
 use crate::value::FiberHeap;
 use crate::value::Value;
 
@@ -28,9 +30,36 @@ pub(crate) fn bytes_view(heap: &mut FiberHeap, backing: &[u8], region: RuntimeRe
 }
 
 /// An `LString` header in `region` over `backing`, a view as [`bytes_view`]
-/// is. A backing that fits an inline string is one, and holds a copy.
+/// is, for a caller that has just read all of `backing`. A backing that fits an
+/// inline string is one, and holds a copy.
 #[inline]
 pub(crate) fn string_view(heap: &mut FiberHeap, backing: &str, region: RuntimeRegion) -> Value {
+    let cache = |text: &str| GraphemeCache::scanned(text.as_bytes());
+    string_header(heap, backing, cache, region)
+}
+
+/// A [`string_view`] over text cut from another string between graphemes, which
+/// holds `count` of them, when that is known. It reads none of `backing`, so a
+/// walk that cuts one grapheme at a time costs nothing for the rest.
+#[inline]
+pub(crate) fn string_cut(
+    heap: &mut FiberHeap,
+    backing: &str,
+    count: Option<usize>,
+    region: RuntimeRegion,
+) -> Value {
+    string_header(heap, backing, |_| GraphemeCache::counted(count), region)
+}
+
+/// The inline copy of `backing`, or a header over it with the cache `cache`
+/// answers.
+#[inline]
+fn string_header(
+    heap: &mut FiberHeap,
+    backing: &str,
+    cache: impl FnOnce(&str) -> GraphemeCache,
+    region: RuntimeRegion,
+) -> Value {
     if let Some(inline) = Value::inline_string(backing) {
         return inline;
     }
@@ -38,6 +67,7 @@ pub(crate) fn string_view(heap: &mut FiberHeap, backing: &str, region: RuntimeRe
     heap.alloc_in_region(
         HeapObject::LString {
             s: view_slice(backing.as_bytes()),
+            graphemes: cache(backing),
             traits,
         },
         region,

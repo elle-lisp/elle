@@ -221,8 +221,6 @@ pub fn scan_unicode_request(source: &str, source_name: &str) -> Result<Option<Ve
 mod tests {
     use super::*;
 
-    /// The whole language defines string semantics in grapheme clusters,
-    /// so each generation's table version is part of the language spec.
     /// When this fails, a dependency bump changed the newest tables: roll
     /// the generations by the steps this module's header lists.
     #[test]

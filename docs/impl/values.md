@@ -109,8 +109,8 @@ mutable store lies in region pages ([store.rs](../../src/value/store.rs)). The
 ([dropsafety.rs](../../src/value/fiberheap/dropsafety.rs)) sorts each `HeapTag`
 into a region's destructor list or its reference list, and it answers true for
 some variants that own nothing, such as `LString`. The free scans both lists for
-cross-region references, then drops each object on the destructor list
-(freeing inner data) before the pages are released.
+cross-region references, then drops each object on the destructor list before
+it releases the pages.
 
 This structure means:
 - **Allocation is O(1)** — bump a byte offset within the current region page

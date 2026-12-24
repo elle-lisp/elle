@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-24
 //! The post-boot heap census: every live object in this instance's region
 //! store, and the graph a boot image must dump.
 //!
@@ -16,7 +16,8 @@
 //! capture cell's value lies inside its shell, so the shell is all it costs. A
 //! payload shared through an aliased `RegionSlice` is counted once (first
 //! holder). Not counted: a code payload's region tables, masks, child table and
-//! LIR body, and fiber-internal state (fibers are refused from the body).
+//! LIR body, a string's grapheme map, which no dump writes, and fiber-internal
+//! state (fibers are refused from the body).
 //!
 //! Pointer-slot counting follows the image format's relocation definition
 //! (docs/impl/image/format.md): a heap-tagged `Value` slot or

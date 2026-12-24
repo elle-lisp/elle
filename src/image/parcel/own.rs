@@ -1,8 +1,9 @@
-// audited: 2026-12-20
+// audited: 2026-12-24
 //! Detach in place: the checks that a region is its root's whole graph, and the move of that region into a parcel with no copy.
 //!
 //! docs/impl/send/detach.md
 //! docs/impl/send/parcel.md
+//! docs/impl/graphemes.md
 //!
 //! Every check runs before anything changes, so a refusal leaves the heap as
 //! it was and the caller seals a copy. Only a data variant is admitted here; a
@@ -36,6 +37,10 @@ impl Parcel {
         let counted = edges != 0;
         if counted && edges as usize != scan.traits.len() {
             return None;
+        }
+        // The receiver may segment by another Unicode generation.
+        for obj in heap.region_pool(region)?.live_objects() {
+            obj.forget_generation();
         }
         for &(field, _) in &scan.traits {
             // SAFETY: the scan named `field` as the `traits` field of an object

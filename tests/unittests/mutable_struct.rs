@@ -1,4 +1,4 @@
-// audited: 2026-12-14
+// audited: 2026-12-24
 // The store of a @struct: its entries in its container's region, grown by the
 // put funnel, owning nothing outside it.
 //
@@ -38,13 +38,8 @@ fn string_in(h: &TestHeap, text: &str, region: RuntimeRegion) -> Value {
     let s = h
         .heap()
         .alloc_region_slice_in_region(text.as_bytes(), region);
-    h.heap().alloc_in_region(
-        HeapObject::LString {
-            s,
-            traits: Value::NIL,
-        },
-        region,
-    )
+    h.heap()
+        .alloc_in_region(HeapObject::string(s, Value::NIL), region)
 }
 
 fn entries(st: Value) -> Vec<(TableKey, Value)> {

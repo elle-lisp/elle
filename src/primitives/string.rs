@@ -11,6 +11,7 @@
 use crate::primitives::ctx::NativeCtx;
 use crate::primitives::def::{RegionEffect, RetType};
 use crate::signals::Signal;
+use crate::value::arena::{grapheme_rank, grapheme_start};
 use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_OK};
 use crate::value::types::Arity;
 use crate::value::Value;
@@ -86,7 +87,9 @@ pub(crate) fn prim_string_find(
     ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
     args: &[Value],
 ) -> (SignalBits, Value) {
-    let haystack = text!(ctx, &args[0], "string/find");
+    if !(args[0].is_string() || args[0].is_string_mut()) {
+        return type_error!(ctx, args[0], "string/find", "string or @string");
+    }
     let needle = text!(ctx, &args[1], "string/find");
 
     let offset = if args.len() == 3 {
@@ -110,31 +113,20 @@ pub(crate) fn prim_string_find(
         0
     };
 
-    let graphemes: Vec<&str> =
-        crate::segment::graphemes(&haystack, ctx.unicode_generation()).collect();
-
-    if offset > graphemes.len() {
-        return (SIG_OK, Value::NIL);
-    }
-
-    // Build the substring from offset onwards, then search
-    let search_start_byte: usize = graphemes[..offset].iter().map(|g| g.len()).sum();
-    match haystack[search_start_byte..].find(&needle) {
-        Some(byte_pos) => {
-            // Convert byte position back to grapheme index
-            let abs_byte = search_start_byte + byte_pos;
-            let mut byte_idx = 0;
-            for (grapheme_idx, g) in graphemes.iter().enumerate() {
-                if byte_idx == abs_byte {
-                    return (SIG_OK, Value::int(grapheme_idx as i64));
-                }
-                byte_idx += g.len();
-            }
-            // byte_pos pointed to end of string
-            (SIG_OK, Value::NIL)
-        }
-        None => (SIG_OK, Value::NIL),
-    }
+    let gen = ctx.unicode_generation();
+    let heap = ctx.heap_mut();
+    // No grapheme starts at a match inside one, or at an empty match at the end.
+    let found = grapheme_start(heap, args[0], offset, gen)
+        .and_then(|start| {
+            args[0]
+                .with_text(|text| text[start..].find(&needle).map(|at| start + at))
+                .flatten()
+        })
+        .and_then(|byte| grapheme_rank(heap, args[0], byte, gen));
+    (
+        SIG_OK,
+        found.map_or(Value::NIL, |index| Value::int(index as i64)),
+    )
 }
 
 /// Percent-encode a string per RFC 3986.

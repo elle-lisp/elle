@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-24
 // What a `traits` field crosses as: the instance's own table on one side, and
 // program data on the other.
 // docs/impl/image/sealing.md
@@ -80,13 +80,7 @@ fn a_user_traitset_hydrates_out_of_the_body() {
         &[(TableKey::keyword("answer"), Value::int(42))],
     );
     let slice = src.alloc_region_slice_in_region("carried".as_bytes(), region);
-    let root = src.alloc_in_region(
-        HeapObject::LString {
-            s: slice,
-            traits: table,
-        },
-        region,
-    );
+    let root = src.alloc_in_region(HeapObject::string(slice, table), region);
     image::dump(&mut src, &SymbolTable::new(), root, &path).expect("dump");
 
     let mut dst = traited_heap();

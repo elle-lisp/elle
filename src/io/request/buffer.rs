@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-24
 //! Unsafe in-place buffer fill helpers for io completions.
 //!
 //! docs/impl/io/bytes.md
@@ -75,15 +75,10 @@ pub(crate) unsafe fn truncate_buffer(buffer: &Value, new_len: usize) {
 /// `LString` without copying data. The returned Value is a string that
 /// points to the same heap allocation.
 ///
-/// This works because `LBytes` and `LString` have identical field layouts:
-///
-/// ```text
-/// LBytes  { data: RegionSlice<u8>, traits: Value }   // HeapTag 22
-/// LString { s:    RegionSlice<u8>, traits: Value }   // HeapTag 0
-/// ```
-///
-/// Only the HeapTag discriminant and Value TAG differ — we overwrite both
-/// in place via `ptr::write` (which does NOT drop the old value).
+/// Every `HeapObject` variant fills one shell size, so the string's shell goes
+/// where the bytes' shell was, over the same slice and `traits`. `ptr::write`
+/// does NOT drop the old value. The bytes are final here, so the constructor's
+/// plain scan reads the text the string holds (docs/impl/graphemes.md).
 ///
 /// # Safety
 ///
@@ -130,10 +125,7 @@ pub(crate) unsafe fn bytes_to_string_in_place(
     // RegionSlice<u8> nor Value has a Drop impl.
     std::ptr::write(
         ptr,
-        HeapObject::LString {
-            s: RegionSlice::from_raw(slice_ptr, slice_len as u32),
-            traits,
-        },
+        HeapObject::string(RegionSlice::from_raw(slice_ptr, slice_len as u32), traits),
     );
 
     // The same heap pointer, now stamped with the string tag

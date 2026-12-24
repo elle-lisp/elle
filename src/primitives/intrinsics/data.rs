@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-24
 //! The `%`-intrinsic bodies over data: the type predicates, the collection reads and writes, and freeze and thaw.
 //!
 //! docs/intrinsics.md
@@ -75,9 +75,7 @@ pub(super) fn prim_length(
         b.len()
     } else if let Some(b) = val.bytes_mut_read() {
         b.len()
-    } else if let Some(n) =
-        val.with_text(|s| crate::segment::grapheme_count(s, ctx.unicode_generation()))
-    {
+    } else if let Some(n) = crate::value::arena::grapheme_count(*val, ctx.unicode_generation()) {
         n
     } else {
         return type_err("%length", "collection or string", val, ctx);

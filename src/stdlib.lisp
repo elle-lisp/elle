@@ -808,9 +808,9 @@
       (trait/iterable? coll)
         (trait/rebuild coll (map f (trait/elements coll)))
       (string? coll)
-        ; get on a string counts from the first byte, so the walk keeps a byte
-        ; offset, as each does (docs/loops.md). Each arm proves one kind of
-        ; string, so the intrinsics read it unchecked.
+        ; The walk keeps a byte offset, as each does (docs/loops.md), so it
+        ; reads each grapheme once and claims nothing to find it. Each arm
+        ; proves one kind of string, so the intrinsics read it unchecked.
         (let [@at 0
               acc @[]]
           (match (type-of coll)

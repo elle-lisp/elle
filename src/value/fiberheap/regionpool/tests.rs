@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-12-24
 //! Unit tests for one region's pages: dual-ended layout, growth, teardown,
 //! the walk that finds a page base, and the cross-region scan.
 //!
@@ -317,10 +317,7 @@ fn a_slice_backing_in_another_region_is_a_cross_region_reference() {
         "a bytes view must hold its source's region"
     );
     assert_eq!(
-        refs_of(&HeapObject::LString {
-            s: view,
-            traits: Value::NIL
-        }),
+        refs_of(&HeapObject::string(view, Value::NIL)),
         vec![7],
         "a string view must hold its source's region"
     );

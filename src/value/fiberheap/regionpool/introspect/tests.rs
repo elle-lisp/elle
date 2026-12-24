@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-24
 //! The cross-region scan reports every channel each heap variant holds a value in.
 //!
 //! docs/impl/region/diagnostics.md
@@ -69,13 +69,7 @@ fn obj_with_value_in_every_channel(
         ))
     };
     Some(match tag {
-        HeapTag::LString => (
-            HeapObject::LString {
-                s: RegionSlice::empty(),
-                traits: vt,
-            },
-            traits_only,
-        ),
+        HeapTag::LString => (HeapObject::string(RegionSlice::empty(), vt), traits_only),
         HeapTag::Pair => {
             let mut pair = Pair::new(v2, v2);
             pair.traits = vt;
@@ -195,13 +189,7 @@ fn obj_with_value_in_every_channel(
             },
             traits_only,
         ),
-        HeapTag::LStringMut => (
-            HeapObject::LStringMut {
-                data: ByteStore::empty(),
-                traits: vt,
-            },
-            traits_only,
-        ),
+        HeapTag::LStringMut => (HeapObject::string_mut(ByteStore::empty(), vt), traits_only),
         HeapTag::LBytes => (
             HeapObject::LBytes {
                 data: RegionSlice::empty(),

@@ -1,8 +1,9 @@
-// audited: 2026-12-01
+// audited: 2026-12-24
 //! The heap-object half of the layout probe: exemplars and field extents for
 //! every `HeapObject` variant the dumper can emit.
 //!
 //! docs/impl/image/format.md
+//! docs/impl/graphemes.md
 
 use std::mem::{offset_of, size_of};
 use std::sync::OnceLock;
@@ -13,6 +14,7 @@ use crate::value::fiber::SignalBits;
 use crate::value::heap::{HeapObject, HeapTag, Pair};
 use crate::value::macroval::Macro;
 use crate::value::region_slice::RegionSlice;
+use crate::value::store::GraphemeCache;
 use crate::value::Value;
 
 use super::{field_offset, probe, FieldExtent, Probed, VariantLayout};
@@ -55,10 +57,7 @@ impl Probed for HeapObject {
 
     fn exemplar(tag: HeapTag) -> HeapObject {
         match tag {
-            HeapTag::LString => HeapObject::LString {
-                s: RegionSlice::empty(),
-                traits: Value::NIL,
-            },
+            HeapTag::LString => HeapObject::string(RegionSlice::empty(), Value::NIL),
             HeapTag::LBytes => HeapObject::LBytes {
                 data: RegionSlice::empty(),
                 traits: Value::NIL,
@@ -110,8 +109,18 @@ impl Probed for HeapObject {
     fn extents(&self) -> Vec<FieldExtent> {
         let value = size_of::<Value>();
         match self {
-            HeapObject::LString { s, traits } => {
-                payload_extents(self, ["s.ptr", "s.len"], s as *const _ as _, traits)
+            // Of the cache, the count alone: the copy knows only a count that
+            // proves plain text, and the other fields read as empty when zero.
+            HeapObject::LString {
+                s,
+                graphemes,
+                traits,
+            } => {
+                let (count, len) = GraphemeCache::count_extent();
+                let cache = field_offset(self, graphemes as *const _ as _);
+                let mut out = payload_extents(self, ["s.ptr", "s.len"], s as *const _ as _, traits);
+                out.push(FieldExtent::new("graphemes.count", cache + count, len));
+                out
             }
             HeapObject::LBytes { data, traits } => payload_extents(
                 self,

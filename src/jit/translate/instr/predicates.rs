@@ -1,4 +1,4 @@
-// audited: 2026-11-17
+// audited: 2026-12-24
 // docs/impl/jit.md
 //! Lowering the region-count, type-test, data-access and parameter-frame instructions.
 
@@ -296,8 +296,16 @@ impl<'a> FunctionTranslator<'a> {
             InstrRef::Get { dst, obj, key } => {
                 let (ot, op) = self.use_var_pair(builder, obj.0);
                 let (kt, kp) = self.use_var_pair(builder, key.0);
-                let (rt, rp) =
-                    self.call_helper_value_binary(builder, self.helpers.get, ot, op, kt, kp)?;
+                let jit_ctx = self.jit_ctx()?;
+                let (rt, rp) = self.call_helper_value_binary_vm(
+                    builder,
+                    self.helpers.get,
+                    ot,
+                    op,
+                    kt,
+                    kp,
+                    jit_ctx,
+                )?;
                 self.def_var_pair(builder, dst.0, rt, rp);
             }
             InstrRef::Put { dst, obj, key, val } => {

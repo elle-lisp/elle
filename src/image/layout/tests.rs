@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-24
 //! What the layout probe answers for: the probed set, what canonical bytes
 //! keep and drop, and what the fingerprint names.
 //!
@@ -161,20 +161,24 @@ fn entry_bytes_carry_both_halves_and_nothing_else() {
 #[test]
 fn canonical_bytes_preserve_field_values() {
     static BACKING: [u8; 11] = *b"hello image";
-    let obj = HeapObject::LString {
-        s: unsafe { RegionSlice::from_raw(BACKING.as_ptr(), BACKING.len() as u32) },
-        traits: Value::NIL,
-    };
+    let bytes = unsafe { RegionSlice::from_raw(BACKING.as_ptr(), BACKING.len() as u32) };
+    let obj = HeapObject::string(bytes, Value::NIL);
     let mut slot = std::mem::MaybeUninit::<HeapObject>::zeroed();
     let dst = unsafe {
         std::slice::from_raw_parts_mut(slot.as_mut_ptr() as *mut u8, size_of::<HeapObject>())
     };
     write_canonical(&obj, dst);
     let rebuilt = unsafe { &*slot.as_ptr() };
-    let HeapObject::LString { s, traits } = rebuilt else {
+    let HeapObject::LString {
+        s,
+        graphemes,
+        traits,
+    } = rebuilt
+    else {
         panic!("canonical bytes decode as {:?}", rebuilt.tag());
     };
     assert_eq!(s.as_slice(), BACKING);
+    assert!(graphemes.is_plain(BACKING.len()), "the count was lost");
     assert_eq!(*traits, Value::NIL);
 }
 

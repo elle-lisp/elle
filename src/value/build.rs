@@ -1,4 +1,4 @@
-// audited: 2026-12-12
+// audited: 2026-12-24
 //! Region-and-heap-explicit value construction, one constructor per heap type.
 //!
 //! docs/impl/region/ctx.md
@@ -25,7 +25,7 @@ mod view;
 pub(crate) use error::{error, error_extra, error_from, match_fail};
 pub(crate) use mutable::*;
 pub(crate) use syntax::{macro_value, syntax, syntax_resident};
-pub(crate) use view::{bytes_view, string_view};
+pub(crate) use view::{bytes_view, string_cut, string_view};
 
 /// A string over `s`: an inline string when it fits, which allocates nothing,
 /// and otherwise a heap string whose bytes lie in `region` on `heap`
@@ -37,7 +37,18 @@ pub(crate) fn string(heap: &mut FiberHeap, s: impl AsRef<str>, region: RuntimeRe
     }
     let slice = heap.alloc_region_slice_in_region::<u8>(s.as_ref().as_bytes(), region);
     let traits = default_traits_for(heap, HeapTag::LString);
-    heap.alloc_in_region(HeapObject::LString { s: slice, traits }, region)
+    heap.alloc_in_region(HeapObject::string(slice, traits), region)
+}
+
+/// A string over `s`, a part of `source`, in the region `source` lives in. An
+/// inline source has no region, and no part of it needs one.
+#[inline]
+pub(crate) fn string_beside(heap: &mut FiberHeap, s: &str, source: Value) -> Value {
+    Value::inline_string(s).unwrap_or_else(|| {
+        let region = crate::value::arena::region_of(heap, source)
+            .expect("a string past eight bytes is on the heap, in a region");
+        string(heap, s, region)
+    })
 }
 
 /// Allocate a cons cell into `region` on `heap`.

@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-24
 //! The ergonomic `ctx.*` allocation surface: one constructor per heap type,
 //! each born on the ctx's heap in the ctx's own region.
 //! docs/impl/region/ctx.md
@@ -84,8 +84,11 @@ ctx_ctors! {
     /// or bytes resident in a region of this heap.
     bytes_view (backing: &[u8]);
     /// A string header in the call's region over `backing`, a view as
-    /// `bytes_view` is.
+    /// `bytes_view` is, for a caller that has just read all of it.
     string_view (backing: &str);
+    /// A `string_view` over text cut from another string between graphemes,
+    /// which holds `count` of them, when that is known.
+    string_cut (backing: &str, count: Option<usize>);
     /// Allocate mutable `@bytes` into the call's region.
     bytes_mut (data: Vec<u8>);
     /// Allocate mutable `@bytes` carrying `traits` into the call's region.

@@ -1,4 +1,4 @@
-// audited: 2026-12-23
+// audited: 2026-12-24
 //! Read-only seq accessors: first, rest, last, nth, sort.
 //!
 //! These never mutate their argument in place (except `sort` of an @array,
@@ -7,7 +7,8 @@
 //! sequence — an @array in yields an @array out — via the `make_*` builders.
 
 use super::*;
-use crate::primitives::access::resolve_index;
+use crate::primitives::access::{grapheme_at, resolve_index};
+use crate::value::arena::{grapheme_count, known_grapheme_count};
 
 /// Get the first element of a sequence.
 pub fn seq_first(val: &Value, ctx: &mut NativeCtx) -> Result<Value, Value> {
@@ -65,12 +66,14 @@ pub fn seq_rest(val: &Value, ctx: &mut NativeCtx) -> Result<Value, Value> {
     }
     let gen = ctx.unicode_generation();
     // A view over the bytes after the first grapheme, as `slice` answers, so a
-    // walk by `rest` reads each grapheme once (docs/impl/values.md).
+    // walk by `rest` reads each grapheme once (docs/impl/values.md). It holds one
+    // grapheme fewer than its source, when the source knows its own count.
     if let Some(text) = val.as_str() {
         let skip = crate::segment::graphemes(text, gen)
             .next()
             .map_or(0, str::len);
-        return Ok(ctx.string_view(&text[skip..]));
+        let count = known_grapheme_count(*val).map(|n| n.saturating_sub(1));
+        return Ok(ctx.string_cut(&text[skip..], count));
     }
     if let Some(r) = with_text(val, |s, m| {
         let rest: String = crate::segment::graphemes(s, gen).skip(1).collect();
@@ -191,22 +194,14 @@ pub fn seq_nth(val: &Value, n: i64, ctx: &mut NativeCtx) -> Result<Value, Value>
         return r;
     }
     let gen = ctx.unicode_generation();
-    if let Some(r) = with_text(val, |s, _| {
-        let graphemes: Vec<&str> = crate::segment::graphemes(s, gen).collect();
-        resolve_index(n, graphemes.len())
-            .map(|i| ctx.string(graphemes[i]))
-            .ok_or_else(|| {
-                ctx.error(
-                    "argument-error",
-                    format!(
-                        "nth: index {} out of bounds (length {})",
-                        n,
-                        graphemes.len()
-                    ),
-                )
-            })
-    }) {
-        return r;
+    if val.is_string() || val.is_string_mut() {
+        return grapheme_at(ctx, *val, n, gen).ok_or_else(|| {
+            let len = grapheme_count(*val, gen).unwrap_or(0);
+            ctx.error(
+                "argument-error",
+                format!("nth: index {} out of bounds (length {})", n, len),
+            )
+        });
     }
     if let Some(r) = with_raw_bytes(val, |b, _| {
         resolve_index(n, b.len())

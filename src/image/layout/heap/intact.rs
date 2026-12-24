@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-24
 //! The heap-object read-back: whether a variant rebuilt from its canonical
 //! bytes kept every field its extents carry.
 //!
@@ -12,8 +12,20 @@ use crate::value::macroval::Macro;
 pub(super) fn fields_intact(original: &HeapObject, rebuilt: &HeapObject) -> bool {
     let slice = |a: (*const u8, usize), b: (*const u8, usize)| a == b;
     match (original, rebuilt) {
-        (HeapObject::LString { s: a, .. }, HeapObject::LString { s: b, .. }) => {
+        (
+            HeapObject::LString {
+                s: a,
+                graphemes: ga,
+                ..
+            },
+            HeapObject::LString {
+                s: b,
+                graphemes: gb,
+                ..
+            },
+        ) => {
             slice((a.as_ptr(), a.len()), (b.as_ptr(), b.len()))
+                && ga.count(a.len()) == gb.count(b.len())
         }
         (HeapObject::LBytes { data: a, .. }, HeapObject::LBytes { data: b, .. }) => {
             slice((a.as_ptr(), a.len()), (b.as_ptr(), b.len()))

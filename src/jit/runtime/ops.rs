@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-24
 //! The JIT's runtime helpers for the type tests and the intrinsic data operations.
 //!
 //! docs/impl/jit.md
@@ -123,7 +123,7 @@ pub extern "C" fn elle_jit_length(
         b.len()
     } else if let Some(b) = v.bytes_mut_read() {
         b.len()
-    } else if let Some(n) = v.with_text(|s| crate::segment::grapheme_count(s, gen)) {
+    } else if let Some(n) = crate::value::arena::grapheme_count(v, gen) {
         n
     } else {
         panic!("%length: unsupported type {}", v.type_name())
@@ -132,8 +132,16 @@ pub extern "C" fn elle_jit_length(
 }
 
 /// Polymorphic get — panics on unsupported types (intrinsic contract).
+/// The trailing `JitCtx` names the VM whose Unicode generation and heap the
+/// string arm reads through.
 #[no_mangle]
-pub extern "C" fn elle_jit_get(obj_tag: u64, obj_pay: u64, key_tag: u64, key_pay: u64) -> JitValue {
+pub extern "C" fn elle_jit_get(
+    obj_tag: u64,
+    obj_pay: u64,
+    key_tag: u64,
+    key_pay: u64,
+    jit_ctx: *mut crate::jit::JitCtx,
+) -> JitValue {
     let obj = Value::from_bits(obj_tag, obj_pay);
     let key = Value::from_bits(key_tag, key_pay);
     use crate::value::TableKey;
@@ -149,6 +157,8 @@ pub extern "C" fn elle_jit_get(obj_tag: u64, obj_pay: u64, key_tag: u64, key_pay
     } else if let Some(t) = obj.struct_mut_read() {
         let tk = TableKey::from_value(&key).expect("%get: unhashable key");
         t.get(&tk).unwrap_or(Value::NIL)
+    } else if obj.is_string() {
+        crate::vm::types::get_grapheme(unsafe { &*(*jit_ctx).vm() }, obj, key)
     } else {
         panic!("%get: unsupported type {}", obj.type_name())
     };

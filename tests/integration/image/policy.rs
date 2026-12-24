@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-12-24
 // What the dumper refuses, and how it says so.
 // docs/impl/image/dumping.md
 
@@ -42,13 +42,7 @@ fn a_mutable_value_inside_a_traitset_refuses_dump() {
     let store = alloc_array_mut(&mut src, region, &[Value::int(1)]);
     let table = alloc_struct(&mut src, region, &[(TableKey::keyword("method"), store)]);
     let slice = src.alloc_region_slice_in_region("x".as_bytes(), region);
-    let traited = src.alloc_in_region(
-        HeapObject::LString {
-            s: slice,
-            traits: table,
-        },
-        region,
-    );
+    let traited = src.alloc_in_region(HeapObject::string(slice, table), region);
     match image::dump(&mut src, &SymbolTable::new(), traited, &path) {
         Err(ImageError::Unsupported(what)) => {
             assert!(
