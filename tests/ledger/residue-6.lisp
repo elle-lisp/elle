@@ -11,7 +11,7 @@
 ["tests/lang/check.lisp" :residue 3660]
 ["tests/lang/check-replay.lisp" :residue 401]
 ["tests/lang/check-run.lisp" :residue 5347]
-["tests/lang/check-shrinks.lisp" :residue 177]
+["tests/lang/check-shrinks.lisp" :residue 176]
 ["tests/lang/check-skip.lisp" :residue 9621]
 ["tests/lang/cli.lisp" :residue 31]
 ["tests/lang/closures.lisp" :residue 0]

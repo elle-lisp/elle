@@ -67,6 +67,7 @@
 ["tests/lang/check-reflect-lacks.lisp" :objects 0]
 ["tests/lang/check-reflect.lisp" :objects 0]
 ["tests/lang/check-reflective.lisp" :objects 0]
+["tests/lang/check-repeats.lisp" :objects 0]
 ["tests/lang/check-store.lisp" :objects 0]
 ["tests/lang/check-string.lisp" :objects 0]
 ["tests/lang/check-text-back.lisp" :objects 0]
