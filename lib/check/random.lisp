@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-23
+; audited: 2026-12-24
 ;; The SplitMix64 stream, the chooser it feeds, which decides on edges, weights, lengths and numbers, and the random sources built on it.
 ;; docs/stdlib/check/overview.md
 ;; docs/stdlib/check/lengths.md
@@ -191,4 +191,9 @@
         (assign made (+ made 1))
         (source:recording (chooser next cap-of)))))
 
-  {:choosers choosers :sources sources})
+  {:stream stream
+   :below below
+   :pick pick
+   :chooser chooser
+   :choosers choosers
+   :sources sources})

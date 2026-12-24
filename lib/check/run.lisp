@@ -28,7 +28,8 @@
                                     [[:stored (or stored [])]
                                      [:example (o :example-cases)]]))
                     [:enumeration (search:phase (walk:sources (o :depth)))]
-                    [:pairs (search:phase (pairs:sources g (o :trials)))]
+                    [:pairs
+                     (search:phase (pairs:sources g (o :seed) (o :trials)))]
                     [:random
                      (search:phase (random:sources (o :seed) (o :trials))
                                    :trials (o :trials) :skips (o :skips)
@@ -62,8 +63,8 @@
 
   (defn run [g prop &keys given]
     "Test PROP on every case at :depth, then on at most :trials cases that hold
-     pairs of edges, then on random cases from :seed until :trials of them do
-     not skip, and shrink the first case that fails, running at most :shrinks
+     pairs of edges, then on random cases until :trials of them do not skip,
+     both from :seed, and shrink the first case that fails, running at most :shrinks
      candidates. Give up when :skips random cases
      skip. Given :choices, test the one case whose draws answer :choices
      instead. Given :examples, first test the case of each example value.
@@ -82,8 +83,8 @@
      raise its :check-gave-up error. When PROP fails, raise :failed-assertion
      naming the shrunk counterexample or what its generator raised, and the
      calls of the functions it made. The message names where the case came
-     from: the seed, the depth of the enumeration, the pairs of edges, the
-     replayed choices, a stored case or an example. It ends with the shrunk case's choices as
+     from: the seed, the pairs of edges and their seed, the depth of the
+     enumeration, the replayed choices, a stored case or an example. It ends with the shrunk case's choices as
      :choices takes them, and the error's :choices holds them. :explain defaults to
      10, and the message prints each free part as _. Without :choices, replay
      first the stored cases of PROP's key, then the examples. Before raising,
@@ -113,7 +114,9 @@
                          :example ", from an example"
                          :enumeration
                            (string ", from the enumeration at depth " (o :depth))
-                         :pairs ", from the pairs of edges"
+                         :pairs
+                           (string ", from the pairs of edges at seed "
+                                   (o :seed))
                          (string ", from seed " (o :seed)))
                 replay (string "; replay it with :choices " (r :choices))]
             (when (and key (not (o :choices))
