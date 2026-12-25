@@ -41,7 +41,9 @@
           failure (found :failure)]
       (cond
         (found :gave-up)
-          (merge tally {:passed false :error (errors:gave-up "run" (o :skips))})
+          (merge tally
+                 {:passed false
+                  :error (errors:gave-up "run" (found :gave-up) true)})
         (and (nil? failure) (empty? (found :uncovered)))
           (put tally :passed true)
         (nil? failure)
@@ -84,12 +86,12 @@
      naming the shrunk counterexample or what its generator raised, and the
      calls of the functions it made. The message names where the case came
      from: the seed, the pairs of edges and their seed, the depth of the
-     enumeration, the replayed choices, a stored case or an example. It ends with the shrunk case's choices as
-     :choices takes them, and the error's :choices holds them. :explain defaults to
-     10, and the message prints each free part as _. Without :choices, replay
-     first the stored cases of PROP's key, then the examples. Before raising,
-     report the shrunk case when it came from the flag's seed or the key has
-     stored cases."
+     enumeration, the replayed choices, a stored case or an example. It ends
+     with the shrunk case's choices as :choices takes them, and the error's
+     :choices holds them. :explain defaults to 10, and the message prints each
+     free part as _. Without :choices, replay first the stored cases of PROP's
+     key, then the examples. Before raising, report the shrunk case when it
+     came from the flag's seed or the key has stored cases."
     (let [o (options:options "assert" g prop
                              (if (nil? (get given :explain))
                                (put given :explain 10)
@@ -130,7 +132,8 @@
   ; ── enumerate and sample ──────────────────────────────────────────────
   (defn values-of [g phases]
     "The value of each case of G over PHASES, but for each case that skips,
-     and the skips of a phase that gave up, or nil. Raise what G raises."
+     and what the search says of a phase that gave up, or nil. Raise what G
+     raises."
     (let [out @[]
           found (search:search g
                                (fn [v]
@@ -161,7 +164,7 @@
     (let [[out gave-up] (values-of g
                                    [(search:phase (random:sources seed count)
                                       :trials count :skips (* 10 count))])]
-      (when gave-up (error (errors:gave-up "sample" gave-up)))
+      (when gave-up (error (errors:gave-up "sample" gave-up false)))
       out))
 
   {:run run :assert check-assert :enumerate enumerate :sample sample})
