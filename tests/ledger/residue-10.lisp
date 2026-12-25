@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-24
+; audited: 2026-12-25
 ; The runner's residue ledger, part 10 of 10: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/impl/check-shrink-regions.lisp" :residue 1]
@@ -14,11 +14,11 @@
 ["tests/lang/check-classes.lisp" :residue 16707]
 ["tests/lang/check-clusters.lisp" :residue 91803]
 ["tests/lang/check-cover.lisp" :residue 10477]
-["tests/lang/check-data.lisp" :residue 10812]
+["tests/lang/check-data.lisp" :residue 10819]
 ["tests/lang/check-distinct.lisp" :residue 2223]
 ["tests/lang/check-examples.lisp" :residue 255 :note
  "each passing case of a search leaks its case (#1715)"]
-["tests/lang/check-explain.lisp" :residue 2089 :note
+["tests/lang/check-explain.lisp" :residue 2096 :note
  "each passing case of a search leaks its case (#1715)"]
 ["tests/lang/check-fence.lisp" :residue 1549]
 ["tests/lang/check-flaky.lisp" :residue 2671]
@@ -29,10 +29,10 @@
 ["tests/lang/check-joint.lisp" :residue 7159]
 ["tests/lang/check-kinds.lisp" :residue 0]
 ["tests/lang/check-origin.lisp" :residue 887]
-["tests/lang/check-recursive.lisp" :residue 2322]
-["tests/lang/check-reflect-lacks.lisp" :residue 69]
-["tests/lang/check-reflect.lisp" :residue 12521]
-["tests/lang/check-reflective.lisp" :residue 1586]
+["tests/lang/check-recursive.lisp" :residue 2329]
+["tests/lang/check-reflect-lacks.lisp" :residue 76]
+["tests/lang/check-reflect.lisp" :residue 12528]
+["tests/lang/check-reflective.lisp" :residue 1593]
 ["tests/lang/check-store.lisp" :residue 13]
 ["tests/lang/check-string.lisp" :residue 64569]
 ["tests/lang/check-text-back.lisp" :residue 33204]
@@ -40,6 +40,9 @@
 ["tests/lang/check-value-back.lisp" :residue 17497]
 ["tests/lang/check-value-sample.lisp" :residue 138031]
 ["tests/lang/check-value.lisp" :residue 7513]
+["tests/lang/check-unicode.lisp" :residue 16431 :note
+ "each passing case of a search leaks its case (#1715)"]
+["tests/lang/concat-graphemes.lisp" :residue 226473]
 ["tests/lang/check-weights.lisp" :residue 22675]
 ["tests/lang/ffi-callback-fiber.lisp" :residue 5]
 ["tests/lang/grapheme-write.lisp" :residue 0]
