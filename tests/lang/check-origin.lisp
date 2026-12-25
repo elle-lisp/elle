@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-21
+; audited: 2026-12-23
 ; std/check: :origin names where the first failing case of a run came from, in the result and in the error of check:assert.
 ; docs/stdlib/check.md
 ;
@@ -45,16 +45,13 @@
   "The :origin of the error check:assert raises for below-50 on a digit."
   (get (raises (fn [] (check:assert digit below-50 ...opts))) :origin))
 
-(def at (meta/origin below-50))
-(def stored-key (string (at :file) ":" (at :line) ":" (at :col)))
-
 (vm/config-set :check-cases nil)
 (assert (= :random (asserted :depth 0))
         "the error holds the origin of the result")
 (assert (= :example (asserted :examples [70] :depth 0 :trials 0))
         "an example, with no stored case before it")
 
-(vm/config-set :check-cases (json/serialize [{:origin stored-key :choices [80]}]))
+(stored [(key-of below-50) [80]])
 (assert (= :stored (asserted :examples [70]))
         "a stored case, which runs before an example that fails too")
 (assert (= :choices (asserted :choices [70])) "and :choices runs no stored case")

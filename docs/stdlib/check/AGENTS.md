@@ -12,6 +12,7 @@ Up: [..](../AGENTS.md)
 - [examples.md](examples.md) — **Examples** `check:run` tests the case of each value in `:examples` before the enumeration, and shrinks one that fails.
 - [explain.md](explain.md) — **Explaining a case** After `check:run` shrinks a case, it can vary each part of the case and report the parts whose value does not matter.
 - [failure.md](failure.md) — **The same failure** When two failing cases are the same failure: where each failed, and what each raised.
+- [fence.md](fence.md) — **A run in a fence** A run whose mediator refuses `vm/config` with a `:confined` error takes its defaults, as if the setting held nil.
 - [flaky.md](flaky.md) — **Flaky properties** `check:run` replays the shrunk case once more to find a flaky property, and can withhold capabilities from every case.
 - [functions.md](functions.md) — **Generated functions** A generator of functions whose every call draws its answer from the case, so the shrinker simplifies the answers too.
 - [integers.md](integers.md) — **Random integers** A random case draws a `check:int` as an edge, near an earlier integer of the case, small, or anywhere in its range.

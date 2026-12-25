@@ -1,8 +1,9 @@
-// audited: 2026-12-01
+// audited: 2026-12-24
 // TCP, UDP and Unix sockets round-trip through `execute_scheduled`, which
 // services the I/O a fiber parks on.
 //
 // docs/io.md
+// tests/integration/overview.md
 
 use elle::runtime::Runtime;
 use elle::{compile_file, Value};
@@ -31,6 +32,45 @@ fn run_scheduled(input: &str, rt: &mut Runtime) -> Result<Value, String> {
     Ok(value)
 }
 
+/// Where an Elle program reports the address the kernel gave its socket. The
+/// listener stays open until the report arrives, so no other process can take
+/// a port the test depends on.
+struct Rendezvous {
+    listener: std::net::TcpListener,
+}
+
+impl Rendezvous {
+    fn new() -> Self {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        Rendezvous { listener }
+    }
+
+    /// `body` after a definition of `(report port)`, which sends the port's
+    /// address here and answers the port.
+    fn program(&self, body: &str) -> String {
+        let here = self.listener.local_addr().unwrap().port();
+        format!(
+            r#"(defn report [port]
+                 (let [peer (tcp/connect "127.0.0.1" {here})]
+                   (port/write peer (string (port/path port) "\n"))
+                   (port/close peer)
+                   port))
+               {body}"#
+        )
+    }
+
+    /// The address the program reports. Blocks until it does.
+    fn address(self) -> String {
+        use std::io::BufRead;
+        let (stream, _) = self.listener.accept().unwrap();
+        let mut line = String::new();
+        std::io::BufReader::new(stream)
+            .read_line(&mut line)
+            .unwrap();
+        line.trim_end().to_string()
+    }
+}
+
 // --- Minimal SIG_IO test ---
 
 #[test]
@@ -49,42 +89,25 @@ fn test_stream_write_via_scheduled() {
 
 #[test]
 fn test_tcp_echo_roundtrip() {
-    // Listen on OS-assigned port, spawn a thread that connects and writes,
-    // accept in Elle, read the line.
+    // Listen in Elle on a port the kernel assigns, connect and write from a
+    // thread, accept in Elle, read the line.
     use std::io::Write;
 
-    // Do expensive VM setup before reserving the port.
     let mut rt = setup_scheduled();
-
-    // Create listener in Rust to get the port number
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let addr = listener.local_addr().unwrap();
-    let port = addr.port();
-    drop(listener); // Free the port
-
-    // Spawn a thread that retries connecting until the Elle listener is ready.
-    let connect_thread = std::thread::spawn(move || {
-        for _ in 0..50 {
-            match std::net::TcpStream::connect(format!("127.0.0.1:{}", port)) {
-                Ok(mut stream) => {
-                    stream.write_all(b"hello-net\n").unwrap();
-                    return;
-                }
-                Err(_) => std::thread::sleep(std::time::Duration::from_millis(50)),
-            }
-        }
-        panic!("could not connect to 127.0.0.1:{}", port);
-    });
-
-    let code = format!(
-        r#"(let* [listener (tcp/listen "127.0.0.1" {port})
+    let rendezvous = Rendezvous::new();
+    let code = rendezvous.program(
+        r#"(let* [listener (report (tcp/listen "127.0.0.1" 0))
                conn (tcp/accept listener)
                line (port/read-line conn)]
           (port/close conn)
           (port/close listener)
           line)"#,
-        port = port
     );
+
+    let connect_thread = std::thread::spawn(move || {
+        let mut stream = std::net::TcpStream::connect(rendezvous.address()).unwrap();
+        stream.write_all(b"hello-net\n").unwrap();
+    });
 
     let result = run_scheduled(&code, &mut rt).unwrap();
     result.with_string(|s| assert_eq!(s, "hello-net")).unwrap();
@@ -100,36 +123,22 @@ fn test_tcp_echo_roundtrip() {
 // cross-heap UAF). This test asserts the round-tripped bytes survive intact.
 #[test]
 fn test_udp_roundtrip() {
-    // Bind two UDP sockets, send from A to B, recv on B.
-    use std::net::UdpSocket;
-
-    // Do expensive VM setup before reserving the port.
+    // Bind a UDP socket in Elle, send to it from a thread, receive in Elle.
     let mut rt = setup_scheduled();
-
-    let sock_b = UdpSocket::bind("127.0.0.1:0").unwrap();
-    let addr_b = sock_b.local_addr().unwrap();
-    let port_b = addr_b.port();
-    // Drop the Rust socket so Elle can bind the same port.
-    drop(sock_b);
-
-    // Spawn a thread that sends repeatedly until joined.
-    let send_thread = std::thread::spawn(move || {
-        let sock = UdpSocket::bind("127.0.0.1:0").unwrap();
-        // Send repeatedly — the Elle side binds synchronously then
-        // blocks on recv-from. One of these packets will arrive.
-        for _ in 0..50 {
-            std::thread::sleep(std::time::Duration::from_millis(50));
-            let _ = sock.send_to(b"udp-hello", format!("127.0.0.1:{}", port_b));
-        }
-    });
-
-    let code = format!(
-        r#"(let* [sock (udp/bind "127.0.0.1" {port})
+    let rendezvous = Rendezvous::new();
+    let code = rendezvous.program(
+        r#"(let* [sock (report (udp/bind "127.0.0.1" 0))
                result (udp/recv-from sock 1024)]
           (port/close sock)
           result)"#,
-        port = port_b
     );
+
+    // The socket is bound before its address arrives, so the kernel holds the
+    // datagram until Elle receives it.
+    let send_thread = std::thread::spawn(move || {
+        let sock = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        sock.send_to(b"udp-hello", rendezvous.address()).unwrap();
+    });
 
     let result = run_scheduled(&code, &mut rt).unwrap();
     // Result is a struct with :data, :addr, :port
@@ -191,41 +200,29 @@ fn test_unix_echo_roundtrip() {
 
 #[test]
 fn test_tcp_graceful_shutdown() {
-    use std::io::Write;
+    use std::io::{Read, Write};
 
-    // Do expensive VM setup before reserving the port.
     let mut rt = setup_scheduled();
-
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let addr = listener.local_addr().unwrap();
-    let port = addr.port();
-    drop(listener);
-
-    let connect_thread = std::thread::spawn(move || {
-        for _ in 0..50 {
-            match std::net::TcpStream::connect(format!("127.0.0.1:{}", port)) {
-                Ok(mut stream) => {
-                    stream.write_all(b"before-shutdown\n").unwrap();
-                    // Keep connection alive briefly
-                    std::thread::sleep(std::time::Duration::from_millis(100));
-                    return;
-                }
-                Err(_) => std::thread::sleep(std::time::Duration::from_millis(50)),
-            }
-        }
-        panic!("could not connect to 127.0.0.1:{}", port);
-    });
-
-    let code = format!(
-        r#"(let* [listener (tcp/listen "127.0.0.1" {port})
+    let rendezvous = Rendezvous::new();
+    let code = rendezvous.program(
+        r#"(let* [listener (report (tcp/listen "127.0.0.1" 0))
                conn (tcp/accept listener)
                line (port/read-line conn)]
           (tcp/shutdown conn :write)
           (port/close conn)
           (port/close listener)
           line)"#,
-        port = port
     );
+
+    // The peer reads to the end of the stream, so its side stays open until
+    // Elle shuts the connection down.
+    let connect_thread = std::thread::spawn(move || {
+        let mut stream = std::net::TcpStream::connect(rendezvous.address()).unwrap();
+        stream.write_all(b"before-shutdown\n").unwrap();
+        let mut rest = Vec::new();
+        stream.read_to_end(&mut rest).unwrap();
+        assert!(rest.is_empty(), "Elle wrote nothing: {rest:?}");
+    });
 
     let result = run_scheduled(&code, &mut rt).unwrap();
     result

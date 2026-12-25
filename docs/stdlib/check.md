@@ -149,8 +149,8 @@ then on `t` random cases from the seed `s`. A case fails when `prop` returns
 `false` or `nil`, or raises an error. A case also fails when the generator
 raises, and then the case has no value. The defaults are depth 4, 100 trials
 and the seed `(vm/config :seed)` holds, which `elle --seed=N` sets
-([config](../config.md)), or 0 when it holds nil. So a run with no flag and no
-`:seed` repeats itself, and a run with the flag tries other random cases.
+([config](../config.md)), or 0 when it holds nil or [a fence](check/fence.md)
+refuses the read. A run with no flag and no `:seed` repeats itself.
 
 ```lisp
 (def check ((import "std/check")))

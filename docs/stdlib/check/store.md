@@ -1,6 +1,6 @@
 # Stored cases
 
-<!-- audited: 2026-12-21 -->
+<!-- audited: 2026-12-23 -->
 
 `check:assert` replays the failing cases a store kept for its property before any other case, and reports each new one.
 
@@ -27,7 +27,7 @@ names cases for the property's key, and the call gives no `:choices`,
 shrinks a stored case that fails as it shrinks any failing case. The message
 says that the case came from a stored case, and the error's `:origin` is
 `:stored`. When every stored case passes, the run goes on as it would have
-without them.
+without them. [A run in a fence](fence.md) says what a refused read gives.
 
 `check:run` replays no stored case, and reports none: its caller reads the
 result, often to see a property fail on purpose.

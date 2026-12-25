@@ -59,6 +59,7 @@
 ["tests/lang/check-distinct.lisp" :objects 0]
 ["tests/lang/check-examples.lisp" :objects 0]
 ["tests/lang/check-explain.lisp" :objects 0]
+["tests/lang/check-fence.lisp" :objects 0]
 ["tests/lang/check-flaky.lisp" :objects 0]
 ["tests/lang/check-float-back.lisp" :objects 0]
 ["tests/lang/check-float-range.lisp" :objects 0]

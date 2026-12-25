@@ -20,6 +20,7 @@
  "each passing case of a search leaks its case (#1715)"]
 ["tests/lang/check-explain.lisp" :residue 2124 :note
  "each passing case of a search leaks its case (#1715)"]
+["tests/lang/check-fence.lisp" :residue 1549]
 ["tests/lang/check-flaky.lisp" :residue 2671]
 ["tests/lang/check-float-back.lisp" :residue 21439]
 ["tests/lang/check-float-range.lisp" :residue 96631]
