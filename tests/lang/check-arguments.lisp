@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-21
+; audited: 2026-12-24
 ; std/check: each argument a call refuses with :argument-error, and the values at the edge of what it takes.
 ; docs/stdlib/check/arguments.md
 ;
@@ -26,7 +26,8 @@
 
 ; ── run and assert ────────────────────────────────────────────────────
 (each [k v] in [[:depth -1] [:depth 1.5] [:trials -1] [:trials "x"] [:skips -1]
-                [:skips "x"] [:explain -1] [:explain "x"]]
+                [:skips "x"] [:explain -1] [:explain "x"] [:pairs -1]
+                [:pairs "x"]]
   (refused (string "run refuses " k " " v) (fn [] (check:run digit holds k v))
            (string "run: expected :" k " to be an integer of 0 or more"))
   (refused (string "assert refuses " k " " v)
@@ -47,7 +48,7 @@
 (refused "assert refuses them too" (fn [] (check:assert [1] holds))
          "assert: expected g to be a function")
 
-(let [r (check:run digit holds :depth 0 :trials 0 :skips 0 :seed -5)]
+(let [r (check:run digit holds :depth 0 :pairs 0 :trials 0 :skips 0 :seed -5)]
   (assert (= [true 1] [(r :passed) (r :cases)])
           "run takes counts of 0 and a negative seed"))
 

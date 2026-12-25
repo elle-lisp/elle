@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-23
+; audited: 2026-12-24
 ; std/check: the shrinks that lower a draw and delete the draws it decides, and that merge two elements into their sum.
 ; docs/stdlib/check/shrink.md
 ;
@@ -7,6 +7,9 @@
 ; that chose it too high, and one that lowers the count alone drops the last
 ; value. Without these shrinks, each start and each seed here stops short of
 ; the case it names, except the two arrays that must keep both elements.
+;
+; The trap: a run can fail on a pair of edges before its first random case, and
+; that case may need none of these shrinks. So a seed here runs with :pairs 0.
 ;
 ; tests/lang/check-challenges.lisp says where the challenges come from.
 
@@ -17,8 +20,10 @@
   (get (check:run g prop :choices choices) :value))
 
 (defn shrunk [g prop seed]
-  "The value a run of PROP over G from SEED shrinks to."
-  (get (check:run g prop :depth 0 :seed seed) :value))
+  "The value that the first random case of G from SEED to fail shrinks to."
+  (let [r (check:run g prop :depth 0 :pairs 0 :seed seed)]
+    (assert (= :random (r :origin)) "a random case fails first")
+    (r :value)))
 
 (defn from-example [g prop v]
   "The value the case of V shrinks to, under PROP over G."

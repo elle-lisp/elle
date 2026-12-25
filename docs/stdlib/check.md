@@ -1,6 +1,6 @@
 # check
 
-<!-- audited: 2026-12-23 -->
+<!-- audited: 2026-12-24 -->
 
 Property-based testing: generators, every small case up to a bound, random cases past it, and a shrunk counterexample.
 
@@ -143,14 +143,16 @@ stops.
 
 ## Running a property
 
-`(check:run g prop :depth d :trials t :seed s :skips k :shrinks m)`
+`(check:run g prop :depth d :pairs p :trials t :seed s :skips k :shrinks m)`
 tests the property `prop` on every case `check:enumerate` gives at depth `d`,
-then on `t` random cases from the seed `s`. A case fails when `prop` returns
-`false` or `nil`, or raises an error. A case also fails when the generator
-raises, and then the case has no value. The defaults are depth 4, 100 trials
-and the seed `(vm/config :seed)` holds, which `elle --seed=N` sets
-([config](../config.md)), or 0 when it holds nil or [a fence](check/fence.md)
-refuses the read. A run with no flag and no `:seed` repeats itself.
+then on at most `p` cases that hold [pairs of edges](check/pairs.md), then on
+`t` random cases. The default of `p` is `t`, and 0 tests no pairs. The seed `s`
+decides both. A case fails when `prop` returns `false` or `nil`, or raises an
+error. A case also fails when the generator raises, and then the case has no
+value. The defaults are depth 4, 100 trials and the seed `(vm/config :seed)`
+holds, which `elle --seed=N` sets ([config](../config.md)), or 0 when it holds
+nil or [a fence](check/fence.md) refuses the read. A run with no flag and no
+`:seed` repeats itself.
 
 ```lisp
 (def check ((import "std/check")))
@@ -168,7 +170,8 @@ refuses the read. A run with no flag and no `:seed` repeats itself.
 A skipped case does not count as one of the `t` random cases, so `check:run`
 draws random cases until `t` of them pass or one fails. When `k` random
 cases skip, `check:run` gives up. The default of `k` is `10 * t`. The
-enumeration ends by itself, so its skipped cases do not count towards `k`.
+enumeration and the pairs of edges end by themselves, so their skipped cases do
+not count towards `k`.
 
 `check:run` stops at the first failing case and shrinks it to a simpler case
 that is [the same failure](check/failure.md). The shrinker runs at most `m`
@@ -198,7 +201,7 @@ does, as [the time of a run](check/time.md) says.
 | `:free` | the path of each part of `:value` that does not matter, as [explaining a case](check/explain.md) says |
 | `:flaky` | `true` when a replay of the shrunk case was not the same failure, as [flaky properties](check/flaky.md) says |
 | `:original` | the value of the first failing case, before shrinking |
-| `:origin` | where the first failing case came from: `:choices`, `:example`, `:enumeration` or `:random` |
+| `:origin` | where the first failing case came from: `:choices`, `:example`, `:enumeration`, `:pairs` or `:random` |
 | `:classes` | how many random cases are in each class, as [classes of cases](check/classes.md) says |
 | `:error` | what the shrunk case raised, or `nil` when it returned false; the `:check-gave-up` error when `check:run` gave up; the `:check-uncovered` error when it did not meet a cover |
 
@@ -212,23 +215,6 @@ does, as [the time of a run](check/time.md) says.
 (def ok (check:run (check:int 0 9) (fn [n] (< n 10)) :trials 5))
 (assert (ok :passed))
 (assert (nil? (get ok :origin)) "no case failed")
-```
-
-A generator that raises fails its case in the generator. Seed 1 first finds a
-case that fails in the property, so its shrinking passes over 36:
-
-```lisp
-(def check ((import "std/check")))
-(defn raises-at [bad]
-  (fn [draw]
-    (let [n (draw 1001)]
-      (when (bad n) (error {:error :bad-draw :message (string n)}))
-      n)))
-(def r (check:run (raises-at (fn [n] (= n 36))) (fn [n] (< n 30)) :seed 1))
-(assert (= [:property 30] [(r :failed-in) (r :value)]))
-(def g (check:run (raises-at (fn [n] (>= n 500))) (fn [n] true) :seed 1))
-(assert (= [:generator nil [500]] [(g :failed-in) (g :value) (g :choices)]))
-(assert (= :bad-draw (get (g :error) :error)))
 ```
 
 A run that gives up has `:passed` false and no counterexample. A filtered
@@ -251,10 +237,10 @@ first, and reports each new one, as [stored cases](check/store.md) says.
 
 The message of `:failed-assertion` names the shrunk counterexample, marked as
 [explaining a case](check/explain.md) says, or what its generator raised. It
-names where the case came from: the seed, the depth of the enumeration,
-replayed choices, a stored case or an example. It ends with `:choices` and the
-choices of the shrunk case, ready to paste into a call of `check:run` or
-`check:assert`. The error carries the result's `:choices` and `:origin`.
+names where the case came from: the seed, the pairs of edges and their seed, the
+depth of the enumeration, replayed choices, a stored case or an example. It ends
+with `:choices` and the choices of the shrunk case, ready to paste into a call
+of `check:run` or `check:assert`. The error carries the result's `:choices` and `:origin`.
 
 ```lisp
 (def check ((import "std/check")))

@@ -1,13 +1,13 @@
 (elle/epoch 22)
-; audited: 2026-12-23
+; audited: 2026-12-25
 ;; `run`, `assert`, `enumerate` and `sample`, each a search over phases of sources.
 ;; docs/stdlib/check.md
 ;; docs/stdlib/check/flaky.md
 ;; docs/stdlib/check/store.md
 
 (fn
-  [&named errors settings options store source random walk case search shrink
-   explain pace]
+  [&named errors settings options store source random walk pairs case search
+   shrink explain pace]
   ; ── run and assert ────────────────────────────────────────────────────
   (def shrunk-keys [:failed-in :value :choices :minimal :error :calls])
 
@@ -16,7 +16,7 @@
      :choices, first replay each choice sequence of STORED, then the case of
      each example of O. Given :deny, G and PROP each run in a fiber that
      withholds it. :origin names the phase the failing case came from:
-     :choices, :stored, :example, :enumeration or :random."
+     :choices, :stored, :example, :enumeration, :pairs or :random."
     (let [caps (o :deny)
           g (if caps (case:withholding caps g) g)
           prop (if caps (case:withholding caps prop) prop)
@@ -28,6 +28,8 @@
                                     [[:stored (or stored [])]
                                      [:example (o :example-cases)]]))
                     [:enumeration (search:phase (walk:sources (o :depth)))]
+                    [:pairs
+                     (search:phase (pairs:sources g (o :seed) (o :pairs)))]
                     [:random
                      (search:phase (random:sources (o :seed) (o :trials))
                                    :trials (o :trials) :skips (o :skips)
@@ -39,7 +41,9 @@
           failure (found :failure)]
       (cond
         (found :gave-up)
-          (merge tally {:passed false :error (errors:gave-up "run" (o :skips))})
+          (merge tally
+                 {:passed false
+                  :error (errors:gave-up "run" (found :gave-up) true)})
         (and (nil? failure) (empty? (found :uncovered)))
           (put tally :passed true)
         (nil? failure)
@@ -60,19 +64,20 @@
                            :flaky (not (case:same? again s))}))))))
 
   (defn run [g prop &keys given]
-    "Test PROP on every case at :depth, then on random cases from :seed until
-     :trials of them do not skip, and shrink the first case that fails,
-     running at most :shrinks candidates. Give up when :skips random cases
-     skip. Given :choices, test the one case whose draws answer :choices
-     instead. Given :examples, first test the case of each example value.
-     Given :explain, vary each part of the shrunk case that many times at
-     random and once to its simplest value, and name each part whose value
-     does not matter as :free. Replay the shrunk case once more, and report
-     as :flaky whether it was another failure or none. Given :deny, run each
-     case's generator and property in a fiber that withholds that set of
-     capabilities.
-     The defaults are depth 4, 100 trials, the seed the setting :seed holds
-     or 0, 10 * trials skips, 1000 shrinks and no explanation."
+    "Test PROP on every case at :depth, then on at most :pairs cases that hold
+     pairs of edges, then on random cases until :trials of them do not skip,
+     both from :seed, and shrink the first case that fails, running at most
+     :shrinks candidates. Give up when :skips random cases skip. Given
+     :choices, test the one case whose draws answer :choices instead. Given
+     :examples, first test the case of each example value. Given :explain, vary
+     each part of the shrunk case that many times at random and once to its
+     simplest value, and name each part whose value does not matter as :free.
+     Replay the shrunk case once more, and report as :flaky whether it was
+     another failure or none. Given :deny, run each case's generator and
+     property in a fiber that withholds that set of capabilities.
+     The defaults are depth 4, 100 trials, as many pairs as trials, the seed
+     the setting :seed holds or 0, 10 * trials skips, 1000 shrinks and no
+     explanation."
     (run-with g prop (options:options "run" g prop given)))
 
   (defn check-assert [g prop &keys given]
@@ -80,13 +85,13 @@
      raise its :check-gave-up error. When PROP fails, raise :failed-assertion
      naming the shrunk counterexample or what its generator raised, and the
      calls of the functions it made. The message names where the case came
-     from: the seed, the depth of the enumeration, the replayed choices, a
-     stored case or an example. It ends with the shrunk case's choices as
-     :choices takes them, and the error's :choices holds them. :explain defaults to
-     10, and the message prints each free part as _. Without :choices, replay
-     first the stored cases of PROP's key, then the examples. Before raising,
-     report the shrunk case when it came from the flag's seed or the key has
-     stored cases."
+     from: the seed, the pairs of edges and their seed, the depth of the
+     enumeration, the replayed choices, a stored case or an example. It ends
+     with the shrunk case's choices as :choices takes them, and the error's
+     :choices holds them. :explain defaults to 10, and the message prints each
+     free part as _. Without :choices, replay first the stored cases of PROP's
+     key, then the examples. Before raising, report the shrunk case when it
+     came from the flag's seed or the key has stored cases."
     (let [o (options:options "assert" g prop
                              (if (nil? (get given :explain))
                                (put given :explain 10)
@@ -111,6 +116,9 @@
                          :example ", from an example"
                          :enumeration
                            (string ", from the enumeration at depth " (o :depth))
+                         :pairs
+                           (string ", from the pairs of edges at seed "
+                                   (o :seed))
                          (string ", from seed " (o :seed)))
                 replay (string "; replay it with :choices " (r :choices))]
             (when (and key (not (o :choices))
@@ -124,7 +132,8 @@
   ; ── enumerate and sample ──────────────────────────────────────────────
   (defn values-of [g phases]
     "The value of each case of G over PHASES, but for each case that skips,
-     and the skips of a phase that gave up, or nil. Raise what G raises."
+     and what the search says of a phase that gave up, or nil. Raise what G
+     raises."
     (let [out @[]
           found (search:search g
                                (fn [v]
@@ -155,7 +164,7 @@
     (let [[out gave-up] (values-of g
                                    [(search:phase (random:sources seed count)
                                       :trials count :skips (* 10 count))])]
-      (when gave-up (error (errors:gave-up "sample" gave-up)))
+      (when gave-up (error (errors:gave-up "sample" gave-up false)))
       out))
 
   {:run run :assert check-assert :enumerate enumerate :sample sample})

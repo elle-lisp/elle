@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-21
+; audited: 2026-12-25
 ;; The errors std/check raises, each built by one constructor, and the checks of an argument that raise :argument-error.
 ;; docs/stdlib/check.md
 ;; docs/stdlib/check/overview.md
@@ -44,10 +44,29 @@
      it signalled :check/skip."
     (error {:error :check/skip :message "check: the case skips"}))
 
-  (defn gave-up [what n]
-    "The :check-gave-up error of WHAT, which gave up when N cases skipped."
-    {:error :check-gave-up
-     :message (string "check: " n " cases skipped, so " what " gave up")})
+  (defn skips-to-try [{:skips skips :passed passed :trials trials}]
+    "Twice the skips that TRIALS cases need when PASSED of them, 1 or more,
+     pass for every SKIPS that skip. PASSED is a small count, and twice the
+     estimate allows for its error."
+    (/ (* 2 skips trials) passed))
+
+  (defn gave-up [what stop takes-skips?]
+    "The :check-gave-up error of WHAT, whose search gave up as STOP says: a
+     struct of the :skips that skipped, and how many cases :passed of the
+     :trials it needed. When WHAT TAKES-SKIPS?, the message names a :skips that
+     probably reaches :trials, unless no case passed to estimate it from."
+    (let [{:skips skips :passed passed :trials trials} stop]
+      {:error :check-gave-up
+       :message (string "check: " what " gave up, because " skips
+                        (if (= skips 1) " random case" " random cases")
+                        " skipped and " passed " of " trials " passed"
+                        (cond
+                          (= passed 0)
+                            "; a filter or a check:assume may reject every case"
+                          takes-skips?
+                            (string "; at that rate :skips " (skips-to-try stop)
+                                    " is probably enough")
+                          true ""))}))
 
   (defn uncovered [unmet]
     "The :check-uncovered error of a run that did not meet the covers UNMET,

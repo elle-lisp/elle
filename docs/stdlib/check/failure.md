@@ -1,6 +1,6 @@
 # The same failure
 
-<!-- audited: 2026-12-21 -->
+<!-- audited: 2026-12-23 -->
 
 When two failing cases are the same failure: where each failed, and what each raised.
 
@@ -60,4 +60,22 @@ places is one failure:
 (defn one-form [n]
   (if (> n 500) (assert (< n 50)) (assert (< n 50))))
 (assert (= 50 (get (check:run g one-form :choices [545]) :value)))
+```
+
+A generator that raises fails its case in the generator, and that case has no
+value. Seed 1 first finds a case that fails in the property, so its shrinking
+passes over 36:
+
+```lisp
+(def check ((import "std/check")))
+(defn raises-at [bad]
+  (fn [draw]
+    (let [n (draw 1001)]
+      (when (bad n) (error {:error :bad-draw :message (string n)}))
+      n)))
+(def r (check:run (raises-at (fn [n] (= n 36))) (fn [n] (< n 30)) :seed 1))
+(assert (= [:property 30] [(r :failed-in) (r :value)]))
+(def g (check:run (raises-at (fn [n] (>= n 500))) (fn [n] true) :seed 1))
+(assert (= [:generator nil [500]] [(g :failed-in) (g :value) (g :choices)]))
+(assert (= :bad-draw (get (g :error) :error)))
 ```

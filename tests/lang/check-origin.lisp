@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-23
+; audited: 2026-12-25
 ; std/check: :origin names where the first failing case of a run came from, in the result and in the error of check:assert.
 ; docs/stdlib/check.md
 ;
@@ -28,6 +28,9 @@
 (assert (= :example (origin-of :examples [70])) "an example")
 (assert (= :enumeration (origin-of :depth 60 :trials 0)) "an enumerated case")
 (assert (= :random (origin-of :depth 0)) "a random case")
+(assert (= :pairs (get (check:run (check:tuple digit digit)
+                                  (fn [p] (not (= p [99 99]))) :depth 0) :origin))
+        "a case of a pair of edges")
 (assert (= :enumeration (origin-of :examples [3] :depth 60))
         "an example that passes names no later case")
 (assert (= :choices (origin-of :choices [70] :examples [80]))

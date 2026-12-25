@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-23
+; audited: 2026-12-25
 ; Binds each submodule of std/check, made and passed on as check.lisp makes and passes them.
 ; docs/stdlib/check/overview.md
 ; tests/lang/overview.md
@@ -10,6 +10,10 @@
 (def random ((import "std/check/random") :source source))
 (def walk ((import "std/check/walk") :form form))
 (def case ((import "std/check/case")))
+(def slots ((import "std/check/slots")))
+(def pairs
+  ((import "std/check/pairs") :source source :random random :case case
+                              :slots slots))
 (def reflect
   ((import "std/check/reflect") :errors errors :source source :case case))
 (def back ((import "std/check/back") :errors errors :reflect reflect))
@@ -47,5 +51,5 @@
 (def run
   ((import "std/check/run") :errors errors :settings settings :options options
                             :store store :source source :random random
-                            :walk walk :case case :search search :shrink shrink
-                            :explain explain :pace pace))
+                            :walk walk :pairs pairs :case case :search search
+                            :shrink shrink :explain explain :pace pace))

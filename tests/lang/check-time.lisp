@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-23
+; audited: 2026-12-25
 ; std/check: a run yields to the scheduler at fixed places, so a timer around it ends it there.
 ; docs/stdlib/check/time.md
 ;
@@ -31,11 +31,11 @@
   false)
 
 ; ── the search yields before each phase ───────────────────────────────
-(assert (= 2 (yields-of (fn [] (check:run g int? :trials 10))))
-        "a run yields before the enumeration and before the random cases")
-(assert (= 2 (yields-of (fn [] (check:run g int? :trials 1000))))
+(assert (= 3 (yields-of (fn [] (check:run g int? :trials 10))))
+        "a run yields before the enumeration, the pairs and the random cases")
+(assert (= 3 (yields-of (fn [] (check:run g int? :trials 1000))))
         "whatever the count of its cases")
-(assert (= 2 (yields-of (fn [] (check:run g int? :depth 0 :trials 0))))
+(assert (= 3 (yields-of (fn [] (check:run g int? :depth 0 :trials 0))))
         "and before a phase that holds no case")
 (assert (= 1 (yields-of (fn [] (check:run g int? :choices [7]))))
         "a replay is one phase")
@@ -47,7 +47,7 @@
 (defn below-2000 [n]
   (< n 2000))
 (stored [(key-of below-2000) [7]])
-(assert (= 3 (yields-of (fn [] (check:assert g below-2000 :trials 10))))
+(assert (= 4 (yields-of (fn [] (check:assert g below-2000 :trials 10))))
         "the stored cases of check:assert are a phase of their own")
 (vm/config-set :check-cases nil)
 
@@ -97,7 +97,7 @@
   (< cases 70))
 
 ; The enumeration at depth 60 runs 61 cases, which outlast the timer. The
-; yield before the random cases is the first place the timer can win.
+; yield before the pairs of edges is the first place the timer can win.
 (assert (nil? (ev/timeout 0.05 (fn [] (check:run g slow :depth 60))))
         "a timer ends a run at the first yield after it is due")
 (assert (= 61 cases) "which is the yield after the enumeration")
