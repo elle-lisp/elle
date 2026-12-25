@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-01
+; audited: 2026-12-24
 ; The size ledger of tests/ratchet/size.lisp, part 1: each source over the cap at its 500-token bucket.
 (producer "tests/ratchet/size.lisp")
 ["benches/benchmarks.rs" :tokens 3500]
@@ -22,7 +22,7 @@
 ["lib/http2/frame.lisp" :tokens 6500]
 ["lib/http2/hpack.lisp" :tokens 6000]
 ["lib/http2/huffman.lisp" :tokens 5500]
-["lib/http2.lisp" :tokens 5000]
+["lib/http2.lisp" :tokens 4500]
 ["lib/http2/reader.lisp" :tokens 3000]
 ["lib/http2/server.lisp" :tokens 4000]
 ["lib/http2/session.lisp" :tokens 5000]

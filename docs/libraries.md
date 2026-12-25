@@ -86,6 +86,7 @@ pattern and are imported via `(import "std/<name>")`.
 | semver/migrate | `((import "std/semver/migrate"))` | Migration rules: coverage and consumer repair |
 | semver/surface | `((import "std/semver/surface"))` | Public-surface extraction from a module |
 | sqlite | `((import "std/sqlite"))` | SQLite database (FFI to libsqlite3) |
+| url | `((import "std/url"))` | A URL parser that takes the schemes and the error kind. See [url.md](stdlib/url.md) |
 | uuid | `((import "std/uuid"))` | UUID generation and parsing |
 
 ## Usage

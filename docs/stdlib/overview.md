@@ -35,6 +35,7 @@ This table lists the modules with a guide here, and their neighbors.
 | [websocket.lisp](../../lib/websocket.lisp) | WebSocket client and server (RFC 6455, ws:// and wss://) | |
 | [grpc.lisp](../../lib/grpc.lisp) | gRPC client over HTTP/2 with length-prefixed framing | |
 | [tls.lisp](../../lib/tls.lisp) | TLS 1.2/1.3 client and server, with ALPN | [tls.md](tls.md) |
+| [url.lisp](../../lib/url.lisp) | A URL parser for a client of any scheme, and the request target | [url.md](url.md) |
 | [redis.lisp](../../lib/redis.lisp) | Redis client (RESP2) over TCP | [redis.md](redis.md) |
 | [redis/](redis/AGENTS.md) | Redis submodules: resp, connection, keyspace, collections, zset, server | [redis/overview.md](redis/overview.md) |
 | [framing.lisp](../../lib/framing.lisp) | Lines, delimited records and exact counts over any byte source, and a write queue sent in one gathered write per flush | [framing.md](framing.md) |

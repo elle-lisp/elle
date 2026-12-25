@@ -1,63 +1,23 @@
 (elle/epoch 22)
 ; audited: 2026-12-24
-;; HTTP and HTTPS URL parsing, and query-string encoding.
+;; The http and https schemes over std/url, and query-string encoding.
 ;; docs/stdlib/http/overview.md
 ;;
 ;; Loaded via:
 ;;   (def url ((import "std/http/url")))
 ;;
-;; Exports: {:parse-url :query-encode :merge-query :test}
+;; Exports: {:parse-url :target :query-encode :merge-query :test}
 
 (fn []
 
   ;; ── URL parsing ──────────────────────────────────────────────────────
 
-  (def url-schemes
-    {"http" {:prefix-len 7 :default-port 80}
-     "https" {:prefix-len 8 :default-port 443}})
-
-  (defn pick-scheme [url]
-    "Return [scheme info] for url, or nil if no supported prefix matches."
-    (cond
-      (string/starts-with? url "https://") ["https" (get url-schemes "https")]
-      (string/starts-with? url "http://") ["http" (get url-schemes "http")]
-      true nil))
+  (def urls ((import "std/url")))
 
   (defn parse-url [url]
-    "Parse an HTTP or HTTPS URL string into {:scheme :host :port :path :query}.
-     Supports 'http' (default port 80) and 'https' (default port 443).
-     Default path is '/'. Query is nil if absent, otherwise the string after '?'
-     without the '?'."
-    (let [picked (pick-scheme url)]
-      (when (nil? picked)
-        (error {:error :http-error
-                :reason :unsupported-scheme
-                :url url
-                :message "unsupported scheme"}))
-      (let* [[scheme info] picked
-             tail (slice url info:prefix-len)
-             slash (string/find tail "/")
-             auth (if (nil? slash) tail (slice tail 0 slash))
-             path+query (if (nil? slash) "/" (slice tail slash))
-             colon (string/find auth ":")
-             host (if (nil? colon) auth (slice auth 0 colon))
-             port (if (nil? colon)
-                    info:default-port
-                    (parse-int (slice auth (inc colon))))]
-        (when (empty? tail)
-          (error {:error :http-error
-                  :reason :missing-host
-                  :url url
-                  :message "missing host"}))
-        (when (empty? host)
-          (error {:error :http-error
-                  :reason :empty-host
-                  :url url
-                  :message "empty host"}))
-        (let* [q-pos (string/find path+query "?")
-               path (if (nil? q-pos) path+query (slice path+query 0 q-pos))
-               query (if (nil? q-pos) nil (slice path+query (inc q-pos)))]
-          {:scheme scheme :host host :port port :path path :query query}))))
+    "Parse an http or https URL into {:scheme :host :port :path :query}, as
+     docs/stdlib/url.md says. A URL it refuses signals :http-error."
+    (urls:parse url {"http" 80 "https" 443} :http-error))
 
   ;; ── Query-string encoding ────────────────────────────────────────────
 
@@ -149,6 +109,7 @@
     true)
 
   {:parse-url parse-url
+   :target urls:target
    :query-encode query-encode
    :merge-query merge-query
    :test run-tests})

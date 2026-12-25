@@ -1,12 +1,12 @@
 (elle/epoch 22)
-; audited: 2026-12-21
+; audited: 2026-12-24
 ; The runner's residue ledger, part 8 of 10: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/lang/pattern-unexpanded.lisp" :residue 0]
 ["tests/lang/phi-result.lisp" :residue 0]
 ["tests/lang/pipeline.lisp" :residue 8]
 ["tests/lang/port-deadline.lisp" :residue 0]
-["tests/lang/port-edge-cases.lisp" :residue 10]
+["tests/lang/port-edge-cases.lisp" :residue 9]
 ["tests/lang/port-encoding.lisp" :residue 0]
 ["tests/lang/port-longline.lisp" :residue 0]
 ["tests/lang/portrait.lisp" :residue 0]
@@ -43,7 +43,7 @@
 ["tests/lang/process-accept-close.lisp" :residue 0]
 ["tests/lang/process-clock.lisp" :residue 0]
 ["tests/lang/process-futex.lisp" :residue 0]
-["tests/lang/process-io.lisp" :residue 2166]
+["tests/lang/process-io.lisp" :residue 2164]
 ["tests/lang/process-io-park.lisp" :residue 0]
 ["tests/lang/process-links.lisp" :residue 0]
 ["tests/lang/process.lisp" :residue 0]
@@ -51,7 +51,7 @@
 ["tests/lang/process-select.lisp" :residue 0]
 ["tests/lang/process-sibling-schedulers.lisp" :residue 0]
 ["tests/lang/process-smoke.lisp" :residue 0]
-["tests/lang/process-teardown.lisp" :residue 1095]
+["tests/lang/process-teardown.lisp" :residue 1104]
 ["tests/lang/process-timeouts.lisp" :residue 3]
 ["tests/lang/proof-leapjoin.lisp" :residue 33]
 ["tests/lang/proof-properties.lisp" :residue 24225]
@@ -63,7 +63,7 @@
 ["tests/lang/raise-inference.lisp" :residue 2]
 ["tests/lang/ratchet.lisp" :residue 3]
 ["tests/lang/raylib.lisp" :residue 187]
-["tests/lang/rc-http2-serve.lisp" :residue 974]
+["tests/lang/rc-http2-serve.lisp" :residue 983]
 ["tests/lang/rdf.lisp" :residue 0]
 ["tests/lang/read-after-readline.lisp" :residue 0]
 ["tests/lang/reader.lisp" :residue 0]
@@ -83,7 +83,7 @@
 ["tests/lang/regex.lisp" :residue 2]
 ["tests/lang/rest-synonym.lisp" :residue 0]
 ["tests/lang/roundtrip.lisp" :residue 0]
-["tests/lang/sched-abort-conformance.lisp" :residue 1236]
+["tests/lang/sched-abort-conformance.lisp" :residue 1244]
 ["tests/lang/scope-escape.lisp" :residue 0]
 ["tests/lang/scope-exit-values.lisp" :residue 0]
 ["tests/lang/sdl3-pixfmt.lisp" :residue 27]

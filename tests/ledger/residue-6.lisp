@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-21
+; audited: 2026-12-24
 ; The runner's residue ledger, part 6 of 10: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/lang/chan-select-deadline.lisp" :residue 0]
@@ -129,7 +129,7 @@
 ["tests/lang/glean-slots.lisp" :residue 0]
 ["tests/lang/glean-stores.lisp" :residue 0]
 ["tests/lang/grapheme.lisp" :residue 0]
-["tests/lang/grpc.lisp" :residue 1718]
+["tests/lang/grpc.lisp" :residue 1720]
 ["tests/lang/gtk4-display.lisp" :residue 403]
 ["tests/lang/gtk4.lisp" :residue 21]
 ["tests/lang/guard-facts.lisp" :residue 3]
@@ -144,7 +144,7 @@
  "the each template that places its body once strands these; the cause is not yet split"]
 ["tests/lang/gun-map.lisp" :residue 381 :note
  "the each template that places its body once strands these; the cause is not yet split"]
-["tests/lang/gun-mesh-errors.lisp" :residue 1024 :note
+["tests/lang/gun-mesh-errors.lisp" :residue 1033 :note
  "the each template that places its body once strands these; the cause is not yet split"]
-["tests/lang/gun-mesh.lisp" :residue 1038 :note
+["tests/lang/gun-mesh.lisp" :residue 1047 :note
  "the each template that places its body once strands these; the cause is not yet split"]

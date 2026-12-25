@@ -1,6 +1,6 @@
 # http
 
-<!-- audited: 2026-12-04 -->
+<!-- audited: 2026-12-23 -->
 
 HTTP/1.1 client and server over TCP in pure Elle, with HTTPS and compression as opt-in module arguments.
 
@@ -88,7 +88,7 @@ or no type, signals `:http-error` with `:reason :not-text`:
 
 A handler returns a response, and `http:respond` builds one with
 `Content-Type` and `Content-Length` set. A body to send is a string or bytes,
-and `Content-Length` counts its bytes. `http:parse-url` answers the URL shape:
+and `Content-Length` counts its bytes:
 
 ```lisp
 (assert (= (http:respond 200 "hello")
@@ -97,7 +97,13 @@ and `Content-Length` counts its bytes. `http:parse-url` answers the URL shape:
             :body "hello"}))
 (assert (= (get (get (http:respond 200 (bytes 0 255)) :headers) :content-length)
            "2"))
-(assert (= (http:parse-url "http://example.com/foo?page=1")
+```
+
+`http:parse-url` answers the URL shape. [url](url.md) owns how a URL divides and
+the reasons a URL is refused, each of which signals `:http-error` here:
+
+```lisp
+(assert (= (http:parse-url "http://example.com/foo?page=1#top")
            {:scheme "http" :host "example.com" :port 80 :path "/foo"
             :query "page=1"}))
 ```
@@ -106,6 +112,7 @@ Server-sent events ride the chunked path: `sse-response` sets
 `text/event-stream`, and each call to the `send-event` function it hands
 the body becomes one chunk. `sse-get` answers with a `|:yield|` fiber of
 `{:event :data :id :retry}` structs that reconnects on its own.
+Both client calls ask for the URL's path and its query, as `get` and `post` do.
 
 An `id:` field that holds NUL (U+0000) is ignored, as the HTML standard's
 event-stream rules require. Any other value, `10` among them, becomes the
@@ -130,6 +137,7 @@ event's `:id` and the `Last-Event-ID` of the next reconnect.
 
 ```bash
 elle tests/lang/http.lisp
+elle tests/lang/http-url.lisp
 elle tests/lang/http-sse.lisp
 elle tests/lang/http-close-framed.lisp
 elle tests/lang/http-bytes.lisp

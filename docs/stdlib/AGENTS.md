@@ -20,6 +20,7 @@ Up: [..](../AGENTS.md)
 - [ratchet.md](ratchet.md) — **ratchet** Measure a shape and print one reading line per subject, for the runner to judge against the committed ledger.
 - [redis.md](redis.md) — **redis** Redis client speaking RESP2 over TCP, in pure Elle with no plugin behind it.
 - [tls.md](tls.md) — **tls** TLS 1.2 and 1.3 client and server: the `elle-tls` plugin runs the state machine, and Elle code moves every byte.
+- [url.md](url.md) — **url** A URL parser for a client of any scheme: the caller names the schemes, their default ports and its own error kind.
 
 ## Directories
 
