@@ -1,4 +1,4 @@
-// audited: 2026-09-28
+// audited: 2026-12-27
 //! What the inference proves about a binding: dispatch-arm narrowing, the
 //! let-aliased scrutinee, and the `or`/`and` operand join.
 //!
@@ -231,9 +231,8 @@ fn match_typeof_let_alias_declines_when_subject_reassigned() {
 #[test]
 fn or_result_type_is_the_join_of_its_operands() {
     compile_result(
-        "(defn g [x] (when (%not (%int? x)) (error :e)) x) \
-         (defn f [x] (when (%not (%int? x)) (error :e)) \
-           (%add (or (g x) (g (%add x 1))) 3))",
+        "(defn g [x] (if (%int? x) x 0)) \
+         (defn f [x] (if (%int? x) (%add (or (g x) (g (%add x 1))) 3) (error :e)))",
     )
     .expect("both or-operands prove Number, so the or is Number and %add is silent");
 }
@@ -244,9 +243,8 @@ fn or_result_type_is_the_join_of_its_operands() {
 #[test]
 fn and_result_type_is_the_join_of_its_operands() {
     compile_result(
-        "(defn g [x] (when (%not (%int? x)) (error :e)) x) \
-         (defn f [x] (when (%not (%int? x)) (error :e)) \
-           (%add (and (g x) (g (%add x 1))) 3))",
+        "(defn g [x] (if (%int? x) x 0)) \
+         (defn f [x] (if (%int? x) (%add (and (g x) (g (%add x 1))) 3) (error :e)))",
     )
     .expect("both and-operands prove Number, so the and is Number and %add is silent");
 }
@@ -261,9 +259,8 @@ fn and_result_type_is_the_join_of_its_operands() {
 #[test]
 fn heterogeneous_or_does_not_prove_a_numeric_operand() {
     compile_result(
-        "(defn g [x] (when (%not (%int? x)) (error :e)) x) \
-         (defn f [x] (when (%not (%int? x)) (error :e)) \
-           (%add (or (g x) :kw) 3))",
+        "(defn g [x] (if (%int? x) x 0)) \
+         (defn f [x] (if (%int? x) (%add (or (g x) :kw) 3) (error :e)))",
     )
     .expect_err("or joins all operands, so Number ⊔ Keyword does not prove a number");
 }

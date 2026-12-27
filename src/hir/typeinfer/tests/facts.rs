@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-27
 //! What ends a guard's fact: a loop's next turn, a call or an emit, a closure
 //! body, and a written parameter. `condition` holds what a condition proves.
 //!
@@ -14,6 +14,7 @@ use crate::value::Value;
 
 mod condition;
 mod declared;
+mod raise;
 
 /// A fact from outside a loop governs its first turn alone. The first row is
 /// the report: the outer `while` proves `found` nil for its body, and the inner

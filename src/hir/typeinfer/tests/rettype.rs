@@ -1,4 +1,4 @@
-// audited: 2026-11-23
+// audited: 2026-12-27
 // src/hir/overview.md
 // docs/intrinsics.md
 //! What an op's result proves: every `%`-intrinsic and every constructor has a
@@ -66,8 +66,7 @@ fn arithmetic_over_a_mixed_pair_is_number() {
 fn an_int_remainder_proves_a_bitwise_operand() {
     compile_result(
         "(defn hash1 [x] \
-           (when (%not (%int? x)) (emit :error {:message \"hash1: int required\"})) \
-           (%bit-and (%rem x 16) 15))",
+           (if (%int? x) (%bit-and (%rem x 16) 15) (emit :error {:message \"hash1: int required\"})))",
     )
     .expect("the %rem of two proven ints is an Int and discharges %bit-and");
 }

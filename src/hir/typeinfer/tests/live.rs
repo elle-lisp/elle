@@ -1,4 +1,4 @@
-// audited: 2026-11-22
+// audited: 2026-12-27
 //! Which lambdas the graft reaches: live code, and in a lambda nothing
 //! reaches, only a call whose body holds no op with a proof obligation.
 //!
@@ -41,8 +41,7 @@ fn a_call_with_an_op_to_prove_stays_a_call_in_a_function_nothing_calls() {
 fn a_predicate_of_this_unit_grafts_in_a_function_nothing_calls() {
     let src = "(defn int-only? [x] (match (type-of x) :integer true _ false))
                (defn low-bit [x]
-                 (when (%not (int-only? x)) (error :x))
-                 (%bit-and x 1))
+                 (if (%not (int-only? x)) (error :x) (%bit-and x 1)))
                :done";
     let (hir, arena) = compile_booted(src).unwrap_or_else(|e| panic!("{src} must compile: {e}"));
     assert_eq!(
@@ -70,8 +69,7 @@ fn a_negation_of_this_unit_grafts_in_a_function_nothing_calls() {
     let src = "(defn nay [x & more] (match more () (%not x) _ (if x false (apply nay more))))
                (defn int-only? [x] (match (type-of x) :integer true _ false))
                (defn low-bit [x]
-                 (when (nay (int-only? x)) (error :x))
-                 (%bit-and x 1))
+                 (if (nay (int-only? x)) (error :x) (%bit-and x 1)))
                :done";
     let (hir, arena) = compile_booted(src).unwrap_or_else(|e| panic!("{src} must compile: {e}"));
     assert_eq!(

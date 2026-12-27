@@ -1,4 +1,4 @@
-// audited: 2026-11-22
+// audited: 2026-12-27
 //! Bottom is not a proof: what the ascent refuses to discharge with the lattice
 //! element it starts from, and what it still discharges.
 //!
@@ -95,8 +95,8 @@ fn a_call_that_never_returns_proves_nothing_about_its_result() {
 fn a_fact_proves_a_parameter_no_call_site_has_reached() {
     compile_result("(defn sq [x] (numeric!) (%mul x x)) 1")
         .expect("the declaration proves the parameter of a function nobody calls");
-    compile_result("(defn g [b] (when (%not (%int? b)) (error :not-int)) (%mul 2 b)) 1")
-        .expect("the diverging guard proves b whether or not this unit calls g");
+    compile_result("(defn g [b] (if (%not (%int? b)) (error :not-int) (%mul 2 b))) 1")
+        .expect("the test proves b beside a raise, whether or not this unit calls g");
     compile_result("(defn g [b] (if (%int? b) (%mul 2 b) 0)) 1")
         .expect("the if-guard proves b in its then-branch on the same terms");
 }

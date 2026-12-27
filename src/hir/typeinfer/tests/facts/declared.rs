@@ -1,4 +1,4 @@
-// audited: 2026-11-22
+// audited: 2026-12-27
 //! A call to a primitive declared to run no Elle code keeps the guard's fact on a shared binding.
 //!
 //! src/hir/overview.md
@@ -15,7 +15,7 @@ use crate::value::Value;
 /// the op it proves.
 const TYPED: &str = "(defn tagged [@x]
                        (assign x 1)
-                       (fn [] (when (%not (%int? x)) (error :x)) CALL (%add x 1)))
+                       (fn [] (if (%int? x) (begin CALL (%add x 1)) (error :x))))
                      ((tagged 0))";
 const NONZERO: &str = "(defn q [@d]
                          (assign d 2)

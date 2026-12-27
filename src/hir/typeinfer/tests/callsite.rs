@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-27
 //! What a call proves about its callee's parameters when operands and
 //! parameters do not line up, and when the program rebinds a name.
 //!
@@ -96,7 +96,7 @@ fn a_bound_callee_used_as_a_value_proves_nothing() {
 #[test]
 fn a_parameter_named_like_a_predicate_proves_nothing() {
     let err = rejected(
-        "(defn h [number? x] (when (%not (number? x)) (error :x)) (%add x 1)) \
+        "(defn h [number? x] (if (number? x) (%add x 1) (error :x))) \
          (def f h) (f (fn [x] true) \"s\")",
     );
     assert!(err.contains("%add"), "{err}");
@@ -144,7 +144,7 @@ fn a_spliced_type_of_operand_proves_nothing() {
 #[test]
 fn a_parameter_named_zero_p_proves_no_divisor() {
     let err = rejected(
-        "(defn h [zero? x] (when (%not (%int? x)) (error :x)) (if (zero? x) 0 (%div 10 x))) \
+        "(defn h [zero? x] (if (%int? x) (if (zero? x) 0 (%div 10 x)) (error :x))) \
          (def g h) (g (fn [v] false) 0)",
     );
     assert!(err.contains("%div"), "{err}");
@@ -154,7 +154,7 @@ fn a_parameter_named_zero_p_proves_no_divisor() {
 #[test]
 fn a_parameter_named_eq_proves_no_divisor() {
     let err = rejected(
-        "(defn h [= x] (when (%not (%int? x)) (error :x)) (if (= x 0) 0 (%div 10 x))) \
+        "(defn h [= x] (if (%int? x) (if (= x 0) 0 (%div 10 x)) (error :x))) \
          (def g h) (g (fn [a b] false) 0)",
     );
     assert!(err.contains("%div"), "{err}");
