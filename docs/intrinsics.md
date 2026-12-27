@@ -1,6 +1,6 @@
 # Intrinsics
 
-<!-- audited: 2026-12-06 -->
+<!-- audited: 2026-12-27 -->
 
 Intrinsics are silent bytecode operations prefixed with `%`. A `%`-intrinsic
 in **call position** is a compile-time type-checked request for the fast
@@ -10,9 +10,9 @@ error carrying the call's span. There is no runtime validation in call
 position and no unchecked dialect.
 
 Two gaps let misuse through today. A `(numeric!)` parameter is never checked
-against its callers (#1238). A site after a statement certain to raise is not
-checked either. Only a resume of that raise reaches the site
-([grafting a call](impl/graft.md)).
+against its callers (#1238). A primitive's declared return type is trusted even
+where the primitive may raise, and a restart of that raise can supply a value
+of another type ([fiber primitives](signals/primitives.md)).
 
 ## When to use intrinsics
 
@@ -109,16 +109,16 @@ Inference discharges contracts from:
   recursive call included (see [type inference](impl/typeinfer.md));
 - **`match (type-of x)` keyword arms** — inside a `:@array` arm, `x` *is* a
   mutable array, authoritatively;
-- **diverging type guards** — after
-  `(when (%not (number? b)) (error …))`, `b` is a Number in everything
-  that follows. Predicate spellings (`(number? b)`) and intrinsic
-  spellings (`(%int? b)`) both count. The raise diverges wherever the
-  taken branch evaluates it, inside a `let` binding too. A predicate
+- **the branch of a type test** — in `(if (number? b) … (error …))`, `b` is a
+  Number in the first branch. Predicate spellings (`(number? b)`) and
+  intrinsic spellings (`(%int? b)`) both count. A statement that raises
+  proves nothing after it, because a restart runs on past it
+  ([what a guard's fact survives](impl/typeinfer/facts.md)). A predicate
   spelling counts only when it names the language's predicate: a parameter
   named `number?` holds whatever the caller passed, and proves nothing;
-- **nonzero facts** for the div family — a nonzero literal divisor, or a
-  diverging zero guard: after `(when (= d 0) (error …))`, `d` is provably
-  nonzero;
+- **nonzero facts** for the div family — a nonzero literal divisor, or the
+  branch of a zero test: in `(if (= d 0) (error …) …)`, `d` is provably
+  nonzero in the second branch;
 - **the result of a proven `%`-intrinsic** — each op's result type is a
   function of its operand types (see below), so one guard proves a whole
   chain of them;
@@ -136,18 +136,14 @@ Inference discharges contracts from:
 (def half
   (fn [x]
     "Integer halving on the fast path; rejects non-ints loudly."
-    (when (%not (int? x)) (error {:error :type-error :message "half: int required"}))
-    (%div x 2)))
-(assert (= (half 10) 5) "guard-narrowed %div lowers to the opcode")
+    (if (int? x) (%div x 2) (error {:error :type-error :message "half: int required"}))))
+(assert (= (half 10) 5) "the %div in the tested branch lowers to the opcode")
 
-; No caller proves x here, so the guard alone must: the raise sits in a
-; binding, and the guard still diverges.
-(compile/whole-module "(defn parity [x]
-                          (when (%not (%int? x))
-                            (let [e (error {:error :type-error :message \"no\"})]
-                              e))
-                          (%rem x 2))"
-                      "<doc>")
+; No caller proves x here, and a restart runs past the guard with the same x.
+(assert (string/contains? (rejects "(defn parity [x]
+                                      (when (%not (%int? x)) (error :no))
+                                      (%rem x 2))")
+                          "%rem: operand 1 is not a proven number"))
 
 (defn sq [x]
   "A numeric kernel: the declaration proves the parameter for the whole body."
@@ -162,7 +158,7 @@ caller passes a proven number, the parameter is proven; one caller passing
 anything else makes it unknown again. A lambda parameter with no guard, no
 `(numeric!)`, and no proven call sites stays unknown, so
 `(fn [x] (%mul x x))` does not compile. Write `(fn [x] (* x x))` (the
-wrapper), guard the parameter, or declare `(numeric!)`. The programmer states
+wrapper), test the parameter in a branch, or declare `(numeric!)`. The programmer states
 the fact once, visibly, and the compiler holds it.
 
 **A definition is checked where it is written.** A function nobody calls has
@@ -195,9 +191,10 @@ type as its proof and the chain needs no second guard:
 
 ```lisp
 (defn mask [x]
-  "One guard proves the whole chain: the %rem result proves the %bit-and."
-  (when (%not (%int? x)) (error {:error :type-error :message "mask: int required"}))
-  (%bit-and (%rem x 16) 15))
+  "One test proves the whole chain: the %rem result proves the %bit-and."
+  (if (%int? x)
+    (%bit-and (%rem x 16) 15)
+    (error {:error :type-error :message "mask: int required"})))
 (assert (= (mask 33) 1) "the remainder of two proven ints is a proven int")
 ```
 
@@ -471,10 +468,9 @@ The stdlib wrappers (`+`, `-`, `*`, `/`, `rem`, `mod`, `<`, `>`, `<=`,
 4. Check division by zero before dividing
 5. Allocate a rest list for a variadic call that is not grafted
 
-Internally the wrappers use `%`-intrinsics on operands their own guards
-have proven — the guard that raises the wrapper's `:error` is the same
-fact that discharges the intrinsic's contract on the fall-through path.
-That is the intended shape for user code too: validate at the boundary,
-compute with intrinsics inside. It is also what lets a grafted wrapper
-dissolve: the proof the guard would have made is already in hand, so the
-guard goes and the op stays.
+Internally the wrappers use `%`-intrinsics on operands their own tests have
+proven: the op stands in one arm of the test, and the raise of the wrapper's
+`:error` in the other. That is the intended shape for user code too: validate
+at the boundary, compute with intrinsics inside. It is also what lets a grafted
+wrapper dissolve: the proof the test would have made is already in hand, so the
+test goes and the op stays.

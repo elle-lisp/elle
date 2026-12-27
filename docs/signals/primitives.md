@@ -1,6 +1,6 @@
 # Fiber Primitives
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-27 -->
 
 User-facing fiber operations and patterns.
 
@@ -182,6 +182,10 @@ its body runs with the bindings around it:
 (assert (= (get (fiber/resume unbound) :error) :type-error))
 (assert (= (fiber/resume unbound :ignored) (list :a :x 5)))
 ```
+
+A restart past a guard statement that raised runs the statements after it on the
+value the guard rejected, so such a guard proves nothing to the compiler
+([what a guard's fact survives](../impl/typeinfer/facts.md)).
 
 The object limit (`arena/set-object-limit`) refuses the allocation past it and
 raises for the call that asked, whose result is not a value. A restart answers

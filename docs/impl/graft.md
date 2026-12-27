@@ -1,6 +1,6 @@
 # Grafting a call
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-27 -->
 
 A call into another unit's function becomes that function's body, and the proven types delete every branch its operands cannot take.
 
@@ -116,8 +116,7 @@ it is the file's value, so no live code reaches it. Its guard still proves the
         "the call in go stays a call, and helper's x is proven by (helper n)")
 (assert (compiles? "(defn int-only? [x] (match (type-of x) :integer true _ false))
                     (defn low-bit [x]
-                      (when (%not (int-only? x)) (error :x))
-                      (%bit-and x 1))
+                      (if (int-only? x) (%bit-and x 1) (error :x)))
                     :done")
         "the guard narrows through the grafted int-only?, and nothing reaches low-bit")
 ```
@@ -245,7 +244,7 @@ check, rather than rejected by it:
 ### Certain divergence
 
 A statement diverges when no path through it reaches the next statement: every
-path raises, leaves through a `break`, or loops back through a `recur`. A
+path leaves through a `break` or loops back through a `recur`. A
 `block` diverges only when its tail diverges and no `break` inside it names
 the block. Such a `break` leaves the block for the statement after it:
 
@@ -271,12 +270,10 @@ after the raise ([fiber primitives](../signals/primitives.md)):
 (assert (= (fiber/resume resumed :again) :done) "the statement after the raise runs")
 ```
 
-That leaves a site no type proves. In `(+ "a" 1)` the fold decides the guard on
-`"a"` certain to raise, and the `%add` after it reads a string. So the contract
-check skips every site after a diverging statement in the same sequence. Only a
-resume reaches such a site, and it runs over the operand the guard rejected, as
-the op after an undecided guard does. It lowers without a proof: the LIR reads
-no operand as a type inference did not prove ([LIR](lir.md)).
+So the contract check reads the sites after a raise as it reads any other, and
+refuses one whose operand only that raise's guard tested. A wrapper holds its op
+in the branch the test governs. In `(+ "a" 1)` the fold decides the test on
+`"a"`, and the raise is all that is left:
 
 ```lisp
 (defn raises? [thunk]
@@ -319,7 +316,7 @@ proves. Without that, the narrowing would stop at the first grafted wrapper: the
 stdlib's `even?` guards `%rem x 2` with exactly this condition.
 
 ```lisp
-(assert (compiles? "(defn h [x] (when (not (integer? x)) (error :x)) (%bit-and x 1))
+(assert (compiles? "(defn h [x] (if (not (integer? x)) (error :x) (%bit-and x 1)))
                     (h 3) (h :k)")
         "the guard proves x an int through the grafted not and integer?")
 ```
@@ -346,7 +343,9 @@ stdlib's `even?` guards `%rem x 2` with exactly this condition.
 ## The wrappers' shapes
 
 The arithmetic wrappers dispatch on the rest list. The two-operand arm is two
-number guards and one `%`-op, and the general arm keeps its `letrec` walker:
+number tests with one `%`-op inside them, and each raise is the other arm of its
+test. So a restart of the raise supplies the wrapper's result, and no op reads
+the operand the test refused. The general arm keeps its `letrec` walker:
 
 ```lisp
 (assert (= (+) 0) "no operands")
