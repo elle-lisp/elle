@@ -1,6 +1,6 @@
 # tests/integration
 
-<!-- audited: 2026-12-24 -->
+<!-- audited: 2026-12-29 -->
 
 The Rust tests that run Elle source through the whole pipeline, and the tests that check the repository itself.
 
@@ -76,6 +76,10 @@ supplies: `std::process::Command::new(env!("CARGO_BIN_EXE_elle"))`.
 
 - `eval_source` builds a fresh runtime per call, which is slow in a property
   test. Use `eval_reuse` or `eval_reuse_bare` there.
+- A boot that finds no boot image compiles the standard library, and a loaded
+  runner can take over ten seconds for it. Boot with `setup()` before you start
+  a thread that waits for the program, then run the source with `eval_in`.
+  A thread that waits for a child `elle` allows for the child's boot.
 - The JIT compiles on the `elle-jit` thread, so `(jit? f)` after a hot loop
   races it. `--trace=syncjit` compiles on the VM thread.
 - A file that [mod.rs](mod.rs) does not name never runs, and looks like a pass.

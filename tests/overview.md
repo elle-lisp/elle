@@ -1,6 +1,6 @@
 # Tests
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-29 -->
 
 Where each kind of test lives, the helpers the Rust tests share, how to add one, and the command that runs each suite.
 
@@ -98,6 +98,8 @@ first:
   fiber between calls. A property test uses these.
 - `setup()` answers a `Runtime` with primitives and stdlib, and `rt.parts()`
   takes its disjoint borrows.
+- `eval_in(&mut rt, input, |result| …)` is `eval_source` in a `Runtime` the
+  test booted itself.
 - `ScratchDir::new(tag)` makes a unique directory under the platform temp
   root, and removes it when it drops.
 - `make_var`, `make_dry_run`, `passes` and `workflow_jobs` read what the
