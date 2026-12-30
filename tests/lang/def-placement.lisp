@@ -1,12 +1,12 @@
-(elle/epoch 20)
-# audited: 2026-11-30
-# A def binds only directly in a body; anywhere else it is a compile error naming the form that holds it.
-# docs/bindings.md
-#
-# The counter-factual: a def in a branch or an operand used to compile. A
-# read after it stood for whichever def had run, or nil. Each error subject
-# below compiles on that compiler, and its assertion fails. A compiler that
-# opens no scope for a loop body refuses each loop subject below.
+(elle/epoch 22)
+; audited: 2026-12-30
+; A def binds only directly in a body; anywhere else it is a compile error naming the form that holds it.
+; docs/bindings.md
+;
+; The counter-factual: a def in a branch or an operand used to compile. A
+; read after it stood for whichever def had run, or nil. Each error subject
+; below compiles on that compiler, and its assertion fails. A compiler that
+; opens no scope for a loop body refuses each loop subject below.
 
 (defn compile-error [src]
   (let [[ok? err] (protect (compile/whole-module src "<p>"))]
@@ -22,38 +22,49 @@
     (assert (string/contains? message where)
             (string "the message names " where ": " message))))
 
-# ── A form that may skip or repeat its operands ───────────────────────
+; ── A form that may skip or repeat its operands ───────────────────────
 
-(refused "(defn f [c] (when c (def x 1)) 2)" "the (if ...) form at <p>:1:13")
+(refused "(defn f [c] (when c (def x 1)) 2)" "the (when ...) form at <p>:1:13")
+(refused "(defn f [c] (unless c (def x 1)) 2)"
+         "the (unless ...) form at <p>:1:13")
 (refused "(defn f [c] (if c (def x 1) 2))" "the (if ...) form at <p>:1:13")
 (refused "(defn f [n] (cond (= n 0) (def label :zero)) 1)"
          "the (cond ...) form at <p>:1:13")
 (refused "(defn f [c] (and c (def x 1)))" "the (and ...) form at <p>:1:13")
 (refused "(defn f [c] (or c (def x 1)))" "the (or ...) form at <p>:1:13")
-(refused "(when true (def kept 1))" "the (if ...) form at <p>:1:1")
+(refused "(when true (def kept 1))" "the (when ...) form at <p>:1:1")
 (refused "(defn f [] (while (def x true) 1))" "the (while ...) form at <p>:1:12")
 (refused "(defn f [] (while false (when true (def x 1))))"
-         "the (if ...) form at <p>:1:25")
+         "the (when ...) form at <p>:1:25")
 
 (let [message (compile-error "(defn f [c] (and c (var x 1)))")]
   (assert (string/contains? message "a var binds only directly in a body")
           "a var names itself"))
 
-# ── A form that runs its operand once, but is no body ─────────────────
+; ── A form that runs its operand once, but is no body ─────────────────
 
 (refused "(def k (do (defn inner [] 1) (inner)))"
          "the (def ...) form at <p>:1:1")
 (refused "(defn f [] (println (def x 1)))" "the (println ...) form at <p>:1:12")
 (refused "(defn f [] (let [a (def x 1)] a))" "the (let ...) form at <p>:1:12")
 (refused "(defn f [c] (letrec [h (when c (def x 7))] h))"
-         "the (if ...) form at <p>:1:24")
+         "the (when ...) form at <p>:1:24")
 
-(let [message (compile-error "(defmacro when-hidden [c] `(when ,c (def hidden 1)))
-(defn f [] (when-hidden true) 2)")]
-  (assert (string/contains? message "a def binds only directly in a body")
-          "a def a macro writes outside a body is refused too"))
+; ── A macro call is named by the macro the author wrote ───────────────
 
-# ── A body, and a begin that stands directly in one ───────────────────
+; The def is the macro's own, and `when-hidden` expands to a `when`, which
+; expands to an `if`. The author wrote neither.
+(refused "(defmacro when-hidden [c] `(when ,c (def hidden 1)))
+(defn f [] (when-hidden true) 2)"
+         "the (when-hidden ...) form at <p>:2:12")
+
+; A form the author wrote inside a macro call keeps its own name.
+(refused "(defn f [c] (when c (if c (def x 1) 2)))"
+         "the (if ...) form at <p>:1:21")
+(refused "(defn f [c] (when c (println (def x 1))))"
+         "the (println ...) form at <p>:1:21")
+
+; ── A body, and a begin that stands directly in one ───────────────────
 
 (defn in-begins []
   (begin
@@ -87,7 +98,7 @@
 (assert (= (branch-local true) 2) "a block in a branch holds its own def")
 (assert (= (branch-local false) 0) "and the other branch reads nothing of it")
 
-# ── A loop body is a body, on each pass ───────────────────────────────
+; ── A loop body is a body, on each pass ───────────────────────────────
 
 (defn per-pass []
   (def readers @[])
@@ -142,7 +153,7 @@
   (assign top-i (+ top-i 1)))
 (assert (= (freeze top-seen) [0 2]) "a top-level loop body is a body")
 
-# ── A parameterize body is a scope of its own ─────────────────────────
+; ── A parameterize body is a scope of its own ─────────────────────────
 
 (def *depth* (make-parameter 0))
 (defn scoped []

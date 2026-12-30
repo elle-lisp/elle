@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-30
 //! The analyzer's unit tests, and the syntax builders and analysis helpers they share.
 //!
 //! docs/impl/hir.md
@@ -14,6 +14,7 @@ mod environment;
 mod joint;
 mod messages;
 mod nested;
+mod placement;
 mod qualified;
 mod selfedge;
 mod suggest;
@@ -46,7 +47,7 @@ fn make_seq(make: SeqCtor, items: Vec<Syntax>) -> Syntax {
     Syntax::new(make(thread_arena().nodes(&items)), make_span())
 }
 
-/// A `;expr` splice node wrapping `inner`.
+/// A `...expr` splice node wrapping `inner`.
 fn make_splice(inner: Syntax) -> Syntax {
     Syntax::new(SyntaxKind::Splice(thread_arena().node(inner)), make_span())
 }
