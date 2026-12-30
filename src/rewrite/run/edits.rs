@@ -7,6 +7,7 @@
 use super::*;
 use crate::epoch::rules::TimeArg;
 use crate::epoch::seconds::{wrap_ends, Millis, Seconds, Written};
+use std::collections::HashMap;
 
 /// Scan source for removed symbols and return an error listing them.
 pub(super) fn check_removals(
