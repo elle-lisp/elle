@@ -1,4 +1,4 @@
-// audited: 2026-12-29
+// audited: 2026-12-30
 // A pseudo-terminal pair: Elle opens the slave by its path, and the test drives the master.
 // docs/io/tty.md
 //
@@ -82,21 +82,6 @@ impl Pty {
     /// The slave's path as an Elle string literal.
     pub fn slave_literal(&self) -> String {
         format!("{:?}", self.path)
-    }
-
-    /// Set the window size the slave reports.
-    pub fn set_size(&self, rows: u16, cols: u16, x: u16, y: u16) {
-        let ws = libc::winsize {
-            ws_row: rows,
-            ws_col: cols,
-            ws_xpixel: x,
-            ws_ypixel: y,
-        };
-        // SAFETY: TIOCSWINSZ reads one winsize from the pointer.
-        check(
-            unsafe { libc::ioctl(self.master.as_raw_fd(), libc::TIOCSWINSZ as _, &ws) },
-            "TIOCSWINSZ",
-        );
     }
 
     /// A descriptor of the slave a child takes as a stdio stream.

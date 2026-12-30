@@ -22,6 +22,7 @@
 ["tests/lang/leek-taken.lisp" :objects 0]
 ["tests/lang/leek-unreached.lisp" :objects 0]
 ["tests/lang/pass-capture.lisp" :objects 0]
+["tests/lang/port-pty.lisp" :objects 0]
 ["tests/lang/port-read-arrived.lisp" :objects 0]
 ["tests/lang/port-tty.lisp" :objects 0]
 ["tests/lang/reverse-string.lisp" :objects 0]

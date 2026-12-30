@@ -1,12 +1,11 @@
 (elle/epoch 22)
-; audited: 2026-12-05
+; audited: 2026-12-30
 ; A port that is no terminal answers false to port/tty?, refuses its size and its modes, and has nothing to reset.
 ; docs/io/tty.md
 ;
-; A build that runs this file may have no terminal, so the terminal's own side
-; runs on a pseudo-terminal in tests/integration/tty.rs. The counter-factual
-; here: a port/tty? that answered true for any port with a descriptor passes
-; that file and fails the first assertion below.
+; The terminal's own side is in tests/lang/port-pty.lisp, which makes a terminal
+; through FFI. The counter-factual here: a port/tty? that answered true for any
+; port with a descriptor passes that file and fails the first assertion below.
 
 (defn refused [thunk]
   "The error keyword `thunk` signals, or nil when it answers."
