@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-29
 // A pseudo-terminal pair: Elle opens the slave by its path, and the test drives the master.
 // docs/io/tty.md
 //
@@ -13,6 +13,11 @@ use std::time::Duration;
 
 /// How long a master read waits for the next byte before the peer gives up.
 const PEER_WAIT: Duration = Duration::from_secs(10);
+
+/// How long the peer waits for each byte of a program's first word. A program
+/// in a child `elle` writes it only once the child has booted
+/// (tests/integration/overview.md).
+const FIRST_WORD_WAIT: Duration = Duration::from_secs(60);
 
 /// `ptsname` answers a static buffer, so two tests must not call it at once.
 static PTSNAME: Mutex<()> = Mutex::new(());
@@ -135,6 +140,15 @@ impl Peer {
     /// Read the screen until `needle` shows, and answer the bytes before it.
     /// `None` when nothing new shows within `PEER_WAIT`.
     pub fn until(&mut self, needle: &str) -> Option<String> {
+        self.until_within(PEER_WAIT, needle)
+    }
+
+    /// Read as `until` does, and wait out a child's boot as well.
+    pub fn until_first(&mut self, needle: &str) -> Option<String> {
+        self.until_within(FIRST_WORD_WAIT, needle)
+    }
+
+    fn until_within(&mut self, limit: Duration, needle: &str) -> Option<String> {
         let needle = needle.as_bytes();
         loop {
             if let Some(at) = self.seen.windows(needle.len()).position(|w| w == needle) {
@@ -148,7 +162,7 @@ impl Peer {
                 revents: 0,
             };
             // SAFETY: one pollfd, then a read into a stack buffer.
-            let ready = unsafe { libc::poll(&mut poll, 1, PEER_WAIT.as_millis() as _) };
+            let ready = unsafe { libc::poll(&mut poll, 1, limit.as_millis() as _) };
             if ready <= 0 {
                 return None;
             }

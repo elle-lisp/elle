@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-29
 // A reset drops the bytes a read took past its line: on a port opened by path, and on a child's stdin.
 // docs/io/tty.md
 //
@@ -24,7 +24,7 @@ const READ_PAST_RESET: &str = r#"(port/set-options p :echo false :canonical fals
 
 /// The peer's half of `READ_PAST_RESET`.
 fn type_past_reset(mut user: Peer) -> Option<()> {
-    user.until("ready")?;
+    user.until_first("ready")?;
     user.type_in("ab\ncd");
     user.until("reset")?;
     user.type_in("ef\n");

@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-29
 //! Shared test helpers: the evals, the cached evals property tests use, and scratch directories and their files.
 //!
 //! tests/overview.md
@@ -61,12 +61,7 @@ pub use workflows::*;
 /// live in the `CompileCtx`'s expander, not in the stdlib.
 #[allow(dead_code)]
 pub fn eval_source_bare<R>(input: &str, f: impl FnOnce(Result<Value, String>) -> R) -> R {
-    let mut rt = Runtime::without_stdlib();
-    let result = {
-        let (vm, symbols, cctx) = rt.parts();
-        eval_all(input, symbols, vm, cctx, "<test>").map_err(|e| e.message())
-    };
-    f(result)
+    eval_in(&mut Runtime::without_stdlib(), input, f)
 }
 
 /// Evaluate Elle source through the full pipeline and inspect the result while
@@ -76,12 +71,15 @@ pub fn eval_source_bare<R>(input: &str, f: impl FnOnce(Result<Value, String>) ->
 /// Handles single- and multi-form input via `eval_all`.
 #[allow(dead_code)]
 pub fn eval_source<R>(input: &str, f: impl FnOnce(Result<Value, String>) -> R) -> R {
-    let mut rt = Runtime::new();
-    let result = {
-        let (vm, symbols, cctx) = rt.parts();
-        eval_all(input, symbols, vm, cctx, "<test>").map_err(|e| e.message())
-    };
-    f(result)
+    eval_in(&mut Runtime::new(), input, f)
+}
+
+/// Evaluate as `eval_source` does, in a `Runtime` the caller booted. A test
+/// whose peer waits for the program boots first (tests/integration/overview.md).
+#[allow(dead_code)]
+pub fn eval_in<R>(rt: &mut Runtime, input: &str, f: impl FnOnce(Result<Value, String>) -> R) -> R {
+    let (vm, symbols, cctx) = rt.parts();
+    f(eval_all(input, symbols, vm, cctx, "<test>").map_err(|e| e.message()))
 }
 
 /// Like `eval_source` (stdlib loaded) but runs WITHOUT the async scheduler —

@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-29
 // A terminal that stops reading its output: a change and a restore still return.
 // docs/io/tty.md
 //
@@ -56,7 +56,7 @@ fn a_terminal_that_reads_no_output_never_holds_a_change_or_a_restore() {
         .spawn()
         .expect("spawn elle");
     let mut user = pty.peer();
-    let typed = user.until("ready").map(|_| user.type_in("typed\n"));
+    let typed = user.until_first("ready").map(|_| user.type_in("typed\n"));
     let out = exit_within(child, CHILD_LIMIT);
     assert_eq!(typed, Some(()), "the peer saw Elle's word");
     match out {
