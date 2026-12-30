@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-30
 //! The process-teardown contract: after a run, every region frees by its count reaching zero.
 //!
 //! docs/impl/region/rules.md
@@ -30,6 +30,8 @@ mod growth;
 mod io;
 #[path = "region_process_teardown/modules.rs"]
 mod modules;
+#[path = "region_process_teardown/reassign.rs"]
+mod reassign;
 
 fn census(rt: Runtime, src: &str) {
     census_with(rt, Some(src));

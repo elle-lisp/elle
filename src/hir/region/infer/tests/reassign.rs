@@ -1,4 +1,4 @@
-// audited: 2026-11-23
+// audited: 2026-12-30
 //! The mutable-reassign 1-slot-container gate, one file per question it decides.
 //!
 //! docs/impl/region/bindings.md
@@ -42,6 +42,7 @@ mod reads;
 mod returned;
 mod scrutinee;
 mod toplevel;
+mod twocells;
 
 /// The init a `let` or a `define` binds `b` to.
 fn binder_init(hir: &Hir, b: Binding) -> Option<&Hir> {

@@ -1,6 +1,6 @@
 # Reassigned mutable bindings are 1-slot containers
 
-<!-- audited: 2026-11-21 -->
+<!-- audited: 2026-12-30 -->
 
 Implementation-facing: how the solver and lowerer handle a binding that is
 reassigned over its lifetime. This specializes Rule 5's mutable-container
@@ -91,9 +91,10 @@ agree with which of the value's ordinary decrefs are suppressed:
   iteration that takes the first arm again then displaces the previous value
   from its own ANF slot before the pin ever runs, stranding one region per repeat
   ([region-cell-arm-store.lisp](../../../tests/impl/region-cell-arm-store.lisp)).
-  Where one region really is stored at several sites, the pin is the latest of
-  *those* sites. It must sit after every store that takes a reference of it, and
-  pinning each store in turn computes that, the pin rule being a maximum.
+  Where several stores take one value, each of them pins it, and the latest
+  wins, the pin rule being a maximum. When the latest sits in one arm of a
+  branch, the release moves out to the branch, so a path that skips that store
+  still runs it ([window.md](window.md)).
 
   Because no release does double duty, the accounting is per-value in every
   shape: born `+1`, store `+1`, then either the overwrite or the content drop
@@ -208,6 +209,13 @@ region. A phi version an `if` merge introduces, or an alias bound after the
 loop, shares the region while holding no reference the pin can release twice
 (`reassign_gate_counts_a_phi_carried_returned_value`,
 `reassign_gate_counts_an_aliased_forwarding_link`).
+
+A second cell that stores the value refuses nothing either, whether or not its
+store runs. Each cell's store takes a reference of its own, so the producer's one
+reference still faces one release. A search that keeps the last case in one cell
+and the failing case in another has this shape
+(`reassign_gate_counts_a_value_two_cells_store`,
+[region-cell-two-stores-uaf.lisp](../../../tests/impl/region-cell-two-stores-uaf.lisp)).
 
 The everyday name a store reads is a collection walk's element. `each` binds one
 (`(let [p (get items idx)] …)`), so `(each p in (pairs t) (assign u p))` stores

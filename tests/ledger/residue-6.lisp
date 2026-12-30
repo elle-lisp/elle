@@ -1,18 +1,18 @@
 (elle/epoch 23)
-; audited: 2026-12-29
+; audited: 2026-12-30
 ; The runner's residue ledger, part 6 of 10: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/lang/chan-select-deadline.lisp" :residue 0]
 ["tests/lang/chan-select-fiber.lisp" :residue 2]
-["tests/lang/check-edges.lisp" :residue 26581]
-["tests/lang/check-elements.lisp" :residue 4679]
-["tests/lang/check-failures.lisp" :residue 152]
-["tests/lang/check-functions.lisp" :residue 6065]
-["tests/lang/check.lisp" :residue 3660]
-["tests/lang/check-replay.lisp" :residue 401]
-["tests/lang/check-run.lisp" :residue 5347]
-["tests/lang/check-shrinks.lisp" :residue 176]
-["tests/lang/check-skip.lisp" :residue 9621]
+["tests/lang/check-edges.lisp" :residue 0]
+["tests/lang/check-elements.lisp" :residue 103]
+["tests/lang/check-failures.lisp" :residue 2]
+["tests/lang/check-functions.lisp" :residue 249]
+["tests/lang/check.lisp" :residue 52]
+["tests/lang/check-replay.lisp" :residue 9]
+["tests/lang/check-run.lisp" :residue 7]
+["tests/lang/check-shrinks.lisp" :residue 11]
+["tests/lang/check-skip.lisp" :residue 3]
 ["tests/lang/cli.lisp" :residue 31]
 ["tests/lang/closures.lisp" :residue 0]
 ["tests/lang/color-distance.lisp" :residue 0]
@@ -76,7 +76,7 @@
 ["tests/lang/ev-run-error-teardown.lisp" :residue 125]
 ["tests/lang/ev-run-teardown-join.lisp" :residue 9]
 ["tests/lang/ev-run-teardown.lisp" :residue 0]
-["tests/lang/ev-unjoined-error.lisp" :residue 51]
+["tests/lang/ev-unjoined-error.lisp" :residue 50]
 ["tests/lang/expansion-units.lisp" :residue 2]
 ["tests/lang/ffi-bool.lisp" :residue 5]
 ["tests/lang/ffi.lisp" :residue 0]
