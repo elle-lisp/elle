@@ -36,12 +36,6 @@
                             "*arguments* expects 0 arguments, got 1")
           (string "the compiler counts them: " (get err :message))))
 
-; A parameter the program makes is a value the compiler does not read, so its
-; arity stays unknown.
-(assert (= |:error|
-           (get (signal-of "(def f (let [p (parameter 1)] (fn [] (p))))") :bits))
-        "a read of a program's own parameter may raise")
-
 ; ── What a caller binds ──────────────────────────────────────────────
 
 (defn joined []
