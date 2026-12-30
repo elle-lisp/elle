@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-24
+; audited: 2026-12-29
 ; The runner's residue ledger, part 10 of 10: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/impl/check-shrink-regions.lisp" :residue 1]
@@ -41,7 +41,8 @@
 ["tests/lang/check-value-sample.lisp" :residue 138031]
 ["tests/lang/check-value.lisp" :residue 2533]
 ["tests/lang/check-weights.lisp" :residue 22675]
-["tests/lang/ffi-callback-fiber.lisp" :residue 5]
+["tests/lang/ffi-callback-fiber.lisp" :residue 0]
+["tests/lang/ffi-callback-lifetime.lisp" :residue 0]
 ["tests/lang/grapheme-write.lisp" :residue 0]
 ["tests/lang/http-bytes.lisp" :residue 18]
 ["tests/lang/http-text.lisp" :residue 0]

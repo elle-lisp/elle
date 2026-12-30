@@ -1,4 +1,4 @@
-// audited: 2026-10-13
+// audited: 2026-12-29
 //! The FFI subsystem: a VM's loaded-library ids and live callbacks, over the modules that call C.
 //!
 //! docs/ffi.md
@@ -113,7 +113,14 @@ impl FFISubsystem {
         &mut self.callbacks
     }
 
-    /// Stash an error raised by a callback invocation (set by the trampoline).
+    /// Free every callback, and let go of the closures they hold. The teardown
+    /// sweep cannot see a reference held from Rust (docs/impl/region/rules.md).
+    #[cfg(feature = "ffi")]
+    pub fn release_callbacks(&mut self) {
+        self.callbacks = CallbackStore::new();
+    }
+
+    /// Stash the error a callback invocation signalled (set by the trampoline).
     #[cfg(feature = "ffi")]
     pub fn set_callback_error(&mut self, err: crate::value::Value) {
         self.callback_error = Some(err);

@@ -1,4 +1,4 @@
-// audited: 2026-12-24
+// audited: 2026-12-29
 //! Arena allocation layer.
 //!
 //! docs/impl/region/rules.md
@@ -198,6 +198,10 @@ pub enum EscapeSite {
     /// `release_received_message` lowers it as the receive takes the message
     /// out (docs/impl/region/effects.md).
     ChanSend,
+    /// The closure an `ffi/callback` pointer runs. C and the VM's callback store
+    /// hold it, and no cascade reaches either, so this retain IS the closure's
+    /// reference until the callback is freed (docs/impl/region/effects.md).
+    FfiCallback,
     /// A yielded / suspended value escapes into `fiber.signal`.
     SuspendEscape,
     /// An emitted value the scheduler holds via `fiber.signal` past the
@@ -255,6 +259,7 @@ impl EscapeSite {
             EscapeSite::CallArgument => "call-argument",
             EscapeSite::ReturnValue => "return-value",
             EscapeSite::ChanSend => "chan-send",
+            EscapeSite::FfiCallback => "ffi-callback",
             EscapeSite::SuspendEscape => "suspend-escape",
             EscapeSite::EmitEscape => "emit-escape",
             EscapeSite::PropagateEscape => "propagate-escape",

@@ -1,4 +1,4 @@
-//! audited: 2026-12-03
+//! audited: 2026-12-29
 //! Who a submission is for, and the reference it holds on its operands until
 //! its completion has been read.
 //!
@@ -6,6 +6,7 @@
 
 use super::op::{PendingOp, MAX_OPERANDS};
 use crate::io::pool::BufferPool;
+use crate::value::arena::EscapeSite;
 use crate::value::Value;
 
 /// Every heap value one entry holds: its operands, plus the fiber that asked.
@@ -117,8 +118,8 @@ impl OperandHold {
         let mut held = [Value::NIL; HELD_VALUES];
         held[..MAX_OPERANDS].copy_from_slice(&op.operands());
         held[MAX_OPERANDS] = submitter.fiber;
-        let regions = held.map(|v| retain_root(h, v));
-        let addressed = retain_root(h, op.addressed());
+        let regions = held.map(|v| h.retain_reclaim_root(v, EscapeSite::IoSubmit));
+        let addressed = h.retain_reclaim_root(op.addressed(), EscapeSite::IoSubmit);
         OperandHold {
             heap,
             regions,
@@ -164,30 +165,6 @@ impl OperandHold {
         crate::value::arena::decref_region(h, self.addressed.take());
         self.heap = std::ptr::null_mut();
     }
-}
-
-/// Retain the reclamation root of the region that owns `v`, and answer it, or
-/// `None` for a value this store does not own.
-///
-/// The region retained is the one reclamation listens to, not the one the
-/// value sits in (docs/impl/io/inflight.md). `release` gives back the same
-/// root, so the two are one region by construction.
-fn retain_root(
-    h: &mut crate::value::fiberheap::FiberHeap,
-    v: Value,
-) -> Option<crate::hir::region::RuntimeRegion> {
-    let root = h.reclaim_root(h.owning_region_of(v)?);
-    debug_assert!(
-        !h.region_is_owned(root),
-        "a reclamation root is Counted by definition — an Owned one means \
-         the owner walk stopped short of the region that reclaims",
-    );
-    crate::value::arena::incref_for_escape(
-        h,
-        Some(root),
-        crate::value::arena::EscapeSite::IoSubmit,
-    );
-    Some(root)
 }
 
 impl Drop for OperandHold {

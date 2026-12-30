@@ -1,4 +1,4 @@
-// audited: 2026-12-03
+// audited: 2026-12-29
 //! `FiberHeap` region-allocator surface.
 //!
 //! Everything that allocates into, reference-counts, adopts, or inspects the
@@ -164,6 +164,24 @@ impl FiberHeap {
     /// on an `Owned` region holds nothing (`RegionStore::reclaim_root`).
     pub fn reclaim_root(&self, id: RuntimeRegion) -> RuntimeRegion {
         self.region_store.reclaim_root(id)
+    }
+
+    /// Retain the reclamation root of the region that owns `v`, and answer it, or
+    /// `None` for a value this heap does not own. The holder decrefs that same root
+    /// to let go. `site` names the seam outside the region system that holds it.
+    pub(crate) fn retain_reclaim_root(
+        &mut self,
+        v: Value,
+        site: crate::value::arena::EscapeSite,
+    ) -> Option<RuntimeRegion> {
+        let root = self.reclaim_root(self.owning_region_of(v)?);
+        debug_assert!(
+            !self.region_is_owned(root),
+            "a reclamation root is Counted by definition — an Owned one means \
+             the owner walk stopped short of the region that reclaims",
+        );
+        crate::value::arena::incref_for_escape(self, Some(root), site);
+        Some(root)
     }
 
     /// Link `child`'s region as an Owned member of `parent`'s region's subtree —

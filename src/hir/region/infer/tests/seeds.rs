@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-29
 //! The Shared-seed set: a region a value carries across a return or a fiber frontier is a seed, and a contained one is not.
 //!
 //! docs/impl/region/ownership.md
@@ -133,8 +133,8 @@ fn shared_seed_marks_sent_message() {
     // value itself) — so the message crosses the fiber frontier and cannot be
     // Owned. Escape resolves `chan/send` to its declared `Sends{[1]}` effect and
     // marks the message (its fiber facet); the seed projection unions it. `Sends`
-    // (not `Stores`) is what distinguishes this fiber crossing from a containment
-    // store like `ffi/callback`'s `Stores{[1]}`, which must NOT seed.
+    // (not `Stores`) is what distinguishes this crossing from a containment store,
+    // which must NOT seed.
     //
     // The sender argument is irrelevant to compile-time region inference (type-blind;
     // never executed), so `nil` keeps the shape to exactly one `%pair`. Uses the real

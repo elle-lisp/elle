@@ -1,4 +1,4 @@
-// audited: 2026-12-12
+// audited: 2026-12-29
 //! Value accessors for extracting typed data from Values.
 //!
 //! docs/impl/values.md
@@ -149,12 +149,11 @@ impl Value {
         }
         match unsafe { deref(*self) } {
             HeapObject::FFISignature(sig, cif_cache) => {
-                // Prepare CIF if not cached
-                {
-                    let mut cache = cif_cache.borrow_mut();
-                    if cache.is_none() {
-                        *cache = Some(Box::new(crate::ffi::call::prepare_cif(sig)));
-                    }
+                // Write only on the first use: a callback may call through the
+                // signature an outer `ffi/call` still borrows.
+                if cif_cache.borrow().is_none() {
+                    let cif = crate::ffi::call::prepare_cif(sig);
+                    *cif_cache.borrow_mut() = Some(Box::new(cif));
                 }
                 // Return a Ref to the cached CIF
                 Some(std::cell::Ref::map(cif_cache.borrow(), |opt| {
