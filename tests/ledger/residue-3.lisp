@@ -120,4 +120,3 @@
 ["tests/lang/file-make.lisp" :residue 0]
 ["tests/lang/file-perms.lisp" :residue 0]
 ["tests/lang/caps-fs-calls.lisp" :residue 0]
-["tests/lang/file-bytes.lisp" :residue 0]

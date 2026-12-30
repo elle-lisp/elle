@@ -43,6 +43,7 @@
 ["tests/lang/check-weights.lisp" :residue 22675]
 ["tests/lang/ffi-callback-fiber.lisp" :residue 0]
 ["tests/lang/ffi-callback-lifetime.lisp" :residue 0]
+["tests/lang/file-bytes.lisp" :residue 0]
 ["tests/lang/grapheme-write.lisp" :residue 0]
 ["tests/lang/http-bytes.lisp" :residue 18]
 ["tests/lang/http-text.lisp" :residue 0]
