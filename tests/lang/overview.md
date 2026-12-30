@@ -1,6 +1,6 @@
 # The language suite
 
-<!-- audited: 2026-12-02 -->
+<!-- audited: 2026-12-30 -->
 
 One self-contained Elle program per subject, each asserting what the language
 promises and exiting non-zero when an assertion fails.
@@ -49,8 +49,8 @@ tree.
 ## Shape
 
 ```lisp
-(elle/epoch 22)
-; audited: 2026-12-02
+(elle/epoch 23)
+; audited: 2026-12-30
 ; What this file pins, and the trap or counter-factual behind it.
 
 (assert (= (+ 1 2) 3) "addition")

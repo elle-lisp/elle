@@ -1,4 +1,4 @@
-(elle/epoch 22)
+(elle/epoch 23)
 ;; Elle standard library
 ;;
 ;; Loaded at startup after primitives are registered.
@@ -1953,6 +1953,12 @@
 (def *stdout* (parameter (port/stdout)))
 (def *stderr* (parameter (port/stderr)))
 
+;; ── The program's arguments ─────────────────────────────────────────
+
+;; The runtime binds this for each run (docs/parameters.md). The default is in
+;; the boot image, so it must name nothing of the process that wrote the image.
+(def *arguments* (make-parameter ()))
+
 ;; ── Scheduler ───────────────────────────────────────────────────────
 
 (def *spawn* (make-parameter nil))
@@ -3705,6 +3711,7 @@
    :*stdin* *stdin*
    :*stdout* *stdout*
    :*stderr* *stderr*
+   :*arguments* *arguments*
    :print print
    :println println
    :eprint eprint

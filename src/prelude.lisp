@@ -1,4 +1,4 @@
-(elle/epoch 22)
+(elle/epoch 23)
 ;; audited: 2026-12-06
 ;; Elle standard prelude: the macros every program is expanded against.
 ;; docs/stdlib.md

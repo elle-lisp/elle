@@ -1,4 +1,4 @@
-(elle/epoch 22)
+(elle/epoch 23)
 ; audited: 2026-12-30
 ; The runner's residue ledger, part 10 of 10: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
@@ -7,6 +7,7 @@
  "a heap string that compile/run-on answers from compiled code outlives the teardown"]
 ["tests/impl/string-index-linear.lisp" :residue 0]
 ["tests/impl/string-index-pages.lisp" :residue 0]
+["tests/lang/arguments.lisp" :residue 0]
 ["tests/lang/break-clusters.lisp" :residue 0]
 ["tests/lang/break-ranges.lisp" :residue 0]
 ["tests/lang/check-arguments.lisp" :residue 33]

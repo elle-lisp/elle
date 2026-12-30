@@ -1,4 +1,4 @@
-(elle/epoch 22)
+(elle/epoch 23)
 ;; audited: 2026-12-24
 ;; Pre-prelude definitions: the sequence operators, and the trait layer the
 ;; operators dispatch through.
