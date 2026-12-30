@@ -2044,16 +2044,38 @@
   (with p (port/open path mode) port/close (port/write p content))
   true)
 
+(defn file-put-bytes [who path content mode]
+  "Open path in mode and write the bytes in content to it, after checking both
+   arguments. Answers true."
+  (file-string who path)
+  (unless (bytes? content)
+    (error {:error :type-error
+            :message (string who ": expected bytes, got " (type content))}))
+  (with p (port/open-bytes path mode) port/close (port/write p content))
+  true)
+
 (defn file/write [path content]
   "Replace the file at path with content, creating it, and answer true.
    Content that is no string raises :type-error and leaves the file as it was.
-   An open that fails raises :io-error, whose :path names the file."
+   An open that fails raises :io-error, whose :path names the file.
+   file/write-bytes writes bytes."
   (file-put "file/write" path content :write))
+
+(defn file/write-bytes [path content]
+  "Replace the file at path with the bytes in content, creating it, and answer
+   true. Content that is not bytes raises :type-error and leaves the file as it
+   was. An open that fails raises :io-error, whose :path names the file."
+  (file-put-bytes "file/write-bytes" path content :write))
 
 (defn file/append [path content]
   "Add content to the end of the file at path, creating it, and answer true.
    Raises as file/write does."
   (file-put "file/append" path content :append))
+
+(defn file/append-bytes [path content]
+  "Add the bytes in content to the end of the file at path, creating it, and
+   answer true. Raises as file/write-bytes does."
+  (file-put-bytes "file/append-bytes" path content :append))
 
 (defn file/copy [from to]
   "Copy the file at from to to, in 64 KiB chunks, and answer true. from may be
@@ -3691,7 +3713,9 @@
    :file/read-bytes file/read-bytes
    :file/lines file/lines
    :file/write file/write
+   :file/write-bytes file/write-bytes
    :file/append file/append
+   :file/append-bytes file/append-bytes
    :file/copy file/copy
    :slurp file/read
    :read-lines file/lines
