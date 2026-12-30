@@ -28,15 +28,15 @@
   (defn make-own [n]
     (let [state @{:n n}]
       (bind-own (fn [] state:n))))
-  {:make make-own :sig own-sig})
+  make-own)
 
-(def m (module))
+(def make-own (module))
 (def held @[])
 (each i in (range 100)
-  (push held (m:make i)))
+  (push held (make-own i)))
 (var i 0)
 (while (< i 100)
-  (assert (= (ffi/call (get held i) m:sig) i)
+  (assert (= (ffi/call (get held i) sig) i)
           "the closure is intact (not a freed-page read)")
   (ffi/callback-free (get held i))
   (assign i (+ i 1)))

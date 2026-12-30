@@ -34,13 +34,13 @@
   (defn embed []
     (let [state @{:answer 42}]
       (bind (fn [_] state:answer))))
-  {:embed embed :sig sig})
+  embed)
 
 (def roots @[])
-(def m (module roots))
-(def embedded (m:embed))
+(def embed (module roots))
+(def embedded (embed))
 (refill)
-(assert (= (ffi/call embedded m:sig nil) 42)
+(assert (= (ffi/call embedded (ffi/signature :int [:ptr]) nil) 42)
         "a closure bound through a parameter outlives the function that made it")
 (ffi/callback-free embedded)
 (assert (= (length roots) 1) "the program kept the pointer alone")
@@ -111,6 +111,19 @@
         "a callback that frees itself runs to its end")
 (def [again? _] (protect (ffi/callback-free one-shot)))
 (assert (not again?) "the free inside the callback counted")
+
+;; ── a call inside a callback ────────────────────────────────────────
+;
+; The trap: both calls go through one signature value, and the outer call still
+; reads it. The counter-factual writes to the signature on every call, which
+; aborts the process inside C.
+
+(def leaf (bind (fn [] 1)))
+(def outer (bind (fn [] (+ 1 (ffi/call leaf thunk)))))
+(assert (= (ffi/call outer thunk) 2)
+        "a callback calls C through the signature that reached it")
+(ffi/callback-free outer)
+(ffi/callback-free leaf)
 
 ;; A callback that another call reaches is still running after that call ends.
 (def outer-ptr @[])
