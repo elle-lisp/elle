@@ -1,4 +1,4 @@
-// audited: 2026-12-07
+// audited: 2026-12-29
 // Registers every integration test file, which is what makes one run.
 //
 // tests/overview.md
@@ -89,6 +89,9 @@ mod forks {
 }
 mod run_artifacts {
     include!("run_artifacts.rs");
+}
+mod boot_cache {
+    include!("boot_cache.rs");
 }
 mod census {
     include!("census.rs");
