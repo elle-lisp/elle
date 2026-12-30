@@ -1,6 +1,6 @@
 # Dynamic Parameters
 
-<!-- audited: 2026-11-11 -->
+<!-- audited: 2026-12-30 -->
 
 Dynamic parameters are fiber-local variables with scoped rebinding.
 They provide dynamic scope without breaking lexical scope rules.
@@ -54,6 +54,37 @@ its backend, so bind it around the `ev/run` whose I/O it should govern:
                     (ev/run (fn [] (ev/sleep 0) :done))))
         "bind *io-keepalive* around the ev/run whose backend it governs")
 ```
+
+### The program's arguments
+
+`*arguments*` holds the program's command-line arguments, a list of strings
+([config](config.md) says which arguments are the program's). The runtime binds
+it when it starts a program, and the list is empty when none follow. A program
+reads it as any parameter, and `parameterize` gives other arguments to the code
+it calls:
+
+```lisp
+(assert (list? (*arguments*)))
+
+(defn verbose? []
+  (any? (fn [arg] (= arg "-v")) (*arguments*)))
+
+(assert (parameterize ((*arguments* (list "-v" "in.txt"))) (verbose?)))
+```
+
+A read of a parameter is not `:ambient`, so a fiber denied `:ambient` reads the
+arguments that its creator bound. A worker that `sys/spawn` starts is a new
+instance, whose arguments are the empty list.
+
+```lisp
+(def sandboxed
+  (parameterize ((*arguments* (list "a" "b")))
+    (fiber/new (fn [] (*arguments*)) |:error| :deny |:ambient|)))
+(assert (= (list "a" "b") (fiber/resume sandboxed)))
+```
+
+Up to epoch 22 the primitive `sys/args` answered this list. In a file of an
+older epoch, `sys/args` reads as `*arguments*` ([epochs](epochs.md)).
 
 ---
 

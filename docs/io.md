@@ -1,6 +1,6 @@
 # I/O
 
-<!-- audited: 2026-12-05 -->
+<!-- audited: 2026-12-30 -->
 
 All I/O in Elle is async: each call yields to the scheduler, and other fibers
 run until it completes. User code runs inside the async scheduler
@@ -235,8 +235,8 @@ answers.
 ## System args and environment
 
 ```lisp
-; sys/args returns args after the source file
-(def args (sys/args))
+; The arguments after the source file, as a list of strings (parameters.md)
+(def args (*arguments*))
 
 ; Environment
 (sys/env)              ; => struct of all env vars

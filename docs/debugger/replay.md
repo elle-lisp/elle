@@ -1,6 +1,6 @@
 # Debugger: recording and replay
 
-<!-- audited: 2026-09-28 -->
+<!-- audited: 2026-12-30 -->
 
 How a debugger session records the nondeterministic inputs of a run, and replays
 it to answer questions about its past.
@@ -33,7 +33,7 @@ build. Three classes:
 | Class | Meaning | Examples |
 |-------|---------|----------|
 | `pure` | deterministic given VM state; never recorded | arithmetic, collections, `string/*` |
-| `record` | result logged in call order; replay feeds it back | `io/*`; `file/*`, `port/*`, `read`, `read-all`; `subprocess/*`; `clock/*`, `time/sleep`; `sys/env`, `sys/args`, `sys/argv`, `sys/pid`, `sys/resolve`, `sys/thread-id`, `sys/ip?`; `os/sig-*`; `ev/poll-fd`, `chan/wait-ready`; `ffi/*`, `ptr/to-int`; `debug/memory`, `debug/arena-*`, `vm/tier`, `jit/rejections` |
+| `record` | result logged in call order; replay feeds it back | `io/*`; `file/*`, `port/*`, `read`, `read-all`; `subprocess/*`; `clock/*`, `time/sleep`; `sys/env`, `sys/argv`, `sys/pid`, `sys/resolve`, `sys/thread-id`, `sys/ip?`; `os/sig-*`; `ev/poll-fd`, `chan/wait-ready`; `ffi/*`, `ptr/to-int`; `debug/memory`, `debug/arena-*`, `vm/tier`, `jit/rejections` |
 | `refuse` | no sound seam exists; recording raises an error | `sys/spawn`, `sys/spawn-vm`, `ffi/callback` |
 
 FFI stubbing is sound because every foreign observation flows back
@@ -43,6 +43,10 @@ through an `ffi/*` seam: a recorded pointer is just a number until
 into Elle has no seam. A subprocess request carries `:exec` alongside
 `:io`, but only `:io` selects a backend, so it records on the `:io`
 seam like any other request.
+
+The program's arguments pass no primitive, because the runtime binds
+`*arguments*` before the program runs ([parameters](../parameters.md)). The log
+header stores them, and replay binds them again.
 
 Thread refusal is required, not conservative: `sys/thread-state`,
 `chan/send`, `chan/recv`, and `chan/try-select` are synchronous
