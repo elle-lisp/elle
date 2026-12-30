@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-30
 //! What every primitive table entry must hold: its return type, region effect, signal, and claim to run no Elle code.
 //!
 //! docs/impl/region/effects.md
@@ -8,6 +8,7 @@
 use super::super::def::RetType;
 use super::def_by_name;
 
+mod readers;
 mod spelling;
 
 /// Drift guard: type inference's return types live in the registry, so a
