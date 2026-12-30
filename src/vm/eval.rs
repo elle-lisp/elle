@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-30
 //! Runtime eval instruction handler.
 //!
 //! Compiles and executes a datum (quoted value) at runtime.
@@ -204,7 +204,8 @@ fn eval_in_arena(
         meta.arities.clone(),
     );
     analyzer.bind_primitives(&meta);
-    if let Some(ref exp) = vm.eval_expander {
+    if let Some(exp) = vm.eval_expander.as_mut() {
+        analyzer.set_macro_calls(exp.take_macro_calls());
         if !exp.core_env.is_empty() {
             analyzer.bind_compile_time_env(&exp.core_env, true);
         }

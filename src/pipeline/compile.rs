@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-30
 //! The bytecode and FHIR compile entry points, and the lowering they share.
 //!
 //! src/pipeline/overview.md
@@ -80,13 +80,14 @@ fn compile_inner(
     let unit = UnitTag::of(source_name, std::slice::from_ref(&syntax));
 
     // Phase 2: Macro expansion (the compile context's macro VM)
-    let (expanded, meta, core_env) = cctx.with_macro_expansion(
+    let (expanded, meta, core_env, calls) = cctx.with_macro_expansion(
         arena,
         Layer::Instance,
         unit,
         |macro_vm, mut expander, meta| {
             let expanded = expander.expand(syntax, symbols, macro_vm)?;
-            Ok::<_, crate::error::LError>((expanded, meta, expander.core_env.clone()))
+            let calls = expander.take_macro_calls();
+            Ok::<_, crate::error::LError>((expanded, meta, expander.core_env.clone(), calls))
         },
     )?;
 
@@ -99,6 +100,7 @@ fn compile_inner(
         meta.arities.clone(),
     );
     analyzer.bind_primitives(&meta);
+    analyzer.set_macro_calls(calls);
     if !core_env.is_empty() {
         analyzer.bind_compile_time_env(&core_env, true);
     }
@@ -264,8 +266,7 @@ fn compile_file_inner(
 /// path (so binding resolution, capture analysis, signal inference, and epoch
 /// migration all apply across the file). The returned module, when executed,
 /// evaluates the file's `def`/`var` forms eagerly. That establishes the shared
-/// bindings every test form can see, forward references included. It returns
-/// a mutable array of `[index thunk]` pairs, one 0-arg thunk per test
+/// bindings, which each test form after them can see. It returns a mutable array of `[index thunk]` pairs, one 0-arg thunk per test
 /// (expression) form, each capturing that shared environment.
 ///
 /// The runner then runs each thunk on each tier with a fault barrier OUTSIDE the

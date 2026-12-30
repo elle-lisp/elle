@@ -1,6 +1,6 @@
-// audited: 2026-12-01
-//! Hygienic macro expansion: the macro table, the unit under expansion, and the
-//! walk that rewrites a form until no macro heads it.
+// audited: 2026-12-30
+//! Hygienic macro expansion: the expander's state, the unit under expansion, and
+//! the walk that rewrites a form until no macro heads it.
 //!
 //! docs/macros.md
 //! docs/impl/syntax.md
@@ -10,6 +10,7 @@
 //! unit of its own.
 
 use crate::error::LResult;
+mod calls;
 mod collections;
 mod compiletime;
 mod define;
@@ -21,9 +22,11 @@ mod matching;
 mod prelude;
 mod quasiquote;
 mod scope;
+mod table;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use calls::MacroCalls;
 pub use macrodef::{MacroDef, MacroParams};
 
 use super::{ScopeId, Span, Syntax, SyntaxArena, SyntaxKind, Unit, UnitTag};
@@ -81,6 +84,8 @@ pub struct Expander {
     /// The `W006` findings of this expander's expansions. A clone starts
     /// empty, so a compile reads only its own.
     findings: Vec<crate::lint::Diagnostic>,
+    /// The macro calls of the unit under expansion. A clone starts empty.
+    macro_calls: MacroCalls,
 }
 
 impl Clone for Expander {
@@ -97,6 +102,7 @@ impl Clone for Expander {
             expansion_depth: self.expansion_depth,
             in_transformer: false,
             findings: Vec::new(),
+            macro_calls: MacroCalls::default(),
         }
     }
 }
@@ -121,12 +127,14 @@ impl Expander {
             expansion_depth: 0,
             in_transformer: false,
             findings: Vec::new(),
+            macro_calls: MacroCalls::default(),
         }
     }
 
     /// Compile `body` as code that runs at expansion: a transformer's or a
-    /// `begin-for-syntax` definition's. Its quasiquotes build code, and the
-    /// expander's state before the call returns after it.
+    /// `begin-for-syntax` definition's. Its quasiquotes build code, its macro
+    /// calls go in a table of their own, and the expander's state before the
+    /// call returns after it.
     pub(super) fn eval_at_expansion(
         &mut self,
         body: Syntax,
@@ -134,7 +142,9 @@ impl Expander {
         vm: &mut VM,
     ) -> LResult<crate::value::Value> {
         let outer = std::mem::replace(&mut self.in_transformer, true);
+        let calls = self.take_macro_calls();
         let out = crate::pipeline::eval_syntax(body, self, symbols, vm);
+        self.macro_calls = calls;
         self.in_transformer = outer;
         out
     }
@@ -190,49 +200,10 @@ impl Expander {
         self.graft = graft;
     }
 
-    /// Define the macro `name` over `params` and `template`, copied into a
-    /// region of its own (docs/macros/values.md). The macro's name is a symbol,
-    /// which names a hash, so `symbols` learns its spelling here.
-    pub fn define_macro(
-        &mut self,
-        symbols: &mut SymbolTable,
-        name: &str,
-        params: MacroParams,
-        template: Syntax,
-    ) {
-        symbols.intern(name);
-        // Safe: `new`'s contract keeps the heap alive for the expander, and
-        // the instance drops the heap after every handle.
-        let heap = self.arena.heap_ptr();
-        self.insert_macro(unsafe { MacroDef::define(heap, name, params, template) });
-    }
-
-    /// Enter `def` in the table under its name, as it stands: a boot image's
-    /// macro, which lives in the hydrated region.
-    pub(crate) fn insert_macro(&mut self, def: MacroDef) {
-        self.macros.insert(SymbolId::of(&def.name), def);
-    }
-
-    /// The macro `name` names, if any.
-    pub(crate) fn lookup_macro(&self, name: &str) -> Option<&MacroDef> {
-        self.macros.get(&SymbolId::of(name))
-    }
-
-    /// Check if any macros are registered (used to detect if prelude is loaded)
-    pub fn has_macros(&self) -> bool {
-        !self.macros.is_empty()
-    }
-
-    /// Return the macro definitions. The REPL reads them to keep the macros a
-    /// line defined for later lines (`CompileCtx::register_repl_macros`).
-    pub fn macros(&self) -> &HashMap<SymbolId, MacroDef> {
-        &self.macros
-    }
-
     /// Start expanding the unit `tag` names: every scope this expander mints
     /// from here names that unit, its counts start at zero, and the
-    /// `begin-for-syntax` definitions and the include chain of the last unit
-    /// are gone.
+    /// `begin-for-syntax` definitions, the include chain and the macro calls
+    /// of the last unit are gone.
     ///
     /// The pipeline does not call this directly — `CompileCtx`'s
     /// `with_macro_expansion` and `expander_and_meta` take the unit and hand
@@ -242,6 +213,7 @@ impl Expander {
         self.unit = Unit::begin(tag);
         self.compile_time_env.clear();
         self.includes = crate::pipeline::Includes::default();
+        self.macro_calls = MacroCalls::default();
     }
 
     /// Run `f` in the unit `tag` names, and resume this expander's unit after
@@ -260,26 +232,10 @@ impl Expander {
         &mut self.unit
     }
 
-    /// Merge macro definitions from another Expander. Existing macros
-    /// with the same name are overwritten. A REPL line's expander takes the
-    /// macros earlier lines defined this way.
-    pub fn merge_macros(&mut self, other: &HashMap<SymbolId, MacroDef>) {
-        for (&name, def) in other {
-            self.macros.insert(name, def.clone());
-        }
-    }
-
     /// Hand over the `W006` findings this expander's expansions made, and
     /// keep none (docs/cookbook/lint-rules.md).
     pub(crate) fn take_findings(&mut self) -> Vec<crate::lint::Diagnostic> {
         std::mem::take(&mut self.findings)
-    }
-
-    /// Drop every macro handle. The instance's master expander drops after
-    /// teardown has counted the residue, so `CompileCtx::release` calls this
-    /// first (docs/macros/values.md).
-    pub fn release_macros(&mut self) {
-        self.macros.clear();
     }
 
     /// Create a symbol syntax node

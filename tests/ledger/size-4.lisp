@@ -41,7 +41,7 @@
 ["src/signals/tests.rs" :tokens 3000]
 ["src/syntax/convert.rs" :tokens 3500]
 ["src/syntax/expand/macro_expand.rs" :tokens 3500]
-["src/syntax/expand/mod.rs" :tokens 4000]
+["src/syntax/expand/mod.rs" :tokens 3500]
 ["src/syntax/expand/tests/expand.rs" :tokens 3000]
 ["src/syntax/node.rs" :tokens 3500]
 ["src/syntax/tests/mod.rs" :tokens 3000]

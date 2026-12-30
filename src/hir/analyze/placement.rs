@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-30
 //! Where a `def` may stand: directly in a body, or in a `begin` that stands directly in one.
 //!
 //! docs/bindings.md
@@ -9,6 +9,7 @@
 
 use super::*;
 use crate::error::LResult;
+use crate::syntax::MacroCalls;
 
 /// Where the form the analyzer is dispatching stands.
 #[derive(Default, Clone, Copy)]
@@ -76,6 +77,12 @@ impl<'a> Analyzer<'a> {
         result
     }
 
+    /// Take the macro calls of the expansion this analyzer reads, by which
+    /// [`Analyzer::misplaced_def`] names a form the author wrote.
+    pub(crate) fn set_macro_calls(&mut self, calls: MacroCalls) {
+        self.macro_calls = calls;
+    }
+
     /// The error of the `def` or `var` form being dispatched, unless it stands
     /// directly in a body. The error names the form it stands in.
     pub(super) fn misplaced_def(&self, form: &'static str, span: Span) -> Option<LError> {
@@ -83,15 +90,25 @@ impl<'a> Analyzer<'a> {
             return None;
         }
         let place = match &self.standing.standing_in {
-            Some(outer) => match outer.as_list().and_then(<[Syntax]>::first) {
-                Some(head) => match head.as_symbol() {
-                    Some(name) => format!("the ({} ...) form at {}", name, outer.span),
-                    None => format!("the call at {}", outer.span),
-                },
-                None => format!("the {} at {}", outer.kind_label(), outer.span),
-            },
+            Some(outer) => self.describe_form(outer),
             None => "no body".to_string(),
         };
         Some(span.locate(LError::misplaced_def(form, place)))
+    }
+
+    /// `form` as an error names it: by its macro when a macro call built it,
+    /// and otherwise by its head or its kind.
+    fn describe_form(&self, form: &Syntax) -> String {
+        let at = form.span;
+        let head = form.as_list().and_then(<[Syntax]>::first);
+        let name = self
+            .macro_calls
+            .name_at(&at)
+            .or_else(|| head.and_then(Syntax::as_symbol));
+        match (name, head) {
+            (Some(name), _) => format!("the ({name} ...) form at {at}"),
+            (None, Some(_)) => format!("the call at {at}"),
+            (None, None) => format!("the {} at {at}", form.kind_label()),
+        }
     }
 }

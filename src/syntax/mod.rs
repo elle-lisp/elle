@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-30
 //! Syntax tree representation for Elle source code
 //!
 //! docs/impl/syntax.md
@@ -30,6 +30,7 @@ mod unit;
 mod view;
 
 pub use arena::{thread_arena, SyntaxArena, SyntaxHeap};
+pub(crate) use expand::MacroCalls;
 pub use expand::{Expander, MacroDef, MacroParams};
 pub use kind::{SeqCtor, SyntaxKind, WrapCtor};
 pub use node::{SynRef, Syntax};
