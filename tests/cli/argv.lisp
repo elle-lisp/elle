@@ -1,5 +1,5 @@
 (elle/epoch 22)
-;; audited: 2026-12-02
+;; audited: 2026-12-30
 ;; The binary's positional contract: one program, a file or one -e, then that program's argv.
 ;; tests/cli/overview.md
 ;; docs/config.md
@@ -9,7 +9,7 @@
 ; The counter-factual: the usage line read `elle [file...] [-- args...]`, and a
 ; caller who believed it, a Makefile passing a glob, got exit 0 with every
 ; file after the first unrun. The files reached the program through
-; `sys/args`, and nothing advertised that reading.
+; `*arguments*`, and nothing advertised that reading.
 (eprintln "scenario: the usage line advertises one file")
 (let [r (elle-run ["--help"])]
   (assert (= r:exit 0) "--help exits 0")
@@ -19,17 +19,17 @@
           (string "the usage line advertises several program files: " r:out)))
 
 ; A second `.lisp` path is an argument, not a second program: it does not run,
-; and the program reads it from `sys/args`.
+; and the program reads it from `*arguments*`.
 (with-temp-dir dir
   (eprintln "scenario: everything after the file is the program's argv")
-  (let [main (write-fixture dir "main.lisp" "(print (sys/args))")
+  (let [main (write-fixture dir "main.lisp" "(print (*arguments*))")
         second (write-fixture dir "second.lisp" "(print \"second ran\")")
         r (elle-run [main second "8080"])]
     (assert (= r:exit 0) (string "the run exits 0; stderr: " r:err))
     (assert (not (string/contains? r:out "second ran"))
             (string "the second file is an argument, so it must not run: " r:out))
     (assert (and (string/contains? r:out second) (string/contains? r:out "8080"))
-            (string "the program reads both arguments from sys/args: " r:out))))
+            (string "the program reads both arguments from *arguments*: " r:out))))
 
 ; The counter-factual ran each `-e` as a program of its own, so a `def` in the
 ; first was unbound in the second, while the WASM backend joined the two texts

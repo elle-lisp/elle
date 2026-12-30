@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-30
 //! Tests for `elle rewrite`: the edits each rule kind makes to real source text,
 //! and the epoch tag the tool leaves behind.
 //!
@@ -220,6 +220,7 @@ fn migrated_from(from: u64, source: &str) -> Result<String, String> {
         .join("\n"))
 }
 
+mod arguments;
 mod defs;
 mod desugar;
 mod fold;

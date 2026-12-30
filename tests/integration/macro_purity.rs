@@ -1,4 +1,4 @@
-// audited: 2026-12-20
+// audited: 2026-12-30
 // A macro body reads and changes nothing outside its unit: the :ambient and :inspect primitives, a file's compile, a host primitive.
 //
 // docs/macros.md
@@ -91,7 +91,6 @@ const AMBIENT: &[&str] = &[
     "pp",
     "signals",
     "sys/argv",
-    "sys/args",
     "sys/conf",
     "sys/env",
     "sys/euid",

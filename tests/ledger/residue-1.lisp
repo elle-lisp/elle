@@ -1,7 +1,8 @@
 (elle/epoch 22)
-; audited: 2026-12-21
+; audited: 2026-12-30
 ; The runner's residue ledger, part 1 of 10: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
+["tests/cli/arguments.lisp" :residue 0]
 ["tests/cli/argv.lisp" :residue 0]
 ["tests/cli/aws-codegen-rest.lisp" :residue 0]
 ["tests/cli/aws-codegen-rpc.lisp" :residue 0]
@@ -38,7 +39,6 @@
 ["tests/cli/rig-primitives.lisp" :residue 0]
 ["tests/cli/source-names.lisp" :residue 0]
 ["tests/cli/subprocess-sigmask.lisp" :residue 0]
-["tests/cli/sys-args.lisp" :residue 0]
 ["tests/cli/tier-flags.lisp" :residue 0]
 ["tests/cli/traceback.lisp" :residue 0]
 ["tests/cli/trace-keywords.lisp" :residue 0]

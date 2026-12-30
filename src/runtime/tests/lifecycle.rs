@@ -1,4 +1,4 @@
-// audited: 2026-10-20
+// audited: 2026-12-30
 // What a runtime's teardown frees, and what two runtimes on one thread each
 // keep to themselves: the heap, the VM state, the compile context.
 //
@@ -160,6 +160,32 @@ fn two_instances_read_their_own_vm_args() {
         first_argv(&mut b, "(first (sys/argv))").as_deref(),
         Some("b.lisp"),
         "instance b's (sys/argv) must read b's own VM source_arg"
+    );
+}
+
+/// Each instance binds `*arguments*` to its own arguments, and gives the binding
+/// back when the run ends. The counter-factual: a frame left on the root fiber
+/// answers the first run's list to the second.
+#[test]
+fn each_run_binds_the_arguments_its_instance_holds() {
+    fn joined(rt: &mut Runtime, args: &[&str]) -> Option<String> {
+        rt.vm().user_args = args.iter().map(|arg| arg.to_string()).collect();
+        let (vm, symbols, cctx) = rt.parts();
+        let src = "(string/join (*arguments*) \" \")";
+        let unit = crate::pipeline::compile_file(src, symbols, cctx, "<embed>").expect("compiles");
+        vm.execute_scheduled(&unit, cctx)
+            .expect("runs")
+            .with_string(|s| s.to_string())
+    }
+
+    let mut a = Runtime::new();
+    let mut b = Runtime::new();
+    assert_eq!(joined(&mut a, &["one", "two"]).as_deref(), Some("one two"));
+    assert_eq!(joined(&mut b, &["three"]).as_deref(), Some("three"));
+    assert_eq!(joined(&mut a, &[]).as_deref(), Some(""));
+    assert!(
+        a.vm().fiber.param_frames.is_empty(),
+        "the run left no frame"
     );
 }
 
