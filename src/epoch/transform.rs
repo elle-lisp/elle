@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-30
 //! Syntax tree migration: every table rule in an epoch range in one walk, then a module's fold and the epoch 18 rule.
 //!
 //! docs/epochs.md
@@ -15,6 +15,7 @@ use crate::error::{LError, LResult};
 use crate::syntax::{Span, Syntax, SyntaxArena, SyntaxKind};
 use std::collections::HashMap;
 
+use super::forward::Refusal;
 use super::rules::{
     collapsed_renames, flatten_clause_rules_in_range, flatten_rules_in_range,
     millis_rules_in_range, removals_in_range, replace_rules_in_range, unwrap_rules_in_range,
@@ -26,8 +27,8 @@ use seconds::to_seconds;
 
 /// Every rule the walk applies, collected for one epoch range.
 ///
-/// The seven tables travel together through the whole recursion, and three of
-/// them are `HashMap<&str, &str>`. Passed positionally, they could be swapped
+/// The tables travel together through the whole recursion, and several of them
+/// are `HashMap<&str, &str>`. Passed positionally, they could be swapped
 /// at a call site with no compile error, and a rename table read as removals
 /// would reject every migrated symbol. Naming the fields removes that. Build
 /// one with [`Rules::for_range`]; the tests build partial sets field by field
@@ -110,12 +111,51 @@ pub fn migrate_module(
 
 /// What a file's forms are to the loader that reads them.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Unit {
+pub(crate) enum Unit {
     Program,
     Module,
 }
 
 fn migrate_unit(
+    arena: &SyntaxArena,
+    forms: &mut Vec<Syntax>,
+    from_epoch: u64,
+    to_epoch: u64,
+    unit: Unit,
+) -> LResult<usize> {
+    let count = apply_rules(arena, forms, from_epoch, to_epoch, unit)?;
+    match refused_reads(forms, from_epoch, to_epoch).first() {
+        Some(refusal) => Err(refusal.span.compile_err(refusal.message.clone())),
+        None => Ok(count),
+    }
+}
+
+/// Each forward read in a file's `forms`, written at `from_epoch`: every read
+/// [`migrate`] would refuse, where that one names the first. A read stands
+/// where the reader found it, or at the form around it that a `Replace` rule
+/// built anew. The forms are left migrated.
+pub(crate) fn forward_reads(
+    arena: &SyntaxArena,
+    forms: &mut Vec<Syntax>,
+    from_epoch: u64,
+    to_epoch: u64,
+    unit: Unit,
+) -> LResult<Vec<Refusal>> {
+    apply_rules(arena, forms, from_epoch, to_epoch, unit)?;
+    Ok(refused_reads(forms, from_epoch, to_epoch))
+}
+
+/// The epoch 18 rule over migrated `forms`, when the range crosses it.
+fn refused_reads(forms: &[Syntax], from_epoch: u64, to_epoch: u64) -> Vec<Refusal> {
+    if super::forward::applies(from_epoch, to_epoch) {
+        super::forward::refusals(forms)
+    } else {
+        Vec::new()
+    }
+}
+
+/// Apply every table rule, then a module's fold.
+fn apply_rules(
     arena: &SyntaxArena,
     forms: &mut Vec<Syntax>,
     from_epoch: u64,
@@ -131,11 +171,6 @@ fn migrate_unit(
     }
     if unit == Unit::Module && super::fold::applies(from_epoch, to_epoch) {
         count += super::fold::apply(arena, forms);
-    }
-    if super::forward::applies(from_epoch, to_epoch) {
-        if let Some(refusal) = super::forward::refusals(forms).first() {
-            return Err(refusal.span.compile_err(refusal.message.clone()));
-        }
     }
     Ok(count)
 }

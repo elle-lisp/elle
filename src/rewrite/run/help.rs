@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-30
 //! What `elle rewrite` prints about itself: its help, and every rule it applies (`--list-rules`).
 //!
 //! docs/epochs.md
@@ -100,6 +100,16 @@ pub(super) fn print_help(out: &mut dyn Write) -> io::Result<()> {
         "updates the (elle/epoch N) tag to the current epoch, and reports removed forms that need"
     )?;
     writeln!(out, "manual attention.")?;
+    writeln!(out)?;
+    writeln!(
+        out,
+        "A file with a form only its author can fix stays as written, old tag included."
+    )?;
+    writeln!(
+        out,
+        "Each such form is named on standard error, and the exit code is 1 in every mode."
+    )?;
+    writeln!(out, "Fix each one, then run elle rewrite again.")?;
     writeln!(out)?;
     writeln!(out, "Usage: elle rewrite [OPTIONS] <file...>")?;
     writeln!(out)?;

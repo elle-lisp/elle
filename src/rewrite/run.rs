@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-30
 //! CLI entry point for `elle rewrite`.
 //!
 //! docs/epochs.md
@@ -12,12 +12,14 @@ use crate::epoch::rules::{
     flatten_rules_in_range, millis_rules_in_range, removals_in_range, replace_rules_in_range,
     unwrap_rules_in_range, Lexicon, CURRENT_EPOCH,
 };
+use crate::epoch::transform::Unit;
 use crate::epoch::{check_declared_lexicon, detect_epoch_in_source, fold, forward, EpochInfo};
 use crate::reader::{shebang_len, Token};
 use std::collections::HashMap;
 
 /// Run the rewrite tool. Returns exit code.
-/// Exit codes: 0 = success (or no changes in --check mode), 1 = changes needed (--check) or error.
+/// Exit codes: 0 = success (or no changes in --check mode), 1 = changes needed (--check), a form
+/// left for its author, or error.
 pub fn run(args: &[String]) -> i32 {
     let mut check = false;
     let mut dry_run = false;
@@ -65,6 +67,7 @@ pub fn run(args: &[String]) -> i32 {
     }
 
     let mut any_changes = false;
+    // A file that failed, or that waits for its author.
     let mut had_errors = false;
 
     for file_path in &files {
@@ -77,33 +80,39 @@ pub fn run(args: &[String]) -> i32 {
             }
         };
 
-        let rewritten = rewrite_file_from(&source, file_path, from).map(|rewritten| {
-            for note in rewritten.notes {
-                eprintln!("{}:{}", file_path, note);
-            }
-            rewritten.change
-        });
-        match rewritten {
-            Ok(None) => {} // no changes
-            Ok(Some((result, edit_count))) => {
-                any_changes = true;
-                if check {
-                    println!("{}: {} edit(s) needed", file_path, edit_count);
-                } else if dry_run {
-                    println!("{}: {} edit(s) would be applied", file_path, edit_count);
-                } else {
-                    if let Err(e) = std::fs::write(file_path, &result) {
-                        eprintln!("Error writing {}: {}", file_path, e);
-                        had_errors = true;
-                        continue;
-                    }
-                    println!("{}: {} edit(s) applied", file_path, edit_count);
-                }
-            }
+        let rewritten = match rewrite_file_from(&source, file_path, from) {
+            Ok(rewritten) => rewritten,
             Err(e) => {
                 eprintln!("Error rewriting {}: {}", file_path, e);
                 had_errors = true;
+                continue;
             }
+        };
+        for note in &rewritten.notes {
+            eprintln!("{}:{}", file_path, note);
+        }
+        if !rewritten.notes.is_empty() {
+            eprintln!(
+                "{}: left as written; fix each form named above, then run elle rewrite again",
+                file_path
+            );
+            had_errors = true;
+        }
+        let Some((result, edit_count)) = rewritten.change else {
+            continue;
+        };
+        any_changes = true;
+        if check {
+            println!("{}: {} edit(s) needed", file_path, edit_count);
+        } else if dry_run {
+            println!("{}: {} edit(s) would be applied", file_path, edit_count);
+        } else {
+            if let Err(e) = std::fs::write(file_path, &result) {
+                eprintln!("Error writing {}: {}", file_path, e);
+                had_errors = true;
+                continue;
+            }
+            println!("{}: {} edit(s) applied", file_path, edit_count);
         }
     }
 
@@ -118,8 +127,9 @@ pub fn run(args: &[String]) -> i32 {
     0
 }
 
-/// Rewrite a single file's source. Returns `Ok(None)` if no changes needed,
-/// `Ok(Some((new_source, edit_count)))` if changes were made.
+/// Rewrite a single file's source. Returns `Ok(None)` when the file stays as
+/// it stands, because it needs no change or because a form in it waits for its
+/// author, and `Ok(Some((new_source, edit_count)))` if changes were made.
 ///
 /// `file_path` is used only for error messages.
 pub(crate) fn rewrite_file(
@@ -131,11 +141,31 @@ pub(crate) fn rewrite_file(
 
 /// What rewriting one file answers.
 pub(crate) struct Rewritten {
-    /// The new source and the edit count, or `None` when nothing changes.
+    /// The new source and the edit count, or `None` when nothing changes. A
+    /// file with a note never changes (docs/epochs.md).
     pub change: Option<(String, usize)>,
     /// A note `LINE:COL: why` for each form a rule leaves for its author,
-    /// positioned in the new source.
+    /// positioned in the source as written.
     pub notes: Vec<String>,
+}
+
+impl Rewritten {
+    /// A file that stays as written, with a note for each form its author has
+    /// to fix, or none when no rule reaches it.
+    fn kept(notes: Vec<String>) -> Self {
+        Rewritten {
+            change: None,
+            notes,
+        }
+    }
+
+    /// A file whose every form a rule carries.
+    fn changed(source: String, count: usize) -> Self {
+        Rewritten {
+            change: Some((source, count)),
+            notes: Vec::new(),
+        }
+    }
 }
 
 /// [`rewrite_file`], and the notes of every rule.
@@ -147,11 +177,11 @@ pub(crate) fn rewrite_file_with_notes(source: &str, file_path: &str) -> Result<R
 /// `fallback` and keeps declaring none. With no fallback it reads as the
 /// current epoch and gains a tag.
 ///
-/// The epoch 16 fold and the epoch 18 rule read a tree, so they run last, in
-/// that order, each over the text every rule before it has already
-/// rewritten. The fold cannot tell a module from a program, so it folds any
-/// file whose last form is a `fn` form (docs/epochs.md). A `.md` file is a
-/// program, so it never folds. The epoch 18 rule only makes notes.
+/// The epoch 16 fold reads a tree, so it runs last, over the text the table
+/// rules have rewritten. The fold cannot tell a module from a program, so it
+/// folds any file whose last form is a `fn` form (docs/epochs.md). A `.md` file
+/// is a program, so it never folds. The epoch 18 rule reads the file as
+/// written, and one note from it keeps the whole file as it stands.
 pub(crate) fn rewrite_file_from(
     source: &str,
     file_path: &str,
@@ -174,34 +204,28 @@ pub(crate) fn rewrite_file_from(
     } else {
         shebang_len(source)
     };
-    let (mut edits, mut count) = rewrite_tables(&code, file_path, epoch_info, fallback, tag_at)?;
+    let (mut edits, count) = rewrite_tables(&code, file_path, epoch_info, fallback, tag_at)?;
+    if let Some(epoch) = from.filter(|epoch| forward::applies(*epoch, CURRENT_EPOCH)) {
+        let written = SourceText::new(&code, file_path, Lexicon::for_epoch(epoch));
+        let unit = if literate {
+            Unit::Program
+        } else {
+            Unit::Module
+        };
+        let notes = forward_notes(written, epoch, unit)?;
+        if !notes.is_empty() {
+            return Ok(Rewritten::kept(notes));
+        }
+    }
     if edits.is_empty() {
-        return Ok(Rewritten {
-            change: None,
-            notes: Vec::new(),
-        });
+        return Ok(Rewritten::kept(Vec::new()));
     }
-    let mut text = apply_edits(&code, &mut edits.clone())?;
-    let mut whole = apply_edits(source, &mut edits)?;
-    let Some(epoch) = from else {
-        return Ok(Rewritten {
-            change: Some((whole, count)),
-            notes: Vec::new(),
-        });
-    };
-    if !literate && fold::applies(epoch, CURRENT_EPOCH) {
+    let text = apply_edits(source, &mut edits)?;
+    if !literate && from.is_some_and(|epoch| fold::applies(epoch, CURRENT_EPOCH)) {
         let (folded, folds) = fold_module(&text, file_path)?;
-        (text, whole, count) = (folded.clone(), folded, count + folds);
+        return Ok(Rewritten::changed(folded, count + folds));
     }
-    let notes = if forward::applies(epoch, CURRENT_EPOCH) {
-        forward_notes(&text, file_path)?
-    } else {
-        Vec::new()
-    };
-    Ok(Rewritten {
-        notes: note_lines(&text, &notes),
-        change: Some((whole, count)),
-    })
+    Ok(Rewritten::changed(text, count))
 }
 
 /// The edits of every rule but the epoch 16 fold and the epoch 18 rule, over
