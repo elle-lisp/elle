@@ -3,7 +3,8 @@
 //!
 //! tests/overview.md
 //!
-//! Five children hold the readers the repository's own tests share:
+//! `boot` holds where a helper's runtime boots from. The other children hold the
+//! readers the repository's own tests share:
 //!
 //! - `repo`: the Makefile, the two suites and the source tree
 //! - `makefile`: the Makefile's rules and the targets that record runs
@@ -21,6 +22,7 @@
 use elle::runtime::{Runtime, RuntimeCore};
 use elle::{compile_file, eval_all, Value};
 
+mod boot;
 pub mod documents;
 mod makefile;
 mod passes;
@@ -71,7 +73,7 @@ pub fn eval_source_bare<R>(input: &str, f: impl FnOnce(Result<Value, String>) ->
 /// Handles single- and multi-form input via `eval_all`.
 #[allow(dead_code)]
 pub fn eval_source<R>(input: &str, f: impl FnOnce(Result<Value, String>) -> R) -> R {
-    eval_in(&mut Runtime::new(), input, f)
+    eval_in(&mut setup(), input, f)
 }
 
 /// Evaluate as `eval_source` does, in a `Runtime` the caller booted. A test
@@ -89,7 +91,7 @@ pub fn eval_in<R>(rt: &mut Runtime, input: &str, f: impl FnOnce(Result<Value, St
 /// SIG_IO yield errors at top level when nothing is there to service it.
 #[allow(dead_code)]
 pub fn eval_source_unscheduled<R>(input: &str, f: impl FnOnce(Result<Value, String>) -> R) -> R {
-    let mut rt = Runtime::new();
+    let mut rt = setup();
     let result = {
         let (vm, symbols, cctx) = rt.parts();
         compile_file(input, symbols, cctx, "<test>")
@@ -101,9 +103,10 @@ pub fn eval_source_unscheduled<R>(input: &str, f: impl FnOnce(Result<Value, Stri
 
 #[allow(dead_code)]
 /// Set up a `Runtime` (primitives + stdlib, contexts installed). Hand out the
-/// disjoint `(vm, symbols, cctx)` borrows via `rt.parts()`.
+/// disjoint `(vm, symbols, cctx)` borrows via `rt.parts()`. It boots from this
+/// test binary's own cache (tests/common/overview.md).
 pub fn setup() -> Runtime {
-    Runtime::new()
+    Runtime::with_boot_image(boot::boot_image())
 }
 
 /// The proptest config of a property test that runs `cases` cases. Proptest
@@ -158,11 +161,10 @@ fn eval_with_cache(
 ) -> Result<Value, String> {
     cache.with(|cell| {
         let mut borrow = cell.borrow_mut();
-        // The stdlib core boots as `Runtime::new` does, from the boot image when
-        // one hydrates (docs/impl/image/boot.md).
+        // The stdlib core boots as `setup` does.
         let core = borrow.get_or_insert_with(|| {
             if with_stdlib {
-                RuntimeCore::with_boot_image(elle::config::get().boot_image())
+                RuntimeCore::with_boot_image(boot::boot_image())
             } else {
                 RuntimeCore::bare()
             }
