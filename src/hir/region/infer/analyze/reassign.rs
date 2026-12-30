@@ -1,4 +1,4 @@
-// audited: 2026-11-13
+// audited: 2026-12-30
 //! The mutable-reassign 1-slot-container gate: the questions asked of each
 //! reassigned binding, and what a yes records.
 //!
@@ -121,12 +121,12 @@ pub(super) fn apply_reassign_containers(
     let aliases = Reassigns::forwarded_init_aliases(&next);
     let mut region_holders =
         RegionHolders::with_aliases(inference_binding_regions, arena, &holds, aliases.clone());
-    let mut pin_holders =
-        RegionHolders::with_aliases(inference_binding_regions, arena, &pins, aliases);
+    let pin_holders = RegionHolders::with_aliases(inference_binding_regions, arena, &pins, aliases);
+    // A cell that stores a value counts against another cell's donation of it.
+    // It counts against no pin: its store takes a reference of its own.
     for (b, stores) in top_level_reassigns.iter().chain(local_reassigns.iter()) {
         if is_read(*b) {
             region_holders.add(*b, arena, stores.value_regions());
-            pin_holders.add(*b, arena, stores.value_regions());
         }
     }
     let sole_held = |b: Binding, r: Region| -> bool { region_holders.sole_held(b, r) };
