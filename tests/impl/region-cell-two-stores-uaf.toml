@@ -1,0 +1,3 @@
+# A released page is unmapped, so a read of a value either cell dropped early
+# faults at its deref.
+trace = ["guardfree"]
