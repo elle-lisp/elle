@@ -1,6 +1,6 @@
 # Compile-Time Operations
 
-<!-- audited: 2026-12-21 -->
+<!-- audited: 2026-12-30 -->
 
 The forms that act at compile time, and the `compile/*` API that reads the
 compiler's model from running code.
@@ -158,7 +158,7 @@ an assertions-disabled build) is proposed alongside; its open questions are in
 `(elle/epoch)` with no arguments returns the current epoch number.
 
 ```lisp
-(assert (= (elle/epoch) 22))
+(assert (int? (elle/epoch)))
 ```
 
 The reader reads the declaration before it lexes, because an epoch can change

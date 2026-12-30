@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-30
 //! The primitives that query a `compile/analyze` handle, grouped by concern into submodules, and `compile/primitives`.
 //!
 //! docs/analysis/portrait.md
@@ -44,64 +44,61 @@ pub(super) fn prim_compile_primitives(
     args: &[Value],
 ) -> (SignalBits, Value) {
     let _ = args;
-    use crate::primitives::registration::ALL_TABLES;
 
     let mut results = Vec::new();
 
-    for table in ALL_TABLES {
-        for def in *table {
-            let mut fields = BTreeMap::new();
-            fields.insert(kw("name"), ctx.string(def.name));
-            fields.insert(
-                kw("category"),
-                if def.category.is_empty() {
-                    ctx.string("core")
-                } else {
-                    ctx.string(def.category)
-                },
-            );
-            fields.insert(kw("arity"), ctx.string(format!("{}", def.arity)));
-            fields.insert(kw("signal"), signal_to_value(&def.signal, ctx));
-            fields.insert(kw("doc"), ctx.string(def.doc));
-
-            let params: Vec<Value> = def.params.iter().map(|p| ctx.string(*p)).collect();
-            fields.insert(kw("params"), ctx.array(params));
-
-            let aliases: Vec<Value> = def.aliases.iter().map(|a| ctx.string(*a)).collect();
-            fields.insert(kw("aliases"), ctx.array(aliases));
-
-            // The native's function, which a `ValueConst` loads, and the
-            // region declaration this implementation reads for it
-            // (docs/spec/form.md). A variant's name reaches the keyword
-            // through `effect_of`, so the instance's memo learns it.
-            let (effect, effect_args) = effect_of(def.effect);
-            let ints = |ctx: &crate::primitives::ctx::NativeCtx<'_>, ns: &[usize]| {
-                ctx.array(ns.iter().map(|&n| Value::int(n as i64)).collect::<Vec<_>>())
-            };
-            fields.insert(kw("fn"), Value::native_fn(def));
-            fields.insert(kw("effect"), ctx.keyword(effect));
-            fields.insert(kw("effect-args"), ints(ctx, effect_args));
-            fields.insert(kw("embeds"), ints(ctx, def.embeds));
-            fields.insert(kw("moves-out"), Value::bool(def.moves_out));
-            // The native's declared signature, or nil (docs/spec/signature.md).
-            let spec = def.spec.map_or(Value::NIL, |spec| spec_of(spec, ctx));
-            fields.insert(kw("spec"), spec);
-            // One signature per type keyword, or nil for a native that
-            // declares none by type.
-            let by_type = if def.by_type.is_empty() {
-                Value::NIL
+    for def in crate::primitives::registration::canonical_defs() {
+        let mut fields = BTreeMap::new();
+        fields.insert(kw("name"), ctx.string(def.name));
+        fields.insert(
+            kw("category"),
+            if def.category.is_empty() {
+                ctx.string("core")
             } else {
-                let types = def
-                    .by_type
-                    .iter()
-                    .map(|&(ty, spec)| (kw(ty), spec_of(spec, ctx)))
-                    .collect();
-                ctx.struct_from(types)
-            };
-            fields.insert(kw("by-type"), by_type);
+                ctx.string(def.category)
+            },
+        );
+        fields.insert(kw("arity"), ctx.string(format!("{}", def.arity)));
+        fields.insert(kw("signal"), signal_to_value(&def.signal, ctx));
+        fields.insert(kw("doc"), ctx.string(def.doc));
 
-            results.push(ctx.struct_from(fields));
-        }
+        let params: Vec<Value> = def.params.iter().map(|p| ctx.string(*p)).collect();
+        fields.insert(kw("params"), ctx.array(params));
+
+        let aliases: Vec<Value> = def.aliases.iter().map(|a| ctx.string(*a)).collect();
+        fields.insert(kw("aliases"), ctx.array(aliases));
+
+        // The native's function, which a `ValueConst` loads, and the
+        // region declaration this implementation reads for it
+        // (docs/spec/form.md). A variant's name reaches the keyword
+        // through `effect_of`, so the instance's memo learns it.
+        let (effect, effect_args) = effect_of(def.effect);
+        let ints = |ctx: &crate::primitives::ctx::NativeCtx<'_>, ns: &[usize]| {
+            ctx.array(ns.iter().map(|&n| Value::int(n as i64)).collect::<Vec<_>>())
+        };
+        fields.insert(kw("fn"), Value::native_fn(def));
+        fields.insert(kw("effect"), ctx.keyword(effect));
+        fields.insert(kw("effect-args"), ints(ctx, effect_args));
+        fields.insert(kw("embeds"), ints(ctx, def.embeds));
+        fields.insert(kw("moves-out"), Value::bool(def.moves_out));
+        // The native's declared signature, or nil (docs/spec/signature.md).
+        let spec = def.spec.map_or(Value::NIL, |spec| spec_of(spec, ctx));
+        fields.insert(kw("spec"), spec);
+        // One signature per type keyword, or nil for a native that
+        // declares none by type.
+        let by_type = if def.by_type.is_empty() {
+            Value::NIL
+        } else {
+            let types = def
+                .by_type
+                .iter()
+                .map(|&(ty, spec)| (kw(ty), spec_of(spec, ctx)))
+                .collect();
+            ctx.struct_from(types)
+        };
+        fields.insert(kw("by-type"), by_type);
+
+        results.push(ctx.struct_from(fields));
     }
 
     (SIG_OK, ctx.array(results))

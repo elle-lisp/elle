@@ -1,4 +1,4 @@
-// audited: 2026-12-04
+// audited: 2026-12-30
 //! The process primitives: `sys/*` over this process, and `subprocess/*` over a child.
 //!
 //! docs/subprocess.md
@@ -109,28 +109,6 @@ pub(crate) fn prim_sys_pid(
     (SIG_OK, Value::int(std::process::id() as i64))
 }
 
-/// Return user-provided command-line arguments as a list.
-/// Arguments are those that follow the source file (or `-` for stdin)
-/// in the process argv. Returns an empty list if no args follow.
-///
-/// (sys/args) => ("arg1" "arg2" ...)
-///
-/// Example invocation: elle script.lisp foo bar
-///   => sys/args returns ("foo" "bar")
-pub(crate) fn prim_sys_args(
-    ctx: &mut crate::primitives::ctx::NativeCtx<'_>,
-    _args: &[Value],
-) -> (SignalBits, Value) {
-    let user_args: Vec<Value> = ctx
-        .vm()
-        .user_args
-        .clone()
-        .iter()
-        .map(|s| ctx.string(s.as_str()))
-        .collect();
-    (SIG_OK, ctx.list(user_args))
-}
-
 /// Return the full argv as a list: script name followed by all user args.
 /// Element 0 is the script name (or "-" for stdin).
 /// Returns an empty list in REPL mode (when no source file was given).
@@ -230,13 +208,6 @@ primitive! {
         example: "(sys/halt 42)",
         aliases: &["halt", "os/halt"],
         effect: RegionEffect::Immediate,
-    }
-    "sys/args" => prim_sys_args {
-        signal: Signal::ambient(),
-        doc: "Return command-line arguments as a list (excluding interpreter and script path)",
-        category: "sys",
-        example: "(sys/args)",
-        effect: RegionEffect::Fresh,
     }
     "sys/argv" => prim_sys_argv {
         signal: Signal::ambient(),

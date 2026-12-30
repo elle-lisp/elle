@@ -1,4 +1,4 @@
-// audited: 2026-11-12
+// audited: 2026-12-30
 //! VM entry points that connect bytecode execution to the async scheduler.
 //!
 //! docs/impl/vm.md
@@ -77,6 +77,9 @@ impl VM {
     ///
     /// Falls back to direct execution if stdlib isn't loaded yet.
     ///
+    /// The run reads this VM's `user_args` through `*arguments*`
+    /// (docs/parameters.md).
+    ///
     /// A unit compiled on another heap runs from a copy on this VM's heap, as
     /// `execute` does, and the copy is held for the run.
     pub fn execute_scheduled(
@@ -154,7 +157,11 @@ impl VM {
         wrapper.instructions = synthetic_bc;
         wrapper.constants = vec![thunk, ev_run];
         let wrapper = CodeUnit::new(CodeArena::mint(self.heap()), wrapper);
+        let arguments = self.bind_arguments(cctx);
         let result = self.execute(&wrapper);
+        if let Some(bound) = arguments {
+            self.unbind_arguments(bound);
+        }
         // The run is over, so this is the entry thunk's point of demise (Rule 4,
         // docs/impl/region/rules.md): the wrapper's hand-encoded bytecode carries
         // no `DecrefRegion` to fire, so the balance for the mint above is here.

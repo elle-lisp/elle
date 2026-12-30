@@ -1,7 +1,7 @@
 (elle/epoch 22)
-; audited: 2026-11-29
-;; elle test — a file's forms as data, and the label scavenged from the first
-;; assert message among them.
+; audited: 2026-12-30
+;; elle test — a file's forms as data, the label scavenged from the first
+;; assert message among them, and the text that names a form.
 ;; docs/test-corpus.md
 ;;
 ;; A fragment of one module (see store.lisp).
@@ -39,9 +39,15 @@
 (defn test-forms [src name]
   "The forms of SRC, less its epoch declaration. A file read-all refuses is
    read as syntax, which drops the declaration itself. Only then, because the
-   two reads differ in the forms they find, and the forms decide a file's path
-   and each form's hash."
+   two reads differ in the forms they find, and the forms decide a file's
+   path."
   (let [[ok? forms] (protect (read-all src))]
     (if ok?
       (filter (fn [f] (not (epoch-form? f))) forms)
       (map form-of (compile/read-forms src name)))))
+
+(defn form-text [src name]
+  "The text that names SRC in the store: its one form as syntax, written out,
+   or the whole of SRC when it holds several forms or does not read."
+  (let [[ok? forms] (protect (compile/read-forms src name))]
+    (if (and ok? (= (length forms) 1)) (syntax/->string (first forms)) src)))

@@ -1,6 +1,6 @@
 # syntax/expand
 
-<!-- audited: 2026-12-06 -->
+<!-- audited: 2026-12-30 -->
 
 The expander: it turns each macro call into the form its transformer returns, with hygienic scopes, and lowers quasiquote to code.
 
@@ -63,9 +63,16 @@ include's forms inside a `begin`. A literal's elements expand in
 | `includes` | The chain of files being included, which the cycle check reads |
 | `in_transformer` | Whether the code being compiled runs at expansion and builds code |
 | `findings` | The W006 warnings, which `take_findings` hands over |
+| `macro_calls` | The macro each expanded call named, by the call's span, which `take_macro_calls` hands to the analyzer |
 
-`Clone` resets `compile_time_env`, `includes`, `in_transformer` and
-`findings`, and `begin_unit` empties the first two. So a compile-time
+Every node a template builds carries the span of the call. So the analyzer finds
+the macro the author wrote from the span of any form of its expansion. A macro
+that expands to another macro's call shares its span, and the outer call keeps
+the entry. A datum that `eval` compiles has no spans, so its calls leave none.
+
+`Clone` resets `compile_time_env`, `includes`, `in_transformer`, `findings` and
+`macro_calls`, and `begin_unit` empties the first two and the last. A
+transformer's compile keeps a table of its own. So a compile-time
 definition reaches no other compile, neither one that clones the instance's
 expander nor a later datum the VM's cached `eval` expander begins. A
 transformer call and a `begin-for-syntax` body lend the unit's tag and

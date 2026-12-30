@@ -1,6 +1,6 @@
 # Bodies across epochs 17 and 18
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-30 -->
 
 Epoch 17 moves no `def` that stands outside a body, and epoch 18 refuses a function that reads a later `def`.
 
@@ -50,8 +50,9 @@ Refuses a body whose meaning epoch 18 changes. Epoch 18 binds a name from its
 `def` onward ([bindings](../bindings.md)). Up to epoch 17 a body bound every
 name before any form ran, so a function could read a `def` after it. At epoch
 18 that read finds a binding outside the body, or none. The rule changes no
-form. The compiler refuses the file at each such read, and `elle rewrite`
-names each one. The rule carries no data, and runs after every other rule.
+form. The compiler refuses the file at the first such read. `elle rewrite` names
+each one and leaves the file as it stands ([epochs](../epochs.md)). The rule
+carries no data, and runs after every other rule.
 
 ```lisp
 (defn refusal [source]

@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-30
 //! The ambient environment a compilation starts from: the primitives, and what
 //! `begin-for-syntax` or the core library exports.
 //!
@@ -46,6 +46,13 @@ impl Analyzer<'_> {
     /// without these a call to one could not be checked and would carry
     /// `:error` (docs/signals/inference.md).
     fn record_closure_facts(&mut self, binding: Binding, value: Value) {
+        // A parameter's signal is its export's, and a call to it takes no
+        // arguments.
+        if value.is_parameter() {
+            self.arity_env
+                .insert(binding, crate::value::types::Arity::Exact(0));
+            return;
+        }
         let Some(closure) = value.as_closure() else {
             return;
         };

@@ -1,6 +1,6 @@
 # Macros: syntax as data
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-30 -->
 
 A transformer reads its arguments as syntax objects: each node's kind, children, span and binding, through the `syntax/` operations.
 
@@ -143,6 +143,22 @@ the same kind, so a list written as `(struct :a b)` stays a list.
 
 A transformer that must see every child in the order the source writes it
 reads `syntax/children`, which keeps a repeated key.
+
+## A node as text
+
+`(syntax/->string stx)` answers text that reads back as the same tree. A string
+keeps its quotes and escapes, which `string` over a datum drops, and a float
+keeps its point. The text holds no comment and one space between forms. A splice
+takes its long form, `(splice x)`, which every epoch reads alike.
+
+```lisp
+(defn text-of [source]
+  (syntax/->string (first (compile/read-forms source "<doc>"))))
+(assert (= (text-of "(f  \"a b\" 2.0 'x) ; a note") "(f \"a b\" 2.0 'x)"))
+(assert (= (string '(f "a b")) "(f a b)") "string drops the quotes")
+(assert (= (text-of "[1 ...xs]") "[1 (splice xs)]"))
+(assert (= (text-of (text-of "{:k @\"s\\n\"}")) (text-of "{:k @\"s\\n\"}")))
+```
 
 ## The names
 

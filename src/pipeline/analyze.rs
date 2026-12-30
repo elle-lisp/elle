@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-30
 //! The entry points that analyze one form or a whole file to HIR, for the linter, the LSP and compile/analyze.
 //!
 //! docs/pipeline.md
@@ -53,6 +53,7 @@ fn analyze_in_arena(
         meta.arities.clone(),
     );
     analyzer.bind_primitives(&meta);
+    analyzer.set_macro_calls(expander.take_macro_calls());
     analyzer.record_written();
     let analysis = analyzer.analyze(&expanded)?;
     let errors = analysis.errors;
@@ -142,6 +143,7 @@ fn analyze_file_in_arena(
         meta.arities.clone(),
     );
     analyzer.bind_primitives(&meta);
+    analyzer.set_macro_calls(expander.take_macro_calls());
     analyzer.record_written();
     let mut hir = analyzer.analyze_file(forms, span)?;
     let errors = analyzer.take_errors();

@@ -1,6 +1,6 @@
 # The analyzer
 
-<!-- audited: 2026-12-14 -->
+<!-- audited: 2026-12-30 -->
 
 How the analyzer turns expanded Syntax into HIR: binding resolution, captures, signal inference and scope checks.
 
@@ -163,7 +163,9 @@ one binding ([the lint rules](../../lint/README.md)).
 7. **A `def` binds only directly in a body** ([placement.rs](placement.rs)).
    A body marks each of its forms before it analyzes it, and a `begin` with
    the mark passes it to its own forms. A `def` without the mark is an
-   `ErrorKind::MisplacedDef` naming the form it stands in. It still binds its
+   `ErrorKind::MisplacedDef` naming the form it stands in, by the macro where
+   the form came from a macro call
+   ([the expander](../../syntax/expand/overview.md)). It still binds its
    names and analyzes its value, then answers a poison node, so a later read of
    a name finds the binding. A file splices a top-level `begin` into its own
    forms first.

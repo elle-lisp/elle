@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-30
 //! The edit collectors behind `elle rewrite`: one per migration rule kind, each
 //! turning a rule into byte-span edits over the source text.
 //!
@@ -7,6 +7,7 @@
 use super::*;
 use crate::epoch::rules::TimeArg;
 use crate::epoch::seconds::{wrap_ends, Millis, Seconds, Written};
+use std::collections::HashMap;
 
 /// Scan source for removed symbols and return an error listing them.
 pub(super) fn check_removals(
@@ -270,7 +271,7 @@ pub(crate) use flatten::{
     collect_bracket_edits, collect_flatten_clause_edits, collect_flatten_edits,
 };
 pub(crate) use fold::fold_module;
-pub(crate) use forward::{forward_notes, note_lines};
+pub(crate) use forward::forward_notes;
 pub(crate) use replace::collect_replace_edits;
 
 /// Collect the edits that rewrite each millisecond duration a call named in

@@ -1,6 +1,6 @@
 # elle fmt
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-30 -->
 
 Opinionated code formatter for Elle. One canonical style.
 
@@ -27,10 +27,11 @@ elle fmt < input.lisp            # format stdin to stdout
 Before it formats, `elle fmt` runs the same epoch migration as `elle rewrite`
 ([epochs.md](epochs.md)). A file with no `(elle/epoch N)` form gains a
 declaration of the current epoch as its first line, and a file tagged
-with an older epoch is migrated and retagged. `--no-epoch` skips both, which
-is what a fragment pasted from a larger file needs. A prefix such as `...` or
-`,` keeps the spelling its source wrote, so `--no-epoch` leaves an older
-file's `;` splices as they are.
+with an older epoch is migrated and retagged. A file that `elle rewrite` leaves
+for its author is formatted as it stands, and keeps its old tag. `--no-epoch`
+skips both, which is what a fragment pasted from a larger file needs. A prefix
+such as `...` or `,` keeps the spelling its source wrote, so `--no-epoch` leaves
+an older file's `;` splices as they are.
 
 ### Column enforcement (--check only)
 

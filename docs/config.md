@@ -1,6 +1,6 @@
 # Runtime Configuration (`vm/config`)
 
-<!-- audited: 2026-12-13 -->
+<!-- audited: 2026-12-30 -->
 
 What a build decides, what the `elle` command line sets, and what a running
 program reads and changes through `vm/config`.
@@ -45,10 +45,10 @@ No primitive of a user build names the build; the rig's `(elle/build)` does
 
 The first argument that is not a flag names the program, and `elle` runs
 exactly one. Every argument after it belongs to the program, reachable
-through `sys/args` — no separator is needed:
+through `*arguments*` — no separator is needed:
 
 ```bash
-elle server.lisp 8080      # the program reads ("8080") from (sys/args)
+elle server.lisp 8080      # the program reads ("8080") from (*arguments*)
 elle walk.lisp data.lisp   # data.lisp is an argument, not a second program
 ```
 
@@ -67,7 +67,7 @@ forms after it.
 ### Where elle's flags stop
 
 The program name ends them. Elle reads the flags below before the program name,
-and hands the program every argument after it through `sys/args`, a `--`
+and hands the program every argument after it through `*arguments*`, a `--`
 included.
 
 ```bash

@@ -1,4 +1,4 @@
-(elle/epoch 22)
+(elle/epoch 23)
 ; audited: 2026-12-29
 ; The runner's residue ledger, part 6 of 10: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
@@ -130,7 +130,7 @@
 ["tests/lang/glean-stores.lisp" :residue 0]
 ["tests/lang/grapheme.lisp" :residue 0]
 ["tests/lang/grpc.lisp" :residue 1720]
-["tests/lang/gtk4-display.lisp" :residue 403]
+["tests/lang/gtk4-display.lisp" :residue 32]
 ["tests/lang/gtk4.lisp" :residue 21]
 ["tests/lang/guard-facts.lisp" :residue 3]
 ["tests/lang/gun-content.lisp" :residue 10]

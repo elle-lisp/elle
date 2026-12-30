@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-30
 //! Tests for the epoch rule tables, the collectors that read them, and the
 //! lexical change each epoch whose lexicon moves declares.
 //!
@@ -111,9 +111,12 @@ fn test_renames_through_current() {
     assert_eq!(renames.get("datum->syntax"), Some(&"syntax/<-datum"));
     assert_eq!(renames.get("meta/syntax-e"), Some(&"syntax/e"));
     assert_eq!(renames.get("syntax-first"), None);
+    // epoch 23: the program's arguments
+    // (src/epoch/transform/tests/arguments.rs)
+    assert_eq!(renames.get("sys/args"), Some(&"*arguments*"));
     // 13 base renames (epochs 1–10) + 2 spawn (epoch 11) + 11 coro (epoch 12)
-    // + 6 syntax operations (epoch 19)
-    assert_eq!(renames.len(), 32);
+    // + 6 syntax operations (epoch 19) + 1 arguments (epoch 23)
+    assert_eq!(renames.len(), 33);
 }
 
 #[test]

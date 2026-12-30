@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-30
 //! Epoch migration rule definitions.
 //!
 //! docs/epochs.md
@@ -22,7 +22,7 @@ use std::fmt;
 
 /// Current language epoch. Bump this when making a breaking change
 /// and add a corresponding entry to the table in `migrations`.
-pub const CURRENT_EPOCH: u64 = 22;
+pub const CURRENT_EPOCH: u64 = 23;
 
 /// How a lexicon spells the splice. A `,` written before the spelling fuses
 /// with it into the unquote-splicing token.

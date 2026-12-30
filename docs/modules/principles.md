@@ -1,6 +1,6 @@
 # Modules: terms and principles
 
-<!-- audited: 2026-11-21 -->
+<!-- audited: 2026-12-30 -->
 
 The words the module documents use, and the rules every part of the module system follows, built or planned.
 
@@ -17,7 +17,7 @@ included, is a possible raise. Signals describe control flow and nothing else.
 
 **Pure** means silent apart from `:error`, reading no ambient state, and
 changing no state that outlives the evaluation. Signals decide the first two
-parts: `sys/env`, `sys/args`, `sys/pid`, `backend?` and every other ambient
+parts: `sys/env`, `sys/argv`, `sys/pid`, `backend?` and every other ambient
 read carry `:ambient` ([bits.md](../signals/bits.md)). Assigning a
 captured binding, reading a mutable binding, and mutating a shared container
 are silent, so no signal decides the third.

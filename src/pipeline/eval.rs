@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-30
 //! The entry points that compile source or a syntax tree and run it on the caller's VM.
 //!
 //! docs/pipeline.md
@@ -37,6 +37,7 @@ pub fn eval_syntax(
         meta.arities.clone(),
     );
     analyzer.bind_primitives(&meta);
+    analyzer.set_macro_calls(expander.take_macro_calls());
     // Make core.lisp exports and compile-time defs visible in macro bodies.
     if !expander.core_env.is_empty() {
         analyzer.bind_compile_time_env(&expander.core_env, true);
@@ -138,6 +139,7 @@ fn eval_in_arena(
         meta.arities.clone(),
     );
     analyzer.bind_primitives(&meta);
+    analyzer.set_macro_calls(expander.take_macro_calls());
     if !expander.core_env.is_empty() {
         analyzer.bind_compile_time_env(&expander.core_env, true);
     }

@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-24
+; audited: 2026-12-30
 ;; elle test — an outcome as rows: a form's label and profile, the status its
 ;; payload classifies to, and one row per (form × tier).
 ;; docs/test-store.md
@@ -147,32 +147,35 @@
 ; wrote the struct out could leave the profile off and nothing would say so.
 ; The row would simply record NULL, which is the answer reserved for an
 ; analysis that refused.
-(defn form-row [h origin file idx label src profile]
+(defn form-row [h origin file idx label src reads-back profile]
   (struct :hash h :origin (string origin) :file (string file) :index idx
-          :label label :src src :caps (get profile :caps)
+          :label label :src src :reads-back reads-back :caps (get profile :caps)
           :touches (get profile :touches) :signal (get profile :signal)))
 
-(defn form-row-of [origin file idx label src profile]
-  "The row for a form identified by the hash of its own syntax."
-  (form-row (string (hash src)) origin file idx label src profile))
+(defn form-row-of [origin file idx label text profile]
+  "The row for a form that TEXT names, as form-text answers it."
+  (form-row (string (hash text)) origin file idx label text 1 profile))
 
-(defn file-row [kind origin file label src profile]
+(defn file-row [kind origin file label message profile]
   "The row for a file that produced no test form — a compile error, or a gated
-   shared setup. KIND separates the two synthetic hashes."
-  (form-row (string (hash (string kind ":" file))) origin file -1 label src
-            profile))
+   shared setup. KIND separates the two synthetic hashes. MESSAGE stands where
+   a form's text would, and reads back as nothing."
+  (form-row (string (hash (string kind ":" file))) origin file -1 label message
+            nil profile))
 
 ; Insert the `form` row every recording path needs first. A form is deduped
-; across runs by the hash of its syntax, so a second run of the same code
+; across runs by the hash of its text, so a second run of the same code
 ; re-uses the row rather than adding one. That is what lets a result join to
-; a form and a form's history join across runs. IGNORE, not REPLACE: the row
-; that is already there was written from the same hash.
+; a form and a form's history join across runs. The row already there was
+; written from the same text, so all it can lack is the mark that an older
+; elle never wrote (docs/test-corpus.md).
 (defn insert-form [conn row]
   (sqlite:exec conn
-               "INSERT OR IGNORE INTO form (hash, origin, file, form_index, label, src, caps, touches, signal) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)"
+               "INSERT INTO form (hash, origin, file, form_index, label, src, reads_back, caps, touches, signal) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10) ON CONFLICT (hash) DO UPDATE SET reads_back = coalesce(excluded.reads_back, reads_back)"
                [(get row :hash) (get row :origin) (get row :file)
-                (get row :index) (get row :label) (get row :src) (get row :caps)
-                (get row :touches) (get row :signal)]))
+                (get row :index) (get row :label) (get row :src)
+                (get row :reads-back) (get row :caps) (get row :touches)
+                (get row :signal)]))
 
 ; Insert one (form × tier) result row and return its rowid (so assets can
 ; reference it). COST carries what the run cost as :wall-ms, :cpu-us,
@@ -253,24 +256,13 @@
   (record-thunk conn run-id row (fn [tk o e] (exec-thunk-capture tk thunk o e))
                 dumps active-tiers true))
 
-; Iterate the [idx thunk] entries from compile/barrier-module. `forms` is the
-; file's source forms (unevaluated, epoch-dropped) indexed the same way, so
-; entry idx → forms[idx] supplies each test form's label/hash/src. def/var
-; setup forms produce no entry (they ran eagerly during the compile pass).
-; `profile` is the file's, which for the one-form-per-file corpus shape is the
-; form's own (docs/test-store.md).
-(defn process-entries [conn run-id origin file forms profile entries dumps acc]
+; Record the entries of compile/barrier-module, [idx thunk] pairs, under ROW.
+; The barrier runs a file of one form alone, so there is one entry, or none for
+; a def, which ran eagerly during the compile pass.
+(defn process-entries [conn run-id row entries dumps]
   (if (empty? entries)
-    acc
-    (let [e (first entries)
-          idx (get e 0)
-          thunk (get e 1)
-          form (get forms idx)
-          msg (scan-msg form)
-          row (form-row-of origin file idx (if msg msg "") (string form) profile)
-          statuses (record-form-result conn run-id row thunk dumps)]
-      (process-entries conn run-id origin file forms profile (rest entries)
-                       dumps (concat acc statuses)))))
+    []
+    (record-form-result conn run-id row (get (first entries) 1) dumps)))
 
 ; A file that won't compile (or whose setup faults) has no test forms to run,
 ; so record ONE file-level failure. It is a `vm` row joined to a synthetic form
@@ -340,8 +332,8 @@
                          (let [msg (scan-children forms)
                                read-forms (compile/read-forms src name)]
                            (record-thunk conn run-id
-                             (form-row-of origin file 0 (if msg msg "") src
-                               profile)
+                             (form-row-of origin file 0 (if msg msg "")
+                               (form-text src name) profile)
                              (fn [tk o e]
                                (exec-source-capture tk read-forms name o e))
                              dumps whole-file-policies false))))))
@@ -365,8 +357,11 @@
                                  (protect (compile/barrier-module src name))))
                              dumps profile
                              (fn [entries]
-                               (process-entries conn run-id origin file forms
-                                 profile entries dumps []))))))))
+                               (let [msg (scan-children forms)
+                                     row (form-row-of origin file 0
+                                           (if msg msg "") (form-text src name)
+                                           profile)]
+                                 (process-entries conn run-id row entries dumps)))))))))
 
 ; A file with a sidecar runs only as a child (child.lisp).
 (defn process-file [conn run-id file]
@@ -381,9 +376,9 @@
 
 ; Run FILE as its own process under FLAGS and record what the child left
 ; behind. The file is the unit here — a process cannot be given one form of it
-; — and it is identified by the hash of its source, the same identity the
-; whole-file path uses. So an isolated result and an in-process one are two
-; tiers of one form rather than two forms that never meet in a query.
+; — and the text that names it is the one an in-process run records. So an
+; isolated result and an in-process one are two tiers of one form rather than
+; two forms that never meet in a query.
 ; See docs/test-runner.md.
 (defn process-file-isolated [conn run-id file flags]
   (let [[read-ok? src] (protect (slurp file))]
@@ -391,7 +386,7 @@
       (record-file-error conn run-id file file src [] no-profile)
       (let [[parse-ok? forms] (protect (test-forms src file))
             msg (if parse-ok? (scan-children forms) nil)
-            row (form-row-of file file 0 (if msg msg "") src
+            row (form-row-of file file 0 (if msg msg "") (form-text src file)
                              (timed-compile conn run-id file "profile"
                                (fn [] (form-profile src file))))
             h (get row :hash)

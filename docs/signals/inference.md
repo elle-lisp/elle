@@ -1,6 +1,6 @@
 # Signal Inference
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-30 -->
 
 How the compiler infers each function's signal, and the forms that bound or
 check it.
@@ -94,8 +94,9 @@ constructs carry `:error`:
 - A call whose argument count the compiler did not check. That is a spliced
   call `(f ...xs)`, or a call to a callee whose arity the compiler does not
   know, such as a parameter or a binding of `squelch`. The spliced value must
-  also be a sequence. A primitive, a stdlib function and a function defined in
-  the file have a known arity, unless an `assign` reaches the binding. A call
+  also be a sequence. A primitive, a stdlib function, a stdlib parameter such as
+  `*stdout*` and a function defined in the file have a known arity, unless an
+  `assign` reaches the binding. A parameter takes no arguments. A call
   to one with the right count adds nothing, and a call with the wrong count is
   a compile error.
 - A collection literal with a splice, `[1 ...xs]`: the spliced value must be
@@ -120,6 +121,7 @@ constructs carry `:error`:
 (assert (= |:error| (bits-of "(defn p [] 1) (def q (squelch :yield p))
 (defn f [] (q))" :f)) "q's arity is not known")
 (assert (= || (bits-of "(defn f [x] (identity x))" :f)) "identity's arity is")
+(assert (= || (bits-of "(defn f [] (*stdout*))" :f)) "so is a stdlib parameter's")
 (assert (= |:error| (bits-of "(defn f [x] [1 ...x])" :f)))
 (assert (= |:error| (bits-of "(defn g [&named a] a) (defn f [] (g :a 1))" :f)))
 (assert (= |:error| (bits-of "(defn f [p] (parameterize ((p 1)) 2))" :f)))

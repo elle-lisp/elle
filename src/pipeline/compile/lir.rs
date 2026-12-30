@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-30
 //! Compile a file to frozen LIR, for the WASM backend and the dumps.
 //!
 //! src/pipeline/overview.md
@@ -89,13 +89,14 @@ fn compile_file_to_lir_inner(
     syntaxes.append(&mut own);
 
     // Expand all forms, splicing each include where it stands.
-    let (expanded_forms, meta, core_env) = cctx.with_macro_expansion(
+    let (expanded_forms, meta, core_env, calls) = cctx.with_macro_expansion(
         arena,
         Layer::Instance,
         unit,
         |macro_vm, mut expander, meta| {
             let expanded_forms = expander.expand_forms(syntaxes, symbols, macro_vm)?;
-            Ok::<_, crate::error::LError>((expanded_forms, meta, expander.core_env.clone()))
+            let calls = expander.take_macro_calls();
+            Ok::<_, crate::error::LError>((expanded_forms, meta, expander.core_env.clone(), calls))
         },
     )?;
 
@@ -120,6 +121,7 @@ fn compile_file_to_lir_inner(
     analyzer.set_immutable_by_default(effective_epoch >= 8);
     analyzer.set_unicode_generation(cctx.unicode_generation());
     analyzer.bind_primitives(&meta);
+    analyzer.set_macro_calls(calls);
     if !core_env.is_empty() {
         analyzer.bind_compile_time_env(&core_env, true);
     }

@@ -1,5 +1,5 @@
-(elle/epoch 22)
-; audited: 2026-12-29
+(elle/epoch 23)
+; audited: 2026-12-30
 ; The runner's charge ledger, part 5 of 5: the objects each file's second run in-process leaves live in the runner's heap.
 (producer "elle test")
 ["tests/impl/check-shrink-regions.lisp" :objects 0]
@@ -15,6 +15,7 @@
 ["tests/impl/string-index-linear.lisp" :objects 0]
 ["tests/impl/string-walk-linear.lisp" :objects 0]
 ["tests/lang/assert.lisp" :objects 0]
+["tests/lang/arguments.lisp" :objects 0]
 ["tests/lang/break-clusters.lisp" :objects 0]
 ["tests/lang/break-ranges.lisp" :objects 0]
 ["tests/lang/leek-stale.lisp" :objects 0]
@@ -22,6 +23,7 @@
 ["tests/lang/leek-taken.lisp" :objects 0]
 ["tests/lang/leek-unreached.lisp" :objects 0]
 ["tests/lang/pass-capture.lisp" :objects 0]
+["tests/lang/port-pty.lisp" :objects 0]
 ["tests/lang/port-read-arrived.lisp" :objects 0]
 ["tests/lang/port-tty.lisp" :objects 0]
 ["tests/lang/reverse-string.lisp" :objects 0]
@@ -127,3 +129,4 @@
 ["tests/lang/foreign-text.lisp" :objects 0]
 ["tests/lang/foreign-wire.lisp" :objects 0]
 ["tests/lang/caps-fs-calls.lisp" :objects 0]
+["tests/lang/syntax-text.lisp" :objects 0]

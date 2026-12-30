@@ -1,6 +1,6 @@
 # Agent-First Test Runner
 
-<!-- audited: 2026-12-24 -->
+<!-- audited: 2026-12-30 -->
 
 How a run executes: each file compiled, isolated, gated, run on every tier its
 build carries, and recorded honestly.
@@ -104,11 +104,12 @@ file's single result (atomic). Under the per-form `compile/barrier-module`, a
 
 Each form (a single-form file's one form, or a multi-form file as one
 whole-file form) is referenced by its file and index, and deduped across runs by
-a hash of its **syntax**. The human label is scavenged from the form's syntax —
-the message string of its first `assert`, falling back to leading symbols — so
-the author writes nothing. If a form holds several `assert`s, the first to fail
-aborts that form, attributed precisely because the caught `:failed-assertion`
-signal carries the message and span.
+the hash of [the text that names it](test-corpus.md). The human label is
+scavenged from the form's syntax, as the message string of its first `assert`,
+so the author writes nothing. A form with no such message has an empty label. If
+a form holds several `assert`s, the first to fail aborts that form, attributed
+precisely because the caught `:failed-assertion` signal carries the message and
+span.
 
 ### Isolation: tests run in worker threads
 

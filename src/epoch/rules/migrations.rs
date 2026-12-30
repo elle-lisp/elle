@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-30
 //! Every registered migration, ordered by epoch: the data one epoch bump adds.
 //!
 //! docs/epochs.md
@@ -209,6 +209,13 @@ static LATER: &[Migration] = &[
             name: "comment-char",
             summary: "a comment's leading run of # becomes the same run of ;",
         }],
+    },
+    Migration {
+        epoch: 23,
+        summary: "the parameter *arguments* holds the program's arguments, and \
+                  sys/args goes: a read of the parameter is not :ambient",
+        rules: &[rename("sys/args", "*arguments*")],
+        lexical: &[],
     },
 ];
 

@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-30
 //! Expands one macro call by running its transformer closure on the VM and
 //! deep-copying the result back to owned `Syntax`.
 //!
@@ -143,6 +143,7 @@ impl Expander {
         vm: &mut VM,
     ) -> LResult<()> {
         let span = call_site.span;
+        self.macro_calls.note(span, &macro_def.name);
 
         // --- Phase 1: Get or compile the transformer closure ---
         let transformer: Value = self.ensure_transformer(macro_def, &span, symbols, vm)?;

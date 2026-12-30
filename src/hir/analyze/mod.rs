@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-30
 //! The analyzer's state, and the entry points that turn expanded Syntax into HIR.
 //!
 //! src/hir/analyze/overview.md
@@ -243,6 +243,9 @@ pub struct Analyzer<'a> {
     /// Where the form being dispatched stands, which decides whether a
     /// `def` binds (`placement.rs`).
     standing: placement::Standing,
+    /// The macro calls the expander rewrote, by which a placement error names
+    /// the form the author wrote. Empty for a tree nothing expanded.
+    macro_calls: crate::syntax::MacroCalls,
     /// The bindings a `letrec` or a pattern `def` created for its pattern's
     /// leaves. When set, `analyze_destructure_pattern` uses these instead of
     /// `lookup_in_current_scope`, so each leaf is the binding the form made.
@@ -347,6 +350,7 @@ impl<'a> Analyzer<'a> {
             next_block_id: 0,
             fn_depth: 0,
             standing: placement::Standing::default(),
+            macro_calls: crate::syntax::MacroCalls::default(),
             pre_bindings: HashMap::new(),
             primitive_values: HashMap::new(),
             current_param_bounds: HashMap::new(),

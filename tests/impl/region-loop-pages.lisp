@@ -1,35 +1,36 @@
-(elle/epoch 15)
-# audited: 2026-10-20
-# A loop that allocates nothing claims no region page per iteration, spelled through the wrappers or through intrinsics.
-# docs/regions/performance.md
-# docs/testing.md
-#
-# The counter-factual: with the graft off, every (< i n) and (+ i 1) is a call
-# into a variadic wrapper, and each call builds its rest list and its letrec
-# closure in regions of their own. The counting loops then claim two pages per
-# iteration, the CRC-32 step eighteen and the struct scan three, and the loop
-# over the wrappers takes about eighteen times the loop over the intrinsics.
-# With the graft, every loop reads 0 pages, and the ratio reads about 1: the
-# graft writes the counter in place of each wrapper's parameter, so the two
-# loops compile alike.
-#
-# Each page subject is a run-block of b iterations, read on the page gauge.
-# The gauge is deterministic, so a reading is exact, and the ledger in
-# tests/ledger/region-loop-pages.lisp pins it. The time subject is the best-of
-# ratio of the wrapper loop over the intrinsic loop, on the thread's CPU clock.
-#
-# The trap: a run-block's bound arrives through a closure call, so nothing
-# proves it an int. Each run-block guards it first, as the instrument's own
-# run-blocks do, and the guard proves what the loop reads. One subject hides
-# its bound in an array on purpose, so its wrapper keeps the guards a proven
-# operand would have dropped.
+(elle/epoch 22)
+; audited: 2026-12-30
+; A loop that allocates nothing claims no region page per iteration, spelled through the wrappers or through intrinsics.
+; docs/regions/performance.md
+; docs/testing.md
+;
+; The counter-factual: with the graft off, every (< i n) and (+ i 1) is a call
+; into a variadic wrapper, and each call builds its rest list and its letrec
+; closure in regions of their own. The counting loops then claim two pages per
+; iteration, the CRC-32 step eighteen and the struct scan three, and the loop
+; over the wrappers takes about eighteen times the loop over the intrinsics.
+; With the graft, every loop reads 0 pages, and the ratio reads about 1: the
+; graft writes the counter in place of each wrapper's parameter, so the two
+; loops compile alike.
+;
+; Each page subject is a run-block of b iterations, read on the page gauge.
+; The gauge is deterministic, so a reading is exact, and the ledger in
+; tests/ledger/region-loop-pages.lisp pins it. The time subject is the best-of
+; ratio of the wrapper loop over the intrinsic loop, on the thread's CPU clock.
+;
+; The trap: a run-block's bound arrives through a closure call, so nothing
+; proves it an int. Each run-block guards it first, as the instrument's own
+; run-blocks do, and the guard proves what the loop reads. One subject takes
+; its bound from an `or` with an `opaque` value, so its wrapper keeps the guards
+; a proven operand would have dropped.
 
 (def r ((import "std/ratchet")))
+(include-file "opaque/value.lisp")
 
 (defn page-rate [subject run-block]
   (r:drive subject run-block :on [r:pages] :block 400 :min 6))
 
-# ── the control: intrinsics ─────────────────────────────────────────
+; ── the control: intrinsics ─────────────────────────────────────────
 
 (defn count-ops [b]
   "b iterations over %lt and %add, which a wrapper loop must cost no more than."
@@ -40,7 +41,7 @@
 
 (page-rate "counting over %-ops" count-ops)
 
-# ── the issue's shapes: a counting loop over the wrappers ───────────
+; ── the issue's shapes: a counting loop over the wrappers ───────────
 
 (defn count-wrappers [b]
   "b iterations over < and +, in the run-block itself."
@@ -63,19 +64,19 @@
 
 (page-rate "counting in a function" count-in-function)
 
-(def bounds @[0])
+; `opaque` claims a page where it is written, so it stands outside the window.
+(def hidden (opaque nil))
 
 (defn count-unproven [b]
-  "The bound read back out of an array, which nothing types."
+  "The bound behind a value no compile can know, so nothing types it."
   (when (%not (%int? b)) (error :b-not-int))
-  (put bounds 0 b)
-  (count-to (get bounds 0)))
+  (count-to (or hidden b)))
 
 (page-rate "counting over an unproven bound" count-unproven)
 
-# A loop over a binding declared outside the run-block: at the top level of a
-# direct run that binding is module scope, and under the runner it is a cell
-# the run-block captures.
+; A loop over a binding declared outside the run-block: at the top level of a
+; direct run that binding is module scope, and under the runner it is a cell
+; the run-block captures.
 (var cell 0)
 
 (defn count-cell [b]
@@ -86,7 +87,7 @@
 
 (page-rate "counting over a captured cell" count-cell)
 
-# ── bit operations ──────────────────────────────────────────────────
+; ── bit operations ──────────────────────────────────────────────────
 
 (defn crc-step [crc byte]
   "One CRC-32 step: fold byte into crc and run its eight bit rounds."
@@ -112,7 +113,7 @@
 
 (page-rate "a CRC-32 step per iteration" crc-run)
 
-# ── reads of structs held in a mutable array ────────────────────────
+; ── reads of structs held in a mutable array ────────────────────────
 
 (def frames @[])
 (var j 0)
@@ -134,7 +135,7 @@
 
 (page-rate "a struct read per iteration" scan)
 
-# ── the time a wrapper loop takes against the intrinsic one ─────────
+; ── the time a wrapper loop takes against the intrinsic one ─────────
 
 (def n 1000000)
 
@@ -144,7 +145,7 @@
 (defn over-ops []
   (count-ops n))
 
-# Warm both so neither timing pays a first call.
+; Warm both so neither timing pays a first call.
 (over-wrappers)
 (over-ops)
 

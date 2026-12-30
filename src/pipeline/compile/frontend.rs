@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-30
 //! The file front end: source text or read forms to regularized HIR, shared by every file entry point but `compile_file_to_lir`.
 //!
 //! src/pipeline/overview.md
@@ -192,6 +192,7 @@ fn compile_syntaxes_frontend_xform_inner(
     analyzer.set_immutable_by_default(effective_epoch >= 8);
     analyzer.set_unicode_generation(cctx.unicode_generation());
     analyzer.bind_primitives(&meta);
+    analyzer.set_macro_calls(expander.take_macro_calls());
     if !expander.core_env.is_empty() {
         analyzer.bind_compile_time_env(&expander.core_env, true);
     }

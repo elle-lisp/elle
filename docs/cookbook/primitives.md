@@ -1,6 +1,6 @@
 # Adding a New Primitive Function
 
-<!-- audited: 2026-12-20 -->
+<!-- audited: 2026-12-30 -->
 
 A primitive is a Rust function callable from Elle, declared in its module's `primitive!` table.
 
@@ -108,11 +108,14 @@ Add the module's table to `ALL_TABLES` in
 [registration.rs](../../src/primitives/registration.rs):
 
 ```rust
-pub(crate) static ALL_TABLES: &[&[PrimitiveDef]] = &[
+static ALL_TABLES: &[&[PrimitiveDef]] = &[
     // ... existing entries ...
     my_module::PRIMITIVES,
 ];
 ```
+
+A table that needs libffi goes in `ffi_tables()` in the same file, which a
+build without the `ffi` feature leaves empty.
 
 And declare the module in [mod.rs](../../src/primitives/mod.rs):
 
@@ -122,13 +125,17 @@ pub mod my_module;
 
 ### How it works
 
-`register_primitives` in
-[registration.rs](../../src/primitives/registration.rs) walks `ALL_TABLES`.
-For each `PrimitiveDef` and each of its aliases, it interns the name into the
-instance's symbol table and records the native-fn value, signal, arity, region
-effect and return type in `PrimitiveMeta`. It also records the doc entry that
-`(doc name)` prints. A native-fn value is an immediate whose payload is the
-definition's `prim_id`.
+`canonical_defs` in
+[registration.rs](../../src/primitives/registration.rs) answers each definition
+of `ALL_TABLES`, then each of `ffi_tables()`. It is the only way to read the
+tables outside that file, so `compile/primitives`, `(help)` and the lint rules
+name every primitive that the build registers.
+
+`register_primitives` walks `canonical_defs`. For each `PrimitiveDef` and each
+of its aliases, it interns the name into the instance's symbol table and records
+the native-fn value, signal, arity, region effect and return type in
+`PrimitiveMeta`. It also records the doc entry that `(doc name)` prints. A
+native-fn value is an immediate whose payload is the definition's `prim_id`.
 
 ### Key types
 

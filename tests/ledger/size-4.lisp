@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-11-26
+; audited: 2026-12-30
 ; The size ledger of tests/ratchet/size.lisp, part 4: each source over the cap at its 500-token bucket.
 (producer "tests/ratchet/size.lisp")
 ["src/primitives/net.rs" :tokens 3000]
@@ -20,7 +20,6 @@
 ["src/reader/syntax_tests/parsing.rs" :tokens 3000]
 ["src/rewrite/run/edits/flatten.rs" :tokens 3000]
 ["src/rewrite/run/edits.rs" :tokens 3500]
-["src/rewrite/run.rs" :tokens 3500]
 ["src/runtime.rs" :tokens 3000]
 ["src/runtime/tests/lifecycle.rs" :tokens 3000]
 ["src/runtime/tests/ownership/anode.rs" :tokens 3500]
@@ -41,7 +40,7 @@
 ["src/signals/tests.rs" :tokens 3000]
 ["src/syntax/convert.rs" :tokens 3500]
 ["src/syntax/expand/macro_expand.rs" :tokens 3500]
-["src/syntax/expand/mod.rs" :tokens 4000]
+["src/syntax/expand/mod.rs" :tokens 3500]
 ["src/syntax/expand/tests/expand.rs" :tokens 3000]
 ["src/syntax/node.rs" :tokens 3500]
 ["src/syntax/tests/mod.rs" :tokens 3000]
@@ -49,7 +48,7 @@
 ["src/test/exec.lisp" :tokens 4000]
 ["src/test/main.lisp" :tokens 4500]
 ["src/test/record.lisp" :tokens 5500]
-["src/test/store.lisp" :tokens 4000]
+["src/test/store.lisp" :tokens 3500]
 ["src/test/view.lisp" :tokens 3500]
 ["src/value/arena/mutate.rs" :tokens 5000]
 ["src/value/arena.rs" :tokens 5500]

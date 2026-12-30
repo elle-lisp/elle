@@ -1,9 +1,9 @@
-(elle/epoch 20)
-# audited: 2026-12-01
-# A transformer reads a node's kind, children and span, rebuilds a node over new children, and fails the compile at a node.
-# docs/macros/syntax.md
+(elle/epoch 22)
+; audited: 2026-12-30
+; A transformer reads a node's kind, children and span, rebuilds a node over new children, and fails the compile at a node.
+; docs/macros/syntax.md
 
-# ── syntax/kind ──────────────────────────────────────────────────────
+; ── syntax/kind ──────────────────────────────────────────────────────
 
 (defmacro arg-kinds (& forms)
   (list 'quote (map syntax/kind forms)))
@@ -20,7 +20,7 @@
 (assert (= (child-kinds [(f) () [1] @[1] {:a 1} @{:a 1} |1| @|1| b[1] @b[1]])
            [:list :list :array :@array :struct :@struct :set :@set :bytes
             :@bytes]) "a compound's kind is the type its value has")
-(assert (= (child-kinds ['q `q ,q ,;q ;q])
+(assert (= (child-kinds ['q `q ,q ,...q ...q])
            [:quote :quasiquote :unquote :unquote-splicing :splice])
         "each quoting form has a kind of its own")
 
@@ -30,7 +30,7 @@
 (assert (= (syntax/kind (syntax/<-datum nil |1 2|)) :set)
         "a node syntax/<-datum builds has a kind")
 
-# ── syntax/children ──────────────────────────────────────────────────
+; ── syntax/children ──────────────────────────────────────────────────
 
 (defmacro child-count (form)
   (length (syntax/children form)))
@@ -55,7 +55,7 @@
 (assert (all-syntax? [1 "s" :k nil])
         "every child is a syntax object, an atom included")
 
-# ── syntax/rebuild ───────────────────────────────────────────────────
+; ── syntax/rebuild ───────────────────────────────────────────────────
 
 (defmacro backwards (form)
   (syntax/rebuild form (reverse (syntax/children form))))
@@ -75,16 +75,16 @@
      (syntax/span (syntax/rebuild form (syntax/children form)))))
 (assert (same-span? (f 1)) "a rebuilt node keeps its span")
 
-# The counter-factual: a rebuilt node without the argument's scopes would be
-# the template's own, and would not see the local binding at all.
+; The counter-factual: a rebuilt node without the argument's scopes would be
+; the template's own, and would not see the local binding at all.
 (defmacro same-atom (form)
   (syntax/rebuild form []))
 (let [shadowed :local]
   (assert (= (same-atom shadowed) :local)
           "a rebuilt node keeps its scopes, and resolves at the call site"))
 
-# The counter-factual: a plain child converted with the call site's scopes
-# would see the local inc, and answer :captured.
+; The counter-factual: a plain child converted with the call site's scopes
+; would see the local inc, and answer :captured.
 (defmacro call-inc (form)
   (syntax/rebuild form ['inc form]))
 (let [inc (fn [x] :captured)]
@@ -107,7 +107,7 @@
         "the children come in an array or a list")
 (assert (= (rebuild-error 'q []) :type-error) "the node is a syntax object")
 
-# ── syntax/span ──────────────────────────────────────────────────────
+; ── syntax/span ──────────────────────────────────────────────────────
 
 (def spanned
   (syntax/span (first (rest (compile/read-forms "x\n  (f y)" "<test>")))))
@@ -122,13 +122,13 @@
 (defmacro where (form)
   (let [s (syntax/span form)]
     [(get s :file) (get s :line)]))
-# The trap: the two calls must stand on one line, so keep the form short
-# enough that the formatter leaves it there.
+; The trap: the two calls must stand on one line, so keep the form short
+; enough that the formatter leaves it there.
 (def both [(where (f)) (meta/location)])
 (assert (= (first both) [(get (last both) :file) (get (last both) :line)])
         "syntax/span answers as meta/location does")
 
-# ── syntax/error ─────────────────────────────────────────────────────
+; ── syntax/error ─────────────────────────────────────────────────────
 
 (def named-src
   "(defmacro named [form]\n  (if (= (syntax/kind form) :symbol) form (syntax/error form \"wants a name\")))\n(named (f 1))")
@@ -160,7 +160,7 @@
 (assert (= (get (get (protect (syntax/error a-symbol :no)) 1) :error)
            :type-error) "the message is a string")
 
-# ── a plain value is no syntax object ────────────────────────────────
+; ── a plain value is no syntax object ────────────────────────────────
 
 (each op in [syntax/kind syntax/children syntax/span]
   (assert (= (get (get (protect (op 5)) 1) :error) :type-error)

@@ -1,6 +1,6 @@
 # Bindings
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-30 -->
 
 Bindings associate names with values. Elle provides several binding forms,
 each with different scope and mutability rules.
@@ -332,13 +332,14 @@ A `def` anywhere else is a compile error. That is a branch of `if`, `cond` or
 `when`, an `and` or `or` operand, an argument, a binding's value, or a `begin`
 that stands in one of those. A `def` there could be skipped, and a reader could
 not tell which binding a later read finds. The message names the form that
-holds the `def` and where that form stands. Write a `let` or a `block` there
-instead. A file that declares epoch 16 or earlier meets the same error, because
-no rule moves the `def` ([bodies](epochs/bodies.md)).
+holds the `def` and where that form stands. It names a macro call by the macro,
+so a `when` is a `when` and not the `if` it expands to. Write a `let` or a
+`block` there instead. A file that declares epoch 16 or earlier meets the same
+error, because no rule moves the `def` ([bodies](epochs/bodies.md)).
 
 ```lisp
 (assert (string/contains? (compile-error "(defn f [c] (when c (def x 1)) 2)")
-                          "a def binds only directly in a body"))
+                          "a def binds only directly in a body, and this one stands in the (when ...) form"))
 (assert (string/contains? (compile-error "(defn f [c] (and c (var x 1)))")
                           "a var binds only directly in a body"))
 (assert (string/contains? (compile-error "(def k (do (defn inner [] 1) (inner)))")

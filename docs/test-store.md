@@ -1,6 +1,6 @@
 # The test runner store
 
-<!-- audited: 2026-12-24 -->
+<!-- audited: 2026-12-30 -->
 
 Where `elle test` keeps a run, what every run and result records, and the
 queries that read them back.
@@ -16,7 +16,7 @@ a blob. The fix is not a different store — it is a **one-way authority arrow**
 The database is never authoritative. Two layers:
 
 - **The corpus is text, and lives in git.** A test is a *form*, identified by
-  the hash of its syntax. Durable forms are forms in `.lisp` files, exactly as
+  the hash of its text. Durable forms are forms in `.lisp` files, exactly as
   today — diffable, reviewable, distributed by `git clone`. This is the only
   source of truth, and it is plain text ([test-corpus](test-corpus.md)).
 - **The database is a local, derived index — the history.** It lives in the
@@ -63,7 +63,7 @@ from a CI job is [ci](analysis/ci.md).
 PATH names the foreign database, and its CAS is the `cas` directory beside it,
 as in every store. What merges follows what each table is keyed by:
 
-- `form` rows are keyed by syntax hash, so a form both stores hold is one row.
+- `form` rows are keyed by hash, so a form both stores hold is one row.
 - `run` rows append with their identity columns intact, so an imported row
   still names the commit, worktree, host and build it ran against.
 - `result`, `asset`, `measurement`, `gauge`, `compile_cost` and `changed_file`
@@ -264,12 +264,12 @@ CREATE TABLE changed_file (         -- working tree vs HEAD at run time
   run_id INT REFERENCES run(id), path TEXT, status TEXT, blob_hash TEXT);
 
 CREATE TABLE form (                 -- deduped across runs; the computer names it
-  hash TEXT PRIMARY KEY,            -- hash of the read Syntax (comments elided)
+  hash TEXT PRIMARY KEY,            -- hash of src (test-corpus.md)
   origin TEXT,                      -- a .lisp path (durable, in git), or ':adhoc'
   session TEXT,                     -- session id for ad-hoc forms; NULL for durable
   file TEXT, form_index INT, line INT, col INT,
-  label TEXT,                       -- derived: assert message / leading symbols
-  src TEXT,                         -- the form's syntax, rendered for display
+  label TEXT,                       -- derived: the first assert message, or empty
+  src TEXT, reads_back INT,         -- the text that names the form; 1 when it reads back as the form
   caps TEXT, touches TEXT, signal TEXT);   -- from compile/analyze (§ What analysis says about a form)
 
 CREATE TABLE result (               -- one row per (form × tier × run)
@@ -325,8 +325,8 @@ The runner creates `run`, `result`, `asset`, `measurement`, `gauge` and
 `result.max_rss_kb`, `result.residue_regions`, or the JIT or compile columns of `result`
 existed gains them by `ALTER TABLE`. One written before the code-state, fingerprint, key, pid, build,
 `wall_ms` or cost columns of `run` existed gains them the same way, with NULL
-for every run recorded until then, and `gauge` gains `heap`. `form` and
-`changed_file` are subsets:
+for every run recorded until then, `gauge` gains `heap`, and `form` gains
+`reads_back`. `form` and `changed_file` are subsets:
 
 - `form` is written without `line`, `col` and `session`: a form's location and
   an ad-hoc form's session id are deferred, and each reads NULL. The three

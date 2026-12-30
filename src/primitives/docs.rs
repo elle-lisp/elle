@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-30
 //! Built-in documentation for special forms and prelude macros, and the text `(help)` prints.
 //!
 //! docs/stdlib.md
@@ -240,15 +240,13 @@ pub fn help_text() -> String {
 
     let mut categories: BTreeMap<&str, Vec<(&str, &str)>> = BTreeMap::new();
 
-    for table in super::registration::ALL_TABLES {
-        for def in *table {
-            let cat = if def.category.is_empty() {
-                "core"
-            } else {
-                def.category
-            };
-            categories.entry(cat).or_default().push((def.name, def.doc));
-        }
+    for def in super::registration::canonical_defs() {
+        let cat = if def.category.is_empty() {
+            "core"
+        } else {
+            def.category
+        };
+        categories.entry(cat).or_default().push((def.name, def.doc));
     }
 
     let mut out = String::new();

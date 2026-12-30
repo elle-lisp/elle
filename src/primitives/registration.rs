@@ -1,4 +1,4 @@
-// audited: 2026-12-23
+// audited: 2026-12-30
 //! Primitive registration: the canonical table list, the name and id indexes
 //! over it, and the startup pass that installs every def into a VM.
 //!
@@ -16,12 +16,13 @@ use super::{
     stream, string, structs, subprocess, time, traits, types, unix, usage, watch,
 };
 
-/// All primitive tables. Each module exports a `static PRIMITIVES`
-/// array; this list is the single place that enumerates them.
+/// Every primitive table but the ones [`ffi_tables`] answers. Each module
+/// exports a `static PRIMITIVES` array; this list is the single place that
+/// enumerates them.
 ///
-/// Tables gated behind `ffi` are appended via `ffi_tables()` below
-/// because `static` arrays cannot contain conditional entries.
-pub(crate) static ALL_TABLES: &[&[PrimitiveDef]] = &[
+/// It is private, because a reader that walks it alone omits the libffi
+/// natives. Read the tables through [`canonical_defs`].
+static ALL_TABLES: &[&[PrimitiveDef]] = &[
     allocator::PRIMITIVES,
     arena::PRIMITIVES,
     arena::mappings::PRIMITIVES,

@@ -1,17 +1,18 @@
-(elle/epoch 12)
-## lib/cli.lisp — CLI argument parsing (pure Elle)
-##
-## Declarative argument parsing from a spec struct + argv list.
-## Supports flags, string options, count, append, rest, positionals,
-## defaults, subcommands, short/long forms, = syntax, -- separator,
-## choices validation, negatable flags, and auto-help.
-##
-## Usage:
-##   (def cli ((import "std/cli")))
-##   (def args (cli:parse {:name "app"
-##                           :args [{:name "verbose" :short "v" :action :flag}
-##                                  {:name "output" :long "output"}]}
-##                          (sys/args)))
+(elle/epoch 23)
+;; audited: 2026-12-30
+;; CLI argument parsing in pure Elle: a spec struct and an argv list, the program's name first, become a struct of values.
+;;
+;; Declarative argument parsing from a spec struct + argv list.
+;; Supports flags, string options, count, append, rest, positionals,
+;; defaults, subcommands, short/long forms, = syntax, -- separator,
+;; choices validation, negatable flags, and auto-help.
+;;
+;; Usage:
+;;   (def cli ((import "std/cli")))
+;;   (def args (cli:parse {:name "app"
+;;                           :args [{:name "verbose" :short "v" :action :flag}
+;;                                  {:name "output" :long "output"}]}
+;;                          (sys/argv)))
 
 (fn []
   (defn require-string [v key ctx]
@@ -25,7 +26,7 @@
               :message (string ":" key " must be a string, got " (type-of v))}))
     v)
 
-  ## ── Arg spec parsing ─────────────────────────────────────────────
+  ;; ── Arg spec parsing ─────────────────────────────────────────────
 
   (defn parse-arg-spec [spec]
     "Normalize an arg spec struct into internal form."
@@ -52,8 +53,9 @@
                                      :expected :keyword
                                      :got (type-of v)
                                      :param :action
-                                     :message (string ":action must be a keyword, got "
-                                     (type-of v))}))))
+                                     :message (string
+                                                ":action must be a keyword, got "
+                                                (type-of v))}))))
              default-val spec:default
              required? spec:required
              help-text (require-string spec:help "help" "cli/parse")
@@ -91,7 +93,7 @@
          :choices choices
          :negatable negatable?})))
 
-  ## ── Argv parsing engine ──────────────────────────────────────────
+  ;; ── Argv parsing engine ──────────────────────────────────────────
 
   (defn find-by-long [specs long-name]
     (find (fn [s] (= s:long long-name)) specs))
@@ -177,7 +179,7 @@
           (if past-sep
             (assign pi (handle-positional result pos-specs pi arg))
             (cond
-              (= arg "--") (assign past-sep true)  ## --long=value
+              (= arg "--") (assign past-sep true)  ;; --long=value
               (and (string/starts-with? arg "--") (string/contains? arg "="))
                 (let* [eq (string/find arg "=")
                        name (slice arg 2 eq)
@@ -189,7 +191,7 @@
                             :option (string "--" name)
                             :message (string "unknown option --" name)}))
                   (apply-action result spec:name spec:action value)
-                  (validate-choices spec value (string "--" name)))  ## --long
+                  (validate-choices spec value (string "--" name)))  ;; --long
               (string/starts-with? arg "--")
                 (let [name (slice arg 2 (length arg))]
                   (if (and (string/starts-with? name "no-")
@@ -216,7 +218,7 @@
                                       :reason :missing-value
                                       :option (string "--" name)
                                       :message (string "--" name
-                                      " requires a value")}))
+                                                 " requires a value")}))
                             (apply-action result spec:name spec:action (args i))
                             (validate-choices spec (args i) (string "--" name)))))))
               (and (string/starts-with? arg "-") (> (length arg) 1))
@@ -246,13 +248,13 @@
                                         :reason :missing-value
                                         :option (string "-" ch)
                                         :message (string "-" ch
-                                        " requires a value")}))
+                                                   " requires a value")}))
                               (apply-action result spec:name spec:action
-                              (args i))
+                                (args i))
                               (validate-choices spec (args i) (string "-" ch))))))
                     (assign ci (inc ci))))
               true (assign pi (handle-positional result pos-specs pi arg)))))
-        (assign i (inc i)))  ## Check required args
+        (assign i (inc i)))  ;; Check required args
       (each s in specs
         (when s:required
           (when (nil? (result (keyword s:name)))
@@ -262,7 +264,7 @@
                     :message (string "missing required argument: " s:name)}))))
       result))
 
-  ## ── Help formatting ────────────────────────────────────────────
+  ;; ── Help formatting ────────────────────────────────────────────
 
   (defn format-opt-left [spec]
     "Build the left column string for one option in help output."
@@ -270,13 +272,13 @@
       nil
       (let [short-part (if spec:short (string "-" spec:short) nil)
             long-part (cond
-                        (and spec:long spec:negatable) (string "--[no-]"
-                        spec:long)
+                        (and spec:long spec:negatable)
+                          (string "--[no-]" spec:long)
                         spec:long (string "--" spec:long)
                         true nil)
             combined (cond
-                       (and short-part long-part) (string short-part ", "
-                       long-part)
+                       (and short-part long-part)
+                         (string short-part ", " long-part)
                        short-part short-part
                        long-part (string "    " long-part)
                        true "")
@@ -350,7 +352,7 @@
     "Return formatted help string for a command spec."
     (format-help spec))
 
-  ## ── Auto-help detection ────────────────────────────────────────
+  ;; ── Auto-help detection ────────────────────────────────────────
 
   (defn check-auto-help [spec norm-args argv]
     "If argv contains --help/-h and no spec claims those, signal help."
@@ -366,7 +368,7 @@
                       :reason :help-requested
                       :message (format-help spec)})))))))
 
-  ## ── Subcommand support ───────────────────────────────────────────
+  ;; ── Subcommand support ───────────────────────────────────────────
 
   (defn parse-with-commands [spec argv]
     "Parse argv, handling subcommands if :commands is present."
@@ -392,7 +394,7 @@
                argc (length args-arr)]
           (def @i 0)
           (def @found nil)
-          (def @cmd-start nil)  ## Scan for subcommand name
+          (def @cmd-start nil)  ;; Scan for subcommand name
           (while (and (< i argc) (nil? found))
             (let [arg (args-arr i)]
               (if (and (not (string/starts-with? arg "-"))
@@ -400,7 +402,7 @@
                 (begin
                   (assign found arg)
                   (assign cmd-start (inc i)))
-                (assign i (inc i)))))  ## Parse parent args (everything before the subcommand)
+                (assign i (inc i)))))  ;; Parse parent args (everything before the subcommand)
           (let [parent-argv (->list (slice args-arr 0 i))]
             (each [k v] in (pairs (parse-argv norm-args parent-argv))
               (put result k v)))
@@ -416,7 +418,7 @@
                 (put result :command-args sub-result))))
           (freeze result)))))
 
-  ## ── Entry point ──────────────────────────────────────────────────
+  ;; ── Entry point ──────────────────────────────────────────────────
 
   (defn parse [spec argv]
     "Parse CLI arguments against a command spec. Returns struct of parsed values."
@@ -436,7 +438,7 @@
     (unless spec:name
       (error {:error :cli-error
               :reason :missing-name
-              :message "spec must have a :name key"}))  ## Skip argv[0] (program name)
+              :message "spec must have a :name key"}))  ;; Skip argv[0] (program name)
     (let [user-argv (if (> (length argv) 0) (rest argv) ())]
       (parse-with-commands spec (->list user-argv))))
 

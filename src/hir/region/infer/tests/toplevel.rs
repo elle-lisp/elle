@@ -1,4 +1,4 @@
-// audited: 2026-11-17
+// audited: 2026-12-30
 //! Pins where a cell the file's letrec mints is released: at its binding's last use, once, and never at the end of the file.
 //!
 //! docs/impl/region/cells.md
@@ -117,9 +117,9 @@ fn every_file_cell_is_released_once_before_the_file_ends() {
         "(def v (array 1 2 3)) (defn t [] (length v)) (t)",
         "(begin (def v (array 1 2 3)) (defn t [] (length v)) (t))",
         "(def @v (array 0)) (defn t [] (length v)) \
-         (when (sys/args) (assign v (array 1 2))) (t)",
+         (when (sys/argv) (assign v (array 1 2))) (t)",
         "(def @v (array 0)) (defn t [] (length v)) \
-         (when (sys/args) (assign v (array 1 2)) (t))",
+         (when (sys/argv) (assign v (array 1 2)) (t))",
         "(def @v (array 0)) (defn t [] (length v)) (def @k 0) \
          (while (%lt k 3) (assign v (array k)) (assign k (%add k 1))) (t)",
         "(def @v (array 0)) (defn t [] (length v)) (def @k 0) \
@@ -188,7 +188,7 @@ fn every_file_cell_is_released_once_before_the_file_ends() {
 #[test]
 fn a_def_of_an_if_is_released_before_the_file_ends() {
     let src = format!(
-        "(def c (sys/args)) (def v (if c (array 1) (array 2))) \
+        "(def c (sys/argv)) (def v (if c (array 1) (array 2))) \
          (length v){TRAILER}"
     );
     let (hir, arena, info) = pipeline(&src);

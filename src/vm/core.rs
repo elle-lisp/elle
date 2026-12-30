@@ -1,4 +1,4 @@
-// audited: 2026-11-26
+// audited: 2026-12-30
 //! The `VM` struct: the per-instance state a running program reaches.
 //!
 //! docs/impl/vm.md
@@ -227,7 +227,8 @@ pub struct VM {
     /// The program's own command-line arguments: everything after the source
     /// file, after `-`, or after `--`, or the arguments of the `elle test` and
     /// `elle semver` subcommands. Empty when none follow. Set with
-    /// `source_arg` before the program runs. Read by `sys/args`.
+    /// `source_arg` before the program runs. Each run binds `*arguments*` to
+    /// them, and `sys/argv` reads them.
     pub user_args: Vec<String>,
     /// The source argument: the script file path, `"-"` for stdin, `"<eval>"`
     /// for `--eval:` expressions with no file, `"<test>"` or `"<semver>"` for a

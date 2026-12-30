@@ -1,12 +1,24 @@
-// audited: 2026-11-12
-//! Dynamic parameters: the binding a call to a parameter reads, and the reference that call hands back.
+// audited: 2026-12-30
+//! Dynamic parameters: the binding a call to a parameter reads, the reference it hands back, and the frame that holds a run's arguments.
 //!
 //! docs/parameters.md
 //! docs/impl/region/generations.md
 
-use crate::value::Value;
+use crate::hir::region::RuntimeRegion;
+use crate::pipeline::CompileCtx;
+use crate::value::fiber::ParamDepth;
+use crate::value::{SymbolId, Value};
 
 use super::core::VM;
+
+/// The frame [`VM::bind_arguments`] pushed, which [`VM::unbind_arguments`]
+/// takes back.
+pub(super) struct BoundArguments {
+    /// The frames below it.
+    below: ParamDepth,
+    /// The region the list lives in, held by one reference for the run.
+    region: RuntimeRegion,
+}
 
 impl VM {
     /// Resolve a parameter's current value.
@@ -89,5 +101,35 @@ impl VM {
                 );
             }
         }
+    }
+
+    /// Bind `*arguments*` to this VM's `user_args`, for a run on the current
+    /// fiber. `None` when there are no arguments, because the parameter's own
+    /// default is the empty list, and when no stdlib defines the parameter.
+    pub(super) fn bind_arguments(&mut self, cctx: &CompileCtx) -> Option<BoundArguments> {
+        if self.user_args.is_empty() {
+            return None;
+        }
+        let (id, _) = cctx
+            .lookup_stdlib_value(SymbolId::of("*arguments*"))?
+            .as_parameter()?;
+        let below = self.fiber.param_depth();
+        let args = self.user_args.clone();
+        let heap = self.heap();
+        let region = heap.new_runtime_region();
+        let strings: Vec<Value> = args
+            .iter()
+            .map(|arg| crate::value::build::string(heap, arg, region))
+            .collect();
+        let list = crate::value::build::list(heap, strings, region);
+        self.fiber.param_frames.push(vec![(id, list)]);
+        Some(BoundArguments { below, region })
+    }
+
+    /// End the binding a run started with. A fiber that inherited the list
+    /// holds a reference of its own, so the list lives as long as it is read.
+    pub(super) fn unbind_arguments(&mut self, bound: BoundArguments) {
+        self.fiber.unwind_params(bound.below);
+        self.heap().decref_region(bound.region);
     }
 }

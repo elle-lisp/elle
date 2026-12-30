@@ -1,33 +1,31 @@
-// audited: 2026-12-01
+// audited: 2026-12-30
 //! Tests for the epoch 18 rule: a function that reads a later def is refused, in text and tree alike, and a macro call is not read.
 //!
 //! docs/epochs/bodies.md
 //! docs/bindings.md
 //!
 //! Each case runs the rule twice, over source text and over the syntax tree.
-//! The rule changes no form, so the text keeps the body as written, and only
-//! the notes and the tree's error differ between a refused body and one that
-//! stays.
+//! The rule changes no form. A body it refuses leaves the text with no change
+//! at all, and a body that stays changes in its epoch tag alone.
 
 use super::*;
 
-/// The notes `elle rewrite` makes over `body`, written at epoch 17, after it
-/// checks that the text keeps `body` as written.
+/// What `elle rewrite` answers for `body`, written at epoch 17.
+fn rewritten(body: &str) -> Rewritten {
+    rewrite_file_with_notes(&format!("(elle/epoch 17)\n{body}\n"), "<test>").unwrap()
+}
+
+/// The notes `elle rewrite` makes over `body`, which it leaves as written, old
+/// tag included.
 fn notes_left(body: &str) -> Vec<String> {
-    let source = format!("(elle/epoch 17)\n{body}\n");
-    let rewritten = rewrite_file_with_notes(&source, "<test>").unwrap();
-    let (text, _) = rewritten.change.expect("the epoch tag changes");
-    assert_eq!(
-        text,
-        format!("(elle/epoch {CURRENT_EPOCH})\n{body}\n"),
-        "the text rewrite"
-    );
+    let rewritten = rewritten(body);
+    assert_eq!(rewritten.change, None, "a file with a note does not change");
     rewritten.notes
 }
 
 /// Whether a note names a read of `name` at `line` and `col` of `body`.
 fn noted(notes: &[String], name: &str, line: usize, col: usize) -> bool {
-    // The rewritten file holds the epoch tag above the body.
+    // The file holds the epoch tag above the body.
     let at = format!("{}:{col}: ", line + 1);
     let read = format!("'{name}' is read before its def");
     notes
@@ -56,7 +54,14 @@ fn refused(body: &str, name: &str, line: usize, col: usize) {
 /// The rule sees no forward read in `body`, written at epoch 17, so it stays
 /// as written through both, with no note.
 fn stays(body: &str) {
-    assert!(notes_left(body).is_empty(), "no note for {body}");
+    let rewritten = rewritten(body);
+    assert!(rewritten.notes.is_empty(), "no note for {body}");
+    let (text, _) = rewritten.change.expect("the epoch tag changes");
+    assert_eq!(
+        text,
+        format!("(elle/epoch {CURRENT_EPOCH})\n{body}\n"),
+        "the text rewrite"
+    );
     assert_eq!(
         migrated_from(17, body).unwrap(),
         migrated_from(CURRENT_EPOCH, body).unwrap(),
@@ -127,12 +132,48 @@ fn a_var_that_binds_a_pattern_defines_each_name() {
 
 #[test]
 fn a_note_below_a_shebang_line_names_the_line_the_file_holds() {
-    // The shebang line, the new tag, then the body, so the read of `g`
-    // stands at 3:16 of the rewritten file.
+    // The shebang line, the tag, then the body, so the read of `g` stands at
+    // 3:16 of the file.
     let source =
         "#!/usr/bin/env elle\n(elle/epoch 17)\n(def f (fn [] (g))) (def g (fn [] 1)) (f)\n";
     let notes = rewrite_file_with_notes(source, "<test>").unwrap().notes;
     assert!(notes.iter().any(|n| n.starts_with("3:16: ")), "{notes:?}");
+}
+
+// The counter-factual took the notes from the rewritten text, where each
+// earlier edit has moved what follows it.
+#[test]
+fn a_note_names_the_place_in_the_file_as_written() {
+    // The rename to syntax/->datum lengthens the line before the read.
+    refused(
+        "(def f (fn [] [syntax->datum g])) (def g 1) (f)",
+        "g",
+        1,
+        30,
+    );
+
+    // The fold moves each form below the head of the last function.
+    let module = "(elle/epoch 15)\n(def f (fn [] (g)))\n(def g (fn [] 1))\n(fn []\n  {:f f})\n";
+    let rewritten = rewrite_file_with_notes(module, "<test>").unwrap();
+    assert_eq!(rewritten.change, None);
+    assert!(
+        matches!(&rewritten.notes[..], [note] if note.starts_with("2:16: ")),
+        "{:?}",
+        rewritten.notes
+    );
+}
+
+// The counter-factual made no edit to such a file, so it answered no note.
+#[test]
+fn a_file_read_from_an_epoch_it_does_not_declare_is_refused_too() {
+    let source = "(def f (fn [] (g)))\n(def g (fn [] 1))\n(f)\n";
+    let rewritten = rewrite_file_from(source, "<test>", Some(17)).unwrap();
+    assert_eq!(rewritten.change, None);
+    assert!(
+        matches!(&rewritten.notes[..], [note] if note.starts_with("1:16: ")),
+        "{:?}",
+        rewritten.notes
+    );
 }
 
 #[test]
