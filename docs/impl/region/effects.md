@@ -1,6 +1,6 @@
 # Native region effects: declared, not guessed
 
-<!-- audited: 2026-12-29 -->
+<!-- audited: 2026-12-30 -->
 
 How each primitive declares its region behavior, and what each `RegionEffect`
 variant claims.
@@ -329,7 +329,7 @@ Every primitive declares its region behavior in its `PrimitiveDef` as a
   `Mixed` operationally (full clique, no oracle check) — the distinction
   is epistemic: `Unknown` is the declaration work queue, while `Mixed` is
   settled and should not be revisited expecting a free upgrade. Over the
-  canonical tables (`registration::ALL_TABLES`) that queue is empty, and a
+  canonical tables (`registration::canonical_defs`) that queue is empty, and a
   test holds it empty — a new primitive that omits `effect:` inherits the
   clique by silence, so the omission fails the build
   (`every_primitive_declares_an_examined_region_effect`).
