@@ -1,6 +1,6 @@
 # Driving the test runner
 
-<!-- audited: 2026-12-12 -->
+<!-- audited: 2026-12-30 -->
 
 Why `elle test` exists, the command line it offers, what it refuses to
 offer, and what is still design.
@@ -306,6 +306,3 @@ from ([test-store](test-store.md)).
   runtime guard.
 - Whether `:gated` is a registered signal bit or a plain user keyword. The
   answer changes the signal profile of any function that uses the loud gate.
-- `form.hash` over read Syntax with comments elided is the default; confirm the
-  Syntax representation actually drops comment trivia (or strip it explicitly
-  before hashing).
