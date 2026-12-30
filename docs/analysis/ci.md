@@ -123,7 +123,7 @@ in series.
 So each platform splits them: a Smoke job for the corpus, a Rust Tests job for
 `cargo test`. The two jobs run at the same time, and the platform costs the
 slower of the pair instead of the sum. The split spends runner minutes to cut
-the wall clock, which is the trade the merge gate cares about.
+the wall clock.
 
 The corpus splits again into three jobs. `doctest`, `smoke-lang`, `embedding`
 and `semver-check` need `elle` alone, so the `elle` job builds no rig. Every
@@ -172,16 +172,16 @@ Every job that drives the Makefile builds `--release` and runs its binaries
 from `target/release`, on every platform: `elle` and `elle-rig`, or a variant's
 own ([bins](../../bins/overview.md)). The Makefile picks that under
 `ifdef GITHUB_ACTIONS`, which is set on all GitHub runners, so the macOS and
-AArch64 Smoke jobs are release runs exactly as the x86_64 ones are.
+AArch64 Smoke jobs are release runs, as the x86_64 ones are.
 
 The Rust Tests jobs build the `ci` profile on every platform, and `make test`
 builds it too. The profile is the dev profile with the workspace crates at
 `opt-level = 2`. Most of the Rust suite's time goes to the `elle` processes its
 tests start, and each one at `opt-level = 0` runs about ten times slower. The
-profile keeps debug assertions, so the region checks still run. No `ci` build
-carries a boot image. The shared helpers boot from a cache of the test binary's
-own ([the helpers](../../tests/common/overview.md)). Each process a test starts
-reads the warm cache under the runner's `HOME` ([config](../config.md)).
+profile keeps debug assertions, so the region checks still run. Each process
+a test starts reads its boot image from the warm cache under the runner's `HOME`
+([config](../config.md)), and a test runtime from
+[a cache of its own](../../tests/common/overview.md).
 
 A release `make elle` embeds a boot image in the binaries it builds, so every
 corpus job's `elle` and `elle-rig` hydrate it at every start that does not
@@ -251,9 +251,9 @@ without notice. A constant chosen for one runner over-subscribes another.
 
 Over-subscription does not fail the corpus, it stretches it. Every file still
 passes its assertions, and the ones nearest the per-file budget get killed on
-the way out. That failure is a `timeout` row that names the budget, which
-reads as a flaky runner rather than as a job count that never fit. `JOBS`
-remains an override for a job that needs a different number.
+the way out. That failure is a `timeout` row that names the budget, and it
+reads as a flaky runner. `JOBS` remains an override for a job that needs a
+different number.
 
 Outside CI the default stays the constant 16. A development box is not sized by
 the runner, and its owner can pass `JOBS=`.
