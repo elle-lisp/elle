@@ -45,17 +45,18 @@ fn with_peer<T: Send>(
     with_peer_on(setup, pty, source, peer)
 }
 
-/// Run as `with_peer` does, in the `Runtime` that `boot` answers.
+/// Run as `with_peer` does, in the `Runtime` that `boot` answers. The boot ends
+/// before the peer starts, so it costs the peer none of its wait.
 fn with_peer_on<T: Send>(
     boot: impl FnOnce() -> Runtime,
     pty: &Pty,
     source: &str,
     peer: impl FnOnce(Peer) -> T + Send,
 ) -> (Result<(), String>, T) {
+    let mut rt = boot();
     let at_master = pty.peer();
     std::thread::scope(|s| {
         let user = s.spawn(move || peer(at_master));
-        let mut rt = boot();
         let ran = run(&mut rt, pty, source);
         (ran, user.join().expect("the peer thread"))
     })
