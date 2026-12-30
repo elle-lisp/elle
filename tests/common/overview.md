@@ -1,11 +1,11 @@
 # Shared test helpers
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-29 -->
 
 One copy of each helper the Rust tests share, so that no test file keeps a
 variant of its own.
 
-The helpers fall into five kinds:
+The helpers fall into these kinds:
 
 - an eval over a fresh `Runtime`, with or without the standard library,
   scheduled or not
@@ -18,6 +18,21 @@ The helpers fall into five kinds:
 
 The test harness runs the tests, each test file defines its own cases, and
 [tests/fixtures](../fixtures) holds the static files the tests read.
+
+## Where a test runtime boots from
+
+A test binary carries no embedded boot image, so its runtimes hydrate from a
+warm cache ([booting from an image](../../docs/impl/image/boot.md)). A cache
+directory holds one image. In the process-wide directory, each child `elle` a
+test starts evicts the test binary's image. A process that has declared a
+signal cannot store another, so every later boot in it compiles the standard
+library.
+
+So [boot.rs](boot.rs) gives each test binary a directory of its own under
+cargo's `target/tmp`. The first helper to boot stores the image there, before
+any helper runs a program. `setup`, `eval_source`, `eval_source_unscheduled` and
+`eval_reuse` all boot from it. `Runtime::new()` reads the process-wide
+directory, so call `setup()` in a test unless the constructor is its subject.
 
 ## Where a helper is described
 

@@ -1,6 +1,6 @@
 # CI and Triage
 
-<!-- audited: 2026-12-04 -->
+<!-- audited: 2026-12-29 -->
 
 CI structure and failure diagnosis.
 
@@ -178,9 +178,10 @@ The Rust Tests jobs build the `ci` profile on every platform, and `make test`
 builds it too. The profile is the dev profile with the workspace crates at
 `opt-level = 2`. Most of the Rust suite's time goes to the `elle` processes its
 tests start, and each one at `opt-level = 0` runs about ten times slower. The
-profile keeps debug assertions, so the region checks still run. Each test
-runtime and each process it starts reads its boot image from the warm cache
-under the runner's `HOME` ([config](../config.md)).
+profile keeps debug assertions, so the region checks still run. No `ci` build
+carries a boot image. The shared helpers boot from a cache of the test binary's
+own ([the helpers](../../tests/common/overview.md)). Each process a test starts
+reads the warm cache under the runner's `HOME` ([config](../config.md)).
 
 A release `make elle` embeds a boot image in the binaries it builds, so every
 corpus job's `elle` and `elle-rig` hydrate it at every start that does not
