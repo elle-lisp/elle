@@ -1,6 +1,6 @@
 # Files
 
-<!-- audited: 2026-12-15 -->
+<!-- audited: 2026-12-29 -->
 
 The `file/` functions move contents through ports; the metadata calls and `path/` probes run off the scheduler thread.
 
@@ -9,13 +9,15 @@ The `file/` functions move contents through ports; the metadata calls and `path/
 
 ## Contents move through ports
 
-`file/read`, `file/lines`, `file/write`, `file/append` and `file/copy` are
-standard library functions. Each opens a port on its file, moves the contents
-with the port calls, and closes the port whether it succeeds or fails:
+`file/read`, `file/read-bytes`, `file/lines`, `file/write`, `file/append` and
+`file/copy` are standard library functions. Each opens a port on its file,
+moves the contents with the port calls, and closes the port whether it succeeds
+or fails:
 
 | Call | Port calls | Answers |
 |------|------------|---------|
 | `file/read` | `port/open :read`, `port/read-all` | the text |
+| `file/read-bytes` | `port/open-bytes :read`, `port/read-all` | the contents, as [bytes](../bytes.md) |
 | `file/lines` | `port/open :read`, `port/read-line` to the end | a list of the lines, without their newlines |
 | `file/write` | `port/open :write`, `port/write` | `true` |
 | `file/append` | `port/open :append`, `port/write` | `true` |
@@ -31,8 +33,9 @@ setuid, setgid and sticky bits stay behind, as `cp` without `-p` leaves them.
 
 The errors are the port calls' own. An open that fails raises `:io-error`, and
 its `:path` names the file the open failed on. Text that is not UTF-8 raises
-`:encoding-error`. A denied capability stops the call at its open, so the
-denial names `port/open`, or `port/open-bytes` for a copy.
+`:encoding-error`, except from `file/read-bytes` and `file/copy`, which decode
+nothing. A denied capability stops the call at its open, so the denial names
+`port/open`, or `port/open-bytes` for those two.
 
 ```lisp
 (with-temp-dir dir
@@ -47,6 +50,7 @@ denial names `port/open`, or `port/open-bytes` for a copy.
                0o640)
             "the copy takes the source's permission bits")
     (assert (= (file/lines log) (list "one" "two")))
+    (assert (= (file/read-bytes log) (bytes "one\ntwo\n")))
     (let [[ok? err] (protect (file/read (path/join dir "missing")))]
       (assert (= (get err :error) :io-error))
       (assert (= (get err :path) (path/join dir "missing"))))
