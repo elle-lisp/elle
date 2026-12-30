@@ -1,6 +1,6 @@
 # Epochs
 
-<!-- audited: 2026-12-21 -->
+<!-- audited: 2026-12-30 -->
 
 Epochs are Elle's mechanism for making breaking changes to the language while
 preserving backwards compatibility. Each epoch is a numbered version of the
@@ -243,7 +243,8 @@ rewritten in place alongside the tree rules.
 
 **Options:**
 - `--check` — Report files that need changes (exit 1 if any). Does not modify files.
-- `--dry-run` — Show what would change without writing.
+- `--dry-run` — Show what would change without writing. Exits 0 unless a form
+  needs its author.
 - `--list-rules` — Print every migration rule, tree rules and lexical changes
   alike, under the epoch that adds it and that epoch's summary.
 - `--from N` — Read a file that declares no epoch as epoch N. The rewritten
@@ -267,8 +268,14 @@ elle rewrite --check tests/*.lisp
 ```
 
 After rewriting, the file's `(elle/epoch N)` tag is updated to the current epoch.
-Files without an epoch tag get one added. A form a rule leaves for its author
-is named on standard error, by file, line and column.
+Files without an epoch tag get one added.
+
+A rule may find a form that only the author can change, as `DefsBeforeReads`
+does. `elle rewrite` then leaves the whole file as it stands, its old tag
+included, because that tag records the epoch the author wrote the file for. It
+names each such form on standard error, by the file, line and column the file
+holds, and exits 1, under `--check` and `--dry-run` too. The other files of the
+command are still rewritten. Fix each named form, then run `elle rewrite` again.
 
 A `.md` file is a program of its `lisp` fences, and `elle rewrite` rewrites the
 code inside them alone. The prose stays as it is, and the document is never
