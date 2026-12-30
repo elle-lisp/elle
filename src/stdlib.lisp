@@ -2014,8 +2014,15 @@
 (defn file/read [path]
   "Read the file at path and answer its text. Raises :io-error, whose :path
    names the file, when it cannot open it, and :encoding-error for text that
-   is not UTF-8."
+   is not UTF-8. file/read-bytes reads a file that is not text."
   (with p (port/open (file-string "file/read" path) :read) port/close
+    (port/read-all p)))
+
+(defn file/read-bytes [path]
+  "Read the file at path and answer its contents as immutable bytes, decoding
+   nothing. Raises :io-error, whose :path names the file, when it cannot open
+   it."
+  (with p (port/open-bytes (file-string "file/read-bytes" path) :read) port/close
     (port/read-all p)))
 
 (defn file/lines [path]
@@ -3681,6 +3688,7 @@
    :eprint eprint
    :eprintln eprintln
    :file/read file/read
+   :file/read-bytes file/read-bytes
    :file/lines file/lines
    :file/write file/write
    :file/append file/append
