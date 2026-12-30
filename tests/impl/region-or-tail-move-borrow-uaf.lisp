@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-20
+; audited: 2026-12-30
 ; A borrowed value behind an (or borrowed fresh) phi, passed as a tail-call argument, is released once on either arm.
 ; docs/impl/region/rules.md
 ;
@@ -114,13 +114,15 @@
 ; ── subject D: the faithful protect + or shape (the real-world form) ──────
 ; `(protect (te (or state @{})))` wraps the body in a fiber closure that CAPTURES
 ; `state`; the fiber teardown cascade plus the callee's consume double-release the
-; captured struct. Reads back the mutation across repeated calls.
+; captured struct. Reads back the mutation across repeated calls. The table comes
+; through `opaque`: a table is truthy, so a fold that types `state` from a call
+; with a literal `@{}` may reduce the `or` to `state`, and leave no phi.
 (defn te (state)
   (put state :x 42)
   nil)
 (defn execute (state)
   (protect (te (or state @{}))))
-(def shared @{})
+(def shared (opaque @{}))
 (var m 0)
 (while (%lt m 200)
   (execute shared)
