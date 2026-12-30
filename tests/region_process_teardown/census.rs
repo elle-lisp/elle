@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-29
 //! The gates on the post-teardown residue: what one run may leave behind.
 //!
 //! docs/impl/region/rules.md
@@ -131,6 +131,35 @@ fn teardown_leaves_no_residue() {
              never dropped",
         );
     }
+}
+
+/// Teardown frees a callback the program never freed. The VM holds it from Rust,
+/// where the RC sweep cannot see it.
+///
+/// The counter-factual: teardown runs the sweep with the callback still in the
+/// store. The closure's region then carries a reference no survivor explains.
+#[cfg(feature = "ffi")]
+#[test]
+fn teardown_frees_a_callback_the_program_kept() {
+    let src = "(def sig (ffi/signature :int []))
+               (defn module []
+                 (def own (ffi/signature :int []))
+                 (defn bind [f] (ffi/callback own f))
+                 (fn [n] (let [state @{:n n}] (bind (fn [] state:n)))))
+               (def make (module))
+               (def kept (make 1))
+               (ffi/callback sig (fn [] 2))
+               nil";
+    let pinned = pinned_after_teardown(Runtime::from_source(), src);
+    assert!(
+        pinned.is_empty(),
+        "regions pinned from outside the region graph: {pinned:#?}"
+    );
+    assert_eq!(
+        residue_after_teardown(Runtime::from_source(), src, HandOff::Root),
+        0,
+        "an unfreed callback kept its closure past teardown"
+    );
 }
 
 /// How the host gives back the one owning reference a run hands it with the program

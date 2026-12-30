@@ -1,6 +1,6 @@
 # Escape analysis — the authoritative true-escape pass
 
-<!-- audited: 2026-11-17 -->
+<!-- audited: 2026-12-29 -->
 
 Escape analysis decides, once for every consumer, whether a value outlives the activation it was born in.
 
@@ -78,7 +78,7 @@ A value escapes its activation through any of four facets:
   - *yield/emit*: an `Emit` node's value is delivered to the resumer.
   - *terminal value*: the return facet (above).
   - *send*: `chan/send` declares `Sends{[1]}`, so its message crosses to the
-    receiving fiber.
+    receiving fiber. `ffi/callback` declares it for its closure, which C holds.
   - *install*: the fiber value installers (`fiber/resume`, `fiber/abort`,
     `fiber/cancel`, `fiber/emit`) declare `Delivers{[1]}`. The delivered value
     goes into another fiber's signal slot.

@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-29
 //! The process runtime: one compile-and-run lifecycle and one teardown sweep, shared by every entry path.
 //!
 //! docs/impl/region/rules.md
@@ -223,6 +223,9 @@ impl Runtime {
         // Rust where the RC sweep cannot see them; drop the pins first, so no
         // pin holds a region past the sweep (docs/impl/jit.md).
         self.core.vm().clear_code_pins();
+        // A callback the program never freed holds its closure the same way.
+        #[cfg(feature = "ffi")]
+        self.core.vm().ffi_mut().release_callbacks();
         // The default trait tables are `alloc_root`'d into this instance's root
         // region the RC sweep below releases; clear the heap's table so a later
         // read sees `NIL` instead of `Value`s pointing into the freed region.

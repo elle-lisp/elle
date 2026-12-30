@@ -1,6 +1,6 @@
 # Native region effects: declared, not guessed
 
-<!-- audited: 2026-12-20 -->
+<!-- audited: 2026-12-29 -->
 
 How each primitive declares its region behavior, and what each `RegionEffect`
 variant claims.
@@ -61,28 +61,32 @@ Every primitive declares its region behavior in its `PrimitiveDef` as a
   store funnel (`push`/`put` and friends) are runtime-counted too — a
   funnel-storing native declares `Funnel`, below. This is *containment*:
   the stored value goes into a structure that stays within the caller's
-  ownership subtree, as `ffi/callback` stores a closure into a C function
-  pointer. So it is **not** a fiber-frontier crossing, and it seeds nothing
-  for the ownership forest.
-- **`Sends { args }`** — the listed arguments cross a **fiber boundary**:
-  they are handed to another fiber (`chan/send`'s message rides the channel
-  to the receiving fiber: by pointer while every half of the channel stays on
-  its thread, and as a parcel once one has left
-  ([channels](../send/channels.md))).
-  The store is **seam-counted**: the send body increfs the message's region
-  at runtime after a successful enqueue (`EscapeSite::ChanSend` in
-  `prim_chan_send`), so the solver records **no edge** — exactly as for
-  `Funnel` and `Delivers`. A compile-time edge cannot carry this reference,
-  because its incref is keyed on a region *pair* the solver must name. At a
-  real call site the channel is typically a module-level binding read as an
-  upvalue, so no pair exists and no incref is emitted. The message would then
-  ride the buffer on the sender's own references and be freed before the
-  receive ([region-chan-send-owned-param-uaf.lisp](../../../tests/impl/region-chan-send-owned-param-uaf.lisp)). The buffer
+  ownership subtree. So it is **not** a fiber-frontier crossing, and it seeds
+  nothing for the ownership forest. No primitive declares it.
+- **`Sends { args }`** — the listed arguments go to a holder **outside the
+  region system**, which may outlive the activation. `chan/send` hands its
+  message to another fiber: by pointer while every half of the channel stays
+  on its thread, and as a parcel once one has left
+  ([channels](../send/channels.md)). `ffi/callback` hands its closure to C.
+  The store is **seam-counted**: the body increfs the argument's region at
+  runtime once the handover succeeds, so the solver records **no edge** —
+  exactly as for `Funnel` and `Delivers`. A compile-time edge cannot carry
+  this reference, because its incref is keyed on a region *pair* the solver
+  must name. At a real call site the channel or the signature is typically an
+  upvalue, so no pair exists and no incref is emitted. The argument would then
+  be freed under its holder
+  ([a message](../../../tests/impl/region-chan-send-owned-param-uaf.lisp),
+  [a closure](../../../tests/impl/region-ffi-callback-closure-uaf.lisp)).
+
+  A callback retains its closure's reclamation root
+  (`EscapeSite::FfiCallback`), for the reason
+  [a submitted operation](../io/inflight.md) does. `ffi/callback-free` lowers
+  it, and teardown lowers it for a callback nobody freed.
+
+  A send retains the message's own region (`EscapeSite::ChanSend`). The buffer
   is **external** to the region system — no free-time cascade balances
-  anything stored in it — so the seam retain IS the message's reference. The
-  message is a genuinely-Shared (no-bounded-dominator) region, and
-  [ownership.md](ownership.md) prescribes how its incoming count is kept. The
-  send bumps it (the seam retain), and the **receive lowers it**: `chan/recv`,
+  anything stored in it — so the seam retain IS the message's reference, and
+  the **receive lowers it**: `chan/recv`,
   `chan/try-select` and `chan/wait-ready` each decref the message's region as
   it leaves the buffer (`release_received_message`). A parcel takes neither:
   its pages have left the sender's heap, and the attach's reference is the one
@@ -97,7 +101,7 @@ Every primitive declares its region behavior in its `PrimitiveDef` as a
   channel leaves the fiber and cannot be Owned, where a contained value
   stays inside the subtree. A heap result is fresh (`chan/send` returns a
   fresh `[:ok]`), so the oracle's result-side check is identical to
-  `Stores`. `chan/send` is the sole declarant. A local send that took the
+  `Stores`. A local send that took the
   call's move offer takes no seam retain, because the frame's reference is
   then the buffer's ([detach in place](../send/detach.md)).
 - **`Funnel`** — every argument store goes through the mutable-store

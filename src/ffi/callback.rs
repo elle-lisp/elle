@@ -1,7 +1,8 @@
-// audited: 2026-12-07
+// audited: 2026-12-29
 //! FFI callback trampolines.
 //!
-//! docs/ffi.md
+//! docs/ffi/callbacks.md
+//! docs/impl/region/effects.md
 //!
 //! Allows passing Elle closures as C function pointers to C APIs
 //! (for example qsort comparators, signal handlers, iteration callbacks).
@@ -28,9 +29,13 @@ use crate::ffi::call::prepare_cif;
 use crate::ffi::marshal::{read_value_from_buffer, write_value_to_buffer};
 use crate::ffi::types::{to_c_bool, CBool, CBool32, Signature, TypeDesc};
 use crate::value::{Closure, Value};
-use std::collections::HashMap;
+use std::cell::Cell;
 use std::ffi::c_void;
 use std::rc::Rc;
+
+mod store;
+use store::ClosureHold;
+pub(crate) use store::{ActiveCallback, CallbackStore};
 
 // ── Callback data ───────────────────────────────────────────────────
 
@@ -44,9 +49,8 @@ struct CallbackData {
     closure: Rc<Closure>,
     /// The closure VALUE `closure` was cloned out of, installed as the body's
     /// executing-closure register on each invocation (a self-recursive callback
-    /// resolves its self-reference to it). Live for the callback's lifetime:
-    /// `ffi/callback` declares a store of its closure argument, so the value's
-    /// region outlives the callback registration.
+    /// resolves its self-reference to it). Live for the callback's lifetime, by
+    /// the callback's `ClosureHold`.
     closure_value: Value,
     /// The signature describing C argument and return types.
     signature: Signature,
@@ -56,18 +60,8 @@ struct CallbackData {
     /// owned by this VM's FFI subsystem, so it never outlives the VM, and the VM
     /// drives the C call that re-enters it here.
     vm: *mut crate::vm::VM,
-}
-
-/// An active callback that keeps the libffi closure alive.
-///
-/// Stored in `FFISubsystem::callbacks` keyed by code pointer address.
-pub(crate) struct ActiveCallback {
-    /// The libffi closure (owns the trampoline code page).
-    _closure: libffi::middle::Closure<'static>,
-    /// The leaked userdata box (recovered on free).
-    userdata_ptr: *mut CallbackData,
-    /// The callable C function pointer address.
-    pub code_ptr: usize,
+    /// How many C frames are inside this callback's trampoline.
+    running: Cell<u32>,
 }
 
 // ── Trampoline ──────────────────────────────────────────────────────
@@ -91,6 +85,19 @@ unsafe extern "C" fn trampoline_callback(
     args: *const *const c_void,
     userdata: &CallbackData,
 ) {
+    // The closure may free this callback. The count keeps it allocated until C
+    // has left (`CallbackStore::remove`).
+    userdata.running.set(userdata.running.get() + 1);
+    run_callback(result, args, userdata);
+    userdata.running.set(userdata.running.get() - 1);
+}
+
+/// Convert the C arguments, run the closure over them, and write its result.
+///
+/// # Safety
+///
+/// As [`trampoline_callback`], which is the one caller.
+unsafe fn run_callback(result: &mut c_void, args: *const *const c_void, userdata: &CallbackData) {
     let sig = &userdata.signature;
     let closure = &userdata.closure;
 
@@ -373,9 +380,12 @@ pub(crate) fn create_callback(
         closure_value,
         signature,
         vm,
+        running: Cell::new(0),
     });
     let userdata_ptr = Box::into_raw(userdata);
     let userdata_ref: &'static CallbackData = unsafe { &*userdata_ptr };
+    // SAFETY: `vm` is live, and its heap outlives it and its callback store.
+    let hold = unsafe { ClosureHold::take((*vm).heap_ptr, closure_value) };
 
     // Create the libffi closure.
     // We use c_void as the return type R because the trampoline writes the
@@ -390,55 +400,18 @@ pub(crate) fn create_callback(
         _closure: ffi_closure,
         userdata_ptr,
         code_ptr,
+        _hold: hold,
     })
 }
 
-/// Free an active callback, recovering the leaked userdata.
+/// Free an active callback, and let go of the closure it holds.
 ///
 /// # Safety
 ///
 /// The caller must ensure that no C code still holds or will call
 /// the function pointer after this returns.
 pub(crate) fn free_callback(callback: ActiveCallback) {
-    // Recover the leaked Box and drop it
-    unsafe {
-        drop(Box::from_raw(callback.userdata_ptr));
-    }
-    // The libffi closure (_closure) is dropped automatically
-}
-
-// ── Callback storage ────────────────────────────────────────────────
-
-/// Storage for active callbacks, keyed by code pointer address.
-#[derive(Default)]
-pub(crate) struct CallbackStore {
-    callbacks: HashMap<usize, ActiveCallback>,
-}
-
-impl CallbackStore {
-    pub fn new() -> Self {
-        CallbackStore {
-            callbacks: HashMap::new(),
-        }
-    }
-
-    /// Insert a callback and return its code pointer address.
-    pub fn insert(&mut self, callback: ActiveCallback) -> usize {
-        let ptr = callback.code_ptr;
-        self.callbacks.insert(ptr, callback);
-        ptr
-    }
-
-    /// Remove and free a callback by its code pointer address.
-    /// Returns true if the callback was found and freed.
-    pub fn remove(&mut self, code_ptr: usize) -> bool {
-        if let Some(cb) = self.callbacks.remove(&code_ptr) {
-            free_callback(cb);
-            true
-        } else {
-            false
-        }
-    }
+    drop(callback);
 }
 
 #[cfg(test)]

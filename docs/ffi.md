@@ -1,6 +1,6 @@
 # FFI
 
-<!-- audited: 2026-12-07 -->
+<!-- audited: 2026-12-29 -->
 
 Elle calls C functions through libffi, with keyword type descriptors, reified signatures and explicit marshalling.
 
@@ -374,45 +374,8 @@ that range. Data that is not UTF-8 is an error.
 ## Callbacks
 
 `ffi/callback` wraps an Elle closure as a C function pointer, for a C API that
-takes one: a `qsort` comparator, an iteration callback, and the like.
-
-```lisp
-(def compared @[])
-(def cb-ptr
-  (ffi/callback (ffi/signature :int [:ptr :ptr])
-    (fn (a b)
-      (defer (push compared :done)
-        (- (ffi/read a :int) (ffi/read b :int))))))
-
-(def nums (ffi/malloc 12))
-(ffi/write nums (ffi/array :int 3) [3 1 2])
-(ffi/call (ffi/lookup (ffi/native nil) "qsort")
-          (ffi/signature :void [:ptr :size :size :ptr]) nums 3 4 cb-ptr)
-(assert (= (ffi/read nums (ffi/array :int 3)) [1 2 3]))
-(assert (not (empty? compared)))
-(ffi/free nums)
-(ffi/callback-free cb-ptr)
-```
-
-The closure's arity must admit the signature's argument count. A callback
-converts each C argument as `ffi/call` converts a return value. The closure
-may resume fibers of its own, so `try`, `protect` and `defer` work inside it.
-
-A callback has these limits:
-
-- **One VM**: Only the VM that made a callback can run it, so C code must call
-  it on the thread that drives that VM.
-- **Errors**: When the closure signals an error, C receives a zero return
-  value. `ffi/call` raises the error after the C function returns.
-- **No variadic signature**: `ffi/callback` rejects a variadic signature,
-  because a libffi closure cannot take one.
-- **No string return**: `ffi/callback` rejects a return type that holds
-  `:string`. The C string would be freed before C could read it. Return a
-  `:ptr` to memory the program owns.
-- **No yield**: A yield or any other signal that leaves the closure becomes an
-  error.
-- **Manual lifetime**: Free a callback with `ffi/callback-free` when C no
-  longer holds it.
+takes one. It holds the closure until `ffi/callback-free` lets it go.
+[FFI callbacks](ffi/callbacks.md) covers the lifetime and the limits.
 
 
 ## The `ffi/defbind` macro

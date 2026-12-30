@@ -1,4 +1,4 @@
-// audited: 2026-12-20
+// audited: 2026-12-29
 //! `RegionEffect`: the region behavior a primitive declares, which the region solver and the declaration oracle read.
 //!
 //! docs/impl/region/effects.md
@@ -44,23 +44,24 @@ pub enum RegionEffect {
     /// result are `Fresh` (alloc-scan counted); a funnel-storing native
     /// declares `Funnel`.
     Stores { args: &'static [usize] },
-    /// The listed arguments cross a **fiber boundary**: they are handed to
-    /// another fiber (`chan/send`'s message rides the channel to the receiving
-    /// fiber, by pointer under the single-threaded scheduler). The store is
-    /// seam-counted, so the solver records NO edges: the send body retains the
-    /// message's region at runtime after a successful enqueue
-    /// (`EscapeSite::ChanSend` in `prim_chan_send`), or keeps the frame's
-    /// reference where it took a move (`takes`), and the receive lowers it
-    /// (`release_received_message`). A compile-time edge cannot carry this
+    /// The listed arguments go to a holder outside the region system that may
+    /// outlive the activation: `chan/send`'s message to another fiber, by pointer
+    /// under the single-threaded scheduler, and `ffi/callback`'s closure to C.
+    /// The store is seam-counted, so the solver records NO edges. The body retains
+    /// the argument's region once the handover succeeds (`EscapeSite::ChanSend`,
+    /// `EscapeSite::FfiCallback`), or keeps the frame's reference where it took a
+    /// move (`takes`). The receive (`release_received_message`) or the freed
+    /// callback lowers it. A compile-time edge cannot carry this
     /// reference, because it is keyed on a region pair. At a real call site the
-    /// channel is typically an upvalue or module-level binding, so no pair
+    /// channel or the signature is typically an upvalue, so no pair
     /// exists and no incref would be emitted
-    /// (tests/impl/region-chan-send-owned-param-uaf.lisp). The *escape* of the
-    /// message is the escape analysis's fiber/send facet (`hir::escape`), the
+    /// (tests/impl/region-chan-send-owned-param-uaf.lisp,
+    /// tests/impl/region-ffi-callback-closure-uaf.lisp). The *escape* of the
+    /// argument is the escape analysis's fiber/send facet (`hir::escape`), the
     /// **send** half of the ownership forest's fiber-facet Shared seed. The
     /// distinction from `Stores` is the *frontier*: a `Stores` into a local
-    /// aggregate or a callback (`ffi/callback`) is containment and stays an
-    /// Owned-candidate; a `Sends` leaves the fiber and cannot be Owned. A heap
+    /// aggregate is containment and stays an
+    /// Owned-candidate; a `Sends` leaves the activation and cannot be Owned. A heap
     /// result is fresh (`chan/send` returns a fresh `[:ok]`), so the
     /// declaration oracle's result-side check is identical to `Stores`.
     Sends { args: &'static [usize] },

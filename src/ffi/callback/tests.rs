@@ -1,7 +1,8 @@
-// audited: 2026-10-06
-//! Creating, storing and freeing an FFI callback, and the error slot its trampoline fills.
+// audited: 2026-12-29
+//! Creating, holding and freeing an FFI callback, and the error slot its trampoline fills.
 //!
-//! docs/ffi.md
+//! docs/ffi/callbacks.md
+//! docs/impl/region/effects.md
 
 use super::*;
 use crate::ffi::types::{CallingConvention, Signature, TypeDesc};
@@ -70,6 +71,78 @@ fn test_callback_store() {
     assert_ne!(ptr, 0);
     assert!(store.remove(ptr));
     assert!(!store.remove(ptr)); // Already removed
+}
+
+/// A heap value alone in a region of its own, on the VM's heap. `create_callback`
+/// holds whatever value it is given, so the value need not be the closure.
+fn value_in_fresh_region(vm: &mut crate::vm::VM) -> (crate::hir::region::RuntimeRegion, Value) {
+    let region = vm.heap().new_runtime_region();
+    let value = crate::value::build::lbox(vm.heap(), Value::NIL, region);
+    (region, value)
+}
+
+/// A callback over `value`, on `vm`.
+fn callback_holding(vm: &mut crate::vm::VM, value: Value) -> ActiveCallback {
+    let closure = test_closure(vm.heap(), 0);
+    let sig = Signature {
+        convention: CallingConvention::Default,
+        ret: TypeDesc::I32,
+        args: vec![],
+        fixed_args: None,
+    };
+    create_callback(closure, value, sig, vm as *mut crate::vm::VM).unwrap()
+}
+
+/// The counter-factual: a callback that copies the closure value and counts
+/// nothing. The release below then frees the region, and `region_generation`
+/// moves, which is the store recording that this incarnation is gone.
+#[test]
+fn a_callback_holds_its_closure_until_it_is_freed() {
+    let mut vm = crate::vm::VM::new();
+    let (region, value) = value_in_fresh_region(&mut vm);
+    let born = vm.heap().region_generation(region.get());
+
+    let cb = callback_holding(&mut vm, value);
+    vm.heap().decref_region(region);
+    assert_eq!(
+        vm.heap().region_generation(region.get()),
+        born,
+        "the callback must outlast its maker's release"
+    );
+
+    free_callback(cb);
+    assert_ne!(
+        vm.heap().region_generation(region.get()),
+        born,
+        "freeing the callback must let the closure go"
+    );
+}
+
+/// The trap: a retain on an `Owned` region holds nothing, because its owner's
+/// subtree drop frees it whatever its count. The counter-factual retains the
+/// closure's own region, and the owner's release below frees the closure.
+#[test]
+fn an_owned_closure_is_held_through_its_reclamation_root() {
+    let mut vm = crate::vm::VM::new();
+    let (member, value) = value_in_fresh_region(&mut vm);
+    let owner = vm.heap().new_runtime_region();
+    vm.heap().adopt_region(owner, member);
+    let born = vm.heap().region_generation(member.get());
+
+    let cb = callback_holding(&mut vm, value);
+    vm.heap().decref_region(owner);
+    assert_eq!(
+        vm.heap().region_generation(member.get()),
+        born,
+        "the closure's owner was released under a live callback"
+    );
+
+    free_callback(cb);
+    assert_ne!(
+        vm.heap().region_generation(member.get()),
+        born,
+        "freeing the callback must let the subtree go"
+    );
 }
 
 /// The callback error slot lives on the VM's FFI subsystem (set by the

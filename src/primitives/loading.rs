@@ -1,4 +1,4 @@
-// audited: 2026-10-22
+// audited: 2026-12-29
 //! FFI library loading, symbol lookup, signature creation, call, and callback primitives.
 //!
 //! docs/ffi.md
@@ -57,6 +57,9 @@ pub(crate) fn prim_ffi_call(
             ctx.error("ffi-error", format!("ffi/call: {}", e)),
         ),
     };
+
+    // C has returned, so a callback freed while it ran can go.
+    ctx.vm().ffi_mut().callbacks_mut().reap();
 
     // Check for errors from FFI callbacks that ran during this call.
     // If a callback errored, it wrote a zero return value to C and
@@ -255,10 +258,6 @@ pub(crate) fn prim_ffi_callback(
         );
     }
 
-    // Capture the driving VM in the callback so the C-invoked trampoline reaches
-    // it without a shared context (the callback is single-VM by its limitation).
-    // The closure VALUE rides along so each invocation installs it as the body's
-    // executing-closure register (see `CallbackData::closure_value`).
     let callback = match crate::ffi::callback::create_callback(closure_rc, args[1], sig, ctx.vm()) {
         Ok(cb) => cb,
         Err(e) => {
@@ -367,23 +366,26 @@ primitive!(
             // Fresh, not Mixed. Every arg is marshalled BY COPY (CString,
             // AlignedBuffer — src/ffi/to_c.rs), and `:ptr` accepts only
             // user-managed pointer values, never an Elle heap payload. The
-            // result is converted from C memory into the call's own region. No Elle reference survives the call, so an arg clique
+            // result is converted from C memory into the call's own region. No Elle
+            // reference survives the call, so an arg clique
             // would keep each heap arg's region alive for nothing.
             effect: RegionEffect::Fresh,
         }
         "ffi/callback" => prim_ffi_callback {
             signal: Signal::ffi_errors(),
             arity: Arity::Exact(2),
-            doc: "Create a C function pointer from an Elle closure. Returns a pointer.",
+            doc: "Create a C function pointer from an Elle closure. Returns a pointer, which holds the closure until ffi/callback-free.",
             params: &["sig", "closure"],
             category: "ffi",
             example: "(ffi/callback (ffi/signature :int [:ptr :ptr]) (fn (a b) 0))",
-            effect: RegionEffect::Stores { args: &[1] },
+            // `Sends`: C holds the closure past the call, and `create_callback`
+            // counts it (docs/impl/region/effects.md).
+            effect: RegionEffect::Sends { args: &[1] },
         }
         "ffi/callback-free" => prim_ffi_callback_free {
             signal: Signal::ffi_errors(),
             arity: Arity::Exact(1),
-            doc: "Free a callback created by ffi/callback.",
+            doc: "Free a callback created by ffi/callback, and let go of its closure. A callback may free itself while it runs.",
             params: &["ptr"],
             category: "ffi",
             example: "(ffi/callback-free cb-ptr)",
