@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-30
 //! The lint rules: each reads facts analysis already holds and pushes a diagnostic.
 //!
 //! docs/cookbook/lint-rules.md
@@ -7,7 +7,7 @@ use super::diagnostics::{
     Diagnostic, ARITY_MISMATCH, DENIED_FIBER_CALL, FIBER_SIGNAL_PASSES,
     MUTABLE_BINDING_NEVER_ASSIGNED, NON_TAIL_SELF_RECURSION, UNUSED_BINDING,
 };
-use crate::primitives::registration::ALL_TABLES;
+use crate::primitives::registration::def_by_name;
 use crate::reader::SourceLoc;
 use crate::signals::registry::format_bits;
 use crate::value::fiber::SignalBits;
@@ -237,16 +237,9 @@ pub(crate) fn check_fiber_body(
     }
 }
 
-/// Get arity of a built-in function by looking up `PrimitiveDef::PRIMITIVES` tables.
+/// The arity of the primitive `name` spells, by its name or an alias.
 pub(crate) fn builtin_arity(name: &str) -> Option<Arity> {
-    for table in ALL_TABLES {
-        for def in *table {
-            if def.name == name || def.aliases.contains(&name) {
-                return Some(def.arity);
-            }
-        }
-    }
-    None
+    def_by_name(name).map(|def| def.arity)
 }
 
 #[cfg(test)]
