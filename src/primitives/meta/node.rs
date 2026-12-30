@@ -1,5 +1,5 @@
-// audited: 2026-12-01
-//! The syntax/ operations that read one node: its kind, children and span, a rebuild over new children, and an error at it.
+// audited: 2026-12-30
+//! The syntax/ operations over one node: its kind, children, span and text, a rebuild over new children, and an error at it.
 //!
 //! docs/macros/syntax.md
 //!
@@ -7,7 +7,7 @@
 
 use super::require_syntax;
 use crate::primitives::ctx::NativeCtx;
-use crate::primitives::def::RegionEffect;
+use crate::primitives::def::{RegionEffect, RetType};
 use crate::signals::Signal;
 use crate::syntax::Syntax;
 use crate::value::fiber::{SignalBits, SIG_ERROR, SIG_OK};
@@ -103,6 +103,16 @@ pub(crate) fn prim_syntax_span(ctx: &mut NativeCtx<'_>, args: &[Value]) -> (Sign
     (SIG_OK, ctx.struct_from(fields))
 }
 
+/// `(syntax/->string stx)`: the node as its `Display` writes it, which the
+/// reader reads back to the same tree.
+pub(crate) fn prim_syntax_to_string(
+    ctx: &mut NativeCtx<'_>,
+    args: &[Value],
+) -> (SignalBits, Value) {
+    let stx = node!(args, "syntax/->string", ctx);
+    (SIG_OK, ctx.string(stx.to_string()))
+}
+
 /// `(syntax/error stx message)`: signal a `:syntax-error` that holds the node
 /// under `:syntax`. The expander reads the node's span from it
 /// (`vm::expansion`), so a compile fails at the node.
@@ -164,6 +174,18 @@ primitive! {
         category: "syntax",
         example: "(syntax/span (syntax/<-datum nil 'x))",
         effect: RegionEffect::Fresh,
+    }
+    "syntax/->string" => prim_syntax_to_string {
+        signal: Signal::errors(),
+        arity: Arity::Exact(1),
+        doc: "A node as text that reads back as the same tree: a string keeps its quotes and \
+              escapes, and a float its point. The text holds no comment, and a splice takes its \
+              long form.",
+        params: &["stx"],
+        category: "syntax",
+        example: "(syntax/->string (syntax/<-datum nil '(f \"a b\")))",
+        effect: RegionEffect::Fresh,
+        ret: RetType::String,
     }
     "syntax/error" => prim_syntax_error {
         signal: Signal::errors(),

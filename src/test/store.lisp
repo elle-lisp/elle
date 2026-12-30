@@ -1,14 +1,14 @@
 (elle/epoch 22)
-; audited: 2026-12-13
-;; elle test — the session store: where a run is kept, its schema, the code
-;; state a run row records, and the CAS.
+; audited: 2026-12-30
+;; elle test — the session store: where a run is kept, its schema, and the code
+;; state a run row records.
 ;; docs/test-store.md
 ;;
 ;; A fragment of one module: src/program/subcommand.rs concatenates the
 ;; src/test files in order and compiles the result as the `elle test`
 ;; subcommand, so a run needs no source tree. A name exists from its def
 ;; onward, so a fragment reads what it or an earlier fragment defines: this
-;; file, then gauge, cases, ledger, import, deadline, exec, tiers, child,
+;; file, then cas, gauge, cases, ledger, import, deadline, exec, tiers, child,
 ;; agree, forms, record, view, promote, repin and main.
 
 (def sqlite ((import "std/sqlite")))
@@ -71,7 +71,7 @@
   (sqlite:exec conn
                "CREATE TABLE IF NOT EXISTS run (id INTEGER PRIMARY KEY, started_at TEXT DEFAULT (datetime('now')), finished_at TEXT, run_key TEXT, tiers TEXT, selection TEXT, n_selected INTEGER, git_commit TEXT, git_dirty INTEGER, tree_hash TEXT, worktree TEXT, boot_fingerprint INTEGER, elle_version TEXT, build_profile TEXT, host TEXT, argv TEXT, pid INTEGER, build TEXT, n_pass INTEGER DEFAULT 0, n_fail INTEGER DEFAULT 0, n_skip INTEGER DEFAULT 0, n_diverge INTEGER DEFAULT 0, n_timeout INTEGER DEFAULT 0, wall_ms INTEGER, max_rss_kb INTEGER, cpu_user_ms INTEGER, cpu_sys_ms INTEGER)")
   (sqlite:exec conn
-               "CREATE TABLE IF NOT EXISTS form (hash TEXT PRIMARY KEY, origin TEXT, session TEXT, file TEXT, form_index INTEGER, line INTEGER, col INTEGER, label TEXT, src TEXT, caps TEXT, touches TEXT, signal TEXT)")
+               "CREATE TABLE IF NOT EXISTS form (hash TEXT PRIMARY KEY, origin TEXT, session TEXT, file TEXT, form_index INTEGER, line INTEGER, col INTEGER, label TEXT, src TEXT, reads_back INTEGER, caps TEXT, touches TEXT, signal TEXT)")
   (sqlite:exec conn
                "CREATE TABLE IF NOT EXISTS result (id INTEGER PRIMARY KEY, run_id INTEGER, form_hash TEXT, tier TEXT, status TEXT, reason TEXT, expected TEXT, actual TEXT, syntax TEXT, signal TEXT, wall_ms INTEGER, cpu_us INTEGER, max_rss_kb INTEGER, jit_compiles INTEGER, jit_rejected INTEGER, jit_wall_us INTEGER, jit_cpu_us INTEGER, residue_regions INTEGER, compile_wall_us INTEGER, compile_cpu_us INTEGER)")
   (sqlite:exec conn
@@ -112,6 +112,9 @@
   ; A gauge row recorded before the heap column existed was the runner's, and
   ; reads NULL there (docs/test-gauges.md).
   (ensure-column conn "gauge" "heap" "TEXT")
+  ; A form recorded before the column existed may have lost its string quotes,
+  ; so it reads NULL there until a run names it again (docs/test-corpus.md).
+  (ensure-column conn "form" "reads_back" "INTEGER")
   ; A reading recorded before it carried its interval and the row it met keeps
   ; NULL for each (docs/test-store.md).
   (ensure-column conn "measurement" "half" "REAL")
@@ -143,7 +146,7 @@
 
 (def form-columns
   ["hash" "origin" "session" "file" "form_index" "line" "col" "label" "src"
-   "caps" "touches" "signal"])
+   "reads_back" "caps" "touches" "signal"])
 
 (def result-columns
   ["run_id" "form_hash" "tier" "status" "reason" "expected" "actual" "syntax"
@@ -225,52 +228,3 @@
             :boot (elle/boot-fingerprint) :host host :version (elle/version)
             :profile (elle/build-profile) :argv argv :key (run-key host argv)
             :pid (sys/pid) :build run-build)))
-
-; ── CAS: content-addressed artifact store (docs/test-runner.md) ─────
-; Artifacts (the --dump bodies) live on disk under `cas-dir` (a sibling of the
-; session DB), content-addressed and zstd-compressed; the DB stores only the
-; hash/size/codec. Identical artifacts across forms, tiers, and runs dedup to
-; one file. `cas-addr` reuses the SAME builtin hash the runner uses for form
-; identity (64-bit, build-stable — all a disposable local cache needs;
-; docs/test-runner.md holds the cross-machine upgrade path).
-(defn cas-addr [content]
-  (string (hash content)))
-
-; Store CONTENT (a string) and return [addr size codec] for its asset row.
-; `size` is the UNCOMPRESSED byte length (so SQL reasons about logical size and
-; the codec can change without moving the artifact); the write is skipped when
-; the addressed file already exists (dedup).
-(defn cas-put [content]
-  (let [addr (cas-addr content)
-        path (string cas-dir "/" addr)
-        size (length (bytes content))]
-    (if (file-exists? path)
-      nil
-      (let [p (port/open-bytes path :write)]
-        (port/write p (compress:zstd (bytes content)))
-        (port/close p)))
-    [addr size "zstd"]))
-
-; --dump capture is off (docs/test-runner.md): no
-; compile/dumps call, no dump asset rows, no CAS dump files. stdout/stderr
-; capture is a separate path, capture-stdio, on the per-form execution.
-(defn capture-dumps [src name]
-  [])
-
-; Insert one asset row (dump = [kind addr size codec]) for a result.
-(defn insert-asset [conn result-id dump]
-  (sqlite:exec conn
-               "INSERT INTO asset (result_id, kind, hash, size, codec) VALUES (?1,?2,?3,?4,?5)"
-               [result-id (get dump 0) (get dump 1) (get dump 2) (get dump 3)]))
-
-(defn insert-assets [conn result-id dumps]
-  (each d in dumps
-    (insert-asset conn result-id d)))
-
-; CAS-store a result's captured stdout/stderr (only when non-empty, so a silent
-; test adds no asset rows) and record them as `stdout`/`stderr` assets.
-(defn capture-stdio [conn result-id out-str err-str]
-  (when (and out-str (> (length out-str) 0))
-    (insert-asset conn result-id (concat ["stdout"] (cas-put out-str))))
-  (when (and err-str (> (length err-str) 0))
-    (insert-asset conn result-id (concat ["stderr"] (cas-put err-str)))))

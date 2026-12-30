@@ -1,5 +1,5 @@
 (elle/epoch 22)
-; audited: 2026-12-29
+; audited: 2026-12-30
 ; The runner's charge ledger, part 5 of 5: the objects each file's second run in-process leaves live in the runner's heap.
 (producer "elle test")
 ["tests/impl/check-shrink-regions.lisp" :objects 0]
@@ -127,3 +127,4 @@
 ["tests/lang/foreign-text.lisp" :objects 0]
 ["tests/lang/foreign-wire.lisp" :objects 0]
 ["tests/lang/caps-fs-calls.lisp" :objects 0]
+["tests/lang/syntax-text.lisp" :objects 0]

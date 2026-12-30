@@ -1,4 +1,4 @@
-// audited: 2026-12-13
+// audited: 2026-12-30
 //! elle's subcommands — `fmt`, `lint`, `lsp`, `rewrite`, `image`, `semver`, `test` — dispatched for `elle` and the rig alike.
 //!
 //! rig/overview.md
@@ -16,6 +16,7 @@ use crate::runtime::Runtime;
 /// definitions are evaluated. See docs/test-runner.md.
 const TEST_RUNNER_FRAGMENTS: &[&str] = &[
     include_str!("../test/store.lisp"),
+    include_str!("../test/cas.lisp"),
     include_str!("../test/gauge.lisp"),
     include_str!("../test/cases.lisp"),
     include_str!("../test/ledger.lisp"),
