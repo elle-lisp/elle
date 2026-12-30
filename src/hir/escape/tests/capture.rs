@@ -1,4 +1,4 @@
-// audited: 2026-12-14
+// audited: 2026-12-29
 //! The capture, fiber and native-store facets: which bindings each marks as leaving their activation.
 //!
 //! Each string literal runs over 8 bytes. A shorter one is an immediate with no
@@ -213,5 +213,28 @@ fn native_store_spec() {
     assert_binding_escape(
         "(def f (fn (fb) (let [v \"hi-heap-elem\"] (fiber/resume fb v))))",
         &[("v", true, false), ("fb", false, false)],
+    );
+}
+
+/// `ffi/callback` hands its closure to C, which holds it past the activation. So
+/// the closure crosses the fiber frontier and is never Owned by its maker.
+///
+/// The counter-factual declares `Stores`, which seeds the store facet. That is
+/// containment, and the ownership forest may still adopt the closure.
+#[cfg(feature = "ffi")]
+#[test]
+fn a_callback_closure_crosses_the_fiber_frontier() {
+    let src = "(def f (fn (sig) (let [g (fn () 1)] (ffi/callback sig g))))";
+    let (hir, arena, escape) = escape_of(src);
+    let g = bindings_named(&hir, &arena, &["g"]);
+    let sig = bindings_named(&hir, &arena, &["sig"]);
+    assert!(!g.is_empty() && !sig.is_empty(), "missing g/sig in `{src}`");
+    assert!(
+        g.iter().all(|b| escape.escapes_fiber(*b)),
+        "the closure `g` is not marked as leaving for C"
+    );
+    assert!(
+        sig.iter().all(|b| !escape.escapes_fiber(*b)),
+        "the signature `sig` is only read, and is wrongly marked"
     );
 }

@@ -75,7 +75,8 @@ Every primitive declares its region behavior in its `PrimitiveDef` as a
   must name. At a real call site the channel or the signature is typically an
   upvalue, so no pair exists and no incref is emitted. The argument would then
   be freed under its holder
-  ([a message](../../../tests/impl/region-chan-send-owned-param-uaf.lisp)).
+  ([a message](../../../tests/impl/region-chan-send-owned-param-uaf.lisp),
+  [a closure](../../../tests/impl/region-ffi-callback-closure-uaf.lisp)).
 
   A callback retains its closure's reclamation root
   (`EscapeSite::FfiCallback`), for the reason
