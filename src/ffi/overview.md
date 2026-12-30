@@ -1,6 +1,6 @@
 # ffi
 
-<!-- audited: 2026-11-30 -->
+<!-- audited: 2026-12-29 -->
 
 The foreign function interface's internals: C type descriptors, marshalling both ways, libffi calls and callback trampolines.
 
@@ -37,7 +37,7 @@ ffi/call ptr sig 2.0     →  prim_ffi_call
    ├─ get_or_prepare_cif fills the signature's cache on first use
    ├─ ffi_call: MarshalledArg::new per argument, then cif.call
    ├─ the return value becomes a value; a struct or array reads through an AlignedBuffer
-   └─ take_callback_error raises what a callback stashed during the call
+   └─ take_callback_error signals what a callback stashed during the call
 ```
 
 ## Invariants
@@ -53,15 +53,21 @@ ffi/call ptr sig 2.0     →  prim_ffi_call
    `*mut VM` at `create_callback`, and the trampoline has no other handle.
    That VM's `FFISubsystem` owns the callback, so the callback cannot outlive
    it.
-4. **A callback's error waits on its VM.** The trampoline zeroes the result,
+4. **A callback holds its closure.** No region holds the callback store, so
+   `create_callback` retains the closure's reclamation root, and
+   `free_callback` releases it. A callback freed while its trampoline runs
+   waits in the store until `prim_ffi_call` finds no C frame inside it, and
+   `Runtime::teardown` frees whatever is left
+   ([effects.md](../../docs/impl/region/effects.md)).
+5. **A callback's error waits on its VM.** The trampoline zeroes the result,
    then calls `set_callback_error`; `prim_ffi_call` drains it after C returns.
-5. **Each callback argument has a region of its own.** `convert_callback_arg`
+6. **Each callback argument has a region of its own.** `convert_callback_arg`
    mints one per argument, and keeps it only when a heap value was born in
    it. The callee owns each argument, and the trampoline releases them when
    the callee never runs.
-6. **A CIF is cached per signature value.** `get_or_prepare_cif` fills the
+7. **A CIF is cached per signature value.** `get_or_prepare_cif` fills the
    `RefCell<Option<Box<Cif>>>` once, so two `ffi/signature` calls with the
    same types prepare two CIFs. The box keeps the heap object small
    ([values.md](../../docs/impl/values.md)).
-7. **An unsigned 64-bit value keeps its bits.** [from_c.rs](from_c.rs) holds
+8. **An unsigned 64-bit value keeps its bits.** [from_c.rs](from_c.rs) holds
    the convention that every write back to C completes.

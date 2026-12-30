@@ -1,6 +1,6 @@
 # What a region-effect declaration buys
 
-<!-- audited: 2026-11-09 -->
+<!-- audited: 2026-12-29 -->
 
 What the solver derives from a declared `RegionEffect`.
 
@@ -50,12 +50,13 @@ Declarations shrink the clique to where it can be real:
   store into an external structure must be runtime-counted by the native
   itself (`incref_for_escape`); it is invisible to the solver by nature and
   the declaration documents it.
-- `Sends { args }`: **no edges**. The send seam retains the message's region
-  at runtime (`EscapeSite::ChanSend`). A compile-time edge would double-count
-  where it fires, and would fail to fire where the channel's region is not
-  nameable at the call site (an upvalue or module-level channel). The
-  declaration still seeds the listed args as fiber-frontier crossings for
-  escape.
+- `Sends { args }`: **no edges**. The seam that hands the argument over
+  retains its region at runtime (`EscapeSite::ChanSend`,
+  `EscapeSite::FfiCallback`). A compile-time edge would double-count where it
+  fires. It would fail to fire where the other argument's region is not
+  nameable at the call site, as an upvalue or module-level channel or
+  signature is not. The declaration still seeds the listed args as
+  fiber-frontier crossings for escape.
 - `Mixed` / `Unknown` (a registered **native** whose store behavior is
   uncounted-or-unexamined): the full mutual clique. A native can
   reach value/ internals and store an argument *uncounted* — invisible to

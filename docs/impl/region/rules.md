@@ -1,6 +1,6 @@
 # Region rules — the implementor's correctness obligations
 
-<!-- audited: 2026-11-29 -->
+<!-- audited: 2026-12-29 -->
 
 The exhaustive correctness contract the compiler and runtime must uphold for
 regions.
@@ -269,6 +269,11 @@ is a correctness defect, not a tuning knob.
      operand's reference while the operation is in flight, and disposing of
      the entry decrefs it (`OperandHold`,
      [an operation in flight](../io/inflight.md));
+   - *callback closure* — `ffi/callback` increfs the reclamation root of the
+     closure's region (`EscapeSite::FfiCallback`). C holds the pointer and the
+     VM holds the callback, both external to the region system. So this retain
+     is the closure's reference until `ffi/callback-free` or teardown decrefs it
+     ([effects.md](effects.md));
    - *retained process root* — a value a host keeps reading past the run that
      produced it. It is registered as a process root while the host holds no
      owning reference to hand over (`EscapeSite::ProcessRoot`). The registry
