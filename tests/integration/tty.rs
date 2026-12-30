@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-29
 // A port on a pseudo-terminal: its size, its echo and canonical modes, and the modes put back.
 // docs/io/tty.md
 //
@@ -7,6 +7,9 @@
 // sleeps. The language suite cannot make a terminal, so its file pins the
 // ports that are none (tests/lang/port-tty.lisp).
 
+mod boot {
+    include!("tty/boot.rs");
+}
 mod pty {
     include!("tty/pty.rs");
 }
@@ -17,14 +20,16 @@ mod stall {
     include!("tty/stall.rs");
 }
 
-use crate::common::eval_source;
+use crate::common::{eval_in, setup};
+use elle::runtime::Runtime;
 use elle::Value;
 use pty::{Modes, Peer, Pty};
 
-/// Run `source` with `SLAVE` naming the slave, and expect it to answer `:ok`.
-fn run(pty: &Pty, source: &str) -> Result<(), String> {
+/// Run `source` in `rt` with `SLAVE` naming the slave, and expect it to answer
+/// `:ok`.
+fn run(rt: &mut Runtime, pty: &Pty, source: &str) -> Result<(), String> {
     let source = source.replace("SLAVE", &pty.slave_literal());
-    eval_source(&source, |result| match result {
+    eval_in(rt, &source, |result| match result {
         Ok(v) if v == Value::keyword("ok") => Ok(()),
         Ok(v) => Err(format!("answered {v:?}, not :ok")),
         Err(e) => Err(e),
@@ -37,10 +42,21 @@ fn with_peer<T: Send>(
     source: &str,
     peer: impl FnOnce(Peer) -> T + Send,
 ) -> (Result<(), String>, T) {
+    with_peer_on(setup, pty, source, peer)
+}
+
+/// Run as `with_peer` does, in the `Runtime` that `boot` answers.
+fn with_peer_on<T: Send>(
+    boot: impl FnOnce() -> Runtime,
+    pty: &Pty,
+    source: &str,
+    peer: impl FnOnce(Peer) -> T + Send,
+) -> (Result<(), String>, T) {
     let at_master = pty.peer();
     std::thread::scope(|s| {
         let user = s.spawn(move || peer(at_master));
-        let ran = run(pty, source);
+        let mut rt = boot();
+        let ran = run(&mut rt, pty, source);
         (ran, user.join().expect("the peer thread"))
     })
 }
@@ -50,6 +66,7 @@ fn a_pty_slave_is_a_terminal_of_the_size_its_master_set() {
     let pty = Pty::new();
     pty.set_size(24, 80, 640, 480);
     let ran = run(
+        &mut setup(),
         &pty,
         r#"(let [p (port/open SLAVE :read-write)]
              (assert (port/tty? p) "a pty slave is a terminal")
