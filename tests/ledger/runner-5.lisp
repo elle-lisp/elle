@@ -92,6 +92,7 @@
 ["tests/lang/docgen.lisp" :objects 0]
 ["tests/lang/ffi-callback-fiber.lisp" :objects 0]
 ["tests/lang/ffi-callback-lifetime.lisp" :objects 0]
+["tests/lang/file-bytes.lisp" :objects 0]
 ["tests/lang/grapheme-write.lisp" :objects 0]
 ["tests/lang/h2-tls-accept.lisp" :objects 0]
 ["tests/lang/http-bytes.lisp" :objects 0]
