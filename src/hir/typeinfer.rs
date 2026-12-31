@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-30
 //! Type inference, the fold it drives, and the intrinsic operand proofs.
 //!
 //! The pass runs on functionalized HIR:
@@ -149,7 +149,7 @@ fn unwrap_to_call(hir: &Hir) -> Option<usize> {
 /// `register_primitives` feeds. The names matched here are the thaw and
 /// freeze pair, whose result depends on the operand, and the stdlib closures,
 /// which are in no primitive table.
-fn primitive_return_type(sym: SymbolId, arg_types: &[TyId], _interner: &TypeInterner) -> TyId {
+fn primitive_return_type(sym: SymbolId, arg_types: &[TyId], interner: &TypeInterner) -> TyId {
     use crate::primitives::def::RetType;
 
     // Recognition is by id, not by a resolved spelling: `SymbolId::of` is a
@@ -206,30 +206,26 @@ fn primitive_return_type(sym: SymbolId, arg_types: &[TyId], _interner: &TypeInte
     const ADD: SymbolId = SymbolId::of("+");
     const SUB: SymbolId = SymbolId::of("-");
     const MUL: SymbolId = SymbolId::of("*");
-    const DIV: SymbolId = SymbolId::of("/");
-    const REM: SymbolId = SymbolId::of("rem");
-    const MOD: SymbolId = SymbolId::of("mod");
-    const ABS: SymbolId = SymbolId::of("abs");
     const MIN: SymbolId = SymbolId::of("min");
     const MAX: SymbolId = SymbolId::of("max");
     const INC: SymbolId = SymbolId::of("inc");
     const DEC: SymbolId = SymbolId::of("dec");
-    const SUM: SymbolId = SymbolId::of("sum");
-    const PRODUCT: SymbolId = SymbolId::of("product");
-    const FLOOR: SymbolId = SymbolId::of("floor");
-    const CEIL: SymbolId = SymbolId::of("ceil");
-    const ROUND: SymbolId = SymbolId::of("round");
     match sym {
         // stdlib.lisp closures (not primitives): mutating pass-throughs
         // that return their first argument.
         PUSH | PUT => arg_types.first().copied().unwrap_or(TypeInterner::TOP),
-        // The arithmetic wrappers raise on anything non-numeric, so every
-        // path that returns yields a Number. This types a wrapper call the
-        // graft left a call, such as `(+ a b c)`.
-        ADD | SUB | MUL | DIV | REM | MOD | ABS | MIN | MAX | INC | DEC | SUM | PRODUCT => {
+        // These wrappers cannot raise over numbers, and answer one. Over any
+        // other operand they raise, and a restart answers the call with a
+        // value of any type. This types a wrapper call the graft left a call,
+        // such as `(+ a b c)`. A wrapper that can raise over numbers, as `/`
+        // does over a zero, has no row.
+        ADD | SUB | MUL | MIN | MAX | INC | DEC
+            if arg_types
+                .iter()
+                .all(|t| interner.subtype(*t, TypeInterner::NUMBER)) =>
+        {
             TypeInterner::NUMBER
         }
-        FLOOR | CEIL | ROUND => TypeInterner::NUMBER,
         _ => TypeInterner::TOP,
     }
 }

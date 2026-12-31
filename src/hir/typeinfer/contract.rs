@@ -1,4 +1,4 @@
-// audited: 2026-12-06
+// audited: 2026-12-30
 //! The intrinsic operand proofs: prove-or-reject, per docs/intrinsics.md.
 //!
 //! A `%`-intrinsic in call position is a compile-time type-checked request for
@@ -19,9 +19,9 @@
 //! of the type: the divisor must be provably nonzero (integer division by
 //! zero has no silent total semantics). Nonzero facts flow like the type
 //! narrowing does: a nonzero literal, a binding initialized from one, or a
-//! diverging zero guard (`(when (%eq d 0) (error …))`) upstream of the site.
+//! branch of a zero test (`(if (%eq d 0) (error …) …)`) around the site.
 //! A write, a loop turn, a call or an `emit` that may change the binding ends
-//! the fact (docs/impl/typeinfer/facts.md).
+//! the fact (docs/impl/typeinfer/nonzero.md).
 //!
 //! The concern splits across three submodules: `table` (the declarative
 //! contract row per op), `walk` (the evaluation-order traversal carrying

@@ -1,5 +1,5 @@
 (elle/epoch 23)
-;; audited: 2026-12-06
+;; audited: 2026-12-30
 ;; Elle standard prelude: the macros every program is expanded against.
 ;; docs/stdlib.md
 ;;
@@ -547,21 +547,23 @@
 
 ;; repeat - run body N times
 ;; (repeat 3 (println "hi")) prints "hi" three times.
-;; The count guard both reports a non-integer loudly and proves the loop
+;; The count's test both reports a non-integer loudly and proves the loop
 ;; counter comparison for the silent %lt (the count is a user expression the
-;; expansion site cannot otherwise type).
+;; expansion site cannot otherwise type). The loop stands in the branch the
+;; test governs, because a restart runs on past a raise.
 (defmacro repeat (n & body)
   (let* [g-n (gensym)
          g-i (gensym)]
     `(let [,g-n ,n]
-       (when (%not (integer? ,g-n))
+       (if (integer? ,g-n)
+         (let []
+           (var ,g-i 0)
+           (while (%lt ,g-i ,g-n)
+             ,...body
+             (assign ,g-i (%add ,g-i 1))))
          (error {:error :type-error
                  :message (string "repeat: expected integer count, got "
-                                  (type ,g-n))}))
-       (var ,g-i 0)
-       (while (%lt ,g-i ,g-n)
-         ,...body
-         (assign ,g-i (%add ,g-i 1))))))
+                                  (type ,g-n))})))))
 
 ;; apply - call function with args spread from final list argument
 ;; (apply f args) => (f (splice args))

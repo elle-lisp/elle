@@ -1,22 +1,22 @@
-(elle/epoch 17)
-# audited: 2026-11-17
-## The adaptive per-op rate: an anytime-valid empirical-Bernstein estimator over blocks, on many gauges at once.
-## docs/ratchet.md
-##
-## Loaded by lib/ratchet.lisp: (def est ((import "std/ratchet/estimator")))
-##
-## A gauge is {:axis :unit :read :epsilon …}; `read` is an Immediate
-## primitive, so a reading allocates nothing and cannot move what it reads.
-## Nothing else may allocate inside a block's [before, after] window either:
-## the arrays the readings land in are made once, ahead of every window, and
-## the loops inside it advance by intrinsics.
+(elle/epoch 23)
+; audited: 2026-12-30
+;; The adaptive per-op rate: an anytime-valid empirical-Bernstein estimator over blocks, on many gauges at once.
+;; docs/ratchet.md
+;;
+;; Loaded by lib/ratchet.lisp: (def est ((import "std/ratchet/estimator")))
+;;
+;; A gauge is {:axis :unit :read :epsilon …}; `read` is an Immediate
+;; primitive, so a reading allocates nothing and cannot move what it reads.
+;; Nothing else may allocate inside a block's [before, after] window either:
+;; the arrays the readings land in are made once, ahead of every window, and
+;; the loops inside it advance by intrinsics.
 
 (fn [& opts]
-  # ── Empirical-Bernstein half-width ────────────────────────────────
-  # Total error budget δ, spent across an unbounded number of peeks via a
-  # per-m union bound: δ_m = δ·(6/π²)/m², so Σ_m δ_m ≤ δ. The interval is
-  # then valid at EVERY block boundary, with no optional-stopping inflation
-  # from "peek at the interval and stop when it looks tight".
+  ; ── Empirical-Bernstein half-width ────────────────────────────────
+  ; Total error budget δ, spent across an unbounded number of peeks via a
+  ; per-m union bound: δ_m = δ·(6/π²)/m², so Σ_m δ_m ≤ δ. The interval is
+  ; then valid at EVERY block boundary, with no optional-stopping inflation
+  ; from "peek at the interval and stop when it looks tight".
   (def EB-DELTA 0.000001)
   (def INV-PI2-6 0.6079271018540267)
 
@@ -31,7 +31,7 @@
             l (math/log (/ 3.0 dm))]
         (+ (math/sqrt (/ (* 2.0 (* var l)) m)) (/ (* 3.0 (* rng l)) m)))))
 
-  # ── One gauge's running state: Welford's mean and variance, the range ──
+  ; ── One gauge's running state: Welford's mean and variance, the range ──
   (defn fresh-state [gauge epsilon]
     @{:gauge gauge
       :epsilon epsilon
@@ -47,7 +47,7 @@
     (let [m (get st :m)
           delta (- x (get st :mean))]
       (put st :mean (+ (get st :mean) (/ delta m)))
-      # Welford: the second moment uses the UPDATED mean.
+      ; Welford: the second moment uses the UPDATED mean.
       (put st :m2 (+ (get st :m2) (* delta (- x (get st :mean))))))
     (when (< x (get st :lo)) (put st :lo x))
     (when (> x (get st :hi)) (put st :hi x))
@@ -76,29 +76,29 @@
        :blocks blocks
        :ops (* blocks block)}))
 
-  # ── The sequential estimator ──────────────────────────────────────
-  # RUN-BLOCK is (fn [b]) that performs b ops. GAUGES are read before and
-  # after every block, each into its own estimator state. Blocks continue
-  # until every half-width is under its gauge's EPSILON, bounded by MAXB. One
-  # drive, one reading per gauge, all pricing the same operations.
+  ; ── The sequential estimator ──────────────────────────────────────
+  ; RUN-BLOCK is (fn [b]) that performs b ops. GAUGES are read before and
+  ; after every block, each into its own estimator state. Blocks continue
+  ; until every half-width is under its gauge's EPSILON, bounded by MAXB. One
+  ; drive, one reading per gauge, all pricing the same operations.
   (defn measure [run-block gauges epsilons block minb maxb]
     "Adaptive empirical-Bernstein rate of RUN-BLOCK's ops on every gauge in
      GAUGES, to the matching EPSILONS. Returns one reading per gauge, in order:
      {:axis :unit :value :half :blocks :ops}. The first block is warmup and is
      discarded — it carries the one-time intercept."
-    # Callers are in another compile unit, so no call-site param join can
-    # prove these; the allocation-free diverging guards do.
+    ; Refused here, ahead of the first block. They prove nothing below, because
+    ; a restart runs on past them.
     (when (%not (%int? block)) (error :block-not-int))
     (when (%not (%int? minb)) (error :minb-not-int))
     (when (%not (%int? maxb)) (error :maxb-not-int))
     (run-block block)
     (def n (length gauges))
-    # Everything a window needs, made ahead of it: the readers, resolved
-    # once, and the two arrays the readings land in.
+    ; Everything a window needs, made ahead of it: the readers, resolved
+    ; once, and the two arrays the readings land in.
     (def reads (map (fn [g] (get g :read)) gauges))
-    # Mutable arrays the compiler can type, so a `put` inside the window is a
-    # store in place. On an array of unknown type it is the general call,
-    # which claims a page between the two readings.
+    ; Mutable arrays the compiler can type, so a `put` inside the window is a
+    ; store in place. On an array of unknown type it is the general call,
+    ; which claims a page between the two readings.
     (def befores @[])
     (def afters @[])
     (each g in gauges
@@ -110,7 +110,7 @@
       (push states (fresh-state (get gauges k) (get epsilons k)))
       (assign k (+ k 1)))
     (def @blk 0)
-    (while (and (%lt blk maxb) (or (%lt blk minb) (not (all-tight? states))))
+    (while (and (< blk maxb) (or (< blk minb) (not (all-tight? states))))
       (let [@i 0]
         (while (%lt i n)
           (put befores i ((get reads i)))
@@ -120,16 +120,16 @@
         (while (%lt j n)
           (put afters j ((get reads j)))
           (assign j (%add j 1)))
-        # The window is closed. A reading arrives through a closure value, so
-        # it is untyped; the guards prove it before the subtraction.
+        ; The window is closed. A reading arrives through a closure value, so
+        ; it is untyped; the test proves it for the subtraction.
         (def @g 0)
         (while (< g n)
           (let [before (get befores g)
                 after (get afters g)]
-            (when (%not (%int? before)) (error :gauge-not-integer))
-            (when (%not (%int? after)) (error :gauge-not-integer))
-            (update! (get states g)
-                     (/ (float (%sub after before)) (float block))))
+            (if (and (%int? before) (%int? after))
+              (update! (get states g)
+                       (/ (float (%sub after before)) (float block)))
+              (error :gauge-not-integer)))
           (assign g (+ g 1)))
         (assign blk (%add blk 1))))
     (map (fn [st] (reading-of st blk block)) states))
@@ -138,11 +138,12 @@
     "Run PROBE b times, passing the op's index — the run-block for a
      direct-loop probe. PROBE is (fn [j]): j varies the input so a body cannot
      constant-fold."
-    (when (%not (%int? b)) (error :block-not-int))
-    (def @j 0)
-    (while (%lt j b)
-      (probe j)
-      (assign j (%add j 1))))
+    (if (%int? b)
+      (let [@j 0]
+        (while (%lt j b)
+          (probe j)
+          (assign j (%add j 1))))
+      (error :block-not-int)))
 
   (defn stmt-run [probe]
     "A run-block that calls (PROBE j) b times as a discarded STATEMENT
@@ -150,16 +151,17 @@
      while-loop shape a per-call leak needs to show; a probe's own return
      convention would reclaim the discarded-statement over-keep."
     (fn [b]
-      (when (%not (%int? b)) (error :block-not-int))
-      (def @i 0)
-      (while (%lt i b)
-        (probe i)
-        (assign i (%add i 1)))))
+      (if (%int? b)
+        (let [@i 0]
+          (while (%lt i b)
+            (probe i)
+            (assign i (%add i 1))))
+        (error :block-not-int))))
 
-  # ── B-invariance: the instrument's own second self-test ───────────
-  # A measured rate is a true PER-OP rate only if it is invariant to the block
-  # size. A gauge that accumulates a fixed constant per BLOCK reads
-  # net/B = rate + C/B, which SHIFTS with B — a confidently wrong number.
+  ; ── B-invariance: the instrument's own second self-test ───────────
+  ; A measured rate is a true PER-OP rate only if it is invariant to the block
+  ; size. A gauge that accumulates a fixed constant per BLOCK reads
+  ; net/B = rate + C/B, which SHIFTS with B — a confidently wrong number.
   (defn agree? [a b]
     "Do two readings' intervals overlap, so one per-op rate explains both?"
     (not (or (< (+ (get a :value) (get a :half))
@@ -173,7 +175,7 @@
      the two intervals do not overlap, :void naming the disagreement."
     (when (%not (%int? block)) (error :block-not-int))
     (let [at-b (measure run-block gauges epsilons block minb maxb)
-          at-2b (measure run-block gauges epsilons (%mul 2 block) minb maxb)]
+          at-2b (measure run-block gauges epsilons (* 2 block) minb maxb)]
       (def @out @[])
       (def @i 0)
       (while (< i (length at-2b))

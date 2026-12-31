@@ -1,4 +1,4 @@
-// audited: 2026-12-06
+// audited: 2026-12-30
 //! Discharging one call-position site: its op's contract row, against the operand types the inference proved.
 //!
 //! docs/intrinsics.md
@@ -101,8 +101,8 @@ pub(super) fn check_op(
                 reject(
                     site,
                     op,
-                    "the divisor is not provably nonzero (guard it: \
-                     `(when (%eq d 0) (error …))` proves `d` on the fall-through; \
+                    "the divisor is not provably nonzero (test it: \
+                     `(if (%eq d 0) (error …) …)` proves `d` in the other branch; \
                      a proven-float divisor is exempt — IEEE semantics)"
                         .to_string(),
                 )

@@ -111,209 +111,150 @@
 
 ;; Each arithmetic wrapper dispatches on its rest list, so a call's operand
 ;; count picks the arm before the call runs: a call with two operands grafts to
-;; two number guards and one %-op, which proven operands dissolve to the op
+;; two number tests and one %-op, which proven operands dissolve to the op
 ;; alone (docs/impl/graft.md). The general arm keeps its letrec walker.
+;;
+;; A raise stands in the arm its test refuses, never ahead of the op. A restart
+;; then supplies the wrapper's result, and no op reads the refused operand.
+;;
+;; Pass these helpers text of 8 bytes or fewer. A longer string costs every
+;; caller a capture, so it stands inside an `error` form (docs/impl/hoist.md).
+
+(defn refuse-operand [op expected x]
+  "Raise the :type-error of an operand X of OP that is not EXPECTED. Internal."
+  (error {:error :type-error
+          :message (string op ": expected " expected ", got " (type x))}))
+
+(defn refuse-zero [op]
+  "Raise the :division-by-zero of OP. Internal."
+  (error {:error :division-by-zero :message (string op ": division by zero")}))
 
 (defn + [& args]
   "Sum all arguments. Returns 0 for no arguments."
   (match args
     () 0
     (a b)
-      (begin
-        (when (%not (number? a))
-          (error {:error :type-error
-                  :message (string "+: expected number, got " (type a))}))
-        (when (%not (number? b))
-          (error {:error :type-error
-                  :message (string "+: expected number, got " (type b))}))
-        (%add a b))
+      (if (number? a)
+        (if (number? b) (%add a b) (refuse-operand "+" "number" b))
+        (refuse-operand "+" "number" a))
     _
       (letrec [go (fn [acc xs]
                     (if (empty? xs)
                       acc
                       (let [b (first xs)]
-                        (when (%not (number? b))
-                          (error {:error :type-error
-                                  :message (string "+: expected number, got "
-                                             (type b))}))
-                        (go (%add acc b) (rest xs)))))]
+                        (if (number? b)
+                          (go (%add acc b) (rest xs))
+                          (refuse-operand "+" "number" b)))))]
         ; The sum starts from the first operand, not from 0: 0 + -0.0 is
         ; 0.0, so starting from 0 loses a negative zero that %add keeps.
         (let [x (first args)]
-          (when (%not (number? x))
-            (error {:error :type-error
-                    :message (string "+: expected number, got " (type x))}))
-          (go x (rest args))))))
+          (if (number? x) (go x (rest args)) (refuse-operand "+" "number" x))))))
 
 (defn - [x & args]
   "Subtract arguments left-to-right. Single arg negates."
   (match args
-    ()
-      (begin
-        (when (%not (number? x))
-          (error {:error :type-error
-                  :message (string "-: expected number, got " (type x))}))
-        (%sub x))
+    () (if (number? x) (%sub x) (refuse-operand "-" "number" x))
     (b)
-      (begin
-        (when (%not (number? x))
-          (error {:error :type-error
-                  :message (string "-: expected number, got " (type x))}))
-        (when (%not (number? b))
-          (error {:error :type-error
-                  :message (string "-: expected number, got " (type b))}))
-        (%sub x b))
+      (if (number? x)
+        (if (number? b) (%sub x b) (refuse-operand "-" "number" b))
+        (refuse-operand "-" "number" x))
     _
-      (begin
-        (when (%not (number? x))
-          (error {:error :type-error
-                  :message (string "-: expected number, got " (type x))}))
-        (letrec [go (fn [acc xs]
-                      (if (empty? xs)
-                        acc
-                        (let [b (first xs)]
-                          (when (%not (number? b))
-                            (error {:error :type-error
-                                    :message (string "-: expected number, got "
-                                               (type b))}))
-                          (go (%sub acc b) (rest xs)))))]
-          (go x args)))))
+      (letrec [go (fn [acc xs]
+                    (if (empty? xs)
+                      acc
+                      (let [b (first xs)]
+                        (if (number? b)
+                          (go (%sub acc b) (rest xs))
+                          (refuse-operand "-" "number" b)))))]
+        (if (number? x) (go x args) (refuse-operand "-" "number" x)))))
 
 (defn * [& args]
   "Multiply all arguments. Returns 1 for no arguments."
   (match args
     () 1
     (a b)
-      (begin
-        (when (%not (number? a))
-          (error {:error :type-error
-                  :message (string "*: expected number, got " (type a))}))
-        (when (%not (number? b))
-          (error {:error :type-error
-                  :message (string "*: expected number, got " (type b))}))
-        (%mul a b))
+      (if (number? a)
+        (if (number? b) (%mul a b) (refuse-operand "*" "number" b))
+        (refuse-operand "*" "number" a))
     _
       (letrec [go (fn [acc xs]
                     (if (empty? xs)
                       acc
                       (let [b (first xs)]
-                        (when (%not (number? b))
-                          (error {:error :type-error
-                                  :message (string "*: expected number, got "
-                                             (type b))}))
-                        (go (%mul acc b) (rest xs)))))]
+                        (if (number? b)
+                          (go (%mul acc b) (rest xs))
+                          (refuse-operand "*" "number" b)))))]
         (go 1 args))))
 
-;; The div-family wrappers dispatch the divisor on type-of: an INTEGER divisor
-;; is zero-guarded (the guard's fall-through proves it nonzero, which is what
-;; lets the silent %div/%rem lower); a FLOAT divisor divides directly under
-;; IEEE semantics (±inf/NaN) — the float arm's narrowing is the proof the
-;; intrinsic's float exemption accepts.
+;; int÷int by zero is the div opcodes' one undefined case. So each wrapper takes
+;; the op at once where an operand is a float, which is IEEE (±inf/NaN), and
+;; tests the divisor for zero elsewhere.
 
 (defn / [x & args]
   "Divide arguments left-to-right. Single arg takes reciprocal.
    Integer division by zero errors; float division follows IEEE (±inf/NaN)."
-  (when (%not (number? x))
-    (error {:error :type-error
-            :message (string "/: expected number, got " (type x))}))
-  (if (empty? args)
-    (begin
-      (when (%eq x 0)
-        (error {:error :division-by-zero :message "/: division by zero"}))
-      (%div 1.0 x))
-    (letrec [go (fn [acc xs]
-                  (if (empty? xs)
-                    acc
-                    (let [b (first xs)]
-                      (when (%not (number? b))
-                        (error {:error :type-error
-                                :message (string "/: expected number, got "
-                                           (type b))}))
-                      (match (type-of b)
-                        :integer
-                          (match (type-of acc)
-                            :integer
-                              (begin
-                                (when (%eq b 0)
-                                  (error
-                                    {:error :division-by-zero
-                                     :message "/: division by zero"}))
-                                (go (%div acc b) (rest xs)))
-                            ;; Float dividend, int divisor: IEEE, even for a
-                            ;; zero divisor (1.0/0 is inf) — matching the
-                            ;; opcode, whose only undefined zero case is
-                            ;; int÷int.
-                            :float (go (%div acc b) (rest xs))
-                            _
-                              (error {:error :type-error
-                                      :message (string
-                                                 "/: expected number, got "
-                                                 (type acc))}))
-                        :float (go (%div acc b) (rest xs))
-                        _
-                          (error {:error :type-error
-                                  :message (string "/: expected number, got "
-                                             (type b))})))))]
-      (go x args))))
+  (letrec [go (fn [acc xs]
+                (if (empty? xs)
+                  acc
+                  (let [b (first xs)]
+                    (cond
+                      (%not (number? b)) (refuse-operand "/" "number" b)
+                      (%float? b) (go (%div acc b) (rest xs))
+                      (%float? acc) (go (%div acc b) (rest xs))
+                      (%eq b 0) (refuse-zero "/")
+                      true (go (%div acc b) (rest xs))))))]
+    (cond
+      (%not (number? x)) (refuse-operand "/" "number" x)
+      (%not (empty? args)) (go x args)
+      (%eq x 0) (refuse-zero "/")
+      true (%div 1.0 x))))
 
 (defn rem [a b]
   "Truncated remainder. Result has same sign as dividend.
    Integer remainder by zero errors; float remainder follows IEEE (NaN)."
-  (when (%not (number? a))
-    (error {:error :type-error
-            :message (string "rem: expected number, got " (type a))}))
-  (when (%not (number? b))
-    (error {:error :type-error
-            :message (string "rem: expected number, got " (type b))}))
-  (match (type-of b)
-    :integer
-      (begin
-        (when (%eq b 0)
-          (error {:error :division-by-zero :message "rem: division by zero"}))
-        (%rem a b))
-    :float (%rem a b)
-    _
-      (error {:error :type-error
-              :message (string "rem: expected number, got " (type b))})))
+  (if (number? a)
+    (if (number? b)
+      (if (%float? b) (%rem a b) (if (%eq b 0) (refuse-zero "rem") (%rem a b)))
+      (refuse-operand "rem" "number" b))
+    (refuse-operand "rem" "number" a)))
 
 (defn mod [a b]
   "Euclidean modulo. Result has same sign as divisor."
-  (when (%not (integer? a))
-    (error {:error :type-error
-            :message (string "mod: expected integer, got " (type a))}))
-  (when (%not (integer? b))
-    (error {:error :type-error
-            :message (string "mod: expected integer, got " (type b))}))
-  (when (%eq b 0)
-    (error {:error :division-by-zero :message "mod: division by zero"}))
-  (%mod a b))
+  (if (integer? a)
+    (if (integer? b)
+      (if (%eq b 0) (refuse-zero "mod") (%mod a b))
+      (refuse-operand "mod" "integer" b))
+    (refuse-operand "mod" "integer" a)))
 
 ;; ── Comparison ───────────────────────────────────────────────────────
 
-(defn check-comparable [op a b]
-  "Validate that a and b are comparable types for ordering."
-  (when (%not (or (number? a) (string? a) (keyword? a)))
-    (error {:error :type-error
-            :message (string op ": expected number, string, or keyword, got "
-                             (type a))}))
-  (when (%not (or (number? b) (string? b) (keyword? b)))
-    (error {:error :type-error
-            :message (string op ": expected number, string, or keyword, got "
-                             (type b))}))
-  (when (%not (if (number? a)
-                (number? b)
-                (if (string? a) (string? b) (keyword? b))))
-    (error {:error :type-error
-            :message (string op ": incomparable types " (type a) " and "
-                             (type b))})))
+(defn comparable? [a b]
+  "True for two numbers, two strings or two keywords, which have an order. Internal."
+  (if (number? a)
+    (number? b)
+    (if (string? a) (string? b) (and (keyword? a) (keyword? b)))))
+
+(defn refuse-pair [op a b]
+  "Raise the :type-error of a pair OP cannot order. Internal."
+  (cond
+    (%not (or (number? a) (string? a) (keyword? a)))
+      (error {:error :type-error
+              :message (string op ": expected number, string, or keyword, got "
+                               (type a))})
+    (%not (or (number? b) (string? b) (keyword? b)))
+      (error {:error :type-error
+              :message (string op ": expected number, string, or keyword, got "
+                               (type b))})
+    true
+      (error {:error :type-error
+              :message (string op ": incomparable types " (type a) " and "
+                               (type b))})))
 
 ;; Ordering dispatch: a proven number/number pair takes the silent opcode; the
 ;; other comparable families (strings and keywords, whose mutability mix the
 ;; type lattice cannot pin) go through the ordering NativeFn called as a
-;; VALUE — the documented dynamic form (docs/intrinsics.md), which
-;; validates at runtime exactly like the wrapper's
-;; own contract promises. check-comparable has already rejected everything
-;; the native would.
+;; VALUE — the documented dynamic form (docs/intrinsics.md). comparable? has
+;; already refused every pair the native would.
 
 (def dynamic-lt %lt)
 (def dynamic-gt %gt)
@@ -321,16 +262,16 @@
 (def dynamic-ge %ge)
 
 (defn lt-pair [a b]
-  "Compare one check-comparable-validated pair for <. Internal."
+  "Compare one comparable pair for <. Internal."
   (if (and (number? a) (number? b)) (%lt a b) (dynamic-lt a b)))
 (defn gt-pair [a b]
-  "Compare one check-comparable-validated pair for >. Internal."
+  "Compare one comparable pair for >. Internal."
   (if (and (number? a) (number? b)) (%gt a b) (dynamic-gt a b)))
 (defn le-pair [a b]
-  "Compare one check-comparable-validated pair for <=. Internal."
+  "Compare one comparable pair for <=. Internal."
   (if (and (number? a) (number? b)) (%le a b) (dynamic-le a b)))
 (defn ge-pair [a b]
-  "Compare one check-comparable-validated pair for >=. Internal."
+  "Compare one comparable pair for >=. Internal."
   (if (and (number? a) (number? b)) (%ge a b) (dynamic-ge a b)))
 
 ;; A comparison of two operands tests for two numbers before anything else, so
@@ -341,57 +282,53 @@
   "Test strictly ascending order. Works on numbers, strings, and keywords."
   (match more
     ()
-      (if (and (number? a) (number? b))
-        (%lt a b)
-        (begin
-          (check-comparable :< a b)
-          (dynamic-lt a b)))
+      (cond
+        (and (number? a) (number? b)) (%lt a b)
+        (comparable? a b) (dynamic-lt a b)
+        true (refuse-pair :< a b))
     _
-      (begin
-        (check-comparable :< a b)
-        (and (lt-pair a b) (apply < b more)))))
+      (if (comparable? a b)
+        (and (lt-pair a b) (apply < b more))
+        (refuse-pair :< a b))))
 
 (defn > [a b & more]
   "Test strictly descending order. Works on numbers, strings, and keywords."
   (match more
     ()
-      (if (and (number? a) (number? b))
-        (%gt a b)
-        (begin
-          (check-comparable :> a b)
-          (dynamic-gt a b)))
+      (cond
+        (and (number? a) (number? b)) (%gt a b)
+        (comparable? a b) (dynamic-gt a b)
+        true (refuse-pair :> a b))
     _
-      (begin
-        (check-comparable :> a b)
-        (and (gt-pair a b) (apply > b more)))))
+      (if (comparable? a b)
+        (and (gt-pair a b) (apply > b more))
+        (refuse-pair :> a b))))
 
 (defn <= [a b & more]
   "Test non-descending order. Works on numbers, strings, and keywords."
   (match more
     ()
-      (if (and (number? a) (number? b))
-        (%le a b)
-        (begin
-          (check-comparable :<= a b)
-          (dynamic-le a b)))
+      (cond
+        (and (number? a) (number? b)) (%le a b)
+        (comparable? a b) (dynamic-le a b)
+        true (refuse-pair :<= a b))
     _
-      (begin
-        (check-comparable :<= a b)
-        (and (le-pair a b) (apply <= b more)))))
+      (if (comparable? a b)
+        (and (le-pair a b) (apply <= b more))
+        (refuse-pair :<= a b))))
 
 (defn >= [a b & more]
   "Test non-ascending order. Works on numbers, strings, and keywords."
   (match more
     ()
-      (if (and (number? a) (number? b))
-        (%ge a b)
-        (begin
-          (check-comparable :>= a b)
-          (dynamic-ge a b)))
+      (cond
+        (and (number? a) (number? b)) (%ge a b)
+        (comparable? a b) (dynamic-ge a b)
+        true (refuse-pair :>= a b))
     _
-      (begin
-        (check-comparable :>= a b)
-        (and (ge-pair a b) (apply >= b more)))))
+      (if (comparable? a b)
+        (and (ge-pair a b) (apply >= b more))
+        (refuse-pair :>= a b))))
 
 ;; Equality takes every value, so it validates nothing: two numbers compare
 ;; through the silent opcode, and anything else through the op called as a
@@ -543,39 +480,43 @@
 ;; arm that proves its string (docs/strings.md).
 (defn string/grapheme-at [s offset]
   "The grapheme that holds the byte at an offset of a string or @string, or nil at or past the end. It segments that grapheme alone. A negative offset emits an :argument-error."
-  (when (%not (%int? offset))
-    (error {:error :type-error
-            :message (string "string/grapheme-at: expected an integer offset, got "
-                             (type offset))}))
-  (when (%lt offset 0)
-    (error {:error :argument-error
-            :message (string "string/grapheme-at: offset must not be negative, got "
-                             offset)}))
-  (match (type-of s)
-    :string (%grapheme-at s offset)
-    :@string (%grapheme-at s offset)
-    _
+  (cond
+    (%not (%int? offset))
       (error {:error :type-error
-              :message (string "string/grapheme-at: expected string or @string, got "
-                               (type s))})))
+              :message (string "string/grapheme-at: expected an integer offset, got "
+                               (type offset))})
+    (%lt offset 0)
+      (error {:error :argument-error
+              :message (string "string/grapheme-at: offset must not be negative, got "
+                               offset)})
+    true
+      (match (type-of s)
+        :string (%grapheme-at s offset)
+        :@string (%grapheme-at s offset)
+        _
+          (error {:error :type-error
+                  :message (string "string/grapheme-at: expected string or @string, got "
+                                   (type s))}))))
 
 (defn string/grapheme-end [s offset]
   "The byte offset where the grapheme that holds an offset of a string or @string ends, or the size at or past the end. A negative offset emits an :argument-error."
-  (when (%not (%int? offset))
-    (error {:error :type-error
-            :message (string "string/grapheme-end: expected an integer offset, got "
-                             (type offset))}))
-  (when (%lt offset 0)
-    (error {:error :argument-error
-            :message (string "string/grapheme-end: offset must not be negative, got "
-                             offset)}))
-  (match (type-of s)
-    :string (%grapheme-end s offset)
-    :@string (%grapheme-end s offset)
-    _
+  (cond
+    (%not (%int? offset))
       (error {:error :type-error
-              :message (string "string/grapheme-end: expected string or @string, got "
-                               (type s))})))
+              :message (string "string/grapheme-end: expected an integer offset, got "
+                               (type offset))})
+    (%lt offset 0)
+      (error {:error :argument-error
+              :message (string "string/grapheme-end: offset must not be negative, got "
+                               offset)})
+    true
+      (match (type-of s)
+        :string (%grapheme-end s offset)
+        :@string (%grapheme-end s offset)
+        _
+          (error {:error :type-error
+                  :message (string "string/grapheme-end: expected string or @string, got "
+                                   (type s))}))))
 
 ;; ── Derived predicates and numeric helpers ───────────────────────────
 
@@ -592,10 +533,7 @@
     :symbol true
     _ false))
 (defn even? [x]
-  (when (not (integer? x))
-    (error {:error :type-error
-            :message (string "even?: expected integer, got " (type x))}))
-  (= (%rem x 2) 0))
+  (if (integer? x) (= (%rem x 2) 0) (refuse-operand "even?" "integer" x)))
 (defn odd? [x]
   (not (even? x)))
 (defn abs [x]
@@ -667,35 +605,25 @@
 
 (defn min [x & args]
   "Minimum of all arguments."
-  (when (not (number? x))
-    (error {:error :type-error
-            :message (string "min: expected number, got " (type x))}))
   (letrec [go (fn [best xs]
                 (if (empty? xs)
                   best
                   (let [b (first xs)]
-                    (when (not (number? b))
-                      (error {:error :type-error
-                              :message (string "min: expected number, got "
-                                         (type b))}))
-                    (go (if (< b best) b best) (rest xs)))))]
-    (go x args)))
+                    (if (number? b)
+                      (go (if (< b best) b best) (rest xs))
+                      (refuse-operand "min" "number" b)))))]
+    (if (number? x) (go x args) (refuse-operand "min" "number" x))))
 
 (defn max [x & args]
   "Maximum of all arguments."
-  (when (not (number? x))
-    (error {:error :type-error
-            :message (string "max: expected number, got " (type x))}))
   (letrec [go (fn [best xs]
                 (if (empty? xs)
                   best
                   (let [b (first xs)]
-                    (when (not (number? b))
-                      (error {:error :type-error
-                              :message (string "max: expected number, got "
-                                         (type b))}))
-                    (go (if (> b best) b best) (rest xs)))))]
-    (go x args)))
+                    (if (number? b)
+                      (go (if (> b best) b best) (rest xs))
+                      (refuse-operand "max" "number" b)))))]
+    (if (number? x) (go x args) (refuse-operand "max" "number" x))))
 
 (defn not= [a b]
   "Test inequality. Numeric-aware: (not= 1 1.0) is false."
@@ -3615,7 +3543,7 @@
 ;;
 ;; A later unit grafts a wrapper's body by resolving the names that body uses
 ;; among these exports, so every helper a wrapper's body names is exported:
-;; the dynamic-* ops, check-comparable and the *-pair comparisons.
+;; the dynamic-* ops, comparable?, the refuse-* raises and the *-pair comparisons.
 
 (fn []
   {:+ +
@@ -3637,7 +3565,10 @@
    :dynamic-ge dynamic-ge
    :dynamic-eq dynamic-eq
    :dynamic-put dynamic-put
-   :check-comparable check-comparable
+   :comparable? comparable?
+   :refuse-operand refuse-operand
+   :refuse-zero refuse-zero
+   :refuse-pair refuse-pair
    :lt-pair lt-pair
    :gt-pair gt-pair
    :le-pair le-pair

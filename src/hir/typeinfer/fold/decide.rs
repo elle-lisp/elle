@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-30
 //! What a condition or a `(type-of x)` dispatch evaluates to, read off the inferred types.
 //!
 //! docs/impl/graft.md
@@ -6,10 +6,11 @@
 use super::super::guard::{intrinsic_predicate_type, named_predicate_type};
 use super::super::infer::{typeof_operand, unwrap_anf_let};
 use super::super::unwrap_callee_binding;
+use super::keywords::{arm_keywords, keywords_of, ArmKeywords};
 use crate::hir::arena::BindingArena;
 use crate::hir::binding::Binding;
 use crate::hir::expr::{Hir, HirKind, IntrinsicOp};
-use crate::hir::pattern::{HirPattern, PatternLiteral};
+use crate::hir::pattern::HirPattern;
 use crate::hir::types::{NodeTypes, TyId, TypeInterner};
 
 /// What a condition is known to evaluate to.
@@ -41,85 +42,28 @@ impl Decided {
     }
 }
 
-/// The `type-of` keywords a known type answers, one bit each. A keyword the
-/// lattice has no type for is never among them.
-const KEYWORDS: [&str; 17] = [
-    "integer", "float", "boolean", "nil", "string", "@string", "keyword", "symbol", "list",
-    "bytes", "@bytes", "array", "@array", "struct", "@struct", "set", "@set",
-];
-
-fn keyword_bit(name: &str) -> u32 {
-    let name = name.strip_prefix(':').unwrap_or(name);
-    KEYWORDS
-        .iter()
-        .position(|k| *k == name)
-        .map_or(0, |i| 1 << i)
-}
-
-/// The keywords `(type-of v)` may answer for a value of type `t`, when the
-/// lattice pins them.
-fn keywords_of(t: TyId) -> Option<u32> {
-    let names: &[&str] = match t {
-        TypeInterner::INT => &["integer"],
-        TypeInterner::FLOAT => &["float"],
-        TypeInterner::NUMBER => &["integer", "float"],
-        TypeInterner::BOOL => &["boolean"],
-        TypeInterner::NIL => &["nil"],
-        TypeInterner::STRING => &["string"],
-        TypeInterner::MUTABLE_STRING => &["@string"],
-        TypeInterner::KEYWORD => &["keyword"],
-        TypeInterner::SYMBOL => &["symbol"],
-        TypeInterner::EMPTY_LIST | TypeInterner::PAIR => &["list"],
-        TypeInterner::BYTES => &["bytes"],
-        TypeInterner::MUTABLE_BYTES => &["@bytes"],
-        TypeInterner::ARRAY => &["array"],
-        TypeInterner::MUTABLE_ARRAY => &["@array"],
-        TypeInterner::STRUCT => &["struct"],
-        TypeInterner::MUTABLE_STRUCT => &["@struct"],
-        TypeInterner::SET => &["set"],
-        TypeInterner::MUTABLE_SET => &["@set"],
-        _ => return None,
-    };
-    Some(names.iter().fold(0, |acc, n| acc | keyword_bit(n)))
-}
-
-/// What a `type-of` arm's pattern matches.
-enum ArmKeywords {
-    /// A keyword, or an `or` of keywords.
-    Some(u32),
-    /// `_`: every keyword.
-    All,
-    /// A variable, which binds the keyword, or a pattern nothing here reads.
-    Other,
-}
-
-fn arm_keywords(p: &HirPattern) -> ArmKeywords {
-    fn keyword(p: &HirPattern) -> Option<u32> {
-        match p {
-            HirPattern::Literal(PatternLiteral::Keyword(k)) => Some(keyword_bit(k)),
-            _ => None,
-        }
-    }
-    match p {
-        HirPattern::Wildcard => ArmKeywords::All,
-        HirPattern::Or(alts) => alts
-            .iter()
-            .map(keyword)
-            .try_fold(0, |acc, k| Some(acc | k?))
-            .map_or(ArmKeywords::Other, ArmKeywords::Some),
-        _ => keyword(p).map_or(ArmKeywords::Other, ArmKeywords::Some),
-    }
+/// Which arm of a branch the types an ascent holds let run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::hir::typeinfer) enum Runs {
+    /// The arm for a truthy test.
+    Then,
+    /// The arm for a falsy test.
+    Else,
+    /// Either arm.
+    Both,
+    /// No arm yet: the test reads an operand nothing has reached.
+    Neither,
 }
 
 /// Reads decisions off one round's inferred types.
-pub(super) struct Decider<'a> {
+pub(in crate::hir::typeinfer) struct Decider<'a> {
     types: &'a NodeTypes,
     arena: &'a BindingArena,
     interner: TypeInterner,
 }
 
 impl<'a> Decider<'a> {
-    pub(super) fn new(types: &'a NodeTypes, arena: &'a BindingArena) -> Self {
+    pub(in crate::hir::typeinfer) fn new(types: &'a NodeTypes, arena: &'a BindingArena) -> Self {
         Decider {
             types,
             arena,
@@ -132,10 +76,32 @@ impl<'a> Decider<'a> {
         self.cond(cond, &mut Vec::new())
     }
 
+    /// Which arm the test `cond` lets run, during the ascent as well as after
+    /// it. A type only rises, so the answer moves from `Neither` to one arm and
+    /// from there to `Both`, and never back.
+    pub(in crate::hir::typeinfer) fn runs(&self, cond: &Hir) -> Runs {
+        match self.condition(cond) {
+            Decided::True => Runs::Then,
+            Decided::False => Runs::Else,
+            Decided::Unknown if self.reads_unreached(cond) => Runs::Neither,
+            Decided::Unknown | Decided::Opaque => Runs::Both,
+        }
+    }
+
+    /// Does `h` read a binding still at the ascent's start?
+    pub(in crate::hir::typeinfer) fn reads_unreached(&self, h: &Hir) -> bool {
+        if matches!(h.kind, HirKind::Var(_) | HirKind::DerefCell { .. }) {
+            return self.type_of(h) == TypeInterner::BOTTOM;
+        }
+        let mut found = false;
+        h.for_each_child(|c| found = found || self.reads_unreached(c));
+        found
+    }
+
     /// The one arm of a `(match (type-of x) …)` certain to run: every arm
     /// before it cannot match the operand's type, and it matches every value
     /// of that type.
-    pub(super) fn match_arm(
+    pub(in crate::hir::typeinfer) fn match_arm(
         &self,
         value: &Hir,
         arms: &[(HirPattern, Option<Hir>, Hir)],
@@ -177,6 +143,13 @@ impl<'a> Decider<'a> {
                 op: IntrinsicOp::Not,
                 args,
             } if args.len() == 1 => self.cond(&args[0], env).not(),
+            // The zero test of a literal divisor the graft wrote in place.
+            HirKind::Intrinsic {
+                op: IntrinsicOp::Eq,
+                args,
+            } if args.len() == 2 => {
+                literal_numbers_equal(&args[0], &args[1]).map_or(Decided::Opaque, Decided::of)
+            }
             HirKind::Intrinsic { op, args } if args.len() == 1 && trivial(&args[0]) => {
                 match intrinsic_predicate_type(*op) {
                     Some(t) => self.test(&args[0], t),
@@ -341,6 +314,20 @@ impl<'a> Decider<'a> {
 
     fn type_of(&self, h: &Hir) -> TyId {
         self.types.get(&h.id).copied().unwrap_or(TypeInterner::TOP)
+    }
+}
+
+/// Whether two number literals are equal as `%eq` compares them, or `None` when
+/// either operand is no number literal.
+fn literal_numbers_equal(a: &Hir, b: &Hir) -> Option<bool> {
+    match (&a.kind, &b.kind) {
+        (HirKind::Int(x), HirKind::Int(y)) => Some(x == y),
+        (HirKind::Float(x), HirKind::Float(y)) => Some(x == y),
+        // Zero is exact in both, so no rounding can answer for another int.
+        (HirKind::Float(x), HirKind::Int(0)) | (HirKind::Int(0), HirKind::Float(x)) => {
+            Some(*x == 0.0)
+        }
+        _ => None,
     }
 }
 

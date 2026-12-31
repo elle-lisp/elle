@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-30
 //! Guard-fact extraction: what a condition proves about bindings, and what a statement leaves after it.
 //!
 //! docs/impl/typeinfer/facts.md
@@ -9,7 +9,7 @@
 //!
 //! - `infer.rs` narrows types inside a branch, and across the rest of a
 //!   sequence after a statement that leaves facts. After
-//!   `(when (%not (number? b)) (error …))`, `b` is a Number, because every
+//!   `(when (%not (number? b)) (break :out nil))`, `b` is a Number, because every
 //!   path where it is not has diverged.
 //! - `contract.rs` tracks nonzero facts for the `%div`/`%rem`/`%mod` divisor
 //!   obligation, with the same reading of branches and fall-through.
@@ -97,21 +97,19 @@ impl<'a> Guards<'a> {
     }
 }
 
-/// Does this expression never fall through to the next statement — every path
-/// through it raises or transfers control?
+/// Does this expression never fall through to the next statement: does every
+/// path through it transfer control away?
 ///
-/// The diverging leaf is an `emit` that carries `:error`; `break` and `recur`
-/// transfer control. This makes a guard's fall-through narrowing sound: after
-/// `(when (%not (number? b)) (error …))`, every continuation where `b` is not
-/// a number has left the straight-line path.
+/// The diverging leaves are `break` and `recur`. A raise is not one: a parent
+/// can resume it, and the statement after it then runs over whatever the guard
+/// rejected (docs/signals/primitives.md).
 ///
 /// A `let` runs its inits before its body, so a diverging init diverges the
-/// form. The ANF lift names a raise that way: `(let [t (error …)] t)`.
+/// form.
 /// A `block` that a `break` inside it names falls through to the statement
 /// after it, whatever its tail does.
 pub(super) fn diverges(h: &Hir) -> bool {
     match &h.kind {
-        HirKind::Emit { signal, .. } => signal.intersects(crate::value::SIG_ERROR),
         HirKind::Begin(xs) => xs.last().is_some_and(diverges),
         HirKind::Block { block_id, body, .. } => {
             body.last().is_some_and(diverges) && !body.iter().any(|s| breaks_to(s, *block_id))

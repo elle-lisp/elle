@@ -1,22 +1,22 @@
-(elle/epoch 15)
-# audited: 2026-11-17
-## Measure a shape and print one reading line per subject, for the runner to judge against the committed ledger.
-## docs/ratchet.md
-##
-## Loaded via: (def r ((import "std/ratchet")))
-## The guide is docs/stdlib/ratchet.md, with every drive in use. The estimator is
-## lib/ratchet/estimator.lisp, the crest is lib/ratchet/crest.lisp, and the
-## line is lib/ratchet/ledger.lisp's.
+(elle/epoch 23)
+; audited: 2026-12-30
+;; Measure a shape and print one reading line per subject, for the runner to judge against the committed ledger.
+;; docs/ratchet.md
+;;
+;; Loaded via: (def r ((import "std/ratchet")))
+;; The guide is docs/stdlib/ratchet.md, with every drive in use. The estimator is
+;; lib/ratchet/estimator.lisp, the crest is lib/ratchet/crest.lisp, and the
+;; line is lib/ratchet/ledger.lisp's.
 
 (fn []
   (def est ((import "std/ratchet/estimator")))
   (def led ((import "std/ratchet/ledger")))
 
-  # ── gauges ────────────────────────────────────────────────────────
-  # One instrument: the dimension it reads, the unit one point of a rate on
-  # it carries, the reading itself, and the shape that must move it. The axis
-  # rides the gauge rather than the subject because that is where it is a
-  # fact: every reading already names the gauge it was taken on.
+  ; ── gauges ────────────────────────────────────────────────────────
+  ; One instrument: the dimension it reads, the unit one point of a rate on
+  ; it carries, the reading itself, and the shape that must move it. The axis
+  ; rides the gauge rather than the subject because that is where it is a
+  ; fact: every reading already names the gauge it was taken on.
   (defn gauge [axis unit read &named @disc @floor @epsilon]
     "A gauge: READ answers the current value and allocates nothing. DISC is
      the live-growth probe that proves it, or nil for a gauge nobody proves;
@@ -26,11 +26,11 @@
     (default epsilon 0.4)
     {:axis axis :unit unit :read read :disc disc :floor floor :epsilon epsilon})
 
-  # The live-growth shapes. A sink that outlives every block keeps whatever it
-  # is handed, so the gauge MUST climb about one per op. One sink each: two
-  # gauges sharing one would let either probe's ops satisfy the other's
-  # floor. Regions never share pages, so each kept struct is a live region
-  # holding one page, and the byte gauge climbs a page per op.
+  ; The live-growth shapes. A sink that outlives every block keeps whatever it
+  ; is handed, so the gauge MUST climb about one per op. One sink each: two
+  ; gauges sharing one would let either probe's ops satisfy the other's
+  ; floor. Regions never share pages, so each kept struct is a live region
+  ; holding one page, and the byte gauge climbs a page per op.
   (def @objects-sink @[])
   (def @regions-sink @[])
   (def @bytes-sink @[])
@@ -44,25 +44,25 @@
   (def bytes-gauge
     (gauge :bytes "bytes/op" (fn [] (arena/bytes))
            :disc (fn [j] (push bytes-sink {:k j})) :floor 1000.0 :epsilon 512.0))
-  # A cons per call mints an object and a region, and a region claims a page.
-  # Both counters are monotonic, so every op counts whether or not the cons is
-  # freed and its page recycled.
+  ; A cons per call mints an object and a region, and a region claims a page.
+  ; Both counters are monotonic, so every op counts whether or not the cons is
+  ; freed and its page recycled.
   (def pages
     (gauge :pages "pages/op" (fn [] (arena/page-claims))
            :disc (fn [j] (pair j j))))
   (def allocs
     (gauge :allocs "allocs/op" (fn [] (arena/total-allocs))
            :disc (fn [j] (pair j j))))
-  # A sink of pairs keeps the free list drained, so every later mint has to
-  # take a fresh id and the counter climbs.
+  ; A sink of pairs keeps the free list drained, so every later mint has to
+  ; take a fresh id and the counter climbs.
   (def ids
     (gauge :ids "ids/op" (fn [] (arena/region-ids))
            :disc (fn [j] (push ids-sink (pair j j)))))
 
-  # ── this instrument ───────────────────────────────────────────────
-  # The instrument measures and prints. It reads no ledger and needs neither
-  # its producer nor its build: the runner judges every line it prints
-  # (docs/ratchet.md).
+  ; ── this instrument ───────────────────────────────────────────────
+  ; The instrument measures and prints. It reads no ledger and needs neither
+  ; its producer nor its build: the runner judges every line it prints
+  ; (docs/ratchet.md).
   (def @readings @[])
   (def @proven @{})
 
@@ -72,8 +72,8 @@
     (push readings reading)
     reading)
 
-  # The crest prints through this instrument's settle!, so it is one more
-  # reading here and proves itself once per instrument.
+  ; The crest prints through this instrument's settle!, so it is one more
+  ; reading here and proves itself once per instrument.
   (def cr ((import "std/ratchet/crest") settle!))
 
   (defn with-subject [reading subject]
@@ -91,7 +91,7 @@
                                (string (string axis) " gauge (live-growth)"))
                              :class :growth) :floor (get g :floor)))))))
 
-  # ── readings ──────────────────────────────────────────────────────
+  ; ── readings ──────────────────────────────────────────────────────
   (defn read [subject axis value &named @unit @half]
     "One reading from anywhere: a count a script parsed, the bytes a tool
      reported. UNIT defaults to the axis name and HALF to 0."
@@ -111,8 +111,8 @@
     (body)
     (def reads (map (fn [g] (get g :read)) on))
     (def count (length on))
-    # Mutable arrays the compiler can type, as the estimator's window builds
-    # them, so a `put` inside the window claims nothing.
+    ; Mutable arrays the compiler can type, as the estimator's window builds
+    ; them, so a `put` inside the window claims nothing.
     (def befores @[])
     (def afters @[])
     (each g in on
@@ -123,7 +123,7 @@
       (put befores i ((get reads i)))
       (assign i (%add i 1)))
     (def @k 0)
-    (while (%lt k n)
+    (while (< k n)
       (body)
       (assign k (%add k 1)))
     (def @j 0)
@@ -136,15 +136,15 @@
         (let [gauge (get on g)
               before (get befores g)
               after (get afters g)]
-          (when (%not (%int? before)) (error :gauge-not-integer))
-          (when (%not (%int? after)) (error :gauge-not-integer))
-          (push out
-                (settle! {:subject subject
-                          :axis (get gauge :axis)
-                          :value (/ (float (%sub after before)) (float n))
-                          :half 0
-                          :unit (get gauge :unit)
-                          :ops n})))
+          (if (and (%int? before) (%int? after))
+            (push out
+                  (settle! {:subject subject
+                            :axis (get gauge :axis)
+                            :value (/ (float (%sub after before)) (float n))
+                            :half 0
+                            :unit (get gauge :unit)
+                            :ops n}))
+            (error :gauge-not-integer)))
         (assign g (+ g 1)))
       out))
 
