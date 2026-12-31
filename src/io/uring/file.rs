@@ -1,4 +1,4 @@
-// audited: 2026-12-15
+// audited: 2026-12-30
 //! A file operation on the ring: the opcodes each takes, and its first SQE.
 //!
 //! docs/impl/io/platforms.md
@@ -6,7 +6,7 @@
 
 use super::*;
 use crate::io::pending::stage::FileStage;
-use crate::io::request::{FileOp, Mode};
+use crate::io::request::{FileOp, Mode, OPEN_FLAGS};
 use io_uring::{opcode, squeue, types};
 
 mod after;
@@ -125,7 +125,7 @@ pub(crate) fn submit_uring_file(
         }
         FileOp::Sync { path } => {
             // Non-blocking, as the pool's sync opens: a fifo opens at once.
-            let flags = libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NONBLOCK;
+            let flags = libc::O_RDONLY | libc::O_NONBLOCK | OPEN_FLAGS;
             let at = place(buf, &[path]);
             let entry = opcode::OpenAt::new(types::Fd(libc::AT_FDCWD), at[0])
                 .flags(flags)

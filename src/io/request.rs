@@ -1,4 +1,4 @@
-// audited: 2026-12-15
+// audited: 2026-12-30
 //! IoRequest — typed I/O request descriptors.
 //!
 //! Stream primitives build IoRequest values and yield them via SIG_IO.
@@ -38,6 +38,11 @@ pub(crate) use buffer::{
 #[cfg(test)]
 pub(crate) use process::{reaped_child, zombie_child};
 pub(crate) use process::{ExitRecord, ProcessHandle, Reap, Usage, SUBPROCESS};
+
+/// The `open(2)` flags a path opens with whatever its mode: an exec closes the
+/// descriptor, and a terminal never becomes the controlling one
+/// (docs/io/tty.md).
+pub(crate) const OPEN_FLAGS: i32 = libc::O_CLOEXEC | libc::O_NOCTTY;
 
 /// An operation on an already-open port that a backend runs asynchronously, so
 /// it outlives its submission as a `PendingOp::Port` entry until a completion
@@ -146,7 +151,7 @@ pub enum IoOp {
     Open {
         path: String,
         /// POSIX open(2) flags: O_RDONLY, O_WRONLY|O_CREAT|O_TRUNC, etc.
-        /// O_CLOEXEC is always included.
+        /// `OPEN_FLAGS` are always included.
         flags: i32,
         /// File creation mode (permissions). Standard value: 0o666 (umask applied).
         mode: u32,

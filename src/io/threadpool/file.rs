@@ -1,4 +1,4 @@
-// audited: 2026-12-15
+// audited: 2026-12-30
 //! The operations a pool worker runs on a file named by its path, and what each reports.
 //!
 //! docs/impl/io/platforms.md
@@ -6,7 +6,7 @@
 
 use super::attrs::{self, done};
 use super::{canon, meta, walk, Bounds, OpBound};
-use crate::io::request::FileOp;
+use crate::io::request::{FileOp, OPEN_FLAGS};
 
 /// Run `op` to its result: a code of 0 or more and the bytes it answers with,
 /// or `-errno` and the text of the error, which the completion reports. The
@@ -107,7 +107,7 @@ fn sync(path: &std::ffi::CStr) -> (i32, Vec<u8>) {
             libc::openat(
                 libc::AT_FDCWD,
                 path.as_ptr(),
-                libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NONBLOCK,
+                libc::O_RDONLY | libc::O_NONBLOCK | OPEN_FLAGS,
             )
         };
         if fd >= 0 {
