@@ -1,6 +1,6 @@
 # Terminals
 
-<!-- audited: 2026-12-05 -->
+<!-- audited: 2026-12-30 -->
 
 Whether a port is a terminal, how to turn off its echo and line editing, how to put them back, and its size.
 
@@ -39,13 +39,13 @@ and turns off the conversion of a newline to a carriage return and newline.
 ## Putting the modes back
 
 The first change of `:echo` or `:canonical` keeps the terminal's modes on the
-port. Three things put them back: `port/tty-reset`, `port/close`, and a port
-dropped without a close. Each one throws away the input not yet read, so a
-late answer to a query never reaches the next reader. That input includes the
-bytes a read took past its answer, such as the rest of a line typed after its
-newline ([I/O](../io.md)). None of the three waits for the terminal to read
-the output, as a change does not. After that, the port keeps nothing, and the
-next change keeps the modes afresh.
+port. `port/tty-reset`, `port/close`, and a port dropped without a close put
+them back. Each one throws away the input not yet read, so a late answer to a
+query never reaches the next reader. That input includes the bytes a read took
+past its answer, such as the rest of a line typed after its newline
+([I/O](../io.md)). None of them waits for the terminal to read the output, as a
+change does not. After that, the port keeps nothing, and the next change keeps
+the modes afresh.
 
 `port/tty-reset` yields to the scheduler, as `port/close` does, because the
 scheduler holds those bytes. So a fiber denied `:io` cannot call it.
@@ -76,6 +76,22 @@ A port that is no terminal raises an `:io-error`.
     (port/close p)
     (assert (not (port/tty? p)) "a closed port has no descriptor")))
 ```
+
+## The controlling terminal
+
+A process has at most one controlling terminal, and `/dev/tty` names it even
+when stdin and stdout are redirected. When that terminal hangs up, the kernel
+sends SIGHUP to the process that leads its session, which ends a program that
+does not watch for it ([POSIX signals](../posix-signals.md)).
+
+No `port/` or `file/` call gives the program a controlling terminal. A plain
+`open(2)` can give one to a process that leads its session and has none, such
+as a service. `port/open`, `port/open-bytes` and `file/sync` open with
+`O_NOCTTY`, so a service outlives the terminals it opens.
+
+Opening `/dev/tty` raises an `:io-error` in a process that has no controlling
+terminal. In a build without io_uring, an open that writes waits there instead
+(elle-lisp/elle#1740), so give it a `:timeout`.
 
 ## Asking the terminal a question
 
@@ -110,5 +126,4 @@ that does not answer leaves the read waiting, so the port's `:timeout` ends it
 
 The close puts the modes back, and throws away an answer that arrives after the
 timeout. The example defines `sixel?` and never calls it, because the build
-that runs this document has no terminal. `/dev/tty` names the controlling terminal even when stdin and stdout
-are redirected, and opening it fails in a process that has none.
+that runs this document has no terminal.
