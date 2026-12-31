@@ -51,6 +51,7 @@
 ["tests/lang/intrinsic-get-string.lisp" :residue 0]
 ["tests/lang/intrinsic-grapheme.lisp" :residue 0]
 ["tests/lang/intrinsic-values.lisp" :residue 0]
+["tests/lang/port-ctty.lisp" :residue 0]
 ["tests/lang/port-pty.lisp" :residue 0]
 ["tests/lang/socket-options.lisp" :residue 0]
 ["tests/lang/sorted-struct.lisp" :residue 0]
