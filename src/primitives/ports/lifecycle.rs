@@ -1,32 +1,31 @@
-// audited: 2026-09-30
+// audited: 2026-12-30
 //! The port primitives that open and close a port, and the stdio ports and the predicates on them.
 //!
 //! docs/io.md
 //! docs/io/timeout.md
 
 use super::*;
+use crate::io::request::OPEN_FLAGS;
 
 /// Map an Elle mode keyword name to POSIX open(2) flags and direction.
 ///
-/// All flags include O_CLOEXEC for atomic close-on-exec at openat() time,
-/// avoiding the race window between openat() and a post-hoc fcntl().
+/// Every mode takes `OPEN_FLAGS`. Close-on-exec is set by the open itself,
+/// which leaves no window between openat() and a post-hoc fcntl().
 fn mode_to_flags(mode: &str) -> Option<(i32, Direction)> {
-    match mode {
-        "read" => Some((libc::O_RDONLY | libc::O_CLOEXEC, Direction::Read)),
-        "write" => Some((
-            libc::O_WRONLY | libc::O_CREAT | libc::O_TRUNC | libc::O_CLOEXEC,
+    let (flags, direction) = match mode {
+        "read" => (libc::O_RDONLY, Direction::Read),
+        "write" => (
+            libc::O_WRONLY | libc::O_CREAT | libc::O_TRUNC,
             Direction::Write,
-        )),
-        "append" => Some((
-            libc::O_WRONLY | libc::O_CREAT | libc::O_APPEND | libc::O_CLOEXEC,
+        ),
+        "append" => (
+            libc::O_WRONLY | libc::O_CREAT | libc::O_APPEND,
             Direction::Write,
-        )),
-        "read-write" => Some((
-            libc::O_RDWR | libc::O_CREAT | libc::O_CLOEXEC,
-            Direction::ReadWrite,
-        )),
-        _ => None,
-    }
+        ),
+        "read-write" => (libc::O_RDWR | libc::O_CREAT, Direction::ReadWrite),
+        _ => return None,
+    };
+    Some((flags | OPEN_FLAGS, direction))
 }
 
 /// Helper: open a file with the given encoding.

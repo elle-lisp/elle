@@ -370,7 +370,7 @@ ELLE_SKIP_FFI := -e ffi.lisp -e prim-ffi.lisp -e compress.lisp -e sqlite.lisp \
                  -e git-write.lisp -e semver-check.lisp \
                  -e ffi-bool.lisp -e ffi-string-field.lisp -e sdl3-pixfmt.lisp \
                  -e ffi-callback-fiber.lisp -e ffi-callback-lifetime.lisp \
-                 -e port-pty.lisp
+                 -e port-pty.lisp -e port-ctty.lisp
 NOFFI_FILES = $(shell printf '%s\n' $(LANG_FILES) | grep -v $(ELLE_SKIP_FFI))
 
 # The no-features binary, beside the runner's build. That build cannot host the
