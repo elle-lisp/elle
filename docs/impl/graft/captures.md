@@ -1,6 +1,6 @@
 # Grafting a call: the capture a graft adds
 
-<!-- audited: 2026-11-17 -->
+<!-- audited: 2026-12-30 -->
 
 A body grafted inside a lambda reaches the module bindings it names through captures the graft appends to that lambda.
 
@@ -61,7 +61,7 @@ captures a graft adds are of this kind.
 
 The reason to pay it is the standard library's own bodies. The stdlib is one
 unit, and every wrapper in it names a sibling: `+` names `number?`, and `>=`
-names `check-comparable`. Without the capture no call to a wrapper inside a
+names `comparable?`. Without the capture no call to a wrapper inside a
 stdlib function grafts, and a loop a stdlib function runs pays a wrapper call
 per operator per element where the same loop in a program pays one op.
 

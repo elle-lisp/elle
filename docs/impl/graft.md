@@ -1,6 +1,6 @@
 # Grafting a call
 
-<!-- audited: 2026-12-27 -->
+<!-- audited: 2026-12-30 -->
 
 A call into another unit's function becomes that function's body, and the proven types delete every branch its operands cannot take.
 
@@ -142,7 +142,7 @@ Such a fragment names its free globals by name. The graft resolves each one
 among the bindings the runtime supplies to this unit: the primitives and the
 stdlib's exports. A global that does not resolve keeps the call a call, so the
 stdlib exports every helper a wrapper's body names, such as `dynamic-lt` and
-`check-comparable`.
+`comparable?`.
 
 A boot image maps each payload's fragment with the payload
 ([booting from an image](image/boot.md)). So a call into the stdlib grafts the
@@ -354,7 +354,7 @@ the operand the test refused. The general arm keeps its `letrec` walker:
 ```
 
 The comparison wrappers take a two-operand arm that tests for two numbers and
-reaches `%lt` and its peers, and otherwise validates with `check-comparable`
+reaches `%lt` and its peers, and otherwise tests the pair with `comparable?`
 and compares through the op as a value. `=`
 is a stdlib wrapper of the same shape over `%eq`. The number test stays in both
 until the WASM tier compares strings by content (#1268). `apply` is a macro, so
@@ -436,8 +436,8 @@ still runs, and deletes what the types decide around the calls that stay.
   narrows a join, and a guard narrows through the wrappers it is written with,
   `pair?` among them.
 - [the wrapper corpus test](../../tests/impl/wrapper-lowering.lisp) — each
-  wrapper over two proven numbers leaves no `Emit` in the disassembly, and over
-  unproven operands it keeps its guards.
+  wrapper over two proven numbers leaves no `Emit` in the disassembly and no
+  capture on the caller, and over unproven operands it keeps its guards.
 - [the graft-off corpus test](../../tests/impl/graft-off.lisp) — under
   `graft = false`, a call to a function the file defines and a call to `+`
   each stay a call in the disassembly.

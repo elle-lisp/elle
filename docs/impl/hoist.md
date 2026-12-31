@@ -1,6 +1,6 @@
 # Hoisting constants
 
-<!-- audited: 2026-12-12 -->
+<!-- audited: 2026-12-30 -->
 
 A constant that a function or a loop reads is built once, when its compile unit starts, and every call and pass reads that one value.
 
@@ -72,7 +72,9 @@ that binding replaces it.
 - A constant that only a raise reads stays. The value of an `(emit :error …)`
   is built on the run that raises, which is at most one run. Every `error` is
   such an emit, and so is the guard a grafted wrapper raises from
-  ([grafting a call](graft.md)).
+  ([grafting a call](graft.md)). A constant passed to a function that raises
+  moves, because the graft binds that operand outside the raise. So a stdlib
+  wrapper writes a long message inside its `error` form.
 - Each function between the `let` and the constant captures the binding, after
   the captures it had. The binding is immutable and has no forward reference,
   so the capture holds the value and no cell. The graft adds a capture the same
@@ -191,6 +193,9 @@ the tree.
   and `-0.0` do not. A literal that a function returns moves as no tail call.
   A mutable literal, a constant a raise reads, and a constant outside every
   function and loop stay.
+- [the wrapper corpus test](../../tests/impl/wrapper-lowering.lisp) — a function
+  that calls a stdlib wrapper over proven operands captures no text of its
+  raises.
 - [the function-literal producer](../../tests/impl/region-fn-literals.lisp) —
   a function that a loop calls through a parameter, and that compares its
   argument with a string literal or looks it up in a set literal, claims no

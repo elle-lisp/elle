@@ -1,6 +1,6 @@
 # ratchet
 
-<!-- audited: 2026-11-17 -->
+<!-- audited: 2026-12-30 -->
 
 Measure a shape and print one reading line per subject, for the runner to
 judge against the committed ledger.
@@ -115,16 +115,17 @@ mutable literal, which every run builds anew.
 hands `drive` a run-block, `(fn [b])`, that performs `b` ops. Such a shape is a
 tail recursion that allocates once per call, a fiber drained after `b` yields,
 or a loop that has to run as a discarded statement. The reading is the same per-op rate, with
-the same options. A run-block advances by intrinsics behind a guard, because a
+the same options. A run-block advances by intrinsics under a type test, because a
 variadic `+` inside the window is work the gauge would measure.
 
 ```lisp
 (defn drop-n [b]
-  (when (%not (%int? b)) (error :b))
-  (def @i 0)
-  (while (%lt i b)
-    {:x i}
-    (assign i (%add i 1))))
+  (if (%int? b)
+    (let [@i 0]
+      (while (%lt i b)
+        {:x i}
+        (assign i (%add i 1))))
+    (error :b)))
 (def driven (r:drive "driven loop" drop-n :on [r:objects r:regions] :block 50 :min 4 :max 10))
 (assert (= (length driven) 2) "one reading per gauge in :on")
 (assert (= (get (get driven 1) :axis) :regions) "in the order given")
@@ -152,13 +153,13 @@ objects per element of the input. A mark is a count, so the half-width is 0.
 
 ```lisp
 (defn climb [n]
-  (when (%not (%int? n)) (error :n))
-  (def @xs ())
-  (def @i 0)
-  (while (%lt i n)
-    (assign xs (pair i xs))
-    (assign i (%add i 1)))
-  (length xs))
+  (if (%int? n)
+    (let [@xs () @i 0]
+      (while (%lt i n)
+        (assign xs (pair i xs))
+        (assign i (%add i 1)))
+      (length xs))
+    (error :n)))
 (def climbed (r:crest "a list of n pairs" climb :n 50))
 (assert (= climbed:axis :crest) "a crest is read on its own axis")
 (assert (= climbed:unit "objects/element") "in objects per element of the input")
@@ -166,11 +167,12 @@ objects per element of the input. A mark is a count, so the half-width is 0.
 (assert (>= climbed:value 0.9) "n pairs live at once climb one per element")
 
 (defn churn [n]
-  (when (%not (%int? n)) (error :n))
-  (def @i 0)
-  (while (%lt i n)
-    {:x i}
-    (assign i (%add i 1))))
+  (if (%int? n)
+    (let [@i 0]
+      (while (%lt i n)
+        {:x i}
+        (assign i (%add i 1))))
+    (error :n)))
 (def churned (r:crest "a struct per element, dropped" churn :n 50))
 (assert (< churned:value 0.1) "a struct freed at each step leaves the mark where it was")
 ```
