@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-30
 // Which recursion shapes the closure-cycle merge collapses, and where its one release fires.
 //
 // docs/impl/region/letrec.md
@@ -224,11 +224,12 @@ fn merge_refuses_returned_cell_free_self_recursive_closure() {
     // facet on its own argument. So this refusal must NOT be read as "returned ⇒
     // refused": a returned MUTUAL cycle, which does have cells, merges
     // (`merge_admits_returned_member_cycle_on_member_tail`). `loop` is used in value
-    // position (returned), so call-site forwarding cannot prove `n` — the diverging
-    // guard does.
+    // position (returned), so call-site forwarding cannot prove `n` — the type
+    // test does.
     let (hir, _, info) = pipeline(
-        "(letrec [loop (fn [n] (when (%not (%int? n)) (error :n)) \
-                         (if (%lt n 1) :done (loop (%sub n 1))))] loop)",
+        "(letrec [loop (fn [n] (if (%int? n) \
+                         (if (%lt n 1) :done (loop (%sub n 1))) \
+                         (error :n)))] loop)",
     );
     let (closures, cells) = letrec_cycle_members(&hir, &info);
     assert_eq!(closures.len(), 1, "one closure; got {closures:?}");
@@ -312,8 +313,8 @@ fn merge_collapses_module_factory_cycle() {
     let (hir, arena) = compile_fhir(
         "(def mk (fn [] \
            (let [t (%pair 1 2)] \
-             (letrec [a (fn [m] (when (%not (%int? m)) (error :m)) (if (%lt m 1) t (b (%sub m 1)))) \
-                      b (fn [m] (when (%not (%int? m)) (error :m)) (if (%lt m 1) t (a (%sub m 1))))] \
+             (letrec [a (fn [m] (if (%int? m) (if (%lt m 1) t (b (%sub m 1))) (error :m))) \
+                      b (fn [m] (if (%int? m) (if (%lt m 1) t (a (%sub m 1))) (error :m)))] \
                (let [s (%pair a b)] s))))) \
          (mk)",
         &mut symbols,

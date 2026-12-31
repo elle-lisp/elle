@@ -1,5 +1,5 @@
-(elle/epoch 22)
-; audited: 2026-12-21
+(elle/epoch 23)
+; audited: 2026-12-30
 ; The runner's residue ledger, part 4 of 10: the regions each isolated child's teardown leaves alive.
 (producer "elle test")
 ["tests/impl/region-jit-tail-suspend.lisp" :residue 0]
@@ -75,6 +75,7 @@
 ["tests/impl/region-rest-list-uaf.lisp" :residue 0]
 ["tests/impl/region-rest-pattern-slice.lisp" :residue 421]
 ["tests/impl/region-rest-pattern-slice-uaf.lisp" :residue 122]
+["tests/impl/region-restart-value-uaf.lisp" :residue 0]
 ["tests/impl/region-result-dead-arm-leak.lisp" :residue 0]
 ["tests/impl/region-resume-value-operand.lisp" :residue 0]
 ["tests/impl/region-return-arm-escape-leak.lisp" :residue 0]

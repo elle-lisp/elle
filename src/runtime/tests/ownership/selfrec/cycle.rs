@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-30
 //! The closure-cycle merge reclaims a mutual-recursion cycle; a one-way sibling capture needs only RC.
 //!
 //! docs/impl/region/letrec.md
@@ -82,10 +82,11 @@ fn closure_cycle_discarded_release_is_prompt() {
                 format!("(r{k} 2)")
             };
             // RETAIN uses r{k} in value position (the push), which disables
-            // call-site argument forwarding — the diverging guard proves `m` instead.
+            // call-site argument forwarding — the type test proves `m` instead.
             src.push_str(&format!(
-                "(letrec [r{k} (fn [m] (when (%not (%int? m)) (error :m)) \
-                   (if (%lt m 1) :done (r{k} (%sub m 1))))] {body})\n"
+                "(letrec [r{k} (fn [m] (if (%int? m) \
+                   (if (%lt m 1) :done (r{k} (%sub m 1))) \
+                   (error :m)))] {body})\n"
             ));
         }
         // `arena/region-count` results are opaque to inference; the match-arm
@@ -272,9 +273,10 @@ fn region_ownership_reclaims_sibling_captured_forward_cell_per_call() {
     let returned = mid_run_growth(
         Runtime::new(),
         "(def f (fn [k] \
-            (letrec [helper (fn [x] (when (%not (%int? x)) (error :x)) (%sub x 1)) \
-                     go (fn [m] (when (%not (%int? m)) (error :m)) \
-                          (if (%lt m 1) go (go (helper m))))] \
+            (letrec [helper (fn [x] (if (%int? x) (%sub x 1) (error :x))) \
+                     go (fn [m] (if (%int? m) \
+                          (if (%lt m 1) go (go (helper m))) \
+                          (error :m)))] \
               (go k))))",
         "(f 3)",
         "arena/region-count",
@@ -308,10 +310,12 @@ fn region_ownership_reclaims_sibling_captured_forward_cell_per_call() {
 fn region_ownership_reclaims_module_factory_per_call() {
     let prelude = "(def mk (fn [] \
         (let [t @{}] \
-          (letrec [fa (fn [m] (when (%not (%int? m)) (error :m)) \
-                        (if (%lt m 1) t (fb (%sub m 1)))) \
-                   fb (fn [m] (when (%not (%int? m)) (error :m)) \
-                        (put t m true) (fa (%sub m 1)))] \
+          (letrec [fa (fn [m] (if (%int? m) \
+                        (if (%lt m 1) t (fb (%sub m 1))) \
+                        (error :m))) \
+                   fb (fn [m] (if (%int? m) \
+                        (begin (put t m true) (fa (%sub m 1))) \
+                        (error :m)))] \
             (let [s {:a fa :b fb}] s)))))";
 
     // Discriminator: the self-referential accumulator legitimately retains every

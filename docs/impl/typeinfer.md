@@ -1,6 +1,6 @@
 # Type inference: the ascent, and what a call proves
 
-<!-- audited: 2026-12-02 -->
+<!-- audited: 2026-12-30 -->
 
 Where the types come from: an ascent from below whose limit is the least
 fixpoint, and what each kind of call contributes to it.
@@ -82,7 +82,7 @@ under that name.
 | a registered primitive | its declared `RetType`, read from the primitive tables |
 | the stdlib `push` or `put` | the first argument's type, which it returns |
 | a function the graft replaced with its body | no call is left: the body is typed where it stands ([grafting a call](graft.md)) |
-| a stdlib arithmetic wrapper that stays a call, such as `(+ a b c)` | Number — the wrapper raises on everything else |
+| the stdlib `+`, `-`, `*`, `min`, `max`, `inc` or `dec` that stays a call, such as `(+ a b c)` | Number where every operand is a proven number, because the wrapper cannot raise there. Top elsewhere, because a restart of its raise supplies any value |
 | anything else | Top |
 
 **A bound callee is the binding it reads.** A call whose callee reads a 1-slot
@@ -146,30 +146,11 @@ a value proves nothing about its parameters (§ "What still does not prove"):
         "the dissolved + adds two proven ints")
 ```
 
-## What a block or a cond leaves
+## What a guard and a branch add
 
 A guard's fact, and the write, loop turn, call or closure that ends it, belong
-to [what a guard's fact survives](typeinfer/facts.md).
-
-A `block` evaluates to its tail, or to the value of a `break` that names it. So
-its type joins the tail's type with the type of every such `break` value. A
-`break` leaves no value where it stands, so its own type is Bottom:
-
-```lisp
-(defn pick [x]
-  "Which kind of value the block hands back."
-  (let [v (block :b (when (> x 0) (break :b "s")) 1)]
-    (if (int? v) :int :other)))
-(assert (= (pick 5) :other) "v joins the string the break carries")
-```
-
-A `cond` with no else branch is nil when no clause matches, so its type joins
-Nil:
-
-```lisp
-(assert (rejected? "(defn g [y] (%bit-and (cond (> y 0) 1) 1)) (def h g) (h 1)")
-        "the cond may be nil")
-```
+to [what a guard's fact survives](typeinfer/facts.md). The type of a `block`, an
+`if` or a `cond` is [the value of a branching form](typeinfer/branch.md).
 
 ## An exhausted budget widens
 
@@ -248,12 +229,11 @@ binding, so the guard or the declaration is the whole of what is known:
 
 ```lisp
 (defn g [b]
-  (when (%not (%int? b)) (error :not-int))
-  (%mul 2 b))
-(assert (= (g 5) 10) "the guard proves b, and this unit calls g nowhere else")
+  (if (%int? b) (%mul 2 b) (error :not-int)))
+(assert (= (g 5) 10) "the test proves b, and this unit calls g nowhere else")
 ```
 
-`b` is an int in everything after the guard, whether or not this unit calls
+`b` is an int in the branch the test governs, whether or not this unit calls
 `g`. `(numeric!)` reads the same way: it floors **on** the start rather than
 meeting with it, and a floor that returns something below itself is not a
 floor.
@@ -376,9 +356,6 @@ The pass has no flow, so it cannot order the write against a call:
 - `hir::typeinfer::tests::destructure::*` — a destructured binding, from a `def`
   and from a `var`, is never typed by its `nil` placeholder, and a `type-of`
   dispatch over one keeps its arms.
-- `hir::typeinfer::tests::branch::a_block_joins_the_values_of_its_breaks`,
-  `…::a_break_adds_nothing_where_it_stands` and `…::a_cond_with_no_else_joins_nil`
-  — a block joins its `break`s, and a `cond` nil.
 - `hir::typeinfer::tests::graft::*` and `hir::typeinfer::tests::fold::*` —
   what the graft replaces and what the fold decides, pinned in
   [grafting a call](graft.md).

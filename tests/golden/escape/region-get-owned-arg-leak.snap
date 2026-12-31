@@ -35,129 +35,141 @@
   b33(b) param mutated=false immutable=true needs_capture=false
   b34(~) local mutated=false immutable=true needs_capture=false
   b35(~) local mutated=false immutable=true needs_capture=false
-  b36(~) local mutated=false immutable=true needs_capture=false
-  b37(~) local mutated=false immutable=true needs_capture=false
+  b36(op) local mutated=false immutable=true needs_capture=false
+  b37(expected) local mutated=false immutable=true needs_capture=false
   b38(~) local mutated=false immutable=true needs_capture=false
   b39(~) local mutated=false immutable=true needs_capture=false
   b40(~) local mutated=false immutable=true needs_capture=false
   b41(~) local mutated=false immutable=true needs_capture=false
-  b42(~) local mutated=false immutable=true needs_capture=false
-  b43(~) local mutated=false immutable=true needs_capture=false
-  b44(a) param mutated=false immutable=true needs_capture=false
-  b45(b) param mutated=false immutable=true needs_capture=false
-  b46(a) param mutated=false immutable=true needs_capture=false
-  b47(b) param mutated=false immutable=true needs_capture=false
-  b48(~) local mutated=false immutable=true needs_capture=false
-  b49(~) local mutated=false immutable=true needs_capture=false
+  b42(op) local mutated=false immutable=true needs_capture=false
+  b43(expected) local mutated=false immutable=true needs_capture=false
+  b44(~) local mutated=false immutable=true needs_capture=false
+  b45(~) local mutated=false immutable=true needs_capture=false
+  b46(~) local mutated=false immutable=true needs_capture=false
+  b47(~) local mutated=false immutable=true needs_capture=false
+  b48(a) param mutated=false immutable=true needs_capture=false
+  b49(b) param mutated=false immutable=true needs_capture=false
   b50(a) param mutated=false immutable=true needs_capture=false
   b51(b) param mutated=false immutable=true needs_capture=false
   b52(~) local mutated=false immutable=true needs_capture=false
   b53(~) local mutated=false immutable=true needs_capture=false
-  b54(~) local mutated=false immutable=true needs_capture=false
-  b55(a) local mutated=false immutable=true needs_capture=false
-  b56(b) local mutated=false immutable=true needs_capture=false
+  b54(a) param mutated=false immutable=true needs_capture=false
+  b55(b) param mutated=false immutable=true needs_capture=false
+  b56(~) local mutated=false immutable=true needs_capture=false
   b57(~) local mutated=false immutable=true needs_capture=false
-  b58(a) local mutated=false immutable=true needs_capture=false
-  b59(b) local mutated=false immutable=true needs_capture=false
-  b60(~) local mutated=false immutable=true needs_capture=false
+  b58(~) local mutated=false immutable=true needs_capture=false
+  b59(a) local mutated=false immutable=true needs_capture=false
+  b60(b) local mutated=false immutable=true needs_capture=false
   b61(~) local mutated=false immutable=true needs_capture=false
-  b62(~) local mutated=false immutable=true needs_capture=false
-  b63(a) local mutated=false immutable=true needs_capture=false
-  b64(b) local mutated=false immutable=true needs_capture=false
+  b62(a) local mutated=false immutable=true needs_capture=false
+  b63(b) local mutated=false immutable=true needs_capture=false
+  b64(~) local mutated=false immutable=true needs_capture=false
   b65(~) local mutated=false immutable=true needs_capture=false
   b66(~) local mutated=false immutable=true needs_capture=false
-  b67(G#0) local mutated=false immutable=true needs_capture=false
-  b68(~) local mutated=false immutable=true needs_capture=false
+  b67(a) local mutated=false immutable=true needs_capture=false
+  b68(b) local mutated=false immutable=true needs_capture=false
   b69(~) local mutated=false immutable=true needs_capture=false
   b70(~) local mutated=false immutable=true needs_capture=false
-  b71(~) local mutated=false immutable=true needs_capture=false
-  b72(G#1) local mutated=false immutable=true needs_capture=false
+  b71(G#0) local mutated=false immutable=true needs_capture=false
+  b72(~) local mutated=false immutable=true needs_capture=false
   b73(~) local mutated=false immutable=true needs_capture=false
   b74(~) local mutated=false immutable=true needs_capture=false
   b75(~) local mutated=false immutable=true needs_capture=false
-  b76(~) local mutated=false immutable=true needs_capture=false
-  b77(G#2) local mutated=false immutable=true needs_capture=false
+  b76(G#1) local mutated=false immutable=true needs_capture=false
+  b77(~) local mutated=false immutable=true needs_capture=false
   b78(~) local mutated=false immutable=true needs_capture=false
   b79(~) local mutated=false immutable=true needs_capture=false
   b80(~) local mutated=false immutable=true needs_capture=false
-  b81(~) local mutated=false immutable=true needs_capture=false
+  b81(G#2) local mutated=false immutable=true needs_capture=false
   b82(~) local mutated=false immutable=true needs_capture=false
-  b83(a) local mutated=false immutable=true needs_capture=false
-  b84(b) local mutated=false immutable=true needs_capture=false
+  b83(~) local mutated=false immutable=true needs_capture=false
+  b84(~) local mutated=false immutable=true needs_capture=false
   b85(~) local mutated=false immutable=true needs_capture=false
   b86(~) local mutated=false immutable=true needs_capture=false
-  b87(~) local mutated=false immutable=true needs_capture=false
-  b88(~) local mutated=false immutable=true needs_capture=false
+  b87(a) local mutated=false immutable=true needs_capture=false
+  b88(b) local mutated=false immutable=true needs_capture=false
   b89(~) local mutated=false immutable=true needs_capture=false
   b90(~) local mutated=false immutable=true needs_capture=false
-  b91(~) local mutated=false immutable=true needs_capture=false
-  b92(~) local mutated=false immutable=true needs_capture=false
+  b91(op) local mutated=false immutable=true needs_capture=false
+  b92(expected) local mutated=false immutable=true needs_capture=false
   b93(~) local mutated=false immutable=true needs_capture=false
   b94(~) local mutated=false immutable=true needs_capture=false
   b95(~) local mutated=false immutable=true needs_capture=false
-  b96(a) local mutated=false immutable=true needs_capture=false
-  b97(b) local mutated=false immutable=true needs_capture=false
-  b98(~) local mutated=false immutable=true needs_capture=false
+  b96(~) local mutated=false immutable=true needs_capture=false
+  b97(op) local mutated=false immutable=true needs_capture=false
+  b98(expected) local mutated=false immutable=true needs_capture=false
   b99(~) local mutated=false immutable=true needs_capture=false
   b100(~) local mutated=false immutable=true needs_capture=false
   b101(~) local mutated=false immutable=true needs_capture=false
   b102(~) local mutated=false immutable=true needs_capture=false
   b103(~) local mutated=false immutable=true needs_capture=false
-  b104(~) local mutated=false immutable=true needs_capture=false
-  b105(~) local mutated=false immutable=true needs_capture=false
+  b104(a) local mutated=false immutable=true needs_capture=false
+  b105(b) local mutated=false immutable=true needs_capture=false
   b106(~) local mutated=false immutable=true needs_capture=false
   b107(~) local mutated=false immutable=true needs_capture=false
-  b108(~) local mutated=false immutable=true needs_capture=false
-  b109(args) local mutated=false immutable=true needs_capture=false
-  b110(stdout) local mutated=false immutable=true needs_capture=false
+  b108(op) local mutated=false immutable=true needs_capture=false
+  b109(expected) local mutated=false immutable=true needs_capture=false
+  b110(~) local mutated=false immutable=true needs_capture=false
   b111(~) local mutated=false immutable=true needs_capture=false
   b112(~) local mutated=false immutable=true needs_capture=false
   b113(~) local mutated=false immutable=true needs_capture=false
-  b114(~) local mutated=false immutable=true needs_capture=false
-  b115(~) local mutated=false immutable=true needs_capture=false
-  b116(args) local mutated=false immutable=true needs_capture=false
-  b117(stdout) local mutated=false immutable=true needs_capture=false
+  b114(op) local mutated=false immutable=true needs_capture=false
+  b115(expected) local mutated=false immutable=true needs_capture=false
+  b116(~) local mutated=false immutable=true needs_capture=false
+  b117(~) local mutated=false immutable=true needs_capture=false
   b118(~) local mutated=false immutable=true needs_capture=false
   b119(~) local mutated=false immutable=true needs_capture=false
   b120(~) local mutated=false immutable=true needs_capture=false
-  b121(~) local mutated=false immutable=true needs_capture=false
-  b122(~) local mutated=false immutable=true needs_capture=false
-  b123(args) local mutated=false immutable=true needs_capture=false
-  b124(stdout) local mutated=false immutable=true needs_capture=false
+  b121(args) local mutated=false immutable=true needs_capture=false
+  b122(stdout) local mutated=false immutable=true needs_capture=false
+  b123(~) local mutated=false immutable=true needs_capture=false
+  b124(~) local mutated=false immutable=true needs_capture=false
   b125(~) local mutated=false immutable=true needs_capture=false
   b126(~) local mutated=false immutable=true needs_capture=false
   b127(~) local mutated=false immutable=true needs_capture=false
-  b128(~) local mutated=false immutable=true needs_capture=false
-  b129(G#3) local mutated=false immutable=true needs_capture=false
+  b128(args) local mutated=false immutable=true needs_capture=false
+  b129(stdout) local mutated=false immutable=true needs_capture=false
   b130(~) local mutated=false immutable=true needs_capture=false
   b131(~) local mutated=false immutable=true needs_capture=false
   b132(~) local mutated=false immutable=true needs_capture=false
   b133(~) local mutated=false immutable=true needs_capture=false
-  b134(G#4) local mutated=false immutable=true needs_capture=false
-  b135(~) local mutated=false immutable=true needs_capture=false
-  b136(~) local mutated=false immutable=true needs_capture=false
+  b134(~) local mutated=false immutable=true needs_capture=false
+  b135(args) local mutated=false immutable=true needs_capture=false
+  b136(stdout) local mutated=false immutable=true needs_capture=false
   b137(~) local mutated=false immutable=true needs_capture=false
   b138(~) local mutated=false immutable=true needs_capture=false
   b139(~) local mutated=false immutable=true needs_capture=false
-  b140(args) local mutated=false immutable=true needs_capture=false
-  b141(stdout) local mutated=false immutable=true needs_capture=false
+  b140(~) local mutated=false immutable=true needs_capture=false
+  b141(G#3) local mutated=false immutable=true needs_capture=false
   b142(~) local mutated=false immutable=true needs_capture=false
   b143(~) local mutated=false immutable=true needs_capture=false
   b144(~) local mutated=false immutable=true needs_capture=false
   b145(~) local mutated=false immutable=true needs_capture=false
+  b146(G#4) local mutated=false immutable=true needs_capture=false
+  b147(~) local mutated=false immutable=true needs_capture=false
+  b148(~) local mutated=false immutable=true needs_capture=false
+  b149(~) local mutated=false immutable=true needs_capture=false
+  b150(~) local mutated=false immutable=true needs_capture=false
+  b151(~) local mutated=false immutable=true needs_capture=false
+  b152(args) local mutated=false immutable=true needs_capture=false
+  b153(stdout) local mutated=false immutable=true needs_capture=false
+  b154(~) local mutated=false immutable=true needs_capture=false
+  b155(~) local mutated=false immutable=true needs_capture=false
+  b156(~) local mutated=false immutable=true needs_capture=false
+  b157(~) local mutated=false immutable=true needs_capture=false
 [lambda_captures]
   #10 params=[b21(thunk), b22(warm), b23(window)] captures=[]
   #70 params=[b32(a), b33(b)] captures=[]
-  #144 params=[b44(a), b45(b)] captures=[]
-  #149 params=[b46(a), b47(b)] captures=[]
-  #166 params=[b50(a), b51(b)] captures=[]
-  #180 params=[] captures=[b4(one-get)<Local>, b0(~)<Local>, b1(~)<Local>]
-  #194 params=[] captures=[b5(discard-get)<Local>, b0(~)<Local>, b1(~)<Local>]
-  #220 params=[] captures=[b6(two-len)<Local>, b0(~)<Local>, b1(~)<Local>]
-  #334 params=[] captures=[b3(two-get)<Local>, b0(~)<Local>, b1(~)<Local>]
-  #417 params=[] captures=[b3(two-get)<Local>]
+  #152 params=[b48(a), b49(b)] captures=[]
+  #157 params=[b50(a), b51(b)] captures=[]
+  #174 params=[b54(a), b55(b)] captures=[]
+  #188 params=[] captures=[b4(one-get)<Local>, b0(~)<Local>, b1(~)<Local>]
+  #202 params=[] captures=[b5(discard-get)<Local>, b0(~)<Local>, b1(~)<Local>]
+  #228 params=[] captures=[b6(two-len)<Local>, b0(~)<Local>, b1(~)<Local>]
+  #342 params=[] captures=[b3(two-get)<Local>, b0(~)<Local>, b1(~)<Local>]
+  #433 params=[] captures=[b3(two-get)<Local>]
 [return_frontier]
-  [r23, r32]
+  [r12, r17, r23, r32, r65, r70, r83, r88]
 [suppressed_decref_regions]
   []
 [region_instrs]
@@ -280,21 +292,23 @@
   ; closure[1] two-get
     block0: DecrefValueRegion v7
     block0: DecrefValueRegion v14
-    block9: DecrefValueRegion v45
-    block9: DecrefRegion s32
-    block9: DecrefValueRegion v50
-    block12: IncrefValueRegion v53
-    block12: DecrefValueRegion v54
-    block12: DecrefValueRegion v57
-    block21: DecrefValueRegion v89
-    block21: DecrefRegion s33
-    block21: DecrefValueRegion v94
-    block24: IncrefValueRegion v97
-    block24: DecrefValueRegion v98
-    block24: DecrefValueRegion v101
-    block23: DecrefValueRegion v107
-    block23: DecrefValueRegion v109
-    block23: IncrefValueRegion v106
+    block20: IncrefValueRegion v46
+    block21: DecrefValueRegion v68
+    block21: DecrefRegion s32
+    block21: DecrefValueRegion v73
+    block23: IncrefValueRegion v76
+    block23: DecrefValueRegion v77
+    block23: IncrefValueRegion v79
+    block23: DecrefValueRegion v80
+    block10: DecrefValueRegion v103
+    block10: DecrefRegion s33
+    block10: DecrefValueRegion v108
+    block24: IncrefValueRegion v111
+    block24: DecrefValueRegion v112
+    block24: IncrefValueRegion v114
+    block24: DecrefValueRegion v115
+    block11: DecrefValueRegion v117
+    block11: DecrefValueRegion v119
   ; closure[2] one-get
     block0: DecrefValueRegion v10
     block0: TailCall defer_callee_release=false
@@ -328,36 +342,40 @@
     block0: DecrefValueRegion v17
     block0: IncrefValueRegion v14
   ; closure[8] <anon>
-    block9: DecrefValueRegion v43
-    block9: DecrefRegion s34
-    block9: DecrefValueRegion v48
-    block12: IncrefValueRegion v51
-    block12: DecrefValueRegion v52
-    block12: DecrefValueRegion v55
-    block21: DecrefValueRegion v87
-    block21: DecrefRegion s35
-    block21: DecrefValueRegion v92
-    block24: IncrefValueRegion v95
-    block24: DecrefValueRegion v96
-    block24: DecrefValueRegion v99
-    block23: DecrefValueRegion v105
-    block23: DecrefValueRegion v107
-    block23: IncrefValueRegion v104
+    block20: IncrefValueRegion v44
+    block21: DecrefValueRegion v66
+    block21: DecrefRegion s34
+    block21: DecrefValueRegion v71
+    block23: IncrefValueRegion v74
+    block23: DecrefValueRegion v75
+    block23: IncrefValueRegion v77
+    block23: DecrefValueRegion v78
+    block10: DecrefValueRegion v101
+    block10: DecrefRegion s35
+    block10: DecrefValueRegion v106
+    block24: IncrefValueRegion v109
+    block24: DecrefValueRegion v110
+    block24: IncrefValueRegion v112
+    block24: DecrefValueRegion v113
+    block11: DecrefValueRegion v115
+    block11: DecrefValueRegion v117
   ; closure[9] <anon>
     block0: DecrefValueRegion v15
     block0: DecrefValueRegion v22
-    block9: DecrefValueRegion v53
-    block9: DecrefRegion s36
-    block9: DecrefValueRegion v58
-    block12: IncrefValueRegion v61
-    block12: DecrefValueRegion v62
-    block12: DecrefValueRegion v65
-    block21: DecrefValueRegion v97
-    block21: DecrefRegion s37
-    block21: DecrefValueRegion v102
-    block24: IncrefValueRegion v105
-    block24: DecrefValueRegion v106
-    block24: DecrefValueRegion v109
-    block23: DecrefValueRegion v115
-    block23: DecrefValueRegion v117
-    block23: IncrefValueRegion v114
+    block20: IncrefValueRegion v54
+    block21: DecrefValueRegion v76
+    block21: DecrefRegion s36
+    block21: DecrefValueRegion v81
+    block23: IncrefValueRegion v84
+    block23: DecrefValueRegion v85
+    block23: IncrefValueRegion v87
+    block23: DecrefValueRegion v88
+    block10: DecrefValueRegion v111
+    block10: DecrefRegion s37
+    block10: DecrefValueRegion v116
+    block24: IncrefValueRegion v119
+    block24: DecrefValueRegion v120
+    block24: IncrefValueRegion v122
+    block24: DecrefValueRegion v123
+    block11: DecrefValueRegion v125
+    block11: DecrefValueRegion v127

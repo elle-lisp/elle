@@ -27,6 +27,7 @@
 ["tests/lang/port-pty.lisp" :objects 0]
 ["tests/lang/port-read-arrived.lisp" :objects 0]
 ["tests/lang/port-tty.lisp" :objects 0]
+["tests/lang/raise-falls-through.lisp" :objects 0]
 ["tests/lang/reverse-string.lisp" :objects 0]
 ["tests/lang/spec-calls.lisp" :objects 0]
 ["tests/lang/spec-faults.lisp" :objects 0]

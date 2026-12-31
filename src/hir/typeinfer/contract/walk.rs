@@ -1,8 +1,8 @@
-// audited: 2026-12-06
+// audited: 2026-12-30
 //! The walk that checks each call-position `%`-intrinsic in evaluation order, carrying nonzero-divisor facts.
 //!
 //! docs/intrinsics.md
-//! docs/impl/typeinfer/facts.md
+//! docs/impl/typeinfer/nonzero.md
 //! docs/impl/graft.md
 
 use super::*;
@@ -60,8 +60,8 @@ pub(super) fn walk(
         }
         // Statement sequences: a statement leaves the facts every arm that
         // falls through it leaves, for the rest of the sequence. A
-        // statement that diverges ends the check: only a resume of its raise
-        // reaches what follows, over operands no type proves. The facts the
+        // statement that diverges ends the check, because nothing reaches what
+        // follows it. The facts the
         // sequence added end with it, and the facts its writes ended stay
         // ended.
         HirKind::Begin(exprs) => {

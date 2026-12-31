@@ -1,4 +1,4 @@
-(elle/epoch 22)
+(elle/epoch 23)
 ; audited: 2026-12-05
 ; The size ledger of tests/ratchet/size.lisp, part 2: each source over the cap at its 500-token bucket.
 (producer "tests/ratchet/size.lisp")
@@ -68,7 +68,7 @@
 ["src/hir/typeinfer/graft/site.rs" :tokens 3000]
 ["src/hir/typeinfer/prune.rs" :tokens 3500]
 ["src/hir/typeinfer.rs" :tokens 4000]
-["src/hir/typeinfer/tests/contract.rs" :tokens 3500]
+["src/hir/typeinfer/tests/contract.rs" :tokens 3000]
 ["src/hir/typeinfer/tests/fold.rs" :tokens 3000]
 ["src/hir/typeinfer/tests/graft.rs" :tokens 4500]
 ["src/hir/typeinfer/tests/narrow.rs" :tokens 3500]

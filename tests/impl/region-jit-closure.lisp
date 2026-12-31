@@ -1,28 +1,28 @@
-(elle/epoch 15)
-# audited: 2026-11-18
-# A closure compiled code builds is reclaimed as the interpreter reclaims it, and a returned one stays live through churn.
-# docs/impl/jit-closure.md
-# docs/impl/region/letrec.md
-#
-# Compiled code builds a closure with the function the interpreter's
-# `MakeClosure` handler calls, in the region the instruction names, and a
-# merged slot resolves through the mint-or-reuse helper. Four shapes read
-# that:
-#
-# - `adders` builds a closure on each trip of a loop. Each one is released on
-#   its trip, so a call leaves nothing behind.
-# - `parity` builds a mutually recursive pair, whose cycle merges into one
-#   arena. The arena is freed once per call.
-# - `make-self` returns the self-recursive closure it builds, and `counter`
-#   returns a closure over a celled local. Each handle is re-entered after the
-#   pages a premature release would free have been allocated over.
-#
-# A release that never runs strands objects per call, which the gauge reads. A
-# release that runs twice, or before the last read, faults under
-# region-jit-closure-guardfree.lisp. A JIT that refuses a function that builds
-# a closure runs every shape interpreted, and only `jit?` tells.
-#
-# The sidecar makes the JIT eager on the VM thread and turns the graft off.
+(elle/epoch 23)
+; audited: 2026-12-30
+; A closure compiled code builds is reclaimed as the interpreter reclaims it, and a returned one stays live through churn.
+; docs/impl/jit-closure.md
+; docs/impl/region/letrec.md
+;
+; Compiled code builds a closure with the function the interpreter's
+; `MakeClosure` handler calls, in the region the instruction names, and a
+; merged slot resolves through the mint-or-reuse helper. Four shapes read
+; that:
+;
+; - `adders` builds a closure on each trip of a loop. Each one is released on
+;   its trip, so a call leaves nothing behind.
+; - `parity` builds a mutually recursive pair, whose cycle merges into one
+;   arena. The arena is freed once per call.
+; - `make-self` returns the self-recursive closure it builds, and `counter`
+;   returns a closure over a celled local. Each handle is re-entered after the
+;   pages a premature release would free have been allocated over.
+;
+; A release that never runs strands objects per call, which the gauge reads. A
+; release that runs twice, or before the last read, faults under
+; region-jit-closure-guardfree.lisp. A JIT that refuses a function that builds
+; a closure runs every shape interpreted, and only `jit?` tells.
+;
+; The sidecar makes the JIT eager on the VM thread and turns the graft off.
 
 (defn adders [n]
   (var s 0)
@@ -40,8 +40,9 @@
 
 (defn make-self [n]
   (defn go [m]
-    (when (%not (%int? m)) (error :m))
-    (if (%lt m 1) go (go (%sub m 1))))
+    (if (%int? m)
+      (if (%lt m 1) go (go (%sub m 1)))
+      (error :m)))
   (go n))
 
 (defn counter [start]
@@ -50,7 +51,7 @@
     (assign c (+ c 1))
     c))
 
-# ── reclaimed per call ──────────────────────────────────────────────────────
+; ── reclaimed per call ──────────────────────────────────────────────────────
 (def window 200)
 
 (defn measure [thunk]
@@ -74,7 +75,7 @@
   (assert (and (jit? adders) (jit? parity) (jit? make-self) (jit? counter))
           "the functions that build the closures compile"))
 
-# ── returned handles stay live through churn ────────────────────────────────
+; ── returned handles stay live through churn ────────────────────────────────
 (def parked @[])
 (def churn @[])
 (var i 0)

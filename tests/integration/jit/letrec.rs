@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-30
 // docs/impl/jit.md
 // Letrec closures on the JIT: their inferred signals, their captures, and nqueens with and without the JIT.
 
@@ -19,7 +19,7 @@ fn test_nqueens_eval_signals_are_silent() {
     // silence. `error` is :error-only — it neither yields nor emits a
     // SuspendingCall, so the silence assertions stand.
     let source = r#"(letrec
-     [a (fn (xs) (empty? xs)) b (fn (xs) (first xs)) c (fn (xs) (rest xs)) d (fn (x) (numeric!) (if (%lt x 0) (%sub 0 x) x)) e (fn (xs ys) (letrec [revonto (fn (zs acc) (if (empty? zs) acc (revonto (rest zs) (%pair (first zs) acc))))] (revonto (revonto xs ()) ys))) g (fn (xs) (letrec [go (fn (zs acc) (if (empty? zs) acc (go (rest zs) (%pair (first zs) acc))))] (go xs ()))) h (fn (xs) (length xs)) i (fn (x y) (list x y)) j (fn () (error :x)) k (fn (p) (when (%not (%int? p)) (error :x)) true)]
+     [a (fn (xs) (empty? xs)) b (fn (xs) (first xs)) c (fn (xs) (rest xs)) d (fn (x) (numeric!) (if (%lt x 0) (%sub 0 x) x)) e (fn (xs ys) (letrec [revonto (fn (zs acc) (if (empty? zs) acc (revonto (rest zs) (%pair (first zs) acc))))] (revonto (revonto xs ()) ys))) g (fn (xs) (letrec [go (fn (zs acc) (if (empty? zs) acc (go (rest zs) (%pair (first zs) acc))))] (go xs ()))) h (fn (xs) (length xs)) i (fn (x y) (list x y)) j (fn () (error :x)) k (fn (p) (if (%int? p) (begin true) (error :x)))]
      (i 1 2))"#;
 
     let mut symbols = SymbolTable::new();
@@ -73,11 +73,12 @@ fn test_nqueens_letrec_no_jit() {
             (fn (col remaining row-offset)
               (if (empty? remaining) true
                 (let [placed-col (first remaining)]
-                  (when (%not (number? placed-col)) (error :nqueens))
+                  (if (number? placed-col)
                   (if (or (%eq col placed-col)
                           (%eq row-offset (abs (%sub col placed-col))))
                     false
-                    (check-safe-helper col (rest remaining) (%add row-offset 1)))))) safe? (fn (col queens) (check-safe-helper col queens 1)) try-cols-helper
+                    (check-safe-helper col (rest remaining) (%add row-offset 1)))
+                  (error :nqueens))))) safe? (fn (col queens) (check-safe-helper col queens 1)) try-cols-helper
            (fn (n col queens row)
              (if (%eq col n) (list)
                (if (safe? col queens)
@@ -166,11 +167,12 @@ fn test_jit_letrec_nqueens_4queens() {
             (fn (col remaining row-offset)
               (if (empty? remaining) true
                 (let [placed-col (first remaining)]
-                  (when (%not (number? placed-col)) (error :nqueens))
+                  (if (number? placed-col)
                   (if (or (%eq col placed-col)
                           (%eq row-offset (abs (%sub col placed-col))))
                     false
-                    (check-safe-helper col (rest remaining) (%add row-offset 1)))))) safe? (fn (col queens) (check-safe-helper col queens 1)) try-cols-helper
+                    (check-safe-helper col (rest remaining) (%add row-offset 1)))
+                  (error :nqueens))))) safe? (fn (col queens) (check-safe-helper col queens 1)) try-cols-helper
            (fn (n col queens row)
              (if (%eq col n) (list)
                (if (safe? col queens)
@@ -207,11 +209,12 @@ fn test_nqueens_4queens_no_jit() {
             (fn (col remaining row-offset)
               (if (empty? remaining) true
                 (let [placed-col (first remaining)]
-                  (when (%not (number? placed-col)) (error :nqueens))
+                  (if (number? placed-col)
                   (if (or (%eq col placed-col)
                           (%eq row-offset (abs (%sub col placed-col))))
                     false
-                    (check-safe-helper col (rest remaining) (%add row-offset 1)))))) safe? (fn (col queens) (check-safe-helper col queens 1)) try-cols-helper
+                    (check-safe-helper col (rest remaining) (%add row-offset 1)))
+                  (error :nqueens))))) safe? (fn (col queens) (check-safe-helper col queens 1)) try-cols-helper
            (fn (n col queens row)
              (if (%eq col n) (list)
                (if (safe? col queens)

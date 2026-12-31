@@ -1,6 +1,6 @@
 # Type inference: peeling a loop's first turn
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-30 -->
 
 A loop whose later turns start from a narrower type than its first runs the first turn once ahead of the loop.
 
@@ -15,14 +15,14 @@ A loop's head joins the type a binding enters with and the type each turn
 hands the next. A counter that starts from an unknown value reads unknown at
 the head on every turn, although every turn after the first starts from the
 number the turn before it wrote. So a test over the counter runs on every turn:
-here, the type dispatch of the grafted `<`.
+here, the `number?` and the type dispatch of the grafted `<`.
 
 ```lisp
 (defn find-dash [xs from]
   "The index of the first \"-\" in xs at or after from."
   (def n (length xs))
   (var i from)
-  (while (and (< i n) (not (= (xs i) "-"))) (assign i (inc i)))
+  (while (and (number? i) (< i n) (not (= (xs i) "-"))) (assign i (inc i)))
   i)
 (def finders [find-dash])
 (assert (= ((finders 0) ["a" "b" "-"] 0) 2) "the counter stops at the dash")
@@ -52,7 +52,7 @@ leaves them where that code reads them, and so does a loop that exits later:
 (defn count-to [from stop]
   "Count from from towards 10, and break at stop."
   (var i from)
-  (while (< i 10)
+  (while (and (number? i) (< i 10))
     (when (= i stop) (break))
     (assign i (inc i)))
   i)
@@ -65,10 +65,11 @@ leaves them where that code reads them, and so does a loop that exits later:
 (assert (= (count-with 7.5 -1) 10.5) "a float counter is a number")
 ```
 
-The grafted `<` proves `i` a number on every turn that reaches the body,
-because its arm for two operands that are not both numbers raises unless `i`
-is one. With an unknown limit in place of 10, that arm proves nothing, the
-turn hands back an unknown `i`, and the loop stays whole.
+The `number?` proves `i` a number on every turn that reaches the body, so the
+`inc` hands back a number. Without that test the loop stays whole: the grafted
+`<` proves nothing about `i`, because a restart can answer its raise
+([what a guard's fact survives](facts.md)), and the turn hands back an unknown
+`i`.
 
 ## When a body justifies a peel
 
@@ -100,8 +101,9 @@ The peel declines a loop when it cannot copy the body or route its exits.
 
 ## Pinning tests
 
-- `hir::typeinfer::tests::peel::*`: the counter from an unknown parameter
-  keeps no guard in its loop, and computes what it computed before. A counter
+- `hir::typeinfer::tests::peel::*`: a counter from an unknown parameter that
+  its loop tests keeps no guard in the loop, and computes what it computed
+  before. The same counter with no test of its own stays whole. A counter
   that enters with the type its turns hand back, a body that holds a lambda,
   and a loop that hands back a list stay whole.
 - `hir::typeinfer::tests::record::the_copy_of_a_grafted_body_still_counts`:

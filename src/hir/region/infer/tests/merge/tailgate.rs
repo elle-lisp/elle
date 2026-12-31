@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-30
 //! Which body tails the closure-cycle merge admits, and which the by-move boundary refuses.
 //!
 //! docs/impl/region/cycletail.md
@@ -128,14 +128,15 @@ fn merge_refuses_member_passed_by_move_to_foreign_tail() {
     // `merge_admits_in_lambda_cycle_with_foreign_tail_callee`, where the argument is a
     // value (`(ev k)`'s result), not the member itself.
     // `od` is used in value position (`(g od)`), so call-site forwarding cannot
-    // prove its `m` — the diverging guard does (ev stays callee-only and is
+    // prove its `m` — the type test does (ev stays callee-only and is
     // proven by forwarding from od's `(ev (%sub m 1))`).
     let mut symbols = SymbolTable::new();
     let (hir, arena) = compile_fhir(
         "(def g (fn [x] x)) \
          (def f (fn [k] (letrec [ev (fn [m] (if (%lt m 1) :even (od (%sub m 1)))) \
-                                 od (fn [m] (when (%not (%int? m)) (error :m)) \
-                                      (if (%lt m 1) :odd (ev (%sub m 1))))] \
+                                 od (fn [m] (if (%int? m) \
+                                      (if (%lt m 1) :odd (ev (%sub m 1))) \
+                                      (error :m)))] \
                           (g od)))) \
          (f 3)",
         &mut symbols,
@@ -179,13 +180,15 @@ fn merge_admits_member_passed_by_move_to_native_tail() {
     // Shared and leaks its four regions (two closures, two forward cells) per call. That
     // is the everyday `letrec`-of-closures factory.
     // Both members are used in value position (the struct carries them out), so
-    // call-site forwarding proves neither `m` — each takes a diverging guard.
+    // call-site forwarding proves neither `m` — each takes a type test.
     let mut symbols = SymbolTable::new();
     let (hir, arena, info) = analyze_cycle_with_effects(
-        "(def f (fn [k] (letrec [ev (fn [m] (when (%not (%int? m)) (error :m)) \
-                                     (if (%lt m 1) :even (od (%sub m 1)))) \
-                                 od (fn [m] (when (%not (%int? m)) (error :m)) \
-                                      (if (%lt m 1) :odd (ev (%sub m 1))))] \
+        "(def f (fn [k] (letrec [ev (fn [m] (if (%int? m) \
+                                     (if (%lt m 1) :even (od (%sub m 1))) \
+                                     (error :m))) \
+                                 od (fn [m] (if (%int? m) \
+                                      (if (%lt m 1) :odd (ev (%sub m 1))) \
+                                      (error :m)))] \
                           {:a ev :b od}))) \
          (f 3)",
         &mut symbols,

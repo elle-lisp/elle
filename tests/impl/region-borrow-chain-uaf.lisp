@@ -1,5 +1,5 @@
-(elle/epoch 22)
-; audited: 2026-12-14
+(elle/epoch 23)
+; audited: 2026-12-30
 ; A value read out of a pair stays live for as long as each name it reaches, through a wrapper, a branch, a pattern or a second read.
 ; docs/impl/region/borrow.md
 ;
@@ -52,26 +52,26 @@
 (defn chain-rest [i]
   (let [xs (%pair i (%pair i (%pair (string "s" i "-heap-elem") ())))]
     (let [p (%rest xs)]
-      (when (%not (%pair? p))
-        (error {:error :type-error :message "chain-rest: pair expected"}))
-      (let [q (%rest p)]
-        (length (first q))))))
+      (if (%pair? p)
+        (let [q (%rest p)]
+          (length (first q)))
+        (error {:error :type-error :message "chain-rest: pair expected"})))))
 
 (defn chain-first [i]
   (let [xs (%pair (%pair (string "s" i "-heap-elem") ()) ())]
     (let [p (%first xs)]
-      (when (%not (%pair? p))
-        (error {:error :type-error :message "chain-first: pair expected"}))
-      (let [q (%first p)]
-        (length q)))))
+      (if (%pair? p)
+        (let [q (%first p)]
+          (length q))
+        (error {:error :type-error :message "chain-first: pair expected"})))))
 
 ; The second read is an operand, so no name carries its result.
 (defn operand-rest [i]
   (let [xs (%pair i (%pair i (%pair (string "s" i "-heap-elem") ())))]
     (let [p (%rest xs)]
-      (when (%not (%pair? p))
-        (error {:error :type-error :message "operand-rest: pair expected"}))
-      (length (first (%rest p))))))
+      (if (%pair? p)
+        (length (first (%rest p)))
+        (error {:error :type-error :message "operand-rest: pair expected"})))))
 
 ; Each arm of a branch reads out of its own pair.
 (defn arm-first [i]

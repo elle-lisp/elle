@@ -1,5 +1,5 @@
-(elle/epoch 22)
-; audited: 2026-12-14
+(elle/epoch 23)
+; audited: 2026-12-30
 ; A pair walked by a grafted helper stays live for as long as the name its walk is bound to.
 ;
 ; docs/impl/region/rules.md
@@ -21,16 +21,16 @@
 ; runs over 8 bytes: a shorter one lives in its value (docs/impl/inline.md).
 
 (defn step [p]
-  (when (%not (%pair? p))
-    (error {:error :type-error :message "step: pair expected"}))
-  (%rest p))
+  (if (%pair? p)
+    (%rest p)
+    (error {:error :type-error :message "step: pair expected"})))
 
 (defn walk3 [i]
   (let [xs (%pair i (%pair i (%pair i (%pair (string "s" i "-heap-elem") ()))))]
     (let [t (step (step (step xs)))]
-      (when (%not (%pair? t))
-        (error {:error :type-error :message "walk3: pair expected"}))
-      (length (%first t)))))
+      (if (%pair? t)
+        (length (%first t))
+        (error {:error :type-error :message "walk3: pair expected"})))))
 
 (defn churn [n]
   (def @i 0)

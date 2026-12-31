@@ -1,4 +1,4 @@
-// audited: 2026-11-25
+// audited: 2026-12-27
 //! The prove-or-reject operand contract, one row per contract family.
 //!
 //! src/hir/overview.md
@@ -108,34 +108,32 @@ fn if_guard_narrowed_operand_discharges() {
         .expect("the %int? guard proves x in the then-branch");
 }
 
-/// Discharge: a diverging guard proves the fall-through — the stdlib wrapper
-/// shape. After `(when (%not (%int? b)) (emit :error …))` every path on which
-/// `b` is not an int has diverged, so `b` is an int in the code that follows.
+/// Discharge: a guard that breaks proves the fall-through. Every path on which
+/// `b` is not an int has left the block, so `b` is an int in the code that
+/// follows. A guard that raises proves nothing there (`facts::raise`).
 #[test]
 fn diverging_guard_narrows_the_fall_through() {
     compile_result(
         "(defn f [b] \
-           (when (%not (%int? b)) (emit :error {:message \"f: int required\"})) \
-           (%add b 1))",
+           (block :out (when (%not (%int? b)) (break :out 0)) (%add b 1)))",
     )
-    .expect("the diverging guard proves b on the fall-through path");
+    .expect("the breaking guard proves b on the fall-through path");
 }
 
-/// Discharge: a raise a `let` binds still diverges, because the binding runs
-/// before the body. The ANF lift gives every raise an operand consumes this
-/// shape, the raise inside a guard's taken branch included.
+/// Discharge: a break a `let` binds still diverges, because the binding runs
+/// before the body.
 ///
 /// Counter-factual: reading a `let` as diverging only when its body does misses
-/// the raise in the init, and the stdlib's own guards stop proving their
-/// subjects.
+/// the break in the init, and the guard proves nothing.
 #[test]
-fn a_raise_bound_by_a_let_still_diverges() {
+fn a_break_bound_by_a_let_still_diverges() {
     compile_result(
         "(defn f [b] \
-           (when (%not (%int? b)) (let [e (emit :error {:message \"no\"})] e)) \
-           (%add b 1))",
+           (block :out \
+             (when (%not (%int? b)) (let [e (break :out 0)] e)) \
+             (%add b 1)))",
     )
-    .expect("the raise in the binding makes the guard diverge");
+    .expect("the break in the binding makes the guard diverge");
 }
 
 /// Reject: a `let` whose init and body both fall through does not diverge, so
@@ -175,18 +173,17 @@ fn div_with_nonzero_literal_divisor_compiles() {
         .expect("a nonzero literal divisor discharges the value obligation");
 }
 
-/// Discharge, div family: a diverging zero guard proves the divisor nonzero
-/// on the fall-through — the `/`·`rem`·`mod` wrapper shape.
+/// Discharge, div family: the branch of a zero test proves the divisor nonzero,
+/// with a raise in the other arm — the `/`·`rem`·`mod` wrapper shape.
 #[test]
 fn div_with_zero_guarded_divisor_compiles() {
     compile_result(
         "(defn f [x y] \
-           (when (%not (%int? x)) (emit :error {:message \"f: int required\"})) \
-           (when (%not (%int? y)) (emit :error {:message \"f: int required\"})) \
-           (when (%eq y 0) (emit :error {:message \"f: zero divisor\"})) \
-           (%div x y))",
+           (if (and (%int? x) (%int? y)) \
+             (if (%eq y 0) (emit :error {:message \"f: zero divisor\"}) (%div x y)) \
+             (emit :error {:message \"f: int required\"})))",
     )
-    .expect("the diverging zero guard proves the divisor nonzero");
+    .expect("the zero test proves the divisor nonzero in its other arm");
 }
 
 /// The whole-stdlib discharge proof: primitives + core.lisp + prelude +

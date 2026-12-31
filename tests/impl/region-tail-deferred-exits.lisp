@@ -1,22 +1,22 @@
-(elle/epoch 15)
-# audited: 2026-11-14
-# A deferred tail-call release has the activation owner node's life, so every exit of the activation runs it.
-# docs/impl/region/owner.md
-# docs/impl/region/unwind.md
-#
-# A frame-replacing tail call strands the release the lowerer emitted past the
-# `TailCall` — the callee closure's own per-call region — and the new activation
-# takes it over. That obligation has to reach the activation's end whichever end
-# it takes: the normal completion, a park it is resumed out of, or an
-# abandonment no resume reaches.
-#
-# Every subject below is a per-call local closure called in TAIL position out of
-# a body that then leaves by a signal. Its control is the same closure called in
-# STATEMENT position, where no frame replacement happens and the compiler's own
-# release runs — so the DIFFERENCE is the deferred release and nothing else.
-#
-# This file is the LEAK gauge — an `arena/count` delta over a fixed window. The
-# soundness complement is region-tail-deferred-exits-uaf.lisp.
+(elle/epoch 23)
+; audited: 2026-12-30
+; A deferred tail-call release has the activation owner node's life, so every exit of the activation runs it.
+; docs/impl/region/owner.md
+; docs/impl/region/unwind.md
+;
+; A frame-replacing tail call strands the release the lowerer emitted past the
+; `TailCall` — the callee closure's own per-call region — and the new activation
+; takes it over. That obligation has to reach the activation's end whichever end
+; it takes: the normal completion, a park it is resumed out of, or an
+; abandonment no resume reaches.
+;
+; Every subject below is a per-call local closure called in TAIL position out of
+; a body that then leaves by a signal. Its control is the same closure called in
+; STATEMENT position, where no frame replacement happens and the compiler's own
+; release runs — so the DIFFERENCE is the deferred release and nothing else.
+;
+; This file is the LEAK gauge — an `arena/count` delta over a fixed window. The
+; soundness complement is region-tail-deferred-exits-uaf.lisp.
 
 (def window 300)
 
@@ -27,10 +27,10 @@
   (while (= (fiber/status f) :suspended) (fiber/resume f nil))
   nil)
 
-# subjects ─────────────────────────────────────────────────────────────────────
+; subjects ─────────────────────────────────────────────────────────────────────
 
-# (a) an ERROR exit. The raising body IS the tail-called closure, so the
-# activation that took the release over is the one the signal abandons.
+; (a) an ERROR exit. The raising body IS the tail-called closure, so the
+; activation that took the release over is the one the signal abandons.
 (defn err-tail []
   (try
     (let [s (string "x" 1)]
@@ -40,9 +40,9 @@
            s))))
     (catch e nil)))
 
-# (b) a PARK the fiber is resumed out of, all the way to completion. The
-# ordinary case: no error anywhere, and the release still has to survive the
-# suspend that unwound the loop holding it.
+; (b) a PARK the fiber is resumed out of, all the way to completion. The
+; ordinary case: no error anywhere, and the release still has to survive the
+; suspend that unwound the loop holding it.
 (defn park-resumed []
   (run-to-end (fiber/new (fn []
                            (let [s (string "x" 1)]
@@ -51,8 +51,8 @@
                                   (emit :yield 1)
                                   s))))) |:yield|)))
 
-# (c) a PARK nothing resumes: the fiber handle is dropped while suspended, so
-# the discharge is the release's last chance.
+; (c) a PARK nothing resumes: the fiber handle is dropped while suspended, so
+; the discharge is the release's last chance.
 (defn park-dropped []
   (def f
     (fiber/new (fn []
@@ -64,8 +64,8 @@
   (fiber/resume f nil)
   nil)
 
-# (d) a SQUELCH boundary: the yield violates the mask, so the boundary raises a
-# signal-violation the abandoned activation never catches.
+; (d) a SQUELCH boundary: the yield violates the mask, so the boundary raises a
+; signal-violation the abandoned activation never catches.
 (def squelched-tail
   (squelch :yield (fn []
                     (let [s (string "x" 1)]
@@ -79,11 +79,11 @@
     (squelched-tail)
     (catch e nil)))
 
-# controls ─────────────────────────────────────────────────────────────────────
+; controls ─────────────────────────────────────────────────────────────────────
 
-# The same closures called in statement position: no frame replacement, so the
-# compiler's own release runs and nothing is deferred. A subject that reads like
-# its control is measuring the deferral and not the exit's other accounting.
+; The same closures called in statement position: no frame replacement, so the
+; compiler's own release runs and nothing is deferred. A subject that reads like
+; its control is measuring the deferral and not the exit's other accounting.
 (defn err-nontail []
   (try
     (let [s (string "x" 1)]
@@ -133,13 +133,13 @@
     (squelched-nontail)
     (catch e nil)))
 
-# (e) the clean break itself: the same tail call with no signal at all. A
-# regression here is the deferred release failing to run on the ordinary path.
+; (e) the clean break itself: the same tail call with no signal at all. A
+; regression here is the deferred release failing to run on the ordinary path.
 (defn clean-tail []
   (let [s (string "x" 1)]
     ((fn [] s))))
 
-# measurement ──────────────────────────────────────────────────────────────────
+; measurement ──────────────────────────────────────────────────────────────────
 
 (def d-err (measure err-tail 20 window))
 (def d-err-c (measure err-nontail 20 window))
@@ -158,29 +158,29 @@
 (println "  squelch exit   " d-sq " (control " d-sq-c ")")
 (println "  clean break    " d-clean " (control)")
 
-# The trap: a subject that leaves by a signal carries TWO mechanisms, and only
-# the deferred set is this file's. The other is the release table the same exit
-# runs (docs/impl/region/unwind.md), which every control reaches too. So each
-# subject is read against its OWN control rather than against 0, with one
-# window's slack for allocator noise — a reading that stays right whichever of
-# the two moves.
+; The trap: a subject that leaves by a signal carries TWO mechanisms, and only
+; the deferred set is this file's. The other is the release table the same exit
+; runs (docs/impl/region/unwind.md), which every control reaches too. So each
+; subject is read against its OWN control rather than against 0, with one
+; window's slack for allocator noise — a reading that stays right whichever of
+; the two moves.
 (def slack 50)
 
-(assert (%lt d-clean slack)
+(assert (< d-clean slack)
         (concat "control: the clean break must still run the deferred release, "
                 "delta=" (number->string d-clean)))
 
-(assert (%lt d-err (%add d-err-c slack))
+(assert (< d-err (+ d-err-c slack))
         (concat "an abandoned activation owes its deferred release, delta="
                 (number->string d-err) " control=" (number->string d-err-c)))
-(assert (%lt d-park (%add d-park-c slack))
+(assert (< d-park (+ d-park-c slack))
         (concat "a deferred release must survive a park the fiber is resumed "
                 "out of, delta=" (number->string d-park) " control="
                 (number->string d-park-c)))
-(assert (%lt d-drop (%add d-drop-c slack))
+(assert (< d-drop (+ d-drop-c slack))
         (concat "a park nothing resumes discharges its deferred release, delta="
                 (number->string d-drop) " control=" (number->string d-drop-c)))
-(assert (%lt d-sq (%add d-sq-c slack))
+(assert (< d-sq (+ d-sq-c slack))
         (concat "a squelch boundary abandons the activation, so it owes the "
                 "deferred release, delta=" (number->string d-sq) " control="
                 (number->string d-sq-c)))

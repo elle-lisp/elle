@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-30
 //! The fold: after inference, delete the branches and dispatch arms the inferred types decide.
 //!
 //! A decided `if` becomes its taken branch. A `(match (type-of x) …)` whose
@@ -18,8 +18,10 @@ use crate::hir::types::NodeTypes;
 use rustc_hash::FxHashMap;
 
 mod decide;
+mod keywords;
 
-use decide::{Decided, Decider};
+use decide::Decided;
+pub(super) use decide::{Decider, Runs};
 
 /// Fold `hir` against one round's inferred types. Answers whether anything was
 /// deleted, which is when inference has to run again.

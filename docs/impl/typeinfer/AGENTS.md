@@ -6,5 +6,7 @@ Up: [..](../AGENTS.md)
 
 ## Documents
 
+- [branch.md](branch.md) — **Type inference: the value of a branching form** Which arms give a `block`, an `if` or a `cond` its type, and what a `break` adds.
 - [facts.md](facts.md) — **Type inference: what a guard's fact survives** Where a guard's fact about a binding holds, and the write, loop turn, call or closure that ends it.
+- [nonzero.md](nonzero.md) — **Type inference: the nonzero facts** What proves that a divisor is not zero, and what ends that proof.
 - [peel.md](peel.md) — **Type inference: peeling a loop's first turn** A loop whose later turns start from a narrower type than its first runs the first turn once ahead of the loop.

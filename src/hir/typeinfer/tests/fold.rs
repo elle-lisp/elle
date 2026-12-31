@@ -1,4 +1,4 @@
-// audited: 2026-12-05
+// audited: 2026-12-27
 //! What the fold deletes after inference: a guard, a `cond` clause, an `and` or `or` operand, or a dispatch arm the types decide.
 //!
 //! docs/impl/graft.md
@@ -13,7 +13,7 @@ use crate::value::Value;
 /// empty side and the `emit` goes with it.
 #[test]
 fn a_guard_over_a_proven_operand_is_deleted() {
-    let src = "(defn g [b] (when (%not (%int? b)) (error :x)) (%mul 2 b)) (g 5)";
+    let src = "(defn g [b] (if (%not (%int? b)) (error :x) (%mul 2 b))) (g 5)";
     let (hir, _) = compiled(src);
     assert_eq!(count_emits(&hir), 0, "{src}: the guard is gone");
 }
@@ -51,7 +51,7 @@ fn count_literal_statements(h: &Hir) -> usize {
 #[test]
 fn a_decided_guard_leaves_no_statement_behind() {
     for src in [
-        "(defn g [b] (when (%not (%int? b)) (error :x)) (%mul 2 b)) (g 5)",
+        "(defn g [b] (if (%not (%int? b)) (error :x) (%mul 2 b))) (g 5)",
         "(defn h [a b] (+ a b)) (h 1 2)",
     ] {
         let (hir, _) = compiled(src);
@@ -64,20 +64,20 @@ fn a_decided_guard_leaves_no_statement_behind() {
     }
 }
 
-/// A guard certain to emit an error keeps the statements after it, because a
-/// parent may resume the emit. The op after it reads the operand the guard
-/// rejected, which no type proves, and the contract check skips it there.
+/// A wrapper over an operand its test refuses is its raise and nothing else:
+/// the op stands in the arm the fold deletes, so no restart reaches it.
 ///
-/// The counter-factual: the fold deleted the op, so a resumed fiber returned
-/// the recovery value instead of running the rest of the body.
+/// The counter-factual: the op stood after the raise, and a restart ran it over
+/// the operand the guard rejected.
 #[test]
-fn a_certain_emit_keeps_what_follows_and_the_program_compiles() {
+fn a_wrapper_certain_to_raise_keeps_no_op_and_compiles() {
     for (src, op) in [("(+ \"a\" 1)", "%add"), ("(- :k)", "%sub")] {
         let (hir, arena) = compiled(src);
         assert!(count_emits(&hir) > 0, "{src}: the emit stays");
-        assert!(
-            count_ops(&hir, &arena, op) > 0,
-            "{src}: {op} stays for a resume"
+        assert_eq!(
+            count_ops(&hir, &arena, op),
+            0,
+            "{src}: no {op} reads the refused operand"
         );
     }
     compiled("(< \"a\" 1)");
@@ -185,7 +185,7 @@ fn a_deletion_that_narrows_a_join_proves_a_later_op() {
 /// became. `f` makes `h` a value, so `x` proves nothing but the guard.
 #[test]
 fn a_guard_proves_through_a_grafted_predicate() {
-    let src = "(defn h [x] (when (%not (number? x)) (error :x)) (%add x 1)) (def f h) (f 1)";
+    let src = "(defn h [x] (if (%not (number? x)) (error :x) (%add x 1))) (def f h) (f 1)";
     compile_booted(src).unwrap_or_else(|e| panic!("{src} must compile: {e}"));
 }
 
@@ -193,7 +193,7 @@ fn a_guard_proves_through_a_grafted_predicate() {
 /// `integer?`, and the guard reads through that local to `x`.
 #[test]
 fn a_guard_proves_through_the_let_a_graft_introduces() {
-    let src = "(defn h [x] (when (not (integer? x)) (error :x)) (%bit-and x 1)) (def f h) (f 3)";
+    let src = "(defn h [x] (if (not (integer? x)) (error :x) (%bit-and x 1))) (def f h) (f 3)";
     compile_booted(src).unwrap_or_else(|e| panic!("{src} must compile: {e}"));
 }
 

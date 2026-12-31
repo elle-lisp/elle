@@ -1,4 +1,4 @@
-// audited: 2026-11-29
+// audited: 2026-12-30
 //! What a condition proves: the arms of a branch that answer, the statements of a sequence, and a later part's write.
 //!
 //! src/hir/overview.md
@@ -28,7 +28,7 @@ fn all_refused(sources: &[(&str, &str)]) {
     }
 }
 
-/// The arm that signals and the arm that answers `false` give no truthy
+/// The arm that breaks and the arm that answers `false` give no truthy
 /// value, so the arm that tests `x` decides what the truthy side proves. Two
 /// arms that both prove `x` an int prove it together, and the falsy side reads
 /// the same way. The counter-factual: an `if` used as a condition proved
@@ -36,10 +36,10 @@ fn all_refused(sources: &[(&str, &str)]) {
 #[test]
 fn an_arm_that_cannot_answer_adds_nothing_to_a_condition() {
     all_compile(&[
-        "(defn low [x] (if (if (%int? x) true (error :x)) (%bit-and x 1) 0))",
+        "(defn low [x] (block :b (if (if (%int? x) true (break :b 0)) (%bit-and x 1) 0)))",
         "(defn low [x] (if (if (%int? x) true false) (%bit-and x 1) 0))",
         "(defn low [x c] (if (if c (%int? x) (%int? x)) (%bit-and x 1) 0))",
-        "(defn low [x] (if (if (%int? x) false (error :x)) 0 (%bit-and x 1)))",
+        "(defn low [x] (block :b (if (if (%int? x) false (break :b 0)) 0 (%bit-and x 1))))",
     ]);
 }
 
@@ -59,28 +59,23 @@ fn an_arm_that_answers_unproven_leaves_the_condition_unproven() {
     ]);
 }
 
-/// The grafted `<` over an int bound is a branch whose arm for operands that
-/// are not two numbers signals unless `i` is a number. The counter-factual:
-/// the branch proved nothing, and the `%add` was refused.
-#[test]
-fn the_grafted_lt_proves_its_operand_a_number() {
-    all_compile(&["(defn step [i n]
-                     (when (%not (%int? n)) (error :n))
-                     (if (< i n) (%add i 1) i))"]);
-}
-
 /// Both arms of the branch statement fall through with `x` an int, the inner
 /// sequence leaves what its guard leaves, and the sequence used as a condition
-/// proves it. The counter-factual: only a branch with one diverging arm left a
-/// fact, and each `%bit-and` was refused.
+/// proves it. Each guard breaks, because one that raises falls through
+/// (`facts::raise`). The counter-factual: only a branch with one diverging arm
+/// left a fact, and each `%bit-and` was refused.
 #[test]
 fn a_branch_statement_and_a_sequence_leave_what_their_parts_leave() {
     all_compile(&[
         "(defn low [x c]
-           (if c (when (%not (%int? x)) (error :a)) (when (%not (%int? x)) (error :b)))
-           (%bit-and x 1))",
-        "(defn low [x] (begin (when (%not (%int? x)) (error :x)) nil) (%bit-and x 1))",
-        "(defn low [x] (if (begin (when (%not (%int? x)) (error :x)) true) (%bit-and x 1) 0))",
+           (block :b
+             (if c (when (%not (%int? x)) (break :b 0)) (when (%not (%int? x)) (break :b 1)))
+             (%bit-and x 1)))",
+        "(defn low [x]
+           (block :b (begin (when (%not (%int? x)) (break :b 0)) nil) (%bit-and x 1)))",
+        "(defn low [x]
+           (block :b
+             (if (begin (when (%not (%int? x)) (break :b 0)) true) (%bit-and x 1) 0)))",
     ]);
 }
 
@@ -88,7 +83,8 @@ fn a_branch_statement_and_a_sequence_leave_what_their_parts_leave() {
 #[test]
 fn a_branch_statement_with_one_unguarded_arm_leaves_nothing() {
     all_refused(&[(
-        "(defn low [x c] (if c (when (%not (%int? x)) (error :a)) nil) (%bit-and x 1))",
+        "(defn low [x c]
+           (block :b (if c (when (%not (%int? x)) (break :b 0)) nil) (%bit-and x 1)))",
         "%bit-and",
     )]);
 }
@@ -129,9 +125,10 @@ fn a_later_part_of_a_condition_ends_an_earlier_part_s_fact() {
         ),
         (
             "(defn low [x] (var y x)
-               (if (begin (when (%not (%int? y)) (error :y)) (assign y \"s\") true)
-                 (%bit-and y 1)
-                 0))
+               (block :b
+                 (if (begin (when (%not (%int? y)) (break :b 0)) (assign y \"s\") true)
+                   (%bit-and y 1)
+                   0)))
              (low 1)",
             "%bit-and",
         ),
@@ -167,7 +164,7 @@ fn guards_in_writes(h: &Hir, arena: &BindingArena, name: &str) -> usize {
 }
 
 /// The function is used as a value, so nothing proves `from`, and the counter
-/// starts unknown. The grafted `<` proves `i` a number in the loop body, so the
+/// starts unknown. The loop's `number?` proves `i` in the loop body, so the
 /// fold deletes the `inc`'s guard. The counter-factual: the body read `i`
 /// unknown, and the write kept the `+`'s raise.
 #[test]
@@ -176,7 +173,7 @@ fn a_counter_started_from_a_parameter_keeps_no_number_guard_in_its_inc() {
         "(defn from-param [gs from]
            (def n (length gs))
            (var i from)
-           (while (and (< i n) (not (= (gs i) \"-\"))) (assign i (inc i)))
+           (while (and (number? i) (< i n) (not (= (gs i) \"-\"))) (assign i (inc i)))
            i)
          (def fs [from-param])",
     );

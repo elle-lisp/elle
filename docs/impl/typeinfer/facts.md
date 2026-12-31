@@ -1,14 +1,14 @@
 # Type inference: what a guard's fact survives
 
-<!-- audited: 2026-12-01 -->
+<!-- audited: 2026-12-30 -->
 
 Where a guard's fact about a binding holds, and the write, loop turn, call or closure that ends it.
 
 [Type inference](../typeinfer.md) owns the ascent that computes the types. This
-document owns the facts a guard adds on top of them: the type facts inference
-applies, and the nonzero facts the [operand contracts](../../intrinsics.md)
-carry. The fold deletes a branch whose test a fact decides, so a fact that
-outlives the value it describes deletes code that runs.
+document owns the type facts a guard adds on top of them. A nonzero fact, which
+the div family needs, follows the same rules ([nonzero facts](nonzero.md)). The
+fold deletes a branch whose test a fact decides, so a fact that outlives the
+value it describes deletes code that runs.
 
 ## A fact holds in the branch it governs
 
@@ -67,40 +67,58 @@ what the pass does at each one.
 A condition proves one set of facts for a truthy result and one for a falsy
 result. `(%not P)` swaps the two sets. An `if` is a branch, and so are `and` and
 `or`: `(and a b)` gives `a`'s value when `a` is falsy, and `b`'s value when it
-is not. A branch proves a fact for one truth value of its result when every arm that can give that value proves it, and an arm that always signals an error gives no value.
-The stdlib `<` is such a branch once it is grafted. Its arm for operands that
-are not two numbers signals unless `i` is a number, so both arms that answer
-prove `i` a number:
+is not. A branch proves a fact for one truth value of its result when every arm that can give that value proves it.
+An arm that ends in a `break` or a loop's `recur` gives no value:
 
 ```lisp
-(assert (compiles? "(defn step [i n]
-                      (when (%not (%int? n)) (error :n))
-                      (if (< i n) (%add i 1) i))")
-        "both arms of the grafted < that answer prove i a number")
-(assert (compiles? "(defn low [x] (if (if (%int? x) true (error :x)) (%bit-and x 1) 0))")
-        "the arm that signals gives no value")
+(assert (compiles? "(defn low [x]
+                      (block :b (if (if (%int? x) true (break :b 0)) (%bit-and x 1) 0)))")
+        "the arm that breaks gives no value")
 ```
 
-A guard statement leaves its facts for the statements after it. A branch statement leaves for the statements after it a fact every arm that falls through it leaves, and a sequence leaves what its statements leave.
+A statement leaves for the statements after it a fact that every arm that falls through it leaves, and a sequence leaves what its statements leave.
 A sequence used as a condition proves what its statements leave and what its last form proves.
 
 ```lisp
 (assert (compiles? "(defn low [x c]
-                      (if c
-                        (when (%not (%int? x)) (error :a))
-                        (when (%not (%int? x)) (error :b)))
-                      (%bit-and x 1))")
+                      (block :b
+                        (if c
+                          (when (%not (%int? x)) (break :b 0))
+                          (when (%not (%int? x)) (break :b 1)))
+                        (%bit-and x 1)))")
         "both arms that fall through leave x an int")
 (assert (compiles? "(defn low [x]
-                      (begin (when (%not (%int? x)) (error :x)) nil)
-                      (%bit-and x 1))")
+                      (block :b
+                        (begin (when (%not (%int? x)) (break :b 0)) nil)
+                        (%bit-and x 1)))")
         "the inner sequence leaves what its guard leaves")
-(assert (compiles? "(defn low [x]
-                      (if (begin (when (%not (%int? x)) (error :x)) true)
-                        (%bit-and x 1)
-                        0))")
-        "the condition proves what its guard statement leaves")
 ```
+
+### A raise falls through
+
+A raise is a call that can return. A parent can resume it, and the resume value becomes the raise's result ([fiber primitives](../../signals/primitives.md)).
+So an arm that raises gives a value nobody knows, and a statement that raises falls through to the next one. Neither proves anything:
+
+```lisp
+(assert (not (compiles? "(defn low [x]
+                           (when (%not (%int? x)) (error :x))
+                           (%bit-and x 1))"))
+        "a restart runs the %bit-and over the x the guard rejected")
+(assert (not (compiles? "(defn low [x] (if (if (%int? x) true (error :x)) (%bit-and x 1) 0))"))
+        "a restart with true takes the branch")
+```
+
+Put the op in the branch the test governs, and the raise in the other. A restart then supplies the result of the whole branch:
+
+```lisp
+(defn low-bit [x] (if (%int? x) (%bit-and x 1) (error :not-int)))
+(assert (= (low-bit 7) 1))
+(def restarted (fiber/new (fn [] (low-bit "s")) |:error|))
+(assert (= (fiber/resume restarted) :not-int))
+(assert (= (fiber/resume restarted 41) 41) "no op read the string")
+```
+
+The stdlib `<` raises over operands it cannot order, so a restart can answer it. A true `(< i n)` therefore proves nothing about `i`.
 
 A fact one part of a condition proves ends at a later part of that condition that may change the binding: a write to it, or a call or an emit while the binding is shared.
 A shared binding is the kind § "A call and an emit" names:
@@ -207,7 +225,7 @@ facts about a shared binding:
 (defn tagged [@x]
   "A closure that adds 1 to the int x holds, after it asks the type of a keyword."
   (assign x 1)
-  (fn [] (when (%not (%int? x)) (error :x)) (type-of :k) (%add x 1)))
+  (fn [] (if (%int? x) (begin (type-of :k) (%add x 1)) (error :x))))
 (assert (= ((tagged 0)) 2) "the call to type-of leaves the guard's fact on x")
 ```
 
@@ -254,57 +272,6 @@ unknown, before the write and after it:
 A write that narrowed the parameter would hold over the whole function on the
 next pass, because each pass starts from the environment the last one left.
 
-## Nonzero facts
-
-The div family needs a divisor the walk proves nonzero, and the walk carries
-that proof as a fact under the same rules. A write ends it. A loop body starts
-with no fact about a binding the body writes. A lambda body starts with no
-fact. A call or an `emit` ends the fact about a shared binding, and a later
-part of a condition ends a fact an earlier part proved:
-
-```lisp
-(assert (not (compiles? "(defn q [x]
-                           (var d x)
-                           (if (and (%ne d 0) (begin (assign d 0) true)) (%div 10 d) 0))
-                         (q 2)"))
-        "the second operand set d to zero after the first tested it")
-(assert (not (compiles? "(var d 1)
-                         (defn zero! [] (assign d 0))
-                         (defn q [] (if (%ne d 0) (begin (zero!) (%div 10 d)) 0))
-                         (q)"))
-        "the call may have set d to zero")
-(assert (not (compiles? "(let [@d 1]
-                           (def f (fiber/new
-                                    (fn [] (when (%ne d 0) (yield 1) (%div 10 d)))
-                                    |:yield|))
-                           (fiber/resume f)
-                           (assign d 0)
-                           (fiber/resume f))"))
-        "the owner may have set d to zero while the fiber was parked")
-(assert (compiles? "(defn q [d] (if (%ne d 0) (%div 10 d) 0)) (q 2)")
-        "with no call between, the guard proves d")
-```
-
-`(zero? x)`, `(= x 0)` and a type predicate prove a fact about `x` only as the
-functions the runtime supplies, and only when `x` is not spliced. A parameter
-with the name holds what the caller passed, and `(int? ;x)` tests an element
-of `x`:
-
-```lisp
-(assert (not (compiles? "(defn h [zero? x]
-                           (when (%not (%int? x)) (error :x))
-                           (if (zero? x) 0 (%div 10 x)))
-                         (def g h) (g (fn [v] false) 0)"))
-        "a parameter named zero? proves no divisor")
-(assert (not (compiles? "(defn h [= x]
-                           (when (%not (%int? x)) (error :x))
-                           (if (= x 0) 0 (%div 10 x)))
-                         (def g h) (g (fn [a b] false) 0)"))
-        "a parameter named = proves no divisor")
-(assert (not (compiles? "(defn f [x] (if (int? ;x) (%add x 1) 0)) (def g f) (g [1])"))
-        "int? tests an element of x")
-```
-
 ## Pinning tests
 
 - `hir::typeinfer::tests::branch::a_write_in_a_guarded_branch_outlives_the_branch`
@@ -317,18 +284,21 @@ of `x`:
   writes. A call to a primitive declared to run no Elle code keeps a type fact
   and a nonzero fact, and a call to `length` still ends both.
 - `hir::typeinfer::tests::facts::condition::*` — what a condition proves. An
-  arm that cannot give a truth value or that signals adds nothing to it. A
+  arm that cannot give a truth value or that breaks adds nothing to it. A
   branch statement and a sequence leave what their parts leave. A later part
   of a condition that may change a binding ends an earlier part's fact.
-  The grafted `<` over an int bound proves a loop counter a number, so the
-  counter's `inc` keeps no number guard.
+- `hir::typeinfer::tests::facts::raise::*` — a raise falls through: a guard
+  statement, a condition, a zero guard and a grafted `<` each prove nothing.
+- [raise-falls-through.lisp](../../../tests/lang/raise-falls-through.lisp) — a
+  restart of each arithmetic wrapper answers the call, and no op reads the
+  operand the wrapper refused.
+- [region-restart-value-uaf.lisp](../../../tests/impl/region-restart-value-uaf.lisp)
+  — a heap value that restarts a wrapper stays live where the call's result
+  goes, and is released once.
 - `hir::typeinfer::tests::callsite::a_parameter_named_type_of_*`,
   `…::a_spliced_type_of_operand_proves_nothing` and
   `hir::typeinfer::tests::prune::typeof_match_does_not_prune_through_a_parameter_named_type_of`
   — only the supplied `type-of`, on an operand not spliced, narrows or prunes.
-- `hir::typeinfer::tests::callsite::a_parameter_named_*_proves_no_divisor`
-  and `…::a_spliced_predicate_operand_proves_nothing` — the same for `zero?`,
-  `=` and a predicate.
 - `primitives::registration::tests::the_primitives_that_run_no_elle_*` — the
   declarants are `type-of` and the type predicates, and no primitive that
   calls a closure or answers with a resume declares it.

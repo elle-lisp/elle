@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-30
 //! VM≡JIT parity for the ownership forest: what each cut still reclaims when the
 //! function that owes the release runs compiled.
 //!
@@ -156,10 +156,12 @@ pub(super) fn jit_mid_run_growth(prelude: &str, body: &str, gauge: &str) -> (i64
 fn region_ownership_module_member_call_under_jit() {
     let prelude = "(def mk (fn [] \
         (let [t @{}] \
-          (letrec [fa (fn [m] (when (%not (%int? m)) (error :m)) \
-                        (if (%lt m 1) t (fb (%sub m 1)))) \
-                   fb (fn [m] (when (%not (%int? m)) (error :m)) \
-                        (put t m true) (fa (%sub m 1)))] \
+          (letrec [fa (fn [m] (if (%int? m) \
+                        (if (%lt m 1) t (fb (%sub m 1))) \
+                        (error :m))) \
+                   fb (fn [m] (if (%int? m) \
+                        (begin (put t m true) (fa (%sub m 1))) \
+                        (error :m)))] \
             (let [s {:a fa :b fb}] s))))) \
         (def caller (fn [] ((get (mk) :a) 2)))";
 

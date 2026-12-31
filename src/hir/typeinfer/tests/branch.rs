@@ -1,8 +1,8 @@
-// audited: 2026-12-01
-//! A narrowed branch's write outlives it, a block joins its `break` values, and a cond with no else may be nil.
+// audited: 2026-12-30
+//! What a branch, a block and a cond hand on: a write, the join of their values, and the one arm a decided test runs.
 //!
 //! src/hir/overview.md
-//! docs/impl/typeinfer.md
+//! docs/impl/typeinfer/branch.md
 
 use super::{compile_booted, run_booted};
 use crate::value::Value;
@@ -76,6 +76,29 @@ fn a_break_adds_nothing_where_it_stands() {
                    (%bit-and v 1)))
                (f 5)";
     compile_booted(src).unwrap_or_else(|e| panic!("{src} must compile: {e}"));
+}
+
+/// `one` is called with an int alone, so its raise never runs and its result is
+/// an int. `count` passes such a result back to itself, so its `n` stays an int
+/// only if the first pass, where nothing has reached `n` yet, adds nothing.
+///
+/// The counter-factual: the `if` joined the raise's unknown value, the call was
+/// unknown before the fold ran, and each `%bit-and` was refused.
+#[test]
+fn a_decided_if_takes_the_arm_that_runs() {
+    for src in [
+        "(defn one [x] (if (%int? x) x (error :x))) (%bit-and (one 3) 1)",
+        "(defn less [x] (if (%int? x) (%sub x 1) (error :x)))
+         (defn count [n] (if (%eq (%bit-and n -1) 0) 0 (count (less n))))
+         (count 3)",
+    ] {
+        compile_booted(src).unwrap_or_else(|e| panic!("{src} must compile: {e}"));
+    }
+    let src = "(defn one [x] (if (%int? x) x (error :x)))
+               (defn low [a] (%bit-and (one a) 1))
+               (def g low)";
+    let err = compile_booted(src).expect_err("an unknown operand leaves the test undecided");
+    assert!(err.contains("%bit-and"), "{src}: {err}");
 }
 
 /// A `cond` whose clauses all fail is nil, so its value is an int or nil, and
