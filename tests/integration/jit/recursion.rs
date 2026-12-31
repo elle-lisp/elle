@@ -1,4 +1,4 @@
-// audited: 2026-11-30
+// audited: 2026-12-30
 // docs/impl/jit.md
 // Recursion through the JIT: mutual, self-tail and non-tail recursion, nqueens, and a call after an assign.
 
@@ -89,11 +89,12 @@ fn test_jit_mutual_recursion_nqueens_small() {
               (if (empty? remaining)
                 true
                 (let [placed-col (first remaining)]
-                  (when (%not (number? placed-col)) (error :nqueens))
+                  (if (number? placed-col)
                   (if (or (%eq col placed-col)
                           (%eq row-offset (abs (%sub col placed-col))))
                     false
-                    (check-safe-helper col (rest remaining) (%add row-offset 1)))))) safe?
+                    (check-safe-helper col (rest remaining) (%add row-offset 1)))
+                  (error :nqueens))))) safe?
             (fn (col queens)
               (check-safe-helper col queens 1)) try-cols-helper
            (fn (n col queens row)
@@ -196,8 +197,9 @@ fn test_jit_call_after_assign_reaches_the_new_function() {
     let result = eval(
         r#"(begin
         (var helper (fn (n)
-                      (when (%not (%int? n)) (error :helper))
-                      (if (%eq n 0) "original" (helper (%sub n 1)))))
+                      (if (%int? n)
+                      (if (%eq n 0) "original" (helper (%sub n 1)))
+                      (error :helper))))
         ;; Call enough times to make helper hot
         (helper 10)
         (helper 10)

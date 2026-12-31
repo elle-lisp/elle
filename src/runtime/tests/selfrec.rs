@@ -1,4 +1,4 @@
-// audited: 2026-10-06
+// audited: 2026-12-30
 //! A self-recursive local function recurses as itself across a yield, a tail call, a hand-off as a value, and each entry boundary.
 //!
 //! docs/impl/selfrec.md
@@ -26,8 +26,8 @@
 //! The recursion bodies use raw `%`-ops. Call-site argument forwarding proves a
 //! function's parameters only when the binding is used exclusively in callee
 //! position; a `go` that is returned, stored, or passed as a value (the whole
-//! point of these pins) proves its parameters with an allocation-free diverging
-//! guard (`(when (%not (%int? m)) (error :m))`) instead. The final aggregations
+//! point of these pins) proves its parameters with an allocation-free
+//! type test (`(if (%int? m) … (error :m))`) instead. The final aggregations
 //! run over opaque call results — fiber resumes, def-bound closures — whose
 //! types the intrinsic contract cannot prove, so those sites use the stdlib
 //! wrappers (`+`/`*`).
@@ -115,16 +115,16 @@ fn self_recursion_survives_tail_call_frame_replacement() {
 /// recurse-after-tail-call, identity to the base case: `go`'s base case returns
 /// `go` itself — a self-reference in value position reached only after every tail
 /// frame replacement of a 100000-deep descent. The returned closure must be the
-/// loop's own `go`, so a second descent through it counts correctly. The program
-/// returns `((descend 100000) 5)` over a counting `go`, which is 5 only if the
-/// self-identity carried across all the replacements is the right closure.
+/// loop's own `go`, so calling it once more takes the base case and does not
+/// raise. A counting recursion then gives the program its value, 5.
 #[test]
 fn self_recursion_preserves_identity_to_base_case_after_tail_calls() {
     let src = "\
         (defn descend [n] \
           (letrec [go (fn [m] \
-                        (when (%not (%int? m)) (error :m)) \
-                        (if (%lt m 1) go (go (%sub m 1))))] \
+                        (if (%int? m) \
+                        (if (%lt m 1) go (go (%sub m 1))) \
+                        (error :m)))] \
             (go n))) \
         (defn counting [n] \
           (letrec [go (fn [m] (if (%lt m 1) 0 (%add 1 (go (%sub m 1)))))] \
@@ -151,13 +151,16 @@ fn self_recursion_correct_in_value_position() {
     let src = "\
         (defn make-countup [] \
           (letrec [go (fn [m] \
-                        (when (%not (%int? m)) (error :m)) \
-                        (if (%lt m 1) 0 (%add 1 (go (%sub m 1)))))] go)) \
+                        (if (%int? m) \
+                        (if (%lt m 1) 0 (+ 1 (go (%sub m 1)))) \
+                        (error :m)))] go)) \
         (defn stepper [inc] \
           (letrec [go (fn [m acc] \
-                        (when (%not (%int? m)) (error :m)) \
-                        (when (%not (%int? acc)) (error :acc)) \
-                        (if (%lt m 1) acc (go (%sub m 1) (%add acc inc))))] go)) \
+                        (if (%int? m) \
+                        (if (%int? acc) \
+                        (if (%lt m 1) acc (go (%sub m 1) (%add acc inc))) \
+                        (error :acc)) \
+                        (error :m)))] go)) \
         (def f (make-countup)) \
         (def s2 (stepper 2)) \
         (def s5 (stepper 5)) \
@@ -227,8 +230,9 @@ fn self_recursion_as_fiber_body() {
     let src = "\
         (def f \
           (letrec [count-down (fn [m] \
-                                (when (%not (%int? m)) (error :m)) \
-                                (if (%lt m 1) 0 (%add 1 (count-down (%sub m 1)))))] \
+                                (if (%int? m) \
+                                (if (%lt m 1) 0 (+ 1 (count-down (%sub m 1)))) \
+                                (error :m)))] \
             (fiber/new count-down |:error|))) \
         (fiber/resume f 3)";
     assert_eq!(
@@ -274,10 +278,12 @@ fn self_reference_from_nested_lambda_names_the_enclosing_binding() {
     let src = "\
         (defn make [] \
           (letrec [loop (fn [m acc] \
-                          (when (%not (%int? m)) (error :m)) \
-                          (when (%not (%int? acc)) (error :acc)) \
+                          (if (%int? m) \
+                          (if (%int? acc) \
                           (if (%lt m 1) acc \
-                            (let [g (fn [] loop)] ((g) (%sub m 1) (%add acc 1)))))] \
+                            (let [g (fn [] loop)] ((g) (%sub m 1) (%add acc 1)))) \
+                          (error :acc)) \
+                          (error :m)))] \
             (loop 5 0))) \
         (make)";
     assert_eq!(

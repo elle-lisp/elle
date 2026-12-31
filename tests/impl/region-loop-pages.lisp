@@ -1,4 +1,4 @@
-(elle/epoch 22)
+(elle/epoch 23)
 ; audited: 2026-12-30
 ; A loop that allocates nothing claims no region page per iteration, spelled through the wrappers or through intrinsics.
 ; docs/regions/performance.md
@@ -34,10 +34,12 @@
 
 (defn count-ops [b]
   "b iterations over %lt and %add, which a wrapper loop must cost no more than."
-  (when (%not (%int? b)) (error :b-not-int))
-  (var i 0)
-  (while (%lt i b) (assign i (%add i 1)))
-  i)
+  (if (%int? b)
+    (let []
+      (var i 0)
+      (while (%lt i b) (assign i (%add i 1)))
+      i)
+    (error :b-not-int)))
 
 (page-rate "counting over %-ops" count-ops)
 
@@ -45,10 +47,12 @@
 
 (defn count-wrappers [b]
   "b iterations over < and +, in the run-block itself."
-  (when (%not (%int? b)) (error :b-not-int))
-  (var i 0)
-  (while (< i b) (assign i (+ i 1)))
-  i)
+  (if (%int? b)
+    (let []
+      (var i 0)
+      (while (< i b) (assign i (+ i 1)))
+      i)
+    (error :b-not-int)))
 
 (page-rate "counting over wrappers" count-wrappers)
 
@@ -59,8 +63,7 @@
   i)
 
 (defn count-in-function [b]
-  (when (%not (%int? b)) (error :b-not-int))
-  (count-to b))
+  (if (%int? b) (count-to b) (error :b-not-int)))
 
 (page-rate "counting in a function" count-in-function)
 
@@ -69,8 +72,7 @@
 
 (defn count-unproven [b]
   "The bound behind a value no compile can know, so nothing types it."
-  (when (%not (%int? b)) (error :b-not-int))
-  (count-to (or hidden b)))
+  (if (%int? b) (count-to (or hidden b)) (error :b-not-int)))
 
 (page-rate "counting over an unproven bound" count-unproven)
 
@@ -80,10 +82,12 @@
 (var cell 0)
 
 (defn count-cell [b]
-  (when (%not (%int? b)) (error :b-not-int))
-  (assign cell 0)
-  (while (< cell b) (assign cell (+ cell 1)))
-  cell)
+  (if (%int? b)
+    (begin
+      (assign cell 0)
+      (while (< cell b) (assign cell (+ cell 1)))
+      cell)
+    (error :b-not-int)))
 
 (page-rate "counting over a captured cell" count-cell)
 
@@ -103,13 +107,15 @@
   c)
 
 (defn crc-run [b]
-  (when (%not (%int? b)) (error :b-not-int))
-  (var crc 0xFFFFFFFF)
-  (var i 0)
-  (while (< i b)
-    (assign crc (crc-step crc (bit/and i 255)))
-    (assign i (+ i 1)))
-  crc)
+  (if (%int? b)
+    (let []
+      (var crc 0xFFFFFFFF)
+      (var i 0)
+      (while (< i b)
+        (assign crc (crc-step crc (bit/and i 255)))
+        (assign i (+ i 1)))
+      crc)
+    (error :b-not-int)))
 
 (page-rate "a CRC-32 step per iteration" crc-run)
 
@@ -123,15 +129,17 @@
 
 (defn scan [b]
   "Read one struct per iteration and sum a field of every other one."
-  (when (%not (%int? b)) (error :b-not-int))
-  (var total 0)
-  (var i 0)
-  (while (< i b)
-    (let [f (get frames (bit/and i 511))]
-      (when (= (get f :kind) :a)
-        (assign total (+ total (get f :size)))))
-    (assign i (+ i 1)))
-  total)
+  (if (%int? b)
+    (let []
+      (var total 0)
+      (var i 0)
+      (while (< i b)
+        (let [f (get frames (bit/and i 511))]
+          (when (= (get f :kind) :a)
+            (assign total (+ total (get f :size)))))
+        (assign i (+ i 1)))
+      total)
+    (error :b-not-int)))
 
 (page-rate "a struct read per iteration" scan)
 

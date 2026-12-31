@@ -1,5 +1,5 @@
-(elle/epoch 22)
-; audited: 2026-12-14
+(elle/epoch 23)
+; audited: 2026-12-30
 ; A mutual-recursion cycle written as local defns keeps every member live and re-enterable past its arena's drop site.
 ; docs/impl/region/letrec.md
 ;
@@ -29,7 +29,7 @@
 ; real.
 
 ;; The members are used in value position (stored into the returned struct), which
-;; disables call-site param joins, so a local diverging guard proves each %lt/%sub
+;; disables call-site param joins, so a local type test proves each %lt/%sub
 ;; operand (docs/intrinsics.md).
 
 ; The closure-as-module factory: mutually recursive helpers over the factory's own
@@ -38,12 +38,15 @@
 (defn mk-module []
   (let [t @{}]
     (letrec [even? (fn [m]
-                     (when (%not (%int? m)) (error :m))
-                     (if (%lt m 1) t (odd? (%sub m 1))))
+                     (if (%int? m)
+                       (if (%lt m 1) t (odd? (%sub m 1)))
+                       (error :m)))
              odd? (fn [m]
-                    (when (%not (%int? m)) (error :m))
-                    (put t m true)
-                    (if (%lt m 1) t (even? (%sub m 1))))]
+                    (if (%int? m)
+                      (begin
+                        (put t m true)
+                        (if (%lt m 1) t (even? (%sub m 1))))
+                      (error :m)))]
       (let [s {:even even? :odd odd? :table t}]
         s))))
 
@@ -53,11 +56,13 @@
 ; release point.
 (defn run-in-place [n]
   (letrec [ping (fn [m]
-                  (when (%not (%int? m)) (error :m))
-                  (if (%lt m 1) :ping (pong (%sub m 1))))
+                  (if (%int? m)
+                    (if (%lt m 1) :ping (pong (%sub m 1)))
+                    (error :m)))
            pong (fn [m]
-                  (when (%not (%int? m)) (error :m))
-                  (if (%lt m 1) :pong (ping (%sub m 1))))]
+                  (if (%int? m)
+                    (if (%lt m 1) :pong (ping (%sub m 1)))
+                    (error :m)))]
     (let [a (ping n)
           b (pong n)]
       (assert (or (= a :ping) (= a :pong)) "run-in-place: ping result")
@@ -70,11 +75,13 @@
 ; the outer closure rather than its own binding scope.
 (defn mk-wrapped []
   (letrec [walk (fn [m]
-                  (when (%not (%int? m)) (error :m))
-                  (if (%lt m 1) :walk (step (%sub m 1))))
+                  (if (%int? m)
+                    (if (%lt m 1) :walk (step (%sub m 1)))
+                    (error :m)))
            step (fn [m]
-                  (when (%not (%int? m)) (error :m))
-                  (if (%lt m 1) :step (walk (%sub m 1))))]
+                  (if (%int? m)
+                    (if (%lt m 1) :step (walk (%sub m 1)))
+                    (error :m)))]
     (let [w (fn [k] (walk k))]
       w)))
 

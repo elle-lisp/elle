@@ -1,5 +1,5 @@
-(elle/epoch 22)
-; audited: 2026-12-20
+(elle/epoch 23)
+; audited: 2026-12-30
 ; A predicate that compares its argument with a string literal, or looks it up in a set literal, claims no page per call.
 ; docs/impl/hoist.md
 ; docs/regions/performance.md
@@ -52,12 +52,14 @@
 (defn walks [name]
   "A run-block of b walks of the line with the predicate name names."
   (fn [b]
-    (when (%not (%int? b)) (error :b-not-int))
-    (def p? (get preds name))
-    (var k 0)
-    (while (< k b)
-      (walk line p?)
-      (assign k (+ k 1)))))
+    (if (%int? b)
+      (let []
+        (def p? (get preds name))
+        (var k 0)
+        (while (< k b)
+          (walk line p?)
+          (assign k (+ k 1))))
+      (error :b-not-int))))
 
 (defn page-rate [subject name]
   (r:drive subject (walks name) :on [r:pages] :block 40 :min 6))

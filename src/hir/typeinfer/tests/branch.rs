@@ -1,8 +1,8 @@
-// audited: 2026-12-27
+// audited: 2026-12-30
 //! What a branch, a block and a cond hand on: a write, the join of their values, and the one arm a decided test runs.
 //!
 //! src/hir/overview.md
-//! docs/impl/typeinfer.md
+//! docs/impl/typeinfer/branch.md
 
 use super::{compile_booted, run_booted};
 use crate::value::Value;
@@ -94,8 +94,10 @@ fn a_decided_if_takes_the_arm_that_runs() {
     ] {
         compile_booted(src).unwrap_or_else(|e| panic!("{src} must compile: {e}"));
     }
-    let src = "(defn one [x] (if (%int? x) x (error :x))) (one :k) (%bit-and (one 3) 1)";
-    let err = compile_booted(src).expect_err("a second caller leaves the test undecided");
+    let src = "(defn one [x] (if (%int? x) x (error :x)))
+               (defn low [a] (%bit-and (one a) 1))
+               (def g low)";
+    let err = compile_booted(src).expect_err("an unknown operand leaves the test undecided");
     assert!(err.contains("%bit-and"), "{src}: {err}");
 }
 

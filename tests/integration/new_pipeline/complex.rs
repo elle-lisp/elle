@@ -1,4 +1,4 @@
-// audited: 2026-11-22
+// audited: 2026-12-30
 // Nested lambdas, letrec, shadowing, control flow and malformed input through
 // the compile pipeline.
 //
@@ -16,11 +16,12 @@ fn test_closure_capture() {
 #[test]
 fn test_mutual_recursion_setup() {
     // `f` is the letrec's value (a value-position use), so call-site forwarding
-    // cannot prove its param — the diverging guard does. `g` stays callee-only
+    // cannot prove its param — the type test does. `g` stays callee-only
     // and is proven by forwarding from f's `(g (%sub n 1))`.
     assert!(compiles(
-        "(letrec [f (fn (n) (when (%not (%int? n)) (error :n)) \
-                      (if (%eq n 0) 0 (g (%sub n 1)))) \
+        "(letrec [f (fn (n) (if (%int? n) \
+                      (if (%eq n 0) 0 (g (%sub n 1))) \
+                      (error :n))) \
                   g (fn (n) (f n))] f)"
     ));
 }
@@ -52,7 +53,7 @@ fn test_whitespace_only() {
 #[test]
 fn test_comment_only() {
     let mut symbols = SymbolTable::new();
-    let result = compile("# this is a comment", &mut symbols, "<test>");
+    let result = compile("; this is a comment", &mut symbols, "<test>");
     assert!(result.is_err());
 }
 
@@ -212,9 +213,9 @@ fn test_lambda_many_params() {
 #[test]
 fn test_lambda_with_nested_lambda() {
     // The inner %add sees the capture x and the param y, both unproven; a
-    // diverging type guard proves them (numeric! can't cover a capture).
+    // type test proves them (numeric! can't cover a capture).
     assert!(compiles(
-        "(fn (x) (fn (y) (when (%not (and (%int? x) (%int? y))) (error :nan)) (%add x y)))"
+        "(fn (x) (fn (y) (if (and (%int? x) (%int? y)) (%add x y) (error :nan))))"
     ));
 }
 

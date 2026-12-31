@@ -1,4 +1,4 @@
-// audited: 2026-12-12
+// audited: 2026-12-30
 //! Where the closure-cycle merge stops: a returned cycle, a handed-out member, and a fiber crossing.
 //!
 //! docs/impl/region/letrec.md
@@ -51,15 +51,17 @@ fn merge_admits_returned_member_cycle_on_member_tail() {
     // self-recursive deferral's return admission (docs/impl/selfrec.md).
     //
     // `ev` is used in value position (returned), which disables call-site param joins.
-    // So the diverging guards prove the `%lt`/`%sub` operands, as in the oracle's
+    // So the type tests prove the `%lt`/`%sub` operands, as in the oracle's
     // `recur-local-mutual-ret` probe.
     let mut symbols = SymbolTable::new();
     let (hir, arena, info) = analyze_cycle_with_effects(
         "(def f (fn [k] \
-           (letrec [ev (fn [m] (when (%not (%int? m)) (error :m)) \
-                         (if (%lt m 1) ev (od (%sub m 1)))) \
-                    od (fn [m] (when (%not (%int? m)) (error :m)) \
-                         (if (%lt m 1) ev (ev (%sub m 1))))] \
+           (letrec [ev (fn [m] (if (%int? m) \
+                         (if (%lt m 1) ev (od (%sub m 1))) \
+                         (error :m))) \
+                    od (fn [m] (if (%int? m) \
+                         (if (%lt m 1) ev (ev (%sub m 1))) \
+                         (error :m)))] \
              (ev k)))) \
          (f 3)",
         &mut symbols,
@@ -101,10 +103,12 @@ fn merge_admits_returned_cycle_on_non_member_tail() {
     let (hir, arena, info) = analyze_cycle_with_effects(
         "(def g (fn [x] x)) \
          (def f (fn [k] \
-           (letrec [ev (fn [m] (when (%not (%int? m)) (error :m)) \
-                         (if (%lt m 1) ev (od (%sub m 1)))) \
-                    od (fn [m] (when (%not (%int? m)) (error :m)) \
-                         (if (%lt m 1) ev (ev (%sub m 1))))] \
+           (letrec [ev (fn [m] (if (%int? m) \
+                         (if (%lt m 1) ev (od (%sub m 1))) \
+                         (error :m))) \
+                    od (fn [m] (if (%int? m) \
+                         (if (%lt m 1) ev (ev (%sub m 1))) \
+                         (error :m)))] \
              (g (ev k))))) \
          (f 3)",
         &mut symbols,
@@ -146,10 +150,12 @@ fn merge_admits_returned_cycle_on_value_tail() {
     let mut symbols = SymbolTable::new();
     let (hir, arena, info) = analyze_cycle_with_effects(
         "(def f (fn [k] \
-           (letrec [ev (fn [m] (when (%not (%int? m)) (error :m)) \
-                         (if (%lt m 1) ev (od (%sub m 1)))) \
-                    od (fn [m] (when (%not (%int? m)) (error :m)) \
-                         (if (%lt m 1) ev (ev (%sub m 1))))] \
+           (letrec [ev (fn [m] (if (%int? m) \
+                         (if (%lt m 1) ev (od (%sub m 1))) \
+                         (error :m))) \
+                    od (fn [m] (if (%int? m) \
+                         (if (%lt m 1) ev (ev (%sub m 1))) \
+                         (error :m)))] \
              ev))) \
          (f 3)",
         &mut symbols,
@@ -199,10 +205,12 @@ fn merge_admits_returned_cycle_bound_out_of_tail_position() {
     let (hir, arena, info) = analyze_cycle_with_effects(
         "(def g (fn [x] x)) \
          (def f (fn [k] \
-           (let [c (letrec [ev (fn [m] (when (%not (%int? m)) (error :m)) \
-                                 (if (%lt m 1) ev (od (%sub m 1)))) \
-                            od (fn [m] (when (%not (%int? m)) (error :m)) \
-                                 (if (%lt m 1) ev (ev (%sub m 1))))] \
+           (let [c (letrec [ev (fn [m] (if (%int? m) \
+                                 (if (%lt m 1) ev (od (%sub m 1))) \
+                                 (error :m))) \
+                            od (fn [m] (if (%int? m) \
+                                 (if (%lt m 1) ev (ev (%sub m 1))) \
+                                 (error :m)))] \
                      ev)] \
              (g 1) \
              c))) \
@@ -265,10 +273,12 @@ fn merge_refuses_fiber_crossing_handed_out_member() {
     let mut symbols = SymbolTable::new();
     let (hir, arena, info) = analyze_cycle_with_effects(
         "(fiber/new (fn () \
-           (let [c (letrec [ev (fn [m] (when (%not (%int? m)) (error :m)) \
-                                 (if (%lt m 1) ev (od (%sub m 1)))) \
-                            od (fn [m] (when (%not (%int? m)) (error :m)) \
-                                 (if (%lt m 1) ev (ev (%sub m 1))))] \
+           (let [c (letrec [ev (fn [m] (if (%int? m) \
+                                 (if (%lt m 1) ev (od (%sub m 1))) \
+                                 (error :m))) \
+                            od (fn [m] (if (%int? m) \
+                                 (if (%lt m 1) ev (ev (%sub m 1))) \
+                                 (error :m)))] \
                      ev)] \
              (begin (yield c) (c 3)))) \
            |:yield|)",
@@ -310,10 +320,12 @@ fn merge_refuses_returned_cycle_whose_body_hands_out_nothing() {
     let (hir, arena, info) = analyze_cycle_with_effects(
         "(def g (fn [x] x)) \
          (def f (fn [k] \
-           (let [c (letrec [ev (fn [m] (when (%not (%int? m)) (error :m)) \
-                                 (if (%lt m 1) ev (od (%sub m 1)))) \
-                            od (fn [m] (when (%not (%int? m)) (error :m)) \
-                                 (if (%lt m 1) ev (ev (%sub m 1))))] \
+           (let [c (letrec [ev (fn [m] (if (%int? m) \
+                                 (if (%lt m 1) ev (od (%sub m 1))) \
+                                 (error :m))) \
+                            od (fn [m] (if (%int? m) \
+                                 (if (%lt m 1) ev (ev (%sub m 1))) \
+                                 (error :m)))] \
                      (g ev))] \
              (g 1) \
              c))) \
@@ -349,10 +361,12 @@ fn merge_refuses_fiber_crossing_letrec_cycle() {
     let mut symbols = SymbolTable::new();
     let (hir, arena, info) = analyze_cycle_with_effects(
         "(fiber/new (fn () \
-           (letrec [ev (fn [m] (when (%not (%int? m)) (error :m)) \
-                         (if (%lt m 1) :even (od (%sub m 1)))) \
-                    od (fn [m] (when (%not (%int? m)) (error :m)) \
-                         (if (%lt m 1) :odd (ev (%sub m 1))))] \
+           (letrec [ev (fn [m] (if (%int? m) \
+                         (if (%lt m 1) :even (od (%sub m 1))) \
+                         (error :m))) \
+                    od (fn [m] (if (%int? m) \
+                         (if (%lt m 1) :odd (ev (%sub m 1))) \
+                         (error :m)))] \
              (begin (yield ev) (ev 3)))) \
            |:yield|)",
         &mut symbols,

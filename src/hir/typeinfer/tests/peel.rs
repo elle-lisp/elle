@@ -1,4 +1,4 @@
-// audited: 2026-12-01
+// audited: 2026-12-30
 //! Which loops run their first turn ahead of the loop, and what a peeled loop computes.
 //!
 //! docs/impl/typeinfer/peel.md
@@ -33,17 +33,18 @@ fn writes_to(h: &Hir, arena: &BindingArena, name: &str) -> usize {
 const FROM_PARAM: &str = "(defn from-param [gs from]
                             (def n (length gs))
                             (var i from)
-                            (while (and (< i n) (not (= (gs i) \"-\"))) (assign i (inc i)))
+                            (while (and (number? i) (< i n) (not (= (gs i) \"-\")))
+                              (assign i (inc i)))
                             i)
                           (def fs [from-param])";
 
 /// Every turn after the first starts from the number the turn before it
-/// wrote, so the loop holds no raise of the grafted `<`. The first turn keeps
-/// them. The counter-factual: the head joined the unknown start, and every
-/// turn ran the `<`'s type dispatch and its raises.
+/// wrote, so the loop peels, and it holds no raise of the grafted `<`. The
+/// counter-factual: the head joined the unknown start, and every turn tested
+/// the counter again.
 #[test]
 fn a_counter_from_a_parameter_keeps_no_guard_in_its_loop() {
-    let (hir, _) = compiled(FROM_PARAM);
+    let (hir, arena) = compiled(FROM_PARAM);
     let found = loops(&hir);
     assert_eq!(found.len(), 1, "the function holds one loop");
     assert_eq!(
@@ -51,15 +52,26 @@ fn a_counter_from_a_parameter_keeps_no_guard_in_its_loop() {
         0,
         "no raise of < is left in the loop"
     );
-    assert!(count_emits(&hir) > 0, "the first turn keeps the raises");
+    assert!(writes_to(&hir, &arena, "i") > 1, "the first turn is a copy");
+}
+
+/// A restart can answer the grafted `<`, so a true comparison proves nothing
+/// about the counter, and no turn hands back a number. The counter-factual: the
+/// `<`'s raise read as an exit, and the loop peeled on a proof a restart breaks.
+#[test]
+fn a_counter_its_loop_does_not_test_stays_whole() {
+    let (hir, arena) = compiled(
+        "(defn f [n from] (var i from) (while (< i n) (assign i (inc i))) i)
+         (def fs [f])",
+    );
+    assert_eq!(writes_to(&hir, &arena, "i"), 1);
 }
 
 /// The counter from the peel document: each way a turn ends, on the first turn
 /// and on a later one, leaves the counter where code after the loop reads it.
-/// The literal bound lets the grafted `<` prove the counter a number.
 const COUNT_TO: &str = "(defn count-to [from stop]
                           (var i from)
-                          (while (< i 10)
+                          (while (and (number? i) (< i 10))
                             (when (= i stop) (break))
                             (assign i (inc i)))
                           i)

@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-30
 //! A mutual-recursion cycle whose member is handed back is still reclaimed, however the body hands it over.
 //!
 //! docs/impl/region/letrec.md
@@ -36,12 +36,14 @@ fn region_ownership_reclaims_returned_mutual_cycle_per_call() {
          assertion below is vacuous",
     );
     // `ev` is RETURNED (a value use), which disables call-site param joins — the
-    // diverging guards prove the `%lt`/`%sub` operands. The result is discarded.
+    // type tests prove the `%lt`/`%sub` operands. The result is discarded.
     let src = "(def f (fn [k] \
-                 (letrec [ev (fn [m] (when (%not (%int? m)) (error :m)) \
-                               (if (%lt m 1) ev (od (%sub m 1)))) \
-                          od (fn [m] (when (%not (%int? m)) (error :m)) \
-                               (if (%lt m 1) ev (ev (%sub m 1))))] \
+                 (letrec [ev (fn [m] (if (%int? m) \
+                               (if (%lt m 1) ev (od (%sub m 1))) \
+                               (error :m))) \
+                          od (fn [m] (if (%int? m) \
+                               (if (%lt m 1) ev (ev (%sub m 1))) \
+                               (error :m)))] \
                    (ev k)))) \
                (begin (f 3) nil)";
     let growth = steady_region_growth(src);
@@ -82,11 +84,13 @@ fn region_ownership_reclaims_returned_cycle_every_frame_exit() {
     );
     // The ev/od cycle, spelled once; each case differs only in the letrec BODY and in
     // what encloses it. `ev` is returned (a value use), which disables call-site param
-    // joins — the diverging guards prove the `%lt`/`%sub` operands.
-    let cycle = "letrec [ev (fn [m] (when (%not (%int? m)) (error :m)) \
-                              (if (%lt m 1) ev (od (%sub m 1)))) \
-                         od (fn [m] (when (%not (%int? m)) (error :m)) \
-                              (if (%lt m 1) ev (ev (%sub m 1))))]";
+    // joins — the type tests prove the `%lt`/`%sub` operands.
+    let cycle = "letrec [ev (fn [m] (if (%int? m) \
+                              (if (%lt m 1) ev (od (%sub m 1))) \
+                              (error :m))) \
+                         od (fn [m] (if (%int? m) \
+                              (if (%lt m 1) ev (ev (%sub m 1))) \
+                              (error :m)))]";
 
     let foreign = steady_region_growth(&format!(
         "(def g (fn [x] x)) (def f (fn [k] ({cycle} (g (ev k))))) (begin (f 3) nil)"
@@ -133,10 +137,12 @@ fn region_ownership_reclaims_returned_cycle_bound_out_of_tail_position() {
          {leak}); if 0 the gauge is not detecting per-run growth and the bounded \
          assertions below are vacuous",
     );
-    let cycle = "letrec [ev (fn [m] (when (%not (%int? m)) (error :m)) \
-                              (if (%lt m 1) ev (od (%sub m 1)))) \
-                         od (fn [m] (when (%not (%int? m)) (error :m)) \
-                              (if (%lt m 1) ev (ev (%sub m 1))))]";
+    let cycle = "letrec [ev (fn [m] (if (%int? m) \
+                              (if (%lt m 1) ev (od (%sub m 1))) \
+                              (error :m))) \
+                         od (fn [m] (if (%int? m) \
+                              (if (%lt m 1) ev (ev (%sub m 1))) \
+                              (error :m)))]";
 
     let returned = steady_region_growth(&format!(
         "(def g (fn [x] x)) \

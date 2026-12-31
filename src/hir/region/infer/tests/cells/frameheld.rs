@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-30
 //! A forward cell is frame-held exactly as its binding is, on every facet that admits and the one that refuses.
 //!
 //! docs/impl/region/relocate.md
@@ -33,8 +33,8 @@ fn frame_held_names_a_sibling_captured_forward_cell() {
     // decref suppressed), so the relocation never has to reach it.
     let (_hir, _arena, info) = pipeline(
         "(defn h [n] \
-           (letrec [helper (fn [x] (when (%not (%int? x)) (error :x)) (%sub x 1)) \
-                    go (fn [m] (when (%not (%int? m)) (error :m)) (helper m))] \
+           (letrec [helper (fn [x] (if (%int? x) (%sub x 1) (error :x))) \
+                    go (fn [m] (if (%int? m) (helper m) (error :m)))] \
              (go n)))",
     );
     let cells = compiled_cells(&info);
@@ -79,9 +79,10 @@ fn frame_held_names_a_returned_capturers_forward_cell() {
     // closure and strands the cell that holds it — one region short of the cascade.
     let (_hir, _arena, info) = pipeline(
         "(defn h [n] \
-           (letrec [helper (fn [x] (when (%not (%int? x)) (error :x)) (%sub x 1)) \
-                    go (fn [m] (when (%not (%int? m)) (error :m)) \
-                         (if (%lt m 1) go (go (helper m))))] \
+           (letrec [helper (fn [x] (if (%int? x) (%sub x 1) (error :x))) \
+                    go (fn [m] (if (%int? m) \
+                         (if (%lt m 1) go (go (helper m))) \
+                         (error :m)))] \
              (go n)))",
     );
     let cells = compiled_cells(&info);
@@ -129,9 +130,10 @@ fn frame_held_names_a_yielded_capturers_forward_cell() {
     let pc = crate::lir::intrinsics::PrimitiveClassification::new(&meta);
     let (hir, arena) = compile_fhir(
         "(fiber/new (fn () \
-           (letrec [helper (fn [x] (when (%not (%int? x)) (error :x)) (%sub x 1)) \
-                    go (fn [m] (when (%not (%int? m)) (error :m)) \
-                         (if (%lt m 1) :done (go (helper m))))] \
+           (letrec [helper (fn [x] (if (%int? x) (%sub x 1) (error :x))) \
+                    go (fn [m] (if (%int? m) \
+                         (if (%lt m 1) :done (go (helper m))) \
+                         (error :m)))] \
              (begin (yield go) (go 3)))) \
            |:yield|)",
         &mut symbols,
@@ -166,9 +168,10 @@ fn frame_held_refuses_a_forward_cell_whose_binding_is_stored() {
     let pc = crate::lir::intrinsics::PrimitiveClassification::new(&meta);
     let (hir, arena) = compile_fhir(
         "(defn h [n] \
-           (letrec [helper (fn [x] (when (%not (%int? x)) (error :x)) (%sub x 1)) \
-                    go (fn [m] (when (%not (%int? m)) (error :m)) \
-                         (if (%lt m 1) :done (go (helper m))))] \
+           (letrec [helper (fn [x] (if (%int? x) (%sub x 1) (error :x))) \
+                    go (fn [m] (if (%int? m) \
+                         (if (%lt m 1) :done (go (helper m))) \
+                         (error :m)))] \
              (begin (git helper) (go n))))",
         &mut symbols,
     );

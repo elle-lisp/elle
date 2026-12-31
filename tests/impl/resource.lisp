@@ -1,5 +1,5 @@
-(elle/epoch 22)
-; audited: 2026-12-14
+(elle/epoch 23)
+; audited: 2026-12-30
 ; Resource consumption across representative scenarios: each one's net heap
 ; objects and its high-water mark, read against the rows of
 ; tests/ledger/resource.lisp.
@@ -27,9 +27,9 @@
     acc
     (let [x (first lst)]
       ; The guard proves x for the silent %add (build-list only makes ints).
-      (when (%not (%int? x))
-        (error {:error :type-error :message "sum-list: int expected"}))
-      (sum-list (rest lst) (%add acc x)))))
+      (if (%int? x)
+        (sum-list (rest lst) (%add acc x))
+        (error {:error :type-error :message "sum-list: int expected"})))))
 
 ; ── Scenarios ─────────────────────────────────────────────────────
 

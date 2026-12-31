@@ -1,10 +1,10 @@
-(elle/epoch 22)
-; audited: 2026-12-14
+(elle/epoch 23)
+; audited: 2026-12-30
 ; Soundness complement of region-inline-result-naming.lisp: naming an inlined
 ; call's result by the CALL's own region must not free anything early.
 ;
-; The caller holds no region of the callee's (docs/impl/region/mechanism.md § "A
-; call's result is named by the call's own region"), so the result carries exactly
+; The caller holds no region of the callee's (docs/impl/region/mechanism.md), so
+; the result carries exactly
 ; ONE caller-side release: value-routed off the call's own region, placed at the
 ; result binding's last use. That is the direction that can over-free. What the
 ; callee hands back is not always freshly its own — an argument returned unchanged,
@@ -148,11 +148,12 @@
   (var acc 0)
   (while (< i n)
     (letrec [go (fn (m)
-                  (when (%not (%int? m)) (error :m-not-int))
-                  (if (%lt m 1)
-                    (list (string "g" i "-heap-elem")
-                          (string "h" i "-heap-elem"))
-                    (go (%sub m 1))))]
+                  (if (%int? m)
+                    (if (%lt m 1)
+                      (list (string "g" i "-heap-elem")
+                            (string "h" i "-heap-elem"))
+                      (go (%sub m 1)))
+                    (error :m-not-int)))]
       (let [v (go 2)]
         (assign acc (+ acc (length v)))))
     (assign i (%add i 1)))

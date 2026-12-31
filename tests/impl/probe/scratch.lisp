@@ -1,5 +1,5 @@
-(elle/epoch 22)
-; audited: 2026-12-14
+(elle/epoch 23)
+; audited: 2026-12-30
 ; The stdlib copy-scratch family: each shape's per-call rate beside its crest, the high-water mark's slope in its input size.
 ;
 ; docs/impl/memory.md
@@ -21,8 +21,9 @@
 ; The first/rest walk over an array: each `(rest xs)` copies the tail into a
 ; fresh immutable array, the F1a shape the model names.
 (defn walk-rest [xs n]
-  (when (%not (%int? n)) (error :n))
-  (if (empty? xs) n (walk-rest (rest xs) (%add n 1))))
+  (if (%int? n)
+    (if (empty? xs) n (walk-rest (rest xs) (%add n 1)))
+    (error :n)))
 
 (r:drive "walk-rest-array" (r:stmt-run (fn [j] (walk-rest [1 2 3 4 5 6 7 8] 0)))
          :on [r:objects r:regions])

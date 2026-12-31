@@ -1,4 +1,4 @@
-// audited: 2026-11-24
+// audited: 2026-12-30
 // The HIR `analyze` builds, and the signal mutual recursion infers.
 //
 // src/pipeline/overview.md
@@ -56,8 +56,8 @@ fn test_mutual_recursion_signal_inference() {
     let (_, symbols, cctx) = rt.parts();
     // The letrec's body `g` is the program result, so `g` has a
     // value-position use and call-site forwarding cannot prove its param.
-    // The allocation-free, signal-free coerce-guard proves it (a diverging
-    // `error` guard would add the error this file keeps out). `f` stays
+    // The allocation-free, signal-free coerce-guard proves it (a raising
+    // `error` arm would add the error this file keeps out). `f` stays
     // callee-only and is proven by forwarding from g's `(f (%sub n 1))`.
     let source = r#"
 (letrec [f (fn (x) (if (%eq x 0) 1 (g (%sub x 1))))
@@ -99,8 +99,8 @@ fn test_mutual_recursion_execution() {
 fn test_mutual_recursion_signals_are_pure() {
     // Mutually recursive functions over silent primitives never suspend. The
     // letrec's body `g` is the program result (a value-position use of `g`),
-    // so the signal-free coerce-guard proves g's param — a diverging `error`
-    // guard would defeat the may_suspend assertion below.
+    // so the signal-free coerce-guard proves g's param — a raising
+    // `error` arm would defeat the may_suspend assertion below.
     let mut rt = setup();
     let (_, symbols, cctx) = rt.parts();
     let source = r#"
@@ -137,27 +137,29 @@ fn test_nqueens_functions_are_pure() {
     // loaded. abs/append/reverse are rebuilt from intrinsics in-fixture. The
     // stdlib wrappers for those carry the signals of a dynamic dispatch, and
     // the subject is the nqueens family.
-    // The value of `placed-col` comes out of `first` untyped, so the diverging
-    // guard proves it for the %sub operand contract. The functions
+    // The value of `placed-col` comes out of `first` untyped, so a type
+    // test proves it for the %sub operand contract. The functions
     // `try-cols-helper` and `solve-helper` call each other, so a letrec binds
     // them. Its body `solve-helper` is the
     // program result, a value-position use, so call-site forwarding cannot
-    // prove solve-helper's params; its own diverging guard does.
+    // prove solve-helper's params; its own type test does.
     let mut rt = setup_with_stdlib();
     let (_, symbols, cctx) = rt.parts();
     let source = r#"
 (var check-safe-helper
   (fn (col remaining row-offset)
-    (when (%not (and (%int? col) (%int? row-offset))) (error :nqueens))
+    (if (and (%int? col) (%int? row-offset))
     (if (empty? remaining)
       true
       (let [placed-col (first remaining)]
-        (when (%not (number? placed-col)) (error :nqueens))
+        (if (number? placed-col)
         (if (or (%eq col placed-col)
                 (%eq row-offset (let [d (%sub col placed-col)]
                                   (if (%lt d 0) (%sub 0 d) d))))
           false
-          (check-safe-helper col (rest remaining) (%add row-offset 1)))))))
+          (check-safe-helper col (rest remaining) (%add row-offset 1)))
+        (error :nqueens))))
+    (error :nqueens))))
 
 (var safe?
   (fn (col queens)
@@ -179,14 +181,15 @@ fn test_nqueens_functions_are_pure() {
 
          @solve-helper
            (fn (n row queens)
-             (when (%not (and (%int? n) (%int? row))) (error :nqueens))
+             (if (and (%int? n) (%int? row))
              (if (%eq row n)
                (letrec [rev (fn (zs acc)
                               (if (empty? zs)
                                 acc
                                 (rev (rest zs) (%pair (first zs) acc))))]
                  (list (rev queens ())))
-               (try-cols-helper n 0 queens row)))]
+               (try-cols-helper n 0 queens row))
+             (error :nqueens)))]
   solve-helper)
 "#;
     let result = compile_file(source, symbols, cctx, "<test>");

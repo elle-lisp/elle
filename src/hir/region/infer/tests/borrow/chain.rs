@@ -1,4 +1,4 @@
-// audited: 2026-10-21
+// audited: 2026-12-30
 //! A borrowing read's container outlives each name its result reaches, and no such name holds it.
 //!
 //! docs/impl/region/borrow.md
@@ -35,25 +35,28 @@ const BEGIN_FIRST: &str = "(defn face [i] \
 const CHAIN_REST: &str = "(defn face [i] \
      (let [xs (%pair i (%pair i (%pair (string \"s\" i) ())))] \
        (let [p (%rest xs)] \
-         (when (%not (%pair? p)) (error {:e 1})) \
+         (if (%pair? p) \
          (let [q (%rest p)] \
-           (length (first q))))))";
+           (length (first q))) \
+         (error {:e 1})))))";
 
 /// Two `%first` reads.
 const CHAIN_FIRST: &str = "(defn face [i] \
      (let [xs (%pair (%pair (string \"s\" i) ()) ())] \
        (let [p (%first xs)] \
-         (when (%not (%pair? p)) (error {:e 1})) \
+         (if (%pair? p) \
          (let [q (%first p)] \
-           (length q)))))";
+           (length q)) \
+         (error {:e 1})))))";
 
 /// A second read in operand position, out of a borrowed name: its result is
 /// never bound, so only the read's own pin can carry `xs` to the `first` call.
 const OPERAND_CHAIN: &str = "(defn face [i] \
      (let [xs (%pair i (%pair i (%pair (string \"s\" i) ())))] \
        (let [p (%rest xs)] \
-         (when (%not (%pair? p)) (error {:e 1})) \
-         (length (first (%rest p))))))";
+         (if (%pair? p) \
+         (length (first (%rest p))) \
+         (error {:e 1})))))";
 
 /// A borrow carried out of an `if`, one read per arm, each arm out of its own
 /// container.

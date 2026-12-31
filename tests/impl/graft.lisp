@@ -1,24 +1,24 @@
-(elle/epoch 19)
-# audited: 2026-11-29
-# The fold deletes the branches a grafted call's operands cannot take, and a
-# guard narrows through the wrappers it is written with.
-#
-# docs/impl/graft.md
-#
-# Each function below is called directly, so the graft replaces every call with
-# the function's body, and the definition still proves its parameters against
-# what those calls passed. The traps are the ones the fold can hit. A branch no
-# value reaches must go without taking a binding the rest of the program reads.
-# A deletion must narrow the join the branch fed. A guard must still narrow
-# through the grafted not, integer? and pair? it is written with. What each
-# operator answers is a language claim, in tests/lang/operators.lisp.
+(elle/epoch 23)
+; audited: 2026-12-30
+; The fold deletes the branches a grafted call's operands cannot take, and a
+; guard narrows through the wrappers it is written with.
+;
+; docs/impl/graft.md
+;
+; Each function below is called directly, so the graft replaces every call with
+; the function's body, and the definition still proves its parameters against
+; what those calls passed. The traps are the ones the fold can hit. A branch no
+; value reaches must go without taking a binding the rest of the program reads.
+; A deletion must narrow the join the branch fed. A guard must still narrow
+; through the grafted not, integer? and pair? it is written with. What each
+; operator answers is a language claim, in tests/lang/operators.lisp.
 
 (defn raises [thunk]
   "The :error kind thunk raises, or nil when it returns."
   (let [[ok? err] (protect (thunk))]
     (if ok? nil (get err :error))))
 
-# ── A branch no value reaches goes, and nothing it bound is lost ───
+; ── A branch no value reaches goes, and nothing it bound is lost ───
 
 (defn only-strings [b]
   "A branch for an int that only strings ever reach."
@@ -40,20 +40,21 @@
     (%bit-and y 1)))
 (assert (= (narrowed 3) 1) "the narrower join proves the op")
 
-# ── A guard narrows through the wrappers it is written with ────────
+; ── A guard narrows through the wrappers it is written with ────────
 
-# Both calls are grafted, and the definition proves x against an int and a
-# keyword. Only the guard, read through the grafted not and integer?, proves
-# the %bit-and there.
+; Both calls are grafted, and the definition proves x against an int and a
+; keyword. Only the guard, read through the grafted not and integer?, proves
+; the %bit-and there.
 (defn low-bit [x]
-  "The guard proves x an int through the grafted not and integer?."
-  (when (not (integer? x)) (error {:error :type-error :message "low-bit"}))
-  (%bit-and x 1))
+  "The test proves x an int through the grafted not and integer?."
+  (if (not (integer? x))
+    (error {:error :type-error :message "low-bit"})
+    (%bit-and x 1)))
 (assert (= (low-bit 3) 1) "an int passes the guard")
 (assert (= (raises (fn [] (low-bit :k))) :type-error) "a keyword raises")
 
-# pair? grafts as well. Only its guard proves the %first and %rest operands,
-# so the file compiles only while the grafted pair? proves a pair.
+; pair? grafts as well. Only its guard proves the %first and %rest operands,
+; so the file compiles only while the grafted pair? proves a pair.
 (defn firsts [xs]
   "Each element of the list xs, walked under a pair? guard."
   (def out @[])

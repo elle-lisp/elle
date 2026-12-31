@@ -9,33 +9,37 @@
   b7(y) param mutated=false immutable=true needs_capture=false
   b8(~) local mutated=false immutable=true needs_capture=false
   b9(~) local mutated=false immutable=true needs_capture=false
-  b10(~) local mutated=false immutable=true needs_capture=false
-  b11(~) local mutated=false immutable=true needs_capture=false
+  b10(op) local mutated=false immutable=true needs_capture=false
+  b11(expected) local mutated=false immutable=true needs_capture=false
   b12(~) local mutated=false immutable=true needs_capture=false
   b13(~) local mutated=false immutable=true needs_capture=false
   b14(~) local mutated=false immutable=true needs_capture=false
   b15(~) local mutated=false immutable=true needs_capture=false
-  b16(~) local mutated=false immutable=true needs_capture=false
-  b17(~) local mutated=false immutable=true needs_capture=false
+  b16(op) local mutated=false immutable=true needs_capture=false
+  b17(expected) local mutated=false immutable=true needs_capture=false
   b18(~) local mutated=false immutable=true needs_capture=false
   b19(~) local mutated=false immutable=true needs_capture=false
-  b20(a) local mutated=false immutable=true needs_capture=false
+  b20(~) local mutated=false immutable=true needs_capture=false
   b21(~) local mutated=false immutable=true needs_capture=false
   b22(~) local mutated=false immutable=true needs_capture=false
-  b23(v) local mutated=false immutable=true needs_capture=false
-  b24(~) local mutated=false immutable=true needs_capture=false
-  b25(G#0) local mutated=false immutable=true needs_capture=false
-  b26(G#1) local mutated=false immutable=true needs_capture=false
-  b27(~) local mutated=false immutable=true needs_capture=false
+  b23(~) local mutated=false immutable=true needs_capture=false
+  b24(a) local mutated=false immutable=true needs_capture=false
+  b25(~) local mutated=false immutable=true needs_capture=false
+  b26(~) local mutated=false immutable=true needs_capture=false
+  b27(v) local mutated=false immutable=true needs_capture=false
   b28(~) local mutated=false immutable=true needs_capture=false
-  b29(~) local mutated=false immutable=true needs_capture=false
-  b30(~) local mutated=false immutable=true needs_capture=false
-  b31(args) local mutated=false immutable=true needs_capture=false
-  b32(stdout) local mutated=false immutable=true needs_capture=false
+  b29(G#0) local mutated=false immutable=true needs_capture=false
+  b30(G#1) local mutated=false immutable=true needs_capture=false
+  b31(~) local mutated=false immutable=true needs_capture=false
+  b32(~) local mutated=false immutable=true needs_capture=false
   b33(~) local mutated=false immutable=true needs_capture=false
   b34(~) local mutated=false immutable=true needs_capture=false
-  b35(~) local mutated=false immutable=true needs_capture=false
-  b36(~) local mutated=false immutable=true needs_capture=false
+  b35(args) local mutated=false immutable=true needs_capture=false
+  b36(stdout) local mutated=false immutable=true needs_capture=false
+  b37(~) local mutated=false immutable=true needs_capture=false
+  b38(~) local mutated=false immutable=true needs_capture=false
+  b39(~) local mutated=false immutable=true needs_capture=false
+  b40(~) local mutated=false immutable=true needs_capture=false
 [lambda_captures]
   #1 params=[b3(x)] captures=[]
   #9 params=[] captures=[b4(box)<Local>]
@@ -81,21 +85,21 @@
     block0: IncrefValueRegion v2
     block0: DecrefValueRegion v3
   ; closure[2] <anon>
-    block9: DecrefValueRegion v35
-    block9: DecrefRegion s7
-    block9: DecrefValueRegion v40
-    block12: IncrefValueRegion v43
-    block12: DecrefValueRegion v44
-    block12: DecrefValueRegion v47
-    block21: DecrefValueRegion v79
-    block21: DecrefRegion s8
-    block21: DecrefValueRegion v84
-    block24: IncrefValueRegion v87
-    block24: DecrefValueRegion v88
-    block24: DecrefValueRegion v91
-    block23: DecrefValueRegion v97
-    block23: DecrefValueRegion v99
-    block23: DecrefValueRegion v108
-    block23: TailCall defer_callee_release=false
-    block23: IncrefValueRegion v114
-    block23: DecrefValueRegion v115
+    block21: DecrefValueRegion v58
+    block21: DecrefRegion s7
+    block21: DecrefValueRegion v63
+    block23: IncrefValueRegion v66
+    block23: DecrefValueRegion v67
+    block10: DecrefValueRegion v91
+    block10: DecrefRegion s8
+    block10: DecrefValueRegion v96
+    block24: IncrefValueRegion v99
+    block24: DecrefValueRegion v100
+    block11: DecrefValueRegion v103
+    block11: DecrefValueRegion v105
+    block11: DecrefValueRegion v113
+    block11: DecrefValueRegion v115
+    block11: DecrefValueRegion v118
+    block11: TailCall defer_callee_release=false
+    block11: IncrefValueRegion v124
+    block11: DecrefValueRegion v125

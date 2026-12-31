@@ -1,5 +1,5 @@
-(elle/epoch 22)
-; audited: 2026-12-14
+(elle/epoch 23)
+; audited: 2026-12-30
 ; A recursive closure its recursion returns keeps its tail-call deferral, which frees nothing under the caller.
 ; docs/impl/selfrec.md
 ;
@@ -32,10 +32,11 @@
 ; ── (1) letrec self-loop that returns itself ─────────────────────────────
 (defn make-self [n]
   ;; `go` is returned (a value use), which disables call-site param joins, so a
-  ;; local diverging guard proves the `%lt`/`%sub` operands.
+  ;; local type test proves the `%lt`/`%sub` operands.
   (defn go [m]
-    (when (%not (%int? m)) (error :m))
-    (if (%lt m 1) go (go (%sub m 1))))
+    (if (%int? m)
+      (if (%lt m 1) go (go (%sub m 1)))
+      (error :m)))
   (go n))
 
 (let [h (make-self 5)]
@@ -51,8 +52,9 @@
 (defn make-def-self [n]
   (def loop-fn
     (fn [m]
-      (when (%not (%int? m)) (error :m))
-      (if (%lt m 1) loop-fn (loop-fn (%sub m 1)))))
+      (if (%int? m)
+        (if (%lt m 1) loop-fn (loop-fn (%sub m 1)))
+        (error :m))))
   (loop-fn n))
 
 (let [h (make-def-self 4)]
@@ -73,11 +75,13 @@
 ; its cross-check from the self-recursive side.
 (defn make-mutual [n]
   (letrec [ev (fn [m]
-                (when (%not (%int? m)) (error :m))
-                (if (%lt m 1) ev (od (%sub m 1))))
+                (if (%int? m)
+                  (if (%lt m 1) ev (od (%sub m 1)))
+                  (error :m)))
            od (fn [m]
-                (when (%not (%int? m)) (error :m))
-                (if (%lt m 1) ev (ev (%sub m 1))))]
+                (if (%int? m)
+                  (if (%lt m 1) ev (ev (%sub m 1)))
+                  (error :m)))]
     (ev n)))
 
 (let [h (make-mutual 5)]
@@ -121,15 +125,17 @@
 ; live scope-end release runs and no deferral is recorded.
 (defn stmt-bodied [n]
   (letrec [go (fn [m]
-                (when (%not (%int? m)) (error :m))
-                (if (%lt m 1) go (go (%sub m 1))))]
+                (if (%int? m)
+                  (if (%lt m 1) go (go (%sub m 1)))
+                  (error :m)))]
     (string "before-heap-elem-" n)
     (go n)))
 
 (defn arm-bodied [n]
   (letrec [go (fn [m]
-                (when (%not (%int? m)) (error :m))
-                (if (%lt m 1) go (go (%sub m 1))))]
+                (if (%int? m)
+                  (if (%lt m 1) go (go (%sub m 1)))
+                  (error :m)))]
     (if (< n 0) go (go n))))
 
 (var s 0)

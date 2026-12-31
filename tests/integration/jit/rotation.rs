@@ -1,4 +1,4 @@
-// audited: 2026-11-18
+// audited: 2026-12-30
 // docs/impl/region/mechanism.md
 // Nested self-tail-call loops keep the outer loop's values alive across every inner loop's boundary.
 
@@ -40,8 +40,9 @@ fn test_jit_nested_rotation_base_two_deep() {
             [inner-loop (fn (lst acc)
                (if (empty? lst) acc
                  (let [x (first lst)]
-                   (when (%not (%int? x)) (error :inner-loop))
-                   (inner-loop (rest lst) (%add acc x))))) outer-loop (fn (n acc-list)
+                   (if (%int? x)
+                   (inner-loop (rest lst) (%add acc x))
+                   (error :inner-loop))))) outer-loop (fn (n acc-list)
                (if (%eq n 0)
                  (inner-loop acc-list 0)
                  (let [new-list (%pair n acc-list)]
@@ -119,8 +120,9 @@ fn test_jit_single_self_tail_rotation_control() {
             [sum-list (fn (lst acc)
                (if (empty? lst) acc
                  (let [x (first lst)]
-                   (when (%not (number? x)) (error :sum-list))
-                   (sum-list (rest lst) (%add acc x)))))]
+                   (if (number? x)
+                   (sum-list (rest lst) (%add acc x))
+                   (error :sum-list)))))]
             (sum-list (range 500) 0))"#,
         &mut symbols,
         &mut vm,

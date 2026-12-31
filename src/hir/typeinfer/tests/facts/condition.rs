@@ -1,4 +1,4 @@
-// audited: 2026-12-27
+// audited: 2026-12-30
 //! What a condition proves: the arms of a branch that answer, the statements of a sequence, and a later part's write.
 //!
 //! src/hir/overview.md
@@ -164,7 +164,7 @@ fn guards_in_writes(h: &Hir, arena: &BindingArena, name: &str) -> usize {
 }
 
 /// The function is used as a value, so nothing proves `from`, and the counter
-/// starts unknown. The grafted `<` proves `i` a number in the loop body, so the
+/// starts unknown. The loop's `number?` proves `i` in the loop body, so the
 /// fold deletes the `inc`'s guard. The counter-factual: the body read `i`
 /// unknown, and the write kept the `+`'s raise.
 #[test]
@@ -173,7 +173,7 @@ fn a_counter_started_from_a_parameter_keeps_no_number_guard_in_its_inc() {
         "(defn from-param [gs from]
            (def n (length gs))
            (var i from)
-           (while (and (< i n) (not (= (gs i) \"-\"))) (assign i (inc i)))
+           (while (and (number? i) (< i n) (not (= (gs i) \"-\"))) (assign i (inc i)))
            i)
          (def fs [from-param])",
     );

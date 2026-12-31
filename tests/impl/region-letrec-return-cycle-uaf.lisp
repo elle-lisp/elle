@@ -1,5 +1,5 @@
-(elle/epoch 22)
-; audited: 2026-12-14
+(elle/epoch 23)
+; audited: 2026-12-30
 ; A returned member of a local mutual-recursion clique stays live and re-enterable after its arena's release.
 ; docs/impl/region/letrec.md
 ;
@@ -48,14 +48,16 @@
 ; The admitted shape: the letrec body tail-calls the MEMBER `ev`, and both base cases
 ; hand back the member `ev` itself.
 ;; `ev` is used in value position (returned), which disables call-site param joins, so
-;; a local diverging guard proves the %lt/%sub operands.
+;; a local type test proves the %lt/%sub operands.
 (defn ret-member [n]
   (letrec [ev (fn [m]
-                (when (%not (%int? m)) (error :m))
-                (if (%lt m 1) ev (od (%sub m 1))))
+                (if (%int? m)
+                  (if (%lt m 1) ev (od (%sub m 1)))
+                  (error :m)))
            od (fn [m]
-                (when (%not (%int? m)) (error :m))
-                (if (%lt m 1) ev (ev (%sub m 1))))]
+                (if (%int? m)
+                  (if (%lt m 1) ev (ev (%sub m 1)))
+                  (error :m)))]
     (ev n)))
 
 ; Mixed members returned: `ev`'s base case hands back `od` while `od`'s hands back
@@ -63,11 +65,13 @@
 ; Both live in the same arena, so both are covered by the one deferral.
 (defn ret-either [n]
   (letrec [ev (fn [m]
-                (when (%not (%int? m)) (error :m))
-                (if (%lt m 1) od (od (%sub m 1))))
+                (if (%int? m)
+                  (if (%lt m 1) od (od (%sub m 1)))
+                  (error :m)))
            od (fn [m]
-                (when (%not (%int? m)) (error :m))
-                (if (%lt m 1) ev (ev (%sub m 1))))]
+                (if (%int? m)
+                  (if (%lt m 1) ev (ev (%sub m 1)))
+                  (error :m)))]
     (ev n)))
 
 ; A NON-member tail call whose callee resolves to a CLOSURE: the frame is replaced, so
@@ -78,11 +82,13 @@
   x)
 (defn ret-foreign [n]
   (letrec [ev (fn [m]
-                (when (%not (%int? m)) (error :m))
-                (if (%lt m 1) ev (od (%sub m 1))))
+                (if (%int? m)
+                  (if (%lt m 1) ev (od (%sub m 1)))
+                  (error :m)))
            od (fn [m]
-                (when (%not (%int? m)) (error :m))
-                (if (%lt m 1) ev (ev (%sub m 1))))]
+                (if (%int? m)
+                  (if (%lt m 1) ev (ev (%sub m 1)))
+                  (error :m)))]
     (ident (ev n))))
 
 ; The same non-member tail call resolving to a NATIVE — the other half of that channel,
@@ -93,11 +99,13 @@
 ; their order is the whole soundness argument.
 (defn ret-native [n]
   (letrec [ev (fn [m]
-                (when (%not (%int? m)) (error :m))
-                (if (%lt m 1) ev (od (%sub m 1))))
+                (if (%int? m)
+                  (if (%lt m 1) ev (od (%sub m 1)))
+                  (error :m)))
            od (fn [m]
-                (when (%not (%int? m)) (error :m))
-                (if (%lt m 1) ev (ev (%sub m 1))))]
+                (if (%int? m)
+                  (if (%lt m 1) ev (ev (%sub m 1)))
+                  (error :m)))]
     (first (%pair (ev n) nil))))
 
 ; A bare member VALUE tail: no tail call strands anything, and the frame's own `Return`
@@ -106,11 +114,13 @@
 ; reading honest: each arm gets its OWN `Return`, so the admission must see both.
 (defn ret-value [n]
   (letrec [ev (fn [m]
-                (when (%not (%int? m)) (error :m))
-                (if (%lt m 1) ev (od (%sub m 1))))
+                (if (%int? m)
+                  (if (%lt m 1) ev (od (%sub m 1)))
+                  (error :m)))
            od (fn [m]
-                (when (%not (%int? m)) (error :m))
-                (if (%lt m 1) ev (ev (%sub m 1))))]
+                (if (%int? m)
+                  (if (%lt m 1) ev (ev (%sub m 1)))
+                  (error :m)))]
     (if (< n 0) od ev)))
 
 ; A BRANCHY body: two arms, each a non-member tail call, so two arena adopt sites are
@@ -118,11 +128,13 @@
 ; arms are what make that a single release rather than two.
 (defn ret-arms [n]
   (letrec [ev (fn [m]
-                (when (%not (%int? m)) (error :m))
-                (if (%lt m 1) ev (od (%sub m 1))))
+                (if (%int? m)
+                  (if (%lt m 1) ev (od (%sub m 1)))
+                  (error :m)))
            od (fn [m]
-                (when (%not (%int? m)) (error :m))
-                (if (%lt m 1) ev (ev (%sub m 1))))]
+                (if (%int? m)
+                  (if (%lt m 1) ev (ev (%sub m 1)))
+                  (error :m)))]
     (if (< n 2) (ident (ev n)) (ident (od n)))))
 
 ; The letrec bound OUT of the frame's tail position: its body falls out to a bare member
@@ -136,11 +148,13 @@
 ; lives in a freed arena.
 (defn ret-bound [n]
   (let [c (letrec [ev (fn [m]
-                        (when (%not (%int? m)) (error :m))
-                        (if (%lt m 1) ev (od (%sub m 1))))
+                        (if (%int? m)
+                          (if (%lt m 1) ev (od (%sub m 1)))
+                          (error :m)))
                    od (fn [m]
-                        (when (%not (%int? m)) (error :m))
-                        (if (%lt m 1) ev (ev (%sub m 1))))]
+                        (if (%int? m)
+                          (if (%lt m 1) ev (ev (%sub m 1)))
+                          (error :m)))]
             ev)]
     (ident n)
     c))
@@ -152,11 +166,13 @@
 ; node.
 (defn bound-called [n]
   (let [c (letrec [ev (fn [m]
-                        (when (%not (%int? m)) (error :m))
-                        (if (%lt m 1) ev (od (%sub m 1))))
+                        (if (%int? m)
+                          (if (%lt m 1) ev (od (%sub m 1)))
+                          (error :m)))
                    od (fn [m]
-                        (when (%not (%int? m)) (error :m))
-                        (if (%lt m 1) ev (ev (%sub m 1))))]
+                        (if (%int? m)
+                          (if (%lt m 1) ev (ev (%sub m 1)))
+                          (error :m)))]
             ev)]
     (ident n)
     (assert (fn? (c 3)) "bound-called: re-entering the bound-out member")
@@ -172,11 +188,13 @@
 ; here so the recursion actually runs through the arena after the letrec node.
 (defn bound-tail [n]
   (let [c (letrec [ev (fn [m]
-                        (when (%not (%int? m)) (error :m))
-                        (if (%lt m 1) ev (od (%sub m 1))))
+                        (if (%int? m)
+                          (if (%lt m 1) ev (od (%sub m 1)))
+                          (error :m)))
                    od (fn [m]
-                        (when (%not (%int? m)) (error :m))
-                        (if (%lt m 1) ev (ev (%sub m 1))))]
+                        (if (%int? m)
+                          (if (%lt m 1) ev (ev (%sub m 1)))
+                          (error :m)))]
             ev)]
     (ident n)
     (c 3)))

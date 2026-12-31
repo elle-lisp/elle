@@ -1,5 +1,5 @@
-(elle/epoch 22)
-; audited: 2026-12-14
+(elle/epoch 23)
+; audited: 2026-12-30
 ; A fn-local reassigned mutable is a 1-slot container whose reference to its content needs two release channels.
 ; docs/impl/region/bindings.md
 ;
@@ -261,10 +261,10 @@
 
 (def c-mod (measure (fn () (mod-churn 20)) 200 2000))
 (def c-none (measure (fn () (no-cell 20)) 200 2000))
-(assert (%lt c-mod 400)
+(assert (< c-mod 400)
         (concat "control: the module-scope 1-slot container strands, delta="
                 (number->string c-mod)))
-(assert (%lt c-none 400)
+(assert (< c-none 400)
         (concat "control: the cell-free loop strands, delta="
                 (number->string c-none)))
 
@@ -289,28 +289,28 @@
 (println "  nested loops over one cell: " w-nested)
 (println "  cell across a fiber park:   " w-fiber)
 (println "  content stored out:         " w-esc)
-(assert (%lt w-call 400)
+(assert (< w-call 400)
         (concat "a fn-local cell's displaced call-result content is not released "
                 "per iteration, delta=" (number->string w-call)))
-(assert (%lt w-static 400)
+(assert (< w-static 400)
         (concat "a fn-local cell's displaced static-alloc content is not released "
                 "per iteration, delta=" (number->string w-static)))
-(assert (%lt w-final 400)
+(assert (< w-final 400)
         (concat "a fn-local cell's final content is not released at the cell's "
                 "demise, delta=" (number->string w-final)))
-(assert (%lt w-inner 400)
+(assert (< w-inner 400)
         (concat "a cell bound inside the loop body is not dropped per iteration, "
                 "delta=" (number->string w-inner)))
-(assert (%lt w-read 400)
+(assert (< w-read 400)
         (concat "a read-back fn-local cell strands its content, delta="
                 (number->string w-read)))
-(assert (%lt w-nested 400)
+(assert (< w-nested 400)
         (concat "a cell carried across NESTED loops strands its content, delta="
                 (number->string w-nested)))
-(assert (%lt w-fiber 400)
+(assert (< w-fiber 400)
         (concat "a cell whose lifetime spans a fiber park strands its content, "
                 "delta=" (number->string w-fiber)))
-(assert (%lt w-esc 400)
+(assert (< w-esc 400)
         (concat "a cell whose content is stored out strands it, delta="
                 (number->string w-esc)))
 
@@ -331,19 +331,19 @@
 (println "  heap init, read back:       " h-read)
 (println "  heap init, stored out:      " h-esc)
 (println "  heap init across a park:    " h-fiber)
-(assert (%lt h-loop 400)
+(assert (< h-loop 400)
         (concat "a loop-carried cell with a HEAP init strands its displaced "
                 "content per iteration, delta=" (number->string h-loop)))
-(assert (%lt h-undisp 400)
+(assert (< h-undisp 400)
         (concat "a heap init the cell never displaces is not released at the "
                 "cell's demise, delta=" (number->string h-undisp)))
-(assert (%lt h-read 400)
+(assert (< h-read 400)
         (concat "a read-back cell with a heap init strands its content, delta="
                 (number->string h-read)))
-(assert (%lt h-esc 400)
+(assert (< h-esc 400)
         (concat "a cell whose heap init is stored out strands its later content, "
                 "delta=" (number->string h-esc)))
-(assert (%lt h-fiber 400)
+(assert (< h-fiber 400)
         (concat "a cell with a heap init whose lifetime spans a fiber park strands "
                 "its content, delta=" (number->string h-fiber)))
 

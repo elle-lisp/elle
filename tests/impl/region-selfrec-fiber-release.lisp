@@ -1,5 +1,5 @@
-(elle/epoch 22)
-; audited: 2026-12-14
+(elle/epoch 23)
+; audited: 2026-12-30
 ; A recursive closure handed across the fiber frontier keeps its tail-call deferral, which frees no holder's reference.
 ; docs/impl/selfrec.md
 ;
@@ -31,13 +31,14 @@
 ; and the `recur-local-self-yield` / `recur-local-self-send` oracle probes.
 
 ; ── (1) the emit seed: a yielded self-recursive closure ──────────────────
-; `go` is yielded (a value use, so a local diverging guard proves the operands),
+; `go` is yielded (a value use, so a local type test proves the operands),
 ; then tail-called: the yield parks the activation, the resume runs the
 ; recursion, and the trampoline's clean break fires the deferred decref.
 (defn yield-self [n]
   (letrec [go (fn [m]
-                (when (%not (%int? m)) (error :m))
-                (if (%lt m 1) go (go (%sub m 1))))]
+                (if (%int? m)
+                  (if (%lt m 1) go (go (%sub m 1)))
+                  (error :m)))]
     (yield go)
     (go n)))
 
@@ -62,8 +63,9 @@
 (defn yield-def-self [n]
   (def loop-fn
     (fn [m]
-      (when (%not (%int? m)) (error :m))
-      (if (%lt m 1) loop-fn (loop-fn (%sub m 1)))))
+      (if (%int? m)
+        (if (%lt m 1) loop-fn (loop-fn (%sub m 1)))
+        (error :m))))
   (yield loop-fn)
   (loop-fn n))
 
@@ -84,8 +86,9 @@
 
 (defn send-self [n]
   (letrec [go (fn [m]
-                (when (%not (%int? m)) (error :m))
-                (if (%lt m 1) go (go (%sub m 1))))]
+                (if (%int? m)
+                  (if (%lt m 1) go (go (%sub m 1)))
+                  (error :m)))]
     (chan/send snd go)
     (go n)))
 

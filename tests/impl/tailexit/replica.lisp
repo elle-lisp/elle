@@ -1,5 +1,5 @@
-(elle/epoch 22)
-; audited: 2026-12-14
+(elle/epoch 23)
+; audited: 2026-12-30
 ; The witnesses a REPLICA reaches: a branch arm, a forward cell no binding names, and a region an argument only used.
 ; docs/impl/region/replicate.md
 ; docs/impl/region/relocate.md
@@ -140,15 +140,17 @@
 (defn m2-fwd (i)
   (let [src (list (string "m-heap-value-" i) i)]
     (letrec [helper (fn (k)
-                      (when (%not (%int? k)) (error :k))
-                      (%add k (length (first src))))
+                      (if (%int? k)
+                        (%add k (length (first src)))
+                        (error :k)))
              go (fn (k)
-                  (when (%not (%int? k)) (error :k))
-                  (if (%lt k 1)
-                    go
-                    (begin
-                      (helper k)
-                      (go (%sub k 1)))))]
+                  (if (%int? k)
+                    (if (%lt k 1)
+                      go
+                      (begin
+                        (helper k)
+                        (go (%sub k 1))))
+                    (error :k)))]
       (go 3))))
 (defn m2-read (i)
   (let [g (m2-fwd i)]
@@ -160,11 +162,13 @@
 (defn n2-fwd (i)
   (let [src (list (string "n-heap-value-" i) i)]
     (letrec [helper (fn (k)
-                      (when (%not (%int? k)) (error :k))
-                      (%add k (length (first src))))
+                      (if (%int? k)
+                        (%add k (length (first src)))
+                        (error :k)))
              go (fn (k)
-                  (when (%not (%int? k)) (error :k))
-                  (if (%lt k 1) helper (go (%sub k 1))))]
+                  (if (%int? k)
+                    (if (%lt k 1) helper (go (%sub k 1)))
+                    (error :k)))]
       (go 2))))
 (defn n2-read (i)
   ((n2-fwd i) 0))
@@ -179,11 +183,10 @@
 (defn s-sib (i)
   (let [src (list (string "s-heap-value-" i) i)]
     (letrec [go (fn (k)
-                  (when (%not (%int? k)) (error :k))
-                  (if (%lt k 1) (length (first src)) (go (%sub k 1))))
-             outer (fn (k)
-                     (when (%not (%int? k)) (error :k))
-                     (go k))]
+                  (if (%int? k)
+                    (if (%lt k 1) (length (first src)) (go (%sub k 1)))
+                    (error :k)))
+             outer (fn (k) (if (%int? k) (go k) (error :k)))]
       (outer 3))))
 (defn s-read (i)
   (s-sib i))
@@ -199,8 +202,9 @@
 (defn t-member (i)
   (let [src (list (string "t-heap-value-" i) i)]
     (letrec [helper (fn (k)
-                      (when (%not (%int? k)) (error :k))
-                      (%add k (length (first src))))
+                      (if (%int? k)
+                        (%add k (length (first src)))
+                        (error :k)))
              go (fn (k) (helper k))]
       (helper (go 0)))))
 (defn t-read (i)
